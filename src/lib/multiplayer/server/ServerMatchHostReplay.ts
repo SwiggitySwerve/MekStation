@@ -18,6 +18,13 @@ import {
   matchLogStorage,
   type MatchLogStorage,
 } from '@/lib/p2p/matchLogStorage';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  LEGACY_REPLAY_FIDELITY_VERSION,
+  readReplayFidelityVersion,
+  ReplayFidelityVersionError,
+  REPLAY_FIDELITY_RELOAD_REASON,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { deriveState } from '@/utils/gameplay/gameState';
 
@@ -335,6 +342,8 @@ export async function handleSessionJoin(
    */
   fromSeq?: number,
   requestedMatchId = ctx.matchId,
+  replayFidelityReaderMaxVersion?: number,
+  attachCompatibleSocket?: () => void,
 ): Promise<boolean> {
   if (requestedMatchId !== ctx.matchId) {
     ctx.safeSend(socket, {
@@ -354,7 +363,45 @@ export async function handleSessionJoin(
   }
   const viewer = resolution.viewer;
 
+  // Authorization precedes version disclosure. Check the retained seed even
+  // for tail resumes, before any replay control frame or event is published.
+  const created = ctx.session
+    .getSession()
+    .events.find((event) => event.type === GameEventType.GameCreated);
+  try {
+    if (created)
+      readReplayFidelityVersion(
+        created.payload,
+        replayFidelityReaderMaxVersion ?? LEGACY_REPLAY_FIDELITY_VERSION,
+      );
+  } catch (error) {
+    if (
+      !(error instanceof ReplayFidelityVersionError) ||
+      error.code !== 'reload-required'
+    )
+      throw error;
+    const meta = await ctx.store.getMatchMeta(ctx.matchId);
+    // Use the stored status, including lobby: never invent an active match.
+    if (!sendLobbyBaseline(ctx, socket, viewer, meta)) return false;
+    ctx.safeSend(socket, {
+      kind: 'Error',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      code: 'PROTOCOL_VIOLATION',
+      reason: REPLAY_FIDELITY_RELOAD_REASON,
+    });
+    ctx.safeSend(socket, {
+      kind: 'Close',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      code: 'PROTOCOL_VIOLATION',
+      reason: REPLAY_FIDELITY_RELOAD_REASON,
+    });
+    return false;
+  }
+
   const requestFrom = fromSeq ?? 0;
+  attachCompatibleSocket?.();
   const replayed = await sendReplay(ctx, socket, requestFrom, playerId, viewer);
   if (!replayed) return false;
 
@@ -364,28 +411,11 @@ export async function handleSessionJoin(
   } catch {
     return false;
   }
-  const seats = meta.seats ?? [];
-  if (seats.length > 0) {
-    const update: ILobbyUpdated = {
-      kind: 'LobbyUpdated',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      seats: [...seats],
-      status: meta.status,
-      hostPlayerId: meta.hostPlayerId,
-    };
-    const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(
-      viewer,
-      update,
-    );
-    if (guarded.kind === 'failure') {
-      sendJoinGuardError(ctx, socket, guarded.error.message);
-      return false;
-    }
-    if (guarded.kind === 'send') {
-      ctx.safeSend(socket, guarded.value);
-    }
-  }
+  if (
+    (meta.seats?.length ?? 0) > 0 &&
+    !sendLobbyBaseline(ctx, socket, viewer, meta)
+  )
+    return false;
 
   // M-H3: a joiner learns a pause that is still in force. When the
   // resume above broadcast a transition, this socket already has it.
@@ -397,6 +427,30 @@ export async function handleSessionJoin(
     );
     if (guardedPause.kind === 'send') ctx.safeSend(socket, guardedPause.value);
   }
+  return true;
+}
+
+/** One owner for the real, viewer-authorized lobby baseline on both paths. */
+function sendLobbyBaseline(
+  ctx: IServerMatchHostReplayContext,
+  socket: IMatchSocket,
+  viewer: IAuthorizedViewer,
+  meta: IMatchMeta,
+): boolean {
+  const update: ILobbyUpdated = {
+    kind: 'LobbyUpdated',
+    matchId: ctx.matchId,
+    ts: nowIso(),
+    seats: [...(meta.seats ?? [])],
+    status: meta.status,
+    hostPlayerId: meta.hostPlayerId,
+  };
+  const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
+  if (guarded.kind === 'failure') {
+    sendJoinGuardError(ctx, socket, guarded.error.message);
+    return false;
+  }
+  if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
   return true;
 }
 

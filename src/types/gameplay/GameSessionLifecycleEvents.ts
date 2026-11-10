@@ -10,6 +10,7 @@ import type { GamePhase, GameSide } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
+import type { ReplayFidelityVersion } from './ReplayFidelityVersion';
 import type { IHexTerrain } from './TerrainTypes';
 
 /**
@@ -54,6 +55,8 @@ export interface IEncounterMeta {
  * Game created event payload.
  */
 export interface IGameCreatedPayload {
+  /** Producer-rules version; absent historical values read as 1 without backfill. */
+  readonly replayFidelityVersion?: ReplayFidelityVersion;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

@@ -1,5 +1,6 @@
 import {
   ClientMessageSchema,
+  HEARTBEAT_TIMEOUT_MS,
   intentHasForbiddenDiceField,
   nowIso,
   type IClientMessage,
@@ -62,6 +63,12 @@ export interface IBoundMultiplayerSocketConnection {
   connectionKey: string;
 }
 
+interface IBoundSocketContext {
+  readonly host: HostLike;
+  readonly cleanup: () => void;
+  readonly finishJoin: () => void;
+}
+
 let connectionCounter = 0;
 
 /**
@@ -81,24 +88,15 @@ export async function bindMultiplayerSocketConnection({
   registry = getMatchHostRegistry(),
   logger = console,
 }: IBindMultiplayerSocketConnectionDeps): Promise<IBoundMultiplayerSocketConnection | null> {
-  let boundContext: {
-    readonly host: HostLike;
-    readonly cleanup: () => void;
-  } | null = null;
-  let resolveReady!: (context: {
-    readonly host: HostLike;
-    readonly cleanup: () => void;
-  }) => void;
-  const ready = new Promise<{
-    readonly host: HostLike;
-    readonly cleanup: () => void;
-  }>((resolve) => {
+  let boundContext: IBoundSocketContext | null = null;
+  let resolveReady!: (context: IBoundSocketContext) => void;
+  const ready = new Promise<IBoundSocketContext>((resolve) => {
     resolveReady = resolve;
   });
 
   socket.on('message', (data) => {
     void ready
-      .then(({ host, cleanup }) =>
+      .then(({ host, cleanup, finishJoin }) =>
         handleInbound({
           data,
           socket,
@@ -107,6 +105,7 @@ export async function bindMultiplayerSocketConnection({
           verifiedPlayerId,
           connectionKey,
           cleanup,
+          finishJoin,
           logger,
         }),
       )
@@ -131,9 +130,12 @@ export async function bindMultiplayerSocketConnection({
   }
 
   let cleanedUp = false;
+  let joinDeadline: ReturnType<typeof setTimeout> | undefined;
   const cleanup = (): void => {
     if (cleanedUp) return;
     cleanedUp = true;
+    clearTimeout(joinDeadline);
+    joinDeadline = undefined;
     host.detachSocket(socket);
     host.releaseConnection(connectionKey);
   };
@@ -141,12 +143,28 @@ export async function bindMultiplayerSocketConnection({
   // Authority-audit PR 2: membership-gated admission. No baseline,
   // replay, or event payload flows before the resolver returns an
   // active viewer; refusal already sent typed AUTH_REJECTED + Close.
-  const viewer = await host.admitSocket(socket, verifiedPlayerId);
+  const viewer = await host.admitSocket(socket, verifiedPlayerId, true);
   if (viewer === null) {
     host.releaseConnection(connectionKey);
     return null;
   }
-  boundContext = { host, cleanup };
+  const finishJoin = (): void => {
+    clearTimeout(joinDeadline);
+    joinDeadline = undefined;
+  };
+  boundContext = { host, cleanup, finishJoin };
+  // Until SessionJoin admits its reader, this socket has no host heartbeat
+  // and cannot receive live fan-out. Bound that handshake window as well.
+  joinDeadline = setTimeout(() => {
+    closeWithTypedError({
+      socket,
+      matchId,
+      cleanup,
+      code: 'PROTOCOL_VIOLATION',
+      reason: 'session-join-timeout',
+    });
+  }, HEARTBEAT_TIMEOUT_MS);
+  (joinDeadline as NodeJS.Timeout).unref?.();
   resolveReady(boundContext);
 
   return { host, connectionKey };
@@ -160,6 +178,7 @@ interface IHandleInboundDeps {
   verifiedPlayerId: string;
   connectionKey: string;
   cleanup: () => void;
+  finishJoin: () => void;
   logger: Pick<Console, 'error' | 'warn' | 'log'>;
 }
 
@@ -171,6 +190,7 @@ async function handleInbound({
   verifiedPlayerId,
   connectionKey,
   cleanup,
+  finishJoin,
   logger,
 }: IHandleInboundDeps): Promise<void> {
   host.noteInbound(socket);
@@ -230,6 +250,7 @@ async function handleInbound({
       verifiedPlayerId,
       connectionKey,
       cleanup,
+      finishJoin,
       logger,
     });
   } catch (error) {
@@ -252,6 +273,7 @@ interface IDispatchEnvelopeDeps {
   verifiedPlayerId: string;
   connectionKey: string;
   cleanup: () => void;
+  finishJoin: () => void;
   logger: Pick<Console, 'error' | 'warn' | 'log'>;
 }
 
@@ -263,6 +285,7 @@ async function dispatchEnvelope({
   verifiedPlayerId,
   connectionKey,
   cleanup,
+  finishJoin,
   logger,
 }: IDispatchEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
@@ -290,7 +313,9 @@ async function dispatchEnvelope({
         envelope.lastSeq,
         envelope.matchId,
         envelope.deliveryCursor,
+        envelope.replayFidelityReaderMaxVersion,
       );
+      finishJoin();
       logger.log(
         `[mp-socket] session joined matchId=${matchId} playerId=${verifiedPlayerId}`,
       );

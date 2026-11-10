@@ -53,8 +53,10 @@ jest.mock('next/link', () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
+const mockReload = jest.fn();
+
 jest.mock('next/router', () => ({
-  useRouter: () => ({ query: { roomCode: 'ROOM01' } }),
+  useRouter: () => ({ query: { roomCode: 'ROOM01' }, reload: mockReload }),
 }));
 
 // The networked game surface needs only the hook's contract — the hook
@@ -248,6 +250,24 @@ async function unlockVault(): Promise<void> {
 // =============================================================================
 
 describe('Multiplayer lobby page — surface swap on status', () => {
+  it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'reload-required',
+      lobbyState: null,
+      error: {
+        code: 'reload-required',
+        reason: 'reload-required: Reload this tab to join this match.',
+      },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Reload this tab');
+    expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
+  });
   beforeEach(() => {
     mockFetch();
     // The page persists the minted identity per room code (umbrella

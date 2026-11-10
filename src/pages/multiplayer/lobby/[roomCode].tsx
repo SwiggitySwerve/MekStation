@@ -11,6 +11,7 @@ import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multipla
 
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
+import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import {
   clearMultiplayerTokenCredential,
@@ -367,6 +368,8 @@ export default function LobbyPage(): React.ReactElement {
       />
     );
   }
+
+  if (session.status === 'reload-required') return <ReplayReloadRequired />;
 
   const unavailableReason = multiplayerUnavailableReason(session);
   if (unavailableReason) {
