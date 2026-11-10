@@ -1,1 +1,6 @@
-{"name":"recover-spreadable-material-markers","status":"implementing","reason":"Root approved Java-shaped fixed spreadable mounts; heavy validation awaits C3 GO","lastReviewed":"2026-11-10"}
+{
+  "name": "recover-spreadable-material-markers",
+  "status": "unit-verified",
+  "reason": "Java-shaped fixed spreadable marker mounts; unit and compiled-Java evidence recorded. Based on main 41950d0bb; full census, production E2E and record-sheet acceptance await C3 GO.",
+  "lastReviewed": "2026-11-10"
+}
