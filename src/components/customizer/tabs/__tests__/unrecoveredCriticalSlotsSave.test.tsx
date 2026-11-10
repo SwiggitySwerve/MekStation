@@ -173,10 +173,10 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
       'Other critical-slot entries (13)',
     );
     expect(
-      within(notice).getByRole('heading', {
-        name: 'Placement markers only (7)',
+      within(notice).queryByRole('heading', {
+        name: /Placement markers only/,
       }),
-    ).toBeVisible();
+    ).toBeNull();
     if (mode === 'save-as-new') {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Save As New' }),
@@ -229,40 +229,29 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
 );
 
 it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
-  'requires Save anyway for marker-only %s, and cancel preserves the unit',
+  'saves recovered marker-only %s without a loss confirmation',
   async (mode) => {
     const store = open(markerOnly, mode);
     const before = store.getState();
-    expect(before.unrecoveredCriticalSlots).toHaveLength(14);
+    expect(before.unrecoveredCriticalSlots).toEqual([]);
     expect(
-      screen.getByRole('heading', { name: 'Placement markers only (14)' }),
-    ).toBeVisible();
+      before.equipment.filter((item) => item.name === 'IS Endo Steel'),
+    ).toHaveLength(1);
     expect(
-      screen.queryByRole('heading', { name: /Other critical-slot entries/ }),
+      screen.queryByRole('note', {
+        name: 'Critical-slot entries lost on save',
+      }),
     ).toBeNull();
     if (mode === 'save-as-new')
       fireEvent.click(
         await screen.findByRole('button', { name: 'Save As New' }),
       );
     const label = mode === 'overwrite' ? 'Overwrite' : 'Save';
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: new RegExp(`^${label}$`) }),
-      ).toBeEnabled(),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(`^${label}$`) }),
-    );
-    expect(screen.getByRole('button', { name: 'Save anyway' })).toBeVisible();
-    expect(customUnitApiService.create).not.toHaveBeenCalled();
-    expect(customUnitApiService.save).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(store.getState()).toBe(before);
-    expect(closeTab).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(`^${label}$`) }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+    const button = await screen.findByRole('button', {
+      name: new RegExp(`^${label}$`),
+    });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
     await waitFor(() =>
       expect(
         mode === 'overwrite'
@@ -270,8 +259,10 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
           : customUnitApiService.create,
       ).toHaveBeenCalledTimes(1),
     );
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
     if (mode === 'save-on-close')
       await waitFor(() => expect(closeTab).toHaveBeenCalledWith(before.id));
+    else expect(closeTab).not.toHaveBeenCalled();
   },
 );
 

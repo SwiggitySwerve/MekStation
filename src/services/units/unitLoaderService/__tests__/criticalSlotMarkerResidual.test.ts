@@ -26,7 +26,7 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-it('keeps Galahad GLH-1D marker cells unrecovered, listed in the notice and absent from equipment until the marker PR', () => {
+it('recovers Galahad GLH-1D marker cells as one fixed spreadable mount and removes them from the notice', () => {
   const source = parseUnit(
     JSON.parse(
       readFileSync(
@@ -46,35 +46,29 @@ it('keeps Galahad GLH-1D marker cells unrecovered, listed in the notice and abse
   );
   expect(markerCells).toHaveLength(14);
   const state = new UnitLoaderService().mapToUnitState(source, true);
-  expect(state.unrecoveredCriticalSlots).toHaveLength(markerCells.length);
-  expect(state.unrecoveredCriticalSlots).toEqual(
-    expect.arrayContaining(markerCells),
-  );
-  const notice = groupCriticalSlotNoticeEntries(
-    state.unrecoveredCriticalSlots ?? [],
-    source,
-  );
-  expect(notice).toEqual([
-    expect.objectContaining({
-      title: 'Placement markers only',
-      count: 14,
-    }),
-  ]);
+  expect(state.unrecoveredCriticalSlots).toEqual([]);
   expect(
-    notice.flatMap((group) => group.kinds.flatMap((kind) => kind.entries)),
-  ).toEqual(expect.arrayContaining(markerCells));
-  for (const marker of markerCells) {
-    expect(
-      state.equipment.some((item) =>
-        getSlotParts(item).some(
-          (part) =>
-            part.location === marker.location &&
-            part.slots.includes(marker.slot),
-        ),
-      ),
-    ).toBe(false);
-  }
-  expect(state.equipment.some((item) => item.name === 'IS Endo Steel')).toBe(
-    false,
+    groupCriticalSlotNoticeEntries(
+      state.unrecoveredCriticalSlots ?? [],
+      source,
+    ),
+  ).toEqual([]);
+  const mounts = state.equipment.filter(
+    (item) => item.name === 'IS Endo Steel',
   );
+  expect(mounts).toHaveLength(1);
+  expect(mounts[0]).toMatchObject({
+    criticalSlots: 14,
+    isRemovable: false,
+    isOmniPodMounted: false,
+  });
+  const owned = getSlotParts(mounts[0]).flatMap((part) =>
+    part.slots.map((slot) => ({
+      text: mounts[0].name,
+      location: part.location,
+      slot,
+    })),
+  );
+  expect(owned).toHaveLength(14);
+  expect(owned).toEqual(expect.arrayContaining(markerCells));
 });

@@ -24,7 +24,10 @@ import {
   hasFixedOmniMountConflict,
   isFixedOmniEquipment,
 } from '@/utils/construction/equipmentMutationPolicy';
+import { allocateMaterialMarker } from '@/utils/construction/slotOperations/materialMarkerAllocation';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
+import { isMaterialMarkerEquipment } from '@/utils/equipment/materialMarkerEquipment';
 import { logger } from '@/utils/logger';
 import { generateUnitId } from '@/utils/uuid';
 
@@ -149,7 +152,12 @@ export function createEquipmentSlice(
     removeEquipment: (instanceId: string) =>
       set((state) => {
         const item = state.equipment.find((e) => e.instanceId === instanceId);
-        if (!item || isFixedOmniEquipment(state.isOmni, item)) return state;
+        if (
+          !item ||
+          !item.isRemovable ||
+          isFixedOmniEquipment(state.isOmni, item)
+        )
+          return state;
         const filteredEquipment = state.equipment.filter(
           (e) => e.instanceId !== instanceId,
         );
@@ -176,6 +184,21 @@ export function createEquipmentSlice(
           conflictsWithFixedMount(state, { location, slots, splitSlots })
         )
           return state;
+        if (isMaterialMarkerEquipment(item)) {
+          const placed = allocateMaterialMarker(
+            item,
+            [{ location, slots }],
+            state.equipment.filter((e) => e.instanceId !== instanceId),
+            state,
+          );
+          if (!hasAssignedCriticalSlots(placed)) return state;
+          return updateMountedEquipment(
+            state,
+            instanceId,
+            (e) => e.instanceId,
+            () => placed,
+          );
+        }
         return updateMountedEquipment(
           state,
           instanceId,

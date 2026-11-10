@@ -17,6 +17,7 @@ import {
 import { EquipmentCategory } from '@/types/equipment';
 import { buildMechCrew } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -98,25 +99,24 @@ export function buildCriticalSlotsFromEquipment(
     result[location] = slots;
   });
 
-  equipment.forEach((eq) => {
-    if (!eq.location || !eq.slots?.length || !result[eq.location]) {
-      return;
+  for (const eq of equipment)
+    for (const part of getSlotParts(eq)) {
+      const slots = result[part.location];
+      if (!slots) continue;
+      for (const slot of part.slots)
+        if (
+          Number.isInteger(slot) &&
+          slot >= 0 &&
+          slot < slots.length &&
+          !slots[slot]?.isSystem
+        ) {
+          slots[slot] = {
+            content: eq.name,
+            isSystem: false,
+            equipmentId: eq.instanceId,
+          };
+        }
     }
-
-    eq.slots.forEach((slotIndex) => {
-      if (slotIndex >= result[eq.location as string].length) {
-        return;
-      }
-
-      if (!result[eq.location as string][slotIndex]?.isSystem) {
-        result[eq.location as string][slotIndex] = {
-          content: eq.name,
-          isSystem: false,
-          equipmentId: eq.instanceId,
-        };
-      }
-    });
-  });
 
   return result;
 }

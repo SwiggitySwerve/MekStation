@@ -176,6 +176,7 @@ export function createStructureSlice(
         const equipment = applyInternalStructureTypeChange(
           state.equipment,
           type,
+          state,
         );
 
         return modifiedPatch({
@@ -232,6 +233,7 @@ export function createStructureSlice(
           state.configuration,
           state.armorTonnage,
           type,
+          state,
         );
 
         return modifiedPatch({

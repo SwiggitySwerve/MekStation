@@ -2,6 +2,7 @@ import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics'
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { equipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
+import { getMTFCriticalSlotMarker } from '@/services/conversion/MTFVocabulary';
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -14,7 +15,6 @@ import {
   createMountedEquipment,
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
-import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import {
   getEquipmentCritEntries,
   isSuperHeavy,
@@ -29,6 +29,10 @@ import {
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 import { HEAT_SINK_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
+import {
+  createMaterialMarkerEquipment,
+  getMaterialMarkerIdentity,
+} from '@/utils/equipment/materialMarkerEquipment';
 import { generateUnitId } from '@/utils/uuid';
 
 import type {
@@ -327,13 +331,6 @@ export interface ICriticalSlotEquipmentResult {
   readonly unrecoveredCriticalSlots: readonly IUnrecoveredCriticalSlot[];
 }
 
-const criticalSlotMarkers = new Map(
-  Object.entries(vocabulary.criticalSlotMarkers).map(([name, marker]) => [
-    name.toLowerCase(),
-    marker,
-  ]),
-);
-
 function representedCriticalSlots(
   equipment: readonly IMountedEquipmentInstance[],
 ): ReadonlyMap<MechLocation, ReadonlySet<number>> {
@@ -391,9 +388,7 @@ function recognizeResolvedCriticalSlotEntries(
       )
         continue;
       const kind = classifyCriticalSlotRecoveryKind({
-        markerKind: criticalSlotMarkers.get(
-          parsedToken.lookupToken.toLowerCase(),
-        )?.kind,
+        markerKind: getMTFCriticalSlotMarker(parsedToken.lookupToken)?.kind,
         heatSink: !!slot.heatSinkType,
         equipmentCategory: slot.equipmentDef?.category,
         equipmentId: slot.equipmentId,
@@ -538,10 +533,47 @@ export function recoverCriticalSlotEntries(
       ];
     }
     case 'armor-marker':
-    case 'structure-marker':
-      // Marker cells stay in the residual and notice exactly as on main until
-      // the marker PR. Recognition does not grant recovery or hydration.
-      return [];
+    case 'structure-marker': {
+      const marker = getMTFCriticalSlotMarker(entry.lookupToken);
+      if (!marker) return [];
+      const cells = (
+        input.unitEntries ?? recognizeCriticalSlotEntries(input).cells
+      )
+        .filter(
+          (cell) =>
+            getMTFCriticalSlotMarker(cell.lookupToken)?.name === marker.name,
+        )
+        .sort(
+          (a, b) =>
+            compareSourceCriticalLocations(a.location, b.location) ||
+            a.slot - b.slot,
+        );
+      // MtfFile.java:1054-1066 (48fcb2f64): reuse one Mounted per type.
+      // Only the first cell dispatches the complete spreadable allocation.
+      if (
+        cells[0]?.location !== entry.location ||
+        cells[0]?.slot !== entry.slot
+      )
+        return [];
+      const existing = input.equipment.find(
+        (item) =>
+          getMaterialMarkerIdentity(item.equipmentId)?.name === marker.name,
+      );
+      const parts = new Map<MechLocation, number[]>();
+      for (const cell of cells) {
+        const slots = parts.get(cell.location) ?? [];
+        slots.push(cell.slot);
+        parts.set(cell.location, slots);
+      }
+      const mount = createMaterialMarkerEquipment(
+        marker,
+        cells.length,
+        [...parts].map(([location, slots]) => ({ location, slots })),
+      );
+      return [
+        { ...mount, instanceId: existing?.instanceId ?? mount.instanceId },
+      ];
+    }
     case 'mobility':
     case 'configuration-system':
     case 'unclassified':
@@ -717,6 +749,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       equipment,
       entry: current,
       location: current.location,
+      unitEntries: cells,
       locationEntries: cells.filter(
         (cell) => cell.location === current.location,
       ),
@@ -817,6 +850,8 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   const restoredEquipment = !isOmni
     ? equipment
     : equipment.map((item, index) => {
+        if (getMaterialMarkerIdentity(item.equipmentId))
+          return { ...item, isRemovable: false, isOmniPodMounted: false };
         const tokens = [...getSlotParts(item)]
           .sort((a, b) =>
             compareSourceCriticalLocations(a.location, b.location),

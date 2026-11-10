@@ -170,7 +170,7 @@ it('hydrates a literal U3 pre-PR draft and recomputes an absent list from its ca
   });
   expect(getUnitDraftFingerprint(store.getState())).toBe(before);
   expect(screen.getByRole('note')).toHaveTextContent('BloodhoundActiveProbe');
-  expect(screen.getAllByRole('listitem')).toHaveLength(20);
+  expect(screen.getAllByRole('listitem')).toHaveLength(13);
 });
 
 it('hydrates a literal pre-PR imported draft without a source and warns before allowing save', async () => {

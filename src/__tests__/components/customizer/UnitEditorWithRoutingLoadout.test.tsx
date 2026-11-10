@@ -4,8 +4,10 @@ import { useUnitEditorLoadout } from '@/components/customizer/UnitEditorWithRout
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { CockpitType } from '@/types/construction/CockpitType';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase, RulesLevel } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 const laser = {
   id: 'small-laser',
@@ -119,4 +121,32 @@ test('selection clears when the active unit changes even if the instance id is s
   rerender({ unitId: 'unit-b' });
 
   expect(result.current.selectedEquipmentId).toBeNull();
+});
+
+test('quick assign places one pending structure mount across locations instead of demanding fourteen contiguous cells', () => {
+  const store = createNewUnitStore({
+    name: 'Spreadable placement',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  store
+    .getState()
+    .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS);
+  const marker = store.getState().equipment[0];
+  store.getState().clearEquipmentLocation(marker.instanceId);
+  const { result } = renderHook(() =>
+    useUnitEditorLoadout({ ...store.getState(), unitId: store.getState().id }),
+  );
+  expect(
+    result.current
+      .getAvailableLocationsForEquipment(marker.instanceId)
+      .find((p) => p.location === MechLocation.LEFT_ARM)?.canFit,
+  ).toBe(true);
+  act(() =>
+    result.current.handleQuickAssign(marker.instanceId, MechLocation.LEFT_ARM),
+  );
+  const after = store.getState().equipment[0];
+  expect(getSlotParts(after).flatMap((p) => p.slots)).toHaveLength(14);
+  expect(after.spreadSlots?.length).toBeGreaterThan(0);
+  expect(result.current.loadoutEquipment[0].criticalSlots).toBe(14);
 });

@@ -1,4 +1,5 @@
 import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { ICriticalSlotPart } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -100,6 +101,8 @@ export interface IEquipmentSlot {
   readonly instanceId?: string;
   readonly name?: string;
   readonly slots?: readonly number[];
+  readonly splitSlots?: ICriticalSlotPart;
+  readonly spreadSlots?: readonly ICriticalSlotPart[];
   readonly criticalSlots?: number;
   readonly isRearMounted?: boolean;
   readonly equipmentId: string;

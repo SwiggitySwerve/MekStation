@@ -609,7 +609,8 @@ describe('useUnitStore - Internal Structure Changes', () => {
         e.equipmentId.startsWith('internal-structure-slot'),
       );
     // Endo Steel IS = 14 crit slots
-    expect(structureEquip.length).toBe(14);
+    expect(structureEquip).toHaveLength(1);
+    expect(structureEquip[0].criticalSlots).toBe(14);
   });
 
   it('should remove old structure equipment when switching types', () => {
@@ -721,7 +722,8 @@ describe('useUnitStore - Armor Type Changes', () => {
     const armorEquip = store
       .getState()
       .equipment.filter((e) => e.equipmentId.startsWith('armor-slot'));
-    expect(armorEquip.length).toBe(14);
+    expect(armorEquip).toHaveLength(1);
+    expect(armorEquip[0].criticalSlots).toBe(14);
   });
 
   it('should cap armor tonnage when switching to lower points-per-ton armor', () => {

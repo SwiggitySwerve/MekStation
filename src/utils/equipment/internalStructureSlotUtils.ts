@@ -5,16 +5,16 @@
  * All created items are configuration-based (isRemovable: false).
  */
 
+import { getMTFMaterialMarker } from '@/services/conversion/MTFVocabulary';
 import {
   InternalStructureType,
   getInternalStructureDefinition,
 } from '@/types/construction/InternalStructureType';
-import { EquipmentCategory } from '@/types/equipment';
+import { TechBase } from '@/types/enums/TechBase';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
 
-import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import { INTERNAL_STRUCTURE_EQUIPMENT_ID } from './equipmentConstants';
+import { createMaterialMarkerEquipment } from './materialMarkerEquipment';
 
 export function createInternalStructureEquipmentList(
   structureType: InternalStructureType,
@@ -24,24 +24,14 @@ export function createInternalStructureEquipmentList(
     return [];
   }
 
-  const result: IMountedEquipmentInstance[] = [];
-  const slotCount = structureDef.criticalSlots;
-
-  for (let i = 0; i < slotCount; i++) {
-    result.push(
-      createConfigurationMountedEquipment({
-        instanceId: generateUnitId(),
-        equipmentId: `${INTERNAL_STRUCTURE_EQUIPMENT_ID}-${structureType}`,
-        name: structureDef.name,
-        category: EquipmentCategory.STRUCTURAL,
-        weight: 0,
-        criticalSlots: 1,
-        heat: 0,
-        techBase: structureDef.techBase,
-      }),
-    );
-  }
-  return result;
+  const marker = getMTFMaterialMarker(
+    structureType,
+    'structure-marker',
+    structureDef.techBase === TechBase.CLAN,
+  );
+  if (!marker)
+    throw new Error(`No native marker identity for ${structureType}`);
+  return [createMaterialMarkerEquipment(marker, structureDef.criticalSlots)];
 }
 
 export function filterOutInternalStructure(

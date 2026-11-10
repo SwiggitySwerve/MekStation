@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { groupCriticalSlotNoticeEntries } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 
@@ -38,13 +39,38 @@ async function main(): Promise<void> {
       if (!entries) {
         throw new Error(`Loader did not provide diagnostics for ${id}`);
       }
-      // Notice presentation is pinned separately at groupingSourceCommit.
-      return [id, { ...pinned, entries }];
+      const noticeGroups = groupCriticalSlotNoticeEntries(
+        entries,
+        definition,
+      ).map((group) => ({
+        title: group.title,
+        kinds: group.kinds.map((kind) => ({
+          title: kind.title,
+          entryIndexes: kind.effects
+            .flatMap((effect) => effect.entries)
+            .map((entry) => {
+              const index = entries.indexOf(entry);
+              if (index < 0)
+                throw new Error(`Notice contains an unknown entry for ${id}`);
+              return index;
+            }),
+        })),
+      }));
+      return [id, { ...pinned, entries, noticeGroups }];
     }),
   );
   writeFileSync(
     'e2e/fixtures/mech-crew-save-losses.json',
-    JSON.stringify({ ...saveLosses, sourceCommit, units }, null, 2) + '\n',
+    JSON.stringify(
+      {
+        ...saveLosses,
+        sourceCommit,
+        groupingSourceCommit: sourceCommit,
+        units,
+      },
+      null,
+      2,
+    ) + '\n',
   );
 }
 

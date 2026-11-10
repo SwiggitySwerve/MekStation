@@ -31,6 +31,10 @@ import {
 } from '@/utils/construction/engineCalculations';
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
 import {
+  replaceMaterialMarkerAllocation,
+  type IMaterialMarkerPlacementContext,
+} from '@/utils/construction/slotOperations/materialMarkerAllocation';
+import {
   createJumpJetEquipmentList,
   filterOutJumpJets,
   createInternalStructureEquipmentList,
@@ -188,9 +192,19 @@ export function applyGyroTypeChange(
 export function applyInternalStructureTypeChange(
   equipment: readonly IMountedEquipmentInstance[],
   type: InternalStructureType,
+  context?: IMaterialMarkerPlacementContext,
 ): readonly IMountedEquipmentInstance[] {
   const nonStructureEquipment = filterOutInternalStructure(equipment);
-  const structureEquipment = createInternalStructureEquipmentList(type);
+  const old = equipment.filter((item) => !nonStructureEquipment.includes(item));
+  const structureEquipment = createInternalStructureEquipmentList(type).map(
+    (mount) =>
+      replaceMaterialMarkerAllocation(
+        mount,
+        old,
+        nonStructureEquipment,
+        context,
+      ),
+  );
   return [...nonStructureEquipment, ...structureEquipment];
 }
 
@@ -252,9 +266,13 @@ export function applyArmorTypeChange(
   configuration: MechConfiguration,
   currentArmorTonnage: number,
   newArmorType: ArmorTypeEnum,
+  context?: IMaterialMarkerPlacementContext,
 ): { equipment: readonly IMountedEquipmentInstance[]; armorTonnage: number } {
   const nonArmorEquipment = filterOutArmorSlots(equipment);
-  const armorEquipment = createArmorEquipmentList(newArmorType);
+  const old = equipment.filter((item) => !nonArmorEquipment.includes(item));
+  const armorEquipment = createArmorEquipmentList(newArmorType).map((mount) =>
+    replaceMaterialMarkerAllocation(mount, old, nonArmorEquipment, context),
+  );
 
   const maxTotalArmor = getMaxTotalArmor(tonnage, configuration);
   const newPointsPerTon = getArmorDefinition(newArmorType)?.pointsPerTon ?? 16;

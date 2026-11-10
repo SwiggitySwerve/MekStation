@@ -11,6 +11,7 @@ import {
   ICriticalSlotIssue,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import { isMaterialMarkerEquipment } from '@/utils/equipment/materialMarkerEquipment';
 
 import type { ArmActuatorConfig } from './topology';
 
@@ -147,7 +148,10 @@ export function getEquipmentSlotIssues(
         } else occupants.set(key, item);
       }
       const sorted = [...slots].sort((a, b) => a - b);
-      if (sorted.some((index, i) => i > 0 && index !== sorted[i - 1] + 1))
+      if (
+        !isMaterialMarkerEquipment(item) &&
+        sorted.some((index, i) => i > 0 && index !== sorted[i - 1] + 1)
+      )
         add(item, `${item.name} needs contiguous slots in ${partLocation}.`);
     }
   }

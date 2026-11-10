@@ -17,9 +17,11 @@ import {
 import { EquipmentCategory } from '@/types/equipment';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
+import { allocateMaterialMarker } from '@/utils/construction/slotOperations/materialMarkerAllocation';
 import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
 import { findContiguousSlotStarts } from '@/utils/construction/slotOperations/topology';
+import { isMaterialMarkerEquipment } from '@/utils/equipment/materialMarkerEquipment';
 import {
   getWeaponById,
   isDirectFireWeaponById,
@@ -178,9 +180,25 @@ export function useUnitEditorLoadout({
           cockpitType,
         );
         const allowed = isValidLocationForEquipment(item.equipmentId, location);
-        const fits =
-          item.criticalSlots === 0 ||
-          findContiguousSlotStarts(free, item.criticalSlots).length > 0;
+        const marker = isMaterialMarkerEquipment(item);
+        const spread = marker
+          ? allocateMaterialMarker(
+              item,
+              [{ location, slots: free }],
+              equipment.filter((e) => e.instanceId !== instanceId),
+              {
+                configuration,
+                engineType,
+                gyroType,
+                armActuators,
+                cockpitType,
+              },
+            )
+          : undefined;
+        const fits = spread
+          ? spread.location === location && hasAssignedCriticalSlots(spread)
+          : item.criticalSlots === 0 ||
+            findContiguousSlotStarts(free, item.criticalSlots).length > 0;
         return {
           location,
           label: LOCATION_LABELS[location] ?? location,
@@ -225,6 +243,11 @@ export function useUnitEditorLoadout({
         armActuators,
         cockpitType,
       );
+      if (isMaterialMarkerEquipment(item)) {
+        updateEquipmentLocation(instanceId, location, free);
+        setSelectedEquipmentId(null);
+        return;
+      }
       const start = findContiguousSlotStarts(free, item.criticalSlots)[0];
       if (item.criticalSlots > 0 && start === undefined) return;
       updateEquipmentLocation(

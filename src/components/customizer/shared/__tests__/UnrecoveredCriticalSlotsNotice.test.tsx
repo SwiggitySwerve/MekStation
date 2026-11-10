@@ -99,10 +99,10 @@ it.each([
 );
 
 it.each([
-  [scarecrow, 13, 7],
-  [celerity, 3, 14],
+  [scarecrow, 13, 0],
+  [celerity, 3, 0],
   [uni, 21, 0],
-  [starLeagueCrab, 2, 14],
+  [starLeagueCrab, 2, 0],
 ] as const)(
   'shows effect groups and counts for $chassis $model',
   (source, other, markers) => {

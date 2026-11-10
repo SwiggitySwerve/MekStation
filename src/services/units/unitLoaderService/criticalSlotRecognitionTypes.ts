@@ -71,6 +71,8 @@ export interface ICriticalSlotRecoveryInput extends ICriticalSlotRecognitionInpu
   readonly entry: IRecognizedCriticalEntry;
   readonly location: MechLocation;
   readonly locationEntries: readonly IRecognizedCriticalEntry[];
+  /** Complete unit coverage for spreadable marker grouping. */
+  readonly unitEntries?: readonly IRecognizedCriticalEntry[];
   /** Legacy summary-dependent ammo/sink/bay admission; not a global gate. */
   readonly physicalOnly?: boolean;
   /** Existing reservations, including invalid serialized allocations. */

@@ -199,7 +199,7 @@ it('routes already grouped native weapons through the same dispatcher even with 
   ).toEqual([]);
 });
 
-it('keeps legacy recovery order and non-Omni suffix behavior without recovering markers', () => {
+it('keeps legacy recovery order and non-Omni suffix behavior while recovering one spreadable marker mount', () => {
   const critical = {
     LEFT_TORSO: [
       'IS MRM 20 Ammo (OMNIPOD)',
@@ -228,5 +228,6 @@ it('keeps legacy recovery order and non-Omni suffix behavior without recovering 
     ['mrm-20', [0], false],
     ['bomb-bay', [1], false],
     ['double-heat-sink', [2, 3, 4], false],
+    ['armor-slot-IS Ferro-Fibrous', [5], false],
   ]);
 });

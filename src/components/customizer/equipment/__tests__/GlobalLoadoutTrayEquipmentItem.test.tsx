@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { EquipmentCategory } from '@/types/equipment';
+import { createArmorEquipmentList } from '@/utils/equipment/armorSlotUtils';
+import { createInternalStructureEquipmentList } from '@/utils/equipment/internalStructureSlotUtils';
 
 import { LoadoutEquipmentItem } from '../GlobalLoadoutTray.types';
 import { GlobalLoadoutTrayEquipmentItem } from '../GlobalLoadoutTrayEquipmentItem';
@@ -166,3 +170,40 @@ describe('GlobalLoadoutTrayEquipmentItem', () => {
     expect(onContextMenu).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each([false, true])(
+  'never offers a removable or pod marker row, Omni=%s',
+  async (isOmni) => {
+    const user = userEvent.setup();
+    const mounts = [
+      ...createInternalStructureEquipmentList(
+        InternalStructureType.ENDO_STEEL_CLAN,
+      ),
+      ...createArmorEquipmentList(ArmorTypeEnum.FERRO_FIBROUS_CLAN),
+    ];
+    for (const mount of mounts) {
+      const view = render(
+        <GlobalLoadoutTrayEquipmentItem
+          item={{ ...mount, isAllocated: true, location: 'Left Arm' }}
+          isSelected={false}
+          isOmni={isOmni}
+          onSelect={jest.fn()}
+          onRemove={jest.fn()}
+          onContextMenu={jest.fn()}
+        />,
+      );
+      expect(mount.isOmniPodMounted).toBe(false);
+      expect(mount.isRemovable).toBe(false);
+      expect(screen.getByText(/7 slots/)).toBeInTheDocument();
+      expect(screen.queryByText(/\(Pod\)/)).not.toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: /Show actions for/ }),
+      );
+      expect(
+        screen.queryByRole('button', { name: /remove/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTitle('Managed by configuration')).toBeInTheDocument();
+      view.unmount();
+    }
+  },
+);

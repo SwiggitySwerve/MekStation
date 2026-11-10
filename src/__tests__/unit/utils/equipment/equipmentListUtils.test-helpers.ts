@@ -232,10 +232,10 @@ describe('equipmentListUtils', () => {
         InternalStructureType.ENDO_STEEL_IS,
       );
 
-      expect(list.length).toBeGreaterThan(0);
+      expect(list).toHaveLength(1);
       expect(list[0].equipmentId).toContain('internal-structure-slot');
       expect(list[0].category).toBe(EquipmentCategory.STRUCTURAL);
-      expect(list[0].criticalSlots).toBe(1);
+      expect(list[0].criticalSlots).toBe(14);
       expect(list[0].isRemovable).toBe(false);
     });
 
@@ -266,20 +266,20 @@ describe('equipmentListUtils', () => {
     it('should create armor equipment list for Ferro-Fibrous', () => {
       const list = createArmorEquipmentList(ArmorTypeEnum.FERRO_FIBROUS_IS);
 
-      expect(list.length).toBeGreaterThan(0);
+      expect(list).toHaveLength(1);
       expect(list[0].equipmentId).toContain('armor-slot');
       expect(list[0].category).toBe(EquipmentCategory.STRUCTURAL);
-      expect(list[0].criticalSlots).toBe(1);
+      expect(list[0].criticalSlots).toBe(14);
       expect(list[0].isRemovable).toBe(false);
     });
 
-    it('should create stealth armor with fixed locations', () => {
+    it('should create one fixed spreadable stealth armor mount', () => {
       const list = createArmorEquipmentList(ArmorTypeEnum.STEALTH);
 
-      expect(list).toHaveLength(6);
-      expect(list[0].criticalSlots).toBe(2);
-      expect(list[0].location).toBeDefined();
-      expect(list[0].location).toBe(MechLocation.LEFT_ARM);
+      expect(list).toHaveLength(1);
+      expect(list[0].criticalSlots).toBe(12);
+      expect(list[0].isRemovable).toBe(false);
+      expect(list[0].isOmniPodMounted).toBe(false);
     });
 
     it('should return empty list for standard armor', () => {

@@ -10,10 +10,22 @@ import { v4 as uuidv4 } from 'uuid';
 
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
+import {
+  getArmorDefinition,
+  ArmorTypeEnum,
+} from '@/types/construction/ArmorType';
+import {
+  getInternalStructureDefinition,
+  InternalStructureType,
+} from '@/types/construction/InternalStructureType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import {
+  createMaterialMarkerEquipment,
+  getMaterialMarkerIdentity,
+} from '@/utils/equipment/materialMarkerEquipment';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
@@ -51,6 +63,23 @@ export function mapEquipmentWithDiagnostics(
       location,
     );
 
+    const marker = getMaterialMarkerIdentity(item.id);
+    if (marker) {
+      const count =
+        marker.kind === 'armor-marker'
+          ? getArmorDefinition(marker.material as ArmorTypeEnum)?.criticalSlots
+          : getInternalStructureDefinition(
+              marker.material as InternalStructureType,
+            )?.criticalSlots;
+      return {
+        ...createMaterialMarkerEquipment(
+          marker,
+          count ?? item.slots?.length ?? 1,
+        ),
+        location,
+        slots: item.slots ? [...item.slots] : undefined,
+      };
+    }
     // Look up equipment using multiple resolution strategies
     const { equipmentDef, resolvedId } = resolveEquipmentId(
       item.id,

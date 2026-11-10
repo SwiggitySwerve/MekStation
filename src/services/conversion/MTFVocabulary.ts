@@ -251,3 +251,37 @@ export function mapArmorType(armorType: string): string {
   }
   return type;
 }
+
+/** Exact native material identities shared by recognition and configuration mounts. */
+export interface IMTFCriticalSlotMarker {
+  readonly name: string;
+  readonly kind: 'armor-marker' | 'structure-marker';
+  readonly material: string;
+  readonly techBase: string;
+}
+const materialMarkers: readonly IMTFCriticalSlotMarker[] = Object.entries(
+  vocabulary.criticalSlotMarkers,
+).map(([name, marker]) => ({
+  ...marker,
+  name,
+  kind: marker.kind === 'armor-marker' ? 'armor-marker' : 'structure-marker',
+}));
+export function getMTFCriticalSlotMarker(
+  name: string,
+): IMTFCriticalSlotMarker | undefined {
+  return materialMarkers.find(
+    (marker) => marker.name.toLowerCase() === name.trim().toLowerCase(),
+  );
+}
+export function getMTFMaterialMarker(
+  material: string,
+  kind: IMTFCriticalSlotMarker['kind'],
+  clan = false,
+): IMTFCriticalSlotMarker | undefined {
+  return materialMarkers.find(
+    (marker) =>
+      marker.material === material &&
+      marker.kind === kind &&
+      (marker.techBase === 'CLAN') === clan,
+  );
+}
