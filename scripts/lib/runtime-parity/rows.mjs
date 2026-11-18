@@ -314,8 +314,11 @@ export const ReceiptSchema = z.strictObject({
   /** Wall time of the whole invocation. */
   durationSeconds: z.number(),
   /**
-   * One entry per fresh capture process. `resources` is that process's
-   * process.resourceUsage() at exit: recorded, never a gate.
+   * One entry per capture. `resources` is the capture process's
+   * process.resourceUsage() at exit: recorded, never a gate. A sharded capture
+   * (`--shards`) is several fresh processes over consecutive parts of the plan:
+   * its `resources` is each field summed over them (so `maxRSS` is an upper bound
+   * on their combined peak), and `shards` lists each process in plan order.
    */
   runs: z
     .array(
@@ -323,9 +326,24 @@ export const ReceiptSchema = z.strictObject({
         rowsSha256: sha256Hex,
         durationSeconds: z.number(),
         resources: z.record(z.string(), z.number()),
+        shards: z
+          .array(
+            z.strictObject({
+              units: z.int().min(1),
+              durationSeconds: z.number(),
+              resources: z.record(z.string(), z.number()),
+            }),
+          )
+          .min(2)
+          .optional(),
       }),
     )
     .min(1),
+  /**
+   * How many processes each capture was split across (`--shards`). Absent when each capture is one process, so
+   * receipts written before sharding, and unsharded ones, are unchanged. It changes wall time and memory, never rows.
+   */
+  captureShards: z.int().min(2).optional(),
   /**
    * Whether the capture processes ran together (the default) or one after another (`--sequential`). It changes each
    * run's wall time and peak memory, never its rows. Optional so receipts written before it existed still validate.
@@ -583,6 +601,19 @@ export const validateReceipt = (receipt) => {
     throw new Error(
       `captureTimeZones names ${zones.length} zone(s) for ${parsed.data.runs.length} run(s)`,
     );
+  const shards = parsed.data.captureShards;
+  for (const run of parsed.data.runs) {
+    if ((run.shards?.length ?? undefined) !== shards)
+      throw new Error(
+        `a run lists ${run.shards?.length ?? 'no'} shard(s) where captureShards is ${shards ?? 'absent'}`,
+      );
+    if (
+      run.shards &&
+      run.shards.reduce((sum, shard) => sum + shard.units, 0) !==
+        parsed.data.rows.count
+    )
+      throw new Error('the shards of a run do not cover exactly the rows');
+  }
   return parsed.data;
 };
 

@@ -7,7 +7,7 @@ lost source cells, the notice-residual equality, token changes and the changed, 
 they own (`scripts/lib/runtime-parity/ROW-SCHEMA.md`).
 
 ```sh
-node scripts/runtime-roundtrip/run.mjs --out <dir> [--sources <dir>] [--mekfiles <dir>] [--units a,b] [--runs 2] [--sequential | --concurrent]
+node scripts/runtime-roundtrip/run.mjs --out <dir> [--sources <dir>] [--mekfiles <dir>] [--units a,b] [--runs 2] [--sequential | --concurrent] [--shards N]
 ```
 
 Run from the repository root after `npm ci`. The contract is the load port's (same inputs, same exit code, same files):
@@ -25,6 +25,13 @@ Because concurrent captures share a wall clock, each run after the first starts 
 one before it and runs under a different `TZ` (`Pacific/Kiritimati`, or `Pacific/Pago_Pago` when that is already the inherited
 zone), so a row that carries a time- or zone-derived value still fails `NONDETERMINISTIC_ROWS`. `receipt.captureOffsetMs` and
 `receipt.captureTimeZones` record both; a sequential run changes neither.
+
+`--shards N` (default 1) splits every capture into N fresh Jest processes over consecutive parts of the plan, in
+`work/run-N/shard-M/` (each with its own `reopen.db`), started together; their records are joined in plan order and the byte-identity gate compares the
+runs exactly as before, so rows, summary and facts are byte-identical to an unsharded run. Peak memory is about N times one
+process's `maxRSS`, and with concurrent captures N times `--runs` processes run at once, so the default stays one process
+per capture. `receipt.captureShards` and each run's `shards` (units, wall time and resources per process, in plan order)
+record a sharded run; the run's `resources` is then each field summed over its shards. An unsharded receipt is unchanged.
 
 ## What is cold
 

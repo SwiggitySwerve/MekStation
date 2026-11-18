@@ -11,6 +11,8 @@ import {
   inheritedTimeZone,
   jestCapture,
   selectCaptureMode,
+  selectShardCount,
+  splitPlan,
 } from '../lib/runtime-parity/census.mjs';
 import {
   factsDeriverBlob,
@@ -1294,4 +1296,221 @@ test('--write-baseline needs a reason, and refuses a narrowed run, differing run
     /failed or have an unknown fact \(first: battlemechs\/beta\)/,
   );
   assert.equal(fs.existsSync(baselineFile(failedUnit)), false);
+});
+
+// --- sharded captures: each capture split across fresh processes, joined in plan order ------
+const shardOf = (dir) => ({
+  run: Number(/run-(\d+)/.exec(dir)[1]),
+  shard: Number(/shard-(\d+)/.exec(dir)?.[1] ?? 0),
+});
+
+test('splitPlan gives consecutive parts in plan order whose sizes differ by at most one, never an empty part', () => {
+  const plan = Array.from({ length: 10 }, (_, i) => ({ unitId: `u${i}` }));
+  const parts = splitPlan(plan, 3);
+  assert.deepEqual(
+    parts.map((part) => part.length),
+    [4, 3, 3],
+  );
+  assert.deepEqual(parts.flat(), plan);
+  assert.deepEqual(splitPlan(plan, 1), [plan]);
+  assert.deepEqual(
+    splitPlan(plan.slice(0, 2), 4).map((part) => part.length),
+    [1, 1],
+  );
+});
+
+test('--shards must be a positive integer, checked before any input is read', async () => {
+  assert.equal(selectShardCount({}), 1);
+  assert.equal(selectShardCount({ shards: '3' }), 3);
+  for (const bad of ['0', '-1', '1.5', 'x', ''])
+    assert.throws(
+      () => selectShardCount({ shards: bad }),
+      /--shards must be a positive integer/,
+      bad,
+    );
+  await assert.rejects(
+    main(['--out', tmp(), '--shards', '0'], {
+      repoRoot: tmp(),
+      env: {},
+      loadReference: () => {
+        throw new Error('inputs were read before the flag check');
+      },
+    }),
+    /--shards must be a positive integer/,
+  );
+});
+
+test('--shards splits every capture into fresh processes started together, and the outputs are byte-identical to an unsharded run', async () => {
+  const calls = [];
+  // Both shards of a run must be running at once, even with --sequential captures.
+  const arrivals = { 1: barrier(2), 2: barrier(2) };
+  const capture = async ({ plan, dir, env }) => {
+    const { run, shard } = shardOf(dir);
+    calls.push({ run, shard, units: plan.map((p) => p.unitId), env });
+    await arrivals[run]();
+    return {
+      records: plan.map((p) => record(p.unitId)),
+      durationSeconds: shard,
+      resources: { maxRSS: 10 * shard, userCPUTime: shard },
+    };
+  };
+  const sharded = setup({ capture, env: {} });
+  assert.equal(await quietly(() => sharded.run('--shards', '2')), 0);
+  assert.deepEqual(
+    calls.map(({ run, shard, units }) => [run, shard, units]),
+    [
+      [1, 1, ['alpha', 'beta']],
+      [1, 2, ['gamma']],
+      [2, 1, ['alpha', 'beta']],
+      [2, 2, ['gamma']],
+    ],
+  );
+  const whole = setup({ env: {} });
+  assert.equal(await quietly(() => whole.run()), 0);
+  for (const name of [
+    'rows.ndjson',
+    'facts.ndjson',
+    'facts-meta.json',
+    'summary.json',
+    'java-differences.ndjson',
+  ])
+    assert.equal(sharded.read(name), whole.read(name), name);
+  const receipt = validateReceipt(JSON.parse(sharded.read('receipt.json')));
+  assert.equal(receipt.captureShards, 2);
+  assert.equal(receipt.deterministic, true);
+  for (const run of receipt.runs) {
+    assert.deepEqual(
+      run.shards.map((s) => [s.units, s.durationSeconds, s.resources.maxRSS]),
+      [
+        [2, 1, 10],
+        [1, 2, 20],
+      ],
+    );
+    // The run's resources are each field summed over its shard processes.
+    assert.deepEqual(run.resources, { maxRSS: 30, userCPUTime: 3 });
+  }
+  // An unsharded receipt has neither field, as before sharding existed.
+  const plain = JSON.parse(whole.read('receipt.json'));
+  assert.equal('captureShards' in plain, false);
+  assert.equal(
+    plain.runs.some((run) => 'shards' in run),
+    false,
+  );
+});
+
+test('a concurrent sharded census staggers and re-zones every shard of a later run, like an unsharded one', async () => {
+  const seen = [];
+  const capture = async ({ plan, dir, env }) => {
+    seen.push([shardOf(dir).run, shardOf(dir).shard, env]);
+    return {
+      records: plan.map((p) => record(p.unitId)),
+      durationSeconds: 1,
+      resources: { maxRSS: 1 },
+    };
+  };
+  const t = setup({ capture });
+  assert.equal(await quietly(() => t.run('--shards', '2')), 0);
+  const zone = concurrentTimeZone(inherited);
+  assert.deepEqual(
+    seen.sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    [
+      [1, 1, {}],
+      [1, 2, {}],
+      [2, 1, { TZ: zone }],
+      [2, 2, { TZ: zone }],
+    ],
+  );
+});
+
+test('more shards than units gives one shard per unit; --shards 1 is the unsharded capture', async () => {
+  const dirs = [];
+  const capture = ({ plan, dir }) => {
+    dirs.push(path.basename(dir));
+    return {
+      records: plan.map((p) => record(p.unitId)),
+      durationSeconds: 1,
+      resources: { maxRSS: 1 },
+    };
+  };
+  const many = setup({ capture, env: {} });
+  assert.equal(
+    await quietly(() => many.run('--shards', '9', '--runs', '1')),
+    0,
+  );
+  assert.deepEqual(dirs, ['shard-1', 'shard-2', 'shard-3']);
+  assert.equal(
+    validateReceipt(JSON.parse(many.read('receipt.json'))).captureShards,
+    3,
+  );
+  dirs.length = 0;
+  const one = setup({ capture, env: {} });
+  assert.equal(await quietly(() => one.run('--shards', '1', '--runs', '1')), 0);
+  assert.deepEqual(dirs, ['run-1']);
+});
+
+test('a perturbed shard fails the census: a differing shard is NONDETERMINISTIC_ROWS, a dropped one POPULATION_MISMATCH', async () => {
+  const differing = setup({
+    capture: ({ plan, dir }) => {
+      const { run, shard } = shardOf(dir);
+      return {
+        records: plan.map((p) =>
+          record(p.unitId, run === 2 && shard === 2 ? { bv: 1001 } : {}),
+        ),
+        durationSeconds: 1,
+        resources: { maxRSS: 1 },
+      };
+    },
+  });
+  assert.equal(await quietly(() => differing.run('--shards', '2')), 1);
+  const failure = JSON.parse(differing.read('failure.json'));
+  assert.equal(failure.reason, 'NONDETERMINISTIC_ROWS');
+  assert.deepEqual(failure.units, [['battlemechs', 'meks/gamma.mtf']]);
+  const dropped = setup({
+    capture: ({ plan, dir }) => ({
+      records:
+        shardOf(dir).shard === 2 ? [] : plan.map((p) => record(p.unitId)),
+      durationSeconds: 1,
+      resources: { maxRSS: 1 },
+    }),
+  });
+  assert.equal(await quietly(() => dropped.run('--shards', '2')), 1);
+  assert.equal(
+    JSON.parse(dropped.read('failure.json')).reason,
+    'POPULATION_MISMATCH',
+  );
+  assert.equal(dropped.exists('rows.ndjson'), false);
+});
+
+test('a shard that fails is reported only after the other shards have finished', async () => {
+  let otherFinished = false;
+  const t = setup({
+    capture: async ({ plan, dir }) => {
+      if (shardOf(dir).shard === 1)
+        throw new RunError('CAPTURE_INCOMPLETE', 'jest exited 1');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      otherFinished = true;
+      return {
+        records: plan.map((p) => record(p.unitId)),
+        durationSeconds: 1,
+        resources: { maxRSS: 1 },
+      };
+    },
+    env: {},
+  });
+  assert.equal(await quietly(() => t.run('--shards', '2')), 1);
+  assert.equal(otherFinished, true);
+  assert.equal(JSON.parse(t.read('failure.json')).reason, 'CAPTURE_INCOMPLETE');
+});
+
+test('a receipt whose runs disagree with captureShards, or whose shards do not cover the rows, is invalid', async () => {
+  const t = setup();
+  assert.equal(await quietly(() => t.run('--shards', '2')), 0);
+  const receipt = JSON.parse(t.read('receipt.json'));
+  assert.equal(validateReceipt(receipt).captureShards, 2);
+  const { captureShards, ...noCount } = receipt;
+  assert.equal(captureShards, 2);
+  assert.throws(() => validateReceipt(noCount), /captureShards is absent/);
+  const short = structuredClone(receipt);
+  short.runs[1].shards[0].units = 1;
+  assert.throws(() => validateReceipt(short), /do not cover exactly the rows/);
 });

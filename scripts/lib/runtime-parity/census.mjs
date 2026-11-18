@@ -78,6 +78,77 @@ export const isCi = (env) => {
   return value !== '' && value !== 'false' && value !== '0';
 };
 
+/**
+ * `--shards <n>`: how many fresh processes each capture is split across. Default 1, one process over the whole plan as
+ * before, so a local census keeps its footprint (about 1.1 GB per load process, 1.6 GB per reopen process) unless asked.
+ */
+export function selectShardCount(values) {
+  const count = Number(values.shards ?? '1');
+  if (!Number.isInteger(count) || count < 1)
+    throw new Error('--shards must be a positive integer');
+  return count;
+}
+
+/** `count` consecutive parts of the plan, in plan order, whose sizes differ by at most one; never an empty part. */
+export function splitPlan(plan, count) {
+  const parts = Math.min(count, plan.length);
+  const size = Math.floor(plan.length / parts);
+  const extra = plan.length % parts;
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < parts; i++) {
+    const end = start + size + (i < extra ? 1 : 0);
+    out.push(plan.slice(start, end));
+    start = end;
+  }
+  return out;
+}
+
+/** process.resourceUsage() of several processes, each field summed. */
+const sumResources = (list) => {
+  const total = {};
+  for (const resources of list)
+    for (const [key, value] of Object.entries(resources))
+      total[key] = (total[key] ?? 0) + value;
+  return total;
+};
+
+/**
+ * One capture split across `parts` (splitPlan): every part is its own fresh capture process in `<dir>/shard-<n>`, all
+ * started together, with the same environment. Their records are joined in plan order. Every part settles before a
+ * failure is reported, so none outlives the run. With one part this is the capture itself, unchanged.
+ */
+export async function captureInShards(capture, { repoRoot, parts, dir, env }) {
+  if (parts.length === 1)
+    return capture({ repoRoot, plan: parts[0], dir, env });
+  const started = process.hrtime.bigint();
+  const settled = await Promise.allSettled(
+    parts.map((part, i) =>
+      Promise.resolve().then(() =>
+        capture({
+          repoRoot,
+          plan: part,
+          dir: path.join(dir, `shard-${i + 1}`),
+          env,
+        }),
+      ),
+    ),
+  );
+  const failed = settled.find((outcome) => outcome.status === 'rejected');
+  if (failed) throw failed.reason;
+  const results = settled.map((outcome) => outcome.value);
+  return {
+    records: results.flatMap((result) => result.records),
+    durationSeconds: Number(process.hrtime.bigint() - started) / 1e9,
+    resources: sumResources(results.map((result) => result.resources)),
+    shards: results.map((result, i) => ({
+      units: parts[i].length,
+      durationSeconds: result.durationSeconds,
+      resources: result.resources,
+    })),
+  };
+}
+
 /** UTC+14, so its calendar date differs from most zones' for most of the day; UTC-11 if that is already the inherited one. */
 export const concurrentTimeZone = (inherited) =>
   inherited === 'Pacific/Kiritimati'
@@ -273,6 +344,7 @@ export async function runCensus(argv, deps, spec) {
       runs: { type: 'string', default: '2' },
       sequential: { type: 'boolean', default: false },
       concurrent: { type: 'boolean', default: false },
+      shards: { type: 'string', default: '1' },
       'write-baseline': { type: 'boolean', default: false },
       'baseline-dir': { type: 'string' },
       reason: { type: 'string' },
@@ -288,6 +360,7 @@ export async function runCensus(argv, deps, spec) {
     throw new Error('--pr must be a positive integer');
   // Decided with the other flag checks, so a --sequential/--concurrent conflict fails before any input is read.
   const captureMode = selectCaptureMode(values, deps.env ?? process.env);
+  const shardCount = selectShardCount(values);
   const repoRoot = deps.repoRoot ?? spec.repoRoot;
   const capture = deps.capture ?? spec.capture;
   const out = path.resolve(values.out);
@@ -347,7 +420,9 @@ export async function runCensus(argv, deps, spec) {
     // Every capture is its own fresh process over the whole plan in its own work/run-<n>, so they can run
     // together. Either way the runs are kept in index order. Concurrent runs after the first start later and
     // in another time zone (CONCURRENT_START_OFFSET_MS); sequential runs all inherit this process's
-    // environment, as before.
+    // environment, as before. With --shards every capture is instead that many fresh processes over the same
+    // consecutive parts of the plan (work/run-<n>/shard-<m>), so the runs stay independent and comparable.
+    const parts = splitPlan(plan, shardCount);
     const sequential = captureMode === 'sequential';
     const captureOffsetMs = sequential
       ? 0
@@ -361,9 +436,9 @@ export async function runCensus(argv, deps, spec) {
         await new Promise((resolve) =>
           setTimeout(resolve, (index - 1) * captureOffsetMs),
         );
-      return capture({
+      return captureInShards(capture, {
         repoRoot,
-        plan,
+        parts,
         dir: path.join(work, `run-${index}`),
         env: staggered(index) ? { TZ: timeZoneOf(index) } : {},
       });
@@ -376,6 +451,7 @@ export async function runCensus(argv, deps, spec) {
         rowsSha256: sha256(Buffer.from(text)),
         durationSeconds: result.durationSeconds,
         resources: result.resources,
+        ...(result.shards ? { shards: result.shards } : {}),
       };
     };
     const indices = Array.from({ length: runCount }, (_, i) => i + 1);
@@ -445,11 +521,13 @@ export async function runCensus(argv, deps, spec) {
       manifest: { sha256: join.manifestSha256 },
       rows: { count: rows.length, sha256: runs[0].rowsSha256 },
       durationSeconds: Number(process.hrtime.bigint() - started) / 1e9,
-      runs: runs.map(({ rowsSha256, durationSeconds, resources }) => ({
+      runs: runs.map(({ rowsSha256, durationSeconds, resources, shards }) => ({
         rowsSha256,
         durationSeconds,
         resources,
+        ...(shards ? { shards } : {}),
       })),
+      ...(parts.length > 1 ? { captureShards: parts.length } : {}),
       captureMode,
       captureOffsetMs,
       captureTimeZones: indices.map(timeZoneOf),
