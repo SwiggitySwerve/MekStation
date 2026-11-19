@@ -318,7 +318,9 @@ export const ReceiptSchema = z.strictObject({
    * process.resourceUsage() at exit: recorded, never a gate. A sharded capture
    * (`--shards`) is several fresh processes over consecutive parts of the plan:
    * its `resources` is each field summed over them (so `maxRSS` is an upper bound
-   * on their combined peak), and `shards` lists each process in plan order.
+   * on their combined peak), `shardLayout` says how its plan was split
+   * (consecutive parts or by stride; successive runs alternate), and `shards`
+   * lists each process.
    */
   runs: z
     .array(
@@ -326,6 +328,7 @@ export const ReceiptSchema = z.strictObject({
         rowsSha256: sha256Hex,
         durationSeconds: z.number(),
         resources: z.record(z.string(), z.number()),
+        shardLayout: z.enum(['contiguous', 'strided']).optional(),
         shards: z
           .array(
             z.strictObject({
@@ -607,6 +610,8 @@ export const validateReceipt = (receipt) => {
       throw new Error(
         `a run lists ${run.shards?.length ?? 'no'} shard(s) where captureShards is ${shards ?? 'absent'}`,
       );
+    if (Boolean(run.shards) !== Boolean(run.shardLayout))
+      throw new Error('a run names a shard layout only when it has shards');
     if (
       run.shards &&
       run.shards.reduce((sum, shard) => sum + shard.units, 0) !==

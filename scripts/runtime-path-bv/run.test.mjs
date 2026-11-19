@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CONCURRENT_START_OFFSET_MS,
+  assertPartition,
+  captureInShards,
   concurrentTimeZone,
   inheritedTimeZone,
   jestCapture,
   selectCaptureMode,
   selectShardCount,
+  shardLayoutOf,
   splitPlan,
 } from '../lib/runtime-parity/census.mjs';
 import {
@@ -1304,19 +1307,63 @@ const shardOf = (dir) => ({
   shard: Number(/shard-(\d+)/.exec(dir)?.[1] ?? 0),
 });
 
-test('splitPlan gives consecutive parts in plan order whose sizes differ by at most one, never an empty part', () => {
-  const plan = Array.from({ length: 10 }, (_, i) => ({ unitId: `u${i}` }));
-  const parts = splitPlan(plan, 3);
-  assert.deepEqual(
-    parts.map((part) => part.length),
-    [4, 3, 3],
-  );
-  assert.deepEqual(parts.flat(), plan);
-  assert.deepEqual(splitPlan(plan, 1), [plan]);
-  assert.deepEqual(
-    splitPlan(plan.slice(0, 2), 4).map((part) => part.length),
-    [1, 1],
-  );
+test('splitPlan gives consecutive or strided parts in plan order whose sizes differ by at most one, never an empty part', () => {
+  const plan = Array.from({ length: 10 }, (_, i) => ({
+    family: 'battlemechs',
+    unitId: `u${i}`,
+  }));
+  const ids = (parts) => parts.map((part) => part.map((p) => p.unitId));
+  const contiguous = splitPlan(plan, 3);
+  assert.deepEqual(ids(contiguous), [
+    ['u0', 'u1', 'u2', 'u3'],
+    ['u4', 'u5', 'u6'],
+    ['u7', 'u8', 'u9'],
+  ]);
+  assert.deepEqual(contiguous.flat(), plan);
+  assert.deepEqual(ids(splitPlan(plan, 3, 'strided')), [
+    ['u0', 'u3', 'u6', 'u9'],
+    ['u1', 'u4', 'u7'],
+    ['u2', 'u5', 'u8'],
+  ]);
+  for (const layout of ['contiguous', 'strided']) {
+    assert.deepEqual(splitPlan(plan, 1, layout), [plan]);
+    assert.deepEqual(
+      splitPlan(plan.slice(0, 2), 4, layout).map((part) => part.length),
+      [1, 1],
+    );
+    assertPartition(splitPlan(plan, 4, layout), plan);
+  }
+  assert.throws(() => splitPlan(plan, 2, 'random'), /unknown shard layout/);
+  // Successive captures alternate, so the two determinism captures never share a partition.
+  assert.deepEqual([1, 2, 3, 4].map(shardLayoutOf), [
+    'contiguous',
+    'strided',
+    'contiguous',
+    'strided',
+  ]);
+});
+
+test('assertPartition fails closed on a missing, repeated, foreign or empty shard entry', () => {
+  const plan = ['a', 'b', 'c'].map((unitId) => ({
+    family: 'battlemechs',
+    unitId,
+  }));
+  const [a, b, c] = plan;
+  assertPartition([[a, c], [b]], plan);
+  const reasonOfParts = (parts) => reasonOf(() => assertPartition(parts, plan));
+  for (const parts of [
+    [[a], [b]],
+    [
+      [a, b],
+      [b, c],
+    ],
+    [
+      [a, b],
+      [c, { family: 'battlemechs', unitId: 'd' }],
+    ],
+    [[a, b, c], []],
+  ])
+    assert.equal(reasonOfParts(parts), 'POPULATION_MISMATCH');
 });
 
 test('--shards must be a positive integer, checked before any input is read', async () => {
@@ -1340,7 +1387,7 @@ test('--shards must be a positive integer, checked before any input is read', as
   );
 });
 
-test('--shards splits every capture into fresh processes started together, and the outputs are byte-identical to an unsharded run', async () => {
+test('--shards splits every capture into fresh processes started together, run 1 contiguous and run 2 strided, and the outputs are byte-identical to an unsharded run', async () => {
   const calls = [];
   // Both shards of a run must be running at once, even with --sequential captures.
   const arrivals = { 1: barrier(2), 2: barrier(2) };
@@ -1349,7 +1396,8 @@ test('--shards splits every capture into fresh processes started together, and t
     calls.push({ run, shard, units: plan.map((p) => p.unitId), env });
     await arrivals[run]();
     return {
-      records: plan.map((p) => record(p.unitId)),
+      // Each shard returns its units in reverse: the census puts them back in plan order.
+      records: plan.map((p) => record(p.unitId)).reverse(),
       durationSeconds: shard,
       resources: { maxRSS: 10 * shard, userCPUTime: shard },
     };
@@ -1361,10 +1409,31 @@ test('--shards splits every capture into fresh processes started together, and t
     [
       [1, 1, ['alpha', 'beta']],
       [1, 2, ['gamma']],
-      [2, 1, ['alpha', 'beta']],
-      [2, 2, ['gamma']],
+      [2, 1, ['alpha', 'gamma']],
+      [2, 2, ['beta']],
     ],
   );
+  // The merged records are in plan order whatever the layout or the order a shard returned them in.
+  const merged = await captureInShards(
+    async ({ plan: part }) => ({
+      records: part.map((p) => ({ ...p })).reverse(),
+      durationSeconds: 1,
+      resources: { maxRSS: 1 },
+    }),
+    {
+      repoRoot: tmp(),
+      plan: ids.map((unitId) => ({ family: 'battlemechs', unitId })),
+      shards: 2,
+      layout: 'strided',
+      dir: path.join(tmp(), 'run-2'),
+      env: {},
+    },
+  );
+  assert.deepEqual(
+    merged.records.map((r) => r.unitId),
+    ids,
+  );
+  assert.equal(merged.shardLayout, 'strided');
   const whole = setup({ env: {} });
   assert.equal(await quietly(() => whole.run()), 0);
   for (const name of [
@@ -1378,6 +1447,10 @@ test('--shards splits every capture into fresh processes started together, and t
   const receipt = validateReceipt(JSON.parse(sharded.read('receipt.json')));
   assert.equal(receipt.captureShards, 2);
   assert.equal(receipt.deterministic, true);
+  assert.deepEqual(
+    receipt.runs.map((run) => run.shardLayout),
+    ['contiguous', 'strided'],
+  );
   for (const run of receipt.runs) {
     assert.deepEqual(
       run.shards.map((s) => [s.units, s.durationSeconds, s.resources.maxRSS]),
@@ -1464,7 +1537,8 @@ test('a perturbed shard fails the census: a differing shard is NONDETERMINISTIC_
   assert.equal(await quietly(() => differing.run('--shards', '2')), 1);
   const failure = JSON.parse(differing.read('failure.json'));
   assert.equal(failure.reason, 'NONDETERMINISTIC_ROWS');
-  assert.deepEqual(failure.units, [['battlemechs', 'meks/gamma.mtf']]);
+  // Run 2 is strided: its second shard holds beta.
+  assert.deepEqual(failure.units, [['battlemechs', 'meks/beta.mtf']]);
   const dropped = setup({
     capture: ({ plan, dir }) => ({
       records:
@@ -1479,6 +1553,27 @@ test('a perturbed shard fails the census: a differing shard is NONDETERMINISTIC_
     'POPULATION_MISMATCH',
   );
   assert.equal(dropped.exists('rows.ndjson'), false);
+  // Two shards that swap units cover the plan between them, yet each returned units that were not its own.
+  const swapped = setup({
+    capture: ({ plan, dir }) => {
+      const { run, shard } = shardOf(dir);
+      const swap = { alpha: 'alpha', beta: 'gamma', gamma: 'beta' };
+      return {
+        records: plan.map((p) =>
+          record(run === 1 && shard > 0 ? swap[p.unitId] : p.unitId),
+        ),
+        durationSeconds: 1,
+        resources: { maxRSS: 1 },
+      };
+    },
+  });
+  assert.equal(await quietly(() => swapped.run('--shards', '2')), 1);
+  const swapFailure = JSON.parse(swapped.read('failure.json'));
+  assert.equal(swapFailure.reason, 'POPULATION_MISMATCH');
+  assert.match(
+    swapFailure.message,
+    /shard 1: captured a unit that is not in the plan: gamma/,
+  );
 });
 
 test('a shard that fails is reported only after the other shards have finished', async () => {
@@ -1513,4 +1608,10 @@ test('a receipt whose runs disagree with captureShards, or whose shards do not c
   const short = structuredClone(receipt);
   short.runs[1].shards[0].units = 1;
   assert.throws(() => validateReceipt(short), /do not cover exactly the rows/);
+  const noLayout = structuredClone(receipt);
+  delete noLayout.runs[0].shardLayout;
+  assert.throws(
+    () => validateReceipt(noLayout),
+    /names a shard layout only when it has shards/,
+  );
 });

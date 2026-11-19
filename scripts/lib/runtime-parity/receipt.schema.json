@@ -98,6 +98,10 @@
               "type": "number"
             }
           },
+          "shardLayout": {
+            "type": "string",
+            "enum": ["contiguous", "strided"]
+          },
           "shards": {
             "minItems": 2,
             "type": "array",

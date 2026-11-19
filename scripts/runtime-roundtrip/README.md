@@ -26,12 +26,15 @@ one before it and runs under a different `TZ` (`Pacific/Kiritimati`, or `Pacific
 zone), so a row that carries a time- or zone-derived value still fails `NONDETERMINISTIC_ROWS`. `receipt.captureOffsetMs` and
 `receipt.captureTimeZones` record both; a sequential run changes neither.
 
-`--shards N` (default 1) splits every capture into N fresh Jest processes over consecutive parts of the plan, in
-`work/run-N/shard-M/` (each with its own `reopen.db`), started together; their records are joined in plan order and the byte-identity gate compares the
-runs exactly as before, so rows, summary and facts are byte-identical to an unsharded run. Peak memory is about N times one
+`--shards N` (default 1) splits every capture into N fresh Jest processes, in
+`work/run-N/shard-M/` (each with its own `reopen.db`), started together. Run 1 is split into consecutive parts and run 2 by stride (unit i to process i mod N), so
+the two determinism captures never share a partition and a row that depends on which units shared its process fails
+the gate. Completeness fails closed (`POPULATION_MISMATCH`): the parts must partition the plan and each process must
+return exactly its own units. Records are joined in plan order and the byte-identity gate compares the runs exactly as
+before, so rows, summary and facts are byte-identical to an unsharded run. Peak memory is about N times one
 process's `maxRSS`, and with concurrent captures N times `--runs` processes run at once, so the default stays one process
-per capture. `receipt.captureShards` and each run's `shards` (units, wall time and resources per process, in plan order)
-record a sharded run; the run's `resources` is then each field summed over its shards. An unsharded receipt is unchanged.
+per capture. `receipt.captureShards` and each run's `shards` (units, wall time and resources per process, in shard order)
+and each run's `shardLayout` record a sharded run; the run's `resources` is then each field summed over its shards. An unsharded receipt is unchanged.
 
 ## What is cold
 
