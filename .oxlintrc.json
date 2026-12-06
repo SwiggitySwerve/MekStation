@@ -125,9 +125,303 @@
     "@typescript-eslint/prefer-namespace-keyword": "error",
     "@typescript-eslint/triple-slash-reference": "error",
     "no-empty": ["error", { "allowEmptyCatch": false }],
-    "no-console": "warn"
+    "no-console": "warn",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "next/navigation",
+            "message": "Pages Router only: use next/router, next/link, and next/head."
+          },
+          {
+            "name": "next/headers",
+            "message": "Pages Router only: use NextApiRequest headers."
+          },
+          {
+            "name": "next/server",
+            "message": "Pages Router only: use NextApiRequest/NextApiResponse."
+          },
+          {
+            "name": "@/types/systemComponents",
+            "message": "Removed legacy module: import from @/types/core."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
+    {
+      "files": [
+        "src/components/**/*.ts",
+        "src/components/**/*.tsx",
+        "src/pages/**/*.ts",
+        "src/pages/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "next/navigation",
+                "message": "Pages Router only: use next/router, next/link, and next/head."
+              },
+              {
+                "name": "next/headers",
+                "message": "Pages Router only: use NextApiRequest headers."
+              },
+              {
+                "name": "next/server",
+                "message": "Pages Router only: use NextApiRequest/NextApiResponse."
+              },
+              {
+                "name": "@/types/systemComponents",
+                "message": "Removed legacy module: import from @/types/core."
+              },
+              {
+                "name": "better-sqlite3",
+                "message": "Server-only SQLite dependency must not enter browser components or pages."
+              },
+              {
+                "name": "fs",
+                "message": "Node filesystem modules must not enter browser components or pages."
+              },
+              {
+                "name": "node:fs",
+                "message": "Node filesystem modules must not enter browser components or pages."
+              },
+              {
+                "name": "fs/promises",
+                "message": "Node filesystem modules must not enter browser components or pages."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "Node filesystem modules must not enter browser components or pages."
+              },
+              {
+                "name": "child_process",
+                "message": "Node child_process must not enter browser components or pages."
+              },
+              {
+                "name": "node:child_process",
+                "message": "Node child_process must not enter browser components or pages."
+              },
+              {
+                "name": "@/services/persistence/SQLiteService",
+                "allowTypeImports": true,
+                "message": "Server-only SQLiteService must not enter browser components or pages."
+              },
+              {
+                "name": "@/services/campaignPersistence/CampaignPersistenceService",
+                "allowTypeImports": true,
+                "message": "Server-only CampaignPersistenceService must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/DurableMatchStore",
+                "allowTypeImports": true,
+                "message": "Server-only match store must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/ServerMatchHost",
+                "allowTypeImports": true,
+                "message": "Server-only match host must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/MatchHostRegistry",
+                "allowTypeImports": true,
+                "message": "Server-only match registry must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/CampaignHostRegistry",
+                "allowTypeImports": true,
+                "message": "Server-only campaign registry must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/CampaignMatchHost",
+                "allowTypeImports": true,
+                "message": "Server-only campaign host must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/getDefaultMatchStore",
+                "allowTypeImports": true,
+                "message": "Server-only default match store must not enter browser components or pages."
+              },
+              {
+                "name": "@/lib/multiplayer/server/bindMultiplayerSocketConnection",
+                "allowTypeImports": true,
+                "message": "Server-only socket binding must not enter browser components or pages."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/services/persistence/SQLiteService*"],
+                "allowTypeImports": true,
+                "message": "Server-only SQLite modules must not enter browser components or pages."
+              },
+              {
+                "group": [
+                  "@/lib/events/**/SQLite*",
+                  "@/lib/campaign/**/SQLite*"
+                ],
+                "allowTypeImports": true,
+                "message": "Server-only SQLite repositories must not enter browser components or pages."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/lib/multiplayer/server/**/*.ts",
+        "src/pages-modules/api/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "next/navigation",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/headers",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/server",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "@/types/systemComponents",
+                "message": "Removed legacy module: import from @/types/core."
+              },
+              {
+                "name": "react",
+                "message": "Server runtime/API helpers must not import React."
+              },
+              {
+                "name": "react-dom",
+                "message": "Server runtime/API helpers must not import React DOM."
+              },
+              {
+                "name": "zustand",
+                "message": "Server runtime/API helpers must not import client Zustand stores."
+              },
+              {
+                "name": "next/router",
+                "message": "Server runtime/API helpers must not import client router."
+              },
+              {
+                "name": "next/link",
+                "message": "Server runtime/API helpers must not import client Link."
+              },
+              {
+                "name": "next/head",
+                "message": "Server runtime/API helpers must not import client Head."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/stores",
+                  "@/stores/*",
+                  "@/stores/**",
+                  "@/components",
+                  "@/components/*",
+                  "@/components/**",
+                  "@/hooks",
+                  "@/hooks/*",
+                  "@/hooks/**"
+                ],
+                "message": "Server runtime/API helpers must not import browser stores, components, or hooks."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/types/validation/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "next/navigation",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/headers",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/server",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "@/types/systemComponents",
+                "message": "Removed legacy module: import from @/types/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/utils/validation",
+                  "@/utils/validation/*",
+                  "@/utils/validation/**",
+                  "@/services/validation",
+                  "@/services/validation/*",
+                  "@/services/validation/**"
+                ],
+                "message": "Validation dependency direction is types -> pure utils -> services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/utils/validation/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "next/navigation",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/headers",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "next/server",
+                "message": "Pages Router only."
+              },
+              {
+                "name": "@/types/systemComponents",
+                "message": "Removed legacy module: import from @/types/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/services/validation",
+                  "@/services/validation/*",
+                  "@/services/validation/**"
+                ],
+                "message": "Validation dependency direction is types -> pure utils -> services."
+              }
+            ]
+          }
+        ]
+      }
+    },
     {
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": {

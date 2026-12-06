@@ -251,6 +251,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/qc/audit-combat-determinism.mjs
 
+      - name: Check and test agent architecture invariants
+        if: ${{ !cancelled() }}
+        run: |
+          npm run qc:agent-invariants
+          npm run test:agent-invariants
+
       - name: Generate Next.js route types
         if: ${{ !cancelled() }}
         run: npx next typegen
