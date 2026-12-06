@@ -24,31 +24,17 @@ See [`openspec/specs/`](../openspec/specs/) for 38 comprehensive specifications 
 
 ## Documentation Index
 
-### Development
-
-- [Getting Started](./development/getting-started.md) - Project setup and running locally
-- [Coding Standards](./development/coding-standards.md) - TypeScript, React, and code style guidelines
-- [Troubleshooting](./development/troubleshooting.md) - Common issues and solutions
-- [Overview & Deep Dive](./overview.md) - Features, APIs, rules, roadmap
-- [GM Two-Player Campaign Contributing](./development/gm-two-player-campaign-contributing.md) - Store ports, rewind modules, and live-pack conventions
-
-### Architecture
-
-- [Project Structure](./architecture/project-structure.md) - Current file organization
-- [Campaign Combat Loop](./architecture/campaign-combat-loop.md) - End-to-end round trip from contract to campaign state (Wave 5 closure)
-- [Aerospace Combat 2D](./architecture/aerospace-combat-2d.md) - Aerospace-specific combat layer
-
-### Features
+### Active Guides & References
 
 - [GM Two-Player Campaign](./features/gm-two-player-campaign.md) - Operator view of authority, delivery, rewind, evidence, and performance
-
-### Contributing
-
-- [Contributing Guide](./CONTRIBUTING.md) - How to contribute to the project
+- [Release Topology (v2.2.0)](./releases/v2.2.0-topology.md) - Deployment and surface availability topology
+- [Portable Source Provenance](./data/portable-source-provenance.md) - MegaMek / MegaMekLab / MekHQ provenance contract
+- [Coverage Analysis](./development/coverage-analysis.md) - Test and rule coverage ledger
+- [QC Map](./qc/mekstation-qc-map.md) - Verification, invariant, and QC script map
+- [Agent-Text Eval Scorecard](./agent-text-eval/scorecard.md) - Blinded ablation evaluation & pruning record
 
 ## Quick Links
 
-- **Agent Rules**: See [`.cursorrules`](../.cursorrules) for comprehensive development guidelines
-- **File Modularity Spec**: See [`FILE_MODULARITY_SPEC.md`](./FILE_MODULARITY_SPEC.md) for file-size targets and decomposition rules
-- **OpenSpec**: See [`openspec/AGENTS.md`](../openspec/AGENTS.md) for spec-driven development workflow
+- **Root Agent Instructions**: See [`AGENTS.md`](../AGENTS.md) for concise project operational invariants
+- **OpenSpec README**: See [`openspec/README.md`](../openspec/README.md) and [`openspec/config.yaml`](../openspec/config.yaml) for spec workflow
 - **BattleTech Rules**: See [`openspec/specs/`](../openspec/specs/) for all domain specifications

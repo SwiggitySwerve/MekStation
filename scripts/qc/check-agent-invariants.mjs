@@ -24,6 +24,7 @@ import {
   isServerRuntimeSpecifier,
   isTestOrStoryFile,
   resolveImportToSrcRelative,
+  toPosix,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
 
@@ -35,7 +36,33 @@ const POST_PRUNE_BANNED_PATHS = [
   '.cursorignore',
   '.claude_settings.json',
   '.opencode',
+  'docs/FILE_MODULARITY_SPEC.md',
+  'docs/development/eslint-patterns.md',
 ];
+const SUBDIR_AGENTS_SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  '.next',
+  'dist',
+  'build',
+]);
+
+function findSubdirAgentsDocs(root, dir = root, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!SUBDIR_AGENTS_SKIP_DIRS.has(entry.name)) {
+        findSubdirAgentsDocs(root, path.join(dir, entry.name), out);
+      }
+      continue;
+    }
+    if (entry.name === 'AGENTS.md') {
+      const rel = toPosix(path.relative(root, path.join(dir, entry.name)));
+      if (rel !== 'AGENTS.md') out.push(rel);
+    }
+  }
+  return out;
+}
 
 function isCheckableDocToken(token, line) {
   if (
@@ -329,7 +356,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
  */
 export function auditAgentInvariants({
   root = process.cwd(),
-  postPrune = false,
+  postPrune = true,
 } = {}) {
   const violations = [];
   const add = (rule, file, line, message) =>
@@ -381,6 +408,14 @@ export function auditAgentInvariants({
         );
       }
     }
+    for (const rel of findSubdirAgentsDocs(root)) {
+      add(
+        'no-legacy-agent-clutter',
+        rel,
+        1,
+        `Subdirectory AGENTS.md '${rel}' is forbidden; keep rules in executable checks/tests or minimal root AGENTS.md.`,
+      );
+    }
   }
 
   return {
@@ -412,7 +447,7 @@ function printHumanResult(result) {
 function main() {
   const args = process.argv.slice(2);
   let root = process.cwd();
-  let postPrune = false;
+  let postPrune = true;
   let json = false;
 
   for (let i = 0; i < args.length; i++) {
@@ -423,6 +458,10 @@ function main() {
     }
     if (arg === '--post-prune') {
       postPrune = true;
+      continue;
+    }
+    if (arg === '--allow-legacy-clutter') {
+      postPrune = false;
       continue;
     }
     if (arg === '--json') {

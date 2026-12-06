@@ -137,7 +137,7 @@ Assets are downloaded to `public/record-sheets/` (git-ignored) and pinned to a s
 2. **Version updates**: Edit version in `config/mm-data-assets.json`, then re-run fetch
 3. **Active development**: Clone mm-data as sibling (`../mm-data`) and use `fetch:assets:local`
 
-See [Getting Started](docs/development/getting-started.md) for detailed setup instructions.
+See [Documentation Index](docs/README.md) and [AGENTS.md](AGENTS.md) for setup and operational checks.
 
 ---
 
@@ -157,15 +157,14 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 
 ## Documentation
 
-| Topic            | Location                                 |
-| ---------------- | ---------------------------------------- |
-| Project Overview | `docs/overview.md`                       |
-| Getting Started  | `docs/development/getting-started.md`    |
-| Architecture     | `docs/architecture/project-structure.md` |
-| Coding Standards | `docs/development/coding-standards.md`   |
-| OpenSpec Guide   | `openspec/config.yaml`                   |
-| BattleTech Rules | `openspec/specs/`                        |
-| Contributing     | `docs/CONTRIBUTING.md`                   |
+| Topic                  | Location                                  |
+| ---------------------- | ----------------------------------------- |
+| Agent Instructions     | `AGENTS.md`                               |
+| Documentation Index    | `docs/README.md`                          |
+| GM Two-Player Campaign | `docs/features/gm-two-player-campaign.md` |
+| OpenSpec Guide         | `openspec/config.yaml`                    |
+| BattleTech Rules       | `openspec/specs/`                         |
+| Agent-Text Eval Record | `docs/agent-text-eval/scorecard.md`       |
 
 ---
 
