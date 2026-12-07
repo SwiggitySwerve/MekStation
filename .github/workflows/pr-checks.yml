@@ -633,17 +633,18 @@ jobs:
 
       # Advisory reports, moved here from Static Checks (off its critical
       # path), after the timing budgets, build and pack so they change
-      # none of them. They run only on code changes, like this job.
+      # none of them. They run on main pushes / scheduled / manual runs only
+      # (skipped on pull_request to keep PR critical path under 5 minutes).
       # continue-on-error keeps each one from ever failing this job.
       - name: Prepare source-head graphs and prove advisory reporting read-only
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/budget-github.mjs
 
       - name: Upload canonical reporter inputs
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: ci-budget-inputs
@@ -652,7 +653,7 @@ jobs:
           retention-days: 7
 
       - name: Upload in-Actions reporter dry-run proof
-        if: ${{ always() }}
+        if: ${{ always() && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: ci-budget-report-proof
@@ -664,20 +665,20 @@ jobs:
       # need them, as they had after Static Checks generated them; typegen
       # also writes them when the build did not.
       - name: Generate Next.js route types
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: npx next typegen
 
       # tsrs side-check: advisory only. continue-on-error and the step
       # timeouts keep it from ever failing this job, so it never blocks
-      # Lint and Test.
+      # Lint and Test. Gated off pull_request to keep PR wall time under 5 min.
       - name: Install isolated pinned tsrs (advisory)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 5
         run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tsrs" tsrs@0.18.0-ts7.1.0-dev.20260929
 
       - name: Compare TS7 and verified tsrs diagnostics (advisory)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/qc/tsrs-side-check.mjs "$RUNNER_TEMP/tsrs"
@@ -880,14 +881,15 @@ jobs:
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
   #     run on one worker, as before: under 4 workers the customizer
   #     packs time out (run 41810648418).
-  #   - smoke specs keep the config's CI retries. The library suite runs
-  #     on one worker (its flows share the server database); the
-  #     tactical-map visual smoke uses all 4 vCPUs of the runner.
-  # run-ci-e2e allocates the live census across ALL 4 shards by recorded
-  # durations (config/playwright/ci-durations.json), across suite boundaries.
-  # Gate files and the serial smoke file remain atomic; independent library
-  # tests keep one worker. A timing miss changes only a weight. Native
-  # --test-list selection and executed reports must match the planned set.
+  #   - smoke specs keep the config's CI retries. Both the customizer library
+  #     suite (each test saves under a unique per-worker/UUID chassis/model)
+  #     and the tactical-map visual smoke use all 4 vCPUs of the runner and
+  #     split at test boundaries across all 4 shards.
+  # run-ci-e2e allocates the live census across ALL 4 shards by effective
+  # worker-adjusted durations (config/playwright/ci-durations.json), across
+  # suite boundaries. Gate files remain atomic on one worker. A timing miss
+  # changes only a weight. Native --test-list selection and executed reports
+  # must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
   # PLAYWRIGHT_* report env vars; its listing timings upload in e2e-timings.
   # Step gating keeps docs- and openspec-only PRs green.
@@ -969,9 +971,8 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/gates
 
-      # The library flows save and reopen units through the shared server
-      # database, and both viewport variants of a family save the same
-      # chassis, so they run on one worker as before (run 41813722683).
+      # Each library test saves under a unique per-worker/UUID chassis/model
+      # and cleans up its own savedId, so all 4 workers run hermetically.
       - name: Run customizer library suite
         if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
         env:
@@ -979,7 +980,7 @@ jobs:
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts --project=chromium --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/library
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/4 --output=test-results/library
 
       - name: Run tactical-map visual smoke
         if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}

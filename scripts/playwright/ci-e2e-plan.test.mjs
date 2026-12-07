@@ -231,11 +231,11 @@ test('every live test appears exactly once, including a test absent from timings
   assert.equal(plan.count, tests.length);
 });
 
-test('duration allocation is deterministic and keeps serial gate/smoke files intact', () => {
+test('duration allocation is deterministic and keeps serial gate files intact', () => {
   const tests = census();
   const plan = planShards(tests, seed(tests));
   assert.deepEqual(plan, planShards([...tests].reverse(), seed(tests)));
-  for (const file of CI_SUITES.filter(({ name }) => name !== 'library').flatMap(
+  for (const file of CI_SUITES.filter(({ split }) => split !== 'test').flatMap(
     ({ files }) => files,
   )) {
     const owners = plan.shards.filter(({ tasks }) =>
@@ -464,23 +464,31 @@ function rows(files, count = 2) {
   );
 }
 
-test('suite fields pin library per-test splitting and data per-file weights', () => {
+test('suite fields pin library and smoke per-test splitting, workers, and data per-file weights', () => {
   const library = CI_SUITES.find(({ name }) => name === 'library');
   assert.equal(library.split, 'test');
+  assert.equal(library.workers, 4);
+  const smoke = CI_SUITES.find(({ name }) => name === 'smoke');
+  assert.equal(smoke.split, 'test');
+  assert.equal(smoke.workers, 4);
   const data = suitesForDataSpecs(['e2e/zz-data.spec.ts']).find(
     ({ name }) => name === 'data',
   );
   assert.equal(data.fileWeights, true);
-  for (const suite of CI_SUITES.filter(({ name }) => name !== 'library'))
+  for (const suite of CI_SUITES.filter(
+    ({ name }) => name !== 'library' && name !== 'smoke',
+  ))
     assert.equal(suite.split ?? 'file', 'file', suite.name);
 
-  // Behaviour, not just the fields: two equally heavy library tests land on
-  // different shards, and a data file weighs its measured file duration.
+  // Behaviour, not just the fields: two equally heavy library or smoke tests
+  // land on different shards, and a data file weighs its measured file duration.
   const tests = [...census(), ...rows(['zz-data.spec.ts'])];
   const timing = seed(tests);
   for (const row of tests) {
     timing.milliseconds[row.key] =
-      row.file === library.files[0] ? 1_000_000 : 1;
+      row.file === library.files[0] || row.file === smoke.files[0]
+        ? 1_000_000
+        : 1;
   }
   timing.fileMilliseconds = { 'zz-data.spec.ts': 60_000 };
   const plan = planShards(tests, timing, 2, ['e2e/zz-data.spec.ts']);
@@ -488,6 +496,10 @@ test('suite fields pin library per-test splitting and data per-file weights', ()
     tasks.some(({ suite }) => suite === 'library'),
   );
   assert.equal(libraryShards.length, 2);
+  const smokeShards = plan.shards.filter(({ tasks }) =>
+    tasks.some(({ suite }) => suite === 'smoke'),
+  );
+  assert.equal(smokeShards.length, 2);
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
@@ -557,7 +569,7 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       'e2e/customizer-library-open.spec.ts',
       '--test-list=l.txt',
       '--project=chromium',
-      '--workers=1',
+      '--workers=4',
       '--ignore-snapshots',
       '--output=test-results/library',
     ],
@@ -599,10 +611,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner as it stood on origin/main before this refactor.
+  // Pinned from the planner with library/smoke at 4 workers, smoke per-test
+  // split, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '14e9b2fe892e94edd9bc7882a9d027623a2a838d867c5fc467772a51134c6cbe',
+    'c8f3e7072a49be239e7349cd93aa8a3118eaaa12a31dc6f5bda18eeba6f0dc6f',
   );
 });
 
