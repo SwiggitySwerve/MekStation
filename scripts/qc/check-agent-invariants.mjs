@@ -329,7 +329,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
  */
 export function auditAgentInvariants({
   root = process.cwd(),
-  postPrune = false,
+  postPrune = true,
 } = {}) {
   const violations = [];
   const add = (rule, file, line, message) =>
@@ -412,7 +412,7 @@ function printHumanResult(result) {
 function main() {
   const args = process.argv.slice(2);
   let root = process.cwd();
-  let postPrune = false;
+  let postPrune = true;
   let json = false;
 
   for (let i = 0; i < args.length; i++) {
@@ -423,6 +423,10 @@ function main() {
     }
     if (arg === '--post-prune') {
       postPrune = true;
+      continue;
+    }
+    if (arg === '--allow-legacy-clutter') {
+      postPrune = false;
       continue;
     }
     if (arg === '--json') {

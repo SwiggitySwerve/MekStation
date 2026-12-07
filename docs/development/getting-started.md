@@ -206,4 +206,4 @@ Business logic is in `src/services/`:
 
 1. Read [Coding Standards](./coding-standards.md) for development guidelines
 2. Explore OpenSpec specs for domain knowledge
-3. Check `.cursorrules` for project-specific rules
+3. Check `AGENTS.md` for project-specific rules

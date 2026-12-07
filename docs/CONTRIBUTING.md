@@ -18,7 +18,7 @@ Be respectful, inclusive, and constructive in all interactions. We're all here t
 ### Before Making Changes
 
 1. Check [`openspec/specs/`](../openspec/specs/) for relevant domain specifications
-2. Review [`.cursorrules`](../.cursorrules) for coding standards
+2. Review [`AGENTS.md`](../AGENTS.md) for coding standards
 3. Run `npx openspec list` to see any active changes
 
 ### Making Changes

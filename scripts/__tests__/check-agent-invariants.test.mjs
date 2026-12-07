@@ -166,12 +166,28 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     );
   });
 
-  it('rejects reintroduced deprecated clutter when postPrune is true', () => {
+  it('rejects reintroduced deprecated clutter by default and allows subdirectory AGENTS.md', () => {
     const dir = createTempRepo({
+      'AGENTS.md': '# Root instructions\n',
       '.cursorrules': '# stale rules\n',
+      'src/engine/AGENTS.md': '# domain guide\n',
     });
-    const result = auditAgentInvariants({ root: dir, postPrune: true });
+    const result = auditAgentInvariants({ root: dir });
     assert.equal(result.ok, false);
-    assert.equal(result.violations[0].rule, 'no-legacy-agent-clutter');
+    const clutter = result.violations.filter(
+      (v) => v.rule === 'no-legacy-agent-clutter',
+    );
+    assert.deepEqual(
+      clutter.map((v) => v.file),
+      ['.cursorrules'],
+    );
+  });
+
+  it('skips the clutter ban when postPrune is false', () => {
+    const dir = createTempRepo({ '.cursorrules': '# stale rules\n' });
+    const result = auditAgentInvariants({ root: dir, postPrune: false });
+    assert.ok(
+      !result.violations.some((v) => v.rule === 'no-legacy-agent-clutter'),
+    );
   });
 });
