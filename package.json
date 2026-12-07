@@ -133,6 +133,7 @@
     "maintain:scan": "node scripts/maintenance/scan-maintenance.mjs",
     "maintain:scan:gate": "node scripts/maintenance/scan-maintenance.mjs --scope=src --baseline=docs/qc/maintenance-baseline.json --fail-on-regression",
     "qc:validate": "node scripts/qc/validate-qc-registry.mjs",
+    "qc:domain-ownership": "node scripts/qc/check-domain-ownership.cjs",
     "qc:app-shell-routes:validate": "node scripts/qc/validate-qc-registry.mjs --app-shell-routes-only",
     "qc:app-completion": "node scripts/qc/validate-app-completion-gate.mjs",
     "qc:app-completion:release": "node scripts/qc/validate-app-completion-gate.mjs --fail-on-release-gaps",
