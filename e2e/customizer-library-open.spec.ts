@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -31,6 +32,11 @@ const VIEWPORTS = [
 
 const COMMON_TABS = ['Overview', 'Structure', 'Armor', 'Equipment'];
 const TAIL_TABS = ['Preview', 'Fluff'];
+
+/** Per-test unique suffix so parallel workers never collide in the shared server DB. */
+function uniqueTag(info: { parallelIndex: number }): string {
+  return `w${info.parallelIndex}-${randomUUID().slice(0, 8)}`;
+}
 
 interface OpenCase {
   label: string;
@@ -1319,7 +1325,7 @@ test.describe('library persistence and printing', () => {
               exact: true,
             });
             // A deliberately long saved name exercises long-label layout.
-            const chassis = `Flow ${unit.chassis} Long Label Layout Check ${Date.now()}-${info.workerIndex}`;
+            const chassis = `Flow ${unit.chassis} Long Label Layout Check ${uniqueTag(info)}`;
             const model = `Saved ${viewport.width}`;
             await fill(
               page,
@@ -1535,7 +1541,7 @@ test.describe('library persistence and printing', () => {
             exact: true,
           });
           await expect(button).toBeDisabled();
-          const model = `Clone ${Date.now()}-${info.workerIndex}`;
+          const model = `Clone ${uniqueTag(info)}`;
           await save.getByLabel('Variant Designation').fill(model);
           await expect(button).toBeEnabled();
           const posted = page.waitForResponse(
@@ -1668,7 +1674,7 @@ test.describe('library persistence and printing', () => {
     test(`ProtoMech EDP armor: ${variant.model || 'base'} edit, save, reload and reopen @customizer`, async ({
       page,
       request,
-    }) => {
+    }, info) => {
       let savedId: string | undefined;
       try {
         await page.goto('/customizer');
@@ -1694,7 +1700,7 @@ test.describe('library persistence and printing', () => {
           name: 'Save Unit',
           exact: true,
         });
-        const chassis = `Flow EDP ${variant.model || 'base'} ${Date.now()}`;
+        const chassis = `Flow EDP ${variant.model || 'base'} ${uniqueTag(info)}`;
         await save.getByLabel('Chassis Name').fill(chassis);
         await save.getByLabel('Variant Designation').fill('Saved Armor');
         const posted = page.waitForResponse(
@@ -1741,7 +1747,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Main Gun: remove the weapon, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item a-2: the Main Gun tab reads the real mount, edits it, and the
     // edit survives the browser draft and the saved library copy.
     let savedId: string | undefined;
@@ -1765,7 +1771,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Centaur Main Gun ${Date.now()}`;
+      const chassis = `Flow Centaur Main Gun ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Gun');
       const posted = page.waitForResponse(
@@ -1811,7 +1817,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Equipment: add a weapon, place it, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item b: the Equipment tab offers only what MegaMekLab's
     // ProtoMekUtil.isProtoMekEquipment accepts, places a mount in an arm, and the
     // placement survives the browser draft and the saved library copy. There is no
@@ -1844,7 +1850,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Centaur Equipment ${Date.now()}`;
+      const chassis = `Flow Centaur Equipment ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Arm');
       const posted = page.waitForResponse(
@@ -1896,7 +1902,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Structure: an ultraheavy keeps its jump through edit, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item b3b: MegaMekLab locks only a glider's jump spinner
     // (MovementView.java:265-268), and its walk and jump limits are the motive minimum,
     // the engine and TestProtoMek.maxJumpMP, not weight-class caps. Sprite Ultraheavy 3
@@ -1919,7 +1925,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Sprite UH ${Date.now()}`;
+      const chassis = `Flow Sprite UH ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Jump');
       const posted = page.waitForResponse(
@@ -1967,7 +1973,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Structure: a 13 t quad keeps its motive and tonnage through re-select, edit, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item b3d: ultraheavy is a mass above 9 t, not a chassis
     // (PMChassisView.java:205-207), and the tonnage spinner is 2-15 t for every motive
     // (PMChassisView.java:79). Boggart Ultraheavy 2 is a 13 t quad: re-selecting Quad
@@ -1999,7 +2005,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Boggart UH ${Date.now()}`;
+      const chassis = `Flow Boggart UH ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Mass');
       const posted = page.waitForResponse(
