@@ -197,11 +197,11 @@ test('an empty flow requires a pending spec', (t) => {
   assert.throws(() => checkSharedFlows(root), /needs specs or pendingSpecs/);
 });
 
-test('the GM ledger runs exactly once in the one-worker, zero-retry PR gates', () => {
+test('the GM ledger runs exactly once in the zero-retry PR gates', () => {
   const file = 'gm-campaign-ledger-control-plane.spec.ts';
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   assert.ok(gates.files.includes(file));
-  assert.equal(gates.workers, 1);
+  assert.equal(gates.workers, 2);
   assert.ok(gates.options.includes('--retries=0'));
   const tests = census();
   const plan = planShards(tests, seed(tests));
@@ -255,7 +255,7 @@ test('the slowest file is allocated first across suite boundaries', () => {
   // spill onto shard 1 however many PR specs the suites list.
   for (const { key } of slow) timing.milliseconds[key] = 1_000_000;
   const plan = planShards(tests, timing);
-  assert.equal(plan.shards[0].milliseconds, 2_000_000);
+  assert.equal(plan.shards[0].milliseconds, 1_000_000);
   assert.equal(plan.shards[0].tasks.length, 1);
   assert.equal(plan.shards[0].tasks[0].suite, 'gates');
 });
@@ -615,7 +615,7 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   // split, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    'c8f3e7072a49be239e7349cd93aa8a3118eaaa12a31dc6f5bda18eeba6f0dc6f',
+    '1a0453dfa750c31787d97ad540b5969a2dbb9ab0302be692054a6f5181f26fba',
   );
 });
 

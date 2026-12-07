@@ -140,7 +140,7 @@ test('no unit change returns empty without reading a repository and preserves th
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'cc1c86cc3cedca6864a03c354811d5beac65bfef5c66421e2f04cd0e384bc98f',
+    '51f2ce8a42e8fffe5637bb922a71cd96972d1ee36e0573d95292e9eabf87341c',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),

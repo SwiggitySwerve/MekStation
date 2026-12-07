@@ -9,7 +9,7 @@ import { median } from '../lib/statistics.mjs';
 export const CI_SUITES = [
   {
     name: 'gates',
-    workers: 1,
+    workers: 2,
     options: ['--retries=0', '--trace=retain-on-failure'],
     files: [
       'active-session-recovery.spec.ts',
