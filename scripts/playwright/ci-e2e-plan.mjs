@@ -9,7 +9,7 @@ import { median } from '../lib/statistics.mjs';
 export const CI_SUITES = [
   {
     name: 'gates',
-    workers: 2,
+    workers: 1,
     options: ['--retries=0', '--trace=retain-on-failure'],
     files: [
       'active-session-recovery.spec.ts',
@@ -323,7 +323,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     if (rawDuration === undefined) unknown++;
     group.tests.push(test);
     // Weigh by effective wall-clock duration (raw test time divided by the
-    // suite's worker count) so 2-worker gate files balance evenly across shards
+    // suite's worker count) so 1-worker gate files balance evenly across shards
     // alongside 4-worker library and smoke tests.
     group.milliseconds += (rawDuration ?? fallback) / suite.workers;
     groups.set(groupKey, group);

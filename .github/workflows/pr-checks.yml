@@ -879,15 +879,15 @@ jobs:
   #     anchor can never retry to green, and with
   #     --trace=retain-on-failure, because the config's
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
-  #     run on 2 workers with file-level sharding (avoiding the 4-worker
-  #     customizer timeout from run 41810648418 while eliminating shard skew).
+  #     run on one worker to avoid CPU/server contention timeouts under
+  #     --retries=0 (observed on main runs 47783922390 and 47785466093).
   #   - smoke specs keep the config's CI retries. Both the customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke use all 4 vCPUs of the runner and
   #     split at test boundaries across all 4 shards.
   # run-ci-e2e allocates the live census across ALL 4 shards by effective
   # worker-adjusted durations (config/playwright/ci-durations.json), across
-  # suite boundaries. Gate files remain atomic on 2 workers. A timing miss
+  # suite boundaries. Gate files remain atomic on one worker. A timing miss
   # changes only a weight. Native --test-list selection and executed reports
   # must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
@@ -969,7 +969,7 @@ jobs:
           # The smoke steps write their own report folders.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=2 --shard=${{ matrix.shard }}/4 --output=test-results/gates
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/gates
 
       # Each library test saves under a unique per-worker/UUID chassis/model
       # and cleans up its own savedId, so all 4 workers run hermetically.
