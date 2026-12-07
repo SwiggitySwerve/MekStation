@@ -1,6 +1,9 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
-import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairTicket,
+  RepairTicketStatus,
+} from '@/types/campaign/RepairTicket';
 import type {
   IUnitCombatState,
   IUnitMaxState,
@@ -10,6 +13,54 @@ import {
   consumeRequiredParts,
   hasRequiredParts,
 } from '@/lib/campaign/partsInventory';
+
+/**
+ * Canonical transition table for repair ticket statuses.
+ * `completed` and `cancelled` are terminal absorbing states.
+ */
+export const REPAIR_TICKET_TRANSITIONS: Readonly<
+  Record<RepairTicketStatus, readonly RepairTicketStatus[]>
+> = Object.freeze({
+  queued: Object.freeze([
+    'in-progress',
+    'parts-needed',
+    'completed',
+    'cancelled',
+  ] as const),
+  'in-progress': Object.freeze([
+    'queued',
+    'parts-needed',
+    'completed',
+    'cancelled',
+  ] as const),
+  'parts-needed': Object.freeze([
+    'queued',
+    'in-progress',
+    'completed',
+    'cancelled',
+  ] as const),
+  completed: Object.freeze([] as const),
+  cancelled: Object.freeze([] as const),
+});
+
+export function canTransitionRepairTicketStatus(
+  from: RepairTicketStatus,
+  to: RepairTicketStatus,
+): boolean {
+  if (!Object.hasOwn(REPAIR_TICKET_TRANSITIONS, from)) return false;
+  return REPAIR_TICKET_TRANSITIONS[from].includes(to);
+}
+
+export function transitionRepairTicketStatus(
+  ticket: IRepairTicket,
+  to: RepairTicketStatus,
+): IRepairTicket | null {
+  if (ticket.status === to) return ticket;
+  if (!canTransitionRepairTicketStatus(ticket.status, to)) return null;
+  return to === 'completed'
+    ? { ...ticket, status: to, remainingHours: 0 }
+    : { ...ticket, status: to };
+}
 
 export function applyCompletedRepair(
   state: IUnitCombatState,
@@ -34,6 +85,10 @@ export function applyCompletedRepair(
       return replaceComponent(state, ticket, updatedAt);
     case 'heat-recovery':
       return { ...state, heatEnd: 0, lastUpdated: updatedAt };
+    default: {
+      const unreachable: never = ticket.kind;
+      throw new Error(`Unhandled repair ticket kind: ${String(unreachable)}`);
+    }
   }
 }
 
@@ -147,6 +202,11 @@ export function isActiveRepairTicket<
     case 'cancelled':
     case 'done':
       return false;
+    default: {
+      const unreachable: never = ticket.status;
+      void unreachable;
+      return false;
+    }
   }
 }
 
