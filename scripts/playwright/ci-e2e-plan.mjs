@@ -11,6 +11,7 @@ export const CI_SUITES = [
     name: 'gates',
     workers: 2,
     options: ['--retries=0', '--trace=retain-on-failure'],
+    split: 'test',
     files: [
       'active-session-recovery.spec.ts',
       'seam-roster-materialization-handoff.spec.ts',
@@ -299,8 +300,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   let unknown = 0;
   for (const test of tests) {
     const suite = suiteFor(test, suites);
-    // Keep gate files intact; library and smoke split at test boundaries so
-    // their independent cases balance evenly across all shards.
+    // Keep file-level suites (data, nightly) intact; gates, library and smoke
+    // split at test boundaries so their independent cases balance evenly across
+    // all shards.
     const groupKey = suite.split === 'test' ? test.key : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,

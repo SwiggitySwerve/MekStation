@@ -1586,3 +1586,40 @@ describe('test result cache key: generated outputs are not inputs', () => {
     expect(keyOf(root, 'src/reader.test.ts').key).not.toBe(before.key);
   });
 });
+
+describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
+  const realRoot = path.resolve(__dirname, '../..');
+  const rendererFiles = [
+    'src/components/settings/useElectron.ts',
+    'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+  ];
+
+  it('never import node fs in exempted renderer files', () => {
+    for (const rel of rendererFiles) {
+      const source = fs.readFileSync(path.join(realRoot, rel), 'utf8');
+      expect(source).not.toMatch(/from\s+['"](?:node:)?fs(?:\/promises)?['"]/);
+      expect(source).not.toMatch(
+        /require\s*\(\s*['"](?:node:)?fs(?:\/promises)?['"]\s*\)/,
+      );
+    }
+  });
+
+  it('does not key renderer settings tests repo-wide for IElectronAPI.readFile', () => {
+    const root = makeRepo({
+      'src/components/settings/useElectron.ts':
+        'export interface IElectronAPI { readFile(p: string): Promise<void>; }\nexport function useElectron() { return null; }\n',
+      'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx':
+        "import { useElectron } from '../useElectron';\nconst api = { readFile: jest.fn() };\ntest('x', () => expect(useElectron() ?? api).toBeTruthy());\n",
+      'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx':
+        "import { useElectron } from '../useElectron';\ntest('x', () => expect(useElectron()).toBeNull());\n",
+    });
+    for (const testRel of [
+      'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+      'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx',
+    ]) {
+      const result = keyOf(root, testRel);
+      expect(result.unkeyable).toBeUndefined();
+      expect(result.repoWide).toBe(false);
+    }
+  });
+});

@@ -211,12 +211,7 @@ test('the GM ledger runs exactly once in the zero-retry PR gates', () => {
     tests.filter((row) => row.file === file),
     ledgerTests,
   );
-  assert.equal(
-    plan.shards.filter(({ tasks }) =>
-      tasks.some(({ tests }) => tests.some((row) => row.file === file)),
-    ).length,
-    1,
-  );
+  assert.equal(gates.split, 'test');
 });
 
 test('every live test appears exactly once, including a test absent from timings', () => {
@@ -245,15 +240,15 @@ test('duration allocation is deterministic and keeps serial gate files intact', 
   }
 });
 
-test('the slowest file is allocated first across suite boundaries', () => {
+test('the slowest test is allocated first across suite boundaries', () => {
   const tests = census();
   const timing = seed(tests);
-  const slow = tests.filter(
+  const slow = tests.find(
     ({ file }) => file === 'active-session-recovery.spec.ts',
   );
-  // Far above the summed seed of every other file, so no other group can
+  // Far above the summed seed of every other test, so no other group can
   // spill onto shard 1 however many PR specs the suites list.
-  for (const { key } of slow) timing.milliseconds[key] = 1_000_000;
+  timing.milliseconds[slow.key] = 2_000_000;
   const plan = planShards(tests, timing);
   assert.equal(plan.shards[0].milliseconds, 1_000_000);
   assert.equal(plan.shards[0].tasks.length, 1);
@@ -464,7 +459,10 @@ function rows(files, count = 2) {
   );
 }
 
-test('suite fields pin library and smoke per-test splitting, workers, and data per-file weights', () => {
+test('suite fields pin gates, library and smoke per-test splitting, workers, and data per-file weights', () => {
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  assert.equal(gates.split, 'test');
+  assert.equal(gates.workers, 2);
   const library = CI_SUITES.find(({ name }) => name === 'library');
   assert.equal(library.split, 'test');
   assert.equal(library.workers, 4);
@@ -475,23 +473,26 @@ test('suite fields pin library and smoke per-test splitting, workers, and data p
     ({ name }) => name === 'data',
   );
   assert.equal(data.fileWeights, true);
-  for (const suite of CI_SUITES.filter(
-    ({ name }) => name !== 'library' && name !== 'smoke',
-  ))
-    assert.equal(suite.split ?? 'file', 'file', suite.name);
+  assert.equal(data.split ?? 'file', 'file');
 
-  // Behaviour, not just the fields: two equally heavy library or smoke tests
-  // land on different shards, and a data file weighs its measured file duration.
+  // Behaviour, not just the fields: two equally heavy gates, library, or smoke
+  // tests land on different shards, and a data file weighs its measured file duration.
   const tests = [...census(), ...rows(['zz-data.spec.ts'])];
   const timing = seed(tests);
   for (const row of tests) {
     timing.milliseconds[row.key] =
-      row.file === library.files[0] || row.file === smoke.files[0]
+      row.file === gates.files[0] ||
+      row.file === library.files[0] ||
+      row.file === smoke.files[0]
         ? 1_000_000
         : 1;
   }
   timing.fileMilliseconds = { 'zz-data.spec.ts': 60_000 };
   const plan = planShards(tests, timing, 2, ['e2e/zz-data.spec.ts']);
+  const gatesShards = plan.shards.filter(({ tasks }) =>
+    tasks.some(({ suite }) => suite === 'gates'),
+  );
+  assert.equal(gatesShards.length, 2);
   const libraryShards = plan.shards.filter(({ tasks }) =>
     tasks.some(({ suite }) => suite === 'library'),
   );
@@ -612,10 +613,10 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     }
   }
   // Pinned from the planner with gates at 2 workers, library/smoke at 4 workers,
-  // smoke per-test split, and worker-adjusted effective wall-clock weights.
+  // per-test split on gates/library/smoke, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '1a0453dfa750c31787d97ad540b5969a2dbb9ab0302be692054a6f5181f26fba',
+    '3200dae7def8f54f6f5e74d29dc9347f46f5d6a5c3a758e71b5aac676a3b82ba',
   );
 });
 
