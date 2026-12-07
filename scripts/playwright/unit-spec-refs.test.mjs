@@ -134,13 +134,13 @@ test('no unit change returns empty without reading a repository and preserves th
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
-  // Pinned for the worker-adjusted planner (gates 2 workers, library/smoke 4 workers, smoke split=test).
+  // Pinned for the worker-adjusted planner (gates 1 worker, library/smoke 4 workers, smoke split=test).
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    '51f2ce8a42e8fffe5637bb922a71cd96972d1ee36e0573d95292e9eabf87341c',
+    'cc1c86cc3cedca6864a03c354811d5beac65bfef5c66421e2f04cd0e384bc98f',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),

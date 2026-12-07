@@ -197,11 +197,11 @@ test('an empty flow requires a pending spec', (t) => {
   assert.throws(() => checkSharedFlows(root), /needs specs or pendingSpecs/);
 });
 
-test('the GM ledger runs exactly once in the zero-retry PR gates', () => {
+test('the GM ledger runs exactly once in the one-worker, zero-retry PR gates', () => {
   const file = 'gm-campaign-ledger-control-plane.spec.ts';
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   assert.ok(gates.files.includes(file));
-  assert.equal(gates.workers, 2);
+  assert.equal(gates.workers, 1);
   assert.ok(gates.options.includes('--retries=0'));
   const tests = census();
   const plan = planShards(tests, seed(tests));
@@ -250,7 +250,7 @@ test('the slowest test is allocated first across suite boundaries', () => {
   // spill onto shard 1 however many PR specs the suites list.
   timing.milliseconds[slow.key] = 2_000_000;
   const plan = planShards(tests, timing);
-  assert.equal(plan.shards[0].milliseconds, 1_000_000);
+  assert.equal(plan.shards[0].milliseconds, 2_000_000);
   assert.equal(plan.shards[0].tasks.length, 1);
   assert.equal(plan.shards[0].tasks[0].suite, 'gates');
 });
@@ -462,7 +462,7 @@ function rows(files, count = 2) {
 test('suite fields pin gates, library and smoke per-test splitting, workers, and data per-file weights', () => {
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   assert.equal(gates.split, 'test');
-  assert.equal(gates.workers, 2);
+  assert.equal(gates.workers, 1);
   const library = CI_SUITES.find(({ name }) => name === 'library');
   assert.equal(library.split, 'test');
   assert.equal(library.workers, 4);
@@ -612,11 +612,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with gates at 2 workers, library/smoke at 4 workers,
+  // Pinned from the planner with gates at 1 worker, library/smoke at 4 workers,
   // per-test split on gates/library/smoke, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '3200dae7def8f54f6f5e74d29dc9347f46f5d6a5c3a758e71b5aac676a3b82ba',
+    '1dfe05ab90a3faf892fb03217ecb3fa62a08f156abfe5a89d063d549a64938ee',
   );
 });
 

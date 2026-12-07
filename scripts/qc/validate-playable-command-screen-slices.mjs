@@ -90,10 +90,10 @@ const slices = [
       'Tactical map/dock command preview, invalid reason, GM tactical entry, and commit parity.',
     anchors: [
       'src/components/gameplay/__tests__/GameplayLayout.tacticalProjectionFrame.test.tsx',
-      'src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.02.test.tsx',
+      'src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.test.tsx',
       'src/pages-modules/gameplay/games/__tests__/gmTacticalInterventionSurface.test.ts',
     ],
-    command: `${npmCommand} test -- --watchAll=false --runTestsByPath src/components/gameplay/__tests__/GameplayLayout.tacticalProjectionFrame.test.tsx src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.02.test.tsx src/pages-modules/gameplay/games/__tests__/gmTacticalInterventionSurface.test.ts --runInBand`,
+    command: `${npmCommand} test -- --watchAll=false --runTestsByPath src/components/gameplay/__tests__/GameplayLayout.tacticalProjectionFrame.test.tsx src/components/gameplay/TacticalActionDock/__tests__/TacticalActionDock.test.tsx src/pages-modules/gameplay/games/__tests__/gmTacticalInterventionSurface.test.ts --runInBand`,
   },
   {
     id: 'readiness-stable',
