@@ -194,7 +194,6 @@ module.exports = createJestConfig({
     '!**/*.d.ts',
     '!**/*.fragment.{js,jsx,ts,tsx}',
   ],
-  coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   coverageThreshold: {
     global: {
       statements: 55,

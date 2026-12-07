@@ -332,4 +332,47 @@ describe('update-test-durations CLI', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('accepts cached-tests timingFiles reports from CI artifacts', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-cli-'));
+    try {
+      const report1 = path.join(dir, 'shard-1.json');
+      const report2 = path.join(dir, 'shard-2.json');
+      const out = path.join(dir, 'out.json');
+      fs.writeFileSync(
+        report1,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 2412,
+            'src/fast.test.ts': 500,
+          },
+        }),
+      );
+      fs.writeFileSync(
+        report2,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 3106,
+            'src/a.test.ts': 1495,
+          },
+        }),
+      );
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts/jest/update-test-durations.mjs'),
+          '--out',
+          out,
+          report1,
+          report2,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.status).toBe(0);
+      const written = JSON.parse(fs.readFileSync(out, 'utf8')) as Durations;
+      expect(written).toEqual({ 'src/a.test.ts': 1500, 'src/b.test.ts': 3110 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
