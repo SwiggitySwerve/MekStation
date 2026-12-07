@@ -360,5 +360,26 @@ describe('EncounterLifecycle exhaustive BFS model check', () => {
         err: expect.any(String),
       });
     }
+
+    const draft = toEncounter({
+      status: EncounterStatus.Draft,
+      gameSessionId: undefined,
+      hasPlayerForce: true,
+      hasOpponentForce: true,
+      hasVictoryConditions: true,
+    });
+    const ready = toEncounter({
+      status: EncounterStatus.Ready,
+      gameSessionId: undefined,
+      hasPlayerForce: true,
+      hasOpponentForce: true,
+      hasVictoryConditions: true,
+    });
+    expect(
+      encounterTransitionError(draft, EncounterStatus.Ready, 'stale-s1'),
+    ).toEqual(expect.any(String));
+    expect(
+      encounterTransitionError(ready, EncounterStatus.Draft, 'stale-s1'),
+    ).toEqual(expect.any(String));
   });
 });

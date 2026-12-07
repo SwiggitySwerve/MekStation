@@ -21,8 +21,6 @@ import type {
 } from './campaignSaveState.types';
 
 export {
-  CAMPAIGN_SAVE_TRANSITIONS,
-  canTransitionCampaignSaveState,
   type CampaignFlushSkipReason,
   type CampaignSaveEvent,
   type CampaignSavePosture,
@@ -330,7 +328,8 @@ export function reduceCampaignSaveState(
         }),
       };
     case 'edited':
-      return withContextPatch(withPendingEdits(state), {
+      return withContextPatch(state, {
+        dirty: true,
         editSeq: state.editSeq + 1,
         campaignId: state.campaignId ?? event.liveCampaignId,
       });

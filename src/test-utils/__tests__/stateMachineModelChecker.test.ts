@@ -179,6 +179,37 @@ describe('stateMachineModelChecker', () => {
       if (byDepth.proved) throw new Error('Expected truncation');
       expect(byDepth.reason).toBe('truncated');
     });
+
+    it('checks state invariants even when a transition lands on an already-visited abstract stateKey', () => {
+      interface IAbstractState {
+        readonly phase: 'a' | 'b';
+        readonly corrupt: boolean;
+      }
+      const result = verifyStateMachine<IAbstractState, 'advance' | 'corrupt'>({
+        initialState: { phase: 'a', corrupt: false },
+        actions: ['advance', 'corrupt'],
+        step: (s, a) => {
+          if (a === 'advance') return { phase: 'b', corrupt: false };
+          return s.phase === 'b' ? { phase: 'a', corrupt: true } : null;
+        },
+        stateKey: (s) => s.phase,
+        invariants: [
+          {
+            name: 'never-corrupt',
+            check: (s) => !s.corrupt,
+          },
+        ],
+      });
+
+      expect(result.proved).toBe(false);
+      if (result.proved || result.reason === 'truncated') {
+        throw new Error('Expected invariant violation');
+      }
+      expect(result.reason).toBe('invariant-violation');
+      expect(result.violationName).toBe('never-corrupt');
+      expect(result.counterexample).toEqual(['advance', 'corrupt']);
+      expect(result.statesExplored).toBe(2);
+    });
   });
 
   describe('checkStatefulProperties (seeded PRNG + 1-minimal shrinking)', () => {

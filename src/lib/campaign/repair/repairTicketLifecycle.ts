@@ -51,17 +51,6 @@ export function canTransitionRepairTicketStatus(
   return REPAIR_TICKET_TRANSITIONS[from].includes(to);
 }
 
-export function transitionRepairTicketStatus(
-  ticket: IRepairTicket,
-  to: RepairTicketStatus,
-): IRepairTicket | null {
-  if (ticket.status === to) return ticket;
-  if (!canTransitionRepairTicketStatus(ticket.status, to)) return null;
-  return to === 'completed'
-    ? { ...ticket, status: to, remainingHours: 0 }
-    : { ...ticket, status: to };
-}
-
 export function applyCompletedRepair(
   state: IUnitCombatState,
   ticket: IRepairTicket,
@@ -227,7 +216,7 @@ export function completeRepairTicket(
       readonly inventory: IPartsInventory;
       readonly state: IUnitCombatState | undefined;
     } {
-  if (!isActiveRepairTicket(ticket))
+  if (!canTransitionRepairTicketStatus(ticket.status, 'completed'))
     return { kind: 'blocked', reason: 'ticket-terminal' };
   if (!hasRequiredParts(inventory, ticket.partsRequired))
     return { kind: 'blocked', reason: 'missing-parts' };

@@ -109,7 +109,7 @@ function reconstructTrace<S, A>(
   return reversed;
 }
 
-function findStateInvariantViolation<S>(
+export function findStateInvariantViolation<S>(
   state: S,
   invariants: readonly IStateInvariant<S>[],
 ): { readonly name: string; readonly message: string } | null {
@@ -126,7 +126,7 @@ function findStateInvariantViolation<S>(
   return null;
 }
 
-function findTransitionInvariantViolation<S, A>(
+export function findTransitionInvariantViolation<S, A>(
   from: S,
   action: A,
   to: S,
@@ -252,31 +252,29 @@ export function verifyStateMachine<S, A>(
       }
 
       const nextKey = spec.stateKey(next);
-      if (!visited.has(nextKey)) {
-        const nextDepth = current.depth + 1;
+      const alreadyVisited = visited.has(nextKey);
+      const nextDepth = current.depth + 1;
 
-        const stateViolation = findStateInvariantViolation(
-          next,
-          spec.invariants,
-        );
-        if (stateViolation !== null) {
-          return {
-            proved: false,
-            reason: 'invariant-violation',
-            truncated: false,
-            violationName: stateViolation.name,
-            message: stateViolation.message,
-            counterexample: reconstructTrace(nodes, currentIndex, action),
-            failingState: next,
-            failingFromState: current.state,
-            failingAction: action,
-            statesExplored: visited.size + 1,
-            transitionsExplored,
-            maxDepthReached: Math.max(maxDepthReached, nextDepth),
-            terminalStatesFound,
-          };
-        }
+      const stateViolation = findStateInvariantViolation(next, spec.invariants);
+      if (stateViolation !== null) {
+        return {
+          proved: false,
+          reason: 'invariant-violation',
+          truncated: false,
+          violationName: stateViolation.name,
+          message: stateViolation.message,
+          counterexample: reconstructTrace(nodes, currentIndex, action),
+          failingState: next,
+          failingFromState: current.state,
+          failingAction: action,
+          statesExplored: visited.size + (alreadyVisited ? 0 : 1),
+          transitionsExplored,
+          maxDepthReached: Math.max(maxDepthReached, nextDepth),
+          terminalStatesFound,
+        };
+      }
 
+      if (!alreadyVisited) {
         if (nextDepth > maxDepth) {
           return {
             proved: false,

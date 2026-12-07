@@ -45,15 +45,6 @@ export interface IReplicaSyncSocket {
 
 export type ReplicaSyncStatus = 'connecting' | 'connected' | 'disconnected';
 
-/** Canonical transition table for replica sync socket connections. */
-export const REPLICA_SYNC_TRANSITIONS: Readonly<
-  Record<ReplicaSyncStatus, readonly ReplicaSyncStatus[]>
-> = Object.freeze({
-  disconnected: Object.freeze(['connecting'] as const),
-  connecting: Object.freeze(['connected', 'disconnected'] as const),
-  connected: Object.freeze(['disconnected'] as const),
-});
-
 type ReplicaConnectionState =
   | { readonly status: 'disconnected' }
   | {
@@ -169,7 +160,12 @@ export class CampaignReplicaSyncClient {
     this.connection = { status: 'connecting', socket, generation };
 
     socket.on('open', () => {
-      if (!this.isCurrentSocket(socket, generation)) return;
+      if (
+        !this.isCurrentSocket(socket, generation) ||
+        this.connection.status !== 'connecting'
+      ) {
+        return;
+      }
       this.connection = { status: 'connected', socket, generation };
       void (async () => {
         const cursor = await options.store.lastCursor(

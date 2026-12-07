@@ -87,7 +87,7 @@ export function encounterTransitionError(
         ? 'Launch requires a new session and an encounter without stale linkage'
         : null;
     case EncounterStatus.Completed:
-      return sessionId && sessionId === current.gameSessionId
+      return sessionId?.trim() && sessionId === current.gameSessionId
         ? null
         : 'Completion requires the linked game session';
     case EncounterStatus.Draft:
@@ -96,11 +96,11 @@ export function encounterTransitionError(
           ? null
           : 'Only force deletion clearing both slots may demote a launched encounter';
       }
-      return current.gameSessionId
+      return current.gameSessionId || sessionId
         ? 'Encounter has stale session linkage'
         : null;
     case EncounterStatus.Ready:
-      return current.gameSessionId
+      return current.gameSessionId || sessionId
         ? 'Encounter has stale session linkage'
         : null;
     default: {

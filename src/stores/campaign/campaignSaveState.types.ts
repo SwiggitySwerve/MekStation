@@ -122,58 +122,6 @@ export type CampaignSaveSnapshot = ICampaignSaveContext & CampaignSavePosture;
 
 export type CampaignSaveState = CampaignSavePosture['saveState'];
 
-/**
- * Canonical posture transition table. Operations may start, settle, fail,
- * conflict, or reset from any posture because loads, queued saves, retries,
- * and resets can legitimately interleave.
- */
-export const CAMPAIGN_SAVE_TRANSITIONS: Readonly<
-  Record<CampaignSaveState, readonly CampaignSaveState[]>
-> = Object.freeze({
-  idle: Object.freeze([
-    'idle',
-    'saving',
-    'saved',
-    'error',
-    'conflict',
-  ] as const),
-  saving: Object.freeze([
-    'idle',
-    'saving',
-    'saved',
-    'error',
-    'conflict',
-  ] as const),
-  saved: Object.freeze([
-    'idle',
-    'saving',
-    'saved',
-    'error',
-    'conflict',
-  ] as const),
-  error: Object.freeze([
-    'idle',
-    'saving',
-    'saved',
-    'error',
-    'conflict',
-  ] as const),
-  conflict: Object.freeze([
-    'idle',
-    'saving',
-    'saved',
-    'error',
-    'conflict',
-  ] as const),
-});
-
-export function canTransitionCampaignSaveState(
-  from: CampaignSaveState,
-  to: CampaignSaveState,
-): boolean {
-  return CAMPAIGN_SAVE_TRANSITIONS[from].includes(to);
-}
-
 export type CampaignSaveOperation = 'save' | 'load' | 'adopt';
 
 export interface IRecordAdoption {

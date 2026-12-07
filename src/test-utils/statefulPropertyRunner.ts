@@ -3,9 +3,11 @@
  * shrinking and Mulberry32 PRNG (zero ambient `Math.random()`).
  */
 
-import type {
-  IStateInvariant,
-  ITransitionInvariant,
+import {
+  findStateInvariantViolation,
+  findTransitionInvariantViolation,
+  type IStateInvariant,
+  type ITransitionInvariant,
 } from './stateMachineModelChecker';
 
 export interface ISeededRng {
@@ -101,43 +103,6 @@ interface IReplayFailure<S, A> {
   readonly failingAction?: A;
 }
 
-function checkStateInvariants<S>(
-  state: S,
-  invariants: readonly IStateInvariant<S>[],
-): { readonly name: string; readonly message: string } | null {
-  for (const inv of invariants) {
-    if (!inv.check(state)) {
-      return {
-        name: inv.name,
-        message: inv.describeFailure
-          ? inv.describeFailure(state)
-          : `State invariant "${inv.name}" violated`,
-      };
-    }
-  }
-  return null;
-}
-
-function checkTransitionInvariants<S, A>(
-  from: S,
-  action: A,
-  to: S,
-  invariants: readonly ITransitionInvariant<S, A>[] | undefined,
-): { readonly name: string; readonly message: string } | null {
-  if (!invariants || invariants.length === 0) return null;
-  for (const inv of invariants) {
-    if (!inv.check(from, action, to)) {
-      return {
-        name: inv.name,
-        message: inv.describeFailure
-          ? inv.describeFailure(from, action, to)
-          : `Transition invariant "${inv.name}" violated`,
-      };
-    }
-  }
-  return null;
-}
-
 function replayTraceForFailure<S, A>(
   initial: S,
   trace: readonly A[],
@@ -146,7 +111,10 @@ function replayTraceForFailure<S, A>(
     'step' | 'invariants' | 'transitionInvariants'
   >,
 ): IReplayFailure<S, A> | null {
-  const initialViolation = checkStateInvariants(initial, spec.invariants);
+  const initialViolation = findStateInvariantViolation(
+    initial,
+    spec.invariants,
+  );
   if (initialViolation !== null) {
     return {
       reason: 'invariant-violation',
@@ -163,7 +131,7 @@ function replayTraceForFailure<S, A>(
     const next = spec.step(state, action);
     if (next === null || next === undefined) continue;
 
-    const transitionViolation = checkTransitionInvariants(
+    const transitionViolation = findTransitionInvariantViolation(
       state,
       action,
       next,
@@ -181,7 +149,7 @@ function replayTraceForFailure<S, A>(
       };
     }
 
-    const stateViolation = checkStateInvariants(next, spec.invariants);
+    const stateViolation = findStateInvariantViolation(next, spec.invariants);
     if (stateViolation !== null) {
       return {
         reason: 'invariant-violation',
@@ -287,7 +255,10 @@ export function checkStatefulProperties<S, A>(
         ? (spec.initialState as (r: ISeededRng) => S)(rng)
         : spec.initialState;
 
-    const initialViolation = checkStateInvariants(initial, spec.invariants);
+    const initialViolation = findStateInvariantViolation(
+      initial,
+      spec.invariants,
+    );
     if (initialViolation !== null) {
       return {
         proved: false,
@@ -316,7 +287,7 @@ export function checkStatefulProperties<S, A>(
       trace.push(action);
       totalSteps += 1;
 
-      const transitionViolation = checkTransitionInvariants(
+      const transitionViolation = findTransitionInvariantViolation(
         state,
         action,
         next,
@@ -334,7 +305,7 @@ export function checkStatefulProperties<S, A>(
               failingAction: action,
             }
           : (() => {
-              const sv = checkStateInvariants(next, spec.invariants);
+              const sv = findStateInvariantViolation(next, spec.invariants);
               return sv === null
                 ? null
                 : {

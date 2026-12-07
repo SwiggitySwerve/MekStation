@@ -172,6 +172,13 @@ describe('CampaignReplicaSyncClient & campaignSyncUxState exhaustive BFS model c
             `onClosed fired ${s.closeNotificationsForLatest} times for one connection`,
         },
         {
+          name: 'active-connection-never-has-close-notification',
+          check: (s) =>
+            s.status === 'disconnected' || s.closeNotificationsForLatest === 0,
+          describeFailure: (s) =>
+            `status='${s.status}' while closeNotificationsForLatest=${s.closeNotificationsForLatest}`,
+        },
+        {
           name: 'disconnected-has-no-open-socket',
           check: (s) => s.status !== 'disconnected' || s.openSocketCount === 0,
           describeFailure: (s) =>

@@ -11,7 +11,6 @@ import {
   canTransitionRepairTicketStatus,
   completeRepairTicket,
   isActiveRepairTicket,
-  transitionRepairTicketStatus,
 } from '../repairTicketLifecycle';
 
 interface IRepairModelState {
@@ -97,22 +96,28 @@ describe('repairTicketLifecycle exhaustive BFS model check', () => {
             return { ...s, hasParts: true };
           case 'lose-parts':
             return { ...s, hasParts: false };
-          case 'start-work': {
-            const next = transitionRepairTicketStatus(s.ticket, 'in-progress');
-            return next ? { ...s, ticket: next } : null;
-          }
-          case 'block-on-parts': {
-            const next = transitionRepairTicketStatus(s.ticket, 'parts-needed');
-            return next ? { ...s, ticket: next } : null;
-          }
-          case 'requeue': {
-            const next = transitionRepairTicketStatus(s.ticket, 'queued');
-            return next ? { ...s, ticket: next } : null;
-          }
-          case 'cancel': {
-            const next = transitionRepairTicketStatus(s.ticket, 'cancelled');
-            return next ? { ...s, ticket: next } : null;
-          }
+          case 'start-work':
+            return canTransitionRepairTicketStatus(
+              s.ticket.status,
+              'in-progress',
+            )
+              ? { ...s, ticket: { ...s.ticket, status: 'in-progress' } }
+              : null;
+          case 'block-on-parts':
+            return canTransitionRepairTicketStatus(
+              s.ticket.status,
+              'parts-needed',
+            )
+              ? { ...s, ticket: { ...s.ticket, status: 'parts-needed' } }
+              : null;
+          case 'requeue':
+            return canTransitionRepairTicketStatus(s.ticket.status, 'queued')
+              ? { ...s, ticket: { ...s.ticket, status: 'queued' } }
+              : null;
+          case 'cancel':
+            return canTransitionRepairTicketStatus(s.ticket.status, 'cancelled')
+              ? { ...s, ticket: { ...s.ticket, status: 'cancelled' } }
+              : null;
           case 'complete': {
             const outcome = completeRepairTicket(
               s.ticket,
