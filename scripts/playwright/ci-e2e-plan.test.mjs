@@ -430,6 +430,20 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
+test('committed ci-durations.json preserves file-level data weights for audit-capture', () => {
+  const { timing } = seededPrCensus();
+  assert.ok(
+    Array.isArray(timing.fileDurationSourceRunIds) &&
+      timing.fileDurationSourceRunIds.length > 0,
+    'fileDurationSourceRunIds must be non-empty',
+  );
+  assert.ok(
+    typeof timing.fileMilliseconds?.['audit-capture.spec.ts'] === 'number' &&
+      timing.fileMilliseconds['audit-capture.spec.ts'] > 0,
+    'audit-capture.spec.ts file weight must be positive',
+  );
+});
+
 test('four PR shards partition the census and balance across per-test suites', () => {
   for (const { tests, timing } of [
     seededPrCensus(),
