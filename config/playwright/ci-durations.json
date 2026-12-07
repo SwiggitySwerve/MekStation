@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "fileDurationSourceRunIds": ["42814541429"],
+  "fileMilliseconds": {
+    "audit-capture.spec.ts": 153118
+  },
   "sourceRunIds": ["47792970647", "47794339817"],
   "milliseconds": {
     "[chromium] › active-session-recovery.spec.ts › active game session recovery @game @recovery › deep-links and refreshes a generated match from local match-log storage": 5908,
