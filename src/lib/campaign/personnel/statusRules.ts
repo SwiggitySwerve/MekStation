@@ -66,7 +66,7 @@ const SALARY_ELIGIBLE = new Set([
   PersonnelStatus.STUDENT,
 ]);
 
-const DEAD_STATUSES = new Set([
+export const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.KIA,
   PersonnelStatus.ACCIDENTAL_DEATH,
   PersonnelStatus.DISEASE,
@@ -83,7 +83,7 @@ const DEAD_STATUSES = new Set([
   PersonnelStatus.MISSING_PRESUMED_DEAD,
 ]);
 
-const DEPARTED_STATUSES = new Set([
+export const DEPARTED_UNIT_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.RESIGNED,
   PersonnelStatus.FIRED,
   PersonnelStatus.LEFT,
@@ -110,11 +110,11 @@ export function isSalaryEligible(status: PersonnelStatus): boolean {
 }
 
 export function isDead(status: PersonnelStatus): boolean {
-  return DEAD_STATUSES.has(status);
+  return DEAD_PERSONNEL_STATUSES.has(status);
 }
 
 export function isDepartedUnit(status: PersonnelStatus): boolean {
-  return isDead(status) || DEPARTED_STATUSES.has(status);
+  return isDead(status) || DEPARTED_UNIT_STATUSES.has(status);
 }
 
 export function isActiveFlexible(status: PersonnelStatus): boolean {

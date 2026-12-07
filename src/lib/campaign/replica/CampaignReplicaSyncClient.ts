@@ -45,6 +45,19 @@ export interface IReplicaSyncSocket {
 
 export type ReplicaSyncStatus = 'connecting' | 'connected' | 'disconnected';
 
+type ReplicaConnectionState =
+  | { readonly status: 'disconnected' }
+  | {
+      readonly status: 'connecting';
+      readonly socket: IReplicaSyncSocket;
+      readonly generation: number;
+    }
+  | {
+      readonly status: 'connected';
+      readonly socket: IReplicaSyncSocket;
+      readonly generation: number;
+    };
+
 export interface ICampaignReplicaSyncOptions {
   readonly url: string;
   readonly matchId: string;
@@ -93,14 +106,43 @@ function asDelivery(
 }
 
 export class CampaignReplicaSyncClient {
-  private socket: IReplicaSyncSocket | null = null;
-  private statusValue: ReplicaSyncStatus = 'disconnected';
+  private connection: ReplicaConnectionState = { status: 'disconnected' };
+  private generationCounter = 0;
 
   public constructor(private readonly options: ICampaignReplicaSyncOptions) {}
 
   /** Current posture, so a UI can say offline rather than guess. */
   public status(): ReplicaSyncStatus {
-    return this.statusValue;
+    return this.connection.status;
+  }
+
+  private isCurrentSocket(
+    socket: IReplicaSyncSocket,
+    generation: number,
+  ): boolean {
+    return (
+      this.connection.status !== 'disconnected' &&
+      this.connection.socket === socket &&
+      this.connection.generation === generation
+    );
+  }
+
+  private closeActiveConnection(
+    notifyReason:
+      | { readonly notify: true; readonly reason: string | null }
+      | { readonly notify: false },
+  ): void {
+    const previous = this.connection;
+    if (previous.status === 'disconnected') return;
+    this.connection = { status: 'disconnected' };
+    try {
+      previous.socket.close();
+    } catch {
+      // Socket already closed.
+    }
+    if (notifyReason.notify) {
+      this.options.onClosed?.(notifyReason.reason);
+    }
   }
 
   /**
@@ -109,17 +151,28 @@ export class CampaignReplicaSyncClient {
    */
   public async connect(): Promise<void> {
     const { options } = this;
-    this.statusValue = 'connecting';
+    // Close any previous socket before opening a replacement so neither
+    // the socket nor its listeners can leak or clobber the new connection.
+    this.closeActiveConnection({ notify: false });
+
+    const generation = (this.generationCounter += 1);
     const socket = options.socketFactory(options.url);
-    this.socket = socket;
+    this.connection = { status: 'connecting', socket, generation };
 
     socket.on('open', () => {
-      this.statusValue = 'connected';
+      if (
+        !this.isCurrentSocket(socket, generation) ||
+        this.connection.status !== 'connecting'
+      ) {
+        return;
+      }
+      this.connection = { status: 'connected', socket, generation };
       void (async () => {
         const cursor = await options.store.lastCursor(
           options.campaignId,
           options.grantId,
         );
+        if (!this.isCurrentSocket(socket, generation)) return;
         socket.send(
           JSON.stringify({
             kind: 'CampaignGrantJoin',
@@ -138,25 +191,24 @@ export class CampaignReplicaSyncClient {
     });
 
     socket.on('message', (data) => {
-      void this.handleFrame(data);
+      if (!this.isCurrentSocket(socket, generation)) return;
+      void this.handleFrame(data, socket, generation);
     });
 
     socket.on('close', () => {
-      this.statusValue = 'disconnected';
-      options.onClosed?.(null);
+      if (!this.isCurrentSocket(socket, generation)) return;
+      this.closeActiveConnection({ notify: true, reason: null });
     });
 
     socket.on('error', () => {
-      this.statusValue = 'disconnected';
-      options.onClosed?.('socket-error');
+      if (!this.isCurrentSocket(socket, generation)) return;
+      this.closeActiveConnection({ notify: true, reason: 'socket-error' });
     });
   }
 
   /** Stops consuming. The source is unaffected either way. */
   public disconnect(): void {
-    this.statusValue = 'disconnected';
-    this.socket?.close();
-    this.socket = null;
+    this.closeActiveConnection({ notify: false });
   }
 
   /**
@@ -165,7 +217,11 @@ export class CampaignReplicaSyncClient {
    * matches the source, and appending onto a diverged stream would hide
    * that rather than surface it.
    */
-  private async handleFrame(data: unknown): Promise<void> {
+  private async handleFrame(
+    data: unknown,
+    socket: IReplicaSyncSocket,
+    generation: number,
+  ): Promise<void> {
     const delivery = asDelivery(data, this.options.campaignId);
     if (delivery === null) return;
     if (delivery.items.length === 0) return;
@@ -185,11 +241,9 @@ export class CampaignReplicaSyncClient {
           delivery.items as unknown as readonly ICampaignGrantDeliveryItem[],
       },
     );
+    if (!this.isCurrentSocket(socket, generation)) return;
     if (result.kind !== 'applied' && result.kind !== 'duplicate') {
-      this.statusValue = 'disconnected';
-      this.socket?.close();
-      this.socket = null;
-      this.options.onClosed?.(result.reason);
+      this.closeActiveConnection({ notify: true, reason: result.reason });
       return;
     }
     const last = delivery.items[delivery.items.length - 1];
@@ -211,8 +265,8 @@ export class CampaignReplicaSyncClient {
    * depend on it would trade a real guarantee for a convenience.
    */
   private acknowledge(deliveryEpochId: string, ackedSequence: number): void {
-    const socket = this.socket;
-    if (socket === null) return;
+    if (this.connection.status === 'disconnected') return;
+    const { socket } = this.connection;
     try {
       socket.send(
         JSON.stringify({

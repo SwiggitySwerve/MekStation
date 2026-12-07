@@ -31,6 +31,43 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
+// Hermetic WebSocket mock: the route dials `new WebSocket(url)`, and real
+// loopback connects to an unbound port can ECONNREFUSED faster than the second
+// POST's async auth verification on Linux, turning an idempotent retry test
+// into a kernel timing race.
+jest.mock('ws', () => {
+  class MockWebSocket {
+    public readonly url: string;
+    public closed = false;
+    private readonly listeners = new Map<
+      string,
+      Array<(...args: unknown[]) => void>
+    >();
+
+    public constructor(url: string) {
+      this.url = url;
+    }
+
+    public on(event: string, listener: (...args: unknown[]) => void): void {
+      const list = this.listeners.get(event) ?? [];
+      list.push(listener);
+      this.listeners.set(event, list);
+    }
+
+    public send(_data: string): void {}
+
+    public close(): void {
+      if (this.closed) return;
+      this.closed = true;
+      for (const listener of this.listeners.get('close') ?? []) {
+        listener();
+      }
+    }
+  }
+
+  return { __esModule: true, default: MockWebSocket, WebSocket: MockWebSocket };
+});
+
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
