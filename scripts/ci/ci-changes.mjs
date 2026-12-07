@@ -169,14 +169,23 @@ export const CLOSURE_GATES = {
     ],
   },
   // The `roadmap` Jest project: tooling tests that spawn roadmap scripts under
-  // scripts/qc against temp copies of openspec/planning/. Unrelated openspec
-  // specs/changes and src/ files never trigger these tests.
+  // scripts/qc against temp copies of openspec/planning/. Listing the spawned
+  // scripts as entries lets importClosure pull in their transitive helpers
+  // (e.g. preserve-run-logs.mjs, review-identity/*, gm-two-player-campaign-core.cjs)
+  // automatically, while unrelated openspec specs/changes and src/ files stay gated off.
   roadmap: {
     entries(root) {
-      return jestSuites(root).roadmapSuites;
+      return [
+        ...jestSuites(root).roadmapSuites,
+        ...listFiles(root, 'scripts/qc', /^roadmap-.*\.mjs$/),
+        'scripts/qc/machine-idle.mjs',
+        'scripts/qc/validate-exact-main-regression-ladder.mjs',
+        'scripts/qc/run-gm-two-player-campaign.mjs',
+        'scripts/qc/validate-qc-registry.mjs',
+      ];
     },
     data: [
-      /^scripts\/qc\/(?:roadmap-|review-identity\/|machine-idle\.mjs$|validate-exact-main-regression-ladder\.mjs$|run-gm-two-player-campaign)/,
+      /^scripts\/qc\/(?:roadmap-|review-identity\/)/,
       /^openspec\/planning\//,
       /^config\/jest\//,
     ],

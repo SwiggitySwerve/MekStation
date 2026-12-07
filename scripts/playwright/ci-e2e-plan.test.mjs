@@ -611,8 +611,8 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with library/smoke at 4 workers, smoke per-test
-  // split, and worker-adjusted effective wall-clock weights.
+  // Pinned from the planner with gates at 2 workers, library/smoke at 4 workers,
+  // smoke per-test split, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
     '1a0453dfa750c31787d97ad540b5969a2dbb9ab0302be692054a6f5181f26fba',

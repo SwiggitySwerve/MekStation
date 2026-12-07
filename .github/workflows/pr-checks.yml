@@ -879,15 +879,15 @@ jobs:
   #     anchor can never retry to green, and with
   #     --trace=retain-on-failure, because the config's
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
-  #     run on one worker, as before: under 4 workers the customizer
-  #     packs time out (run 41810648418).
+  #     run on 2 workers with file-level sharding (avoiding the 4-worker
+  #     customizer timeout from run 41810648418 while eliminating shard skew).
   #   - smoke specs keep the config's CI retries. Both the customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke use all 4 vCPUs of the runner and
   #     split at test boundaries across all 4 shards.
   # run-ci-e2e allocates the live census across ALL 4 shards by effective
   # worker-adjusted durations (config/playwright/ci-durations.json), across
-  # suite boundaries. Gate files remain atomic on one worker. A timing miss
+  # suite boundaries. Gate files remain atomic on 2 workers. A timing miss
   # changes only a weight. Native --test-list selection and executed reports
   # must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level

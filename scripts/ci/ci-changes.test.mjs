@@ -342,6 +342,18 @@ test('roadmap tooling and planning ledger changes run the roadmap suites, not un
     decide(root, ['scripts/qc/review-identity/contract.mjs']).gates.roadmap,
     true,
   );
+  assert.equal(
+    decide(root, ['scripts/qc/preserve-run-logs.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/gm-two-player-campaign-core.cjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/validate-qc-registry.mjs']).gates.roadmap,
+    true,
+  );
   assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, false);
   assert.equal(
     decide(root, [
