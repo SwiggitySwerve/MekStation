@@ -194,8 +194,7 @@ Useful scripts:
 
 ```bash
 npm run convert:mtf       # Convert MTF files to JSON
-npm run extract:equipment # Extract equipment data
-npm run generate:index    # Generate unit index with metrics
+npm run convert:blk       # Convert BLK files (vehicles, aerospace, infantry, ...)
 ```
 
 ## Roadmap (snapshot)
