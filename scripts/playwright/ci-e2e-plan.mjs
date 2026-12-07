@@ -9,7 +9,7 @@ import { median } from '../lib/statistics.mjs';
 export const CI_SUITES = [
   {
     name: 'gates',
-    workers: 1,
+    workers: 2,
     options: ['--retries=0', '--trace=retain-on-failure'],
     files: [
       'active-session-recovery.spec.ts',
@@ -26,7 +26,7 @@ export const CI_SUITES = [
   },
   {
     name: 'library',
-    workers: 1,
+    workers: 4,
     options: [],
     split: 'test',
     files: ['customizer-library-open.spec.ts'],
@@ -35,6 +35,7 @@ export const CI_SUITES = [
     name: 'smoke',
     workers: 4,
     options: [],
+    split: 'test',
     files: ['tactical-map-visual-smoke.spec.ts'],
   },
 ];
@@ -298,9 +299,8 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   let unknown = 0;
   for (const test of tests) {
     const suite = suiteFor(test, suites);
-    // Keep gate files and the smoke spec intact, including its serial describe.
-    // The library is already split at test boundaries by native sharding; its
-    // independent tests remain single-worker within each server invocation.
+    // Keep gate files intact; library and smoke split at test boundaries so
+    // their independent cases balance evenly across all shards.
     const groupKey = suite.split === 'test' ? test.key : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,
@@ -316,13 +316,16 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
       (!Number.isFinite(fileWeight) || fileWeight <= 0)
     )
       throw new Error('Invalid E2E file duration');
-    const duration =
+    const rawDuration =
       fileWeight === undefined
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
-    if (duration === undefined) unknown++;
+    if (rawDuration === undefined) unknown++;
     group.tests.push(test);
-    group.milliseconds += duration ?? fallback;
+    // Weigh by effective wall-clock duration (raw test time divided by the
+    // suite's worker count) so 2-worker gate files balance evenly across shards
+    // alongside 4-worker library and smoke tests.
+    group.milliseconds += (rawDuration ?? fallback) / suite.workers;
     groups.set(groupKey, group);
   }
   const shards = Array.from({ length: shardCount }, (_, index) => ({
