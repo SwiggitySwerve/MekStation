@@ -1597,9 +1597,8 @@ describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
   it('never import node fs in exempted renderer files', () => {
     for (const rel of rendererFiles) {
       const source = fs.readFileSync(path.join(realRoot, rel), 'utf8');
-      expect(source).not.toMatch(/from\s+['"](?:node:)?fs(?:\/promises)?['"]/);
       expect(source).not.toMatch(
-        /require\s*\(\s*['"](?:node:)?fs(?:\/promises)?['"]\s*\)/,
+        /(?:from\s+|(?:require|import)\s*\(\s*)['"](?:node:)?fs(?:\/promises)?['"]/,
       );
     }
   });

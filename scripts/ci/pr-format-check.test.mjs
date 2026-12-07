@@ -60,15 +60,21 @@ test('non-PR events always fall back to the full repository check', (t) => {
 test('config and ignore changes fall back to the full repository check', (t) => {
   for (const file of [
     '.oxfmtrc.json',
+    '.oxfmtrc.jsonc',
     '.oxfmtignore',
     '.prettierignore',
     '.gitignore',
+    'nested/sub/.gitignore',
+    '.editorconfig',
     'package.json',
     'package-lock.json',
     'scripts/ci/pr-format-check.mjs',
   ]) {
     const { dir, write, commit } = initRepo(t);
-    write(file, file.endsWith('.json') ? '{}\n' : '# change\n');
+    write(
+      file,
+      file.endsWith('.json') || file.endsWith('.jsonc') ? '{}\n' : '# change\n',
+    );
     commit(`touch ${file}`);
 
     const plan = resolveFormatPlan(dir, { GITHUB_EVENT_NAME: 'pull_request' });
@@ -130,6 +136,45 @@ test('changed formatted file passes and unformatted file fails with real oxfmt',
   // Unformatted change must fail the PR gate.
   write('src/clean.ts', 'export   const   a=   3   \n');
   commit('unformatted change');
+  assert.notEqual(
+    runFormatCheck(
+      dir,
+      { GITHUB_EVENT_NAME: 'pull_request' },
+      { oxfmtBin, log: () => {} },
+    ),
+    0,
+  );
+});
+
+test('incremental mode honors .gitignore, negated allowlists, and .prettierignore', (t) => {
+  const { dir, git, write, commit } = initRepo(t);
+  write('.gitignore', 'ignored-dir/\n!ignored-dir/allowlisted.ts\n');
+  write('.prettierignore', 'prettier-ignored/\n');
+  write('ignored-dir/skip.ts', 'export const skip = 1;\n');
+  write('ignored-dir/allowlisted.ts', 'export const ok = 1;\n');
+  write('prettier-ignored/skip.ts', 'export const p = 1;\n');
+  git('add', '-f', 'ignored-dir/skip.ts', 'ignored-dir/allowlisted.ts');
+  commit('add ignore files and tracked ignored fixtures');
+
+  // Unformatted tracked files matched by .gitignore or .prettierignore must pass.
+  write('ignored-dir/skip.ts', 'export   const   skip=   2   \n');
+  write('prettier-ignored/skip.ts', 'export   const   p=   2   \n');
+  git('add', '-f', 'ignored-dir/skip.ts', 'prettier-ignored/skip.ts');
+  git('commit', '-m', 'touch ignored tracked files', '--no-gpg-sign');
+
+  assert.equal(
+    runFormatCheck(
+      dir,
+      { GITHUB_EVENT_NAME: 'pull_request' },
+      { oxfmtBin, log: () => {} },
+    ),
+    0,
+  );
+
+  // Unformatted tracked file re-included via ! negation in .gitignore must fail.
+  write('ignored-dir/allowlisted.ts', 'export   const   ok=   2   \n');
+  commit('touch allowlisted file');
+
   assert.notEqual(
     runFormatCheck(
       dir,

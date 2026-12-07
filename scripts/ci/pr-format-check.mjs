@@ -12,13 +12,19 @@ import { fileURLToPath } from 'node:url';
 
 export const FORMAT_CONFIG_FILES = new Set([
   '.oxfmtrc.json',
+  '.oxfmtrc.jsonc',
   '.oxfmtignore',
   '.prettierignore',
   '.gitignore',
+  '.editorconfig',
   'package.json',
   'package-lock.json',
   'scripts/ci/pr-format-check.mjs',
 ]);
+
+function isFormatConfigFile(file) {
+  return FORMAT_CONFIG_FILES.has(file) || file.endsWith('/.gitignore');
+}
 
 export const MAX_INCREMENTAL_FILES = 500;
 const CHUNK_SIZE = 100;
@@ -52,7 +58,7 @@ export function resolveFormatPlan(
   try {
     allChanged = gitDiffPaths(root, ['--no-renames', range]);
     candidateFiles = gitDiffPaths(root, [
-      '--diff-filter=ACMR',
+      '--diff-filter=ACMRT',
       '--no-renames',
       range,
     ]);
@@ -64,7 +70,7 @@ export function resolveFormatPlan(
     };
   }
 
-  const configHits = allChanged.filter((file) => FORMAT_CONFIG_FILES.has(file));
+  const configHits = allChanged.filter(isFormatConfigFile);
   if (configHits.length > 0) {
     return {
       mode: 'full',
@@ -125,12 +131,23 @@ export function runFormatCheck(
     return result.error ? 1 : (result.status ?? 1);
   }
 
+  const ignoreArgs = ['.gitignore', '.prettierignore']
+    .filter((file) => fs.existsSync(path.join(root, file)))
+    .flatMap((file) => ['--ignore-path', file]);
+
   let exitCode = 0;
   for (let i = 0; i < plan.files.length; i += CHUNK_SIZE) {
     const chunk = plan.files.slice(i, i + CHUNK_SIZE);
     const result = spawn(
       process.execPath,
-      [oxfmtBin, '--check', '--no-error-on-unmatched-pattern', ...chunk],
+      [
+        oxfmtBin,
+        '--check',
+        '--no-error-on-unmatched-pattern',
+        ...ignoreArgs,
+        '--',
+        ...chunk,
+      ],
       {
         cwd: root,
         stdio: 'inherit',

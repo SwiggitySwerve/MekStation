@@ -226,15 +226,21 @@ test('every live test appears exactly once, including a test absent from timings
   assert.equal(plan.count, tests.length);
 });
 
-test('duration allocation is deterministic and keeps serial gate files intact', () => {
-  const tests = census();
-  const plan = planShards(tests, seed(tests));
-  assert.deepEqual(plan, planShards([...tests].reverse(), seed(tests)));
-  for (const file of CI_SUITES.filter(({ split }) => split !== 'test').flatMap(
-    ({ files }) => files,
-  )) {
+test('duration allocation is deterministic across input order and keeps file-split data specs whole', () => {
+  const dataFiles = ['alpha.spec.ts', 'beta.spec.ts'];
+  const dataSpecs = dataFiles.map((file) => `e2e/${file}`);
+  const tests = [...census(), ...rows(dataFiles, 4)];
+  const timing = seed(tests);
+  const plan = planShards(tests, timing, 2, dataSpecs);
+  assert.deepEqual(
+    plan,
+    planShards([...tests].reverse(), timing, 2, dataSpecs),
+  );
+  for (const file of dataFiles) {
     const owners = plan.shards.filter(({ tasks }) =>
-      tasks.some(({ tests }) => tests.some((t) => t.file === file)),
+      tasks.some(({ tests: taskTests }) =>
+        taskTests.some((t) => t.file === file),
+      ),
     );
     assert.equal(owners.length, 1, file);
   }
@@ -424,7 +430,7 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
-test('four PR shards partition the census, keep files whole and balance', () => {
+test('four PR shards partition the census and balance across per-test suites', () => {
   for (const { tests, timing } of [
     seededPrCensus(),
     { tests: census(), timing: seed(census()) },
@@ -433,15 +439,6 @@ test('four PR shards partition the census, keep files whole and balance', () => 
     assert.equal(plan.shards.length, 4);
     assertShardsCoverCensus(shardTestLists(plan), tests);
     for (const list of shardTestLists(plan)) assertShardNotEmpty(list, 'pr');
-    for (const file of CI_SUITES.filter(
-      ({ split }) => split !== 'test',
-    ).flatMap(({ files }) => files))
-      assert.equal(
-        shardTestLists(plan).filter((list) => list.some((t) => t.file === file))
-          .length,
-        1,
-        file,
-      );
     const ms = plan.shards.map(({ milliseconds }) => milliseconds);
     const mean = ms.reduce((a, b) => a + b) / ms.length;
     assert.ok(Math.max(...ms) <= 1.25 * mean, JSON.stringify(ms));

@@ -171,9 +171,9 @@ jobs:
           fi
           if [ "$CODE" = true ]; then
             if [ -n "$lane2" ]; then
-              node scripts/ci/background-step.mjs start a11y-tests --after "$lane2" -- npx jest --selectProjects a11y --ci --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
+              node scripts/ci/background-step.mjs start a11y-tests --after "$lane2" -- npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
             else
-              node scripts/ci/background-step.mjs start a11y-tests -- npx jest --selectProjects a11y --ci --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
+              node scripts/ci/background-step.mjs start a11y-tests -- npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
             fi
             lane2="a11y-tests"
           fi
@@ -189,9 +189,9 @@ jobs:
             lane3="storybook"
           fi
           if [ -n "$lane3" ]; then
-            node scripts/ci/background-step.mjs start bv-provenance --after "$lane3" -- npx jest --selectProjects unit --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
+            node scripts/ci/background-step.mjs start bv-provenance --after "$lane3" -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
           else
-            node scripts/ci/background-step.mjs start bv-provenance -- npx jest --selectProjects unit --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
+            node scripts/ci/background-step.mjs start bv-provenance -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
           fi
           node scripts/ci/background-step.mjs start ledger-tests --after bv-provenance -- node --test openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.test.mjs
 
