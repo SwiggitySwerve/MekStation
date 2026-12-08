@@ -77,8 +77,6 @@ megamek-web/
 └── docs/                   # Documentation
 ```
 
-See `docs/architecture/project-structure.md` for the complete tree.
-
 ## OpenSpec System
 
 This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
