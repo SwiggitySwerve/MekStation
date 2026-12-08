@@ -144,7 +144,7 @@ export const MEKSTATION_ARTEMIS_STEALTH_LIFECYCLE_SOURCE_REFS = [
   ),
   ewArtemisMekStationRef(
     'MekStation runner tests prove active attacker stealth suppresses Artemis cluster bonuses only when stealth armor has operational own ECM.',
-    'src/simulation/runner/__tests__/weaponAttackIndirectFire.04.test.ts#L129-L208',
+    'src/simulation/runner/__tests__/weaponAttackIndirectFire.04.fragment.ts#L129-L208',
   ),
   ewArtemisMekStationRef(
     'MekStation critical-hit replay tests prove represented ECM equipment destruction disables the own ECM state required by BattleMech stealth armor.',
