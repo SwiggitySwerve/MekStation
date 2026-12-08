@@ -364,10 +364,7 @@ test('Nightly runs every enabled family x measure from the registry and waits fo
   const nightly = parse(
     fs.readFileSync('.github/workflows/nightly-validation.yml', 'utf8'),
   );
-  assert.deepEqual(Object.keys(nightly.on).sort(), [
-    'schedule',
-    'workflow_dispatch',
-  ]);
+  assert.deepEqual(Object.keys(nightly.on).sort(), ['workflow_dispatch']);
   assertPlannedMatrix(
     nightly.jobs,
     'parity-runtime-plan',

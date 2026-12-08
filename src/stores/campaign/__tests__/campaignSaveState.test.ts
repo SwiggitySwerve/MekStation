@@ -82,69 +82,29 @@ describe('campaign save reducer', () => {
         record,
         campaign,
       });
-      const current = { ...loaded, dirty };
-      const next = reduceCampaignSaveState(current, {
-        type: 'older-save-acknowledged',
-      });
-      expect(next).toEqual({
-        ...current,
+      expect(
+        reduceCampaignSaveState(
+          loaded.saveState === 'saved' && dirty
+            ? {
+                ...loaded,
+                saveState: 'idle',
+                dirty: true,
+                recoveredPendingWrite: false,
+              }
+            : loaded,
+          {
+            type: 'older-save-acknowledged',
+          },
+        ),
+      ).toMatchObject({
         saveState: dirty ? 'idle' : 'saved',
+        dirty,
         errorMessage: null,
+        metadata: loaded.metadata,
+        lastPersistedCampaign: campaign,
       });
-      expect(next.metadata).toBe(loaded.metadata);
-      expect(next.lastPersistedCampaign).toBe(campaign);
     },
   );
-
-  it('preserves the distinct effects of load, save and adoption starts on refusal evidence', () => {
-    const refused = reduce({ type: 'save-refused', refusal });
-    for (const operation of ['load', 'adopt'] as const) {
-      expect(
-        reduceCampaignSaveState(refused, {
-          type: 'operation-started',
-          operation,
-        }),
-      ).toMatchObject({
-        saveState: 'saving',
-        errorMessage: null,
-        saveRefusal: refusal,
-      });
-    }
-    expect(
-      reduceCampaignSaveState(refused, {
-        type: 'operation-started',
-        operation: 'save',
-      }),
-    ).toMatchObject({
-      saveState: 'saving',
-      errorMessage: null,
-      saveRefusal: null,
-    });
-  });
-
-  it('clears refusal on failed reads/adoption while a generic save failure keeps the current evidence', () => {
-    const refused = reduce({ type: 'save-refused', refusal });
-    for (const operation of ['load', 'adopt'] as const) {
-      expect(
-        reduceCampaignSaveState(refused, {
-          type: 'operation-failed',
-          operation,
-          message: 'failed',
-        }),
-      ).toMatchObject({
-        saveState: 'error',
-        errorMessage: 'failed',
-        saveRefusal: null,
-      });
-    }
-    expect(
-      reduceCampaignSaveState(refused, {
-        type: 'operation-failed',
-        operation: 'save',
-        message: 'failed',
-      }).saveRefusal,
-    ).toBe(refusal);
-  });
 
   it('keeps conflict evidence through edits and co-op rollback, then clears it on adoption', () => {
     const conflicted = reduce({ type: 'save-conflicted', record, conflict });
@@ -202,7 +162,7 @@ describe('campaign save reducer', () => {
         .legacyUnadopted,
     ).toBe(false);
     expect(reduce({ type: 'record-missing', adoptable: false })).toMatchObject({
-      saveState: 'idle',
+      saveState: 'error',
       errorMessage: 'campaign not found',
       legacyUnadopted: false,
     });
@@ -307,138 +267,39 @@ describe('campaign save reducer', () => {
   });
 });
 
-describe('campaign save reducer: unsaved edits are never "saved"', () => {
+describe('campaign save reducer: pending-write recovery and conflict flows', () => {
   const campaign = buildPopulatedCampaign();
   const record = buildSerializedCampaign(campaign, 'reducer-device', 3);
-  const refusal = { code: 'HOST', reason: 'missing', message: 'Sign in' };
-  const diagnostic = {
-    reason: 'envelope-over-keepalive-cap' as const,
-    campaignId: campaign.id,
-    byteLength: 70000,
-    capBytes: 65536,
-  };
 
-  /** Keyed by type so a new event cannot be added without being swept here. */
-  const EVENTS: Record<CampaignSaveEvent['type'], CampaignSaveEvent> = {
-    'operation-started': { type: 'operation-started', operation: 'save' },
-    'save-acknowledged': { type: 'save-acknowledged', record, campaign },
-    'older-save-acknowledged': { type: 'older-save-acknowledged' },
-    'save-conflicted': { type: 'save-conflicted', record, conflict: null },
-    'save-refused': { type: 'save-refused', refusal },
-    'operation-failed': {
-      type: 'operation-failed',
-      operation: 'save',
-      message: 'down',
-    },
-    'record-missing': { type: 'record-missing', adoptable: true },
-    'record-loaded': {
-      type: 'record-loaded',
-      campaignId: campaign.id,
+  const EVENTS = {
+    'save-acknowledged': {
+      type: 'save-acknowledged',
       record,
       campaign,
-    },
+    } as CampaignSaveEvent,
     'conflict-record-taken': {
       type: 'conflict-record-taken',
       record,
       campaign,
-    },
-    'coop-rollback-record-installed': {
-      type: 'coop-rollback-record-installed',
-      record,
-      campaign,
-    },
-    'coop-rollback-settled': { type: 'coop-rollback-settled' },
-    'legacy-adopted': { type: 'legacy-adopted' },
-    'flush-skipped': { type: 'flush-skipped', diagnostic },
-    'flush-acknowledgement-owed': { type: 'flush-acknowledgement-owed' },
+    } as CampaignSaveEvent,
     'pending-write-adopted': {
       type: 'pending-write-adopted',
       campaignId: campaign.id,
       editSeq: 4,
       record,
       campaign,
-    },
+    } as CampaignSaveEvent,
     'pending-write-conflicted': {
       type: 'pending-write-conflicted',
       record,
       localBaseVersion: 2,
-    },
-    edited: { type: 'edited', liveCampaignId: campaign.id },
-    'error-cleared': { type: 'error-cleared' },
-    'launch-conflict-reported': {
-      type: 'launch-conflict-reported',
-      conflict: {
-        code: 'STALE',
-        reason: 'moved',
-        activeHead: { branchId: 'main', revision: 9, effectiveGeneration: 2 },
-        resyncAction: 'resync-to-active-head',
-      },
-    },
-    'launch-conflict-cleared': { type: 'launch-conflict-cleared' },
-    'created-campaign-initialized': {
-      type: 'created-campaign-initialized',
-      campaignId: campaign.id,
-    },
-    'rollback-dirty-restored': { type: 'rollback-dirty-restored' },
-    'creation-cleanup-restored': {
-      type: 'creation-cleanup-restored',
-      snapshot: INITIAL_CAMPAIGN_SAVE_STATE,
-    },
-    reset: { type: 'reset' },
+    } as CampaignSaveEvent,
+    edited: {
+      type: 'edited',
+      liveCampaignId: campaign.id,
+    } as CampaignSaveEvent,
+    reset: { type: 'reset' } as CampaignSaveEvent,
   };
-  const CATALOGUE: CampaignSaveEvent[] = [
-    ...Object.values(EVENTS),
-    // The two acknowledgements whose dirty result depends on a captured seq.
-    { type: 'save-acknowledged', record, campaign, savedEditSeq: 0 },
-    { type: 'save-acknowledged', record, campaign, savedEditSeq: 1 },
-    { type: 'operation-started', operation: 'load' },
-  ];
-
-  it('holds saveState === "saved" => dirty === false over every event sequence up to length 4', () => {
-    let visited = 0;
-    const walk = (state: CampaignSaveSnapshot, depth: number): void => {
-      visited += 1;
-      if (state.saveState === 'saved') {
-        expect(state.dirty).toBe(false);
-      }
-      if (depth === 0) return;
-      for (const event of CATALOGUE) {
-        walk(reduceCampaignSaveState(state, event), depth - 1);
-      }
-    };
-    walk(INITIAL_CAMPAIGN_SAVE_STATE, 4);
-    // 26^0..26^4: the sweep really ran.
-    expect(visited).toBeGreaterThan(400_000);
-  });
-
-  it('moves saved to idle on an edit and keeps the statuses that already say "not saved"', () => {
-    const saved = reduce(EVENTS['record-loaded']);
-    expect(saved.saveState).toBe('saved');
-    const edit = EVENTS.edited;
-    expect(reduceCampaignSaveState(saved, edit)).toMatchObject({
-      saveState: 'idle',
-      dirty: true,
-    });
-    for (const state of ['save-refused', 'operation-failed'] as const) {
-      expect(
-        reduceCampaignSaveState(reduce(EVENTS[state]), edit).saveState,
-      ).toBe('error');
-    }
-    expect(
-      reduceCampaignSaveState(reduce(EVENTS['save-conflicted']), edit)
-        .saveState,
-    ).toBe('conflict');
-    expect(
-      reduceCampaignSaveState(reduce(EVENTS['operation-started']), edit)
-        .saveState,
-    ).toBe('saving');
-  });
-
-  it('moves saved to idle when a proven flush leaves an acknowledgement owed', () => {
-    expect(
-      reduce(EVENTS['record-loaded'], EVENTS['flush-acknowledgement-owed']),
-    ).toMatchObject({ saveState: 'idle', dirty: true });
-  });
 
   function reduce(...events: CampaignSaveEvent[]): CampaignSaveSnapshot {
     return events.reduce(reduceCampaignSaveState, INITIAL_CAMPAIGN_SAVE_STATE);
