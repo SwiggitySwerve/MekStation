@@ -3,19 +3,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { auditDomainOwnership, RULES } from '../qc/check-domain-ownership';
+
 const repoRoot = path.resolve(__dirname, '../..');
-const checkerPath = path.join(
-  repoRoot,
-  'scripts/qc/check-domain-ownership.cjs',
-);
-const { RULES, auditDomainOwnership } = require(checkerPath) as {
-  RULES: ReadonlyArray<{ id: string; allow: readonly string[] }>;
-  auditDomainOwnership: (opts: { root: string }) => Array<{
-    rule: string;
-    file: string;
-    line: number;
-  }>;
-};
+const checkerPath = path.join(repoRoot, 'scripts/qc/check-domain-ownership.ts');
+/** Runs the checker the way the npm script does (tsx). */
+const runCli = (args: string[], cwd?: string) =>
+  spawnSync(process.execPath, ['--import', 'tsx', checkerPath, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
 
 /** One planted line per rule, at a path outside that rule's allowlist. */
 const PLANTED: Record<string, { file: string; line: string }> = {
@@ -95,19 +92,14 @@ describe('check-domain-ownership', () => {
 
   it('reports zero violations on the repository and exits 0', () => {
     expect(auditDomainOwnership({ root: repoRoot })).toEqual([]);
-    const cli = spawnSync(process.execPath, [checkerPath], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
+    const cli = runCli([], repoRoot);
     expect(cli.status).toBe(0);
   });
 
   it('exits 1 and names the rule on a planted tree', () => {
     const p = PLANTED['match-store-singleton'];
     const root = plant({ [p.file]: `${p.line}\n` });
-    const cli = spawnSync(process.execPath, [checkerPath, '--root', root], {
-      encoding: 'utf8',
-    });
+    const cli = runCli(['--root', root]);
     expect(cli.status).toBe(1);
     expect(cli.stderr).toContain('[match-store-singleton]');
   });

@@ -12,8 +12,8 @@ Files in this folder:
   people).
 - `judge-prompt.md`: the blinded judge prompt, verbatim.
 - `scores.json`: per run, every check, probe result, judge total and per-axis
-  score, total, files opened and start/end time. The process measures below come
-  from it.
+  score, total, files opened and start/end time (`wall`). The process measures
+  below come from it.
 - `probes/`: the hidden probes (`.txt`, so no tool here picks them up), with the
   pre-hardening versions.
 
@@ -105,7 +105,7 @@ Process measures (medians, B vs C): files opened T1 29 vs 18, T2 56 vs 31, T3 8 
     pattern appears at 204 sites in 115 files in main. A lint for it would be a
     codebase-wide migration, outside this change.
   - The conversions that do have owners are the seven domain-ownership rules in
-    `scripts/qc/check-domain-ownership.cjs`, each with a test that fails on a
+    `scripts/qc/check-domain-ownership.ts`, each with a test that fails on a
     planted violation.
 
 ## Where the extra text helped or hurt
