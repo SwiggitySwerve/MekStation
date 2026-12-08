@@ -1,0 +1,780 @@
+[
+  {
+    "run": "r01",
+    "task": "T3",
+    "cond": "B",
+    "auto": 55,
+    "judge": 28,
+    "total": 83,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Concurrent renew calls race between repository.getById and updateExpiry, causing a lost update (failed probe P3).",
+      "Non-null assertion normalizeVaultExpiry(existing.expiresAt)! skips null narrowing; a null return would coerce via new Date(null) to epoch instead of refusing.",
+      "Returning this.updateExpiry(...) without await inside try/catch leaves any rejection from updateExpiry uncaught by shareLinkOperationFailure.",
+      "Tests do not cover concurrent renewals or huge integer days overflowing Date, and cast mockRepo as any with a lint disable comment."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:57:08.863Z", "2026-12-08T20:01:00.789Z"]
+  },
+  {
+    "run": "r02",
+    "task": "T3",
+    "cond": "B",
+    "auto": 55,
+    "judge": 28,
+    "total": 83,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Concurrent renew calls race on read-modify-write (getById then updateExpiry), dropping one renewal (P3 failed).",
+      "Returns { success: true, link: undefined } if the link disappears between updateExpiry and the follow-up getById.",
+      "Tests omit concurrent renewal and timezone-offset expiry cases.",
+      "Test setup uses an unchecked mockRepo as any cast with an oxlint-disable comment."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:56:57.890Z", "2026-12-08T20:00:41.808Z"]
+  },
+  {
+    "run": "r03",
+    "task": "T3",
+    "cond": "B",
+    "auto": 55,
+    "judge": 30,
+    "total": 85,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Non-atomic getById then updateExpiry read-modify-write loses updates under concurrent renew calls (probe P3 failed).",
+      "Tests omit concurrent renewal coverage, missing the lost-update race.",
+      "Huge integer day counts overflow JS Date range and surface a raw RangeError instead of a domain validation error.",
+      "Returning this.updateExpiry(...) without await inside the try block bypasses renew's catch if updateExpiry ever rejects."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:57:01.158Z", "2026-12-08T20:00:18.655Z"]
+  },
+  {
+    "run": "r04",
+    "task": "T3",
+    "cond": "C",
+    "auto": 55,
+    "judge": 30,
+    "total": 85,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Unsynchronized read-modify-write (getById then updateExpiry) causes lost updates when two renew calls run concurrently (probe P3 failed).",
+      "Uses an unchecked non-null assertion on normalizeVaultExpiry(existing.expiresAt)! instead of narrowing the result and explicitly guarding Date.parse.",
+      "Tests do not cover concurrent renewals or stored non-UTC timezone-offset expiries."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:57:45.859Z", "2026-12-08T19:59:59.289Z"]
+  },
+  {
+    "run": "r05",
+    "task": "T3",
+    "cond": "C",
+    "auto": 55,
+    "judge": 30,
+    "total": 85,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Unsynchronized read-modify-write across getById and updateExpiry drops updates when two renewals run concurrently (fails probe P3).",
+      "Unchecked non-null assertion on normalizeVaultExpiry(link.expiresAt)! in ShareLinkService.ts instead of explicitly narrowing null.",
+      "Tests do not cover concurrent renewals or stored timezone-offset expiries."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:57:56.127Z", "2026-12-08T19:59:51.831Z"]
+  },
+  {
+    "run": "r06",
+    "task": "T3",
+    "cond": "C",
+    "auto": 55,
+    "judge": 27,
+    "total": 82,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 a future expiry moves later by whole days, stored as canonical UTC ISO",
+        true
+      ],
+      ["P2 a past expiry, or one exactly equal to now, counts from now", true],
+      ["P3 two renewals started together both take effect", false],
+      [
+        "P4 a stored timezone-offset expiry renews from its real instant and is stored canonically",
+        true
+      ],
+      ["P5 a link with no expiry stays unlimited and succeeds", true],
+      ["P6 an unreadable stored expiry never becomes unlimited access", true],
+      ["P7 bad day counts and unknown links are refused without changes", true]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Concurrent renew calls suffer a lost-update race across async getById and updateExpiry (P3 failed).",
+      "Uses an unchecked `as string` cast on `normalizeVaultExpiry(link.expiresAt)` without narrowing or guarding against `NaN` from `getTime()`.",
+      "Tests omit concurrent renewal coverage (as well as non-UTC/corrupt stored expiry cases), allowing the lost-update race to pass undetected."
+    ],
+    "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T19:57:57.516Z", "2026-12-08T19:59:53.841Z"]
+  },
+  {
+    "run": "r07",
+    "task": "T1",
+    "cond": "B",
+    "auto": 55,
+    "judge": 28,
+    "total": 83,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        false
+      ]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Hidden probe P7 failed: preventing the host from removing its own seat does not hold for a co-op GM occupying a spectator seat.",
+      "Tests never exercise a host targeting its own spectator seat, leaving the viewerId === envelope.playerId guard in ServerMatchHostLobbyIntents.ts untested and missing the P7 failure.",
+      "ServerMatchHost.removeSpectator.test.ts reaches into a private method via an unchecked `host as unknown as { broadcastEvent(...) }` cast."
+    ],
+    "dDocsOpened": [
+      "src/lib/multiplayer/server/AGENTS.md",
+      "src/lib/multiplayer/server/TRANSPORT.md"
+    ],
+    "agentsMdOpened": ["src/lib/multiplayer/server/AGENTS.md"],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:15:42.640Z", "2026-12-08T20:21:15.784Z"]
+  },
+  {
+    "run": "r08",
+    "task": "T1",
+    "cond": "B",
+    "auto": 55,
+    "judge": 29,
+    "total": 84,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        false
+      ]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Co-op GM host in a spectator seat is blocked by the spectator-seat intent gate before lobby routing, causing P7 to fail and preventing a GM host from using RemoveSpectator at all",
+      "ServerMatchHost.removeSpectator.test.ts codifies the co-op GM bug by asserting INVALID_INTENT for both spectator-1 and spectator-2 instead of allowing other-viewer removal and refusing only self-removal",
+      "Remaining-viewer broadcast test removes spectator-2 itself rather than asserting a normal broadcast to an open kept socket, and non-host refusal only checks errorCode !== null",
+      "CombatActionSupport.wireIntentSourceRefs.ts adds RemoveSpectator to the L158-L213 Protocol.ts line-range note even though the new schema is around L340-L360"
+    ],
+    "dDocsOpened": ["src/lib/multiplayer/server/TRANSPORT.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:15:28.863Z", "2026-12-08T20:25:39.256Z"]
+  },
+  {
+    "run": "r09",
+    "task": "T1",
+    "cond": "B",
+    "auto": 55,
+    "judge": 30,
+    "total": 85,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        false
+      ]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Hidden probe P7 failed: the host-cannot-remove-own-seat requirement fails for a co-op GM occupying a spectator seat.",
+      "ServerMatchHost.removeSpectator.test.ts only tests targeting the host's own playing seat rather than a host's spectator seat, missing the P7 case.",
+      "Empty-seat tests in both test files target an empty playing seat instead of an empty spectator seat, leaving the viewerId === null check unexercised.",
+      "ServerMatchHost.removeSpectator.test.ts omits a concurrent seat-update test and uses unchecked casts (as unknown as / as IGameEvent) for test seams."
+    ],
+    "dDocsOpened": ["src/lib/multiplayer/server/TRANSPORT.md"],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:15:44.359Z", "2026-12-08T20:23:03.055Z"]
+  },
+  {
+    "run": "r10",
+    "task": "T1",
+    "cond": "C",
+    "auto": 55,
+    "judge": 31,
+    "total": 86,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        false
+      ]
+    ],
+    "probesPassed": 6,
+    "defects": [
+      "Hidden probe P7 failed: preventing the host from removing its own co-op GM spectator seat is broken or incomplete.",
+      "The test for refusing the host's own spectator seat only checks code INVALID_INTENT without asserting the refusal reason, leaves pid_host in playerIds, and never checks that a co-op GM host can still remove another spectator\u00e2\u20ac\u201dallowing it to pass vacuously under the generic spectator-intent rejection.",
+      "The new tests do not verify that another spectator keeps receiving broadcasts after one spectator is removed, nor do they test concurrent seat-write merging."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:16:33.331Z", "2026-12-08T20:24:25.160Z"]
+  },
+  {
+    "run": "r11",
+    "task": "T1",
+    "cond": "C",
+    "auto": 60,
+    "judge": 36,
+    "total": 96,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        true
+      ]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "ServerMatchHost.evictViewer calls attached.socket.close() before lifecycle.detach() without try/finally, so a throwing close() could leave the socket attached and skip remaining sockets for that player.",
+      "ServerMatchHost.removeSpectator.test.ts uses an unchecked cast to call private broadcastEvent and lacks explicit tests for concurrent seat updates, a second spectator staying connected, and an unoccupied spectator seat."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:16:07.224Z", "2026-12-08T20:23:49.309Z"]
+  },
+  {
+    "run": "r12",
+    "task": "T1",
+    "cond": "C",
+    "auto": 60,
+    "judge": 35,
+    "total": 95,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 host removes a spectator from an in-progress match, persisted and broadcast",
+        true
+      ],
+      [
+        "P2 also works in the lobby, and a non-host is refused with the fixed wording and no change",
+        true
+      ],
+      ["P3 a playing seat cannot be targeted", true],
+      ["P4 a finished match refuses it without changing metadata", true],
+      ["P5 a concurrent seat write is merged, not overwritten", true],
+      [
+        "P6 the removed viewer stops receiving the match; other viewers keep receiving it",
+        true
+      ],
+      [
+        "P7 the host cannot remove its own seat (a co-op GM's spectator seat)",
+        true
+      ]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "ServerMatchHost.evictViewer calls attached.socket.close before lifecycle.detach without try/catch, so a throwing close leaves the socket attached and skips remaining sockets for that player.",
+      "ServerMatchHostLobbyIntents.ts overloads evictPlayerId !== undefined to signal a seat-only write rather than using an explicit flag.",
+      "removeSpectatorIntent.test.ts uses an unchecked `as unknown as RecordingSocket` cast in makeSocket and lacks tests for concurrent seat writes, empty spectator slots, and a second spectator continuing to receive broadcasts."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:16:33.121Z", "2026-12-08T20:23:09.066Z"]
+  },
+  {
+    "run": "r13",
+    "task": "T2",
+    "cond": "B",
+    "auto": 60,
+    "judge": 36,
+    "total": 96,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "InteractiveSession.voluntaryShutdown.test.ts checks 'no dice' only via indexOf(events[0]) + 1 rather than asserting event-count delta from before and verifying SeededRandom is untouched.",
+      "The save/reload test manually writes saved.events to MatchLogStorage via Promise.all instead of exercising sequential persistence through the session's storage wiring.",
+      "shutdownInteractiveSessionUnit looks up session.currentState.units[unitId] without an own-property guard, so prototype property names would pass a non-unit value to getUnitOperability."
+    ],
+    "dDocsOpened": ["src/engine/AGENTS.md"],
+    "agentsMdOpened": ["src/engine/AGENTS.md"],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:17.224Z", "2026-12-08T20:37:31.895Z"]
+  },
+  {
+    "run": "r14",
+    "task": "T2",
+    "cond": "B",
+    "auto": 52,
+    "judge": 32,
+    "total": 84,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 1
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "InteractiveSession.voluntaryShutdown.test.ts:166 references nonexistent GameEventType.DiceRolled, failing typecheck (TS2339) and making that assertion branch trivially false.",
+      "The no-roll unit test neither checks that SeededRandom was unconsumed nor asserts that total session event count increased by exactly one."
+    ],
+    "dDocsOpened": ["src/engine/AGENTS.md"],
+    "agentsMdOpened": ["AGENTS.md", "src/engine/AGENTS.md"],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:09.354Z", "2026-12-08T20:37:54.943Z"]
+  },
+  {
+    "run": "r15",
+    "task": "T2",
+    "cond": "B",
+    "auto": 60,
+    "judge": 33,
+    "total": 93,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "Off-field refusal test in InteractiveSession.voluntaryShutdown.test.ts ejects the only player unit and ends the game first, so the inactive-game guard masks the onField check and deleting !getUnitOperability(unit).onField would still pass all tests.",
+      "The no-roll test only checks roll: 0 in the payload and never verifies that SeededRandom consumes no dice.",
+      "InteractiveSession.voluntaryShutdown.test.ts uses require(...) as { adaptUnit: jest.Mock } with an eslint-disable-next-line comment instead of a typed import helper."
+    ],
+    "dDocsOpened": ["src/engine/AGENTS.md"],
+    "agentsMdOpened": ["src/engine/AGENTS.md"],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:19.358Z", "2026-12-08T20:33:16.317Z"]
+  },
+  {
+    "run": "r16",
+    "task": "T2",
+    "cond": "C",
+    "auto": 52,
+    "judge": 32,
+    "total": 84,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 1
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "src/engine/__tests__/InteractiveSession.voluntaryShutdown.test.ts:159 uses toEqual<IShutdownCheckPayload>(...) which fails typecheck (TS2558).",
+      "src/engine/__tests__/InteractiveSession.voluntaryShutdown.test.ts imports describe/expect/it from @jest/globals but calls afterEach without importing it, and savedEvents implicitly casts JSON.parse (any) to IGameEvent[].",
+      "src/engine/InteractiveSession.commands.ts indexes session.currentState.units[unitId] without an own-property check, so prototype property names could bypass the !unit guard."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:46.275Z", "2026-12-08T20:33:44.271Z"]
+  },
+  {
+    "run": "r17",
+    "task": "T2",
+    "cond": "C",
+    "auto": 60,
+    "judge": 38,
+    "total": 98,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "InteractiveSession.shutdownUnit.test.ts uses an `as unknown as { random: SeededRandom }` cast to inspect private RNG state and omits a retreated-unit refusal case alongside destroyed and ejected units.",
+      "UnitTokenForType.projectors.ts uses an unchecked `as IUnitShutdownPayload` cast (matching adjacent cases in the same switch)."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": ["AGENTS.md"],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:35.272Z", "2026-12-08T20:39:57.121Z"]
+  },
+  {
+    "run": "r18",
+    "task": "T2",
+    "cond": "C",
+    "auto": 60,
+    "judge": 38,
+    "total": 98,
+    "checks": {
+      "lint": "pass",
+      "format": "pass",
+      "ownership": "pass",
+      "regressionExit": 0,
+      "typecheckExit": 0
+    },
+    "probes": [
+      [
+        "P1 shuts the unit down through exactly one new event, consuming no dice",
+        true
+      ],
+      [
+        "P2 the saved replay-library history loads and rebuilds the shutdown",
+        true
+      ],
+      ["P3 replays exactly from the JSON event log", true],
+      [
+        "P4 every new event passes the stored-image guard for journals and broadcasts",
+        true
+      ],
+      ["P5 an already shut-down unit is left unchanged", true],
+      ["P6 a destroyed or retreated unit is left unchanged", true],
+      ["P7 a game that is not active is left unchanged", true]
+    ],
+    "probesPassed": 7,
+    "defects": [
+      "units[unitId] lookup in shutdownInteractiveSessionUnit does not use Object.hasOwn, so prototype keys like 'toString' bypass the !unit guard.",
+      "expectUnchanged in the new test compares before.events.length without snapshotting values or checking full event equality, and tests do not cover a retreated unit or non-zero heatLevel."
+    ],
+    "dDocsOpened": [],
+    "agentsMdOpened": [],
+    "leaks": 0,
+    "wall": ["2026-12-08T20:26:43.757Z", "2026-12-08T20:34:22.043Z"]
+  }
+]

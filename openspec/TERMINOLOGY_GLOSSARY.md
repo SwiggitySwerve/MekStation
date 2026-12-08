@@ -1220,7 +1220,7 @@ On one-shot irreversible commits (e.g. Approve Travel), the consequence metrics 
 
 ## Tactical Movement Intent Terms (v1.1, 2026-07-01)
 
-Source: intent-first movement decision, `docs/adr/0001-intent-first-tactical-movement.md`.
+Source: intent-first movement decision, `openspec/changes/archive/2026-07-02-tactical-movement-intent-composer/`.
 
 #### Movement Intent Composer
 
