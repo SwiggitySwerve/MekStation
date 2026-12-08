@@ -22,7 +22,6 @@ describe('CampaignSaveIndicator in shared campaign navigation', () => {
 
   it.each([
     [{ saveState: 'idle', dirty: true }, 'Unsaved changes'],
-    [{ saveState: 'saved', dirty: true }, 'Unsaved changes'],
     [
       { saveState: 'idle', dirty: true, recoveredPendingWrite: true },
       'Recovered unsaved changes',

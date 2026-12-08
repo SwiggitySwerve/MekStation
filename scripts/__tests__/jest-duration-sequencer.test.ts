@@ -332,4 +332,97 @@ describe('update-test-durations CLI', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('accepts cached-tests timingFiles reports from CI artifacts', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-cli-'));
+    try {
+      const report1 = path.join(dir, 'shard-1.json');
+      const report2 = path.join(dir, 'shard-2.json');
+      const out = path.join(dir, 'out.json');
+      fs.writeFileSync(
+        report1,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 2412,
+            'src/fast.test.ts': 500,
+          },
+        }),
+      );
+      fs.writeFileSync(
+        report2,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 3106,
+            'src/a.test.ts': 1495,
+          },
+        }),
+      );
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts/jest/update-test-durations.mjs'),
+          '--out',
+          out,
+          report1,
+          report2,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.status).toBe(0);
+      const written = JSON.parse(fs.readFileSync(out, 'utf8')) as Durations;
+      expect(written).toEqual({ 'src/a.test.ts': 1500, 'src/b.test.ts': 3110 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('normalizes paths and rejects invalid values and prototype-polluting keys in timingFiles', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-cli-'));
+    try {
+      const report = path.join(dir, 'edge-cases.json');
+      const out = path.join(dir, 'out.json');
+      const absPath = path.join(dir, 'src', 'abs.test.ts');
+      const rawJson = `{
+        "timingFiles": {
+          ${JSON.stringify(absPath)}: 2500,
+          "././src\\\\win.test.ts": 1804,
+          "toString": 1200,
+          "__proto__": 9999,
+          "constructor": 9999,
+          "prototype": 9999,
+          "": 5000,
+          "./": 5000,
+          ".": 5000,
+          "src/neg.test.ts": -100,
+          "src/null.test.ts": null,
+          "src/str.test.ts": "3000"
+        }
+      }`;
+      fs.writeFileSync(report, rawJson);
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts/jest/update-test-durations.mjs'),
+          '--out',
+          out,
+          '--root',
+          dir,
+          report,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.status).toBe(0);
+      const written = JSON.parse(fs.readFileSync(out, 'utf8')) as Durations;
+      expect(written).toEqual({
+        'src/abs.test.ts': 2500,
+        'src/win.test.ts': 1800,
+        toString: 1200,
+      });
+      expect(Object.hasOwn(written, '__proto__')).toBe(false);
+      expect(Object.hasOwn(written, 'constructor')).toBe(false);
+      expect(Object.hasOwn(written, 'prototype')).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
