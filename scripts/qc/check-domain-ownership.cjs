@@ -24,7 +24,7 @@ function isTestFile(rel) {
 const RULES = [
   {
     id: 'seat-writes-through-cas',
-    why: 'Seat writers must use updateMatchSeats so a concurrent writer is re-derived, not overwritten.',
+    why: 'Only seatUpdate (updateMatchSeats) calls the compare-and-swap primitive, so a concurrent writer is re-derived, not overwritten.',
     scope: ['src/'],
     pattern: /\.updateMatchMetaIf\s*\(/,
     allow: ['src/lib/multiplayer/server/lobby/seatUpdate.ts'],
@@ -62,7 +62,7 @@ const RULES = [
   },
   {
     id: 'pause-frames-transport-only',
-    why: 'MatchPaused/MatchResumed are transport snapshots: never stored, replayed or schema-packed.',
+    why: 'MatchPaused/MatchResumed are transport snapshots: they never enter event types, replay schema packs or gameplay utils.',
     scope: ['src/lib/events/', 'src/types/gameplay/', 'src/utils/gameplay/'],
     pattern: /\b(MatchPaused|MatchResumed)\b/,
     allow: [],

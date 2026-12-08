@@ -1260,7 +1260,7 @@ The final step of the composed flow: the affordable Movement Budgets are present
 
 ## Tactical Attack Intent Terms (v1.0, 2026-07-02)
 
-Per ADR 0002 (intent-first attack declaration, Accepted 2026-07-02) and the `tactical-attack-intent` capability. These extend the intent-first vocabulary from ADR 0001 into the weapon-attack phase.
+Per the intent-first attack declaration decision (`openspec/changes/archive/2026-07-03-attack-phase-intent-composer/`, accepted 2026-07-02) and the `tactical-attack-intent` capability. These extend the intent-first movement vocabulary into the weapon-attack phase.
 
 #### Attack Intent Item
 

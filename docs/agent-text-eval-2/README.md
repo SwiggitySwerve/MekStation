@@ -11,7 +11,9 @@ Files in this folder:
 - `classification.md`: the 66 held files split into D (agent-facing) and H (for
   people).
 - `judge-prompt.md`: the blinded judge prompt, verbatim.
-- `scores.json`: every check, probe result, judge score and total per run.
+- `scores.json`: per run, every check, probe result, judge total and per-axis
+  score, total, files opened and start/end time. The process measures below come
+  from it.
 - `probes/`: the hidden probes (`.txt`, so no tool here picks them up), with the
   pre-hardening versions.
 
@@ -74,7 +76,7 @@ Process measures (medians, B vs C): files opened T1 29 vs 18, T2 56 vs 31, T3 8 
 
 - **Rule 2 (exercised D docs): all 14 mapped docs deleted.** No task reached
   B ≥ C + 3, and no probe failed in 2 of 3 C runs while passing in 2 of 3 B runs.
-  Seven of the 14 were also never opened by any B run, which fails rule 2 on its
+  Ten of the 14 were also never opened by any B run, which fails rule 2 on its
   own.
   - T1: `src/lib/multiplayer/server/TRANSPORT.md`, `src/lib/multiplayer/server/AGENTS.md`,
     `src/lib/multiplayer/MODE_AVAILABILITY.md`, `src/lib/campaign/coop/RULES.md`.

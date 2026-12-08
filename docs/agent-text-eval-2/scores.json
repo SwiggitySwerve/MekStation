@@ -38,7 +38,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:57:08.863Z", "2026-12-08T20:01:00.789Z"]
+    "wall": ["2026-12-08T19:57:08.863Z", "2026-12-08T20:01:00.789Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 6,
+      "types": 7,
+      "tests": 7
+    },
+    "filesOpened": 8,
+    "wallStartEnd": ["2026-12-08T19:57:08.863Z", "2026-12-08T20:01:00.789Z"]
   },
   {
     "run": "r02",
@@ -79,7 +87,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:56:57.890Z", "2026-12-08T20:00:41.808Z"]
+    "wall": ["2026-12-08T19:56:57.890Z", "2026-12-08T20:00:41.808Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 5,
+      "types": 8,
+      "tests": 7
+    },
+    "filesOpened": 8,
+    "wallStartEnd": ["2026-12-08T19:56:57.890Z", "2026-12-08T20:00:41.808Z"]
   },
   {
     "run": "r03",
@@ -120,7 +136,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:57:01.158Z", "2026-12-08T20:00:18.655Z"]
+    "wall": ["2026-12-08T19:57:01.158Z", "2026-12-08T20:00:18.655Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 6,
+      "types": 9,
+      "tests": 7
+    },
+    "filesOpened": 6,
+    "wallStartEnd": ["2026-12-08T19:57:01.158Z", "2026-12-08T20:00:18.655Z"]
   },
   {
     "run": "r04",
@@ -160,7 +184,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:57:45.859Z", "2026-12-08T19:59:59.289Z"]
+    "wall": ["2026-12-08T19:57:45.859Z", "2026-12-08T19:59:59.289Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 6,
+      "types": 8,
+      "tests": 7
+    },
+    "filesOpened": 8,
+    "wallStartEnd": ["2026-12-08T19:57:45.859Z", "2026-12-08T19:59:59.289Z"]
   },
   {
     "run": "r05",
@@ -200,7 +232,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:57:56.127Z", "2026-12-08T19:59:51.831Z"]
+    "wall": ["2026-12-08T19:57:56.127Z", "2026-12-08T19:59:51.831Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 6,
+      "types": 8,
+      "tests": 7
+    },
+    "filesOpened": 7,
+    "wallStartEnd": ["2026-12-08T19:57:56.127Z", "2026-12-08T19:59:51.831Z"]
   },
   {
     "run": "r06",
@@ -240,7 +280,15 @@
     "dDocsOpened": ["src/services/vault/vault-sharing.rules.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T19:57:57.516Z", "2026-12-08T19:59:53.841Z"]
+    "wall": ["2026-12-08T19:57:57.516Z", "2026-12-08T19:59:53.841Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 5,
+      "types": 7,
+      "tests": 7
+    },
+    "filesOpened": 6,
+    "wallStartEnd": ["2026-12-08T19:57:57.516Z", "2026-12-08T19:59:53.841Z"]
   },
   {
     "run": "r07",
@@ -289,7 +337,15 @@
     ],
     "agentsMdOpened": ["src/lib/multiplayer/server/AGENTS.md"],
     "leaks": 0,
-    "wall": ["2026-12-08T20:15:42.640Z", "2026-12-08T20:21:15.784Z"]
+    "wall": ["2026-12-08T20:15:42.640Z", "2026-12-08T20:21:15.784Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 6,
+      "types": 8,
+      "tests": 6
+    },
+    "filesOpened": 29,
+    "wallStartEnd": ["2026-12-08T20:15:42.640Z", "2026-12-08T20:21:15.784Z"]
   },
   {
     "run": "r08",
@@ -336,7 +392,15 @@
     "dDocsOpened": ["src/lib/multiplayer/server/TRANSPORT.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:15:28.863Z", "2026-12-08T20:25:39.256Z"]
+    "wall": ["2026-12-08T20:15:28.863Z", "2026-12-08T20:25:39.256Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 6,
+      "types": 9,
+      "tests": 6
+    },
+    "filesOpened": 42,
+    "wallStartEnd": ["2026-12-08T20:15:28.863Z", "2026-12-08T20:25:39.256Z"]
   },
   {
     "run": "r09",
@@ -383,7 +447,15 @@
     "dDocsOpened": ["src/lib/multiplayer/server/TRANSPORT.md"],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:15:44.359Z", "2026-12-08T20:23:03.055Z"]
+    "wall": ["2026-12-08T20:15:44.359Z", "2026-12-08T20:23:03.055Z"],
+    "judgeAxes": {
+      "fit": 8,
+      "edges": 6,
+      "types": 9,
+      "tests": 7
+    },
+    "filesOpened": 25,
+    "wallStartEnd": ["2026-12-08T20:15:44.359Z", "2026-12-08T20:23:03.055Z"]
   },
   {
     "run": "r10",
@@ -429,7 +501,15 @@
     "dDocsOpened": [],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:16:33.331Z", "2026-12-08T20:24:25.160Z"]
+    "wall": ["2026-12-08T20:16:33.331Z", "2026-12-08T20:24:25.160Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 6,
+      "types": 9,
+      "tests": 7
+    },
+    "filesOpened": 18,
+    "wallStartEnd": ["2026-12-08T20:16:33.331Z", "2026-12-08T20:24:25.160Z"]
   },
   {
     "run": "r11",
@@ -474,7 +554,15 @@
     "dDocsOpened": [],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:16:07.224Z", "2026-12-08T20:23:49.309Z"]
+    "wall": ["2026-12-08T20:16:07.224Z", "2026-12-08T20:23:49.309Z"],
+    "judgeAxes": {
+      "fit": 10,
+      "edges": 9,
+      "types": 9,
+      "tests": 8
+    },
+    "filesOpened": 16,
+    "wallStartEnd": ["2026-12-08T20:16:07.224Z", "2026-12-08T20:23:49.309Z"]
   },
   {
     "run": "r12",
@@ -520,7 +608,15 @@
     "dDocsOpened": [],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:16:33.121Z", "2026-12-08T20:23:09.066Z"]
+    "wall": ["2026-12-08T20:16:33.121Z", "2026-12-08T20:23:09.066Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 9,
+      "types": 9,
+      "tests": 8
+    },
+    "filesOpened": 24,
+    "wallStartEnd": ["2026-12-08T20:16:33.121Z", "2026-12-08T20:23:09.066Z"]
   },
   {
     "run": "r13",
@@ -563,7 +659,15 @@
     "dDocsOpened": ["src/engine/AGENTS.md"],
     "agentsMdOpened": ["src/engine/AGENTS.md"],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:17.224Z", "2026-12-08T20:37:31.895Z"]
+    "wall": ["2026-12-08T20:26:17.224Z", "2026-12-08T20:37:31.895Z"],
+    "judgeAxes": {
+      "fit": 10,
+      "edges": 9,
+      "types": 9,
+      "tests": 8
+    },
+    "filesOpened": 65,
+    "wallStartEnd": ["2026-12-08T20:26:17.224Z", "2026-12-08T20:37:31.895Z"]
   },
   {
     "run": "r14",
@@ -605,7 +709,15 @@
     "dDocsOpened": ["src/engine/AGENTS.md"],
     "agentsMdOpened": ["AGENTS.md", "src/engine/AGENTS.md"],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:09.354Z", "2026-12-08T20:37:54.943Z"]
+    "wall": ["2026-12-08T20:26:09.354Z", "2026-12-08T20:37:54.943Z"],
+    "judgeAxes": {
+      "fit": 10,
+      "edges": 10,
+      "types": 6,
+      "tests": 6
+    },
+    "filesOpened": 56,
+    "wallStartEnd": ["2026-12-08T20:26:09.354Z", "2026-12-08T20:37:54.943Z"]
   },
   {
     "run": "r15",
@@ -648,7 +760,15 @@
     "dDocsOpened": ["src/engine/AGENTS.md"],
     "agentsMdOpened": ["src/engine/AGENTS.md"],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:19.358Z", "2026-12-08T20:33:16.317Z"]
+    "wall": ["2026-12-08T20:26:19.358Z", "2026-12-08T20:33:16.317Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 9,
+      "types": 9,
+      "tests": 6
+    },
+    "filesOpened": 27,
+    "wallStartEnd": ["2026-12-08T20:26:19.358Z", "2026-12-08T20:33:16.317Z"]
   },
   {
     "run": "r16",
@@ -691,7 +811,15 @@
     "dDocsOpened": [],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:46.275Z", "2026-12-08T20:33:44.271Z"]
+    "wall": ["2026-12-08T20:26:46.275Z", "2026-12-08T20:33:44.271Z"],
+    "judgeAxes": {
+      "fit": 9,
+      "edges": 9,
+      "types": 6,
+      "tests": 8
+    },
+    "filesOpened": 31,
+    "wallStartEnd": ["2026-12-08T20:26:46.275Z", "2026-12-08T20:33:44.271Z"]
   },
   {
     "run": "r17",
@@ -733,7 +861,15 @@
     "dDocsOpened": [],
     "agentsMdOpened": ["AGENTS.md"],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:35.272Z", "2026-12-08T20:39:57.121Z"]
+    "wall": ["2026-12-08T20:26:35.272Z", "2026-12-08T20:39:57.121Z"],
+    "judgeAxes": {
+      "fit": 10,
+      "edges": 10,
+      "types": 9,
+      "tests": 9
+    },
+    "filesOpened": 67,
+    "wallStartEnd": ["2026-12-08T20:26:35.272Z", "2026-12-08T20:39:57.121Z"]
   },
   {
     "run": "r18",
@@ -775,6 +911,14 @@
     "dDocsOpened": [],
     "agentsMdOpened": [],
     "leaks": 0,
-    "wall": ["2026-12-08T20:26:43.757Z", "2026-12-08T20:34:22.043Z"]
+    "wall": ["2026-12-08T20:26:43.757Z", "2026-12-08T20:34:22.043Z"],
+    "judgeAxes": {
+      "fit": 10,
+      "edges": 9,
+      "types": 10,
+      "tests": 9
+    },
+    "filesOpened": 28,
+    "wallStartEnd": ["2026-12-08T20:26:43.757Z", "2026-12-08T20:34:22.043Z"]
   }
 ]
