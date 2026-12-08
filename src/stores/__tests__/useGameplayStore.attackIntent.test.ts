@@ -1,6 +1,6 @@
 /**
  * Unit tests for the Attack Intent slice (change
- * `attack-phase-intent-composer`, ADR 0002 D2/D6/D7) — pure reducer
+ * `attack-phase-intent-composer`, design D2/D6/D7) — pure reducer
  * semantics (target-first focus, toggle assign/unassign/reassign-to-end,
  * twist intent) and the derived selectors (primary/secondary designation
  * by assignment order, per-target volley grouping, primary first).
@@ -24,7 +24,7 @@ import {
   toggleWeaponAssignmentReducer,
 } from '../useGameplayStore.attackIntent';
 
-describe('attackIntent reducers (ADR 0002 D6 target-first)', () => {
+describe('attackIntent reducers (design D6 target-first)', () => {
   it('focusTargetReducer sets the working target without touching assignments', () => {
     const focused = focusTargetReducer(INITIAL_ATTACK_INTENT_STATE, 't1');
     expect(focused.focusedTargetId).toBe('t1');
