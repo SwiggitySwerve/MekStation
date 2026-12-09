@@ -8,8 +8,9 @@ import {
   IMPORT_BOUNDARY_RULES,
   type IImportBoundaryRule,
   RULES,
-  stripComments,
 } from '../qc/check-domain-ownership';
+import { GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS } from '../qc/gameplay-view-boundary.exceptions';
+import { stripComments } from '../qc/source-scanner';
 
 const repoRoot = path.resolve(__dirname, '../..');
 /** The import rules with no named exceptions, for planted trees. */
@@ -103,10 +104,25 @@ describe('check-domain-ownership', () => {
     expect(audit(root)).toEqual([]);
   });
 
-  it('reports zero violations on the repository and exits 0', () => {
+  // One repo scan builds a TypeScript program once src/lib/battle exists
+  // (20-30 s under load), so it runs once and gets more than the 30 s default.
+  it('reports zero violations on the repository', () => {
     expect(auditDomainOwnership({ root: repoRoot })).toEqual([]);
-    const cli = runCli([], repoRoot);
+  }, 120_000);
+
+  it('exits 0 on a clean tree whose named exceptions all match', () => {
+    const files: Record<string, string> = {};
+    for (const group of GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS) {
+      for (const [file, targets] of Object.entries(group.imports)) {
+        for (const target of targets) {
+          files[file] = `${files[file] ?? ''}import '@/${target.slice(4)}';\n`;
+        }
+      }
+    }
+    const cli = runCli(['--root', plant(files)]);
+    expect(cli.stderr).toBe('');
     expect(cli.status).toBe(0);
+    expect(cli.stdout).toMatch(/^domain ownership: \d+ rules, 0 violations/);
   });
 
   it('exits 1 and names the rule on a planted tree', () => {
@@ -175,6 +191,10 @@ describe('gameplay-view-model-boundary', () => {
     [
       "import { e } from '@/utils/gameplay/gameEvents/index';",
       'src/utils/gameplay/gameEvents/index',
+    ],
+    [
+      "import { GameEngine } from '@/stores/../engine/GameEngine';",
+      'src/engine/GameEngine',
     ],
   ])('rejects %s', (line, target) => {
     expect(boundaryHits({ [view]: `export {};\n${line}\n` })).toEqual([
@@ -439,6 +459,54 @@ describe('battle-facade-no-engine-leak', () => {
       2,
       'exports Battle, whose type reaches InteractiveSession',
     ],
+    [
+      'default-exports an anonymous function returning an engine type',
+      `${importSession}export default function (): InteractiveSession {\n  return new InteractiveSession();\n}\n`,
+      2,
+      'exports default, whose type reaches InteractiveSession',
+    ],
+    [
+      'default-exports an anonymous class extending an engine class',
+      `${importSession}export default class extends InteractiveSession {}\n`,
+      2,
+      'exports default, whose type reaches InteractiveSession',
+    ],
+    [
+      'exports a conditional type naming an engine type',
+      `${importSession}export type C<X> = X extends string ? InteractiveSession : never;\n`,
+      2,
+      'exports C, whose type reaches InteractiveSession',
+    ],
+    [
+      'returns a local conditional type naming an engine type',
+      `${importSession}type C<X> = X extends string ? InteractiveSession : never;\nexport declare function pick(): C<number>;\n`,
+      3,
+      'exports pick, whose type reaches InteractiveSession',
+    ],
+    [
+      'exports a mapped type naming an engine type',
+      `${importSession}export type M<T> = { [K in keyof T]: InteractiveSession };\n`,
+      2,
+      'exports M, whose type reaches InteractiveSession',
+    ],
+    [
+      'exports an indexed access into a local engine-holding type',
+      `${importSession}interface Box { session: InteractiveSession; id: string }\nexport type I<K extends keyof Box> = Box[K];\n`,
+      3,
+      'exports I, whose type reaches InteractiveSession',
+    ],
+    [
+      'exports a type-only namespace naming an engine type',
+      `${importSession}export namespace N {\n  export type T = InteractiveSession;\n}\n`,
+      2,
+      'exports N, whose type reaches InteractiveSession',
+    ],
+    [
+      'does not type-check (misspelt engine import)',
+      "import { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      "does not type-check (TS2307: Cannot find module '@/engine/InteractiveSesion'",
+    ],
   ])('fails when the facade %s', (_name, source, line, why) => {
     expect(facadeHits({ [launch]: source })).toEqual([
       expect.objectContaining({
@@ -474,6 +542,21 @@ describe('battle-facade-no-engine-leak', () => {
       '}',
       'class Internal { private session = new InteractiveSession(); count = 1; }',
       'export const internal = new Internal();',
+      'export class Holder {',
+      '  private session: InteractiveSession | null = null;',
+      '  #other: InteractiveSession | null = null;',
+      '  ready(): boolean {',
+      '    const s: InteractiveSession | null = this.session ?? this.#other;',
+      '    return s !== null;',
+      '  }',
+      '}',
+      'export const make = (): string => {',
+      '  const s: InteractiveSession = new InteractiveSession();',
+      '  return s.getId();',
+      '};',
+      'export default function (): LaunchResult {',
+      "  return { ok: false, reason: 'no-units' };",
+      '}',
       '',
     ].join('\n');
     expect(facadeHits({ [launch]: source })).toEqual([]);

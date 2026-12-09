@@ -1,3 +1,5 @@
+import type * as ts from 'typescript';
+
 /**
  * Domain ownership checks: each rule names the one place a domain operation
  * may happen, so a second writer or a revived retired API fails CI instead of
@@ -8,13 +10,18 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as ts from 'typescript';
 
 import { auditBattleFacadeSurface } from './battle-facade-surface';
 import {
   GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
   type IImportBoundaryExceptionGroup,
 } from './gameplay-view-boundary.exceptions';
+import {
+  importSpecifiers,
+  listCodeFiles,
+  parseSource,
+  stripParsedComments,
+} from './source-scanner';
 
 interface IOwnershipRule {
   readonly id: string;
@@ -45,8 +52,6 @@ export interface IOwnershipViolation {
   readonly why: string;
 }
 
-const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
-const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'out', 'coverage']);
 const EXCEPTIONS_FILE = 'scripts/qc/gameplay-view-boundary.exceptions.ts';
 
 export function isTestFile(rel: string): boolean {
@@ -138,7 +143,10 @@ export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
 
 /**
  * The Engine launch facade imports the engine, so views importing it would
- * launder engine types unless its export surface stays engine-free.
+ * launder engine types unless its export surface stays engine-free. Known
+ * limitation: named types declared outside the facade are not opened up, so
+ * engine types are found only at the facade's own surface and in types
+ * declared inside src/lib/battle/** (see battle-facade-surface.ts).
  */
 export const BATTLE_FACADE_RULE = {
   id: 'battle-facade-no-engine-leak',
@@ -148,148 +156,14 @@ export const BATTLE_FACADE_RULE = {
   forbiddenTypeNames: ['IAdaptedUnit'],
 } as const;
 
-function scriptKind(file: string): ts.ScriptKind {
-  const ext = path.extname(file);
-  if (ext === '.tsx') return ts.ScriptKind.TSX;
-  if (ext === '.ts') return ts.ScriptKind.TS;
-  return ext === '.jsx' ? ts.ScriptKind.JSX : ts.ScriptKind.JS;
-}
-
-export function parseSource(file: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(
-    file,
-    text,
-    ts.ScriptTarget.Latest,
-    false,
-    scriptKind(file),
-  );
-}
-
-/** Literal text regions (strings, template parts, regexes, JSX text). */
-function literalRanges(sf: ts.SourceFile): [number, number][] {
-  const ranges: [number, number][] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isStringLiteral(node) ||
-      ts.isNoSubstitutionTemplateLiteral(node) ||
-      ts.isTemplateHead(node) ||
-      ts.isTemplateMiddle(node) ||
-      ts.isTemplateTail(node) ||
-      ts.isRegularExpressionLiteral(node) ||
-      ts.isJsxText(node)
-    ) {
-      ranges.push([
-        ts.isJsxText(node) ? node.pos : node.getStart(sf),
-        node.end,
-      ]);
-      return;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  return ranges.sort((a, b) => a[0] - b[0]);
-}
-
-/**
- * Blank out comments while keeping line numbers and literal contents. The
- * TypeScript parser finds the literals (including JSX text, so `Don't` in
- * markup opens no string); any `//` or `/*` outside them starts a comment.
- */
-export function stripComments(source: string, file = 'file.tsx'): string {
-  return stripParsedComments(parseSource(file, source));
-}
-
-function stripParsedComments(sf: ts.SourceFile): string {
-  const source = sf.text;
-  const ranges = literalRanges(sf);
-  let out = '';
-  let i = 0;
-  let r = 0;
-  while (i < source.length) {
-    if (r < ranges.length && i === ranges[r][0]) {
-      out += source.slice(i, ranges[r][1]);
-      i = ranges[r][1];
-      r += 1;
-      continue;
-    }
-    const ch = source[i];
-    const next = source[i + 1];
-    if (ch === '/' && (next === '/' || next === '*')) {
-      const end =
-        next === '/'
-          ? source.indexOf('\n', i)
-          : source.indexOf('*/', i + 2) + 2;
-      const stop = end <= i + 1 ? source.length : end;
-      out += source.slice(i, stop).replace(/[^\n]/g, '');
-      i = stop;
-      while (r < ranges.length && ranges[r][0] < i) r += 1;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
-/**
- * Every module specifier in a file with the 1-based line it starts on:
- * import/export declarations, `import x = require()`, `require()`, dynamic
- * `import()` and `import()` types, with string or no-substitution template
- * literals.
- */
-export function importSpecifiers(
-  sf: ts.SourceFile,
-): { specifier: string; line: number }[] {
-  const found: { specifier: string; line: number }[] = [];
-  const add = (node: ts.Node | undefined): void => {
-    if (node && ts.isStringLiteralLike(node)) {
-      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-      found.push({ specifier: node.text, line: line + 1 });
-    }
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      add(node.moduleSpecifier);
-    } else if (ts.isExternalModuleReference(node)) {
-      add(node.expression);
-    } else if (ts.isImportTypeNode(node)) {
-      const arg = node.argument;
-      if (ts.isLiteralTypeNode(arg)) add(arg.literal);
-    } else if (
-      ts.isCallExpression(node) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) &&
-          node.expression.text === 'require'))
-    ) {
-      add(node.arguments[0]);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  return found;
-}
-
-export function listCodeFiles(root: string, rel: string): string[] {
-  const abs = path.join(root, rel);
-  if (!fs.existsSync(abs)) return [];
-  const stat = fs.statSync(abs);
-  if (stat.isFile()) return CODE_EXTENSIONS.has(path.extname(rel)) ? [rel] : [];
-  const files: string[] = [];
-  for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
-    if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
-    const child = path.posix.join(rel.replace(/\/$/, ''), entry.name);
-    if (entry.isDirectory()) files.push(...listCodeFiles(root, child));
-    else if (CODE_EXTENSIONS.has(path.extname(entry.name))) files.push(child);
-  }
-  return files;
-}
-
 /** Repo path of a `@/` or relative import, or null for a package import. */
 export function resolveImportTarget(
   importer: string,
   specifier: string,
 ): string | null {
-  if (specifier.startsWith('@/')) return `src/${specifier.slice(2)}`;
+  if (specifier.startsWith('@/')) {
+    return path.posix.normalize(`src/${specifier.slice(2)}`);
+  }
   if (specifier.startsWith('.')) {
     return path.posix.normalize(
       path.posix.join(path.posix.dirname(importer), specifier),

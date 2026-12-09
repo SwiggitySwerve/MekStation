@@ -1,11 +1,21 @@
 /**
  * Export-surface check for the Engine launch facade (rule
  * battle-facade-no-engine-leak in check-domain-ownership.ts). The facade
- * imports the engine, so an import ban cannot guard it; instead every export
- * is resolved with the type checker and its type is walked through
- * parameters, returns, properties, generic arguments, union/intersection
- * members, aliases and base types. Named types declared outside the facade
- * are checked by location (and their generic arguments), not opened up.
+ * imports the engine, so an import ban cannot guard it; instead the module's
+ * exports are enumerated with the type checker (named, default, anonymous
+ * default, re-exported and namespace members) and each one is checked twice:
+ * its type is walked through parameters, returns, properties, generic
+ * arguments, union/intersection members, aliases and base types, and the type
+ * syntax of its facade declarations (signatures, type parameters, heritage,
+ * property types, and facade-local types they name) is resolved symbol by
+ * symbol, which covers conditional, mapped and indexed-access types. A facade
+ * file that does not type-check fails, because unresolved types read as clean.
+ *
+ * Known limitation: named types declared outside the facade (e.g. a store
+ * state type holding `InteractiveSession | null`, or a wrapper interface from
+ * another directory) are checked by location and generic arguments only, not
+ * opened up, so engine types and IAdaptedUnit are found only at the facade's
+ * own surface and in types declared inside src/lib/battle/**.
  */
 import * as path from 'node:path';
 import * as ts from 'typescript';
@@ -157,13 +167,102 @@ export function auditBattleFacadeSurface(
     return each(parts);
   };
 
-  const symbolLeak = (exported: ts.Symbol): string | null => {
-    const sym =
-      exported.flags & ts.SymbolFlags.Alias
-        ? checker.getAliasedSymbol(exported)
-        : exported;
+  const resolve = (sym: ts.Symbol): ts.Symbol =>
+    sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+  const localDecls = (sym: ts.Symbol): ts.Declaration[] =>
+    (sym.declarations ?? []).filter(
+      (d) =>
+        local.has(repoPath(d)) &&
+        !ts.isSourceFile(d) &&
+        !ts.isModuleDeclaration(d),
+    );
+  const isHiddenMember = (node: ts.Node): boolean => {
+    if (!ts.isClassElement(node)) return false;
+    if (node.name && ts.isPrivateIdentifier(node.name)) return true;
+    return (
+      (ts.getCombinedModifierFlags(node as ts.Declaration) &
+        ts.ModifierFlags.NonPublicAccessibilityModifier) !==
+      0
+    );
+  };
+  const isFunctionOrClassExpression = (node: ts.Node): boolean =>
+    ts.isArrowFunction(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isClassExpression(node);
+  /** Bodies and value initializers are implementation, not surface. */
+  const isImplementation = (parent: ts.Node, child: ts.Node): boolean => {
+    if (ts.isFunctionLike(parent) && 'body' in parent) {
+      if (parent.body === child) return true;
+    }
+    const valueSlot =
+      ((ts.isVariableDeclaration(parent) ||
+        ts.isPropertyDeclaration(parent) ||
+        ts.isParameter(parent) ||
+        ts.isEnumMember(parent)) &&
+        parent.initializer === child) ||
+      (ts.isExportAssignment(parent) && parent.expression === child);
+    return valueSlot && !isFunctionOrClassExpression(child);
+  };
+  const referencedName = (node: ts.Node): ts.Node | undefined => {
+    if (ts.isTypeReferenceNode(node)) return node.typeName;
+    if (ts.isExpressionWithTypeArguments(node)) return node.expression;
+    if (ts.isTypeQueryNode(node)) return node.exprName;
+    if (ts.isImportTypeNode(node)) {
+      if (node.qualifier) return node.qualifier;
+      return ts.isLiteralTypeNode(node.argument)
+        ? node.argument.literal
+        : undefined;
+    }
+    return undefined;
+  };
+
+  /** The first forbidden symbol named in the type syntax of `decl`. */
+  const syntaxLeak = (decl: ts.Node, seen: Set<ts.Symbol>): string | null => {
+    let found: string | null = null;
+    const visit = (node: ts.Node): void => {
+      if (found || isHiddenMember(node)) return;
+      const name = referencedName(node);
+      const sym = name && checker.getSymbolAtLocation(name);
+      if (sym) found = referencedLeak(resolve(sym), seen);
+      if (found) return;
+      ts.forEachChild(node, (child) => {
+        if (!isImplementation(node, child)) visit(child);
+      });
+    };
+    visit(decl);
+    return found;
+  };
+  /** A named symbol leaks, or is facade-local and its syntax leaks. */
+  const referencedLeak = (
+    sym: ts.Symbol,
+    seen: Set<ts.Symbol>,
+  ): string | null => {
+    if (seen.has(sym)) return null;
+    seen.add(sym);
     const own = leakOfSymbol(sym);
     if (own) return own;
+    for (const decl of localDecls(sym)) {
+      const leak = syntaxLeak(decl, seen);
+      if (leak) return leak;
+    }
+    return null;
+  };
+
+  const symbolLeak = (
+    exported: ts.Symbol,
+    seen: Set<ts.Symbol> = new Set(),
+  ): string | null => {
+    const sym = resolve(exported);
+    if (seen.has(sym)) return null;
+    seen.add(sym);
+    const own = leakOfSymbol(sym);
+    if (own) return own;
+    if (sym.flags & ts.SymbolFlags.Module) {
+      for (const member of checker.getExportsOfModule(sym)) {
+        const leak = symbolLeak(member, seen);
+        if (leak) return leak;
+      }
+    }
     const types: ts.Type[] = [];
     if (sym.flags & NAMED_TYPE)
       types.push(checker.getDeclaredTypeOfSymbol(sym));
@@ -171,6 +270,10 @@ export function auditBattleFacadeSurface(
       types.push(checker.getTypeOfSymbol(sym));
     for (const t of types) {
       const leak = walk(t, new Set());
+      if (leak) return leak;
+    }
+    for (const decl of localDecls(sym)) {
+      const leak = syntaxLeak(decl, seen);
       if (leak) return leak;
     }
     return null;
@@ -188,53 +291,45 @@ export function auditBattleFacadeSurface(
       const leak = sym && symbolLeak(sym);
       if (leak) report(site, `exports ${name}, whose type reaches ${leak}`);
     };
-    const checkModule = (spec: ts.Expression, site: ts.Node): void => {
-      const mod = checker.getSymbolAtLocation(spec);
-      if (!mod) return;
-      for (const sym of checker.getExportsOfModule(mod)) {
-        check(sym, site, sym.name);
-      }
-    };
+    for (const d of [
+      ...program.getSyntacticDiagnostics(sf),
+      ...program.getSemanticDiagnostics(sf),
+    ]) {
+      if (d.category !== ts.DiagnosticCategory.Error) continue;
+      const { line } = sf.getLineAndCharacterOfPosition(d.start ?? 0);
+      leaks.push({
+        file: rel,
+        line: line + 1,
+        why: `does not type-check (TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}); the facade must type-check cleanly to be verified`,
+      });
+    }
+    const reported = new Set<ts.Node>();
     for (const stmt of sf.statements) {
-      if (ts.isExportDeclaration(stmt)) {
-        const spec = stmt.moduleSpecifier;
-        const target =
-          spec && ts.isStringLiteral(spec)
-            ? resolveTarget(rel, spec.text)
-            : null;
-        if (target && isForbidden(target)) {
-          report(stmt, `re-exports ${target}`);
-        } else if (
-          !stmt.exportClause ||
-          ts.isNamespaceExport(stmt.exportClause)
-        ) {
-          if (spec) checkModule(spec, stmt);
-        } else {
-          for (const el of stmt.exportClause.elements) {
-            check(checker.getSymbolAtLocation(el.name), el, el.name.text);
-          }
-        }
-      } else if (ts.isExportAssignment(stmt)) {
-        const leak = walk(
-          checker.getTypeAtLocation(stmt.expression),
-          new Set(),
-        );
-        if (leak) report(stmt, `exports default, whose type reaches ${leak}`);
-      } else if (
-        ts.canHaveModifiers(stmt) &&
-        ts
-          .getModifiers(stmt)
-          ?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
-      ) {
-        const named = ts.isVariableStatement(stmt)
-          ? stmt.declarationList.declarations
-          : [stmt as ts.Statement & { name?: ts.Node }];
-        for (const decl of named) {
-          if (decl.name && ts.isIdentifier(decl.name)) {
-            check(checker.getSymbolAtLocation(decl.name), decl, decl.name.text);
-          }
+      if (!ts.isExportDeclaration(stmt) || !stmt.moduleSpecifier) continue;
+      const spec = stmt.moduleSpecifier;
+      const target = ts.isStringLiteral(spec)
+        ? resolveTarget(rel, spec.text)
+        : null;
+      if (target && isForbidden(target)) {
+        report(stmt, `re-exports ${target}`);
+        reported.add(stmt);
+      } else if (!stmt.exportClause) {
+        // `export * from` members are declared elsewhere; report them here.
+        const mod = checker.getSymbolAtLocation(spec);
+        for (const sym of mod ? checker.getExportsOfModule(mod) : []) {
+          check(sym, stmt, sym.name);
         }
       }
+    }
+    const moduleSymbol = checker.getSymbolAtLocation(sf);
+    for (const sym of moduleSymbol
+      ? checker.getExportsOfModule(moduleSymbol)
+      : []) {
+      const site = sym.declarations?.find((d) => d.getSourceFile() === sf);
+      if (!site) continue;
+      const owner = ts.findAncestor(site, ts.isExportDeclaration);
+      if (owner && reported.has(owner)) continue;
+      check(sym, site, sym.name);
     }
   }
   return leaks;
