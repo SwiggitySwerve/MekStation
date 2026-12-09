@@ -84,7 +84,7 @@ describe('artifact validation boundaries', () => {
     );
     // Imports are Node built-ins only; every file read is in the checkout.
     for (const [, specifier] of source.matchAll(
-      /(?:\bfrom|\bimport\s*\(|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
+      /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
     ))
       expect(specifier).toMatch(/^node:/);
     expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
