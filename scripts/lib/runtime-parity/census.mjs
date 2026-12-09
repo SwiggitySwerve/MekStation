@@ -20,6 +20,7 @@ import {
   factsProvenance,
 } from './facts-provenance.mjs';
 import { FACTS_FILE, serializeFacts } from './facts.mjs';
+import { DEFAULT_FAMILY } from './family-names.mjs';
 import {
   GateError,
   baselinePath,
@@ -77,6 +78,143 @@ export const isCi = (env) => {
     .toLowerCase();
   return value !== '' && value !== 'false' && value !== '0';
 };
+
+/**
+ * `--shards <n>`: how many fresh processes each capture is split across. Default 1, one process over the whole plan as
+ * before, so a local census keeps its footprint (about 1.1 GB per load process, 1.6 GB per reopen process) unless asked.
+ */
+export function selectShardCount(values) {
+  const count = Number(values.shards ?? '1');
+  if (!Number.isInteger(count) || count < 1)
+    throw new Error('--shards must be a positive integer');
+  return count;
+}
+
+/**
+ * How a capture's plan is split: run 1 into consecutive parts, run 2 by stride (unit i to part i mod n), and so on
+ * alternately. Two determinism captures therefore never share a partition, so a row that depended on which units
+ * shared its process (state carried from one unit to the next) would differ between them and fail the gate.
+ */
+export const shardLayoutOf = (index) =>
+  index % 2 === 1 ? 'contiguous' : 'strided';
+
+/**
+ * At most `count` non-empty parts of the plan whose sizes differ by at most one, each in plan order: consecutive runs
+ * of the plan ('contiguous') or every n-th unit ('strided').
+ */
+export function splitPlan(plan, count, layout = 'contiguous') {
+  const parts = Math.min(count, plan.length);
+  if (layout === 'strided')
+    return Array.from({ length: parts }, (_, part) =>
+      plan.filter((_, i) => i % parts === part),
+    );
+  if (layout !== 'contiguous')
+    throw new Error(`unknown shard layout ${layout}`);
+  const size = Math.floor(plan.length / parts);
+  const extra = plan.length % parts;
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < parts; i++) {
+    const end = start + size + (i < extra ? 1 : 0);
+    out.push(plan.slice(start, end));
+    start = end;
+  }
+  return out;
+}
+
+const unitKey = (entry) => `${entry.family}\0${entry.unitId}`;
+
+/**
+ * Fails closed unless the parts are an exact partition of the plan: every planned unit in exactly one part, nothing
+ * else, and no empty part.
+ */
+export function assertPartition(parts, plan) {
+  const planned = new Set(plan.map(unitKey));
+  const seen = new Set();
+  for (const [i, part] of parts.entries()) {
+    if (!part.length)
+      throw new RunError('POPULATION_MISMATCH', `shard ${i + 1} is empty`);
+    for (const entry of part) {
+      const key = unitKey(entry);
+      if (!planned.has(key) || seen.has(key))
+        throw new RunError(
+          'POPULATION_MISMATCH',
+          `shard ${i + 1} ${planned.has(key) ? 'repeats' : 'adds'} ${entry.unitId}`,
+        );
+      seen.add(key);
+    }
+  }
+  if (seen.size !== planned.size)
+    throw new RunError(
+      'POPULATION_MISMATCH',
+      `the shards cover ${seen.size} of ${planned.size} planned units`,
+    );
+}
+
+/** process.resourceUsage() of several processes, each field summed. */
+const sumResources = (list) => {
+  const total = {};
+  for (const resources of list)
+    for (const [key, value] of Object.entries(resources))
+      total[key] = (total[key] ?? 0) + value;
+  return total;
+};
+
+/**
+ * One capture of `plan` split into `shards` parts laid out as `layout` (splitPlan): each part is its own fresh capture
+ * process in `<dir>/shard-<n>` (so the reopen capture's database is its own too), all started together with the same
+ * environment. Completeness fails closed: the parts must partition the plan, and each part must return exactly its own
+ * units, so two parts that swap units cannot pass as a whole. Every part settles before a failure is reported, so none
+ * outlives the run. The records are returned in plan order. With one part this is the capture itself, unchanged.
+ */
+export async function captureInShards(
+  capture,
+  { repoRoot, plan, shards, layout, dir, env },
+) {
+  const parts = splitPlan(plan, shards, layout);
+  if (parts.length === 1) return capture({ repoRoot, plan, dir, env });
+  assertPartition(parts, plan);
+  const started = process.hrtime.bigint();
+  const settled = await Promise.allSettled(
+    parts.map((part, i) =>
+      Promise.resolve().then(() =>
+        capture({
+          repoRoot,
+          plan: part,
+          dir: path.join(dir, `shard-${i + 1}`),
+          env,
+        }),
+      ),
+    ),
+  );
+  const failed = settled.find((outcome) => outcome.status === 'rejected');
+  if (failed) throw failed.reason;
+  const results = settled.map((outcome) => outcome.value);
+  results.forEach((result, i) => {
+    try {
+      assertOneRecordPerUnit(result.records, parts[i]);
+    } catch (error) {
+      throw new RunError(
+        error.reason ?? 'POPULATION_MISMATCH',
+        `shard ${i + 1}: ${String(error.message).replace(/^[A-Z_]+: /, '')}`,
+      );
+    }
+  });
+  const position = new Map(plan.map((entry, i) => [unitKey(entry), i]));
+  return {
+    records: results
+      .flatMap((result) => result.records)
+      .sort((a, b) => position.get(unitKey(a)) - position.get(unitKey(b))),
+    durationSeconds: Number(process.hrtime.bigint() - started) / 1e9,
+    resources: sumResources(results.map((result) => result.resources)),
+    shardLayout: layout,
+    shards: results.map((result, i) => ({
+      units: parts[i].length,
+      durationSeconds: result.durationSeconds,
+      resources: result.resources,
+    })),
+  };
+}
 
 /** UTC+14, so its calendar date differs from most zones' for most of the day; UTC-11 if that is already the inherited one. */
 export const concurrentTimeZone = (inherited) =>
@@ -255,7 +393,8 @@ export function differingUnits(texts) {
  * spec: { measure, repoRoot, families: { <family>: { capture, toRow, summarize, differencesFile, facts } } }
  *   One entry per supported family; a run measures exactly one family (`--family`, default battlemechs).
  *   toRow(record) -> row; summarize({rows, referenceByPath, scope, deterministic}) -> {summary, differences};
- *   facts(row, javaReferenceRow) -> the unit's gated facts (scripts/lib/runtime-parity/facts.mjs), written to
+ *   facts(row, javaReferenceRow) -> the unit's gated facts (the family's deriver, imported by the port from its own
+ *   facts-<family>.mjs), written to
  *   facts.ndjson beside the rows for the nightly gate.
  *
  * `--write-baseline --reason <text> [--pr <n>] [--baseline-dir <dir>]` also writes the family's baseline (gate.mjs baselinePath:
@@ -270,11 +409,12 @@ export async function runCensus(argv, deps, spec) {
       out: { type: 'string' },
       sources: { type: 'string' },
       mekfiles: { type: 'string' },
-      family: { type: 'string', default: 'battlemechs' },
+      family: { type: 'string', default: DEFAULT_FAMILY },
       units: { type: 'string' },
       runs: { type: 'string', default: '2' },
       sequential: { type: 'boolean', default: false },
       concurrent: { type: 'boolean', default: false },
+      shards: { type: 'string', default: '1' },
       'write-baseline': { type: 'boolean', default: false },
       'baseline-dir': { type: 'string' },
       reason: { type: 'string' },
@@ -290,6 +430,7 @@ export async function runCensus(argv, deps, spec) {
     throw new Error('--pr must be a positive integer');
   // Decided with the other flag checks, so a --sequential/--concurrent conflict fails before any input is read.
   const captureMode = selectCaptureMode(values, deps.env ?? process.env);
+  const shardCount = selectShardCount(values);
   const repoRoot = deps.repoRoot ?? spec.repoRoot;
   const out = path.resolve(values.out);
   const work = path.join(out, 'work');
@@ -358,7 +499,10 @@ export async function runCensus(argv, deps, spec) {
     // Every capture is its own fresh process over the whole plan in its own work/run-<n>, so they can run
     // together. Either way the runs are kept in index order. Concurrent runs after the first start later and
     // in another time zone (CONCURRENT_START_OFFSET_MS); sequential runs all inherit this process's
-    // environment, as before.
+    // environment, as before. With --shards every capture is instead that many fresh processes
+    // (work/run-<n>/shard-<m>), each run split differently (shardLayoutOf), so the runs stay independent and the
+    // gate also sees whether a row depends on which units shared its process.
+    const shards = Math.min(shardCount, plan.length);
     const sequential = captureMode === 'sequential';
     const captureOffsetMs = sequential
       ? 0
@@ -372,9 +516,11 @@ export async function runCensus(argv, deps, spec) {
         await new Promise((resolve) =>
           setTimeout(resolve, (index - 1) * captureOffsetMs),
         );
-      return capture({
+      return captureInShards(capture, {
         repoRoot,
         plan,
+        shards,
+        layout: shardLayoutOf(index),
         dir: path.join(work, `run-${index}`),
         env: staggered(index) ? { TZ: timeZoneOf(index) } : {},
       });
@@ -387,6 +533,9 @@ export async function runCensus(argv, deps, spec) {
         rowsSha256: sha256(Buffer.from(text)),
         durationSeconds: result.durationSeconds,
         resources: result.resources,
+        ...(result.shards
+          ? { shardLayout: result.shardLayout, shards: result.shards }
+          : {}),
       };
     };
     const indices = Array.from({ length: runCount }, (_, i) => i + 1);
@@ -422,7 +571,7 @@ export async function runCensus(argv, deps, spec) {
         path.join(out, FACTS_FILE),
         serializeFacts(spec.measure, facts),
       );
-      // Where the facts came from: the gate fails closed if facts.mjs changed since the baseline.
+      // Where the facts came from: the gate fails closed if the shared core or this family's deriver changed since the baseline.
       fs.writeFileSync(
         path.join(out, FACTS_META_FILE),
         JSON.stringify(
@@ -457,11 +606,15 @@ export async function runCensus(argv, deps, spec) {
       manifest: { sha256: join.manifestSha256 },
       rows: { count: rows.length, sha256: runs[0].rowsSha256 },
       durationSeconds: Number(process.hrtime.bigint() - started) / 1e9,
-      runs: runs.map(({ rowsSha256, durationSeconds, resources }) => ({
-        rowsSha256,
-        durationSeconds,
-        resources,
-      })),
+      runs: runs.map(
+        ({ rowsSha256, durationSeconds, resources, shardLayout, shards }) => ({
+          rowsSha256,
+          durationSeconds,
+          resources,
+          ...(shards ? { shardLayout, shards } : {}),
+        }),
+      ),
+      ...(shards > 1 ? { captureShards: shards } : {}),
       captureMode,
       captureOffsetMs,
       captureTimeZones: indices.map(timeZoneOf),
@@ -522,6 +675,7 @@ export async function runCensus(argv, deps, spec) {
             units: [],
           },
           provenance: factsProvenance({
+            family,
             referenceSha256: reference.gzipSha256,
           }),
           existingNotes,

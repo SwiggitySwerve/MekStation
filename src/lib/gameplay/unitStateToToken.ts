@@ -81,6 +81,8 @@ export interface IUnitStateToTokenFlags {
   readonly isSecondaryTarget?: boolean;
   /** No-weapon-can-engage reason while composing (twist-aware). */
   readonly attackInfeasibleReason?: string;
+  /** Unit whose activation it is in the current phase. */
+  readonly isActiveUnit?: boolean;
 }
 
 /**
@@ -132,6 +134,9 @@ export function unitStateToToken(
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
     isDestroyed: state.destroyed,
+    ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
+    // Posture is visible information; a hidden contact keeps none.
+    ...(state.prone && !isHidden ? { isProne: true } : {}),
     designation,
     ...fog,
   };

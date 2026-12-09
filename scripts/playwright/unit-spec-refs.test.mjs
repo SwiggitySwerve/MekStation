@@ -134,13 +134,13 @@ test('no unit change returns empty without reading a repository and preserves th
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
-  // Pinned for the worker-adjusted planner (gates 1 worker, library/smoke 4 workers, smoke split=test).
+  // Pinned for the worker-adjusted planner (gates 1 worker, library-smoke 4 workers, split=test).
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'cc1c86cc3cedca6864a03c354811d5beac65bfef5c66421e2f04cd0e384bc98f',
+    'acaef6338aa67e3aa0298813b559ebcd0e9c4008dd15143f1136fb4c306e04a2',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),
@@ -221,7 +221,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   const runners = jobs.e2e.steps.filter(({ run }) =>
     run?.includes('scripts/playwright/run-ci-e2e.mjs test'),
   );
-  assert.ok(runners.length >= 4, `runner steps: ${runners.length}`);
+  assert.ok(runners.length >= 3, `runner steps: ${runners.length}`);
   const expected = '--shard=${{ matrix.shard }}/' + shards.length;
   for (const { name, run } of runners) {
     assert.equal(run.split('--shard').length, 2, `${name}: one --shard flag`);

@@ -48,18 +48,40 @@ async function chainMatchEvents(
   return chained;
 }
 
+/**
+ * `buildOnce`: the chain is read and hashed on the first call and every
+ * later call reads that one build. For a caller that reads one fixed view
+ * of a match several times: recovery's offer, before the server listens
+ * and nothing can write, or a reader over a captured events array. The
+ * build is a snapshot, not a live view - the store's tail can be
+ * superseded later - so a caller that must see the log as it is now
+ * leaves this off. A failed build is not kept, so the next call reads
+ * again.
+ */
 export function matchStoreHistoryReader(
   source: IMatchEventSource,
   matchId: string,
+  options: { readonly buildOnce?: boolean } = {},
 ): IBranchHistoryReader {
+  let built: Promise<readonly IChainedMatchEvent[]> | null = null;
+  const chain = (): Promise<readonly IChainedMatchEvent[]> => {
+    if (options.buildOnce !== true) return chainMatchEvents(source, matchId);
+    if (built === null) {
+      built = chainMatchEvents(source, matchId);
+      built.catch(() => {
+        built = null;
+      });
+    }
+    return built;
+  };
   return {
     chainDigestAt: async (revision) => {
-      const chained = await chainMatchEvents(source, matchId);
+      const chained = await chain();
       return chained.find((row) => row.revision === revision)?.digest ?? null;
     },
     readTail: async (fromExclusive) => {
       const tail: IReplayEquivalenceEvent[] = [];
-      for (const row of await chainMatchEvents(source, matchId)) {
+      for (const row of await chain()) {
         if (row.revision <= fromExclusive) continue;
         tail.push({
           revision: row.revision,
