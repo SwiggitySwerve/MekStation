@@ -170,7 +170,7 @@ export function GameplayMapPanel({
                   <BattleView3D
                     radius={session.config.mapRadius}
                     hexTerrain={boardTerrain}
-                    tokens={tokens}
+                    tokens={mapTokens}
                     validTargetUnitIds={validTargetUnitIds}
                     onHexClick={controls.handleHexClick}
                     onHexHover={onHexHover}
@@ -204,7 +204,7 @@ export function GameplayMapPanel({
             <>
               <MapOverlayChildren
                 mapRadius={session.config.mapRadius}
-                tokens={tokens}
+                tokens={mapTokens}
                 camera={{
                   zoom: controls.camera.zoom,
                   pan: controls.camera.pan,
