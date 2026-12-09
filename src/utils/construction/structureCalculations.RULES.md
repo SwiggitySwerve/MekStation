@@ -25,6 +25,10 @@ Round each full donor mass first, multiply by its fraction, accumulate in native
 
 Declared types use their declared tonnages or the initialized host default. Missing types use the initialized global material and host tonnage, ignoring retained scalar-Hybrid tonnages as the native loader does. Initialized tonnage is at least 10 and the ceiling of host mass; explicit donor tonnage is at least 10. The donor identity mapper accepts canonical `ENDO_COMPOSITE_CLAN` without changing the global mapper's historical fallback for that spelling.
 
+## Chassis tonnage edits
+
+`syncFrankenStructureToChassis` (called by the store's `setTonnage`) follows `Mek.java:712-723` and the centre-torso clamp of `Mek.java:742-775`. Donors equal to the old centre torso move to the new default tonnage, and other donors keep theirs. Legs follow `Mek`, `QuadMek.java:265-268` and `TripodMek.java:101-103`. Pinned probe: Sneede at 80 t keeps LA 70 and LT 65, with a structure term of 217.
+
 ## Compatibility and admission
 
 Absence of the entire map never enables donor weighting, even if `locationTonnage` exists. Contextless calls use the same full-mass rule with Biped configuration. Ordinary five-ton-grid results remain unchanged. Old contextless superheavy results now match Java, and Endo-Composite at 60.00000000000001 tons rounds to 5 rather than the old independently multiplied 4.5. No second compatibility formula or multiplier table remains.

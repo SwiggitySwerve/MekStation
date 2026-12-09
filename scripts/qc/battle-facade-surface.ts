@@ -8,14 +8,27 @@
  * arguments, union/intersection members, aliases and base types, and the type
  * syntax of its facade declarations (signatures, type parameters, heritage,
  * property types, and facade-local types they name) is resolved symbol by
- * symbol, which covers conditional, mapped and indexed-access types. A facade
- * file that does not type-check fails, because unresolved types read as clean.
+ * symbol, which covers conditional, mapped and indexed-access types. Public
+ * and protected members count (subclasses read protected ones); private and
+ * #private members and overload implementation signatures do not. A facade
+ * file that does not type-check fails, because unresolved types read as clean,
+ * and so does one containing `@ts-nocheck`, `@ts-ignore` or `@ts-expect-error`.
+ * Facade files must be TypeScript modules: `.d.ts` files (unchecked under
+ * skipLibCheck), JavaScript files and global scripts (no import or export,
+ * whose top-level declarations land in global scope) fail outright, and so do
+ * side-effect imports and `/// <reference path|types>` directives, which can
+ * pull a global script from outside the facade into scope (`/// <reference
+ * lib>` is allowed: it loads only TypeScript's own lib files). `declare module
+ * '…'` and `declare global` blocks fail outright too, because they change
+ * types every view sees without passing through the export surface.
  *
  * Known limitation: named types declared outside the facade (e.g. a store
  * state type holding `InteractiveSession | null`, or a wrapper interface from
  * another directory) are checked by location and generic arguments only, not
  * opened up, so engine types and IAdaptedUnit are found only at the facade's
- * own surface and in types declared inside src/lib/battle/**.
+ * own surface and in types declared inside src/lib/battle/**. Global scripts
+ * already inside the tsconfig include (`src/**`) are global whether or not
+ * anything imports them; that is a repo-wide gap outside this rule.
  */
 import * as path from 'node:path';
 import * as ts from 'typescript';
@@ -73,13 +86,69 @@ const NAMED_TYPE =
   ts.SymbolFlags.Enum |
   ts.SymbolFlags.TypeAlias;
 
+/**
+ * Declaration files are not type-checked under skipLibCheck and JavaScript has
+ * no declared types, so neither can be verified.
+ */
+const isCheckableSource = (rel: string): boolean =>
+  /\.[cm]?tsx?$/.test(rel) && !/\.d\.[cm]?ts$/.test(rel);
+
+/**
+ * Directives that hide diagnostics. TypeScript reads pragma names in any case
+ * and `@ts-ignore` / `@ts-expect-error` with any suffix, so neither is
+ * matched exactly. Matched anywhere in the text, so the phrase in a string
+ * literal also fails; a facade has no reason to contain it.
+ */
+const CHECK_DIRECTIVE = /@ts-(?:nocheck|ignore|expect-error)/gi;
+
+/** `declare module '…'` or `declare global` blocks anywhere in `sf`. */
+function moduleAugmentations(sf: ts.SourceFile): ts.ModuleDeclaration[] {
+  const found: ts.ModuleDeclaration[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isModuleDeclaration(node) &&
+      (ts.isStringLiteral(node.name) ||
+        (node.flags & ts.NodeFlags.GlobalAugmentation) !== 0)
+    ) {
+      found.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+function describeAugmentation(decl: ts.ModuleDeclaration): string {
+  const target = ts.isStringLiteral(decl.name)
+    ? `module '${decl.name.text}'`
+    : 'global';
+  const body = decl.body && ts.isModuleBlock(decl.body) ? decl.body : null;
+  const names = (body?.statements ?? []).flatMap((s) => {
+    const name = (s as ts.DeclarationStatement).name;
+    return name && ts.isIdentifier(name) ? [name.text] : [];
+  });
+  return names.length > 0
+    ? `${target} (augmenting ${names.join(', ')})`
+    : target;
+}
+
 export function auditBattleFacadeSurface(
   input: IFacadeAuditInput,
 ): IFacadeLeak[] {
   const { root, isForbidden, forbiddenTypeNames, resolveTarget } = input;
-  const local = new Set(input.files);
+  const leaks: IFacadeLeak[] = [];
+  const checkable = input.files.filter((rel) => {
+    if (isCheckableSource(rel)) return true;
+    leaks.push({
+      file: rel,
+      line: 1,
+      why: 'is a declaration or JavaScript file; facade files must be TypeScript source (.ts, .tsx, .mts, .cts) so their types are checked',
+    });
+    return false;
+  });
+  const local = new Set(checkable);
   const program = ts.createProgram(
-    input.files.map((rel) => path.join(root, rel)),
+    checkable.map((rel) => path.join(root, rel)),
     compilerOptions(root),
   );
   const checker = program.getTypeChecker();
@@ -94,7 +163,10 @@ export function auditBattleFacadeSurface(
     if (!sym || decls.length === 0) return null;
     const forbiddenDecl = decls.find((d) => isForbidden(repoPath(d)));
     if (forbiddenDecl || forbiddenTypeNames.includes(sym.name)) {
-      return `${sym.name} (${repoPath(forbiddenDecl ?? decls[0])})`;
+      const decl = forbiddenDecl ?? decls[0];
+      // A module symbol's name is its quoted absolute path.
+      if (ts.isSourceFile(decl)) return repoPath(decl);
+      return `${sym.name} (${repoPath(decl)})`;
     }
     return null;
   };
@@ -102,16 +174,14 @@ export function auditBattleFacadeSurface(
     !!sym &&
     (sym.flags & NAMED_TYPE) !== 0 &&
     !(sym.declarations ?? []).some((d) => local.has(repoPath(d)));
-  const isPublic = (prop: ts.Symbol): boolean => {
-    const decl = prop.valueDeclaration as ts.NamedDeclaration | undefined;
-    if (!decl) return true;
-    if (decl.name && ts.isPrivateIdentifier(decl.name)) return false;
-    return (
-      (ts.getCombinedModifierFlags(decl) &
-        ts.ModifierFlags.NonPublicAccessibilityModifier) ===
-      0
-    );
+  /** Private and #private members are hidden; protected ones reach subclasses. */
+  const isPrivate = (decl: ts.Declaration): boolean => {
+    const name = (decl as ts.NamedDeclaration).name;
+    if (name && ts.isPrivateIdentifier(name)) return true;
+    return (ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Private) !== 0;
   };
+  const isVisible = (prop: ts.Symbol): boolean =>
+    !prop.valueDeclaration || !isPrivate(prop.valueDeclaration);
 
   /** The first forbidden type reachable from `type`, or null. */
   const walk = (type: ts.Type, seen: Set<ts.Type>): string | null => {
@@ -152,7 +222,7 @@ export function auditBattleFacadeSurface(
       parts.push(...(checker.getBaseTypes(type as ts.InterfaceType) ?? []));
     }
     for (const prop of checker.getPropertiesOfType(type)) {
-      if (isPublic(prop)) parts.push(checker.getTypeOfSymbol(prop));
+      if (isVisible(prop)) parts.push(checker.getTypeOfSymbol(prop));
     }
     const signatures = [
       ...checker.getSignaturesOfType(type, ts.SignatureKind.Call),
@@ -169,22 +239,23 @@ export function auditBattleFacadeSurface(
 
   const resolve = (sym: ts.Symbol): ts.Symbol =>
     sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+  /** Callers see an overloaded function's overload signatures, not its body's. */
+  const isOverloadImplementation = (node: ts.Node): boolean =>
+    (ts.isFunctionDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isConstructorDeclaration(node)) &&
+    checker.isImplementationOfOverload(node) === true;
   const localDecls = (sym: ts.Symbol): ts.Declaration[] =>
     (sym.declarations ?? []).filter(
       (d) =>
         local.has(repoPath(d)) &&
         !ts.isSourceFile(d) &&
-        !ts.isModuleDeclaration(d),
+        !ts.isModuleDeclaration(d) &&
+        !isOverloadImplementation(d),
     );
-  const isHiddenMember = (node: ts.Node): boolean => {
-    if (!ts.isClassElement(node)) return false;
-    if (node.name && ts.isPrivateIdentifier(node.name)) return true;
-    return (
-      (ts.getCombinedModifierFlags(node as ts.Declaration) &
-        ts.ModifierFlags.NonPublicAccessibilityModifier) !==
-      0
-    );
-  };
+  const isHiddenMember = (node: ts.Node): boolean =>
+    (ts.isClassElement(node) && isPrivate(node)) ||
+    isOverloadImplementation(node);
   const isFunctionOrClassExpression = (node: ts.Node): boolean =>
     ts.isArrowFunction(node) ||
     ts.isFunctionExpression(node) ||
@@ -279,29 +350,67 @@ export function auditBattleFacadeSurface(
     return null;
   };
 
-  const leaks: IFacadeLeak[] = [];
-  for (const rel of input.files) {
+  for (const rel of checkable) {
     const sf = program.getSourceFile(path.join(root, rel));
     if (!sf) continue;
-    const report = (site: ts.Node, why: string): void => {
-      const { line } = sf.getLineAndCharacterOfPosition(site.getStart(sf));
+    const fail = (pos: number, why: string): void => {
+      const { line } = sf.getLineAndCharacterOfPosition(pos);
       leaks.push({ file: rel, line: line + 1, why });
     };
+    const report = (site: ts.Node, why: string): void =>
+      fail(site.getStart(sf), why);
     const check = (sym: ts.Symbol | undefined, site: ts.Node, name: string) => {
       const leak = sym && symbolLeak(sym);
       if (leak) report(site, `exports ${name}, whose type reaches ${leak}`);
     };
+    if (!ts.isExternalModule(sf)) {
+      fail(
+        0,
+        'is a global script (no import or export); facade files must be modules, because a script can add engine types to the global scope outside the checked export surface',
+      );
+    }
+    const pulled =
+      'facade files may not pull other files into scope this way, because a global script outside the facade can add engine types to the global scope';
+    for (const stmt of sf.statements) {
+      if (ts.isImportDeclaration(stmt) && !stmt.importClause) {
+        report(
+          stmt,
+          `has a side-effect import of ${stmt.moduleSpecifier.getText(sf)}; ${pulled}`,
+        );
+      }
+    }
+    for (const [kind, refs] of [
+      ['path', sf.referencedFiles],
+      ['types', sf.typeReferenceDirectives],
+    ] as const) {
+      for (const ref of refs) {
+        fail(
+          ref.pos,
+          `has a /// <reference ${kind}="${ref.fileName}" />; ${pulled}`,
+        );
+      }
+    }
+    for (const m of sf.text.matchAll(CHECK_DIRECTIVE)) {
+      fail(
+        m.index,
+        `contains ${m[0]}; facade files may not suppress type errors, because a hidden error can make an engine type read as clean`,
+      );
+    }
     for (const d of [
       ...program.getSyntacticDiagnostics(sf),
       ...program.getSemanticDiagnostics(sf),
     ]) {
       if (d.category !== ts.DiagnosticCategory.Error) continue;
-      const { line } = sf.getLineAndCharacterOfPosition(d.start ?? 0);
-      leaks.push({
-        file: rel,
-        line: line + 1,
-        why: `does not type-check (TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}); the facade must type-check cleanly to be verified`,
-      });
+      fail(
+        d.start ?? 0,
+        `does not type-check (TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}); the facade must type-check cleanly to be verified`,
+      );
+    }
+    for (const decl of moduleAugmentations(sf)) {
+      report(
+        decl,
+        `declares ${describeAugmentation(decl)}; facade files may not augment or declare modules or the global scope, because that changes types every view sees outside the checked export surface`,
+      );
     }
     const reported = new Set<ts.Node>();
     for (const stmt of sf.statements) {

@@ -1,19 +1,9 @@
+import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
 import { STANDARD_STRUCTURE_TABLE } from '@/utils/gameplay/damage';
-
-const LOCATION_KEY_MAP: Readonly<Record<string, string>> = {
-  HEAD: 'head',
-  CENTER_TORSO: 'center_torso',
-  LEFT_TORSO: 'left_torso',
-  RIGHT_TORSO: 'right_torso',
-  LEFT_ARM: 'left_arm',
-  RIGHT_ARM: 'right_arm',
-  LEFT_LEG: 'left_leg',
-  RIGHT_LEG: 'right_leg',
-};
 
 function toLowerLocation(upperKey: string): string {
   return (
-    LOCATION_KEY_MAP[upperKey] ?? upperKey.toLowerCase().replace(/ /g, '_')
+    CATALOG_TO_RUNNER_LOC[upperKey] ?? upperKey.toLowerCase().replace(/ /g, '_')
   );
 }
 
