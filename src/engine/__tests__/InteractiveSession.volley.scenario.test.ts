@@ -1,6 +1,6 @@
 /**
  * Scenario tests for the composed-volley engine path (change
- * `attack-phase-intent-composer`, ADR 0002 design D2).
+ * `attack-phase-intent-composer`, design D2).
  *
  * `applyInteractiveSessionVolley` declares one attack group per target —
  * primary first — then locks the attacker ONCE, so a multi-target volley
@@ -141,7 +141,7 @@ function setupSessionAtWeaponAttack(): IGameSession {
 // Tests
 // =============================================================================
 
-describe('applyInteractiveSessionVolley — composed-volley commit (ADR 0002 D2)', () => {
+describe('applyInteractiveSessionVolley — composed-volley commit (design D2)', () => {
   it('EQUIVALENCE: a single-group volley emits the same events as the legacy applyAttack path', () => {
     const session = setupSessionAtWeaponAttack();
     const base = {

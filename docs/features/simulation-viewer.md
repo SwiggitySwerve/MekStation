@@ -368,22 +368,8 @@ Component-level tests in `src/components/simulation-viewer/__tests__/`:
 
 ### Page Tests
 
-Page-level tests in `src/__tests__/pages/simulation-viewer/`:
-
-- `CampaignDashboard.test.tsx`
-- `EncounterHistory.test.tsx`
-- `AnalysisBugs.test.tsx`
-
-### Integration Tests (20 tests)
-
-Full workflow tests in `src/__tests__/integration/simulation-viewer.test.tsx`:
-
-1. Dashboard → Encounter History via drill-down (3 tests)
-2. Filter battles by outcome, sort by duration (2 tests)
-3. Battle detail, timeline, VCR controls (4 tests)
-4. Anomaly detection, threshold configuration (2 tests)
-5. Dismiss anomaly, verify persistence (3 tests)
-6. Tab switching, state preservation (6 tests)
+Page-level tests in `src/__tests__/pages/simulation-viewer/` (the
+`CampaignDashboard`, `EncounterHistory` and `AnalysisBugs` suites).
 
 ### E2E Tests (8 tests)
 
@@ -418,9 +404,8 @@ Per-detector test suites in `src/simulation/detectors/__tests__/`:
 ### Running Tests
 
 ```bash
-# Unit + integration tests
-npx jest src/components/simulation-viewer/ --coverage
-npx jest src/__tests__/integration/simulation-viewer.test.tsx
+# Unit and page tests
+npx jest src/components/simulation-viewer/ src/__tests__/pages/simulation-viewer/
 
 # E2E tests
 npx playwright test e2e/simulation-viewer.spec.ts --project=chromium

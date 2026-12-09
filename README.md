@@ -157,15 +157,15 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 
 ## Documentation
 
-| Topic            | Location                                 |
-| ---------------- | ---------------------------------------- |
-| Project Overview | `docs/overview.md`                       |
-| Getting Started  | `docs/development/getting-started.md`    |
-| Architecture     | `docs/architecture/project-structure.md` |
-| Coding Standards | `docs/development/coding-standards.md`   |
-| OpenSpec Guide   | `openspec/config.yaml`                   |
-| BattleTech Rules | `openspec/specs/`                        |
-| Contributing     | `docs/CONTRIBUTING.md`                   |
+| Topic            | Location                               |
+| ---------------- | -------------------------------------- |
+| Project Overview | `docs/overview.md`                     |
+| Getting Started  | `docs/development/getting-started.md`  |
+| Architecture     | `docs/architecture/`                   |
+| Coding Standards | `docs/development/coding-standards.md` |
+| OpenSpec Guide   | `openspec/config.yaml`                 |
+| BattleTech Rules | `openspec/specs/`                      |
+| Contributing     | `docs/CONTRIBUTING.md`                 |
 
 ---
 
