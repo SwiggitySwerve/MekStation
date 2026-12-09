@@ -58,7 +58,11 @@ function eventRowInteractionProps(
   };
 }
 
-function rowActor({ event, actorLookup }: EventRowProps): string | undefined {
+/** The actor label a row shows: the looked-up designation, else the raw unit id. */
+export function rowActor({
+  event,
+  actorLookup,
+}: Pick<EventRowProps, 'event' | 'actorLookup'>): string | undefined {
   return event.unitId
     ? (actorLookup?.[event.unitId] ?? event.unitId)
     : undefined;
