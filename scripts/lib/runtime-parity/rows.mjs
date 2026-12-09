@@ -393,11 +393,11 @@ export const ReceiptSchema = z.strictObject({
   /**
    * One entry per capture. `resources` is the capture process's
    * process.resourceUsage() at exit: recorded, never a gate. A sharded capture
-   * (`--shards`) is several fresh processes over consecutive parts of the plan:
+   * (`--shards`) is several fresh processes, each over one part of the plan:
    * its `resources` is each field summed over them (so `maxRSS` is an upper bound
    * on their combined peak), `shardLayout` says how its plan was split
-   * (consecutive parts or by stride; successive runs alternate), and `shards`
-   * lists each process.
+   * (`contiguous`: consecutive parts, run 1; `strided`: unit i to process i mod
+   * N, run 2; later runs alternate), and `shards` lists each process.
    */
   runs: z
     .array(
