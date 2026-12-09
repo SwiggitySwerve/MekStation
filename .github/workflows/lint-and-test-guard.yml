@@ -121,3 +121,15 @@ jobs:
           path: ${{ runner.temp }}/ci-report/ci-observation-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}.json
           if-no-files-found: warn
           retention-days: 21
+
+      # Main pushes and the daily schedule only. Reads the drift annotations
+      # Desktop Packs leaves on main and opens, updates or closes one
+      # "Runner image drift" issue. A step, not a job: a job here would count
+      # as one more induced PR job. It can never fail the guard.
+      - name: Track runner image drift reported by Desktop Packs
+        if: ${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ci/runner-drift.mjs report --repo "$REPO"

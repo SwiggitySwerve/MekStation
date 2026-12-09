@@ -38,6 +38,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      # Warns when this runner's image or Git differs from
+      # config/ci/runner-drift.json; the Lint and Test Guard turns the
+      # warnings into one tracking issue (scripts/ci/runner-drift.mjs).
+      - name: Check runner toolchain drift
+        run: node scripts/ci/runner-drift.mjs check --label ubuntu-latest
+
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
@@ -85,6 +91,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      # windows-latest is the image CAMP-01's Windows leg runs on.
+      - name: Check runner toolchain drift
+        shell: bash
+        run: node scripts/ci/runner-drift.mjs check --label "${{ matrix.os }}"
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
