@@ -15,7 +15,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { getExpectedAssets } from './asset-list.js';
+import { getExpectedAssets } from './asset-list.mjs';
 
 interface AssetConfig {
   version: string;
@@ -81,7 +81,7 @@ async function downloadFile(
       }
       return { success: true, source: 'cdn' };
     }
-  } catch (e) {
+  } catch {
     // CDN failed, try raw
   }
 

@@ -10,16 +10,16 @@
  * - Never fails the build (returns 0 even if assets missing)
  *
  * Usage:
- *   node scripts/mm-data/check-assets.js [--quiet]
+ *   node scripts/mm-data/check-assets.mjs [--quiet]
  *
  * Options:
  *   --quiet    Suppress informational output (only show warnings)
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
 
-const { getExpectedAssets, findMissingAssets } = require('./asset-list.js');
+import { findMissingAssets, getExpectedAssets } from './asset-list.mjs';
 
 const QUIET = process.argv.includes('--quiet');
 const OUTPUT_DIR = path.join(process.cwd(), 'public/record-sheets');

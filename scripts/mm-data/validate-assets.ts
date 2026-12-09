@@ -20,7 +20,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { findMissingAssets, getExpectedAssets } from './asset-list.js';
+import { findMissingAssets, getExpectedAssets } from './asset-list.mjs';
 
 interface AssetConfig {
   version: string;
@@ -112,14 +112,14 @@ function main(): void {
   }
 
   if (result.missing.length > 0) {
-    console.log('');
-    console.log('Missing assets:');
+    log('');
+    log('Missing assets:');
     const displayCount = Math.min(result.missing.length, 20);
     for (let i = 0; i < displayCount; i++) {
-      console.log(`  - ${result.missing[i]}`);
+      log(`  - ${result.missing[i]}`);
     }
     if (result.missing.length > displayCount) {
-      console.log(`  ... and ${result.missing.length - displayCount} more`);
+      log(`  ... and ${result.missing.length - displayCount} more`);
     }
 
     if (STRICT) {

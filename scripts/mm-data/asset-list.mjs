@@ -1,19 +1,19 @@
 /**
  * The one owner of the required mm-data asset list: expands the patterns in
  * config/mm-data-assets.json into paths under public/record-sheets/.
- * Used by check-assets.js (postinstall), validate-assets.ts and fetch-assets.ts.
- * Plain CommonJS so the postinstall check runs without tsx.
+ * Used by check-assets.mjs (postinstall), validate-assets.ts and
+ * fetch-assets.ts. Plain JavaScript so the postinstall check runs without tsx.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Expand pattern like "Armor_CT_{1-51}_Humanoid.svg" to actual file names.
  * @param {string} pattern
  * @returns {string[]}
  */
-function expandPattern(pattern) {
+export function expandPattern(pattern) {
   // Handle range patterns: {1-51}
   const rangeMatch = pattern.match(/\{(\d+)-(\d+)\}/);
   if (rangeMatch) {
@@ -45,7 +45,7 @@ function expandPattern(pattern) {
  * @param {{ patterns: Record<string, string[]> }} config
  * @returns {string[]} paths relative to public/record-sheets/
  */
-function getExpectedAssets(config) {
+export function getExpectedAssets(config) {
   const paths = [];
   for (const [dir, patterns] of Object.entries(config.patterns)) {
     for (const pattern of patterns) {
@@ -62,10 +62,8 @@ function getExpectedAssets(config) {
  * @param {string} outputDir
  * @returns {string[]} the expected paths that are not on disk
  */
-function findMissingAssets(expectedAssets, outputDir) {
+export function findMissingAssets(expectedAssets, outputDir) {
   return expectedAssets.filter(
     (assetPath) => !fs.existsSync(path.join(outputDir, assetPath)),
   );
 }
-
-module.exports = { expandPattern, getExpectedAssets, findMissingAssets };

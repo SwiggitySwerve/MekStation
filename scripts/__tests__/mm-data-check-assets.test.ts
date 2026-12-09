@@ -2,13 +2,14 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const projectRoot = path.resolve(__dirname, '..', '..');
 const checkScript = path.join(
   projectRoot,
   'scripts',
   'mm-data',
-  'check-assets.js',
+  'check-assets.mjs',
 );
 const temporaryRoots: string[] = [];
 
@@ -66,7 +67,7 @@ afterEach(() => {
   }
 });
 
-describe('scripts/mm-data/check-assets.js', () => {
+describe('scripts/mm-data/check-assets.mjs', () => {
   it('names required files that are missing even when the version stamp matches', () => {
     const result = runCheck(
       createFixture(['templates_us/mek_biped_default.svg']),
@@ -103,14 +104,24 @@ describe('scripts/mm-data/check-assets.js', () => {
   });
 });
 
-describe('scripts/mm-data/asset-list.js', () => {
+describe('scripts/mm-data/asset-list.mjs', () => {
   it('expands range and list patterns into the required paths', () => {
-    const { getExpectedAssets } = require('../mm-data/asset-list.js');
-    expect(
-      getExpectedAssets({
-        patterns: { biped_pips: ['Armor_Head_{1-2}_{A,B}.svg'] },
-      }),
-    ).toEqual([
+    const moduleUrl = pathToFileURL(
+      path.join(projectRoot, 'scripts', 'mm-data', 'asset-list.mjs'),
+    ).href;
+    const config = { patterns: { biped_pips: ['Armor_Head_{1-2}_{A,B}.svg'] } };
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { getExpectedAssets } from ${JSON.stringify(moduleUrl)};` +
+          `console.log(JSON.stringify(getExpectedAssets(${JSON.stringify(config)})));`,
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toEqual([
       'biped_pips/Armor_Head_1_A.svg',
       'biped_pips/Armor_Head_1_B.svg',
       'biped_pips/Armor_Head_2_A.svg',
