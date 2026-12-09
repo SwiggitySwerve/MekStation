@@ -52,6 +52,9 @@ export async function checkBudgetPolicy({
   reconcile = false,
   onPublication = async () => {},
   expectedHead,
+  // The PR Checks run that triggered this publisher. A listing that does not
+  // yet show it (or anything newer) is not evidence about this head.
+  sourceRunId,
   eventPath = process.env.GITHUB_EVENT_PATH,
   checkRaise = checkBudgetRaise,
 }) {
@@ -363,7 +366,8 @@ export async function checkBudgetPolicy({
         source.event === 'pull_request' &&
         [source.id, source.check_suite_id, source.run_attempt].every(
           (value) => Number.isSafeInteger(value) && value > 0,
-        );
+        ) &&
+        (sourceRunId === undefined || source.id >= sourceRunId);
       const { data } = await github.rest.checks.listForRef({
         owner,
         repo,

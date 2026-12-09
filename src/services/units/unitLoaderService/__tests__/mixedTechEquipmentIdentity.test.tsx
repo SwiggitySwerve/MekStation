@@ -798,13 +798,17 @@ describe('source ammo identity round trips', () => {
       // reproduced on main; non-cell facts, draft fingerprints and Java BV stay.
       // S1 adds only the persisted source quirks, weapon quirks and publication
       // source; without them the A2 hashes (f7a347a1…, 2b0394a3…) reproduce.
+      // The BV projection stopped matching mounts by instanceId, so the library
+      // fingerprint keeps the native ammo tokens the real save writes; only
+      // those cells differ from the S1 hashes (c67a3ddc…, e28b814b…).
       // S2 adds only the fixed-system cells and keeps the native arm actuator
-      // tokens; without them the S1 hashes (c67a3ddc…, e28b814b…) reproduce.
+      // tokens; without them the projection hashes (68b9fe22…, cb444b7c…)
+      // reproduce.
       const writerFingerprints = {
         'sentinel-stn-3l':
-          '2d0bcfb8af40622367071c1a530fa3db28b859d690038a8da794c8bfe1e329d1',
+          '151815cfc94b4fa65adfd616383c5206b87da80b6f0ca5aae9f16529a9fa18b9',
         'archer-c':
-          'cea960ff305feaec12ae4b517bd531e80db644eed33aa678b94925048666ee74',
+          '1ad147f3311b0dc41f13e0fe6e7e5d682ed9b7300525b20da0a1098fa03135ba',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],

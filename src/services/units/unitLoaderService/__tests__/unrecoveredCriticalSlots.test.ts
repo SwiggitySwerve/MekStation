@@ -213,8 +213,10 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
   // The fixture differs from the retained pre-A2 library literal only in
   // twelve native engine cells (A2), the persisted source quirks and
   // publication source (S1), the recovered Bloodhound and IS CASE II
-  // mounts (PR-D1), and the fixed-system cells with the native arm actuator
-  // tokens (S2). Keep the old literal for receipt compatibility.
+  // mounts (PR-D1), the native RT:7 ammo token the real save writes
+  // (instanceId-free BV projection), and the fixed-system cells with the
+  // native arm actuator tokens (S2). Keep the old literal for receipt
+  // compatibility.
   expect(getUnitLibraryFingerprint(state)).toBe(
     scarecrowSourceCells.libraryFingerprint,
   );

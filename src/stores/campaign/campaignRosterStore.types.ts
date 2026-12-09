@@ -40,9 +40,9 @@ export interface ICampaignMissionRecord {
  * projection's `readiness` field and (b) write deltas into the canonical
  * `ICampaign.unitCombatStates` via `useCampaignStore.updateCampaign`.
  *
- * NOTE: The name retains the legacy `IUnitDamageState` label because two
- * other shapes share the name elsewhere
- * (`src/utils/gameplay/damage/types.ts`, `src/lib/combat/acar.ts`) and
+ * NOTE: The name retains the legacy `IUnitDamageState` label because
+ * another shape shares the name elsewhere
+ * (`src/utils/gameplay/damage/types.ts`) and
  * this carry-forward shape has been the roster-store-local one all
  * along. The rename to a unique label is left to PR-C cleanup.
  */
