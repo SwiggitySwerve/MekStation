@@ -6,8 +6,10 @@ on:
       - main
     # Drafts run the cheap checks only (Detect Changes, Static Checks, the
     # unit shards, Lint and Test); E2E, Simulation/Linux Pack and win/mac
-    # Build Test skip on the `ready` gate below. Marking the PR ready runs
-    # the full set on the same head, and so does every later push.
+    # Build Test skip on the `ready` gate below, so a draft takes 7 runners
+    # where a full run takes 12 (14 with win/mac Build Test). Marking the
+    # PR ready runs the full set on the same head, and so does every later
+    # push. That ready run is no repeat: the draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
   # Pushes to main, the nightly schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
