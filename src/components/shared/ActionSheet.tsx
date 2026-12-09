@@ -4,8 +4,6 @@
  * Mobile-optimized slide-up action menu from the bottom of the screen.
  * Provides a list of contextual actions with optional danger styling
  * for destructive operations.
- *
- * @spec openspec/changes/pwa-implementation-tasks.md - Phase 3.4
  */
 
 import React, { useEffect, useCallback, useRef } from 'react';

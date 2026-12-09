@@ -19,31 +19,31 @@ with a dirty edit and keep their status, so a failed or refused save stays
 visibly not saved. A reducer property test runs every event over several
 starting states to hold the line.
 
-| Event                                              | Status and payload rule                                                             |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| operation-started                                  | saving; clear error, and clear refusal only for a save                              |
-| save-acknowledged                                  | idle if editSeq changed, otherwise saved; adopt returned row evidence               |
-| older-save-acknowledged                            | settle idle/saved from current dirty; retain all newer row evidence                 |
-| save-conflicted                                    | conflict; keep the server record and typed conflict together                        |
-| save-refused                                       | error with typed refusal; keep pending edits                                        |
-| operation-failed                                   | error; reads/adoption clear refusal, ordinary saves retain the current value        |
-| record-missing                                     | idle; offer legacy adoption or report campaign not found                            |
-| record-loaded                                      | saved and clean; install row evidence and clear legacy-unadopted                    |
-| conflict-record-taken                              | saved and clean; install row evidence without changing legacy eligibility           |
-| coop-rollback-record-installed                     | replace row evidence only; retain the current status and campaign id                |
-| coop-rollback-settled                              | clear dirty, retaining conflict/error evidence                                      |
-| legacy-adopted                                     | clear legacy eligibility after the acknowledged record                              |
-| flush-skipped                                      | keep status and pending edits; retain the measured diagnostic                       |
-| flush-acknowledgement-owed                         | set dirty after proven flush row adoption; `saved` becomes `idle`                   |
-| pending-write-adopted                              | idle and dirty; install the row read at load, continue editSeq, mark recovered      |
-| pending-write-conflicted                           | conflict and dirty; keep the server record; adopt NO token (writes stay blocked)    |
-| edited                                             | advance editSeq and mark dirty; `saved` becomes `idle`; infer campaign id if absent |
-| error-cleared                                      | idle with cleared error/refusal, only from error                                    |
-| launch-conflict-reported / launch-conflict-cleared | update launch evidence independently of row conflict evidence                       |
-| created-campaign-initialized                       | bind the created id after the caller's separate reset; retain all other fields      |
-| rollback-dirty-restored                            | clear dirty only after the action's original conditional guard permits dispatch     |
-| creation-cleanup-restored                          | restore the captured persistence snapshot after campaign installation               |
-| reset                                              | restore the initial transient snapshot                                              |
+| Event                                              | Status and payload rule                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| operation-started                                  | saving; clear prior error, refusal, and conflict evidence                            |
+| save-acknowledged                                  | idle if editSeq changed, otherwise saved; adopt returned row evidence                |
+| older-save-acknowledged                            | settle idle/saved from current dirty; clear stale error/conflict/refusal evidence    |
+| save-conflicted                                    | conflict; keep server record and typed conflict together, clearing error/refusal     |
+| save-refused                                       | error with typed refusal; clear conflict evidence and keep pending edits             |
+| operation-failed                                   | error; clear prior refusal and conflict evidence                                     |
+| record-missing                                     | idle with legacy-unadopted when adoptable; error ("campaign not found") otherwise    |
+| record-loaded                                      | saved and clean; install row evidence and clear legacy-unadopted                     |
+| conflict-record-taken                              | saved and clean; install row evidence without changing legacy eligibility            |
+| coop-rollback-record-installed                     | replace row evidence only; retain the current status and campaign id                 |
+| coop-rollback-settled                              | clear dirty (except during pending-write conflict), retaining conflict/error posture |
+| legacy-adopted                                     | clear legacy eligibility after the acknowledged record                               |
+| flush-skipped                                      | keep status and pending edits; retain the measured diagnostic                        |
+| flush-acknowledgement-owed                         | set dirty after proven flush row adoption; `saved` becomes `idle`                    |
+| pending-write-adopted                              | idle and dirty; install the row read at load, continue editSeq, mark recovered       |
+| pending-write-conflicted                           | conflict and dirty; keep the server record; adopt NO token (writes stay blocked)     |
+| edited                                             | advance editSeq and mark dirty; `saved` becomes `idle`; infer campaign id if absent  |
+| error-cleared                                      | idle with cleared error/refusal, only from error                                     |
+| launch-conflict-reported / launch-conflict-cleared | update launch evidence independently of row conflict evidence                        |
+| created-campaign-initialized                       | bind the created id after the caller's separate reset; retain all other fields       |
+| rollback-dirty-restored                            | clear dirty only after the action's original conditional guard permits dispatch      |
+| creation-cleanup-restored                          | restore the captured persistence snapshot after campaign installation                |
+| reset                                              | restore the initial transient snapshot                                               |
 
 The exhaustive event switch is the transition guard. Operations can start or
 finish from any public status because existing callers permit overlapping

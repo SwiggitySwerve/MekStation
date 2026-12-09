@@ -239,7 +239,7 @@ export interface IUnitTokenBase {
    */
   readonly isActiveTarget?: boolean;
   /**
-   * Per `attack-phase-intent-composer` (ADR 0002 D6): is this unit a
+   * Per `attack-phase-intent-composer` (design D6): is this unit a
    * SECONDARY target of the composed volley (carries at least one weapon
    * assignment but is not the primary)? Renders a visually distinct,
    * non-color-redundant encoding (dashed ring) beside the primary's

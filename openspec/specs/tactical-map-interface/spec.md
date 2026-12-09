@@ -4027,7 +4027,7 @@ During movement composition, the map SHALL render the composed Locomotion Path a
 
 ### Requirement: Attack Intent Map Interaction
 
-While the Attack Intent Composer is active, clicking an enemy token SHALL focus it as the composer's working target (target-first assignment, ADR 0002 D6) — weapon toggles then assign against the focused target — and enemy tokens SHALL carry at-source feasibility visuals for the composing unit — out-of-arc, out-of-range, and no-LOS states rendered with a non-color-redundant encoding and the rules-backed reason available on inspection. Feasibility visuals SHALL recompute live when the composed torso-twist intent changes.
+While the Attack Intent Composer is active, clicking an enemy token SHALL focus it as the composer's working target (target-first assignment, `attack-phase-intent-composer` design D6) — weapon toggles then assign against the focused target — and enemy tokens SHALL carry at-source feasibility visuals for the composing unit — out-of-arc, out-of-range, and no-LOS states rendered with a non-color-redundant encoding and the rules-backed reason available on inspection. Feasibility visuals SHALL recompute live when the composed torso-twist intent changes.
 
 #### Scenario: Enemy click focuses the working target
 
