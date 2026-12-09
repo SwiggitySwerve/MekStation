@@ -12,6 +12,7 @@ import { factsMeta, factsProvenance } from './facts-provenance.mjs';
 import * as provenance from './facts-provenance.mjs';
 import { FACT_FAMILIES } from './facts.mjs';
 import {
+  CORE_DERIVER_FILE,
   coreDeriverSha,
   familyDeriverFile,
   familyDeriverSha,
@@ -19,13 +20,16 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** Every module specifier a file imports statically or re-exports. */
-const specifiers = (file) =>
-  [
-    ...fs
-      .readFileSync(file, 'utf8')
-      .matchAll(/^\s*(?:import|export)\b[^;'"]*?from\s+['"]([^'"]+)['"]/gm),
+/** Every module specifier a file imports statically (with bindings or bare, for side effects) or re-exports. */
+const specifiers = (file) => {
+  const text = fs.readFileSync(file, 'utf8');
+  return [
+    ...text.matchAll(
+      /^\s*(?:import|export)\b[^;'"]*?from\s+['"]([^'"]+)['"]/gm,
+    ),
+    ...text.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm),
   ].map((m) => m[1]);
+};
 
 test('fingerprints.mjs and everything it imports use only Node built-ins (no package, so no npm ci needed)', () => {
   const seen = new Set();
@@ -74,14 +78,27 @@ test('every family deriver imports only the shared core, Node built-ins and the 
         `${file} imports ${spec}: a deriver input outside facts-core.mjs and facts-${family}.mjs escapes every fingerprint; move it into one of them or allowlist it with a reason`,
       );
   }
-  // A dynamic import is caught too, so the check cannot be sidestepped.
+  // A dynamic import and a bare side-effect import are caught too, by both parsers, so the check cannot be sidestepped.
   const probe = path.join(os.tmpdir(), `deriver-probe-${process.pid}.mjs`);
-  fs.writeFileSync(probe, "const m = await import('./other.mjs');\n");
   try {
+    fs.writeFileSync(probe, "const m = await import('./other.mjs');\n");
     assert.deepEqual(allSpecifiers(probe), ['./other.mjs']);
+    fs.writeFileSync(probe, "import './side-effect.mjs';\n");
+    assert.deepEqual(specifiers(probe), ['./side-effect.mjs']);
+    assert.deepEqual(allSpecifiers(probe), ['./side-effect.mjs']);
   } finally {
     fs.rmSync(probe, { force: true });
   }
+});
+
+test('the shared core imports only zod and Node built-ins: nothing it reads escapes its fingerprint', () => {
+  const imports = allSpecifiers(path.join(here, CORE_DERIVER_FILE));
+  assert.ok(imports.includes('zod'), `${CORE_DERIVER_FILE} reads zod`);
+  for (const spec of imports)
+    assert.ok(
+      spec === 'zod' || spec.startsWith('node:'),
+      `${CORE_DERIVER_FILE} imports ${spec}: a core input outside ${CORE_DERIVER_FILE} escapes every fingerprint; move it into the core`,
+    );
 });
 
 test("changing one family's deriver moves only that family's fingerprint", () => {
