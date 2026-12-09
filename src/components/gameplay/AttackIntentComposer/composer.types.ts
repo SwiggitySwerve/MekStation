@@ -1,7 +1,7 @@
 /**
  * AttackIntentComposer — shared prop + view types (change
  * `attack-phase-intent-composer`, phase 2, tactical-attack-intent
- * capability, ADR 0002 D5/D6/D7/D9/D10).
+ * capability, design D5/D6/D7/D9/D10).
  *
  * The composer is the SOLE weapon-attack declaration surface while active
  * (Single Attack Authority): it hosts the Weapon Palette, the Heat & Effect
