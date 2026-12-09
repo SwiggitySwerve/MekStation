@@ -71,10 +71,16 @@ function workerHarness(
   clientIds: string[] = [],
   {
     reportedBuilds = {},
+    closeAfterReport = [],
+    holdTimers = false,
     putGate,
   }: {
     /** Build each client reports when asked; a client not listed never answers. */
     reportedBuilds?: Record<string, string>;
+    /** Clients that close right after answering REPORT_BUILD. */
+    closeAfterReport?: string[];
+    /** Worker timers never fire, so only answers can end a wait. */
+    holdTimers?: boolean;
     /** Holds every cache write until it resolves. */
     putGate?: Promise<void>;
   } = {},
@@ -86,13 +92,18 @@ function workerHarness(
     postMessage: jest.fn((message: { type: string }) => {
       const build = reportedBuilds[id];
       if (message.type !== 'REPORT_BUILD' || build === undefined) return;
-      queueMicrotask(() =>
+      queueMicrotask(() => {
         handlers.get('message')?.({
           data: { type: 'BUILD_READY', build },
           source: { id },
           waitUntil: (promise) => kept.push(promise),
-        }),
-      );
+        });
+        if (closeAfterReport.includes(id))
+          clients.splice(
+            clients.findIndex((client) => client.id === id),
+            1,
+          );
+      });
     }),
   }));
   const reportWaits: number[] = [];
@@ -133,14 +144,15 @@ function workerHarness(
       URL,
       setTimeout: (callback: () => void, ms: number) => {
         reportWaits.push(ms);
-        return setTimeout(callback, 0);
+        return holdTimers ? undefined : setTimeout(callback, 0);
       },
+      clearTimeout,
       location: { origin: 'http://127.0.0.1:3642' },
       self: {
         location: {
           href: `http://127.0.0.1:3642/service-worker.js${build === null ? '' : `?build=${encodeURIComponent(build)}`}`,
         },
-        clients: { matchAll: jest.fn(async () => clients), claim },
+        clients: { matchAll: jest.fn(async () => [...clients]), claim },
         skipWaiting,
         addEventListener: (
           name: string,
@@ -596,6 +608,82 @@ describe('build-scoped chunk caching and deployment', () => {
     expect(next.clients[0].postMessage).toHaveBeenCalledWith({
       type: 'REPORT_BUILD',
     });
+    expect(next.reportWaits).toEqual([2_000]);
+    expect(storage.has('mekstation-static-build-A')).toBe(false);
+  });
+
+  it('activates without waiting for build reports', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(
+      null,
+      'build-B',
+      storage,
+      ['old-tab', 'silent'],
+      {
+        reportedBuilds: { 'old-tab': 'build-A' },
+        holdTimers: true,
+      },
+    );
+    const settled = await Promise.race([
+      next.lifecycle('activate').then(() => 'SETTLED'),
+      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+    ]);
+    expect(settled).toBe('SETTLED');
+    expect(next.reportWaits).toEqual([]);
+    for (const client of next.clients)
+      expect(client.postMessage).toHaveBeenCalledWith({ type: 'REPORT_BUILD' });
+    expect(storage.has('mekstation-static-build-A')).toBe(true);
+  });
+
+  it('ends the report wait as soon as every asked tab has answered', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(
+      null,
+      'build-B',
+      storage,
+      ['old-tab', 'new-tab'],
+      {
+        reportedBuilds: { 'old-tab': 'build-A' },
+        holdTimers: true,
+      },
+    );
+    const settled = await Promise.race([
+      next
+        .lifecycle(
+          'message',
+          { type: 'BUILD_READY', build: 'build-B' },
+          'new-tab',
+        )
+        .then(() => 'SETTLED'),
+      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+    ]);
+    expect(settled).toBe('SETTLED');
+    expect(storage.has('mekstation-static-build-A')).toBe(true);
+  });
+
+  it('retires old caches when an old-build tab closes during the report wait', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(
+      null,
+      'build-B',
+      storage,
+      ['old-tab', 'silent', 'new-tab'],
+      {
+        reportedBuilds: { 'old-tab': 'build-A' },
+        closeAfterReport: ['old-tab'],
+      },
+    );
+    await next.lifecycle(
+      'message',
+      { type: 'BUILD_READY', build: 'build-B' },
+      'new-tab',
+    );
     expect(next.reportWaits).toEqual([2_000]);
     expect(storage.has('mekstation-static-build-A')).toBe(false);
   });

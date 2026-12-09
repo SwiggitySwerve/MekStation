@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provides Progressive Web App (PWA) capabilities including offline detection, service worker lifecycle management, caching strategies, install prompts, and manifest configuration. Enables the application to function offline, cache assets intelligently, and be installed as a standalone app on user devices.
+Provides Progressive Web App (PWA) capabilities including offline detection, service worker lifecycle management, caching strategies, install prompts, and manifest configuration. Caches each production build's static assets so repeat visits skip downloading them, keeps open tabs of an older build working across a deploy, and lets the app be installed as a standalone app on user devices.
 ## Requirements
 ### Requirement: Offline Indicator UI
 
@@ -85,8 +85,14 @@ reload and remove its subscription and timer without clearing pending edits.
 
 - **WHEN** a waiting worker's script URL equals the URL this page registers for its own build
 - **THEN** the page posts SKIP_WAITING once the page has loaded and no resource request has finished for one second
+- **AND** the page posts SKIP_WAITING immediately when PerformanceObserver is unavailable
 - **AND** a page still running an older build leaves the update waiting until it reloads or calls skipWaiting()
 - **AND** no message is posted after the hook unmounts
+
+#### Scenario: Page reports its loaded build
+
+- **WHEN** registration resolves, the controller changes, or the controller posts REPORT_BUILD
+- **THEN** the page posts `{ type: 'BUILD_READY', build }` with its Next build id to its controller, if it has one
 
 #### Scenario: Controller change reports the loaded build
 
@@ -154,7 +160,10 @@ The service worker SHALL implement multiple caching strategies based on resource
 - **THEN** service worker serves it from CACHE_NAME when present
 - **AND** otherwise fetches it from the network and returns the response without waiting for the cache write
 - **AND** stores a successful response in CACHE_NAME
-- **AND** a page that was open before this worker activated, or that has not reported its build, may be served from an older build's cache when the network no longer has the asset
+- **AND** a page that was open when this worker activated, until it reports this build, is served from an older build's cache first when that cache has the URL
+- **AND** a page that has not reported this build falls back to an older build's cache when the network fails or returns an error
+- **AND** reusing another build's entry is safe because production asset URLs are content-addressed: the same URL carries the same bytes
+- **AND** a page that reported this build is never served from another build's cache
 
 #### Scenario: Stale-while-revalidate for JS/CSS
 
@@ -208,17 +217,18 @@ The service worker SHALL manage cache versions and clean up old caches.
 - **WHEN** service worker activates
 - **THEN** self.clients.claim() takes control of pages
 - **AND** pages open at activation are marked as retiring
-- **AND** caches starting with `mekstation-` other than CACHE_NAME and RUNTIME_CACHE are deleted only when no live page has reported an older build
-- **AND** the worker posts REPORT_BUILD to each page that has not reported its build, then waits two seconds for BUILD_READY answers before deciding
+- **AND** the worker posts REPORT_BUILD to every open page and finishes activating without waiting for answers
+- **AND** with no open page it deletes old caches during activation
+- **AND** caches starting with `mekstation-` other than CACHE_NAME and RUNTIME_CACHE are deleted only when no live page has reported a different build
+- **AND** whenever a page reports the worker's own build, the worker posts REPORT_BUILD to each page that has not reported, waits until all of them answer or two seconds pass, and then decides from the pages still open
 - **AND** a page that never answers does not keep old caches alive
-- **AND** the same check runs again whenever a page reports the worker's own build
 
 #### Scenario: Cache name versioning
 
 - **GIVEN** a usable build id B from the worker's `?build=` query
 - **THEN** CACHE_NAME is `mekstation-static-B` and RUNTIME_CACHE is `mekstation-runtime-B`
 - **AND** without a usable build id both names end in `unversioned`
-- **AND** a new build creates new caches and never reuses an older build's bytes
+- **AND** a new build creates new caches; its own cache is filled only from the network
 
 ### Requirement: Manual Cache Management
 
@@ -230,7 +240,6 @@ The system SHALL support manual cache updates via message passing.
 - **AND** service worker is active
 - **THEN** system posts CACHE_URLS message to active worker
 - **AND** worker adds URLs to CACHE_NAME cache
-- **AND** URLs are available for offline access
 
 #### Scenario: Message handling in worker
 
@@ -348,7 +357,7 @@ The application SHALL provide a web app manifest with metadata and icons.
 
 The service worker SHALL register static network routing during installation,
 when `event.addRoutes` is supported, for PUT, POST, PATCH and DELETE requests
-matching `/api/*`. GET handling and offline caches SHALL retain their existing
+matching `/api/*`. GET handling and worker caches SHALL retain their existing
 behavior. Browsers without this API SHALL retain their existing behavior.
 
 #### Scenario: Supported browser installs a worker
@@ -500,7 +509,7 @@ function ServiceWorkerStatus() {
   };
 
   const handleCacheUrls = () => {
-    cacheUrls(['/offline.html', '/icons/icon.svg']);
+    cacheUrls(['/icons/icon.svg']);
   };
 
   return (

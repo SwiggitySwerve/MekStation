@@ -13,6 +13,28 @@ const readyClients = new Set();
 const oldBuildClients = new Set();
 // Tabs from before build reporting never answer; they must not keep old caches.
 const BUILD_REPORT_WAIT_MS = 2_000;
+const reportWaits = new Set();
+
+/** Resolves once every listed client has reported a build, or after the wait. */
+function waitForReports(ids) {
+  return new Promise((resolve) => {
+    const wait = { ids: new Set(ids) };
+    const timer = setTimeout(() => wait.done(), BUILD_REPORT_WAIT_MS);
+    wait.done = () => {
+      clearTimeout(timer);
+      reportWaits.delete(wait);
+      resolve();
+    };
+    reportWaits.add(wait);
+  });
+}
+
+function noteReport(id) {
+  for (const wait of reportWaits) {
+    wait.ids.delete(id);
+    if (wait.ids.size === 0) wait.done();
+  }
+}
 
 // Assets to cache on install
 const STATIC_ASSETS = [
@@ -59,12 +81,14 @@ self.addEventListener('activate', (event) => {
       });
       clients.forEach((client) => retiringClients.add(client.id));
       await self.clients.claim();
-      await cleanOldCaches();
+      // Fetches wait while the worker is activating, so never wait for answers
+      // here. Each BUILD_READY answer runs the cleanup itself.
+      await cleanOldCaches({ waitForAnswers: false });
     })(),
   );
 });
 
-async function cleanOldCaches() {
+async function cleanOldCaches({ waitForAnswers }) {
   let clients = await self.clients.matchAll({ type: 'window' });
   // Unknown clients may still run an older build, including after worker restart.
   const unreported = clients.filter(
@@ -74,7 +98,8 @@ async function cleanOldCaches() {
     unreported.forEach((client) =>
       client.postMessage({ type: 'REPORT_BUILD' }),
     );
-    await new Promise((resolve) => setTimeout(resolve, BUILD_REPORT_WAIT_MS));
+    if (!waitForAnswers) return;
+    await waitForReports(unreported.map((client) => client.id));
     clients = await self.clients.matchAll({ type: 'window' });
   }
   const liveIds = new Set(clients.map((client) => client.id));
@@ -280,9 +305,11 @@ self.addEventListener('message', (event) => {
       readyClients.add(event.source.id);
       retiringClients.delete(event.source.id);
       oldBuildClients.delete(event.source.id);
-      event.waitUntil(cleanOldCaches());
+      noteReport(event.source.id);
+      event.waitUntil(cleanOldCaches({ waitForAnswers: true }));
     } else {
       oldBuildClients.add(event.source.id);
+      noteReport(event.source.id);
     }
   }
 
