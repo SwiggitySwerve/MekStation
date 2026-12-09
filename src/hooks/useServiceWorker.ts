@@ -5,6 +5,34 @@ import { logger } from '@/utils/logger';
 
 // Cancel the automatic reload if saving stalls; never discard a dirty campaign.
 const UPDATE_RELOAD_SAVE_TIMEOUT_MS = 10_000;
+// Chromium stops the old worker to activate the new one. A request from this
+// page in that window restarts the old worker, and activation then waits for
+// Chromium's five-minute fallback. Activate once the page's requests settle.
+const UPDATE_ACTIVATION_QUIET_MS = 1_000;
+
+/** Runs `activate` after page load once no resource has finished for a quiet interval. */
+function afterRequestsSettle(activate: () => void): () => void {
+  if (typeof PerformanceObserver === 'undefined') {
+    activate();
+    return () => {};
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (document.readyState !== 'complete') return arm();
+      observer.disconnect();
+      activate();
+    }, UPDATE_ACTIVATION_QUIET_MS);
+  };
+  const observer = new PerformanceObserver(arm);
+  observer.observe({ type: 'resource' });
+  arm();
+  return () => {
+    clearTimeout(timer);
+    observer.disconnect();
+  };
+}
 
 export interface ServiceWorkerState {
   isSupported: boolean;
@@ -60,13 +88,17 @@ export function useServiceWorker(
       )
         reportLoadedBuild();
     };
+    let cancelActivation: (() => void) | undefined;
     const offerUpdate = (worker: ServiceWorker | null) => {
       if (!worker) return;
       setState((prev) => ({ ...prev, isWaiting: true }));
       // A page already loaded from the network can safely activate its build.
       // An old page keeps the update waiting until reload or skipWaiting().
       if (worker.scriptURL === workerUrl) {
-        worker.postMessage({ type: 'SKIP_WAITING' });
+        cancelActivation?.();
+        cancelActivation = afterRequestsSettle(() =>
+          worker.postMessage({ type: 'SKIP_WAITING' }),
+        );
       }
     };
 
@@ -179,6 +211,7 @@ export function useServiceWorker(
 
     return () => {
       stopWaiting?.();
+      cancelActivation?.();
       navigator.serviceWorker.removeEventListener(
         'controllerchange',
         handleControllerChange,

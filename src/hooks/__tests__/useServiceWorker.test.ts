@@ -457,6 +457,94 @@ describe('useServiceWorker', () => {
     );
   });
 
+  describe('Update activation waits for page requests to settle', () => {
+    // Activating while this page still requests resources restarts the old
+    // worker in Chromium; activation then waited 300 s in a production run.
+    let resourceFinished: () => void;
+    const disconnect = jest.fn();
+    const sameBuildWorker = (postMessage: jest.Mock) =>
+      workerDouble({
+        scriptURL: `${window.location.origin}/service-worker.js?build=build-B`,
+        postMessage,
+      });
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      disconnect.mockClear();
+      Object.defineProperty(window, '__NEXT_DATA__', {
+        configurable: true,
+        value: { buildId: 'build-B' },
+      });
+      Object.defineProperty(global, 'PerformanceObserver', {
+        configurable: true,
+        writable: true,
+        value: class {
+          constructor(callback: () => void) {
+            resourceFinished = callback;
+          }
+          observe = jest.fn();
+          disconnect = disconnect;
+        },
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      Reflect.deleteProperty(global, 'PerformanceObserver');
+    });
+
+    async function renderWithWaiting(postMessage: jest.Mock) {
+      mockNavigator.serviceWorker.register.mockResolvedValueOnce({
+        waiting: sameBuildWorker(postMessage),
+        addEventListener: jest.fn(),
+      });
+      const hook = renderHook(() => useServiceWorker());
+      await act(async () => undefined);
+      return hook;
+    }
+
+    it('posts SKIP_WAITING only after a quiet second with no finished requests', async () => {
+      const postMessage = jest.fn();
+      const { result } = await renderWithWaiting(postMessage);
+      expect(result.current.isWaiting).toBe(true);
+
+      act(() => jest.advanceTimersByTime(900));
+      act(() => resourceFinished());
+      act(() => jest.advanceTimersByTime(900));
+      expect(postMessage).not.toHaveBeenCalled();
+
+      act(() => jest.advanceTimersByTime(100));
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+      expect(disconnect).toHaveBeenCalled();
+    });
+
+    it('keeps waiting while the document is still loading', async () => {
+      const readyState = jest
+        .spyOn(document, 'readyState', 'get')
+        .mockReturnValue('loading');
+      const postMessage = jest.fn();
+      await renderWithWaiting(postMessage);
+
+      act(() => jest.advanceTimersByTime(3000));
+      expect(postMessage).not.toHaveBeenCalled();
+
+      readyState.mockReturnValue('complete');
+      act(() => jest.advanceTimersByTime(1000));
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      readyState.mockRestore();
+    });
+
+    it('never activates after unmount', async () => {
+      const postMessage = jest.fn();
+      const { unmount } = await renderWithWaiting(postMessage);
+      unmount();
+      act(() => jest.advanceTimersByTime(5000));
+      expect(postMessage).not.toHaveBeenCalled();
+      expect(disconnect).toHaveBeenCalled();
+    });
+  });
+
   describe('Edge Cases', () => {
     it('should handle unmount gracefully', () => {
       const { unmount } = renderHook(() => useServiceWorker());
