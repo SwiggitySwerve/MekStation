@@ -20,6 +20,11 @@ import React, { Profiler } from 'react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
+import {
+  ESTIMATED_ROW_HEIGHT,
+  FULL_RENDER_MAX_ROWS,
+  OVERSCAN_ROWS,
+} from '@/components/gameplay/useEventLogWindow';
 import { GameEngine } from '@/engine/GameEngine';
 import {
   flushMatchLogWrites,
@@ -345,7 +350,7 @@ describe('play page renders per event and per hover (perf P2)', () => {
   });
 
   it.each([50, 500, 2000])(
-    '(c) keeps all %i log rows and renders one per append, none per hover',
+    '(c) mounts the %i-row log windowed and renders one row per append, none per hover',
     async (total) => {
       await mountPage(GamePhase.Movement);
       const existing = useGameplayStore.getState().session?.events.length ?? 0;
@@ -365,11 +370,16 @@ describe('play page renders per event and per hover (perf P2)', () => {
         hoverRowRenders: hover.eventRow,
       };
       results[`log${total}`] = row;
-      // Not windowed: every row stays in the DOM (find-in-page, screen
-      // readers); the saving is renders, not rows.
+      // Windowed above FULL_RENDER_MAX_ROWS (perf P3): the 150 px feed mounts
+      // the rows in view plus an overscan (jsdom: estimated heights); the
+      // log's search box reaches the rest. An append still renders one row.
+      const windowRows =
+        total <= FULL_RENDER_MAX_ROWS
+          ? total
+          : Math.ceil(150 / ESTIMATED_ROW_HEIGHT) + OVERSCAN_ROWS;
       expect(row).toEqual({
         events: total,
-        domRows: total,
+        domRows: windowRows,
         appendRowRenders: 1,
         appendCommits: 1,
         hoverRowRenders: 0,

@@ -53,6 +53,26 @@ export function hasVehicleStealth(armorType?: string | number): boolean {
     : armorType?.toLowerCase() === 'stealth';
 }
 
+const movementEquipmentIds = (chassisEquipment: readonly string[] = []) =>
+  chassisEquipment.map((id) =>
+    normalizeEquipmentId(id)
+      .replace(/:omni$/, '')
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/^(clan|is|cl)/, ''),
+  );
+
+/** Effective jump MP: the stated value or one per vehicular jump jet (Tank.java:387-418). */
+export function getVehicleJumpMP(
+  input: Pick<VehicleBVInput, 'jumpMP' | 'chassisEquipment'>,
+): number {
+  return Math.max(
+    input.jumpMP ?? 0,
+    movementEquipmentIds(input.chassisEquipment).filter(
+      (id) => id === 'vehiclejumpjet',
+    ).length,
+  );
+}
+
 /** Undamaged BV movement: Tank.java:387-418,1570-1575,2034-2042.
  * BV settings ignore modular armor, cargo, weather and gravity.
  */
@@ -61,12 +81,7 @@ export function getVehicleBVMovement(input: VehicleBVInput): {
   runMP: number;
   jumpMP: number;
 } {
-  const ids = (input.chassisEquipment ?? []).map((id) =>
-    normalizeEquipmentId(id)
-      .replace(/:omni$/, '')
-      .replace(/[^a-z0-9]/g, '')
-      .replace(/^(clan|is|cl)/, ''),
-  );
+  const ids = movementEquipmentIds(input.chassisEquipment);
   let walkMP = input.cruiseMP;
   if (ids.includes('hydrofoilchassismod')) walkMP = Math.round(walkMP * 1.25);
   if (
@@ -83,11 +98,7 @@ export function getVehicleBVMovement(input: VehicleBVInput): {
     : walkMP === input.cruiseMP
       ? input.flankMP
       : computeFlankMP(walkMP);
-  const jumpMP = Math.max(
-    input.jumpMP ?? 0,
-    ids.filter((id) => id === 'vehiclejumpjet').length,
-  );
-  return { walkMP, runMP, jumpMP };
+  return { walkMP, runMP, jumpMP: getVehicleJumpMP(input) };
 }
 
 /**

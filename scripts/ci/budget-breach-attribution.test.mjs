@@ -16,7 +16,9 @@ import { loadBudgets } from './budget-config.mjs';
 import { workflowMetrics } from './budget-workflow.mjs';
 
 const root = process.cwd(),
-  config = loadBudgets();
+  config = loadBudgets(),
+  // Computed once per file; each census gets its own deep copy.
+  workflow = workflowMetrics(root, config);
 
 /** Census one over the repo-wide limit; the last entry is the newest. */
 const breached = () => {
@@ -25,7 +27,7 @@ const breached = () => {
   return {
     schema: 'mekstation/ci-budget-metrics/v1',
     budgetConfigHash: 'a'.repeat(64),
-    workflow: workflowMetrics(root, config),
+    workflow: structuredClone(workflow),
     dependencies: structuredClone(config.dependencies),
     cache: {
       files,

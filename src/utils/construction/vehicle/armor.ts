@@ -28,7 +28,6 @@ import {
 } from '@/utils/physical/weightUtils';
 
 import {
-  getMaxVehicleArmor,
   getMaxVehicleArmorForLocation,
   type IVehicleArmorProfile,
 } from './armorLimits';
@@ -211,7 +210,7 @@ export interface ArmorLocationViolation {
   message: string;
 }
 
-/** Check actual location maxima and the separate class-total limit. */
+/** Check actual location maxima (the class total is the source rule's). */
 export function validateVehicleArmorLocations(
   tonnage: number,
   allocation: Record<string, number>,
@@ -237,20 +236,9 @@ export function validateVehicleArmorLocations(
       });
     }
   }
-  const maximum = getMaxVehicleArmor({ tonnage, profile: context });
-  const allocated = getTotalVehicleArmor(
-    allocation,
-    hasTurret,
-    context.hasSecondaryTurret,
-  );
-  if (allocated > maximum)
-    violations.push({
-      ruleId: 'VAL-VEHICLE-ARMOR-TOTAL',
-      location: 'Total',
-      allocated,
-      maximum,
-      message: `Total armor ${allocated} exceeds maximum ${maximum}`,
-    });
+  // The class total is the shared source rule's (validateVehicleSourceRules:
+  // "Total armor (N) exceeds maximum (M)"), one owner for the editor and the
+  // handlers (3.2-vd 4a-1).
   return violations;
 }
 

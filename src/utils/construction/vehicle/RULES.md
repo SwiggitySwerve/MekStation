@@ -964,8 +964,9 @@ The archived vehicle construction scenario based on twice the structure does
 not define the pinned armor rule. UnitUtil.java:900-916 at MML 62bf193 gives
 installed hull/turret locations no maximum. TestTank.java:338 at MegaMek
 48fcb2f64 supplies the separate total ceiling. VAL-VEHICLE-ARMOR-LOC therefore
-checks the rotor and unavailable locations; VAL-VEHICLE-ARMOR-TOTAL checks
-the class budget. The root vehicle-construction tests retain the former
+checks the rotor and unavailable locations; the shared source rule
+(`validateVehicleSourceRules`, reported as VAL-VEHICLE-SOURCE) checks the
+class budget for the editor and the handlers (3.2-vd 4a-1). The root vehicle-construction tests retain the former
 Front-30 example as a legal allocation, and check Front-216 against the
 50-ton Tank's 215-point total without an independent Front error.
 

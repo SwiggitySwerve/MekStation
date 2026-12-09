@@ -56,6 +56,10 @@ import {
   setTurretTypeLogic,
   updateEquipmentLocationLogic,
 } from './useVehicleStore.actions';
+import {
+  withCrewDerivedOnSet,
+  withDerivedVehicleCrew,
+} from './vehicleCrewDerivation';
 
 // =============================================================================
 // Store Factory
@@ -69,9 +73,11 @@ export function createVehicleStore(
 ): StoreApi<VehicleStore> {
   return create<VehicleStore>()(
     persist(
-      (set, _get) => ({
-        // Spread initial state
-        ...initialState,
+      // Crew is derived (STEP-4-ACCEPTANCE A): every update re-derives it from
+      // the one owner, and a crew-only change is never itself an edit.
+      withCrewDerivedOnSet((set, _get) => ({
+        // Spread initial state, with its crew derived from the same owner
+        ...withDerivedVehicleCrew(initialState),
         // Registry hydration and duplication supply cruise; flank is derived.
         flankMP: computeFlankMP(initialState.cruiseMP),
 
@@ -163,13 +169,6 @@ export function createVehicleStore(
         setStructureType: (structureType: VehicleStructureType) =>
           set({
             structureType,
-            isModified: true,
-            lastModifiedAt: Date.now(),
-          }),
-
-        setCrewSize: (crewSize: number) =>
-          set({
-            crewSize: Math.max(0, crewSize),
             isModified: true,
             lastModifiedAt: Date.now(),
           }),
@@ -292,7 +291,7 @@ export function createVehicleStore(
         // =================================================================
 
         markModified: (modified = true) => set(modificationPatch(modified)),
-      }),
+      })),
       createUnitStorePersistOptions(
         `megamek-vehicle-${initialState.id}`,
         withUnitLibraryReceipt((state: VehicleStore) =>

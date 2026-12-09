@@ -87,9 +87,7 @@ export interface ISimulationRunResult extends ISimulationResult {
    * Engine-layer match terminal state (closed snake_case enum). Authored
    * under `add-combat-fidelity-suite` Phase 0.5 ("Closed-set hygiene").
    * Distinct from the existing `winner: 'player' | 'opponent' | 'draw' | null`
-   * field on `ISimulationResult` and from the ACAR statistical layer's
-   * `'victory' | 'defeat' | 'draw'` taxonomy used in
-   * `Scenario Resolution`. All three coexist; see `matchTerminalState.ts`
+   * field on `ISimulationResult`. Both coexist; see `matchTerminalState.ts`
    * for the full taxonomy and conservation invariants.
    *
    * Optional during P0.5 to keep backward compat with existing

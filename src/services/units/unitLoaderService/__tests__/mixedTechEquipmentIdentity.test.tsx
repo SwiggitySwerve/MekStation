@@ -759,14 +759,17 @@ describe('source ammo identity round trips', () => {
       // reproduced on main; non-cell facts, draft fingerprints and Java BV stay.
       // S1 adds only the persisted source quirks, weapon quirks and publication
       // source; without them the A2 hashes (f7a347a1…, 2b0394a3…) reproduce.
+      // The BV projection stopped matching mounts by instanceId, so the library
+      // fingerprint now keeps the native ammo tokens the real save writes; only
+      // those cells differ from the previous hashes (c67a3ddc…, e28b814b…).
       // Rows 2.1.3/2.1.5 add only Archer C's stated Clan engine side
       // (componentTechBases.engine, MtfFile.java:387-392); with that side reset
-      // to Inner Sphere the previous hash (e28b814b…) reproduces and BV stays.
+      // to Inner Sphere the ammo-token hash (cb444b7c…) reproduces and BV stays.
       const writerFingerprints = {
         'sentinel-stn-3l':
-          'c67a3ddc9c90598532d7576213730a95eca9a2e8933f3bce6d851b47d06a4103',
+          '68b9fe22a7cc9b66c8742dba97eef9619e33172311b183e931dd5e084a2adf2b',
         'archer-c':
-          'cb3ac049b25afe3883be5dcfae76cd7b5110bb78a0ab1a2f57e318786c048339',
+          '8c96f9791537ceb090667d9b655d0ba02bdfbe0f54433b03f8f6dbd766452e9b',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],
