@@ -1,0 +1,196 @@
+/**
+ * The status bar's verdict on every Java-invalid canonical vehicle, with its exact
+ * reasons (3.2-vd 4a-1, STEP-4-ACCEPTANCE required outcomes; mutants M05-M10, M13,
+ * M14, M17). Each unit is opened by the real mapper, weighed by the bar's weight
+ * owner and validated by the bar's own validation input. Java verdicts: the accepted
+ * pinned reference (MegaMek 48fcb2f64). Hi-Scout Drone PathTrak, the 24th, is an
+ * accepted interim false VALID (support fuel) until 4a-2.
+ * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
+
+import {
+  calculateWeightBreakdown,
+  validateStatusBarState,
+} from '../VehicleStatusBar';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
+
+beforeAll(async () => {
+  await getEquipmentLookupService().initialize();
+  await getEquipmentRegistry().initialize();
+});
+
+const REQUIRED: ReadonlyArray<
+  readonly [string, ReadonlyArray<readonly [string, string]>]
+> = [
+  [
+    'Air Car.json',
+    [
+      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      ['VAL-VEHICLE-WEIGHT', 'Total weight (42.00t) exceeds tonnage (40t)'],
+    ],
+  ],
+  [
+    'Ajax Assault Tank C.json',
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (92.50t) exceeds tonnage (90t)']],
+  ],
+  [
+    'Bandit (C) Hovercraft G.json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Not enough item slots available! Using 1 slot(s) too many.',
+      ],
+    ],
+  ],
+  [
+    'Bellona Hover Tank (Laser).json',
+    [['VAL-VEHICLE-SOURCE', 'CASE must be mounted in the body.']],
+  ],
+  [
+    'Brunel Dump Truck (AC).json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Not enough item slots available! Using 14 slot(s) too many.',
+      ],
+      ['VAL-VEHICLE-SOURCE', 'Basic Fire Control must be mounted in the body.'],
+    ],
+  ],
+  [
+    'Brunel Dump Truck (LRM).json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Not enough item slots available! Using 3 slot(s) too many.',
+      ],
+      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+    ],
+  ],
+  [
+    'Buffalo BFFL Drone Bomb.json',
+    [
+      ['VAL-VEHICLE-SOURCE', 'Booby Trap has intro date of 3080'],
+      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+    ],
+  ],
+  [
+    "Debbie 'The Warcrime Wagon'.json",
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Not enough item slots available! Using 9 slot(s) too many.',
+      ],
+    ],
+  ],
+  [
+    'Estevez MBT.json',
+    [['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10']],
+  ],
+  [
+    'Estevez MBT (Anti-Aircraft).json',
+    [['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10']],
+  ],
+  [
+    'Fury Command Tank CX-17.json',
+    [['VAL-VEHICLE-SOURCE', 'Reactive armor has intro date of 3063']],
+  ],
+  [
+    'Ground Car.json',
+    [['VAL-VEHICLE-SOURCE', '10 Fusion has intro date of 2100']],
+  ],
+  [
+    'Hector Road Train Tractor.json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Satellite Imager (Infrared Imager) is incompatible with Wheeled',
+      ],
+    ],
+  ],
+  [
+    'HMRV (Hazardous Materials Recovery Vehicle) Salvage Bed.json',
+    [
+      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      ['VAL-VEHICLE-WEIGHT', 'Total weight (154.50t) exceeds tonnage (150t)'],
+    ],
+  ],
+  [
+    'J-37 Ordnance Transport.json',
+    [
+      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      ['VAL-VEHICLE-WEIGHT', 'Total weight (50.50t) exceeds tonnage (50t)'],
+    ],
+  ],
+  ['Jeep.json', [['VAL-VEHICLE-SOURCE', '15 ICE has intro date of 2100']]],
+  [
+    'Jonah Submarine JN-002.json',
+    [['VAL-VEHICLE-SOURCE', 'Total armor (5) exceeds maximum (4)']],
+  ],
+  [
+    'Lightning Attack Hovercraft CX-3.json',
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (39.00t) exceeds tonnage (35t)']],
+  ],
+  [
+    'Moray Heavy Attack Submarine (Original).json',
+    [['VAL-VEHICLE-SOURCE', 'SRT 6 has intro date of 2660']],
+  ],
+  [
+    'Outrider.json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
+      ],
+    ],
+  ],
+  [
+    'Silverfin Coastal Cutter.json',
+    [['VAL-VEHICLE-SOURCE', 'SRT 2 has intro date of 2660']],
+  ],
+  [
+    "SturmFeur 'Kalki' Cruise Missile Launcher.json",
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (137.50t) exceeds tonnage (125t)']],
+  ],
+  [
+    'Trireme Infantry Transport (CS).json',
+    [
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Armor allocated (64) exceeds the 0 points its armor tonnage provides',
+      ],
+    ],
+  ],
+];
+
+it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
+  const state = mapToVehicleState(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/units/vehicles', file),
+        'utf8',
+      ),
+    ),
+  );
+  const result = validateStatusBarState(
+    state,
+    calculateWeightBreakdown(state, true),
+  );
+  expect(result.isComplete).toBe(true);
+  expect(result.isValid).toBe(false);
+  expect(result.errors.map((e) => [e.ruleId, e.message])).toEqual(reasons);
+});

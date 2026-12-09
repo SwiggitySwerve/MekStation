@@ -1,4 +1,11 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBase } from '@/types/enums/TechBase';
+
+import type { VehicleState } from '../vehicleState';
 
 import {
   createDefaultAerospaceState,
@@ -8,12 +15,29 @@ import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
+  getEditorSaveState,
 } from '../unitSaveStateAdapters';
+import { withDerivedVehicleCrew } from '../vehicleCrewDerivation';
+import {
+  clearAllVehicleStores,
+  hydrateOrCreateVehicle,
+} from '../vehicleStoreRegistry';
 import fixture from './fixtures/non-mech-drafts-574f6f06f.json';
+import legacyVehicleDrafts from './fixtures/vehicle-legacy-drafts-00cbe6479.json';
 import {
   clearNonMechSaveCases,
   nonMechSaveCases,
 } from './nonMechSaveState.test-support';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
 
 beforeEach(clearNonMechSaveCases);
 afterEach(clearNonMechSaveCases);
@@ -33,8 +57,13 @@ it.each(nonMechSaveCases)(
     expect(store.getState().isModified).toBe(envelope.state.isModified);
     const rewrite: (patch: { isModified: boolean }) => void = store.setState;
     rewrite({ isModified: store.getState().isModified });
+    // 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A): a vehicle's stored crew is not an input;
+    // the rewrite carries the derived count (50 t Tank: ceil(50 / 15) = 4) and
+    // nothing else changes.
     expect(JSON.parse(localStorage.getItem(sample.storageKey) ?? '{}')).toEqual(
-      envelope,
+      family === 'vehicle'
+        ? { ...envelope, state: { ...envelope.state, crewSize: 4 } }
+        : envelope,
     );
   },
 );
@@ -96,4 +125,257 @@ it('includes meaningful native small-craft armor identity edits in both save fin
   expect(getEditorLibraryFingerprint(after)).not.toBe(
     getEditorLibraryFingerprint(before),
   );
+});
+
+type DraftCase = {
+  readonly label: string;
+  readonly storageKey: string;
+  readonly rawDraft: string;
+};
+const draftCase = (label: string): DraftCase => {
+  const found = legacyVehicleDrafts.cases.find(
+    (entry) => entry.label === label,
+  );
+  if (!found) throw new Error(`Missing vehicle draft fixture ${label}`);
+  return found;
+};
+
+/** Restore a literal main-written draft through the real registry hydration. */
+function restoreVehicleDraft(sample: DraftCase, rawDraft = sample.rawDraft) {
+  const envelope = JSON.parse(rawDraft) as { state: VehicleState };
+  localStorage.setItem(sample.storageKey, rawDraft);
+  const store = hydrateOrCreateVehicle(envelope.state.id, {
+    name: 'fallback',
+    tonnage: envelope.state.tonnage,
+    techBase: envelope.state.techBase,
+  });
+  return { stored: envelope.state, state: store.getState() };
+}
+const saveState = (state: VehicleState) =>
+  getEditorSaveState({ store: 'vehicle', state });
+
+/**
+ * Library state each clean legacy draft keeps once crew is derived. Measured on main
+ * 5d7fc9b81 (3.2-vd 4a/control-receipt-drift.txt): besides crew (excluded by F1) the ONLY
+ * receipt drift is vehicleEditor.weightClass. The draft pick does not persist it and
+ * restore re-derives it with the factory's bands, while the receipt kept the mapper's
+ * class. That is other drift, so 4a must NOT make those receipts match: they stay S1's
+ * honest 'saved-older-writer', still clean (isModified false). Root cause is ROADMAP row
+ * 3.2-wc (OPEN, out of 4a): three getVehicleWeightClass copies with two band sets
+ * (unitHandlerShared.ts → getUnitIndexWeightClass vs vehicleState.ts and
+ * useVehicleStore.helpers.ts ≤19 Light / ≤39 Medium); it needs the pinned oracle and one owner.
+ */
+const CLEAN_LIBRARY_STATE: Readonly<Record<string, string>> = {
+  'A1-enyo-xr': 'saved-older-writer', // weightClass Medium | Heavy
+  'A2-cardinal-raf': 'saved-older-writer', // weightClass Medium | Heavy
+  'B1-ac2-primitive': 'saved-older-writer', // weightClass Medium | Heavy
+  'C1-scorpion': 'saved-older-writer', // weightClass Light | Medium
+  'C2-aithon': 'matched', // no drift besides crew
+  'C3-aeron': 'saved-older-writer', // weightClass Light | Medium
+  'C4-air-car': 'saved-older-writer', // weightClass Medium | Heavy
+  'C5-boreas-prime': 'matched', // no drift besides crew
+  'tank80-clean-crew0': 'matched', // only crew differs
+};
+
+// 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A, F1 crew half, F13 condition 1): crew is derived on
+// restore, and the derived count never dirties an old draft. Every draft here was written
+// by main-before (00cbe6479) and stores crew 0 in its state and both receipts; the
+// expected integers are the pinned oracle's Compute.getFullCrewSize (crew-oracle.jsonl
+// a454ee6e; an 80 t tank is ceil(80/15) = 6).
+describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
+  beforeAll(async () => {
+    await getEquipmentLookupService().initialize();
+    await getEquipmentRegistry().initialize();
+  });
+  afterEach(() => clearAllVehicleStores(true));
+
+  it.each([
+    ['A1-enyo-xr', 4],
+    ['A2-cardinal-raf', 4],
+    ['B1-ac2-primitive', 10],
+    ['C1-scorpion', 2],
+    ['C2-aithon', 7],
+    ['C3-aeron', 2],
+    ['C4-air-car', 2],
+    ['C5-boreas-prime', 1],
+    ['tank80-clean-crew0', 6],
+  ])('%s restores with derived crew %i and stays clean', (label, crew) => {
+    const { stored, state } = restoreVehicleDraft(draftCase(label));
+    expect(stored.crewSize).toBe(0);
+    expect(state.crewSize).toBe(crew);
+    expect(state.isModified).toBe(false);
+    expect(saveState(state)).toMatchObject({
+      modification: 'clean',
+      library: { state: CLEAN_LIBRARY_STATE[label] },
+    });
+  });
+
+  // M02: a stored 3 or 99 is not an input; it derives 6 and stays clean.
+  it.each([3, 99])(
+    'an old 80 t draft whose saves hold crew %i derives 6 and stays clean (M02)',
+    (stale) => {
+      const sample = draftCase('tank80-clean-crew0');
+      const envelope = JSON.parse(sample.rawDraft) as {
+        state: VehicleState & {
+          librarySave: { fingerprint: string; draftFingerprint: string };
+        };
+      };
+      const receipt = envelope.state.librarySave;
+      const library = JSON.parse(receipt.fingerprint) as {
+        vehicleEditor: Record<string, unknown>;
+      };
+      const draft = JSON.parse(receipt.draftFingerprint) as Record<
+        string,
+        unknown
+      >;
+      const { state } = restoreVehicleDraft(
+        sample,
+        JSON.stringify({
+          ...envelope,
+          state: {
+            ...envelope.state,
+            crewSize: stale,
+            librarySave: {
+              ...receipt,
+              fingerprint: JSON.stringify({
+                ...library,
+                vehicleEditor: { ...library.vehicleEditor, crewSize: stale },
+              }),
+              draftFingerprint: JSON.stringify({ ...draft, crewSize: stale }),
+            },
+          },
+        }),
+      );
+      expect(state.crewSize).toBe(6);
+      expect(saveState(state)).toMatchObject({
+        modification: 'clean',
+        library: { state: 'matched' },
+      });
+    },
+  );
+
+  it.each(['tank80-edited-tonnage-engine-front', 'tank80-one-front-edit'])(
+    'old draft %s keeps every real edit and stays MODIFIED and changed',
+    (label) => {
+      const { stored, state } = restoreVehicleDraft(draftCase(label));
+      expect(state.tonnage).toBe(stored.tonnage);
+      expect(state.armorAllocation).toEqual(stored.armorAllocation);
+      expect(saveState(state)).toMatchObject({
+        modification: 'modified',
+        library: { state: 'changed' },
+      });
+    },
+  );
+
+  // M16: while the crew cannot be derived (an unresolved mount), the state keeps
+  // its count; nothing is invented.
+  it('keeps the stored crew while a mount is unresolved (M16)', () => {
+    const { state } = restoreVehicleDraft(draftCase('tank80-clean-crew0'));
+    const pending = {
+      ...state,
+      crewSize: 5,
+      equipment: [
+        ...state.equipment,
+        {
+          id: 'pending-mount',
+          equipmentId: 'no-such-equipment',
+          name: 'Pending',
+          location: state.equipment[0]?.location ?? ('Body' as never),
+          isRearMounted: false,
+          isTurretMounted: false,
+          isSponsonMounted: false,
+        },
+      ],
+    } as VehicleState;
+    expect(withDerivedVehicleCrew(pending)).toBe(pending);
+  });
+
+  // M19: a real design edit re-derives crew at the store and the persisted draft.
+  it('a tonnage edit re-derives crew in the store and the draft (M19)', () => {
+    const sample = draftCase('tank80-clean-crew0');
+    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
+    localStorage.setItem(sample.storageKey, sample.rawDraft);
+    const store = hydrateOrCreateVehicle(envelope.state.id, {
+      name: 'fallback',
+      tonnage: envelope.state.tonnage,
+      techBase: envelope.state.techBase,
+    });
+    expect(store.getState().crewSize).toBe(6);
+    store.getState().setTonnage(95);
+    // ceil(95 / 15) = 7 (Compute.java:7765-7766)
+    expect(store.getState().crewSize).toBe(7);
+    const persisted = JSON.parse(localStorage.getItem(sample.storageKey)!) as {
+      state: VehicleState;
+    };
+    expect(persisted.state).toMatchObject({ tonnage: 95, crewSize: 7 });
+    expect(saveState(store.getState())).toMatchObject({
+      modification: 'modified',
+      library: { state: 'changed' },
+    });
+  });
+
+  // M34 (crew half): only crew is left out of the comparison; one passengerSlots
+  // edit (inside vehicleEditor) stays MODIFIED and Changed Since.
+  it('one passengerSlots edit on a clean draft stays modified and changed (M34)', () => {
+    const sample = draftCase('tank80-clean-crew0');
+    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
+    localStorage.setItem(sample.storageKey, sample.rawDraft);
+    const store = hydrateOrCreateVehicle(envelope.state.id, {
+      name: 'fallback',
+      tonnage: envelope.state.tonnage,
+      techBase: envelope.state.techBase,
+    });
+    expect(saveState(store.getState())).toMatchObject({
+      modification: 'clean',
+    });
+    store.getState().setPassengerSlots(store.getState().passengerSlots + 1);
+    expect(saveState(store.getState())).toMatchObject({
+      modification: 'modified',
+      library: { state: 'changed' },
+    });
+  });
+
+  // C3 ruling 2: re-deriving crew after an update writes crewSize alone. It is never
+  // an edit itself: no modification flag or timestamp, and the persisted draft stays
+  // clean. (Vehicle stores keep no undo history; unitEditHistory is the mech store's.)
+  it('a crew-only re-derivation after a clean set writes crewSize alone', () => {
+    const sample = draftCase('tank80-clean-crew0');
+    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
+    localStorage.setItem(sample.storageKey, sample.rawDraft);
+    const store = hydrateOrCreateVehicle(envelope.state.id, {
+      name: 'fallback',
+      tonnage: envelope.state.tonnage,
+      techBase: envelope.state.techBase,
+    });
+    // A stale count restored outside the actions (e.g. an older writer's state).
+    store.setState({ crewSize: 0 });
+    const transitions: Array<[VehicleState, VehicleState]> = [];
+    const unsubscribe = store.subscribe((next, previous) =>
+      transitions.push([next, previous]),
+    );
+    store.getState().markModified(false);
+    unsubscribe();
+
+    const [clean, derived] = transitions;
+    expect(transitions).toHaveLength(2);
+    expect(clean[0]).toMatchObject({ isModified: false, crewSize: 0 });
+    const changed = Object.keys(derived[0]).filter(
+      (key) =>
+        derived[0][key as keyof VehicleState] !==
+        derived[1][key as keyof VehicleState],
+    );
+    expect(changed).toEqual(['crewSize']);
+    expect(derived[0].crewSize).toBe(6);
+    const persisted = JSON.parse(localStorage.getItem(sample.storageKey)!) as {
+      state: VehicleState;
+    };
+    expect(persisted.state).toMatchObject({
+      crewSize: 6,
+      isModified: false,
+      lastModifiedAt: clean[0].lastModifiedAt,
+    });
+    expect(saveState(store.getState())).toMatchObject({
+      modification: 'clean',
+    });
+  });
 });

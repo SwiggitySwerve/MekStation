@@ -18,7 +18,6 @@ import { type VehicleEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { computeMinimumCrew } from '@/utils/construction/vehicle/crew';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { formatTons } from '@/utils/formatting';
 
@@ -91,7 +90,6 @@ export function VehicleStructureTab({
   const setTurretType = useVehicleStore((s) => s.setTurretType);
   const setIsOmni = useVehicleStore((s) => s.setIsOmni);
   const setStructureType = useVehicleStore((s) => s.setStructureType);
-  const setCrewSize = useVehicleStore((s) => s.setCrewSize);
   const setPassengerSlots = useVehicleStore((s) => s.setPassengerSlots);
   const setEnvironmentalSealing = useVehicleStore(
     (s) => s.setEnvironmentalSealing,
@@ -100,9 +98,6 @@ export function VehicleStructureTab({
   const setAmphibious = useVehicleStore((s) => s.setAmphibious);
   const setTrailerHitch = useVehicleStore((s) => s.setTrailerHitch);
   const setIsTrailer = useVehicleStore((s) => s.setIsTrailer);
-
-  // Derived: minimum crew for current tonnage + motion type
-  const minimumCrew = computeMinimumCrew(tonnage, motionType);
 
   // Superheavy eligibility follows the entered weight, not the current flag.
   const support = unitType === UnitType.SUPPORT_VEHICLE;
@@ -249,33 +244,13 @@ export function VehicleStructureTab({
             </select>
           </div>
 
-          {/* Crew Size */}
+          {/* Crew: derived from the design (Compute.getFullCrewSize), display only */}
           <div className="mb-4">
-            <label className={cs.text.label}>
-              Crew Size
-              <span className="text-text-theme-secondary ml-1 text-xs font-normal">
-                (min {minimumCrew})
-              </span>
-            </label>
+            <span className={cs.text.label}>Crew</span>
             <div className="mt-1 flex items-center gap-2">
-              <input
-                type="number"
-                value={crewSize}
-                onChange={(e) => setCrewSize(Number(e.target.value))}
-                min={minimumCrew}
-                max={99}
-                step={1}
-                disabled={readOnly}
-                className={`${cs.input.number} w-16`}
-                data-testid="vehicle-crew-size-input"
-              />
-              <span className={cs.text.secondary}>crew</span>
+              <span data-testid="vehicle-crew-size">{crewSize}</span>
+              <span className={cs.text.secondary}>required by the design</span>
             </div>
-            {crewSize < minimumCrew && crewSize > 0 && (
-              <p className="mt-1 text-xs text-red-400">
-                Below minimum crew ({minimumCrew})
-              </p>
-            )}
           </div>
 
           {/* Passenger Slots */}

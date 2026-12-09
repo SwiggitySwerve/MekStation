@@ -17,6 +17,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { getInstalledArmorAllocation } from '@/utils/construction/vehicle/armor';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { getVehicleArmorEditorFigures } from '@/utils/construction/vehicle/editorArmor';
+import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
@@ -71,7 +72,9 @@ type VehicleStatusStoreState = Pick<
   | 'secondaryTurret'
   | 'barRating'
   | 'equipment'
-  | 'crewSize'
+  | 'isTrailer'
+  | 'techBaseMode'
+  | 'chassisTechBase'
   | 'structureType'
   | 'powerAmpWeight'
 >;
@@ -112,7 +115,7 @@ function getCompactStatusClass(status: StatusLevel): string {
   return 'text-text-theme-secondary';
 }
 
-function calculateWeightBreakdown(
+export function calculateWeightBreakdown(
   state: Pick<
     VehicleStatusStoreState,
     | 'unitType'
@@ -220,7 +223,8 @@ function computeBvBreakdown(
   }
 }
 
-function validateStatusBarState(
+/** The status bar's validation of current store facts (exported for its tests). */
+export function validateStatusBarState(
   state: Pick<
     VehicleStatusStoreState,
     | 'unitType'
@@ -237,12 +241,30 @@ function validateStatusBarState(
     | 'baseChassisSecondaryTurretWeight'
     | 'armorType'
     | 'armorAllocation'
-    | 'crewSize'
     | 'structureType'
+    | 'year'
+    | 'techBase'
+    | 'techBaseMode'
+    | 'chassisTechBase'
+    | 'engineRating'
+    | 'equipment'
+    | 'isTrailer'
+    | 'transporters'
+    | 'barRating'
+    | 'usesBarArmor'
+    | 'armorTechRating'
   >,
   weights: VehicleWeightBreakdown,
 ): VehicleValidation {
   return validateVehicleConstruction({
+    // The shared source rules and total-mass rule (3.2-vd 4a-1), read from the
+    // current store facts; crew is derived and is not validated.
+    sourceRules: projectEditorVehicleSourceRuleInput({
+      ...state,
+      armorAllocation: state.armorAllocation as Record<string, number>,
+    }),
+    totalWeight:
+      weights.remaining === null ? null : state.tonnage - weights.remaining,
     weightCalculationComplete: weights.isComplete,
     unitType: state.unitType,
     hasNoControlSystems: state.hasNoControlSystems,
@@ -264,7 +286,6 @@ function validateStatusBarState(
     secondaryTurretStructureWeight: weights.secondaryTurret,
     armorType: state.armorType,
     armorAllocation: state.armorAllocation as Record<string, number>,
-    crewSize: state.crewSize,
     energyWeaponWeight: weights.energyWeapons,
     // Derived like the turret weight: the bar installs (and charges) the
     // amplifiers the energy weapons require.
@@ -303,7 +324,9 @@ function useVehicleStatusStoreState(): VehicleStatusStoreState {
     armorTechRating: useVehicleStore((s) => s.armorTechRating),
     usesBarArmor: useVehicleStore((s) => s.usesBarArmor),
     equipment: useVehicleStore((s) => s.equipment),
-    crewSize: useVehicleStore((s) => s.crewSize),
+    isTrailer: useVehicleStore((s) => s.isTrailer),
+    techBaseMode: useVehicleStore((s) => s.techBaseMode),
+    chassisTechBase: useVehicleStore((s) => s.chassisTechBase),
     structureType: useVehicleStore((s) => s.structureType),
     powerAmpWeight: useVehicleStore((s) => s.powerAmpWeight),
   };
@@ -337,7 +360,9 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     armorTechRating,
     usesBarArmor,
     equipment,
-    crewSize,
+    isTrailer,
+    techBaseMode,
+    chassisTechBase,
     structureType,
     powerAmpWeight,
   } = storeState;
@@ -484,8 +509,18 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
           baseChassisSecondaryTurretWeight,
           armorType,
           armorAllocation,
-          crewSize,
           structureType,
+          year,
+          techBase,
+          techBaseMode,
+          chassisTechBase,
+          engineRating,
+          equipment,
+          isTrailer,
+          transporters,
+          barRating,
+          usesBarArmor,
+          armorTechRating,
         },
         weightBreakdown,
       ),
@@ -503,10 +538,20 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       baseChassisSecondaryTurretWeight,
       armorType,
       armorAllocation,
-      crewSize,
       structureType,
       weightBreakdown,
       engineTechRating,
+      year,
+      techBase,
+      techBaseMode,
+      chassisTechBase,
+      engineRating,
+      equipment,
+      isTrailer,
+      transporters,
+      barRating,
+      usesBarArmor,
+      armorTechRating,
     ],
   );
 

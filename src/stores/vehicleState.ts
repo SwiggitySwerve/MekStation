@@ -269,7 +269,7 @@ export interface VehicleState
   /** Internal structure type */
   structureType: VehicleStructureType;
 
-  /** Crew size (at least the computed minimum) */
+  /** Required crew, derived from the design (Compute.getFullCrewSize); never an input. */
   crewSize: number;
 
   /** Passenger slots (beyond minimum crew) */
@@ -349,7 +349,6 @@ export interface VehicleActions
 
   // Construction fields
   setStructureType: (structureType: VehicleStructureType) => void;
-  setCrewSize: (crewSize: number) => void;
   setPassengerSlots: (passengerSlots: number) => void;
   setBarRating: (barRating: number | null) => void;
   /**
