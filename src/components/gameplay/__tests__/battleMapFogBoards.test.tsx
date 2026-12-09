@@ -1,21 +1,33 @@
 /**
- * Under fog the 3D board and the minimap get the same fog-safe tokens as
- * the SVG board (2.7.2 F6): GameplayMapPanel withholds a token with no fog
- * status, and a last-known contact shows at its ghost hex, never its live
- * one.
+ * Under fog every board GameplayMapPanel feeds (the 2.5D SVG board, the 3D
+ * board and the minimap) gets the same fog-safe tokens (2.7.2 F6): a token
+ * with no fog status is withheld, and a last-known contact shows (and is
+ * selected) at its ghost hex, never its live one.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { BattleView3DSceneProps } from '@/components/gameplay/BattleView3D/BattleView3D.types';
 import type { GameplayLayoutControls } from '@/components/gameplay/GameplayLayout.controls';
-import type { IGameSession, IUnitToken } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+  IUnitGameState,
+  IUnitToken,
+} from '@/types/gameplay';
 
 import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
 import { buildMinimapDots } from '@/components/gameplay/minimap/MinimapDots';
 import { worldBoundsForRadius } from '@/components/gameplay/minimap/minimapGeometry';
 import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
-import { Facing, GamePhase, GameSide, TokenUnitType } from '@/types/gameplay';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  TokenUnitType,
+} from '@/types/gameplay';
 
 const sceneProps: { current: BattleView3DSceneProps | null } = {
   current: null,
@@ -75,7 +87,15 @@ function panelControls(view3dActive: boolean): GameplayLayoutControls {
 function renderPanel(
   fogOfWar: boolean,
   tokens: readonly IUnitToken[],
-  view3dActive = true,
+  {
+    view3dActive = true,
+    visibleEvents = [],
+    selectedUnit = null,
+  }: {
+    readonly view3dActive?: boolean;
+    readonly visibleEvents?: readonly IGameEvent[];
+    readonly selectedUnit?: IUnitGameState | null;
+  } = {},
 ) {
   const session = {
     id: 'fog-3d',
@@ -90,8 +110,8 @@ function renderPanel(
         mapPanelWidth={100}
         session={session}
         tokens={tokens}
-        visibleEvents={[]}
-        selectedUnit={null}
+        visibleEvents={visibleEvents}
+        selectedUnit={selectedUnit}
         hexTerrain={[]}
         tacticalProjectionFrame={
           { lookup: new Map() } as unknown as React.ComponentProps<
@@ -165,7 +185,7 @@ describe('minimap under fog of war', () => {
   }
 
   it('shows a last-known contact at its ghost hex and withholds an unmarked one', () => {
-    renderPanel(true, [own, ghost, unmarked], false);
+    renderPanel(true, [own, ghost, unmarked], { view3dActive: false });
     const dot = screen.getByTestId('minimap-dot-ghost');
     expect({
       cx: dot.getAttribute('cx'),
@@ -174,5 +194,81 @@ describe('minimap under fog of war', () => {
     expect(dotAt(GHOST_HEX)).not.toEqual(dotAt(LIVE_HEX));
     expect(screen.queryByTestId('minimap-dot-unmarked')).toBeNull();
     expect(screen.getByTestId('minimap-dot-own')).toBeInTheDocument();
+  });
+});
+
+describe('2.5D board under fog of war', () => {
+  const damage = {
+    id: 'hit-unmarked',
+    gameId: 'game',
+    sequence: 1,
+    timestamp: '2026-12-09T00:00:00.000Z',
+    type: GameEventType.DamageApplied,
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    payload: {
+      unitId: 'unmarked',
+      location: 'center_torso',
+      damage: 7,
+      armorRemaining: 4,
+      structureRemaining: 10,
+      locationDestroyed: false,
+    },
+  } as unknown as IGameEvent;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    act(() => {
+      useAnimationQueue.getState().reset();
+    });
+  });
+
+  afterEach(() => {
+    act(() => {
+      useAnimationQueue.getState().reset();
+    });
+    jest.useRealTimers();
+  });
+
+  function settle() {
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+  }
+
+  it('withholds a token with no fog status, with no floater', () => {
+    renderPanel(true, [own, unmarked], {
+      view3dActive: false,
+      visibleEvents: [damage],
+    });
+    settle();
+    expect(screen.getByTestId('unit-token-own')).toBeInTheDocument();
+    expect(screen.queryByTestId('unit-token-unmarked')).toBeNull();
+    expect(screen.queryByTestId('damage-floater-entry')).toBeNull();
+  });
+
+  it('still shows everything when fog is off (replay, spectator)', () => {
+    renderPanel(false, [own, unmarked], {
+      view3dActive: false,
+      visibleEvents: [damage],
+    });
+    settle();
+    expect(screen.getByTestId('unit-token-unmarked')).toBeInTheDocument();
+    expect(screen.getByTestId('damage-floater-entry')).toBeInTheDocument();
+  });
+
+  it('highlights a selected last-known contact at its ghost hex, not its live one', () => {
+    const live = { position: LIVE_HEX } as IUnitGameState;
+    renderPanel(true, [own, { ...ghost, isSelected: true }], {
+      view3dActive: false,
+      selectedUnit: live,
+    });
+    settle();
+    const intent = (hex: { readonly q: number; readonly r: number }) =>
+      screen
+        .getByTestId(`hex-${hex.q}-${hex.r}`)
+        .getAttribute('data-tactical-projection-intent');
+    expect(intent(GHOST_HEX)).toBe('selected');
+    expect(intent(LIVE_HEX)).not.toBe('selected');
   });
 });

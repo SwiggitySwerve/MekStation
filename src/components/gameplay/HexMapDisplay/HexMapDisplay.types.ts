@@ -49,11 +49,6 @@ export interface HexMapDisplayProps {
   mapId?: string;
   radius: number;
   tokens: readonly IUnitToken[];
-  /**
-   * The tokens were fog-projected on the client (gameplay view model). Under
-   * fog, a token without a fog status is withheld from every layer.
-   */
-  fogOfWar?: boolean;
   events?: readonly IGameEvent[];
   selectedHex: IHexCoordinate | null;
   hexTerrain?: readonly IHexTerrain[];

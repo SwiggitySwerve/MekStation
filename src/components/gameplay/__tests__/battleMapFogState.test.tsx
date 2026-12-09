@@ -6,7 +6,6 @@
  * - an attack seen in full stops drawing once an end drops into fog;
  * - a unit that comes back into view shows its current state (shutdown,
  *   restart, pilot) without replaying what happened in fog;
- * - under fog, a token with no fog status is withheld;
  * - a render React discards leaves no witnessed verdict behind;
  * - LOS and camera centring use a last-known contact's ghost hex.
  */
@@ -231,42 +230,6 @@ describe('a contact that comes back into view', () => {
 
     expect(screen.getByTestId('pilot-killed-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('pilot-wound-pulse')).toBeNull();
-  });
-});
-
-describe('fog on, a token with no fog status', () => {
-  const mapProps = {
-    mapId: 'fog-map',
-    radius: 6,
-    selectedHex: null,
-    events: [damage('hit-unmarked', 'enemy')],
-  };
-
-  it('is withheld from the map, with no floater or live hex', () => {
-    render(
-      <HexMapDisplay
-        {...mapProps}
-        fogOfWar
-        tokens={[{ ...OWN, fogStatus: 'visible' }, ENEMY_IN_VIEW]}
-      />,
-    );
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(screen.getByTestId('unit-token-own')).toBeInTheDocument();
-    expect(screen.queryByTestId('unit-token-enemy')).toBeNull();
-    expect(screen.queryByTestId('damage-floater-entry')).toBeNull();
-  });
-
-  it('still shows everything when fog is off (replay, spectator)', () => {
-    render(<HexMapDisplay {...mapProps} tokens={[OWN, ENEMY_IN_VIEW]} />);
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-
-    expect(screen.getByTestId('unit-token-enemy')).toBeInTheDocument();
-    expect(screen.getByTestId('damage-floater-entry')).toBeInTheDocument();
   });
 });
 
