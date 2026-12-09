@@ -564,102 +564,82 @@ and run count.
 
 ### Requirement: Match Terminal State Closed Enum (Engine Layer)
 
-The simulation engine SHALL emit a `MatchTerminalState` field on every `IMatchResult` (or equivalent runner output). The field SHALL be a closed snake_case enum with exactly seven values: `'player_victory' | 'opfor_victory' | 'draw' | 'mutual_destruction' | 'timeout' | 'forfeit' | 'withdrawal'`. This is the engine-layer match outcome, distinct from the ACAR statistical layer's `'victory' | 'defeat' | 'draw'` taxonomy in `Scenario Resolution`. Both taxonomies coexist; the ACAR layer aggregates from the engine layer for campaign-level summarization.
+The simulation engine SHALL emit a `MatchTerminalState` field on every equivalent runner output. It SHALL retain exactly seven values: `player_victory`, `opfor_victory`, `draw`, `mutual_destruction`, `timeout`, `forfeit`, and `withdrawal`.
 
-The match-terminal-state taxonomy:
-- **`player_victory`** — all opfor units destroyed, withdrawn, or surrendered while at least one player unit remains operational
-- **`opfor_victory`** — symmetric: all player units destroyed/withdrawn/surrendered while at least one opfor unit operational
-- **`mutual_destruction`** — every unit on both sides destroyed in the same turn (typically alpha-strike-trade scenarios)
-- **`draw`** — neither side meets victory conditions before timeout AND neither side voluntarily withdraws (used for objective-based scenarios)
-- **`timeout`** — match reaches `MAX_TURNS = 100` ceiling without resolution; both sides have surviving units
-- **`forfeit`** — a side voluntarily concedes (e.g., commander surrender, unrecoverable position)
-- **`withdrawal`** — a side voluntarily retreats (units flee off-map but survive); opposing side credited with field control
+The classifier SHALL retain explicit forfeit and withdrawal precedence. A critical-anomaly halt SHALL classify as `draw`. Otherwise it SHALL honor the existing resolved winner, including objective victories with operational units on both sides, before testing the turn limit. Without a decisive winner it SHALL preserve mutual-destruction and one-sided-elimination classification.
 
-#### Scenario: All opfor destroyed → player_victory
+`timeout` SHALL mean an unresolved match with operational units on both sides that reaches the **effective configured turn limit, bounded by the engine ceiling**. The effective limit SHALL be `min(config.turnLimit, MAX_TURNS)` for a positive configured limit and `MAX_TURNS` otherwise. `MAX_TURNS` remains 100; timeout is no longer restricted to reaching 100 turns. An unresolved stop before that limit SHALL classify as `draw`.
 
-- **GIVEN** a 2v2 match where both opfor units are destroyed (UnitDestroyed events emitted)
-- **AND** at least one player unit remains operational at the destruction
-- **WHEN** the match-terminal state is determined
-- **THEN** the result MUST be `'player_victory'`
+#### Scenario: Short configured limit
 
-#### Scenario: Both sides eliminated in same turn → mutual_destruction
+- **GIVEN** a configured turn limit of 3 and operational units on both sides
+- **WHEN** the unresolved runner stops at turn 3
+- **THEN** its terminal state SHALL be `timeout`
 
-- **GIVEN** a match where the final UnitDestroyed event of the player side AND the opfor side both fire in turn N
-- **WHEN** the match-terminal state is determined
-- **THEN** the result MUST be `'mutual_destruction'`
-- **AND** NOT `'player_victory'` or `'opfor_victory'`
+#### Scenario: Ceiling bounds unlimited and excessive configurations
 
-#### Scenario: Match reaches MAX_TURNS with units alive on both sides → timeout
+- **GIVEN** a nonpositive configured limit or a configured limit above 100
+- **WHEN** an unresolved match reaches turn 100 with operational units on both sides
+- **THEN** its terminal state SHALL be `timeout`
 
-- **GIVEN** a match running to turn 100 with at least one operational unit remaining on each side
-- **WHEN** the engine ends the match at the turn ceiling
-- **THEN** the match-terminal state MUST be `'timeout'`
-- **AND** the existing `incompleteGameRate` metric MUST count this run
+#### Scenario: Objective victory beats timeout
 
-#### Scenario: Side voluntarily withdraws → withdrawal
+- **GIVEN** either side wins an objective while both sides retain operational units
+- **WHEN** the winner is resolved before or at the effective limit
+- **THEN** the terminal state SHALL be `player_victory` or `opfor_victory` matching that winner
+- **AND** it SHALL NOT be `timeout` or `draw`
 
-- **GIVEN** a match where one side issues a withdrawal command before destruction
-- **AND** the withdrawing units successfully flee off-map
-- **WHEN** the match-terminal state is determined
-- **THEN** the result MUST be `'withdrawal'`
-- **AND** the opposing side is credited with field control but NOT with destruction kills
+#### Scenario: Critical halt is distinct from timeout
 
-#### Scenario: matchTerminalState is mutually exclusive
+- **GIVEN** a run halted by a critical anomaly without a resolved victory
+- **WHEN** its terminal state is determined
+- **THEN** it SHALL be `draw`, including when the halt coincides with the effective limit
+- **AND** its existing halt flag and aborted terminal event SHALL remain unchanged
 
-- **GIVEN** a single match's result record
-- **WHEN** the engine determines the match-terminal state
-- **THEN** exactly ONE of the 7 enum values MUST be assigned
-- **AND** the values MUST NOT be combined
+#### Scenario: Destruction and explicit exits retain their meanings
+
+- **GIVEN** an elimination, mutual destruction, explicit forfeit, or explicit withdrawal
+- **WHEN** its terminal state is determined
+- **THEN** the existing terminal value and explicit-exit precedence SHALL be retained
+- **AND** exactly one terminal value SHALL be assigned
 
 ### Requirement: Match Outcome Conservation Invariants
 
-The engine SHALL enforce conservation rules that any auditor or consumer MAY rely on. The sum of per-unit fates MUST equal the starting roster size on each side. The match-terminal state MUST be consistent with the per-unit fates. Pilot-terminal-state counts MUST sum to roster size as well.
+The engine SHALL preserve conservation of unit and pilot fates. Each side's destroyed, survived, and withdrawn unit counts SHALL sum to its starting roster, with each unit counted once. Pilot terminal counts SHALL sum to the pilot roster, and KIA counts SHALL equal unit-destruction events attributed to pilot death or head destruction, globally and per side.
 
-#### Scenario: Sum of unit fates equals roster size
+#### Scenario: Elimination victory conserves unit fates
 
-- **GIVEN** a match starting with N player units and M opfor units
-- **WHEN** the match concludes
-- **THEN** for each side: `sum(unitsDestroyed) + sum(unitsSurvived) + sum(unitsWithdrawn)` MUST equal that side's starting roster size
-- **AND** no unit MUST appear in more than one terminal-fate bucket
+- **GIVEN** a destruction-based player victory
+- **WHEN** unit fates are counted
+- **THEN** at least one player unit SHALL remain operational and the opfor roster SHALL be destroyed or withdrawn
 
-#### Scenario: player_victory requires at least one operational player unit
+#### Scenario: Objective victory preserves both surviving rosters
 
-- **GIVEN** a match with terminal state `'player_victory'`
-- **WHEN** the per-unit fates are summed
-- **THEN** the count of player units with terminal fate `'survived'` (operational at match end) MUST be ≥ 1
-- **AND** the count of opfor units with terminal fate `'destroyed'` OR `'withdrawn'` MUST equal opfor's full roster size
+- **GIVEN** an objective victory with operational units on both sides
+- **WHEN** unit fates are counted
+- **THEN** those survivors SHALL remain survived and SHALL NOT be counted as destroyed or withdrawn to fit the victory classification
 
-#### Scenario: mutual_destruction requires zero survivors on both sides
+#### Scenario: Mutual destruction has no survivors
 
-- **GIVEN** a match with terminal state `'mutual_destruction'`
-- **WHEN** the per-unit fates are summed
-- **THEN** `playerSurvivors === 0 && opforSurvivors === 0`
-- **AND** every unit on both sides MUST have terminal fate `'destroyed'` (NOT `'withdrawn'`)
-
-#### Scenario: Pilot terminal states sum to roster size
-
-- **GIVEN** a match with N total pilots across both sides
-- **WHEN** the per-pilot match-terminal states are aggregated
-- **THEN** `count('unhurt') + count('wounded') + count('unconscious') + count('kia') + count('ejected')` MUST equal N
-- **AND** no pilot MUST appear in more than one bucket
-
-#### Scenario: KIA pilot count never exceeds unit destruction count via pilot causes
-
-- **GIVEN** a match's per-pilot terminal states
-- **WHEN** the count of pilots with `matchTerminalState: 'kia'` is computed
-- **THEN** that count MUST equal the count of `UnitDestroyed` events with `cause: 'pilot_death'` OR `cause: 'head_destroyed'`
-- **AND** the equality MUST hold per side (not just globally)
+- **GIVEN** a nonempty starting roster on each side and mutual destruction
+- **WHEN** unit fates are counted
+- **THEN** both sides SHALL have zero survivors
 
 ### Requirement: Match Duration Bounded by Engine Ceiling
 
-`IMatchResult.duration` (turn count) MUST always be ≤ `MAX_TURNS = 100` per the engine ceiling at `src/simulation/runner/SimulationRunnerConstants.ts`. The aggregator's `averageTurns` field MUST reconcile against this ceiling, NOT a prior cached value.
+The runner's turn count SHALL remain at or below `MAX_TURNS = 100`, and SHALL NOT exceed the effective configured turn limit. Aggregated turn counts SHALL reconcile with this bound. Reaching the ceiling SHALL NOT override an objective victory, elimination, mutual destruction, or critical halt.
 
-#### Scenario: Match duration cannot exceed 100 turns
+#### Scenario: Unresolved match reaches the ceiling
 
-- **GIVEN** any seeded match run
-- **WHEN** the result is recorded
-- **THEN** `result.duration` MUST be ≤ 100
-- **AND** if `result.duration === 100`, the `matchTerminalState` MUST be `'timeout'`
+- **GIVEN** an unresolved match with operational units on both sides and an effective limit of 100
+- **WHEN** the runner reaches turn 100 without a critical halt
+- **THEN** its terminal state SHALL be `timeout`
+
+#### Scenario: Resolved match on the last permitted turn
+
+- **GIVEN** a victory or mutual destruction on the effective limit
+- **WHEN** the runner records its result
+- **THEN** it SHALL preserve that resolved terminal classification within the duration bound
 
 ## Data Model Requirements
 

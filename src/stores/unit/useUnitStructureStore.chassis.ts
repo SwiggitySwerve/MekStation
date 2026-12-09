@@ -17,6 +17,7 @@ import {
   MechConfiguration,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
+import { syncFrankenStructureToChassis } from '@/utils/construction/structureCalculations';
 
 import type { UnitSliceSetFn } from './unitSliceTypes';
 
@@ -62,6 +63,16 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 : state.gyroType,
           engineRating,
           equipment,
+          ...(state.frankenStructure !== undefined
+            ? {
+                frankenStructure: syncFrankenStructureToChassis(
+                  state.frankenStructure,
+                  state.tonnage,
+                  tonnage,
+                  state.configuration,
+                ),
+              }
+            : {}),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
@@ -76,6 +87,11 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
         }
         return {
           configuration,
+          // Java has no in-place configuration change for donor structure (each configuration is
+          // its own Mek subclass), so the donor map, keyed by the old locations, is dropped.
+          ...(configuration !== state.configuration
+            ? { frankenStructure: undefined }
+            : {}),
           armorAllocation,
           equipment: state.equipment.map((item) =>
             item.location && !locations.has(item.location as MechLocation)
