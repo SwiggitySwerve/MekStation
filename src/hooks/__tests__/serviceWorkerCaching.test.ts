@@ -24,6 +24,8 @@ interface WorkerFetchEvent {
 
 interface AssetResponse {
   ok: boolean;
+  /** Cache that served this response; absent for network responses. */
+  cache?: string;
   text: () => Promise<string>;
   clone: () => AssetResponse;
 }
@@ -67,9 +69,33 @@ function workerHarness(
   build: string | null = 'production-build-id',
   storage: Storage = new Map(),
   clientIds: string[] = [],
+  {
+    reportedBuilds = {},
+    putGate,
+  }: {
+    /** Build each client reports when asked; a client not listed never answers. */
+    reportedBuilds?: Record<string, string>;
+    /** Holds every cache write until it resolves. */
+    putGate?: Promise<void>;
+  } = {},
 ) {
   const handlers = new Map<string, (event: WorkerFetchEvent) => void>();
-  const clients = clientIds.map((id) => ({ id, postMessage: jest.fn() }));
+  const kept: Promise<unknown>[] = [];
+  const clients = clientIds.map((id) => ({
+    id,
+    postMessage: jest.fn((message: { type: string }) => {
+      const build = reportedBuilds[id];
+      if (message.type !== 'REPORT_BUILD' || build === undefined) return;
+      queueMicrotask(() =>
+        handlers.get('message')?.({
+          data: { type: 'BUILD_READY', build },
+          source: { id },
+          waitUntil: (promise) => kept.push(promise),
+        }),
+      );
+    }),
+  }));
+  const reportWaits: number[] = [];
   const network = jest.fn(async () => assetResponse('CURRENT_BUILD'));
   const cacheFor = (name: string) => {
     let entries = storage.get(name);
@@ -79,10 +105,14 @@ function workerHarness(
     }
     const contents = entries;
     return {
-      match: async (request: WorkerRequest) =>
-        contents.get(request.url)?.clone() ??
-        (cachedBody === null ? undefined : assetResponse(cachedBody)),
+      match: async (request: WorkerRequest) => {
+        const hit =
+          contents.get(request.url)?.clone() ??
+          (cachedBody === null ? undefined : assetResponse(cachedBody));
+        return hit && { ...hit, cache: name };
+      },
       put: async (request: WorkerRequest, response: AssetResponse) => {
+        await putGate;
         contents.set(request.url, response);
       },
       addAll: jest.fn(async () => undefined),
@@ -101,6 +131,10 @@ function workerHarness(
     readFileSync(resolve(process.cwd(), 'public/service-worker.js'), 'utf8'),
     {
       URL,
+      setTimeout: (callback: () => void, ms: number) => {
+        reportWaits.push(ms);
+        return setTimeout(callback, 0);
+      },
       location: { origin: 'http://127.0.0.1:3642' },
       self: {
         location: {
@@ -140,7 +174,7 @@ function workerHarness(
     handleFetch({
       request,
       clientId,
-      waitUntil: () => undefined,
+      waitUntil: (promise) => kept.push(promise),
       respondWith: (promise) => {
         response = promise;
       },
@@ -160,6 +194,7 @@ function workerHarness(
       waitUntil: (promise) => pending.push(promise),
     });
     await Promise.all(pending);
+    await Promise.all(kept);
   }
 
   return {
@@ -171,6 +206,8 @@ function workerHarness(
     clients,
     claim,
     skipWaiting,
+    kept,
+    reportWaits,
   };
 }
 
@@ -441,7 +478,9 @@ describe('build-scoped chunk caching and deployment', () => {
     const old = workerHarness(null, 'build-A');
     await old.dispatch(chunk);
     old.storage.set('unrelated-app-cache', new Map());
-    const next = workerHarness(null, 'build-B', old.storage, ['old-tab']);
+    const next = workerHarness(null, 'build-B', old.storage, ['old-tab'], {
+      reportedBuilds: { 'old-tab': 'build-A' },
+    });
     let retainedAtClaim = false;
     next.claim.mockImplementation(async () => {
       retainedAtClaim = old.storage.has('mekstation-static-build-A');
@@ -450,9 +489,9 @@ describe('build-scoped chunk caching and deployment', () => {
     expect(next.claim).toHaveBeenCalledTimes(1);
     expect(retainedAtClaim).toBe(true);
     expect(old.storage.has('mekstation-static-build-A')).toBe(true);
-    expect(
-      await (await next.dispatch(chunk, 'script', {}, 'old-tab'))?.text(),
-    ).toBe('CURRENT_BUILD');
+    const oldTabChunk = await next.dispatch(chunk, 'script', {}, 'old-tab');
+    expect(await oldTabChunk?.text()).toBe('CURRENT_BUILD');
+    expect(oldTabChunk?.cache).toBe('mekstation-static-build-A');
     expect(next.network).not.toHaveBeenCalled();
     await next.lifecycle(
       'message',
@@ -475,7 +514,9 @@ describe('build-scoped chunk caching and deployment', () => {
     const storage: Storage = new Map([
       ['mekstation-static-build-A', new Map()],
     ]);
-    const next = workerHarness(null, 'build-B', storage, ['one', 'two']);
+    const next = workerHarness(null, 'build-B', storage, ['one', 'two'], {
+      reportedBuilds: { one: 'build-A', two: 'build-A' },
+    });
     await next.lifecycle('activate');
     await next.lifecycle(
       'message',
@@ -518,10 +559,13 @@ describe('build-scoped chunk caching and deployment', () => {
   it('preserves old tabs and their cached chunks after the browser restarts the worker', async () => {
     const old = workerHarness(null, 'build-A');
     await old.dispatch(chunk);
-    const restarted = workerHarness(null, 'build-B', old.storage, [
-      'old-tab',
-      'new-tab',
-    ]);
+    const restarted = workerHarness(
+      null,
+      'build-B',
+      old.storage,
+      ['old-tab', 'new-tab'],
+      { reportedBuilds: { 'old-tab': 'build-A' } },
+    );
     await restarted.lifecycle(
       'message',
       { type: 'BUILD_READY', build: 'build-B' },
@@ -529,9 +573,50 @@ describe('build-scoped chunk caching and deployment', () => {
     );
     expect(old.storage.has('mekstation-static-build-A')).toBe(true);
     restarted.network.mockRejectedValueOnce(new Error('OLD_SERVER_CHUNK_GONE'));
-    expect(
-      await (await restarted.dispatch(chunk, 'script', {}, 'old-tab'))?.text(),
-    ).toBe('CURRENT_BUILD');
+    const oldTabChunk = await restarted.dispatch(
+      chunk,
+      'script',
+      {},
+      'old-tab',
+    );
+    expect(await oldTabChunk?.text()).toBe('CURRENT_BUILD');
+    expect(oldTabChunk?.cache).toBe('mekstation-static-build-A');
+  });
+
+  it('retires old caches when a controlled window never reports its build', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(null, 'build-B', storage, ['silent', 'new-tab']);
+    await next.lifecycle(
+      'message',
+      { type: 'BUILD_READY', build: 'build-B' },
+      'new-tab',
+    );
+    expect(next.clients[0].postMessage).toHaveBeenCalledWith({
+      type: 'REPORT_BUILD',
+    });
+    expect(next.reportWaits).toEqual([2_000]);
+    expect(storage.has('mekstation-static-build-A')).toBe(false);
+  });
+
+  it('returns a first-load asset before its cache write finishes', async () => {
+    let releasePut!: () => void;
+    const worker = workerHarness(null, 'build-A', new Map(), [], {
+      putGate: new Promise<void>((resolve) => (releasePut = resolve)),
+    });
+    const first = await Promise.race([
+      worker.dispatch(chunk),
+      new Promise<'HELD'>((resolve) => setTimeout(() => resolve('HELD'), 50)),
+    ]);
+    expect(first).not.toBe('HELD');
+    expect(await (first as AssetResponse).text()).toBe('CURRENT_BUILD');
+    expect(worker.kept).toHaveLength(1);
+    releasePut();
+    await Promise.all(worker.kept);
+    const second = await worker.dispatch(chunk);
+    expect(second?.cache).toBe('mekstation-static-build-A');
+    expect(worker.network).toHaveBeenCalledTimes(1);
   });
 
   it.each([

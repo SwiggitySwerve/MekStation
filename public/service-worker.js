@@ -10,6 +10,9 @@ const RUNTIME_CACHE = `mekstation-runtime-${BUILD_ID ?? 'unversioned'}`;
 // A claimed page can still be running the previous build until it reloads.
 const retiringClients = new Set();
 const readyClients = new Set();
+const oldBuildClients = new Set();
+// Tabs from before build reporting never answer; they must not keep old caches.
+const BUILD_REPORT_WAIT_MS = 2_000;
 
 // Assets to cache on install
 const STATIC_ASSETS = [
@@ -62,19 +65,25 @@ self.addEventListener('activate', (event) => {
 });
 
 async function cleanOldCaches() {
-  const clients = await self.clients.matchAll({ type: 'window' });
-  const liveIds = new Set(clients.map((client) => client.id));
-  for (const id of retiringClients) {
-    if (!liveIds.has(id)) retiringClients.delete(id);
-  }
+  let clients = await self.clients.matchAll({ type: 'window' });
   // Unknown clients may still run an older build, including after worker restart.
-  const unconfirmed = clients.filter((client) => !readyClients.has(client.id));
-  if (unconfirmed.length > 0) {
-    unconfirmed.forEach((client) =>
+  const unreported = clients.filter(
+    (client) => !readyClients.has(client.id) && !oldBuildClients.has(client.id),
+  );
+  if (unreported.length > 0) {
+    unreported.forEach((client) =>
       client.postMessage({ type: 'REPORT_BUILD' }),
     );
-    return;
+    await new Promise((resolve) => setTimeout(resolve, BUILD_REPORT_WAIT_MS));
+    clients = await self.clients.matchAll({ type: 'window' });
   }
+  const liveIds = new Set(clients.map((client) => client.id));
+  for (const ids of [retiringClients, oldBuildClients]) {
+    for (const id of ids) {
+      if (!liveIds.has(id)) ids.delete(id);
+    }
+  }
+  if (clients.some((client) => oldBuildClients.has(client.id))) return;
   const names = await caches.keys();
   await Promise.all(
     names
@@ -128,7 +137,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isNextAsset) {
-    event.respondWith(cacheFirst(request, event.clientId));
+    event.respondWith(cacheFirst(event, request, event.clientId));
     return;
   }
 
@@ -139,7 +148,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/images/')
   ) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirst(event, request));
     return;
   }
 
@@ -172,7 +181,7 @@ async function matchOldAsset(request) {
   }
 }
 
-async function cacheFirst(request, clientId) {
+async function cacheFirst(event, request, clientId) {
   if (retiringClients.has(clientId)) {
     const oldResponse = await matchOldAsset(request);
     if (oldResponse) return oldResponse;
@@ -201,7 +210,7 @@ async function cacheFirst(request, clientId) {
     if (oldResponse) return oldResponse;
   }
   if (response.ok) {
-    await cache.put(request, response.clone());
+    event.waitUntil(cache.put(request, response.clone()));
   }
   return response;
 }
@@ -266,15 +275,15 @@ self.addEventListener('message', (event) => {
     event.waitUntil(self.skipWaiting());
   }
 
-  if (
-    BUILD_ID &&
-    event.data?.type === 'BUILD_READY' &&
-    event.data.build === BUILD_ID &&
-    event.source?.id
-  ) {
-    readyClients.add(event.source.id);
-    retiringClients.delete(event.source.id);
-    event.waitUntil(cleanOldCaches());
+  if (BUILD_ID && event.data?.type === 'BUILD_READY' && event.source?.id) {
+    if (event.data.build === BUILD_ID) {
+      readyClients.add(event.source.id);
+      retiringClients.delete(event.source.id);
+      oldBuildClients.delete(event.source.id);
+      event.waitUntil(cleanOldCaches());
+    } else {
+      oldBuildClients.add(event.source.id);
+    }
   }
 
   if (event.data && event.data.type === 'CACHE_URLS') {

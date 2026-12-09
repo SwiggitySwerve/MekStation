@@ -120,6 +120,8 @@ export function useServiceWorker(
         hadController = true;
         return;
       }
+      // Build URLs are content-addressed: this page already runs the new build.
+      if (navigator.serviceWorker.controller?.scriptURL === workerUrl) return;
       if (updateHandled) return;
       updateHandled = true;
 

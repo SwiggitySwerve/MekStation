@@ -129,28 +129,39 @@ describe('useServiceWorker', () => {
       },
     );
 
-    it('reports the loaded page build to its controller before reloading on takeover', () => {
-      Object.defineProperty(window, '__NEXT_DATA__', {
-        configurable: true,
-        value: { buildId: 'build-B' },
-      });
-      const postMessage = jest.fn();
-      mockNavigator.serviceWorker.controller = workerDouble({ postMessage });
-      const reload = jest.fn(() => {
+    it.each([
+      ['an old-build page reloads', 'build-A', 1],
+      ['a current-build page stays open', 'build-B', 0],
+    ])(
+      'reports its build to the build-B worker on takeover; %s',
+      (_case, buildId, reloads) => {
+        Object.defineProperty(window, '__NEXT_DATA__', {
+          configurable: true,
+          value: { buildId },
+        });
+        mockNavigator.serviceWorker.controller = workerDouble({
+          scriptURL: `${window.location.origin}/service-worker.js?build=build-A`,
+        });
+        const reload = jest.fn();
+        renderHook(() => useServiceWorker(reload));
+        const postMessage = jest.fn();
+        mockNavigator.serviceWorker.controller = workerDouble({
+          scriptURL: `${window.location.origin}/service-worker.js?build=build-B`,
+          postMessage,
+        });
+        const handler =
+          mockNavigator.serviceWorker.addEventListener.mock.calls.find(
+            (call: unknown[]) => call[0] === 'controllerchange',
+          )?.[1];
+        expect(handler).toBeDefined();
+        act(() => handler());
         expect(postMessage).toHaveBeenCalledWith({
           type: 'BUILD_READY',
-          build: 'build-B',
+          build: buildId,
         });
-      });
-      renderHook(() => useServiceWorker(reload));
-      const handler =
-        mockNavigator.serviceWorker.addEventListener.mock.calls.find(
-          (call: unknown[]) => call[0] === 'controllerchange',
-        )?.[1];
-      expect(handler).toBeDefined();
-      act(() => handler());
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
+        expect(reload).toHaveBeenCalledTimes(reloads);
+      },
+    );
 
     it('keeps an updatefound worker waiting on an old page and reports its build after a worker restart', async () => {
       Object.defineProperty(window, '__NEXT_DATA__', {

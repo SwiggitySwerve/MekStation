@@ -79,7 +79,8 @@ The system SHALL register and manage service worker lifecycle.
 #### Scenario: Initial registration
 
 - **WHEN** service worker is supported
-- **THEN** system registers /service-worker.js
+- **THEN** system registers `/service-worker.js?build=<encoded Next build id>` when the page has a non-empty string build id
+- **AND** registers `/service-worker.js` without a query when it has none
 - **AND** isInstalled state updates to true on success
 - **AND** registration object is stored in state
 - **AND** errors are logged if registration fails
@@ -117,12 +118,21 @@ The system SHALL handle service worker state transitions and updates.
 - **AND** worker calls self.skipWaiting()
 - **AND** worker activates immediately
 
+#### Scenario: Automatic activation from a current-build page
+
+- **WHEN** a waiting worker's script URL equals the URL this page registers for its own build
+- **THEN** the page posts SKIP_WAITING once the page has loaded and no resource request has finished for one second
+- **AND** a page still running an older build leaves the update waiting until it reloads or calls skipWaiting()
+- **AND** no message is posted after the hook unmounts
+
 #### Scenario: Controller change and reload
 
-- **WHEN** new service worker becomes active
-- **THEN** 'controllerchange' event fires
-- **AND** page automatically reloads
-- **AND** new service worker takes control
+- **WHEN** an existing controller is replaced
+- **THEN** the page reports its loaded build to the new controller with a BUILD_READY message
+- **AND** a page whose registered script URL equals the new controller's script URL stays open
+- **AND** any other page reloads once, after the campaign store has no unsaved edits
+- **AND** the reload is abandoned, keeping the edits, on a save error or conflict or after 10 seconds
+- **AND** the first claim of an uncontrolled page never reloads it
 
 ### Requirement: Caching Strategies
 
@@ -137,40 +147,47 @@ The service worker SHALL implement multiple caching strategies based on resource
 - **AND** fetches from network if cache miss
 - **AND** caches successful network response
 
-#### Scenario: Network-first for HTML documents
+#### Scenario: Network-only HTML and page data
 
 - **WHEN** request destination is 'document'
 - **OR** request mode is 'navigate'
-- **THEN** service worker tries network first
-- **AND** caches successful response in RUNTIME_CACHE
-- **AND** falls back to cached version if network fails
-- **AND** returns /offline.html if both fail
+- **OR** the pathname starts with `/_next/data/` or ends with `.html`
+- **THEN** service worker fetches the request from the network with `cache: 'no-store'`
+- **AND** it does not read or write a service-worker cache for that request
+- **AND** network failure propagates; there is no offline document fallback, because cached HTML can reference chunks of a retired build
+
+#### Scenario: Build-scoped cache-first for Next assets
+
+- **WHEN** a same-origin GET request has a pathname under `/_next/static/` ending in `.js` or `.css`
+- **AND** the worker has a usable build id
+- **THEN** service worker serves it from CACHE_NAME when present
+- **AND** otherwise fetches it from the network and returns the response without waiting for the cache write
+- **AND** stores a successful response in CACHE_NAME
+- **AND** a page that was open before this worker activated, or that has not reported its build, may be served from an older build's cache when the network no longer has the asset
 
 #### Scenario: Stale-while-revalidate for JS/CSS
 
 - **WHEN** request destination is 'script' or 'style'
-- **AND** the request does not match the development-asset network exception below
+- **AND** the request is not a Next asset under `/_next/static/` (see the build-scoped and development-asset scenarios)
 - **THEN** service worker returns cached version immediately
 - **AND** fetches fresh version in background
 - **AND** updates cache with fresh response
 - **AND** next request gets updated version
-- **AND** content-hashed production JS/CSS and production build-ID manifests retain this strategy
 - **AND** a failed background fetch leaves an available cached response usable
 - **AND** network failure propagates when no cached response is available
 
 #### Scenario: Development-asset network exception
 
-- **WHEN** a same-origin GET request matches any of the following development assets
-  - A 'script' or 'style' request under `/_next/static/chunks/` or `/_next/static/css/` with a `.js` or `.css` extension and no content hash in its filename
+- **WHEN** a same-origin GET request matches any of the following
+  - A `.js` or `.css` request under `/_next/static/` while the worker has no usable build id
   - Any request under `/_next/static/development/`
   - A request with pathname `/_next/webpack-hmr`
 - **THEN** service worker fetches the request directly from the network with `cache: 'no-store'`
 - **AND** it does not read or write a service-worker cache for that request
 - **AND** network failure propagates instead of returning stale development bytes
 - **AND** existing cache entries and private unit data are not deleted
-- **AND** a content hash is at least eight hexadecimal characters after a slash, hyphen or dot immediately before the `.js` or `.css` extension, matched without case sensitivity
+- **AND** a build id is usable when it is 1 to 128 letters, digits, `_` or `-` and is not `development`, `undefined` or `null`
 - **AND** query strings do not change pathname-based classification
-- **AND** other asset paths and unknown extensions retain their existing caching strategies
 
 #### Scenario: Non-GET request passthrough
 
@@ -193,24 +210,24 @@ The service worker SHALL manage cache versions and clean up old caches.
 - **WHEN** service worker installs
 - **THEN** CACHE_NAME cache is opened
 - **AND** STATIC_ASSETS array is cached
-- **AND** self.skipWaiting() is called
-- **AND** worker activates immediately
+- **AND** the worker does not call self.skipWaiting(); it waits for a SKIP_WAITING message
 
-#### Scenario: Old cache cleanup on activate
+#### Scenario: Old cache cleanup after open tabs confirm
 
 - **WHEN** service worker activates
-- **THEN** all cache names are retrieved
-- **AND** caches not matching CACHE_NAME or RUNTIME_CACHE are deleted
-- **AND** self.clients.claim() takes control of pages
-- **AND** old versions are removed
+- **THEN** self.clients.claim() takes control of pages
+- **AND** pages open at activation are marked as retiring
+- **AND** caches starting with `mekstation-` other than CACHE_NAME and RUNTIME_CACHE are deleted only when no live page has reported an older build
+- **AND** the worker posts REPORT_BUILD to each page that has not reported its build, then waits two seconds for BUILD_READY answers before deciding
+- **AND** a page that never answers does not keep old caches alive
+- **AND** the same check runs again whenever a page reports the worker's own build
 
 #### Scenario: Cache name versioning
 
-- **GIVEN** CACHE_NAME = 'mekstation-v1'
-- **AND** RUNTIME_CACHE = 'mekstation-runtime-v1'
-- **WHEN** cache version is incremented
-- **THEN** new caches are created
-- **AND** old caches are cleaned up on activation
+- **GIVEN** a usable build id B from the worker's `?build=` query
+- **THEN** CACHE_NAME is `mekstation-static-B` and RUNTIME_CACHE is `mekstation-runtime-B`
+- **AND** without a usable build id both names end in `unversioned`
+- **AND** a new build creates new caches and never reuses an older build's bytes
 
 ### Requirement: Manual Cache Management
 
@@ -458,7 +475,7 @@ function ServiceWorkerStatus() {
   const { isSupported, isInstalled, isWaiting, skipWaiting, cacheUrls } = useServiceWorker();
 
   const handleUpdate = () => {
-    skipWaiting(); // Activates waiting worker and reloads page
+    skipWaiting(); // Activates the waiting worker; an old-build page then reloads
   };
 
   const handleCacheUrls = () => {
@@ -493,19 +510,24 @@ function App() {
 
 ### Service worker caching strategies
 
-The following dispatch runs after the development-asset network exception has returned. Development requests covered by that exception use the network directly; content-hashed production assets remain eligible for these offline strategies.
+The following dispatch runs after the development-asset network exception has returned. Development requests covered by that exception use the network directly.
 
 ```javascript
 // service-worker.js
 
 // Cache-first for images
 if (request.destination === 'image') {
-  event.respondWith(cacheFirst(request));
+  event.respondWith(cacheFirst(event, request));
 }
 
-// Network-first for HTML
+// Network-only for HTML
 if (request.destination === 'document') {
-  event.respondWith(networkFirst(request));
+  event.respondWith(fetch(request, { cache: 'no-store' }));
+}
+
+// Build-scoped cache-first for Next assets
+if (isNextAsset) {
+  event.respondWith(cacheFirst(event, request, event.clientId));
 }
 
 // Stale-while-revalidate for remaining JS/CSS
