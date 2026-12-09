@@ -1,7 +1,7 @@
 # Phase 2 Execution Plan — Quick Simulation Mode
 
 **Branch:** `feat/phase-2-quick-simulation`
-**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](../../docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 2 (lines 110-129)
+**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](https://github.com/SwiggitySwerve/MekStation/blob/aa7d36239b92a0afd00ce4a372d3678e533fc029/docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 2 (lines 110-129)
 **Phase 1 status:** ✅ COMPLETE (PRs #301-#320 merged into `main`)
 
 ---
