@@ -7,15 +7,12 @@
  * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 
 import type { IEventLogFilter, IGameEvent } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import {
-  FOCUS_RING_INSET_CLASSES,
-  SR_ONLY_CLASSES,
-} from '@/utils/accessibility';
+import { SR_ONLY_CLASSES } from '@/utils/accessibility';
 
 import {
   annotateGroupedEvents,
@@ -72,6 +69,11 @@ export interface EventLogDisplayProps {
   className?: string;
 }
 
+// The list takes keyboard focus, but it is as tall as the whole log, so its
+// ring would sit thousands of pixels outside the view: ring the viewport.
+const LIST_FOCUS_RING_ON_VIEWPORT =
+  '[&:has(>[role=list]:focus)]:ring-2 [&:has(>[role=list]:focus)]:ring-accent [&:has(>[role=list]:focus)]:ring-inset';
+
 // One shared empty filter: a fresh `{}` default per render would re-filter
 // and re-format every event on every parent render (perf P2).
 const NO_FILTER: IEventLogFilter = {};
@@ -122,10 +124,12 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   );
   const logWindow = useEventLogWindow(ids, maxHeight);
   const search = useEventLogSearch(formattedEvents, actorLookup);
-  const { announcement, onListKeyDown, announceSearch } = useEventLogPaging(
-    ids,
-    logWindow,
-  );
+  const { announcement, clearAnnouncement, onListKeyDown, announceSearch } =
+    useEventLogPaging(ids, logWindow);
+  // A collapsed log reopens at the newest event: drop the old position.
+  useEffect(() => {
+    if (isCollapsed) clearAnnouncement();
+  }, [isCollapsed, clearAnnouncement]);
 
   const onQueryChange = useCallback(
     (query: string) => {
@@ -187,8 +191,9 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         <div
           ref={logWindow.scrollRef}
           onScroll={logWindow.onScroll}
-          className="border-border-theme-subtle overflow-y-auto border-t"
-          style={{ maxHeight }}
+          className={`border-border-theme-subtle overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT}`}
+          // The window anchors the rows being read itself (useEventLogWindow).
+          style={{ maxHeight, overflowAnchor: 'none' }}
           data-testid="event-log-content"
         >
           {formattedEvents.length === 0 ? (
@@ -205,7 +210,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
               aria-label="Event Log"
               tabIndex={0}
               onKeyDown={onListKeyDown}
-              className={FOCUS_RING_INSET_CLASSES}
+              className="focus:outline-none"
               style={{ paddingTop: padTop, paddingBottom: padBottom }}
               data-testid="event-log-list"
             >

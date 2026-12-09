@@ -15,7 +15,11 @@ export interface EventLogSearchBarProps {
   readonly onStep: (direction: 1 | -1) => void;
 }
 
-/** "3 of 12", "No Matches", or nothing while the query is empty. */
+/**
+ * "3 of 12"; "12 Matches" when none is active yet (matches arrived after
+ * "No Matches", or the active one left the log); "No Matches"; or nothing
+ * while the query is empty.
+ */
 export function searchCountLabel(
   query: string,
   matchCount: number,
@@ -23,7 +27,10 @@ export function searchCountLabel(
 ): string {
   if (!query.trim()) return '';
   if (matchCount === 0) return 'No Matches';
-  return `${activePosition < 0 ? 0 : activePosition + 1} of ${matchCount}`;
+  if (activePosition < 0) {
+    return matchCount === 1 ? '1 Match' : `${matchCount} Matches`;
+  }
+  return `${activePosition + 1} of ${matchCount}`;
 }
 
 const STEP_BUTTON_CLASSES = `text-text-theme-muted hover:text-text-theme-primary rounded p-1 disabled:opacity-40 ${FOCUS_RING_INSET_CLASSES}`;

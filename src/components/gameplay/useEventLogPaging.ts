@@ -77,6 +77,8 @@ function focusedRowIndex(
 
 export interface EventLogPaging {
   readonly announcement: string;
+  /** Clears the last announcement (the log collapsed). */
+  readonly clearAnnouncement: () => void;
   readonly onListKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   /** Announces a search result: the active match's position, or no matches. */
   readonly announceSearch: (
@@ -92,25 +94,27 @@ export function useEventLogPaging(
 ): EventLogPaging {
   const [announcement, setAnnouncement] = useState('');
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
-  const { listRef, range, scrollTo, scrollToIndex, visible } = logWindow;
+  const { listRef, scrollTo, scrollToIndex, visible } = logWindow;
 
-  // Focus a row once the scroll has mounted it.
+  // Focus a row on the commit that scrolled it into the window. One try: a
+  // target that did not mount (or is no longer focusable) is dropped, so it
+  // cannot take focus later when it scrolls back into the window.
   useEffect(() => {
     if (pendingFocusId === null) return;
     const list = listRef.current;
     const item = Array.from(list?.children ?? []).find(
       (child) => (child as HTMLElement).dataset.rowId === pendingFocusId,
     );
-    const row = item?.querySelector<HTMLElement>('[tabindex="0"]');
-    if (!row) return;
-    row.focus({ preventScroll: true });
+    item?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
     setPendingFocusId(null);
-  }, [pendingFocusId, listRef, range.start, range.end]);
+  }, [pendingFocusId, listRef]);
 
   const onListKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       const list = listRef.current;
       if (!list || !isPagingKey(event.key) || ids.length === 0) return;
+      // Ctrl/Meta/Alt with these keys are browser and OS shortcuts.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       const fromRow = focusedRowIndex(event.target, list);
       if (fromRow === undefined) {
@@ -138,5 +142,7 @@ export function useEventLogPaging(
     [],
   );
 
-  return { announcement, onListKeyDown, announceSearch };
+  const clearAnnouncement = useCallback(() => setAnnouncement(''), []);
+
+  return { announcement, clearAnnouncement, onListKeyDown, announceSearch };
 }
