@@ -30,6 +30,8 @@ import { buildEditableMechProjectionInput } from '@/services/construction/editab
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';
+import { Era } from '@/types/temporal/Era';
+import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 let sheetConfig: IUnitConfig | undefined;
 
@@ -68,6 +70,7 @@ const FRANKEN = [
   ['5-civil-war/standard/Schwerer Gustav Unknown.json', 1643],
 ] as const;
 const ATLAS = ['2-star-league/standard/Atlas AS7-D.json', 1897] as const;
+const ANASTASIA = "6-dark-age/standard/Hunchback HBK-LGN-Pin 'Anastasia'.json";
 
 function openUnit(file: string) {
   const raw: unknown = JSON.parse(
@@ -144,4 +147,53 @@ it('the ordinary Atlas AS7-D carries no donor tonnage', () => {
   expect(buildEditableMechProjectionInput(state)).not.toHaveProperty(
     'frankenStructure',
   );
+});
+
+/**
+ * A chassis tonnage edit re-syncs donor tonnage (Mek.java:712-723) before every read point. Java value from
+ * a pinned probe (parity-split1a/owner-r4/java-probe): the Anastasia MTF at 48fcb2f64, setWeight(80), a
+ * same-type 320 engine (setTonnage keeps walk 4), syncMatchingFrankenMekStructureTonnageToChassis(50): BV 1429.
+ */
+describe("Hunchback HBK-LGN-Pin 'Anastasia' after setTonnage(80)", () => {
+  const JAVA = 1429;
+  function edited() {
+    const store = openUnit(ANASTASIA);
+    store.getState().setTonnage(80);
+    return store;
+  }
+
+  it('status bar shows the Java BV', () => {
+    expect(statusBV(edited())).toBe(JAVA);
+  });
+
+  it('PreviewTab prints the Java BV', async () => {
+    expect((await renderSheet(edited(), <PreviewTab />)).battleValue).toBe(
+      JAVA,
+    );
+  });
+
+  it('RecordSheetPreview prints the Java BV', async () => {
+    const config = await renderSheet(edited(), <RecordSheetPreview />);
+    expect(config.battleValue).toBe(JAVA);
+  });
+
+  it('save and reopen keep the synced donors and the Java BV', () => {
+    const state = edited().getState();
+    const saved = serializeCustomUnitState(state, {
+      id: 'custom-anastasia-80',
+      chassis: state.chassis,
+      variant: state.model,
+      era: Era.DARK_AGE,
+    });
+    const reopened = createUnitStore(
+      unitLoaderService.mapToUnitState(
+        parseUnit(JSON.parse(JSON.stringify(saved))),
+        false,
+      ),
+    );
+    expect(reopened.getState().frankenStructure?.locationTonnage).toEqual(
+      state.frankenStructure?.locationTonnage,
+    );
+    expect(statusBV(reopened)).toBe(JAVA);
+  });
 });

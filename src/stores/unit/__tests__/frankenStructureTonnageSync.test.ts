@@ -5,6 +5,11 @@
  * clamp (Mek.java:742-775). Donors that do not match keep their tonnage. A configuration change drops
  * the map: Java has no in-place configuration change (each configuration is its own Mek subclass).
  *
+ * Expected structure terms (structure + gyro) come from a headless probe at the pin: MTF from mm-data
+ * 50f7efef, setWeight(80), then syncMatchingFrankenMekStructureTonnageToChassis(old CT), then the BV
+ * report (MekBVCalculator processStructure). Probe and output:
+ * _scratch/sm-audit-reports/parity-split1a/owner-r4/java-probe/ (FrankenTonnageProbe.java, probe-output.txt).
+ *
  * Real catalog units, loader, store, structure-weight owner and BV calculator.
  *
  * @spec openspec/specs/battle-value-system/spec.md
@@ -91,6 +96,7 @@ describe('setTonnage', () => {
     ).toEqual(Array(8).fill(80));
     const plain = withoutDonorTonnage(state);
     expect(structureTerm(state)).toBe(structureTerm(plain));
+    // Pinned probe: totalInternal 122 x 1.5 + 80 t x gyro 0.5.
     expect(structureTerm(state)).toBe(223);
     expect(structureWeight(state)).toBe(structureWeight(plain));
   });
@@ -110,8 +116,9 @@ describe('setTonnage', () => {
       LEFT_LEG: 80,
       RIGHT_LEG: 80,
     });
-    const plain = withoutDonorTonnage(state);
-    expect(structureTerm(state)).toBeLessThan(structureTerm(plain));
+    // Pinned probe: totalInternal 118 x 1.5 + 80 t x gyro 0.5 = 217; all-80 donors give 223.
+    expect(structureTerm(state)).toBe(217);
+    expect(structureTerm(withoutDonorTonnage(state))).toBe(223);
     // 6 x 80 t shares + LA 7 x 0.1 + LT 6.5 x 0.15 = 7.675, ceiled to the half ton (TestMek.java:118-139).
     expect(structureWeight(state)).toBe(8);
   });
@@ -157,7 +164,7 @@ describe('syncFrankenStructureToChassis clamps (Mek.java:742-775)', () => {
         structure({ CENTER_TORSO: 120, LEFT_ARM: 150, RIGHT_ARM: 90 }),
         120,
         60,
-      )?.locationTonnage,
+      ).locationTonnage,
     ).toEqual({ CENTER_TORSO: 60, LEFT_ARM: 100, RIGHT_ARM: 90 });
   });
 
@@ -167,7 +174,7 @@ describe('syncFrankenStructureToChassis clamps (Mek.java:742-775)', () => {
         structure({ CENTER_TORSO: 60, LEFT_ARM: 150 }),
         60,
         120,
-      )?.locationTonnage,
+      ).locationTonnage,
     ).toEqual({ CENTER_TORSO: 120, LEFT_ARM: 150 });
   });
 
@@ -177,7 +184,7 @@ describe('syncFrankenStructureToChassis clamps (Mek.java:742-775)', () => {
         structure({ CENTER_TORSO: 50, LEFT_LEG: 40, RIGHT_LEG: 70 }),
         50,
         75,
-      )?.locationTonnage,
+      ).locationTonnage,
     ).toEqual({ CENTER_TORSO: 75, LEFT_LEG: 75, RIGHT_LEG: 75 });
   });
 
@@ -188,7 +195,18 @@ describe('syncFrankenStructureToChassis clamps (Mek.java:742-775)', () => {
         50,
         60,
         MechConfiguration.QUAD,
-      )?.locationTonnage,
+      ).locationTonnage,
     ).toEqual({ CENTER_TORSO: 60, FRONT_LEFT_LEG: 60, LEFT_ARM: 60 });
+  });
+
+  it('treats the tripod centre leg as a leg and biped arms as arms', () => {
+    expect(
+      syncFrankenStructureToChassis(
+        structure({ CENTER_TORSO: 50, CENTER_LEG: 40, LEFT_ARM: 40 }),
+        50,
+        60,
+        MechConfiguration.TRIPOD,
+      ).locationTonnage,
+    ).toEqual({ CENTER_TORSO: 60, CENTER_LEG: 60, LEFT_ARM: 40 });
   });
 });

@@ -6,6 +6,7 @@ import {
 } from '@/types/construction/InternalStructureType';
 import {
   getLocationsForConfig,
+  isLegLocation,
   MechConfiguration,
   MechLocation,
 } from '@/types/construction/MechConfigurationSystem';
@@ -30,6 +31,11 @@ const STRUCTURE_SECTIONS = [
   ['LEFT_LEG', 'REAR_LEFT_LEG', 0.1],
 ] as const;
 
+/** Mek.java:655-657: a FrankenMek donor's default tonnage. */
+function defaultFrankenTonnage(tonnage: number): number {
+  return Math.max(10, Math.ceil(tonnage));
+}
+
 /** BattleMech structure mass; callers retain their own admission checks.
  * @spec openspec/specs/internal-structure-system/spec.md
  */
@@ -47,7 +53,7 @@ export function calculateStructureWeight(
   const types = structure.typeByLocation;
   const locations = getLocationsForConfig(configuration);
   const defaultType = mapDonorStructureType(structure.type);
-  const defaultTonnage = Math.max(10, Math.ceil(tonnage));
+  const defaultTonnage = defaultFrankenTonnage(tonnage);
   let weight = 0;
   for (const [native, alias, fraction] of STRUCTURE_SECTIONS) {
     const location = locations.includes(MechLocation[native])
@@ -76,46 +82,47 @@ export function calculateStructureWeight(
   return ceilToHalfTon(weight);
 }
 
-const QUAD_LEG_KEYS = new Set([
-  'LEFT_ARM',
-  'RIGHT_ARM',
-  'LEFT_LEG',
-  'RIGHT_LEG',
-  'FRONT_LEFT_LEG',
-  'FRONT_RIGHT_LEG',
-  'REAR_LEFT_LEG',
-  'REAR_RIGHT_LEG',
-]);
-const LEG_KEYS = new Set(['LEFT_LEG', 'RIGHT_LEG', 'CENTER_LEG']);
+/** Mek.locationIsLeg by key: LL/RL (Mek), plus CL on a tripod (TripodMek.java:101-103). On a quad the
+ * arm indices are the front legs (QuadMek.java:265-268), the STRUCTURE_SECTIONS alias pairs. */
+function isFrankenLegKey(
+  key: string,
+  configuration: MechConfiguration,
+): boolean {
+  const location = MechLocation[key as keyof typeof MechLocation];
+  if (location !== undefined && isLegLocation(location)) return true;
+  return (
+    (configuration === MechConfiguration.QUAD ||
+      configuration === MechConfiguration.QUADVEE) &&
+    STRUCTURE_SECTIONS.some(
+      ([native, alias]) => native === key && alias !== undefined,
+    )
+  );
+}
 
 /** FrankenMek donor tonnage after a chassis tonnage change. Mek.java:712-723
  * (syncMatchingFrankenMekStructureTonnageToChassis, matching the old centre torso; the new value is
- * Mek.java:655-657's default), then the centre-torso clamp of Mek.java:742-775: other locations at
- * most 100 (200 when the centre torso is over 100), legs at least the centre torso. Donors that did
- * not match keep their tonnage.
+ * the default tonnage), then the centre-torso clamp of Mek.java:742-775: other locations at most 100
+ * (200 when the centre torso is over 100), legs at least the centre torso, with legs per Mek,
+ * QuadMek.java:265-268 and TripodMek.java:101-103. Donors that did not match keep their tonnage.
  */
 export function syncFrankenStructureToChassis(
-  structure: ISerializedStructure | undefined,
+  structure: ISerializedStructure,
   oldTonnage: number,
   newTonnage: number,
   configuration: MechConfiguration = MechConfiguration.BIPED,
-): ISerializedStructure | undefined {
-  const tonnage = structure?.locationTonnage;
-  if (structure === undefined || tonnage === undefined) return structure;
-  const centerTorso = Math.max(10, Math.ceil(newTonnage));
-  const matching = tonnage.CENTER_TORSO ?? Math.max(10, Math.ceil(oldTonnage));
+): ISerializedStructure {
+  const tonnage = structure.locationTonnage;
+  if (tonnage === undefined) return structure;
+  const centerTorso = defaultFrankenTonnage(newTonnage);
+  const matching = tonnage.CENTER_TORSO ?? defaultFrankenTonnage(oldTonnage);
   const maximum = centerTorso <= 100 ? 100 : 200;
-  const legs =
-    configuration === MechConfiguration.QUAD ||
-    configuration === MechConfiguration.QUADVEE
-      ? QUAD_LEG_KEYS
-      : LEG_KEYS;
   const synced: Record<string, number> = {};
   for (const [key, value] of Object.entries(tonnage)) {
     let next = value === matching ? centerTorso : value;
     if (key === 'CENTER_TORSO') next = centerTorso;
     else if (next > maximum) next = maximum;
-    if (legs.has(key) && next < centerTorso) next = centerTorso;
+    if (isFrankenLegKey(key, configuration) && next < centerTorso)
+      next = centerTorso;
     synced[key] = next;
   }
   return { ...structure, locationTonnage: synced };
