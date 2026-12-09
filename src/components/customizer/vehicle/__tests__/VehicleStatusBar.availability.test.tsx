@@ -24,7 +24,11 @@ let mockReady = true;
 let mockError: Error | null = null;
 const catalog = new Map<string, IEquipmentItem>();
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({ isReady: mockReady, error: mockError }),
+  useEquipmentRegistry: () => ({
+    status: mockReady ? 'ready' : mockError ? 'failed' : 'loading',
+    isReady: mockReady,
+    error: mockError,
+  }),
 }));
 const item = (id: string, weight: number): IEquipmentItem => ({
   id,

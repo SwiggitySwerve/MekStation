@@ -37,6 +37,7 @@ export function RecordSheetPreview({
 }: RecordSheetPreviewProps): React.ReactElement {
   const {
     isReady: equipmentRegistryReady,
+    status: equipmentRegistryStatus,
     error: equipmentRegistryError,
     retry: retryEquipmentRegistry,
   } = useEquipmentRegistry();
@@ -60,7 +61,7 @@ export function RecordSheetPreview({
   });
   const { width, height } = PAPER_DIMENSIONS[paperSize];
 
-  if (!equipmentRegistryReady && equipmentRegistryError) {
+  if (equipmentRegistryStatus === 'failed') {
     return (
       <RecordSheetPreviewUnavailable
         className={`record-sheet-preview ${className}`}

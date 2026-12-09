@@ -3,6 +3,7 @@ import React, { useMemo } from 'react';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
 import {
+  getBattleValueReadout,
   getCapacityStatus,
   describeHeatSources,
   getHeatStatus,
@@ -93,6 +94,11 @@ export function BuildSummaryCard({
 
   const weightStatus = getWeightStatus(stats.weightUsed, stats.tonnage);
   const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
   const armorStatus = getCapacityStatus(
     stats.armorPoints,
     stats.maxArmorPoints,
@@ -160,27 +166,16 @@ export function BuildSummaryCard({
           <StatTile
             label="BV"
             testId="overview-stat-bv"
-            caption={
-              stats.battleValue === undefined && stats.equipmentDataUnavailable
-                ? stats.equipmentDataError
-                  ? "Can't load equipment data"
-                  : 'Equipment data unavailable'
-                : 'Battle Value'
-            }
+            caption={battleValue.unavailableReason ?? 'Battle Value'}
           >
             <span
               className={
-                stats.battleValue === undefined &&
-                stats.equipmentDataUnavailable
-                  ? STAT_STATUS_TEXT_CLASS.warning
-                  : 'text-text-theme-primary'
+                battleValue.status === 'normal'
+                  ? 'text-text-theme-primary'
+                  : STAT_STATUS_TEXT_CLASS[battleValue.status]
               }
             >
-              {stats.battleValue !== undefined
-                ? stats.battleValue.toLocaleString()
-                : stats.equipmentDataUnavailable
-                  ? 'Unavailable'
-                  : '-'}
+              {battleValue.text}
             </span>
           </StatTile>
           <StatTile

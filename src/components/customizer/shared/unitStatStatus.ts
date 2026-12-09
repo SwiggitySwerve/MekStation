@@ -100,6 +100,32 @@ export function describeSlotFill(fill: ISlotFill, withItems = true): string {
   return `${placed} of ${fill.total} slots filled \u00b7 ${pending} pending${itemNote}.`;
 }
 
+/** What every BV readout shows; the one place that decides "unavailable". */
+export interface BattleValueReadout {
+  readonly text: string;
+  readonly status: StatStatus;
+  /** Short reason when BV is unavailable because equipment data is. */
+  readonly unavailableReason?: string;
+}
+
+export function getBattleValueReadout(
+  battleValue: number | undefined,
+  equipmentDataUnavailable: boolean | undefined,
+  equipmentDataError?: string,
+): BattleValueReadout {
+  if (battleValue !== undefined) {
+    return { text: battleValue.toLocaleString(), status: 'normal' };
+  }
+  if (!equipmentDataUnavailable) return { text: '-', status: 'normal' };
+  return {
+    text: 'Unavailable',
+    status: 'warning',
+    unavailableReason: equipmentDataError
+      ? "Can't load equipment data"
+      : 'Equipment data unavailable',
+  };
+}
+
 /** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */
 export function getHeatExcess(
   generated: number | undefined,

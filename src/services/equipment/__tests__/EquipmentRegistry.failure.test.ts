@@ -24,6 +24,10 @@ import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { resetEquipmentLoader } from '../EquipmentLoaderService';
 import {
+  getEquipmentLookupService,
+  resetEquipmentLookupService,
+} from '../EquipmentLookupService';
+import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
 } from '../EquipmentRegistry';
@@ -136,6 +140,7 @@ describe('EquipmentRegistry failed and partial load handling', () => {
   beforeEach(() => {
     resetEquipmentLoader();
     resetEquipmentRegistry();
+    resetEquipmentLookupService();
     enableTestMode();
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -245,5 +250,100 @@ describe('EquipmentRegistry failed and partial load handling', () => {
     expect(() => calc.calculateHeatProfile(makeMechWithPpc())).toThrow(
       EquipmentRegistryNotReadyError,
     );
+  });
+
+  // A loaded index.json that omits a category (or lists it as a non-object)
+  // cannot say which files make the catalog complete, so it must not be
+  // completed from a built-in file list.
+  it.each([
+    [
+      'missing weapons',
+      { files: { ammunition: {}, electronics: {}, miscellaneous: {} } },
+    ],
+    [
+      'non-object miscellaneous',
+      {
+        files: {
+          weapons: { laser: 'weapons/energy-laser.json' },
+          ammunition: {},
+          electronics: {},
+          miscellaneous: 'miscellaneous/other.json',
+        },
+      },
+    ],
+  ])(
+    'fails on an index.json with %s instead of using default file lists',
+    async (_label, index) => {
+      const requests: string[] = [];
+      global.fetch = jest.fn(
+        async (url: string | URL): Promise<ControlledResponse> => {
+          const request = String(url);
+          requests.push(request);
+          if (request.endsWith('/index.json')) return okJson(index);
+          return okJson({ items: [laserWeapon] });
+        },
+      ) as unknown as typeof fetch;
+
+      const registry = getEquipmentRegistry();
+      const outcome = await registry.initialize();
+
+      expect(outcome).toBe('failed');
+      expect(registry.isReady()).toBe(false);
+      expect(registry.getError()?.message).toContain('index.json');
+      expect(requests).toHaveLength(1);
+    },
+  );
+
+  it('lets EquipmentLookupService retry after a failed initialize()', async () => {
+    let failIndex = true;
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        const request = String(url);
+        if (request.endsWith('/index.json')) {
+          return failIndex ? failStatus(503) : okJson(twoFileIndex);
+        }
+        if (request.endsWith('/weapons/energy-laser.json')) {
+          return okJson({ items: [laserWeapon] });
+        }
+        return okJson({ items: [ppcWeapon] });
+      },
+    ) as unknown as typeof fetch;
+
+    const lookup = getEquipmentLookupService();
+    await lookup.initialize();
+    expect(lookup.isInitialized()).toBe(false);
+    expect(lookup.getLoadResult()?.success).toBe(false);
+
+    failIndex = false;
+    await lookup.initialize();
+    expect(lookup.isInitialized()).toBe(true);
+    expect(lookup.getLoadResult()?.success).toBe(true);
+    expect(lookup.getDataSource()).toBe('json');
+  });
+
+  it('shares one load between concurrent initialize() calls', async () => {
+    let indexFetches = 0;
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        const request = String(url);
+        if (request.endsWith('/index.json')) {
+          indexFetches += 1;
+          return okJson(twoFileIndex);
+        }
+        if (request.endsWith('/weapons/energy-laser.json')) {
+          return okJson({ items: [laserWeapon] });
+        }
+        return okJson({ items: [ppcWeapon] });
+      },
+    ) as unknown as typeof fetch;
+
+    const registry = getEquipmentRegistry();
+    const outcomes = await Promise.all([
+      registry.initialize(),
+      registry.initialize(),
+    ]);
+
+    expect(outcomes).toEqual(['ready', 'ready']);
+    expect(indexFetches).toBe(1);
   });
 });

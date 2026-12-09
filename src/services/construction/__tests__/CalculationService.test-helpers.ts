@@ -79,6 +79,7 @@ let mockRegistryReady = true;
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
+    getError: () => null,
     initialize: jest.fn().mockResolvedValue(undefined),
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());

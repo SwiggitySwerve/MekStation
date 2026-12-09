@@ -247,7 +247,7 @@ export function useEquipmentBrowser(
     try {
       const lookup = getEquipmentLookupService();
       await lookup.initialize();
-      const loadResult = lookup.getLoadResult?.();
+      const loadResult = lookup.getLoadResult();
       if (loadResult && !loadResult.success) {
         setEquipment([]);
         setError(loadResult.errors[0] || "Can't load equipment catalog data");

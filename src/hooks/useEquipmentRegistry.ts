@@ -11,9 +11,16 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { logger } from '@/utils/logger';
 
 /**
+ * Catalog state for readers: `failed` means a load finished with an error and
+ * waits for retry(); `loading` covers idle, in-flight and interrupted loads.
+ */
+export type EquipmentRegistryStatus = 'loading' | 'ready' | 'failed';
+
+/**
  * Return type for useEquipmentRegistry hook
  */
 export interface UseEquipmentRegistryResult {
+  status: EquipmentRegistryStatus;
   isReady: boolean;
   recheckReady: () => void;
   error: Error | null;
@@ -28,8 +35,8 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
   const [isReady, setIsReady] = useState(() =>
     getEquipmentRegistry().isReady(),
   );
-  const [error, setError] = useState<Error | null>(
-    () => getEquipmentRegistry().getError?.() ?? null,
+  const [error, setError] = useState<Error | null>(() =>
+    getEquipmentRegistry().getError(),
   );
   const [attempt, setAttempt] = useState(0);
 
@@ -37,13 +44,11 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     const registry = getEquipmentRegistry();
     const syncFromRegistry = () => {
       setIsReady(registry.isReady());
-      setError(registry.getError?.() ?? null);
+      setError(registry.getError());
     };
-    const unsubscribe = registry.subscribe?.(syncFromRegistry);
+    const unsubscribe = registry.subscribe(syncFromRegistry);
     syncFromRegistry();
-    return () => {
-      unsubscribe?.();
-    };
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -53,7 +58,7 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
       setError(null);
       return;
     }
-    const existingError = registry.getError?.() ?? null;
+    const existingError = registry.getError();
     if (attempt === 0 && existingError) {
       setIsReady(false);
       setError(existingError);
@@ -77,8 +82,7 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
           return;
         }
         const loadError =
-          registry.getError?.() ??
-          new Error("Can't load equipment catalog data");
+          registry.getError() ?? new Error("Can't load equipment catalog data");
         setIsReady(false);
         setError(loadError);
       })
@@ -97,7 +101,7 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
   const recheckReady = useCallback(() => {
     const registry = getEquipmentRegistry();
     setIsReady(registry.isReady());
-    setError(registry.getError?.() ?? null);
+    setError(registry.getError());
   }, []);
 
   const retry = useCallback(() => {
@@ -105,5 +109,10 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     setIsReady(false);
     setAttempt((value) => value + 1);
   }, []);
-  return { isReady, recheckReady, error, retry };
+  const status: EquipmentRegistryStatus = isReady
+    ? 'ready'
+    : error
+      ? 'failed'
+      : 'loading';
+  return { status, isReady, recheckReady, error, retry };
 }

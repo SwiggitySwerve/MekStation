@@ -132,7 +132,7 @@ export class UnitLoaderService {
     if (outcome !== 'ready') {
       throw new EquipmentRegistryNotReadyError(
         'UnitLoaderService',
-        registry.getError?.(),
+        registry.getError(),
       );
     }
 

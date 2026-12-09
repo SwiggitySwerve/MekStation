@@ -11,7 +11,7 @@ export function RecordSheetPreviewUnavailable({
   onRetry,
 }: {
   className?: string;
-  error: Error;
+  error: Error | null;
   onRetry: () => void;
 }): React.ReactElement {
   return (
@@ -21,7 +21,8 @@ export function RecordSheetPreviewUnavailable({
     >
       <p className="font-semibold">Record sheet preview unavailable</p>
       <p className="text-text-theme-secondary text-sm">
-        Can&apos;t load equipment data: {error.message}
+        Can&apos;t load equipment data
+        {error ? `: ${error.message}` : '.'}
       </p>
       <button
         type="button"

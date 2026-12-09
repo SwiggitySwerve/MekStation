@@ -25,13 +25,6 @@ import {
 import { readJsonFile } from './EquipmentFileReader';
 import { isEquipmentReadAborted } from './equipmentLoadAbort';
 import {
-  DEFAULT_AMMUNITION_FILES,
-  DEFAULT_ELECTRONICS_FILES,
-  DEFAULT_MISC_FILES,
-  DEFAULT_WEAPON_FILES,
-  getIndexedFileList,
-} from './EquipmentLoaderConfig';
-import {
   AMMUNITION_SHAPE,
   ELECTRONICS_SHAPE,
   MISC_EQUIPMENT_SHAPE,
@@ -54,6 +47,38 @@ function recordFileLoadFailure(
   const message = `Failed to load ${category} from ${filePath} (missing, unreadable, or malformed)`;
   errors.push(message);
   logger.error(`[EquipmentOfficialLoader] ${message}`);
+}
+
+type IndexCategory = 'weapons' | 'ammunition' | 'electronics' | 'miscellaneous';
+
+const INDEX_CATEGORIES: readonly IndexCategory[] = [
+  'weapons',
+  'ammunition',
+  'electronics',
+  'miscellaneous',
+];
+
+/**
+ * index.json is the only record of which files make up the catalog, so every
+ * category must be listed as an object of file paths. Anything else means the
+ * catalog cannot be proven complete; null tells the caller to fail the load.
+ */
+function readIndexFileLists(
+  indexData: IEquipmentIndexData | null | undefined,
+): Record<IndexCategory, string[]> | null {
+  const files = indexData?.files;
+  if (!files || typeof files !== 'object') return null;
+  const lists = {} as Record<IndexCategory, string[]>;
+  for (const category of INDEX_CATEGORIES) {
+    const entry: unknown = files[category];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return null;
+    }
+    const paths = Object.values(entry);
+    if (!paths.every((path) => typeof path === 'string')) return null;
+    lists[category] = paths;
+  }
+  return lists;
 }
 
 /**
@@ -88,7 +113,8 @@ export async function loadOfficialEquipmentSource(
     if (isEquipmentReadAborted(indexData)) {
       return interruptedLoadResult(itemsLoaded, errors, warnings);
     }
-    if (!indexData?.files) {
+    const fileLists = readIndexFileLists(indexData);
+    if (!fileLists) {
       recordFileLoadFailure(errors, 'index', 'index.json');
       warnings.push('Failed to load index from index.json');
       return {
@@ -100,10 +126,7 @@ export async function loadOfficialEquipmentSource(
     }
 
     // Load weapon files (data-driven from index.json)
-    const weaponFiles = indexData.files.weapons
-      ? Object.values(indexData.files.weapons)
-      : DEFAULT_WEAPON_FILES;
-    for (const weaponFile of weaponFiles) {
+    for (const weaponFile of fileLists.weapons) {
       const weaponData = await readJsonFile<IEquipmentFile<IRawWeaponData>>(
         weaponFile,
         basePath,
@@ -156,9 +179,7 @@ export async function loadOfficialEquipmentSource(
     }
 
     // Load ammunition files (data-driven from index.json)
-    const ammoEntry = indexData?.files?.ammunition;
-    const ammoFiles = getIndexedFileList(ammoEntry, DEFAULT_AMMUNITION_FILES);
-    for (const ammoFile of ammoFiles) {
+    for (const ammoFile of fileLists.ammunition) {
       const ammoData = await readJsonFile<IEquipmentFile<IRawAmmunitionData>>(
         ammoFile,
         basePath,
@@ -189,9 +210,7 @@ export async function loadOfficialEquipmentSource(
     }
 
     // Load electronics files (data-driven from index.json)
-    const elecEntry = indexData?.files?.electronics;
-    const elecFiles = getIndexedFileList(elecEntry, DEFAULT_ELECTRONICS_FILES);
-    for (const elecFile of elecFiles) {
+    for (const elecFile of fileLists.electronics) {
       const electronicsData = await readJsonFile<
         IEquipmentFile<IRawElectronicsData>
       >(elecFile, basePath, signal);
@@ -221,9 +240,7 @@ export async function loadOfficialEquipmentSource(
     }
 
     // Load misc equipment files (data-driven from index.json)
-    const miscEntry = indexData?.files?.miscellaneous;
-    const miscFiles = getIndexedFileList(miscEntry, DEFAULT_MISC_FILES);
-    for (const miscFile of miscFiles) {
+    for (const miscFile of fileLists.miscellaneous) {
       const miscData = await readJsonFile<
         IEquipmentFile<IRawMiscEquipmentData>
       >(miscFile, basePath, signal);

@@ -27,6 +27,7 @@ import { BudgetStat, MovementStat, SimpleStat } from './UnitInfoStats';
 import {
   describeHeat,
   describeSlotFill,
+  getBattleValueReadout,
   getCapacityStatus,
   getHeatStatus,
   getSlotFillStatus,
@@ -106,6 +107,11 @@ export function UnitInfoBanner({
     unplacedItems: stats.unplacedItemCount,
   };
   const slotStatus = getSlotFillStatus(slotFill);
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
   // The readout counts placed slots; over capacity it keeps the full demand.
   const slotsShown =
     slotStatus === 'error'
@@ -192,22 +198,11 @@ export function UnitInfoBanner({
         <div className="grid auto-cols-fr grid-flow-col gap-4">
           <SimpleStat
             label="BV"
-            value={
-              stats.battleValue !== undefined
-                ? stats.battleValue.toLocaleString()
-                : stats.equipmentDataUnavailable
-                  ? 'Unavailable'
-                  : '-'
-            }
-            status={
-              stats.battleValue === undefined && stats.equipmentDataUnavailable
-                ? 'warning'
-                : 'normal'
-            }
+            value={battleValue.text}
+            status={battleValue.status}
             title={
-              stats.battleValue === undefined && stats.equipmentDataUnavailable
-                ? (stats.equipmentDataError ?? "Can't load equipment data")
-                : undefined
+              battleValue.unavailableReason &&
+              (stats.equipmentDataError ?? battleValue.unavailableReason)
             }
           />
         </div>

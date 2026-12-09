@@ -8,9 +8,6 @@
  * are integration tests that require the full loader to be available.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { CalculationService } from '@/services/construction/CalculationService';
 import { IEditableMech } from '@/services/construction/MechBuilderService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -29,13 +26,9 @@ import {
 // Load real official equipment JSON from disk in jsdom so initialize()
 // completes instead of failing fetch against an absent HTTP server.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 describe('CalculationService', () => {

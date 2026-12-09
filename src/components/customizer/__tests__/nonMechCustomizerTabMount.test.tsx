@@ -39,6 +39,7 @@ jest.mock('jspdf', () => ({
 }));
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({
+    status: 'ready',
     isReady: true,
     recheckReady: jest.fn(),
     error: null,

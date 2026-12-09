@@ -34,6 +34,11 @@ let mockCalculatedMech: IEditableMech | undefined;
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({
+    status: mockRegistryReady
+      ? 'ready'
+      : mockRegistryError
+        ? 'failed'
+        : 'loading',
     isReady: mockRegistryReady,
     error: mockRegistryError,
     retry: mockRegistryRetry,
@@ -134,7 +139,7 @@ describe('PreviewTab', () => {
   it('shares one projection with canvas and toolbar and refreshes on registry readiness', () => {
     const { rerender } = render(<PreviewTab />);
 
-    expect(screen.getByTestId('preview-bv')).toHaveTextContent('');
+    expect(screen.getByTestId('preview-bv')).toBeEmptyDOMElement();
     expect(mockCanvasUnitConfig?.battleValue).toBeUndefined();
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
 

@@ -31,6 +31,7 @@ export function PreviewTab({
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);
   const {
     isReady: equipmentRegistryReady,
+    status: equipmentRegistryStatus,
     error: equipmentRegistryError,
     retry: retryEquipmentRegistry,
   } = useEquipmentRegistry();
@@ -52,7 +53,7 @@ export function PreviewTab({
     setPaperSize,
   );
 
-  if (!equipmentRegistryReady && equipmentRegistryError) {
+  if (equipmentRegistryStatus === 'failed') {
     return (
       <RecordSheetPreviewUnavailable
         className={className}

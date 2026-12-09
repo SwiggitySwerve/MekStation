@@ -4,6 +4,7 @@
  */
 
 import {
+  act,
   fireEvent,
   render,
   renderHook,
@@ -130,6 +131,38 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     expect(result.current.error).toBeNull();
     expect(getEquipmentRegistry().isReady()).toBe(true);
     expect(getEquipmentRegistry().lookup('ppc').found).toBe(true);
+  });
+
+  it('does not auto-retry an existing failure on a new mount; retry() refetches once', async () => {
+    let indexFetches = 0;
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        const request = String(url);
+        if (request.endsWith('/index.json')) {
+          indexFetches += 1;
+          return okJson(indexData);
+        }
+        return { ok: false, status: 503, json: async () => undefined };
+      },
+    ) as unknown as typeof fetch;
+
+    const first = renderHook(() => useEquipmentRegistry());
+    await waitFor(() => expect(first.result.current.status).toBe('failed'));
+    expect(indexFetches).toBe(1);
+
+    const second = renderHook(() => useEquipmentRegistry());
+    expect(second.result.current.status).toBe('failed');
+    expect(second.result.current.error?.message).toContain('weapons/');
+    // Let any mount effect that would start a load run to completion.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(indexFetches).toBe(1);
+
+    act(() => second.result.current.retry());
+    await waitFor(() => expect(indexFetches).toBe(2));
+    await waitFor(() => expect(second.result.current.status).toBe('failed'));
+    expect(indexFetches).toBe(2);
   });
 
   it('blocks CustomizerCatalogBoundary with unavailable UI on partial load and mounts children after retry', async () => {

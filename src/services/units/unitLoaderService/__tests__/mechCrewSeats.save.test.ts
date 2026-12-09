@@ -2,9 +2,6 @@
  * Authored Tripod/QuadVee crew seats survive the real save path: serializer,
  * unit contract, SQLite custom_units row and the production loader.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -23,13 +20,9 @@ import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: jest.fn() },

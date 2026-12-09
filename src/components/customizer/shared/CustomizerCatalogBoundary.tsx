@@ -18,13 +18,13 @@ export function CustomizerCatalogBoundary({
   readOnly?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
-  const { isReady, error, retry } = useEquipmentRegistry();
+  const { isReady, status, error, retry } = useEquipmentRegistry();
   if (isReady) return <>{children}</>;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-      {error && (
+      {status === 'failed' && (
         <div role="alert" className="text-text-theme-primary p-4">
-          <p>Equipment catalog unavailable: {error.message}</p>
+          <p>Equipment catalog unavailable: {error?.message}</p>
           <button
             className="bg-accent text-surface-deep mt-2 min-h-11 rounded px-4"
             onClick={retry}
@@ -34,7 +34,9 @@ export function CustomizerCatalogBoundary({
         </div>
       )}
       <CustomizerLoadingSkeleton
-        label={error ? `${family} unavailable` : `Loading ${family}`}
+        label={
+          status === 'failed' ? `${family} unavailable` : `Loading ${family}`
+        }
         family={family}
         tabs={tabs}
         diagram={diagram}

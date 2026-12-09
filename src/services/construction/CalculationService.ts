@@ -218,7 +218,7 @@ export class CalculationService implements ICalculationService {
     const registry = getEquipmentRegistry();
 
     if (!registry.isReady()) {
-      const loadError = registry.getError?.() ?? null;
+      const loadError = registry.getError();
       if (!loadError) {
         registry.initialize().catch((error) => {
           logger.error('Failed to initialize equipment registry', error);

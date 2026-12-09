@@ -81,6 +81,7 @@ test('slot counts separate placed slots from the slots unplaced items still need
 test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   const values = input();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
+    status: 'loading',
     isReady: false,
     recheckReady: jest.fn(),
     error: null,
@@ -95,6 +96,7 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   expect(result.current.mobileLoadoutStats.battleValue).toBeUndefined();
   expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
+    status: 'ready',
     isReady: true,
     recheckReady: jest.fn(),
     error: null,
@@ -114,6 +116,7 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
 test('failed registry surfaces unavailable error state instead of zero BV or heat', () => {
   const values = input();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
+    status: 'failed',
     isReady: false,
     recheckReady: jest.fn(),
     error: new Error("Can't load equipment data: weapons/energy-ppc.json"),

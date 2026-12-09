@@ -128,8 +128,8 @@ export function VehicleTurretFigures({
 }): React.ReactElement {
   const state = useVehicleStore((s) => s);
   const { turret, secondaryTurret, isOmni } = state;
-  const { isReady, error } = useEquipmentRegistry();
-  const isUnavailable = !isReady && Boolean(error);
+  const { isReady, status } = useEquipmentRegistry();
+  const isUnavailable = status === 'failed';
   const lookup = getEquipmentLookupService();
   const weights = computeVehicleWeightFigures(state, (id) =>
     isReady ? lookup.getById(id) : undefined,

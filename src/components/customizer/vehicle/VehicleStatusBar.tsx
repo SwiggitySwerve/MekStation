@@ -341,8 +341,12 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     structureType,
     powerAmpWeight,
   } = storeState;
-  const { isReady: catalogReady, error: catalogError } = useEquipmentRegistry();
-  const catalogFailed = !catalogReady && Boolean(catalogError);
+  const {
+    isReady: catalogReady,
+    status: catalogStatus,
+    error: catalogError,
+  } = useEquipmentRegistry();
+  const catalogFailed = catalogStatus === 'failed';
 
   const weightBreakdown = useMemo(
     () =>

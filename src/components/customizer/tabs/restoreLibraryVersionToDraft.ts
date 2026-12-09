@@ -77,7 +77,7 @@ export async function restoreLibraryVersionToDraft(
   if (outcome !== 'ready') {
     throw new EquipmentRegistryNotReadyError(
       'restoreLibraryVersionToDraft',
-      registry.getError?.(),
+      registry.getError(),
     );
   }
   await getEquipmentLookupService().initialize();

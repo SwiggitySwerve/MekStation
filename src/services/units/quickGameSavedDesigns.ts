@@ -44,7 +44,7 @@ export async function loadQuickGameSavedDesign(
     throw new SavedQuickGameDesignError(
       outcome === 'interrupted'
         ? 'Equipment loading was interrupted. Retry the saved design.'
-        : (registry.getError?.()?.message ??
+        : (registry.getError()?.message ??
             "Can't load equipment data. Retry the saved design."),
     );
   }
