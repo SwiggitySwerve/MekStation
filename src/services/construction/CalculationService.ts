@@ -52,9 +52,16 @@ import { IEditableMech } from './MechBuilderService';
  * silent 0; callers gate on readiness and show "unavailable" instead.
  */
 export class EquipmentRegistryNotReadyError extends Error {
-  constructor(operation: string) {
-    super(`Equipment registry is not ready: ${operation} needs weapon data`);
+  constructor(operation: string, cause?: Error | null) {
+    super(
+      cause
+        ? `Equipment registry is not ready: ${operation} needs weapon data (${cause.message})`
+        : `Equipment registry is not ready: ${operation} needs weapon data`,
+    );
     this.name = 'EquipmentRegistryNotReadyError';
+    if (cause) {
+      this.cause = cause;
+    }
   }
 }
 
@@ -211,10 +218,16 @@ export class CalculationService implements ICalculationService {
     const registry = getEquipmentRegistry();
 
     if (!registry.isReady()) {
-      registry.initialize().catch((error) => {
-        logger.error('Failed to initialize equipment registry', error);
-      });
-      throw new EquipmentRegistryNotReadyError('calculateHeatProfile');
+      const loadError = registry.getError?.() ?? null;
+      if (!loadError) {
+        registry.initialize().catch((error) => {
+          logger.error('Failed to initialize equipment registry', error);
+        });
+      }
+      throw new EquipmentRegistryNotReadyError(
+        'calculateHeatProfile',
+        loadError,
+      );
     }
 
     let weaponHeat = 0;

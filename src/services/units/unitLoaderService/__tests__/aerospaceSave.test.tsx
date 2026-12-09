@@ -50,6 +50,15 @@ import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
 import { UnitLoaderService } from '../unitLoader';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (filePath: string) =>
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/equipment/official', filePath),
+        'utf8',
+      ),
+    ),
+}));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));

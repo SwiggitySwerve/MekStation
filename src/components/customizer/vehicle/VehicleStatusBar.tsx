@@ -341,7 +341,8 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     structureType,
     powerAmpWeight,
   } = storeState;
-  const { isReady: catalogReady } = useEquipmentRegistry();
+  const { isReady: catalogReady, error: catalogError } = useEquipmentRegistry();
+  const catalogFailed = !catalogReady && Boolean(catalogError);
 
   const weightBreakdown = useMemo(
     () =>
@@ -433,22 +434,25 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
   // @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
   const bvBreakdown = useMemo(
     () =>
-      computeBvBreakdown({
-        unitType,
-        hasEnvironmentalSealing,
-        hasFlotationHull,
-        motionType,
-        tonnage,
-        cruiseMP,
-        armorType,
-        armorAllocation,
-        structureType,
-        turret,
-        secondaryTurret,
-        barRating,
-        equipment,
-      }),
+      catalogFailed
+        ? null
+        : computeBvBreakdown({
+            unitType,
+            hasEnvironmentalSealing,
+            hasFlotationHull,
+            motionType,
+            tonnage,
+            cruiseMP,
+            armorType,
+            armorAllocation,
+            structureType,
+            turret,
+            secondaryTurret,
+            barRating,
+            equipment,
+          }),
     [
+      catalogFailed,
       unitType,
       hasEnvironmentalSealing,
       hasFlotationHull,
@@ -511,7 +515,11 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
   );
 
   const massPending =
-    !catalogReady && weightBreakdown.unresolvedMountIds.length > 0;
+    !catalogReady &&
+    !catalogFailed &&
+    weightBreakdown.unresolvedMountIds.length > 0;
+  const massUnavailable =
+    catalogFailed && weightBreakdown.unresolvedMountIds.length > 0;
   const validationStatus: StatusLevel = validationResult.isValid
     ? 'success'
     : validationResult.errors.length
@@ -522,6 +530,8 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     armorStats,
     armorStatus: getArmorStatus(armorStats.unallocated),
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage: catalogError?.message,
     flankMP: computeFlankMP(storeState.cruiseMP),
     motionLabel: MOTION_LABELS[storeState.motionType],
     validationResult,
@@ -530,16 +540,24 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       ? 'OK'
       : validationResult.errors.length
         ? `${validationResult.errors.length} err`
-        : massPending
-          ? 'Loading'
-          : 'Incomplete',
+        : massUnavailable
+          ? 'Unavailable'
+          : massPending
+            ? 'Loading'
+            : 'Incomplete',
     validationHint: validationResult.isValid
       ? 'passes'
-      : (validationResult.errors[0]?.ruleId ?? 'Mass unavailable'),
-    weightText: formatVehicleWeight(weightBreakdown.remaining, massPending),
+      : (validationResult.errors[0]?.ruleId ??
+        (massUnavailable ? "Can't load equipment data" : 'Mass unavailable')),
+    weightText: formatVehicleWeight(
+      weightBreakdown.remaining,
+      massPending,
+      massUnavailable,
+    ),
     turretMountedText: formatVehicleWeight(
       weightBreakdown.turretMounted,
       massPending,
+      massUnavailable,
     ),
     weightBreakdown,
     weightStatus: getWeightStatus(weightBreakdown.remaining),
@@ -564,6 +582,8 @@ export function VehicleStatusBar({
     armorStats,
     armorStatus,
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage,
     cruiseMP,
     equipment,
     flankMP,
@@ -596,14 +616,21 @@ export function VehicleStatusBar({
         <span className={getCompactStatusClass(weightStatus)}>
           {weightText} free
         </span>
-        {bvBreakdown && (
+        {bvBreakdown ? (
           <span
             className="text-text-theme-primary font-medium"
             title="Battle Value"
           >
             BV {bvBreakdown.final}
           </span>
-        )}
+        ) : catalogFailed ? (
+          <span
+            className="text-warning font-medium"
+            title={catalogErrorMessage ?? "Can't load equipment data"}
+          >
+            BV unavailable
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -658,7 +685,7 @@ export function VehicleStatusBar({
       <StatusItem label="Equipment" value={equipment.length} subValue="items" />
 
       {/* Battle Value — final + defensive/offensive split; click opens dialog */}
-      {bvBreakdown && (
+      {bvBreakdown ? (
         <button
           type="button"
           onClick={() => setBvDialogOpen(true)}
@@ -672,7 +699,14 @@ export function VehicleStatusBar({
             subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
           />
         </button>
-      )}
+      ) : catalogFailed ? (
+        <StatusItem
+          label="BV"
+          value="Unavailable"
+          subValue="Can't load data"
+          status="warning"
+        />
+      ) : null}
 
       <StatusItem
         label="Valid"

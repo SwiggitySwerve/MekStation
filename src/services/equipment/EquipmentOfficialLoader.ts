@@ -88,9 +88,19 @@ export async function loadOfficialEquipmentSource(
     if (isEquipmentReadAborted(indexData)) {
       return interruptedLoadResult(itemsLoaded, errors, warnings);
     }
+    if (!indexData?.files) {
+      recordFileLoadFailure(errors, 'index', 'index.json');
+      warnings.push('Failed to load index from index.json');
+      return {
+        success: false,
+        itemsLoaded,
+        errors,
+        warnings,
+      };
+    }
 
     // Load weapon files (data-driven from index.json)
-    const weaponFiles = indexData?.files?.weapons
+    const weaponFiles = indexData.files.weapons
       ? Object.values(indexData.files.weapons)
       : DEFAULT_WEAPON_FILES;
     for (const weaponFile of weaponFiles) {
@@ -102,7 +112,7 @@ export async function loadOfficialEquipmentSource(
       if (isEquipmentReadAborted(weaponData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
-      if (weaponData) {
+      if (weaponData && Array.isArray(weaponData.items)) {
         // Cross-language schema-bridge gate.
         //
         // In dev/test we round-trip every item through the canonical
@@ -157,7 +167,7 @@ export async function loadOfficialEquipmentSource(
       if (isEquipmentReadAborted(ammoData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
-      if (ammoData) {
+      if (ammoData && Array.isArray(ammoData.items)) {
         // Schema-bridge gate. Ammunition files in the corpus today don't
         // carry `$schema` headers, so the default validator
         // (`AmmunitionContract`) handles the entire directory.
@@ -188,7 +198,7 @@ export async function loadOfficialEquipmentSource(
       if (isEquipmentReadAborted(electronicsData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
-      if (electronicsData) {
+      if (electronicsData && Array.isArray(electronicsData.items)) {
         // Schema-bridge gate. Electronics files all carry
         // `$schema: ../../_schema/electronics-schema.json` so the
         // default-validator argument is more of a safety net than a
@@ -220,7 +230,7 @@ export async function loadOfficialEquipmentSource(
       if (isEquipmentReadAborted(miscData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
-      if (miscData) {
+      if (miscData && Array.isArray(miscData.items)) {
         // Schema-bridge gate. Misc files all carry
         // `$schema: ../../_schema/misc-equipment-schema.json`.
         validateShapeFromFile(

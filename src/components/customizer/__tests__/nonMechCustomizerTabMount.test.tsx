@@ -37,6 +37,14 @@ jest.mock('jspdf', () => ({
     save: jest.fn(),
   })),
 }));
+jest.mock('@/hooks/useEquipmentRegistry', () => ({
+  useEquipmentRegistry: () => ({
+    isReady: true,
+    recheckReady: jest.fn(),
+    error: null,
+    retry: jest.fn(),
+  }),
+}));
 
 import type { StoreApi } from 'zustand';
 

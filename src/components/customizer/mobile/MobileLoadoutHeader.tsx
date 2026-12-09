@@ -38,12 +38,12 @@ export interface MobileLoadoutStats {
   slotsUsed: number;
   /** Total critical slots */
   slotsMax: number;
-  /** Heat generated */
-  heatGenerated: number;
+  /** Heat generated (undefined when equipment data is unavailable) */
+  heatGenerated?: number;
   /** Heat dissipation */
   heatDissipation: number;
-  /** Battle Value */
-  battleValue: number;
+  /** Battle Value (undefined when equipment data is unavailable) */
+  battleValue?: number;
   /** Total equipment count */
   equipmentCount: number;
   /** Unassigned equipment count */
@@ -154,7 +154,7 @@ export function MobileLoadoutHeader({
 
             <StatDisplay
               label="Heat"
-              value={stats.heatGenerated}
+              value={stats.heatGenerated ?? 'Unavailable'}
               max={stats.heatDissipation}
               status={heatStatus}
             />
@@ -163,7 +163,12 @@ export function MobileLoadoutHeader({
 
             <StatDisplay
               label="BV"
-              value={stats.battleValue.toLocaleString()}
+              value={
+                stats.battleValue !== undefined
+                  ? stats.battleValue.toLocaleString()
+                  : 'Unavailable'
+              }
+              status={stats.battleValue === undefined ? 'warning' : 'normal'}
             />
           </div>
         ) : (

@@ -2,6 +2,7 @@ import type { StoreApi } from 'zustand';
 
 import type { UnitStore } from '@/stores/unitState';
 
+import { EquipmentRegistryNotReadyError } from '@/services/construction/CalculationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -71,8 +72,15 @@ export async function restoreLibraryVersionToDraft(
 
   assertRestoreStillCurrent(request, fingerprintAtStart);
 
+  const registry = getEquipmentRegistry();
+  const outcome = await registry.initialize();
+  if (outcome !== 'ready') {
+    throw new EquipmentRegistryNotReadyError(
+      'restoreLibraryVersionToDraft',
+      registry.getError?.(),
+    );
+  }
   await getEquipmentLookupService().initialize();
-  await getEquipmentRegistry().initialize();
   const serialized = parseUnit(
     versionData.data,
     `library ${request.libraryId} v${request.version}`,

@@ -87,7 +87,7 @@ export interface ReadinessInput {
   readonly criticalSlotsPending?: number;
   readonly armorPoints: number;
   readonly maxArmorPoints: number;
-  readonly heatGenerated: number;
+  readonly heatGenerated: number | undefined;
   readonly heatDissipation: number;
   readonly equipmentCount: number;
   /** Instance ids of mounted equipment without assigned critical slots. */
@@ -269,7 +269,14 @@ function armorSentence(input: ReadinessInput, status: StatStatus): string {
  * The Heat readout shows the numbers; this row says what to do about them,
  * so the two never repeat the same sentence.
  */
-function heatSentence(status: StatStatus, titled: boolean): string {
+function heatSentence(
+  heatGenerated: number | undefined,
+  status: StatStatus,
+  titled: boolean,
+): string {
+  if (heatGenerated === undefined) {
+    return 'Heat profile unavailable until equipment data loads.';
+  }
   if (status === 'normal') return 'Dissipation covers a full-fire turn.';
   // "Runs 11 heat over dissipation" already says it runs hot.
   return titled
@@ -399,7 +406,11 @@ export function getReadinessRows(
         id: 'heat',
         label: heatTitle ?? 'Heat',
         status: heatStatus,
-        sentence: heatSentence(heatStatus, heatTitle !== null),
+        sentence: heatSentence(
+          input.heatGenerated,
+          heatStatus,
+          heatTitle !== null,
+        ),
         tabId: 'structure',
       },
       heatIssues,
@@ -426,7 +437,7 @@ export function getReadinessRows(
  */
 export function getReadinessStatus(
   validation: BuildStatusCounts,
-  heatGenerated: number,
+  heatGenerated: number | undefined,
   heatDissipation: number,
 ): BuildStatusSummary {
   return getBuildStatusSummary(

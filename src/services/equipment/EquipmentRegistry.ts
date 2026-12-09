@@ -67,10 +67,31 @@ export type EquipmentCategoryType =
  *
  * `interrupted` means the document was unloading and the load was cancelled
  * part-way through: nothing failed, nothing is ready, and the attempt is worth
- * repeating. Callers MUST NOT treat a resolved initialize() as proof of
- * readiness - only the `ready` outcome (or isReady()) says that.
+ * repeating.
+ * `failed` means one or more catalog files (or index.json) failed to load or
+ * parse: the catalog is incomplete, the registry stays not-ready with an error
+ * exposed via `getError()`, and the next `initialize()` will retry.
+ * Callers MUST NOT treat a resolved initialize() as proof of readiness - only
+ * the `ready` outcome (or isReady()) says that.
  */
-export type EquipmentRegistryInitOutcome = 'ready' | 'interrupted';
+export type EquipmentRegistryInitOutcome = 'ready' | 'interrupted' | 'failed';
+
+function buildEquipmentLoadFailureError(
+  errors: readonly string[],
+  itemsLoaded?: number,
+): Error {
+  if (errors.length === 1)
+    return new Error(`Can't load equipment data: ${errors[0]}`);
+  if (errors.length > 1)
+    return new Error(
+      `Can't load equipment data (${errors.length} failures): ${errors[0]}`,
+    );
+  return new Error(
+    itemsLoaded && itemsLoaded > 0
+      ? `Can't load equipment data: catalog load was partial (${itemsLoaded} items loaded before failing)`
+      : "Can't load equipment data: catalog load did not complete",
+  );
+}
 
 /**
  * Equipment registry statistics
@@ -117,22 +138,54 @@ export class EquipmentRegistry {
 
   private loader: EquipmentLoaderService;
   private isInitialized = false;
+  private lastError: Error | null = null;
+  private inFlightInit: Promise<EquipmentRegistryInitOutcome> | null = null;
+  private listeners = new Set<() => void>();
 
   constructor() {
     this.loader = getEquipmentLoader();
   }
 
+  private clearNameMappings(): void {
+    this.nameToIdMap.clear();
+    this.idToTypeMap.clear();
+    this.similarIndex = null;
+    this.similarCache.clear();
+  }
+
+  private notifyListeners(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private failInit(error: Error): 'failed' {
+    this.isInitialized = false;
+    this.clearNameMappings();
+    this.lastError = error;
+    this.notifyListeners();
+    return 'failed';
+  }
+
   /**
-   * Initialize the registry with loaded equipment
+   * Initialize the registry with loaded equipment.
+   *
+   * Single owner of equipment readiness: only a complete load marks the
+   * registry ready. Partial or failed loads stay not-ready, record an error
+   * for readers, and retry cleanly on the next initialize() call.
    */
   initialize = async (): Promise<EquipmentRegistryInitOutcome> => {
-    if (this.isInitialized) {
-      return 'ready';
-    }
+    if (this.isReady()) return 'ready';
+    if (this.inFlightInit) return this.inFlightInit;
+    const attempt = this.runInitialize().finally(() => {
+      if (this.inFlightInit === attempt) this.inFlightInit = null;
+    });
+    this.inFlightInit = attempt;
+    return attempt;
+  };
 
-    // Ensure equipment is loaded. A hard navigation cancels the fetches this
-    // kicks off, so tie them to the document's own lifetime rather than
-    // letting the browser cancel them behind the loader's back.
+  private async runInitialize(): Promise<EquipmentRegistryInitOutcome> {
+    this.lastError = null;
+    this.notifyListeners();
+
     if (!this.loader.getIsLoaded()) {
       const abort = createEquipmentLoadAbort();
       try {
@@ -140,24 +193,37 @@ export class EquipmentRegistry {
           undefined,
           abort.signal,
         );
-        // An interrupted load leaves the corpus partial. Stay unready rather
-        // than caching half a catalog; recovery depends on the next
-        // initialize() caller (useEquipmentRegistry re-arms its attempt).
-        // No pageshow / bfcache re-init is wired.
         if (result.interrupted) {
+          this.isInitialized = false;
+          this.notifyListeners();
           return 'interrupted';
         }
+        if (!result.success || !this.loader.getIsLoaded()) {
+          const loadErrors =
+            result.errors?.length > 0
+              ? result.errors
+              : (this.loader.getLoadErrors?.() ?? []);
+          return this.failInit(
+            buildEquipmentLoadFailureError(loadErrors, result.itemsLoaded),
+          );
+        }
+      } catch (error) {
+        return this.failInit(
+          error instanceof Error
+            ? error
+            : new Error(`Can't load equipment data: ${String(error)}`),
+        );
       } finally {
         abort.dispose();
       }
     }
 
-    // Build name-to-ID mappings for all equipment
     this.buildNameMappings();
-
+    this.lastError = null;
     this.isInitialized = true;
+    this.notifyListeners();
     return 'ready';
-  };
+  }
 
   /**
    * Build name-to-ID mappings for fast lookups
@@ -450,21 +516,38 @@ export class EquipmentRegistry {
   };
 
   /**
-   * Check if registry is initialized
+   * Check if registry is initialized and backed by a complete load
    */
   isReady = (): boolean => {
-    return this.isInitialized;
+    return this.isInitialized && this.loader.getIsLoaded();
+  };
+
+  /**
+   * Last load failure error, or null when idle, loading, interrupted, or ready.
+   */
+  getError = (): Error | null => {
+    return this.lastError;
+  };
+
+  /**
+   * Subscribe to readiness/error transitions.
+   */
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   };
 
   /**
    * Reset the registry (for testing)
    */
   reset = (): void => {
-    this.nameToIdMap.clear();
-    this.idToTypeMap.clear();
-    this.similarIndex = null;
-    this.similarCache.clear();
+    this.clearNameMappings();
     this.isInitialized = false;
+    this.lastError = null;
+    this.inFlightInit = null;
+    this.notifyListeners();
   };
 }
 

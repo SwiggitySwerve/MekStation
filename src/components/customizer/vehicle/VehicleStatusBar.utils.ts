@@ -11,10 +11,13 @@ export type {
 export function formatVehicleWeight(
   weight: number | null,
   isLoading = false,
+  isUnavailable = false,
 ): string {
   return weight === null || !Number.isFinite(weight)
-    ? isLoading
-      ? 'Loading'
-      : 'Unknown'
+    ? isUnavailable
+      ? 'Unavailable'
+      : isLoading
+        ? 'Loading'
+        : 'Unknown'
     : formatTons(weight);
 }

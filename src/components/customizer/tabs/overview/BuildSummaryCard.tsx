@@ -127,13 +127,17 @@ export function BuildSummaryCard({
             label="Heat"
             testId="overview-stat-heat"
             caption={
-              stats.heatGeneration
-                ? describeHeatSources(stats.heatGeneration)
-                : 'At Full Fire'
+              stats.heatGenerated === undefined
+                ? stats.equipmentDataError
+                  ? "Can't load equipment data"
+                  : 'Equipment data unavailable'
+                : stats.heatGeneration
+                  ? describeHeatSources(stats.heatGeneration)
+                  : 'At Full Fire'
             }
           >
             <span className={STAT_STATUS_TEXT_CLASS[heatStatus]}>
-              {stats.heatGenerated}
+              {stats.heatGenerated ?? 'Unavailable'}
             </span>
             <span className="text-text-theme-secondary text-sm font-normal">
               {' '}
@@ -153,9 +157,30 @@ export function BuildSummaryCard({
               %
             </span>
           </StatTile>
-          <StatTile label="BV" testId="overview-stat-bv" caption="Battle Value">
-            <span className="text-text-theme-primary">
-              {stats.battleValue?.toLocaleString() ?? '-'}
+          <StatTile
+            label="BV"
+            testId="overview-stat-bv"
+            caption={
+              stats.battleValue === undefined && stats.equipmentDataUnavailable
+                ? stats.equipmentDataError
+                  ? "Can't load equipment data"
+                  : 'Equipment data unavailable'
+                : 'Battle Value'
+            }
+          >
+            <span
+              className={
+                stats.battleValue === undefined &&
+                stats.equipmentDataUnavailable
+                  ? STAT_STATUS_TEXT_CLASS.warning
+                  : 'text-text-theme-primary'
+              }
+            >
+              {stats.battleValue !== undefined
+                ? stats.battleValue.toLocaleString()
+                : stats.equipmentDataUnavailable
+                  ? 'Unavailable'
+                  : '-'}
             </span>
           </StatTile>
           <StatTile

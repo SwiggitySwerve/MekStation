@@ -60,10 +60,12 @@ export interface UnitStats {
   criticalSlotsPending?: number;
   /** Mounted items that are not placed yet. */
   unplacedItemCount?: number;
-  heatGenerated: number;
+  heatGenerated?: number;
   heatDissipation: number;
   heatGeneration?: IHeatGeneration;
   battleValue?: number;
+  equipmentDataUnavailable?: boolean;
+  equipmentDataError?: string;
   validationStatus: ValidationStatus;
   errorCount: number;
   warningCount: number;
@@ -151,6 +153,7 @@ export function UnitInfoBanner({
               stats.heatGenerated,
               stats.heatDissipation,
               stats.heatGeneration,
+              stats.equipmentDataError,
             )}
           />
           <BudgetStat
@@ -189,7 +192,23 @@ export function UnitInfoBanner({
         <div className="grid auto-cols-fr grid-flow-col gap-4">
           <SimpleStat
             label="BV"
-            value={stats.battleValue?.toLocaleString() ?? '-'}
+            value={
+              stats.battleValue !== undefined
+                ? stats.battleValue.toLocaleString()
+                : stats.equipmentDataUnavailable
+                  ? 'Unavailable'
+                  : '-'
+            }
+            status={
+              stats.battleValue === undefined && stats.equipmentDataUnavailable
+                ? 'warning'
+                : 'normal'
+            }
+            title={
+              stats.battleValue === undefined && stats.equipmentDataUnavailable
+                ? (stats.equipmentDataError ?? "Can't load equipment data")
+                : undefined
+            }
           />
         </div>
       </div>

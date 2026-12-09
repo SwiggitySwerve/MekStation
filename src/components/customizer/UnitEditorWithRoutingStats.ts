@@ -105,7 +105,8 @@ export function useUnitEditorRoutingStats(
     validation,
   } = input;
 
-  const { isReady: registryReady } = useEquipmentRegistry();
+  const { isReady: registryReady, error: registryError } =
+    useEquipmentRegistry();
   const equipmentCalcs = useEquipmentCalculations(equipment);
 
   const allocatedArmorPoints = useMemo(
@@ -165,35 +166,29 @@ export function useUnitEditorRoutingStats(
     [projectionInput, calculations.walkMP],
   );
 
-  const battleValue = useMemo(() => {
+  const battleValue = useMemo<number | undefined>(() => {
+    if (!registryReady) return undefined;
     try {
-      return registryReady
-        ? getCalculationService().calculateBattleValue(editableMech)
-        : 0;
+      return getCalculationService().calculateBattleValue(editableMech);
     } catch (error) {
       logger.warn('Failed to calculate BV:', error);
-      return 0;
+      return undefined;
     }
   }, [registryReady, editableMech]);
 
   const heatProfile = useMemo(() => {
-    const unavailable = {
-      heatGenerated: 0,
-      heatDissipated: calculations.totalHeatDissipation,
-      netHeat: -calculations.totalHeatDissipation,
-      alphaStrikeHeat: 0,
-      movementHeat: 0,
-      movementMode: 'running' as const,
-    };
+    if (!registryReady) return null;
     try {
-      return registryReady
-        ? getCalculationService().calculateHeatProfile(editableMech)
-        : unavailable;
+      return getCalculationService().calculateHeatProfile(editableMech);
     } catch (error) {
       logger.warn('Failed to calculate heat profile:', error);
-      return unavailable;
+      return null;
     }
-  }, [registryReady, editableMech, calculations.totalHeatDissipation]);
+  }, [registryReady, editableMech]);
+
+  const equipmentDataUnavailable =
+    !registryReady || battleValue === undefined || heatProfile === null;
+  const equipmentDataError = registryError?.message;
 
   const maxRunMP = useMemo(() => {
     const equipmentNames = equipment.map((item) => item.name);
@@ -243,10 +238,13 @@ export function useUnitEditorRoutingStats(
       criticalSlotsPlaced: totalSlotsUsed - slotPlacement.pendingSlots,
       criticalSlotsPending: slotPlacement.pendingSlots,
       unplacedItemCount: slotPlacement.unplacedItems,
-      heatGenerated: heatProfile.heatGenerated,
-      heatDissipation: heatProfile.heatDissipated,
-      heatGeneration: heatProfile,
+      heatGenerated: heatProfile?.heatGenerated,
+      heatDissipation:
+        heatProfile?.heatDissipated ?? calculations.totalHeatDissipation,
+      heatGeneration: heatProfile ?? undefined,
       battleValue,
+      equipmentDataUnavailable,
+      equipmentDataError,
       validationStatus: validation.status,
       errorCount: validation.errorCount,
       warningCount: validation.warningCount,
@@ -269,6 +267,8 @@ export function useUnitEditorRoutingStats(
       slotPlacement,
       heatProfile,
       battleValue,
+      equipmentDataUnavailable,
+      equipmentDataError,
     ],
   );
 
@@ -281,8 +281,9 @@ export function useUnitEditorRoutingStats(
       weightMax: tonnage,
       slotsUsed: totalSlotsUsed,
       slotsMax: totalSlots,
-      heatGenerated: heatProfile.heatGenerated,
-      heatDissipation: heatProfile.heatDissipated,
+      heatGenerated: heatProfile?.heatGenerated,
+      heatDissipation:
+        heatProfile?.heatDissipated ?? calculations.totalHeatDissipation,
       battleValue,
       equipmentCount: equipment.length,
       unassignedCount,
@@ -294,6 +295,7 @@ export function useUnitEditorRoutingStats(
     totalSlotsUsed,
     totalSlots,
     heatProfile,
+    calculations.totalHeatDissipation,
     battleValue,
   ]);
 

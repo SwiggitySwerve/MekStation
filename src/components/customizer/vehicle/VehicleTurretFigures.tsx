@@ -20,6 +20,7 @@ interface TurretFigurePanelProps {
   isOmni: boolean;
   overloaded: boolean | null;
   isReady: boolean;
+  isUnavailable?: boolean;
 }
 
 /** Presentation only; every mass and overload decision comes from construction. */
@@ -33,17 +34,33 @@ export function TurretFigurePanel({
   isOmni,
   overloaded,
   isReady,
+  isUnavailable = false,
 }: TurretFigurePanelProps): React.ReactElement {
-  const pending = !isReady && equipment === null && summary.issues.length === 0;
+  const isLoading = !isReady && !isUnavailable;
+  const pending =
+    isLoading && equipment === null && summary.issues.length === 0;
   const allowanceText = !isOmni
     ? 'Not applicable'
     : summary.allowance === null
       ? 'Unknown'
       : `${summary.allowance} t`;
   const figures = [
-    ['Mounted Equipment', formatVehicleWeight(mounted, !isReady)],
-    ['Qualifying Equipment', formatVehicleWeight(equipment, !isReady)],
-    ['Mechanism Weight', formatVehicleWeight(mechanism, pending)],
+    [
+      'Mounted Equipment',
+      formatVehicleWeight(mounted, isLoading, isUnavailable),
+    ],
+    [
+      'Qualifying Equipment',
+      formatVehicleWeight(equipment, isLoading, isUnavailable),
+    ],
+    [
+      'Mechanism Weight',
+      formatVehicleWeight(
+        mechanism,
+        pending,
+        isUnavailable && equipment === null && summary.issues.length === 0,
+      ),
+    ],
     ['Omni Allowance', allowanceText],
     ...(isOmni
       ? [
@@ -51,14 +68,21 @@ export function TurretFigurePanel({
             'Required Mechanism Mass',
             formatVehicleWeight(
               summary.required,
-              !isReady && equipment === null && summary.issues.length === 0,
+              isLoading && equipment === null && summary.issues.length === 0,
+              isUnavailable &&
+                equipment === null &&
+                summary.issues.length === 0,
             ),
           ],
           [
             'Remaining Allowance',
             formatVehicleWeight(
               summary.remaining,
-              !isReady &&
+              isLoading &&
+                summary.required === null &&
+                summary.allowance !== null &&
+                summary.issues.length === 0,
+              isUnavailable &&
                 summary.required === null &&
                 summary.allowance !== null &&
                 summary.issues.length === 0,
@@ -78,7 +102,7 @@ export function TurretFigurePanel({
           <div key={label} className="min-w-0">
             <dt className={cs.text.label}>{label}</dt>
             <dd
-              className={`${value === 'Unknown' || value === 'Loading' ? cs.text.valueWarning : overloaded ? cs.text.valueNegative : cs.text.value} min-w-0 break-words`}
+              className={`${value === 'Unknown' || value === 'Loading' || value === 'Unavailable' ? cs.text.valueWarning : overloaded ? cs.text.valueNegative : cs.text.value} min-w-0 break-words`}
             >
               {value}
             </dd>
@@ -104,7 +128,8 @@ export function VehicleTurretFigures({
 }): React.ReactElement {
   const state = useVehicleStore((s) => s);
   const { turret, secondaryTurret, isOmni } = state;
-  const { isReady } = useEquipmentRegistry();
+  const { isReady, error } = useEquipmentRegistry();
+  const isUnavailable = !isReady && Boolean(error);
   const lookup = getEquipmentLookupService();
   const weights = computeVehicleWeightFigures(state, (id) =>
     isReady ? lookup.getById(id) : undefined,
@@ -121,6 +146,7 @@ export function VehicleTurretFigures({
         isOmni={isOmni}
         overloaded={weights.primaryAllowanceOverloaded}
         isReady={isReady}
+        isUnavailable={isUnavailable}
       />
       {!isVTOL && (
         <TurretFigurePanel
@@ -133,6 +159,7 @@ export function VehicleTurretFigures({
           isOmni={isOmni}
           overloaded={weights.secondaryAllowanceOverloaded}
           isReady={isReady}
+          isUnavailable={isUnavailable}
         />
       )}
     </div>

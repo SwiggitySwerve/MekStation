@@ -34,7 +34,7 @@ export function CustomizerCatalogBoundary({
         </div>
       )}
       <CustomizerLoadingSkeleton
-        label={`Loading ${family}`}
+        label={error ? `${family} unavailable` : `Loading ${family}`}
         family={family}
         tabs={tabs}
         diagram={diagram}

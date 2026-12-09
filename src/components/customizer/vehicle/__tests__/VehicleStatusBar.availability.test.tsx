@@ -21,9 +21,10 @@ import { computeSupportStructureWeight } from '@/utils/construction/vehicle/supp
 import { VehicleStatusBar } from '../VehicleStatusBar';
 
 let mockReady = true;
+let mockError: Error | null = null;
 const catalog = new Map<string, IEquipmentItem>();
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({ isReady: mockReady }),
+  useEquipmentRegistry: () => ({ isReady: mockReady, error: mockError }),
 }));
 const item = (id: string, weight: number): IEquipmentItem => ({
   id,
@@ -68,6 +69,7 @@ const value = (label: string) =>
 beforeEach(() => {
   localStorage.clear();
   mockReady = true;
+  mockError = null;
   catalog.clear();
   jest.restoreAllMocks();
   jest
@@ -203,4 +205,14 @@ it('transports structural tech zero to the existing support chassis owner', () =
     expectedDelta,
     5,
   );
+});
+
+it('shows Unavailable for weight, validation, and BV when catalog load fails', () => {
+  mockReady = false;
+  mockError = new Error("Can't load equipment data");
+  const store = make({ equipment: [mount('source-instance')] });
+  render(tree(store));
+  expect(value('Weight Free')).toBe('Unavailable');
+  expect(value('Valid')).toBe('Unavailable');
+  expect(value('BV')).toBe('Unavailable');
 });

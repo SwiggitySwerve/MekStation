@@ -362,6 +362,26 @@ describe('UnitInfoBanner', () => {
 
     expect(screen.getByText('-')).toBeInTheDocument();
   });
+
+  it('shows Unavailable instead of 0 for heat and BV when equipment data is unavailable', () => {
+    const stats = createStats({
+      battleValue: undefined,
+      heatGenerated: undefined,
+      heatDissipation: 10,
+      equipmentDataUnavailable: true,
+      equipmentDataError: "Can't load equipment data: weapons/energy-ppc.json",
+    });
+    render(<UnitInfoBanner stats={stats} />);
+
+    const bvCell = screen.getByTestId('unit-info-stat-bv');
+    expect(bvCell).toHaveTextContent('Unavailable');
+    expect(bvCell).not.toHaveTextContent(/\b0\b/);
+
+    const heatCell = screen.getByTestId('unit-info-stat-heat');
+    expect(heatCell).toHaveTextContent('Unavailable');
+    expect(heatCell).toHaveTextContent('/ 10');
+    expect(heatCell).not.toHaveTextContent(/^Heat0/);
+  });
   it('keeps seven cells, with movement and conditional Run+ in one, in the compact workbench', () => {
     const { rerender } = render(
       <UnitInfoBanner stats={createStats()} compact />,

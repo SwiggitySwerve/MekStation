@@ -60,19 +60,28 @@ function statTestId(label: string): string {
 interface SimpleStatProps {
   label: string;
   value: number | string;
+  status?: StatStatus;
+  title?: string;
 }
 
 /** Value-only readout; a bar-height spacer keeps it level with budget stats. */
 export function SimpleStat({
   label,
   value,
+  status = 'normal',
+  title,
 }: SimpleStatProps): React.ReactElement {
   return (
-    <div className={styles.box} data-testid={statTestId(label)}>
+    <div
+      className={styles.box}
+      data-testid={statTestId(label)}
+      data-status={status !== 'normal' ? status : undefined}
+      title={title}
+    >
       <span className={styles.label}>{label}</span>
       <span className="flex flex-col items-stretch gap-[3px]">
         <span
-          className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status.normal}`}
+          className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status[status]}`}
         >
           {value}
         </span>
@@ -172,12 +181,14 @@ export function MovementStat({
 
 interface BudgetStatProps {
   label: string;
-  current: number;
+  current: number | undefined;
   max: number;
   /** Display text for the current value. */
   format?: (value: number) => string;
   /** Display text for the maximum; defaults to `format`. */
   formatMax?: (value: number) => string;
+  /** Display text when `current` is unavailable. */
+  unavailableText?: string;
   unit?: string;
   status?: StatStatus;
   /** Hover/focus explanation; also makes the readout focusable. */
@@ -198,6 +209,7 @@ export function BudgetStat({
   max,
   format = String,
   formatMax = format,
+  unavailableText = 'Unavailable',
   unit = '',
   status = 'normal',
   title,
@@ -205,8 +217,10 @@ export function BudgetStat({
   phoneDetail = false,
 }: BudgetStatProps): React.ReactElement {
   const tooltipId = useId();
-  const currentText = format(current);
+  const currentText = current === undefined ? unavailableText : format(current);
   const maxText = `${formatMax(max)}${unit ? ` ${unit}` : ''}`;
+  const fillWidth =
+    current === undefined ? 0 : getBudgetFill(current, max) * 100;
   return (
     <div
       className={`${styles.box} ${workbenchStyles.budgetStat} ${title ? workbenchStyles.explainedStat : ''}`}
@@ -238,7 +252,7 @@ export function BudgetStat({
             className={workbenchStyles.budgetFill}
             data-status={status}
             style={{
-              width: `${getBudgetFill(current, max) * 100}%`,
+              width: `${fillWidth}%`,
               background: STAT_STATUS_FILL_COLOR[status],
             }}
           />

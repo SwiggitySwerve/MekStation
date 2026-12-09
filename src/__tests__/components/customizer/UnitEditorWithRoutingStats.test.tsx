@@ -89,7 +89,11 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   const { result, rerender } = renderHook(() =>
     useUnitEditorRoutingStats(values),
   );
-  expect(result.current.unitStats.battleValue).toBe(0);
+  expect(result.current.unitStats.battleValue).toBeUndefined();
+  expect(result.current.unitStats.heatGenerated).toBeUndefined();
+  expect(result.current.unitStats.equipmentDataUnavailable).toBe(true);
+  expect(result.current.mobileLoadoutStats.battleValue).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
     isReady: true,
     recheckReady: jest.fn(),
@@ -99,9 +103,27 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   rerender();
   expect(result.current.unitStats.battleValue).toBe(2000);
   expect(result.current.unitStats.heatGenerated).toBe(29);
+  expect(result.current.unitStats.equipmentDataUnavailable).toBe(false);
   expect(result.current.unitStats.heatGeneration).toMatchObject({
     alphaStrikeHeat: 27,
     movementHeat: 2,
     movementMode: 'running',
   });
+});
+
+test('failed registry surfaces unavailable error state instead of zero BV or heat', () => {
+  const values = input();
+  jest.mocked(useEquipmentRegistry).mockReturnValue({
+    isReady: false,
+    recheckReady: jest.fn(),
+    error: new Error("Can't load equipment data: weapons/energy-ppc.json"),
+    retry: jest.fn(),
+  });
+  const { result } = renderHook(() => useUnitEditorRoutingStats(values));
+  expect(result.current.unitStats.battleValue).toBeUndefined();
+  expect(result.current.unitStats.heatGenerated).toBeUndefined();
+  expect(result.current.unitStats.equipmentDataUnavailable).toBe(true);
+  expect(result.current.unitStats.equipmentDataError).toContain(
+    'weapons/energy-ppc.json',
+  );
 });

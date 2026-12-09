@@ -68,9 +68,9 @@ const DEFAULT_STATS: MobileLoadoutStats = {
   weightMax: 0,
   slotsUsed: 0,
   slotsMax: 78,
-  heatGenerated: 0,
+  heatGenerated: undefined,
   heatDissipation: 10,
-  battleValue: 0,
+  battleValue: undefined,
   equipmentCount: 0,
   unassignedCount: 0,
 };
