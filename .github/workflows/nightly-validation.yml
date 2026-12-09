@@ -364,7 +364,7 @@ jobs:
   #
   # Needs the chromium browser (flow-checkpoint + anchor-captured
   # re-mints drive a live Playwright journey against the self-booted
-  # production standalone server, mirroring e2e-full's own browser-cache steps
+  # production standalone server, mirroring e2e-full-shard's browser-cache steps
   # above) plus a full node_modules install (fast-forward re-mints run
   # via jest, headless, no browser).
   # ---------------------------------------------------------------

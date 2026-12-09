@@ -405,6 +405,9 @@ export function assertShardsCoverCensus(shardLists, census) {
  * first-attempt result when its first attempt had the expected status
  * (test.fail() rows expect 'failed'), retry-only when only a retry did, and
  * failed when no attempt did. Retry-only passes are named, never folded in.
+ * A test is skipped only when every attempt skipped: like Playwright, a failure
+ * followed by a runtime skip on the retry (reported with expectedStatus
+ * 'skipped') is flaky, so it lands in retry-only.
  */
 export function retryAccounting(tests) {
   const firstAttempt = [];
@@ -414,7 +417,11 @@ export function retryAccounting(tests) {
   for (const test of [...tests].sort((a, b) => compare(a.key, b.key))) {
     const attempts = [...test.results].sort((a, b) => a.retry - b.retry);
     const expected = test.expectedStatus ?? 'passed';
-    if (attempts.at(-1)?.status === 'skipped') skipped.push(test.key);
+    if (
+      attempts.length > 0 &&
+      attempts.every(({ status }) => status === 'skipped')
+    )
+      skipped.push(test.key);
     else if (attempts[0]?.status === expected) firstAttempt.push(test.key);
     else if (attempts.at(-1)?.status === expected)
       retryOnly.push({ key: test.key, attempts: attempts.length });

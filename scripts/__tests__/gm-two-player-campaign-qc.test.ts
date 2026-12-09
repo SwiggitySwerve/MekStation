@@ -583,9 +583,10 @@ describe('GM and two-player campaign QC runner', () => {
   });
 
   it('pins the armed/unarmed split to the nightly workflow, so the two cannot drift', () => {
-    // Nightly Validation's e2e-full job is the reference: step A runs the
-    // suite unarmed with `--grep-invert "<rows>"`; step B runs the privacy
-    // spec with `--grep "<rows>"` under
+    // Nightly Validation's e2e-full-shard matrix (3 shards) is the reference:
+    // step A runs the suite unarmed through `run-ci-e2e.mjs --suite-set
+    // nightly`, whose census excludes NIGHTLY_GREP_INVERT; step B (shard 1
+    // only) runs the privacy spec with `--grep "<rows>"` under
     // MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE. A change to either side
     // without the other reds here.
     // A text read, not a YAML parse: under jest the `yaml` package resolves

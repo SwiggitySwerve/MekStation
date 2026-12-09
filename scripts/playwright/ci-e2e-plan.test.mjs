@@ -920,13 +920,19 @@ test('retry accounting names retry-only passes and keeps expected failures first
       row('red', 'passed', 'failed', 'failed', 'timedOut'),
       row('xfail', 'failed', 'failed'),
       row('skip', 'skipped', 'skipped'),
+      // Playwright reports the last attempt's expectedStatus; a failure then a
+      // runtime skip on the retry is flaky there, so it is retry-only here.
+      row('fail-then-skip', 'skipped', 'failed', 'skipped'),
     ]),
     {
       firstAttempt: [
         '[chromium] › a.spec.ts › pass',
         '[chromium] › a.spec.ts › xfail',
       ],
-      retryOnly: [{ key: '[chromium] › a.spec.ts › flaky', attempts: 2 }],
+      retryOnly: [
+        { key: '[chromium] › a.spec.ts › fail-then-skip', attempts: 2 },
+        { key: '[chromium] › a.spec.ts › flaky', attempts: 2 },
+      ],
       failed: ['[chromium] › a.spec.ts › red'],
       skipped: ['[chromium] › a.spec.ts › skip'],
     },

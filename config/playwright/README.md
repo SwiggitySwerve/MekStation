@@ -8,7 +8,9 @@ Every invocation collects the live Chromium census. First-attempt passing
 durations in `ci-durations.json` are scheduling weights, never cached test
 results. A new test without a weight still runs and gets the largest recorded
 weight; a test the census lists as skipped (`test.skip`/`test.fixme`) never
-runs and weighs nothing. A `test.fail()` test's first-attempt expected failure
+runs, so when it has no recorded weight it weighs nothing instead (a skipped
+test that still has a recorded weight keeps it until the weights are
+refreshed). A `test.fail()` test's first-attempt expected failure
 is recorded like a pass. Missing specs, duplicates, collection errors or
 invalid weights fail.
 
