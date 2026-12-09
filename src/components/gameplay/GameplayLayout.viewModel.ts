@@ -1,4 +1,5 @@
 import type {
+  IGameCreatedPayload,
   IGameSession,
   IHexCoordinate,
   IHexGrid,
@@ -11,12 +12,11 @@ import {
   type IFogProjection,
   type IUnitStateToTokenFlags,
 } from '@/lib/gameplay/unitStateToToken';
-import { Facing, GamePhase, GameSide } from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
 import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
-/** Facing shown for a last-known contact the viewer never observed. */
-export const NEVER_OBSERVED_CONTACT_FACING = Facing.North;
 
 /** What the viewer last saw of an enemy contact while it was visible. */
 export interface IFogContactObservation {
@@ -100,9 +100,7 @@ export interface IBuildGameplayTokensParams {
    * position and facing are recorded here; once it drops out of
    * sensor/visual range the ghost token freezes at that last OBSERVED
    * hex and facing instead of leaking the live values every render.
-   * Optional; without an observation the ghost falls back to the live
-   * position (legacy deployment-intel behavior) and the neutral
-   * `NEVER_OBSERVED_CONTACT_FACING`.
+   * A contact never observed shows its public deploy placement instead.
    */
   readonly fogContactMemory?: Map<string, IFogContactObservation>;
   /** Unit whose activation it is (phase queue projection); marked on the board. */
@@ -149,25 +147,44 @@ function recordVisibleFogContact(
   }
 }
 
+/**
+ * The public deploy hex and facing of every GameCreated unit: what any
+ * viewer knows of a contact it has never observed.
+ */
+function deployObservationsFor(
+  session: IGameSession,
+): ReadonlyMap<string, IFogContactObservation> {
+  const created = session.events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  if (!created) return new Map();
+  const { units } = created.payload as IGameCreatedPayload;
+  const placements = deployPlacementsFor(units);
+  return new Map(units.map((unit, index) => [unit.id, placements[index]]));
+}
+
+/** Null means the viewer has nothing public to show: withhold the token. */
 function buildFogProjection(
   params: IBuildGameplayTokensParams,
   unitId: string,
-  state: IGameSession['currentState']['units'][string],
   visibility: ITokenVisibility,
-): IFogProjection {
+  deployObservations: ReadonlyMap<string, IFogContactObservation>,
+): IFogProjection | null {
   if (params.config.fogOfWar !== true) return {};
   // Under fog every token is marked; the map withholds an unmarked one.
   if (visibility.isOwnedSide) {
     return { fogStatus: 'visible', sensorRange: DEFAULT_FOG_SENSOR_RANGE };
   }
   if (visibility.isVisibleEnemy) return { fogStatus: 'visible' };
-  const observed = params.fogContactMemory?.get(unitId);
+  const known =
+    params.fogContactMemory?.get(unitId) ?? deployObservations.get(unitId);
+  if (!known) return null;
   return {
     fogStatus: 'lastKnown',
-    lastKnownPosition: observed?.position ?? state.position,
+    lastKnownPosition: known.position,
     // Overrides the live facing on the token, so every board shows the
-    // facing as last observed (fails closed to a neutral default).
-    facing: observed?.facing ?? NEVER_OBSERVED_CONTACT_FACING,
+    // facing as last observed.
+    facing: known.facing,
   };
 }
 
@@ -228,27 +245,40 @@ function buildTokenFlags(
 export function buildGameplayTokens(
   params: IBuildGameplayTokensParams,
 ): IUnitToken[] {
-  return Object.entries(params.currentState.units).map(([unitId, state]) => {
-    const unitInfo = params.unitInfoLookup[unitId] || {
-      name: 'Unknown',
-      side: GameSide.Player,
-    };
-    const visibility = deriveTokenVisibility(params, unitId, unitInfo, state);
-    // Fog contact memory (audit 2026-06-09 G, W5.1a): record the
-    // position of every currently-visible fogged enemy; when the
-    // contact is later hidden, freeze the ghost at the last OBSERVED
-    // hex. A never-observed contact has no memory entry and falls
-    // back to its live position (matches the legacy deployment-intel
-    // behavior and callers that pass no memory map).
-    recordVisibleFogContact(params, unitId, state, visibility);
+  const deployObservations =
+    params.config.fogOfWar === true
+      ? deployObservationsFor(params.session)
+      : new Map<string, IFogContactObservation>();
+  return Object.entries(params.currentState.units).flatMap(
+    ([unitId, state]) => {
+      const unitInfo = params.unitInfoLookup[unitId] || {
+        name: 'Unknown',
+        side: GameSide.Player,
+      };
+      const visibility = deriveTokenVisibility(params, unitId, unitInfo, state);
+      // Fog contact memory (audit 2026-06-09 G, W5.1a): record the
+      // position of every currently-visible fogged enemy; when the
+      // contact is later hidden, freeze the ghost at the last OBSERVED
+      // hex. A never-observed contact shows its deploy placement.
+      recordVisibleFogContact(params, unitId, state, visibility);
+      const fog = buildFogProjection(
+        params,
+        unitId,
+        visibility,
+        deployObservations,
+      );
+      if (!fog) return [];
 
-    return unitStateToToken(
-      unitId,
-      state,
-      unitInfo,
-      buildTokenFlags(params, unitId, unitInfo, visibility),
-      buildFogProjection(params, unitId, state, visibility),
-      visibility.isHidden,
-    );
-  });
+      return [
+        unitStateToToken(
+          unitId,
+          state,
+          unitInfo,
+          buildTokenFlags(params, unitId, unitInfo, visibility),
+          fog,
+          visibility.isHidden,
+        ),
+      ];
+    },
+  );
 }

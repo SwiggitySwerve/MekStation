@@ -1,6 +1,7 @@
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   Facing,
+  GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
@@ -17,7 +18,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   buildGameplayTokens,
-  NEVER_OBSERVED_CONTACT_FACING,
   type IFogContactObservation,
 } from '../GameplayLayout.viewModel';
 
@@ -97,9 +97,27 @@ function makeState(): IGameState {
   };
 }
 
+/**
+ * The public GameCreated seed: the attacker deploys first on the player
+ * side and the target first on the opponent side, so deployPlacementsFor
+ * puts the target at (-2,-5) facing South.
+ */
+const GAME_CREATED_EVENT = {
+  type: GameEventType.GameCreated,
+  payload: {
+    units: [
+      { id: 'attacker', side: GameSide.Player },
+      { id: 'target', side: GameSide.Opponent },
+    ],
+  },
+};
+const TARGET_DEPLOY_HEX = { q: -2, r: -5 };
+const TARGET_DEPLOY_FACING = Facing.South;
+
 function makeSession(
   currentState: IGameState,
   grid: IHexGrid,
+  events: readonly unknown[] = [GAME_CREATED_EVENT],
 ): {
   readonly session: IGameSession;
   readonly visibilityState: IGameState & {
@@ -120,7 +138,7 @@ function makeSession(
     config,
     currentState,
     units: [],
-    events: [],
+    events,
     sideOwners,
   } as unknown as IGameSession;
 
@@ -234,18 +252,62 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
     });
   });
 
-  it('falls back to the live position for a never-observed contact', () => {
+  it('shows a never-observed contact at its public deploy hex and facing, and does not follow it unseen', () => {
     const grid = makeWoodsGrid();
     const fogContactMemory = new Map<string, IFogContactObservation>();
 
-    // Contact starts hidden and was never observed — the only known
-    // intel is the deployment-time position, which is what legacy
-    // callers (no memory map) also surface.
-    const neverSeen = buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid);
+    // Never observed: the only public intel is the GameCreated deploy
+    // placement, not the live hex or facing.
+    const neverSeen = buildTargetToken(
+      { q: 3, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.Northwest,
+    );
     expect(neverSeen).toMatchObject({
       fogStatus: 'lastKnown',
-      lastKnownPosition: { q: 3, r: 0 },
+      lastKnownPosition: TARGET_DEPLOY_HEX,
+      facing: TARGET_DEPLOY_FACING,
     });
+
+    // It moves and turns while still unseen: the ghost stays put.
+    const movedUnseen = buildTargetToken(
+      { q: 4, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.Northeast,
+    );
+    expect(movedUnseen).toMatchObject({
+      fogStatus: 'lastKnown',
+      lastKnownPosition: TARGET_DEPLOY_HEX,
+      facing: TARGET_DEPLOY_FACING,
+    });
+  });
+
+  it('withholds a never-observed contact that has no deploy placement', () => {
+    const currentState = makeState();
+    const { session, visibilityState } = makeSession(
+      currentState,
+      makeWoodsGrid(),
+      [],
+    );
+    const tokens = buildGameplayTokens({
+      currentState,
+      config: session.config,
+      session,
+      unitInfoLookup: {
+        attacker: { name: 'Attacker', side: GameSide.Player },
+        target: { name: 'Target', side: GameSide.Opponent },
+      },
+      selectedUnitId: null,
+      validTargetIds: [],
+      activeTargetId: null,
+      playerSide: GameSide.Player,
+      localFogPlayerId: 'player-1',
+      visibilityState,
+      fogContactMemory: new Map<string, IFogContactObservation>(),
+    });
+    expect(tokens.map((token) => token.unitId)).toEqual(['attacker']);
   });
 
   it('keeps the last observed facing while the contact turns unseen', () => {
@@ -300,14 +362,14 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
     const grid = makeWoodsGrid();
     const fogContactMemory = new Map<string, IFogContactObservation>();
 
-    // Never observed: neutral facing.
+    // Never observed: deploy facing, not the live one.
     const unseen = buildTargetToken(
       { q: 3, r: 0 },
       fogContactMemory,
       grid,
-      Facing.South,
+      Facing.Southwest,
     );
-    expect(unseen?.facing).toBe(NEVER_OBSERVED_CONTACT_FACING);
+    expect(unseen?.facing).toBe(TARGET_DEPLOY_FACING);
     // In view facing Northeast.
     const seen = buildTargetToken(
       { q: 0, r: 1 },
@@ -330,21 +392,6 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
       fogStatus: 'lastKnown',
       facing: Facing.Northeast,
     });
-  });
-
-  it('shows a never-observed contact at the neutral facing, not its live one', () => {
-    const grid = makeWoodsGrid();
-    const neverSeen = buildTargetToken(
-      { q: 3, r: 0 },
-      new Map<string, IFogContactObservation>(),
-      grid,
-      Facing.South,
-    );
-    expect(neverSeen).toMatchObject({
-      fogStatus: 'lastKnown',
-      facing: NEVER_OBSERVED_CONTACT_FACING,
-    });
-    expect(NEVER_OBSERVED_CONTACT_FACING).not.toBe(Facing.South);
   });
 });
 
@@ -377,7 +424,7 @@ describe('buildGameplayTokens', () => {
       fogStatus: 'lastKnown',
       isValidTarget: false,
       isActiveTarget: false,
-      lastKnownPosition: { q: 3, r: 0 },
+      lastKnownPosition: TARGET_DEPLOY_HEX,
     });
   });
 
