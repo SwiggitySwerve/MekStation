@@ -16,20 +16,15 @@ const SRC = path.resolve(__dirname, '../..');
 const entries = Object.entries(UNOWNED_APPEND_ALLOWED_TEST_FILES);
 
 describe('unowned-append test-file allow-list', () => {
-  it('holds no more files per category than today (it only shrinks)', () => {
+  it('holds exactly the ceiling per category (it only shrinks: lower the ceiling with each removal)', () => {
     const counts: Record<UnownedAppendCategory, number> = {
       'production-path': 0,
       'fixture-fold-equal': 0,
       'fixture-fold-diverges': 0,
     };
     for (const [, entry] of entries) counts[entry.category] += 1;
-    for (const category of Object.keys(counts) as UnownedAppendCategory[]) {
-      expect([category, counts[category]]).toEqual([
-        category,
-        Math.min(counts[category], UNOWNED_APPEND_CATEGORY_CEILINGS[category]),
-      ]);
-    }
-    expect(entries.length).toBeLessThanOrEqual(80);
+    expect(counts).toEqual(UNOWNED_APPEND_CATEGORY_CEILINGS);
+    expect(entries).toHaveLength(62);
   });
 
   it('names existing test files, each with a reason', () => {

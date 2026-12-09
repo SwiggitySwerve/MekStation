@@ -37,74 +37,137 @@ const OWNER = new Set([
  * - test-or-fixture: permanent; fixtures, stories and harness pages.
  * - production-follow-up: owed fixes; this set may only shrink (see the
  *   PRODUCTION_FOLLOW_UPS check below).
- * - checkpoint-carrier: permanent, and narrower than a function; see
- *   CHECKPOINT_CARRIERS.
+ * - checkpoint-carrier: permanent; a literal that only carries a session's
+ *   events into a checkpoint row, which recovery refolds (see its entry).
+ *
+ * An entry exempts exactly the literals in `shapes`, by source text with all
+ * whitespace removed, and as many of each as listed: never the function as a
+ * whole, so another literal in it (a nested callback included) is still an
+ * offender, and so is the same shape anywhere else. Editing a listed literal
+ * is a deliberate edit of its entry.
  */
 interface IAllowedBuilder {
-  readonly kind: 'test-or-fixture' | 'production-follow-up';
+  readonly kind:
+    | 'test-or-fixture'
+    | 'production-follow-up'
+    | 'checkpoint-carrier';
   readonly reason: string;
+  readonly shapes: readonly string[];
 }
+
+const MATCH_RECOVERY_CARRIER =
+  'src/lib/multiplayer/server/MatchRecovery.ts#recoveredCheckpoint';
+const MATCH_PROJECTOR =
+  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
 
 const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
   'src/__fixtures__/gameplay/demoSession.ts#createDemoSession': {
     kind: 'test-or-fixture',
     reason: 'demo fixture: a hand-built state over a three-event log',
+    shapes: [
+      '{id:gameId,createdAt:now,updatedAt:now,config,units:[playerUnit,opponentUnit],events,currentState:gameState,}',
+    ],
   },
   'src/components/gameplay/CombatPlanningPanel.stories.tsx#createSession': {
     kind: 'test-or-fixture',
     reason: 'Storybook fixture: a hand-built state with an empty log',
+    shapes: [
+      "{id:'storybook-combat-session',createdAt:'2026-04-29T03:00:00.000Z',updatedAt:'2026-04-29T03:14:00.000Z',config:{mapRadius:5,turnLimit:12,victoryConditions:['destroy_opponent'],optionalRules:[],},units,events:[],currentState:{gameId:'storybook-combat-session',status:GameStatus.Active,turn:2,phase,activationIndex:0,initiativeWinner:GameSide.Player,firstMover:GameSide.Opponent,units:{atlas:createUnitState('atlas',GameSide.Player,{q:0,r:0},playerLockState,),hunchback:createUnitState('hunchback',GameSide.Opponent,{q:3,r:-1},LockState.Pending,),},turnEvents:[],},}",
+    ],
   },
   'src/pages/e2e/intel-tier-projection.tsx#buildSyntheticSession': {
     kind: 'test-or-fixture',
     reason: 'E2E harness page: a hand-built state with an empty log',
+    shapes: [
+      "{id:'intel-tier-harness-session',createdAt:'2026-05-21T00:00:00.000Z',updatedAt:'2026-05-21T00:00:00.000Z',units:[friendlyUnit,opponentUnit],currentState,events:[],config:{mapRadius:5,turnLimit:0,victoryConditions:['elimination'],optionalRules:[],},sideOwners:{[GameSide.Player]:VIEWER_PLAYER_ID,[GameSide.Opponent]:OPPONENT_PLAYER_ID,},}",
+    ],
   },
   'src/testing/tactical-map.combat-scenarios.core.ts#tacticalMapCombatSession':
     {
       kind: 'test-or-fixture',
       reason:
         'tactical-map scenario harness: overlays a hand-built combat state',
+      shapes: [
+        '{...session,currentState:{...session.currentState,...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
+      ],
     },
-  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector':
-    {
-      kind: 'production-follow-up',
-      reason:
-        'replay projector initial value: a frozen sentinel session with an empty log, replaced by the first applied event',
-    },
+  [MATCH_PROJECTOR]: {
+    kind: 'production-follow-up',
+    reason:
+      'replay projector initial value: a frozen sentinel session with an empty log, replaced by the first applied event',
+    shapes: [
+      "{id:matchId,matchId,createdAt:'',updatedAt:'',config:SENTINEL_CONFIG,units:Object.freeze([]),events:Object.freeze([]),currentState:SENTINEL_STATE,}",
+    ],
+  },
   'src/simulation/generator/ScenarioGenerator.ts#generate': {
     kind: 'production-follow-up',
     reason: 'simulation scenario: a hand-built initial state with an empty log',
+    shapes: [
+      '{id:`sim-${config.seed}`,createdAt:now,updatedAt:now,config:gameConfig,units:gameUnits,events:[],currentState:gameState,}',
+    ],
   },
   'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
     kind: 'production-follow-up',
     reason:
       'simulation snapshot load: a hand-built state beside the saved events',
+    shapes: [
+      '{id:`snapshot-${snapshot.seed}`,createdAt:snapshot.timestamp,updatedAt:snapshot.timestamp,config:gameConfig,units:[],events:snapshot.events,currentState:{gameId:`snapshot-${snapshot.seed}`,status:GameStatus.Active,turn:1,phase:GamePhase.Initiative,activationIndex:0,units:{},turnEvents:[],},}',
+    ],
   },
   'src/simulation/runner/SimulationRunner.nativeUnits.ts#tryResolveNativeRunnerHit':
     {
       kind: 'production-follow-up',
       reason:
         'native-unit hit resolution: wraps the runner state and log for one resolver call',
+      shapes: [
+        '{id:options.gameId,config:created.config,units:created.units,events:[...events],currentState,createdAt:events[0].timestamp,updatedAt:events[0].timestamp,}',
+      ],
     },
   'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
     {
       kind: 'production-follow-up',
       reason:
         'rewrites the declaration and refolds with deriveFoldedState (owned); F2 follow-up: build the declaration complete before append',
+      shapes: [
+        '{...session,events,currentState:deriveFoldedState(session.id,events),}',
+      ],
     },
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack': {
     kind: 'production-follow-up',
     reason:
       'appends AttackLocked to the log without folding it; leaves with the build under §193',
+    shapes: [
+      '{...updatedSession,events:[...updatedSession.events,createAttackLockedEvent(updatedSession.id,updatedSession.events.length,session.currentState.turn,payload.attackerId,),],}',
+    ],
   },
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction': {
     kind: 'production-follow-up',
     reason: 'undo: drops the last event and replays to the previous sequence',
+    shapes: [
+      '{...session,events:session.events.slice(0,-1),currentState:replayToSequence(session,previousSequence),updatedAt:newDate().toISOString(),}',
+    ],
+  },
+  /**
+   * MatchRecovery's literal only carries a recovered match's events into its
+   * checkpoint row. A later recovery reads the row back through JSON.parse and
+   * rebuilds every derived field with foldMatchSession; it never reads the
+   * row's currentState. Nothing appends onto it, and the A6 collector logged
+   * no unowned append from it over the full unit project. If code ever appends
+   * onto it, it must become owned first: pass the owned session itself (drop
+   * the copy) or mark the copy with markNotFolded so appendEvent refuses it.
+   */
+  [MATCH_RECOVERY_CARRIER]: {
+    kind: 'checkpoint-carrier',
+    reason:
+      'checkpoint row carrier: events only; recovery refolds them and never reads currentState',
+    shapes: ['{...state,events:[...state.events]}'],
   },
 };
 
 /**
  * The production-follow-up entries as of A6. Fixing one removes it here and
- * from ALLOWED; adding one is a deliberate edit of this list.
+ * from ALLOWED and lowers the ceiling; adding one is a deliberate edit of all
+ * three.
  */
 const PRODUCTION_FOLLOW_UPS = [
   'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
@@ -117,53 +180,46 @@ const PRODUCTION_FOLLOW_UPS = [
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 7;
 
-interface ICheckpointCarrier {
-  /** The literal's source text with all whitespace removed. */
-  readonly shape: string;
-  readonly reason: string;
-}
-
-/**
- * checkpoint-carrier (permanent): one literal of one exact shape in one
- * function, never the whole function or file. A second literal there, or the
- * same shape anywhere else, is still an offender.
- *
- * MatchRecovery's literal only carries a recovered match's events into its
- * checkpoint row. A later recovery reads the row back through JSON.parse and
- * rebuilds every derived field with foldMatchSession; it never reads the
- * row's currentState. Nothing appends onto it, and the A6 collector logged no
- * unowned append from it over the full unit project. If code ever appends
- * onto it, it must become owned first: pass the owned session itself (drop
- * the copy) or mark the copy with markNotFolded so appendEvent refuses it.
- */
-const MATCH_RECOVERY_CARRIER =
-  'src/lib/multiplayer/server/MatchRecovery.ts#recoveredCheckpoint';
-
-const CHECKPOINT_CARRIERS: Readonly<Record<string, ICheckpointCarrier>> = {
-  [MATCH_RECOVERY_CARRIER]: {
-    shape: '{...state,events:[...state.events]}',
-    reason:
-      'checkpoint row carrier: events only; recovery refolds them and never reads currentState',
-  },
-};
-
 interface ISessionLiteral {
   /** `<repo-relative file>:<line>` */
   readonly at: string;
+  /** The literal's source text with all whitespace removed. */
   readonly shape: string;
 }
 
 type SessionLiteralHits = ReadonlyMap<string, readonly ISessionLiteral[]>;
 
-/** Literals outside the owner, ALLOWED and the exact checkpoint carriers. */
+/**
+ * Literals the owner did not build and no ALLOWED entry lists: per function,
+ * each listed shape exempts one literal, as many times as it is listed.
+ */
 function offendersOf(hits: SessionLiteralHits): string[] {
   return [...hits]
-    .filter(([key]) => !OWNER.has(key) && !(key in ALLOWED))
-    .flatMap(([key, literals]) =>
-      literals
-        .filter((literal) => CHECKPOINT_CARRIERS[key]?.shape !== literal.shape)
-        .map((literal) => literal.at),
-    );
+    .filter(([key]) => !OWNER.has(key))
+    .flatMap(([key, literals]) => {
+      const unclaimed = [...(ALLOWED[key]?.shapes ?? [])];
+      return literals
+        .filter((literal) => {
+          const at = unclaimed.indexOf(literal.shape);
+          if (at === -1) return true;
+          unclaimed.splice(at, 1);
+          return false;
+        })
+        .map((literal) => literal.at);
+    });
+}
+
+/** ALLOWED entries whose listed shapes no longer match the source exactly. */
+function staleEntriesOf(hits: SessionLiteralHits): string[] {
+  const sorted = (shapes: readonly string[]): string[] => [...shapes].sort();
+  return Object.entries(ALLOWED)
+    .filter(
+      ([key, entry]) =>
+        JSON.stringify(
+          sorted((hits.get(key) ?? []).map((hit) => hit.shape)),
+        ) !== JSON.stringify(sorted(entry.shapes)),
+    )
+    .map(([key]) => key);
 }
 
 function repoPath(file: string): string {
@@ -298,63 +354,74 @@ describe('IGameSession literal ownership', () => {
     scan = scanSessionLiterals();
   }, 240_000);
 
-  it('builds sessions that set events or currentState only in the owner or an allow-listed function', () => {
+  it('builds sessions that set events or currentState only in the owner or as an allow-listed literal', () => {
     expect(offendersOf(scan.hits)).toEqual([]);
   });
 
-  it('exempts a checkpoint carrier only at its own function, in its exact shape', () => {
-    const shape = CHECKPOINT_CARRIERS[MATCH_RECOVERY_CARRIER]?.shape ?? '';
-    expect(shape).not.toBe('');
-    const literal = (
+  it('exempts only the listed literals, not the function that holds them', () => {
+    const withLiteral = (
       key: string,
-      literalShape: string,
-    ): [string, ISessionLiteral[]] => [
-      key,
-      [{ at: `${key.replace(/#.*$/, '')}:1`, shape: literalShape }],
-    ];
-    const offenders = (key: string, literalShape: string): string[] =>
-      offendersOf(new Map([literal(key, literalShape)]));
+      at: string,
+      shape: string,
+    ): SessionLiteralHits =>
+      new Map([
+        ...scan.hits,
+        [key, [...(scan.hits.get(key) ?? []), { at, shape }]],
+      ]);
 
-    expect(offenders(MATCH_RECOVERY_CARRIER, shape)).toEqual([]);
-    // The same shape in another file, or in another function of the same file.
+    // The round-1 review's mutant: a literal in the projector's nested `apply`
+    // callback, attributed to the allow-listed createMatchSessionProjector.
     expect(
-      offenders(
-        'src/lib/multiplayer/server/OtherRecovery.ts#recoveredCheckpoint',
-        shape,
+      offendersOf(
+        withLiteral(
+          MATCH_PROJECTOR,
+          'src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+          '{...applyMatchEvent(matchId,state,event),events:[...state.events],currentState:state.currentState}',
+        ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/OtherRecovery.ts:1']);
+    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:155']);
+
+    // A second copy of a listed shape in the same function: one is exempt.
+    const carrierShape = ALLOWED[MATCH_RECOVERY_CARRIER]?.shapes[0] ?? '';
+    expect(carrierShape).not.toBe('');
     expect(
-      offenders(MATCH_RECOVERY_CARRIER.replace(/#.*$/, '#recoverMatch'), shape),
-    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:1']);
-    // Another shape in the carrier's own function.
-    expect(
-      offenders(MATCH_RECOVERY_CARRIER, '{...state,currentState:folded}'),
-    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:1']);
+      offendersOf(
+        withLiteral(
+          MATCH_RECOVERY_CARRIER,
+          'src/lib/multiplayer/server/MatchRecovery.ts:170',
+          carrierShape,
+        ),
+      ),
+    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:170']);
+
+    // A listed shape in another file, or in another function of the same file.
+    for (const [key, at] of [
+      [
+        'src/lib/multiplayer/server/OtherRecovery.ts#recoveredCheckpoint',
+        'src/lib/multiplayer/server/OtherRecovery.ts:1',
+      ],
+      [
+        'src/lib/multiplayer/server/MatchRecovery.ts#recoverMatch',
+        'src/lib/multiplayer/server/MatchRecovery.ts:1',
+      ],
+    ] as const)
+      expect(offendersOf(withLiteral(key, at, carrierShape))).toEqual([at]);
   });
 
-  it('only shrinks the production-follow-up set', () => {
+  it('holds exactly the production-follow-up ceiling (it only shrinks)', () => {
     const production = Object.entries(ALLOWED)
       .filter(([, entry]) => entry.kind === 'production-follow-up')
       .map(([key]) => key)
       .sort();
     expect(production).toEqual([...PRODUCTION_FOLLOW_UPS]);
-    expect(production.length).toBeLessThanOrEqual(PRODUCTION_FOLLOW_UP_CEILING);
+    expect(production).toHaveLength(PRODUCTION_FOLLOW_UP_CEILING);
     for (const entry of Object.values(ALLOWED))
       expect(entry.reason.trim()).not.toBe('');
   });
 
-  it('keeps no stale entry: every owner and allow-listed function still builds one', () => {
-    const expected = [...OWNER, ...Object.keys(ALLOWED)].sort();
-    expect(expected.filter((key) => !scan.hits.has(key))).toEqual([]);
-    const staleCarriers = Object.entries(CHECKPOINT_CARRIERS)
-      .filter(
-        ([key, carrier]) =>
-          !scan.hits.get(key)?.some((hit) => hit.shape === carrier.shape),
-      )
-      .map(([key]) => key);
-    expect(staleCarriers).toEqual([]);
-    for (const carrier of Object.values(CHECKPOINT_CARRIERS))
-      expect(carrier.reason.trim()).not.toBe('');
+  it('keeps no stale entry: every owner function still builds one, and every listed shape still matches', () => {
+    expect([...OWNER].filter((key) => !scan.hits.has(key))).toEqual([]);
+    expect(staleEntriesOf(scan.hits)).toEqual([]);
   });
 
   it('imports the test-only fault seam from no non-test file', () => {
