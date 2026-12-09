@@ -5,7 +5,10 @@ import { logger } from '@/utils/logger';
 
 import { deriveFoldedState, deriveState } from './gameState';
 import {
+  describeEventLog,
+  describeFoldRevision,
   foldRevisionMatches,
+  NOT_FOLDED,
   readFoldRevision,
 } from './gameState/foldRevision';
 
@@ -90,7 +93,9 @@ function reportUnownedAppend(session: IGameSession): void {
  * reordered keys. Conflicting ids and non-increasing new sequences are
  * corruption, not retries. Gaps are allowed; only ordering is enforced here.
  * The new state is always the full fold of the extended log; a session the
- * owner did not produce is reported first (isOwnedGameSession).
+ * owner did not produce is reported first (isOwnedGameSession). A state
+ * marked as set outside the fold (markNotFolded) is refused, in every build:
+ * refolding its events would silently drop whatever set it.
  * @spec openspec/changes/fix-p2p-guest-reconnect-baseline/specs/multiplayer-sync/spec.md
  */
 export function appendEvent(
@@ -108,6 +113,13 @@ export function appendEvent(
     (lastSequence !== undefined && event.sequence <= lastSequence)
   ) {
     throw new GameEventSequenceError(event.sequence, lastSequence);
+  }
+  if (readFoldRevision(session.currentState) === NOT_FOLDED) {
+    throw new GameStateRevisionError(
+      session.id,
+      describeFoldRevision(NOT_FOLDED),
+      describeEventLog(session.events),
+    );
   }
   if (!isOwnedGameSession(session)) reportUnownedAppend(session);
   const events = [...session.events, event];

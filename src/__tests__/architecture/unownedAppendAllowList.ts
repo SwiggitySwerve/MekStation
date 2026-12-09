@@ -35,12 +35,11 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
   },
-  'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.03.test.tsx':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-    },
+  'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.test.tsx': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
+  },
   'src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
@@ -88,21 +87,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: translateDeclareAttack (intentTranslationCombatTranslators.ts)',
   },
-  'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.02.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendHeatSourcesAndDissipation (gameSessionHeat.sources.ts)',
-  },
-  'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.03.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendHeatSourcesAndDissipation (gameSessionHeat.sources.ts)',
-  },
-  'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.04.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendHeatSourcesAndDissipation (gameSessionHeat.sources.ts)',
-  },
   'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
@@ -128,81 +112,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.05.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.06.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.07.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.08.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.09.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.10.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.11.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.12.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.13.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.14.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.15.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.16.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.17.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.18.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.19.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
   },
   'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts': {
     category: 'fixture-fold-diverges',
@@ -427,7 +336,7 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
     },
-  'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.08.test.ts':
+  'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.test.ts':
     {
       category: 'production-path',
       reason:
@@ -441,5 +350,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 13,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 55,
+  'fixture-fold-diverges': 37,
 };

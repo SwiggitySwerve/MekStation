@@ -4,10 +4,16 @@ import { isAllowListedTestFile } from '@/__tests__/helpers/unownedAppendGuard';
 import {
   appendEvent,
   createGameSession,
+  GameStateRevisionError,
   isOwnedGameSession,
 } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
+import {
+  markNotFolded,
+  NOT_FOLDED,
+  readFoldRevision,
+} from '@/utils/gameplay/gameState/foldRevision';
 
 import { withStateOutsideEventLog } from './eventLogFault.test-helpers';
 import { makeReconnectHostEvents } from './gameSessionEvents.fixtures';
@@ -102,6 +108,29 @@ describe('event-log ownership (isOwnedGameSession)', () => {
       () => appendEvent(copied, events[12]),
     );
     expect(reported).toEqual([true]);
+  });
+
+  it('refuses to append onto a state set outside the fold, leaving the session unchanged', () => {
+    const marked: IGameSession = {
+      ...hydrated,
+      currentState: { ...hydrated.currentState },
+    };
+    markNotFolded(marked.currentState);
+    const { events: heldEvents, currentState: heldState } = marked;
+    const reported: string[] = [];
+    withReporter(
+      (session) => reported.push(session.id),
+      () => {
+        expect(() => appendEvent(marked, events[12])).toThrow(
+          GameStateRevisionError,
+        );
+      },
+    );
+    expect(reported).toEqual([]);
+    expect(marked.events).toBe(heldEvents);
+    expect(marked.events).toHaveLength(12);
+    expect(marked.currentState).toBe(heldState);
+    expect(readFoldRevision(marked.currentState)).toBe(NOT_FOLDED);
   });
 
   it('does not report an owned append, whose result equals the full fold', () => {
