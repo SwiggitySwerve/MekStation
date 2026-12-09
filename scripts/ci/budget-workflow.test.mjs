@@ -478,6 +478,54 @@ test('dynamic/unknown matrices, conditions and aggregator bypasses fail closed',
         s.run?.includes('budget-check.mjs'),
       )['continue-on-error'] = true;
     },
+    // The census start line moved under a condition, or reordered after
+    // its wait; the wait step dropped, tolerated or skipped; the script
+    // tests dropped; the PR labels no longer reaching the census.
+    (w) => {
+      const start = w.jobs['static-checks'].steps.find((s) =>
+        s.run?.includes('budget-check.mjs'),
+      );
+      start.run = start.run.replace(
+        /^(node scripts\/ci\/background-step\.mjs start budget-check .*)$/m,
+        'if [ "$CODE" = true ]; then\n  $1\nfi',
+      );
+    },
+    (w) => {
+      const steps = w.jobs['static-checks'].steps;
+      const at = steps.findIndex((s) => s.run?.includes('wait budget-check'));
+      steps.splice(1, 0, ...steps.splice(at, 1));
+    },
+    (w) => {
+      const steps = w.jobs['static-checks'].steps;
+      steps.splice(
+        steps.findIndex((s) => s.run?.includes('wait budget-check')),
+        1,
+      );
+    },
+    (w) => {
+      w.jobs['static-checks'].steps.find((s) =>
+        s.run?.includes('wait budget-check'),
+      )['continue-on-error'] = true;
+    },
+    (w) => {
+      w.jobs['static-checks'].steps.find((s) =>
+        s.run?.includes('wait budget-check'),
+      ).if = "${{ github.event_name != 'pull_request' }}";
+    },
+    (w) => {
+      const steps = w.jobs['static-checks'].steps;
+      steps.splice(
+        steps.findIndex(
+          (s) => s.run?.trim() === 'node --test scripts/ci/*.test.mjs',
+        ),
+        1,
+      );
+    },
+    (w) => {
+      delete w.jobs['static-checks'].steps.find((s) =>
+        s.run?.includes('budget-check.mjs'),
+      ).env.PR_LABELS_JSON;
+    },
     (w) => {
       w.jobs['simulation-checks'].steps.find((s) =>
         s.run?.includes('budget-artifacts.mjs'),

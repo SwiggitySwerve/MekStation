@@ -382,8 +382,8 @@ describe('OpenSpec CI quality QC validator', () => {
   it('rejects a workflow that drops the jest-dom skip list check', () => {
     const workflow = readWorkflow();
     const mutated = workflow.replace(
-      'run: node scripts/jest/jest-dom-usage.js --check',
-      'run: node scripts/jest/jest-dom-usage.js',
+      '-- node scripts/jest/jest-dom-usage.js --check',
+      '-- node scripts/jest/jest-dom-usage.js',
     );
     expect(mutated).not.toBe(workflow);
     const mutatedPath = path.join(tempDir, 'pr-checks.yml');

@@ -74,10 +74,11 @@ export const requiredWorkflowTokens = [
     tokens: ['name: Type Check', 'run: npm run typecheck'],
   },
   {
+    // Started in a Static Checks background lane; its step waits for it.
     id: 'jest-dom-skip-list-is-safe',
     tokens: [
       'name: Check jest-dom skip list safety',
-      'run: node scripts/jest/jest-dom-usage.js --check',
+      '-- node scripts/jest/jest-dom-usage.js --check',
     ],
   },
   {

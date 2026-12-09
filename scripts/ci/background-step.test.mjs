@@ -76,6 +76,24 @@ bashTest(
   },
 );
 
+bashTest('--after with several names waits for every one of them', async () => {
+  const dir = tmp();
+  const marker = path.join(dir, 'order.txt');
+  start('slow', `sleep 2; echo slow >> '${marker}'`, { dir });
+  start('quick', `echo quick >> '${marker}'; exit 1`, { dir });
+  start('last', `echo last >> '${marker}'`, { dir, after: 'quick,slow' });
+  assert.equal(await wait('last', { dir, out: sink(), pollMs: 20 }), 0);
+  assert.deepEqual(fs.readFileSync(marker, 'utf8').trim().split('\n'), [
+    'quick',
+    'slow',
+    'last',
+  ]);
+  assert.throws(
+    () => start('bad-after', 'true', { dir, after: 'quick,../x' }),
+    /Invalid/,
+  );
+});
+
 test('a name cannot be started twice or contain path characters', () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'twice.started'), 'x');
