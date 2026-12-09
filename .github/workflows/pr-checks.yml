@@ -981,12 +981,16 @@ jobs:
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
         run: npm run validate:assets:strict
 
+      # The build runs in the background while the Playwright browser and its
+      # system packages restore (about 10 s on hosted runners); "Wait for
+      # production build" prints its log and fails with its exit code. Every
+      # descriptor is redirected so the step ends at once.
       - name: Build production app
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
         env:
           NEXT_PUBLIC_E2E_MODE: 'true'
           NEXT_PUBLIC_E2E_TEST: 'true'
-        run: npm run build
+        run: (set +e; npm run build; echo "$?" > "$RUNNER_TEMP/e2e-build.code"; mv "$RUNNER_TEMP/e2e-build.code" "$RUNNER_TEMP/e2e-build.exit") > "$RUNNER_TEMP/e2e-build.log" 2>&1 < /dev/null &
 
       - name: Resolve Playwright version for browser cache key
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
@@ -1009,6 +1013,11 @@ jobs:
       - name: Install Playwright system dependencies (browser cached)
         if: (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') && steps.playwright-cache.outputs.cache-hit == 'true'
         uses: ./.github/actions/playwright-system-deps
+
+      - name: Wait for production build
+        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        timeout-minutes: 10
+        run: while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"
 
       - name: Run seam anchor, customizer and GM ledger regression gates
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'

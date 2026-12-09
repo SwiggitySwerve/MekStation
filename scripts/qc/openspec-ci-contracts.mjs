@@ -189,12 +189,18 @@ export const requiredWorkflowJobContracts = [
         run: 'npm run validate:assets:strict',
       },
       {
+        // Started in the background so the browser restore overlaps it; the
+        // wait step below fails the job with the build's exit code.
         id: 'production-build',
-        run: 'npm run build',
+        run: '(set +e; npm run build; echo "$?" > "$RUNNER_TEMP/e2e-build.code"; mv "$RUNNER_TEMP/e2e-build.code" "$RUNNER_TEMP/e2e-build.exit") > "$RUNNER_TEMP/e2e-build.log" 2>&1 < /dev/null &',
         env: {
           NEXT_PUBLIC_E2E_MODE: 'true',
           NEXT_PUBLIC_E2E_TEST: 'true',
         },
+      },
+      {
+        id: 'production-build-wait',
+        run: 'while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"',
       },
       {
         id: 'browser-gates-playwright',

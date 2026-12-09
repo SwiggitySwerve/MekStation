@@ -665,10 +665,22 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            /(\n      - name: Validate record-sheet assets[\s\S]*?\n        run: npm run validate:assets:strict\n)(\n      - name: Build production app[\s\S]*?\n        run: npm run build\n)/,
+            /(\n      - name: Validate record-sheet assets[\s\S]*?\n        run: npm run validate:assets:strict\n)(\n(?:      #[^\n]*\n)*      - name: Build production app[\s\S]*?\n        run: \(set \+e; npm run build;[^\n]*\n)/,
             '$2$1',
           ),
         'workflow-job-condition-invalid',
+      ],
+      [
+        // The build runs in the background; without the wait step a failed
+        // build would surface only as a server that never starts.
+        'background build wait dropped',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            /\n      - name: Wait for production build\n[\s\S]*?\n        run: [^\n]*\n/,
+            '\n',
+          ),
+        'workflow-job-token-missing',
       ],
     ] as const)(
       'rejects the individually weakened %s contract',
