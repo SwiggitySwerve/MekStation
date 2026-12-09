@@ -159,7 +159,9 @@ describe('explicit native Mech crew canonical rendering', () => {
     };
     jest
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+      .mockReturnValue(
+        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+      );
   });
   afterEach(() => {
     jest.restoreAllMocks();

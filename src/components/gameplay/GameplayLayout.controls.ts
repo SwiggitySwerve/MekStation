@@ -6,8 +6,10 @@ import { pixelToHex } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 
+import type { BattleView3dMode } from './BattleView3D';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
+import { useBattleView3dMode } from './BattleView3D';
 import { noopInteraction } from './GameplayLayout.sections';
 
 interface UseGameplayLayoutControlsParams {
@@ -21,6 +23,8 @@ interface UseGameplayLayoutControlsParams {
 
 export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
+  /** Opt-in 3D view state; while active the SVG board is hidden. */
+  readonly view3d: BattleView3dMode;
   readonly minimapVisible: boolean;
   readonly helpOpen: boolean;
   readonly handleTokenClick: (unitId: string) => void;
@@ -43,6 +47,10 @@ export function useGameplayLayoutControls({
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
   const camera = useCameraControls(mapInteraction ?? noopInteraction);
+  const view3d = useBattleView3dMode();
+  // While 3D replaces the SVG board, its camera is hidden: nothing may pan,
+  // zoom or recentre it out of sight.
+  const svgBoardVisible = !view3d.active;
   const toggleArcs = useCallback(() => {
     mapInteraction?.setShowFiringArcOverlay((visible) => !visible);
   }, [mapInteraction]);
@@ -77,12 +85,13 @@ export function useGameplayLayoutControls({
       const unitState = currentState.units[unitId];
       if (!unitState || !unitState.position) return;
       onUnitSelect(unitId);
+      if (!svgBoardVisible) return;
       mapInteraction?.centerOn(unitState.position, {
         animate: true,
         bumpLowZoom: true,
       });
     },
-    [currentState.units, onUnitSelect, mapInteraction],
+    [currentState.units, onUnitSelect, mapInteraction, svgBoardVisible],
   );
 
   useGameplayHotkeys({
@@ -95,6 +104,7 @@ export function useGameplayLayoutControls({
     onEscape: handleEscape,
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
+    boardHotkeysEnabled: svgBoardVisible,
   });
 
   const handleMinimapCenterAt = useCallback(
@@ -112,6 +122,7 @@ export function useGameplayLayoutControls({
 
   return {
     camera,
+    view3d,
     minimapVisible,
     helpOpen,
     handleTokenClick,

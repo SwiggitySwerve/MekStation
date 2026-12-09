@@ -6,6 +6,7 @@ import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
 import { calculateJumpJetWeight, JumpJetType } from '../movementCalculations';
+import { isSmallSupportVehicle } from './engine';
 import {
   roundSupportComponentWeight,
   roundWeightToNearestKg,
@@ -76,7 +77,7 @@ export function resolveVehicleAccessoryMass(
     return roundSupportComponentWeight(
       context.tonnage / chassisDivisor,
       context.tonnage,
-      context.isSupportVehicle && context.tonnage < 5,
+      context.isSupportVehicle && isSmallSupportVehicle(context.tonnage),
     );
   return evaluateVehicleMassFormula({ id: 'supercharger' }, context) ?? null;
 }
@@ -98,7 +99,7 @@ export function resolveVehicleVariableMass(
   const accessoryMass = resolveVehicleAccessoryMass(item, context);
   if (accessoryMass !== undefined) return accessoryMass ?? undefined;
   const { tonnage, weaponWeight } = context;
-  const kilograms = context.isSupportVehicle && tonnage < 5;
+  const kilograms = context.isSupportVehicle && isSmallSupportVehicle(tonnage);
   const round = (weight: number) =>
     roundSupportComponentWeight(weight, tonnage, kilograms);
   const size = getMountSourceSize(sourceId);
@@ -197,7 +198,7 @@ export function applyVehicleDumperWeights<Location>(
         ? roundSupportComponentWeight(
             size * 0.05,
             context.tonnage,
-            context.isSupportVehicle && context.tonnage < 5,
+            context.isSupportVehicle && isSmallSupportVehicle(context.tonnage),
           )
         : null;
   }
@@ -208,7 +209,7 @@ function evaluateVehicleMassFormula(
   context: VehicleVariableMassContext,
 ): number | undefined {
   const { tonnage, engineWeight } = context;
-  const kilograms = context.isSupportVehicle && tonnage < 5;
+  const kilograms = context.isSupportVehicle && isSmallSupportVehicle(tonnage);
   const formula =
     VARIABLE_EQUIPMENT_FORMULAS[item.variableEquipmentId ?? item.id];
   const values: Record<string, number> = { tonnage };
