@@ -5,9 +5,17 @@
  * writers only append `MovementDeclared` events, so those units used to jump
  * straight to their destination. This hook reads new `MovementDeclared` events
  * and enqueues the same movement animation for them. It only writes the
- * animation queue, never session state, and never delays a command: its
- * animations do not hold phase advance, the backlog is capped, and every
- * animation has a watchdog that completes it if no token runs it.
+ * animation queue, never session state, and never delays a command:
+ * - its animations do not hold phase advance, and an animation that does (the
+ *   player's own commit) drops any of them it conflicts with;
+ * - a move is tweened only if it can start at once, so a token never waits in
+ *   the queue drawn at its destination; otherwise it snaps, as before;
+ * - every animation has a watchdog that completes it if no token runs it.
+ *
+ * Fog: visibility is known per unit, not per hex, so a move is tweened only
+ * when the viewer could see the unit both before and after it. A unit that
+ * comes out of (or goes into) fog snaps, so its hidden origin and route are
+ * never drawn.
  */
 
 import { useEffect, useRef } from 'react';
@@ -20,12 +28,16 @@ import type {
 } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import {
+  canStartImmediately,
+  useAnimationQueue,
+  type TacticalAnimation,
+} from '@/stores/useAnimationQueue';
 import { GameEventType, MovementType } from '@/types/gameplay';
 
 import { durationForPath } from './useMovementTween';
 
-/** Pending movement animations per map beyond which new moves snap. */
+/** Running movement animations per map beyond which new moves snap. */
 export const MAX_PENDING_LIVE_MOVES = 3;
 /** Slack past the tween's own duration before the watchdog completes it. */
 export const LIVE_MOVE_WATCHDOG_SLACK_MS = 1500;
@@ -35,6 +47,16 @@ const MODE_BY_TYPE: Readonly<Partial<Record<string, MovementAnimationMode>>> = {
   [MovementType.Run]: MovementType.Run,
   [MovementType.Jump]: MovementType.Jump,
 };
+
+function isVisibleToViewer(token: IUnitToken): boolean {
+  return token.fogStatus === undefined || token.fogStatus === 'visible';
+}
+
+function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
+  return new Map(
+    tokens.map((token) => [token.unitId, isVisibleToViewer(token)]),
+  );
+}
 
 export function liveMovementAnimationId(eventId: string): string {
   // Same id the store's commit path uses, so a player commit is never queued twice.
@@ -51,7 +73,11 @@ export function useLiveMovementAnimations({
   readonly mapId: string;
 }): void {
   const reducedMotion = usePrefersReducedMotion();
-  const seenRef = useRef<{ mapId: string; ids: Set<string> } | null>(null);
+  const seenRef = useRef<{
+    mapId: string;
+    ids: Set<string>;
+    visible: Map<string, boolean>;
+  } | null>(null);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
@@ -69,14 +95,23 @@ export function useLiveMovementAnimations({
 
   useEffect(() => {
     if (seenRef.current?.mapId !== mapId) {
-      // First sight of this map: everything already in the log is history.
+      // A new session: the old one's tweens are moot, and everything already
+      // in this log is history.
+      for (const [animationId, timer] of timersRef.current) {
+        clearTimeout(timer);
+        useAnimationQueue.getState().complete(animationId);
+      }
+      timersRef.current.clear();
       seenRef.current = {
         mapId,
         ids: new Set(events.map((event) => event.id)),
+        visible: visibilityByUnit(tokens),
       };
       return;
     }
     const seen = seenRef.current.ids;
+    const wasVisible = seenRef.current.visible;
+    seenRef.current.visible = visibilityByUnit(tokens);
     const tokenById = new Map(tokens.map((token) => [token.unitId, token]));
 
     for (const event of events) {
@@ -87,7 +122,11 @@ export function useLiveMovementAnimations({
       }
       const payload = event.payload as IMovementDeclaredPayload;
       const token = tokenById.get(payload.unitId);
-      if (!token || (token.fogStatus && token.fogStatus !== 'visible')) {
+      if (
+        !token ||
+        !isVisibleToViewer(token) ||
+        wasVisible.get(payload.unitId) !== true
+      ) {
         continue;
       }
       const mode = payload.mode ?? MODE_BY_TYPE[payload.movementType];
@@ -96,26 +135,19 @@ export function useLiveMovementAnimations({
 
       const animationId = liveMovementAnimationId(event.id);
       const queue = useAnimationQueue.getState();
-      const pending = [...queue.active, ...queue.queue];
-      if (pending.some((animation) => animation.id === animationId)) continue;
-      const pendingMoves = pending.filter(
+      if (
+        [...queue.active, ...queue.queue].some(
+          (animation) => animation.id === animationId,
+        )
+      ) {
+        continue;
+      }
+      const runningMoves = queue.active.filter(
         (animation) =>
           animation.mapId === mapId && animation.kind === 'movement',
-      );
-      if (pendingMoves.length >= MAX_PENDING_LIVE_MOVES) continue;
-      // It may run only after every pending move, so budget for all of them.
-      const watchdogMs =
-        pendingMoves.reduce(
-          (total, animation) =>
-            total +
-            durationForPath(
-              animation.path ?? [],
-              animation.mode ?? MovementType.Walk,
-            ),
-          durationForPath(path, mode),
-        ) + LIVE_MOVE_WATCHDOG_SLACK_MS;
-
-      queue.enqueue({
+      ).length;
+      if (runningMoves >= MAX_PENDING_LIVE_MOVES) continue;
+      const animation: TacticalAnimation = {
         id: animationId,
         mapId,
         unitId: payload.unitId,
@@ -126,11 +158,17 @@ export function useLiveMovementAnimations({
         finalFacing: payload.facing,
         eventSequence: event.sequence,
         holdsPhaseAdvance: false,
-      });
-      const timer = setTimeout(() => {
-        timersRef.current.delete(animationId);
-        useAnimationQueue.getState().complete(animationId);
-      }, watchdogMs);
+      };
+      if (!canStartImmediately(queue, animation)) continue;
+
+      queue.enqueue(animation);
+      const timer = setTimeout(
+        () => {
+          timersRef.current.delete(animationId);
+          useAnimationQueue.getState().complete(animationId);
+        },
+        durationForPath(path, mode) + LIVE_MOVE_WATCHDOG_SLACK_MS,
+      );
       timersRef.current.set(animationId, timer);
     }
   }, [events, mapId, reducedMotion, tokens]);

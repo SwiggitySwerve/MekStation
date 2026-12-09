@@ -41,10 +41,15 @@ const EMPTY_THERMAL_VISUAL_STATE: UnitThermalVisualState = {
  * Project the full event log down to the per-unit visual state needed by all
  * token renderers. Extracted as a pure function so `useMemo` can dedupe it
  * without capturing the full closure.
+ *
+ * `revealHitLocations: false` (a fog-hidden or last-known token) keeps the
+ * damage numbers but drops where they landed, so a contact the viewer can't
+ * see never reveals its hit locations.
  */
 export function projectEvents(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
+  { revealHitLocations = true }: { revealHitLocations?: boolean } = {},
 ): IUnitEventState {
   if (!events || events.length === 0) return EMPTY_EVENT_STATE;
 
@@ -62,7 +67,9 @@ export function projectEvents(
         if (p.unitId !== unitId) break;
         const variant: DamageFloaterEntry['variant'] =
           p.armorRemaining === 0 ? 'structure' : 'armor';
-        const location = damageLocationShortLabel(p.location);
+        const location = revealHitLocations
+          ? damageLocationShortLabel(p.location)
+          : null;
         damageEntries.push({
           id: event.id,
           amount: p.damage,

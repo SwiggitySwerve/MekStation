@@ -27,7 +27,6 @@ import type { GameplayFogContactMemory } from './GameplayLayout.tokens';
 import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
-import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
@@ -303,7 +302,6 @@ export function GameplayLayout({
       visibilityState,
     ],
   );
-  useLiveMovementAnimations({ events, tokens, mapId: session.id });
   const hexTerrain = useMemo(
     () => (combatGrid ? hexTerrainFromGrid(combatGrid) : []),
     [combatGrid],

@@ -66,14 +66,49 @@ describe('PhaseChangeAnnouncer', () => {
   });
 
   it('announces a new round even when the phase name repeats', () => {
-    const { rerender } = render(announcer(GamePhase.Initiative, 1));
+    const { rerender } = render(announcer(GamePhase.Movement, 1));
     act(() => {
       jest.advanceTimersByTime(PHASE_ANNOUNCE_DWELL_MS * 2);
     });
-    rerender(announcer(GamePhase.Initiative, 2));
+    rerender(announcer(GamePhase.Movement, 2));
     expect(screen.getByTestId('phase-change-announcer')).toHaveTextContent(
       'Round 2',
     );
+  });
+
+  it('announces only the phases the player acts in: three a round', () => {
+    const { rerender } = render(announcer(GamePhase.End, 1));
+    const shown: string[] = [];
+    for (const phase of [
+      GamePhase.Initiative,
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+      GamePhase.Heat,
+      GamePhase.End,
+    ]) {
+      rerender(announcer(phase, 2, GameSide.Player));
+      const card = screen.queryByTestId('phase-change-announcer');
+      if (card) shown.push(card.getAttribute('data-phase') ?? '');
+      act(() => {
+        jest.advanceTimersByTime(
+          PHASE_ANNOUNCE_DWELL_MS + PHASE_ANNOUNCE_FADE_MS,
+        );
+      });
+    }
+    expect(shown).toEqual([
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    ]);
+  });
+
+  it('clears a card still up when an automatic phase starts', () => {
+    const { rerender } = render(announcer(GamePhase.WeaponAttack, 1));
+    rerender(announcer(GamePhase.PhysicalAttack, 1));
+    expect(screen.getByTestId('phase-change-announcer')).toBeInTheDocument();
+    rerender(announcer(GamePhase.Heat, 1));
+    expect(screen.queryByTestId('phase-change-announcer')).toBeNull();
   });
 
   it('fades out after its dwell and then leaves the board', () => {

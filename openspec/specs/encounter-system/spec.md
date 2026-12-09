@@ -3,7 +3,6 @@
 ## Purpose
 
 Defines Encounter System requirements for Encounter Entity Model, Encounter Status Lifecycle, Force-Reference Slot Semantics, and Force Configuration, preserving the source-of-truth scope introduced by archived change sync-encounter-and-replay-source-of-truth.
-
 ## Requirements
 ### Requirement: Encounter Entity Model
 
@@ -781,3 +780,127 @@ Only explicit pre-battle force or skirmish launch intent SHALL replace a Launche
 - **AND** their persisted seeds and battle inputs SHALL match, allowing only identity and presentation metadata to differ
 - **AND** their winners, turn counts and event counts SHALL match without a fixed seed-to-outcome golden
 - **AND** the first encounter SHALL remain Completed with its original session link and saved history unchanged after the second run
+
+### Requirement: Guarded Encounter Lifecycle Writes
+The encounter repository SHALL enforce one transition table: Draft to Ready or Launched; Ready to Draft or Launched; Launched to Completed; Completed has no outgoing transitions. The existing force-deletion exception SHALL allow Launched to Draft only when both force slots have been cleared, and SHALL clear session linkage. Missing rows and invalid transitions SHALL fail without mutations. Repeated linking/completion for the same session SHALL be idempotent. A pre-battle launch SHALL be allowed to explicitly restart a Launched encounter by atomically replacing its session linkage; default link operations SHALL continue refusing reassignment. Completed SHALL remain terminal.
+
+#### Scenario: Terminal state cannot reopen
+- **GIVEN** a Completed encounter linked to game A
+- **WHEN** a caller tries to launch game B or edit its configuration
+- **THEN** the operation SHALL fail and preserve the stored row
+
+#### Scenario: Cascade removes both force slots
+- **GIVEN** a Launched encounter whose last force is deleted
+- **WHEN** the cascade recalculates its lifecycle
+- **THEN** it SHALL become Draft and gameSessionId SHALL be cleared
+
+### Requirement: Local Encounter Session Linkage
+Local skirmish, interactive, spectator and auto launches SHALL link the actual session as Launched before exposing it to gameplay navigation. A failed link SHALL prevent publication/navigation. Clones SHALL receive fresh status and no game linkage; template application SHALL not reopen terminal encounters.
+
+#### Scenario: Skirmish records its session
+- **GIVEN** an editable encounter and valid picked units
+- **WHEN** the skirmish launches
+- **THEN** the persisted encounter SHALL be Launched and linked to the actual session
+
+### Requirement: Matching Terminal Encounter Completion
+The server SHALL complete only the linked game whose event log starts with GameCreated carrying the encounter ID, contains events for that game, and ends with GameEnded. Replay first-persist and dedup retries SHALL invoke the same completion operation. Local auto-resolve SHALL complete without waiting for a gameplay-page mount. Unlinked simulations SHALL not write encounter state.
+
+#### Scenario: Replay retry completes the linked encounter
+- **GIVEN** the replay is already persisted and its encounter remains Launched with the matching game ID
+- **WHEN** the terminal replay is submitted again
+- **THEN** the encounter SHALL become Completed without another replay write
+
+#### Scenario: Unfinished or mismatched history
+- **GIVEN** a Launched encounter linked to game A
+- **WHEN** submitted history has no terminal event or identifies another game or encounter
+- **THEN** the operation SHALL fail without replay persistence or encounter mutation
+
+### Requirement: Read-only Legacy Encounter Audit
+Existing encounters SHALL remain unchanged on reads, including inconsistent status/linkage combinations. Cleanup guidance SHALL use read-only queries and SHALL require review before any future remediation. This change SHALL introduce no migration or automatic repair.
+
+#### Scenario: Legacy inconsistent row is read
+- **GIVEN** a Draft encounter retaining an old gameSessionId
+- **WHEN** it is read
+- **THEN** its status and linkage SHALL remain unchanged
+
+### Requirement: Encounter Mutation Refresh Outcome
+
+Encounter store actions that reload the encounter list after a successful mutation SHALL return their existing failure value if that reload fails. This applies to creation, update, deletion, force assignment and clearing, template application, sample seeding, cloning, launch, session linking, and session completion. The store SHALL retain cached encounter data, clear loading, and store an error that explicitly states the change was saved but the list could not be refreshed and instructs the user to reload. The error SHALL preserve the reload failure detail. These actions SHALL NOT retry the server mutation automatically.
+
+#### Scenario: Created encounter cannot be refreshed
+
+- **GIVEN** the creation request succeeds and returns an encounter ID
+- **WHEN** the list reload fails with an HTTP, network, or JSON error
+- **THEN** createEncounter SHALL return null
+- **AND** the error SHALL say "Encounter saved, but the list could not be refreshed. Reload to see it."
+- **AND** the error SHALL include the reload failure detail
+- **AND** the mutation SHALL be sent exactly once
+
+#### Scenario: Other saved mutations cannot be refreshed
+
+- **GIVEN** any other affected encounter mutation succeeds
+- **WHEN** the list reload fails
+- **THEN** the action SHALL return false, or null for ID/list-returning actions
+- **AND** the store SHALL show the saved-change refresh error with loading cleared and cached encounter data retained
+- **AND** deletion SHALL retain its existing selected-encounter clearing behavior
+
+#### Scenario: Reload succeeds
+
+- **GIVEN** an affected encounter mutation succeeds
+- **WHEN** the subsequent list reload succeeds, including an empty list
+- **THEN** the action SHALL return its existing success value and update the cached list with no error
+
+#### Scenario: Mutation is rejected
+
+- **GIVEN** the server rejects an encounter mutation
+- **WHEN** the store handles the response
+- **THEN** it SHALL return the existing failure value without reloading
+- **AND** it SHALL preserve the mutation error without saying the change was saved
+
+#### Scenario: Standalone loading fails
+
+- **GIVEN** a caller loads the encounter list without a preceding mutation
+- **WHEN** that load fails
+- **THEN** the loader SHALL resolve without rejecting and retain its existing error behavior
+- **AND** the error SHALL NOT claim a saved change
+
+### Requirement: Single In-Flight Pre-Battle Launch
+
+Force-based interactive, spectator, auto-resolve, and unit-picker skirmish launches SHALL accept at most one launch per mounted hook while session preparation or navigation is pending. Successful launches SHALL preserve explicit restart linkage and existing publication order. A failed or cancelled navigation SHALL release busy state and show an error through the existing launch error surface, allowing retry. Existing recovery, link, and completion refusal messages SHALL remain unchanged.
+
+#### Scenario: Repeated clicks during preparation and navigation
+
+- **GIVEN** a pre-battle launch is preparing a session or awaiting navigation
+- **WHEN** the launch handler is called again
+- **THEN** no second preparation, encounter linkage, session publication, or navigation SHALL occur
+
+#### Scenario: Navigation failure allows retry
+
+- **GIVEN** a prepared launch whose navigation rejects or returns false
+- **WHEN** navigation settles
+- **THEN** the existing error toast SHALL report failure and busy state SHALL clear
+- **AND** a subsequent explicit launch attempt SHALL be accepted
+
+### Requirement: Session-Scoped Completion Persistence
+
+The mounted game-session page SHALL track match-log and encounter-replay persistence independently by session ID. Each eligible session SHALL receive one attempt per persistence channel during that page mount. Failure SHALL be recorded separately from success and SHALL show an error toast without blocking victory navigation or automatically retrying on rerender. Completion persistence SHALL remain disabled for non-completed or demo sessions.
+
+#### Scenario: Two games on one mounted page
+
+- **GIVEN** completed session A has persisted on the mounted game page
+- **WHEN** completed session B is loaded without unmounting the page
+- **THEN** B's match log and encounter replay SHALL each receive their own attempt
+- **AND** revisiting A SHALL not submit A again during the same mount
+
+#### Scenario: Previous session completes asynchronously
+
+- **GIVEN** session A's persistence remains pending when the page switches to B
+- **WHEN** A's request settles
+- **THEN** it SHALL update only A's persistence status and SHALL not suppress B's attempt
+
+#### Scenario: Failed persistence remains visible
+
+- **GIVEN** a match-log or encounter-replay attempt fails, including module-loading or transport failure
+- **WHEN** the failure settles, even after navigation to victory
+- **THEN** an error toast SHALL identify the failed save
+- **AND** rerendering SHALL not silently mark it successful or create an automatic retry loop
