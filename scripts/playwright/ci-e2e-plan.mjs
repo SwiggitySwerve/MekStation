@@ -303,7 +303,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   let unknown = 0;
   for (const test of tests) {
     const suite = suiteFor(test, suites);
-    // Keep file-level suites (data, nightly) intact; gates, library and smoke
+    // Keep file-level suites (data, nightly) intact; gates and library-smoke
     // split at test boundaries so their independent cases balance evenly across
     // all shards.
     const groupKey = suite.split === 'test' ? test.key : test.file;

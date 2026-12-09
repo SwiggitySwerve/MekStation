@@ -3,7 +3,6 @@
 ## Purpose
 
 Defines Pilot System requirements for Pilot-Facing SPA Browsing Surface, SPA Purchase from Pilot Detail, SPA Flaw XP Grant, and Origin-Only Gating, preserving the source-of-truth scope introduced by archived change add-spa-picker-component.
-
 ## Requirements
 ### Requirement: Pilot-Facing SPA Browsing Surface
 
@@ -472,4 +471,138 @@ Within a single match, a pilot's match-terminal state SHALL transition only in t
 - **WHEN** the abandoned mech is subsequently destroyed
 - **THEN** the pilot's `matchTerminalState` MUST remain `'ejected'`
 - **AND** the pilot's wound count MUST NOT increase from the mech destruction
+
+### Requirement: Vault Pilot Status Validation
+
+Normal vault pilot updates SHALL accept supplied status only when it exactly matches `PilotStatus`. Invalid supplied status SHALL return HTTP 400 without changing any pilot field. Omitted status SHALL preserve the stored status. The public repository update boundary SHALL also reject invalid supplied status.
+
+#### Scenario: Invalid status leaves a mixed update untouched
+- **GIVEN** an existing vault pilot
+- **WHEN** PUT supplies a new name and an invalid, null, or non-string status
+- **THEN** the response is 400 with one short sentence-case error
+- **AND** every persisted field remains unchanged
+
+#### Scenario: Exact enum and omitted status
+- **GIVEN** an existing non-KIA pilot
+- **WHEN** an update supplies any exact `PilotStatus` value or omits status
+- **THEN** the status is accepted or preserved respectively
+- **AND** campaign-only spellings are rejected
+
+### Requirement: Normal Vault KIA Terminality
+
+Normal vault persistence updates SHALL refuse KIA to non-KIA transitions with HTTP 400 without mutation. They SHALL allow KIA to KIA and status-omitting updates. Existing healing behavior SHALL remain unchanged. An explicit GM revive operation is outside this requirement.
+
+#### Scenario: Normal PUT cannot revive a pilot
+- **GIVEN** a vault pilot whose status is KIA
+- **WHEN** PUT supplies any other valid pilot status together with other changes
+- **THEN** the response is 400
+- **AND** no field changes
+
+#### Scenario: Idempotent and unrelated edits remain possible
+- **GIVEN** a KIA vault pilot
+- **WHEN** an update retains KIA or omits status
+- **THEN** the update can succeed without reviving the pilot
+
+### Requirement: Pilot Mutation Refresh Outcome
+
+Persisted pilot store mutations SHALL return their existing failure value if the list reload after server success fails. This applies to full, template, and random creation, update, deletion, skill improvement, wounds and healing through update, and ability/SPA purchase or removal. The store SHALL retain cached pilot data, clear loading, and store an error that explicitly states the change was saved but the list could not be refreshed and instructs the user to reload. The error SHALL preserve the reload failure detail. These actions SHALL NOT retry the server mutation automatically. In-memory statblock creation SHALL remain unchanged.
+
+#### Scenario: Created pilot cannot be refreshed
+
+- **GIVEN** full, template, or random pilot creation succeeds and returns a pilot ID
+- **WHEN** the list reload fails with an HTTP, network, or JSON error
+- **THEN** the creation action SHALL return null
+- **AND** selectedPilotId SHALL retain its previous value
+- **AND** the error SHALL say "Pilot saved, but the list could not be refreshed. Reload to see it."
+- **AND** the error SHALL include the reload failure detail
+- **AND** the mutation SHALL be sent exactly once
+
+#### Scenario: Other saved pilot mutations cannot be refreshed
+
+- **GIVEN** any other persisted pilot mutation succeeds
+- **WHEN** the list reload fails
+- **THEN** the action SHALL return false
+- **AND** the store SHALL show the saved-change refresh error with loading cleared and cached pilot data retained
+- **AND** deletion SHALL retain its existing selected-pilot clearing behavior
+
+#### Scenario: Reload succeeds
+
+- **GIVEN** a persisted pilot mutation succeeds
+- **WHEN** the subsequent list reload succeeds, including an empty list
+- **THEN** the action SHALL return its existing success value and replace the cached list with no error
+- **AND** creation SHALL select the new pilot only after that reload succeeds
+
+#### Scenario: Mutation is rejected
+
+- **GIVEN** the server rejects a pilot mutation
+- **WHEN** the store handles the response
+- **THEN** it SHALL return the existing failure value without reloading
+- **AND** it SHALL preserve the mutation error without saying the change was saved
+
+#### Scenario: Standalone loading fails
+
+- **GIVEN** a caller loads the pilot list without a preceding mutation
+- **WHEN** that load fails
+- **THEN** the loader SHALL resolve without rejecting and retain its existing error behavior
+- **AND** the error SHALL NOT claim a saved change
+
+### Requirement: Pilot Wizard Creation Completion
+
+The pilot wizard SHALL submit at most once per open session and SHALL remain pending until its creation action settles. A null persistent creation result SHALL show the store error, suppress success and completion navigation, block another create, and offer Return to roster. The wizard SHALL NOT imply that a null result proves no pilot was saved.
+
+#### Scenario: Pilot saved but roster refresh fails
+
+- **GIVEN** a persistent pilot creation returns null with a saved-but-refresh-failed store error
+- **WHEN** creation settles
+- **THEN** the wizard SHALL display that error without a success toast or completion callback
+- **AND** another create SHALL be blocked in the current wizard session
+- **AND** Return to roster SHALL close the wizard and navigate to the roster once
+
+#### Scenario: Creation fails before confirmation
+
+- **GIVEN** creation returns null with an ordinary store error or throws
+- **WHEN** creation settles
+- **THEN** the wizard SHALL display the error and offer roster recovery without automatically navigating or resubmitting
+
+#### Scenario: Repeated submission before React renders
+
+- **GIVEN** a creation action is pending
+- **WHEN** another submit occurs before a render or while the store loading flag changes
+- **THEN** only one creation action SHALL execute
+
+#### Scenario: Successful persistent creation
+
+- **GIVEN** creation returns a persisted pilot ID
+- **WHEN** the creation page handles completion
+- **THEN** it SHALL close the wizard and navigate once to that pilot's detail page in creation flow
+
+#### Scenario: Successful statblock creation
+
+- **GIVEN** a temporary statblock pilot is created
+- **WHEN** the wizard handles completion
+- **THEN** it SHALL call onCreated with null and the creation page SHALL navigate once to the roster
+- **AND** it SHALL NOT navigate to a detail page for a temporary ID
+
+### Requirement: Reviewed Random Pilot Skills
+
+Random pilot creation SHALL accept optional reviewed skills and persist those exact values after validation. The wizard SHALL submit the skills displayed at final review. Omitted skills SHALL retain legacy random generation, and the existing server SPA roll SHALL remain available in both paths.
+
+#### Scenario: Reroll then confirm
+
+- **GIVEN** the user rerolls random skills and reviews the resulting values
+- **WHEN** the wizard submits random creation
+- **THEN** those values SHALL pass through the store and API to persistence without another skill roll
+- **AND** the existing SPA roll SHALL still execute
+
+#### Scenario: Legacy random request
+
+- **GIVEN** a random creation caller omits reviewed skills
+- **WHEN** creation executes
+- **THEN** the service SHALL generate skills and roll for an SPA as before
+
+#### Scenario: Invalid reviewed skills
+
+- **GIVEN** supplied skills have an invalid shape or values outside the pilot skill contract
+- **WHEN** random creation is requested
+- **THEN** the request SHALL fail before persistence
 

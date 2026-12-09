@@ -509,6 +509,31 @@ describe('OpenSpec CI quality QC validator', () => {
 
     it.each([
       [
+        'name: library-open-screenshots-${{ matrix.shard }}',
+        'name: library-open-screenshots',
+      ],
+      [
+        'path: test-results/library-smoke/customizer-library-open-*/**/*.png',
+        'path: test-results/library/customizer-library-open-*/**/*.png',
+      ],
+    ])(
+      'rejects a library-open screenshot upload without %s',
+      (token, weakened) => {
+        const manifest = runWithWorkflow(
+          readWorkflow().replace(token, weakened),
+        );
+        expect(manifest.errors).toContainEqual(
+          expect.objectContaining({
+            code: 'workflow-token-missing',
+            id: 'browser-smoke-runs-playwright',
+            missing: [token],
+          }),
+        );
+      },
+    );
+
+    it.each([
+      [
         'NEXT_PUBLIC_E2E_TEST env',
         GATE_JOB,
         (block: string) =>
@@ -677,8 +702,20 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            /\n      - name: Wait for production build\n[\s\S]*?\n        run: [^\n]*\n/,
+            /\n      - name: Wait for production build\n[\s\S]*?\n        run: for _ in \$\(seq 540\)[^\n]*\n/,
             '\n',
+          ),
+        'workflow-job-token-missing',
+      ],
+      [
+        // Without the in-script bound a hung build prints no log when the
+        // step timeout kills the wait, and keeps running under later steps.
+        'background build wait unbounded',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            /(\n      - name: Wait for production build\n[\s\S]*?\n        run: )[^\n]*\n/,
+            '$1while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"\n',
           ),
         'workflow-job-token-missing',
       ],

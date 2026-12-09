@@ -95,6 +95,8 @@ export interface IBuildGameplayTokensParams {
    * callers without a memory map keep the old live-position fallback.
    */
   readonly fogContactMemory?: Map<string, IHexCoordinate>;
+  /** Unit whose activation it is (phase queue projection); marked on the board. */
+  readonly activeUnitId?: string | null;
 }
 
 function deriveTokenVisibility(
@@ -196,6 +198,10 @@ function buildTokenFlags(
     ),
     isSecondaryTarget,
     attackInfeasibleReason,
+    isActiveUnit:
+      !visibility.isHidden &&
+      params.activeUnitId != null &&
+      unitId === params.activeUnitId,
   };
 }
 
