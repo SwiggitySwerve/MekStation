@@ -177,6 +177,86 @@ describe('useGameplayStore animation gate', () => {
     expect(calls.advancePhase).toBe(1);
   });
 
+  it('advances at once while only cosmetic AI tweens are running or queued', () => {
+    const { calls, interactiveSession, session } = buildInteractiveSession();
+    useGameplayStore.setState({ interactiveSession, session });
+    const aiTween = (id: string) => ({
+      id,
+      mapId: 'map-1',
+      unitId: 'ai-1',
+      kind: 'movement' as const,
+      path: [
+        { q: 3, r: 0 },
+        { q: 4, r: 0 },
+      ],
+      holdsPhaseAdvance: false,
+    });
+    useAnimationQueue.getState().enqueue(aiTween('ai-move-1'));
+    // Same unit, so this one waits in the queue behind the first.
+    useAnimationQueue.getState().enqueue(aiTween('ai-move-2'));
+    expect(useAnimationQueue.getState().queue).toHaveLength(1);
+
+    useGameplayStore.getState().advanceInteractivePhase();
+
+    expect(calls.advancePhase).toBe(1);
+  });
+
+  it('skips the phase at once while only a cosmetic AI tween runs', () => {
+    const { calls, interactiveSession, session } = buildInteractiveSession();
+    useGameplayStore.setState({ interactiveSession, session });
+    useAnimationQueue.getState().enqueue({
+      id: 'ai-move',
+      mapId: 'map-1',
+      unitId: 'ai-1',
+      kind: 'movement',
+      path: [
+        { q: 3, r: 0 },
+        { q: 4, r: 0 },
+      ],
+      holdsPhaseAdvance: false,
+    });
+
+    useGameplayStore.getState().skipPhase();
+
+    expect(calls.advancePhase).toBe(1);
+  });
+
+  it('waits only for the player commit, never for an AI tween it overlaps', () => {
+    const { calls, interactiveSession, session } = buildInteractiveSession();
+    useGameplayStore.setState({ interactiveSession, session });
+    useAnimationQueue.getState().enqueue({
+      id: 'ai-move',
+      mapId: 'map-1',
+      unitId: 'ai-1',
+      kind: 'movement',
+      path: [
+        { q: 1, r: 0 },
+        { q: 2, r: 0 },
+      ],
+      holdsPhaseAdvance: false,
+    });
+    useAnimationQueue.getState().enqueue({
+      id: 'move-a',
+      mapId: 'map-1',
+      unitId: 'unit-a',
+      kind: 'movement',
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    });
+    // The overlapping AI tween gave way; the commit runs now, not after it.
+    expect(useAnimationQueue.getState().active.map((item) => item.id)).toEqual([
+      'move-a',
+    ]);
+
+    useGameplayStore.getState().advanceInteractivePhase();
+    expect(calls.advancePhase).toBe(0);
+
+    useAnimationQueue.getState().complete('move-a');
+    expect(calls.advancePhase).toBe(1);
+  });
+
   it('bypasses the gate when reduced motion is enabled', () => {
     setReducedMotion(true);
     const { calls, interactiveSession, session } = buildInteractiveSession();

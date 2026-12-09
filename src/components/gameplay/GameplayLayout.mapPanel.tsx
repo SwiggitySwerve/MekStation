@@ -22,6 +22,7 @@ import type {
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
+import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
@@ -85,6 +86,13 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  // Tweens AI and remote moves from the full log (the map itself gets the
+  // event list held back for running animations).
+  useLiveMovementAnimations({
+    events: session.events,
+    tokens,
+    mapId: session.id,
+  });
   const composerActive = Boolean(intentComposer?.composerActive);
   const composedLegs = intentComposer?.composedLegs ?? [];
   return (

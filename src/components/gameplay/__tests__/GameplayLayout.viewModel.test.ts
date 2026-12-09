@@ -302,4 +302,46 @@ describe('buildGameplayTokens', () => {
     });
     expect(target?.fogStatus).toBeUndefined();
   });
+
+  it('marks the active unit, but never a fog-hidden one', () => {
+    const build = (grid: IHexGrid, activeUnitId: string) => {
+      const currentState = makeState();
+      const { session, visibilityState } = makeSession(currentState, grid);
+      return buildGameplayTokens({
+        currentState,
+        config: session.config,
+        session,
+        unitInfoLookup: {
+          attacker: { name: 'Attacker', side: GameSide.Player },
+          target: { name: 'Target', side: GameSide.Opponent },
+        },
+        selectedUnitId: null,
+        validTargetIds: [],
+        activeTargetId: null,
+        playerSide: GameSide.Player,
+        localFogPlayerId: 'player-1',
+        visibilityState,
+        activeUnitId,
+      });
+    };
+    const flag = (tokens: ReturnType<typeof build>, unitId: string) =>
+      tokens.find((token) => token.unitId === unitId)?.isActiveUnit;
+
+    // Clear LOS: the active enemy is visible and marked.
+    expect(flag(build(createMinimalGrid(4), 'target'), 'target')).toBe(true);
+    expect(flag(build(createMinimalGrid(4), 'attacker'), 'target')).toBe(
+      undefined,
+    );
+
+    // Woods block LOS: the active enemy is hidden, so the marker must not
+    // point the viewer at it.
+    let woods = createMinimalGrid(4);
+    woods = setHexTerrain(woods, { q: 1, r: 0 }, TerrainType.HeavyWoods);
+    woods = setHexTerrain(woods, { q: 2, r: 0 }, TerrainType.LightWoods);
+    const hidden = build(woods, 'target');
+    expect(hidden.find((token) => token.unitId === 'target')?.fogStatus).toBe(
+      'lastKnown',
+    );
+    expect(flag(hidden, 'target')).toBe(undefined);
+  });
 });

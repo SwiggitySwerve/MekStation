@@ -53,11 +53,21 @@ export const useAnimationQueue = create<AnimationQueueState>((set, get) => ({
   ...emptyState,
   enqueue: (animation) => {
     const queued = cloneAnimation(animation);
-    set((state) =>
-      withActivity(
-        promoteQueuedAnimations([...state.queue, queued], state.active),
-      ),
-    );
+    set((state) => {
+      // A cosmetic tween (holdsPhaseAdvance: false) never makes an animation
+      // the phase waits on queue behind it: it is dropped, and its token
+      // snaps to the position the state already holds.
+      const yieldsTo = (other: TacticalAnimation): boolean =>
+        queued.holdsPhaseAdvance !== false &&
+        other.holdsPhaseAdvance === false &&
+        conflicts(queued, other);
+      return withActivity(
+        promoteQueuedAnimations(
+          [...state.queue.filter((other) => !yieldsTo(other)), queued],
+          state.active.filter((other) => !yieldsTo(other)),
+        ),
+      );
+    });
     return queued.id;
   },
   complete: (animationId) => {
@@ -143,16 +153,29 @@ function canStart(
   candidate: TacticalAnimation,
   active: readonly TacticalAnimation[],
 ): boolean {
-  return !active.some((animation) => {
-    if (animation.mapId !== candidate.mapId) return false;
-    if (
-      candidate.unitId !== undefined &&
-      animation.unitId === candidate.unitId
-    ) {
-      return true;
-    }
-    return overlapsHexes(candidate, animation);
-  });
+  return !active.some((animation) => conflicts(candidate, animation));
+}
+
+function conflicts(
+  candidate: TacticalAnimation,
+  animation: TacticalAnimation,
+): boolean {
+  if (animation.mapId !== candidate.mapId) return false;
+  if (candidate.unitId !== undefined && animation.unitId === candidate.unitId) {
+    return true;
+  }
+  return overlapsHexes(candidate, animation);
+}
+
+/** Would `candidate` start right away if enqueued now (nothing to wait behind)? */
+export function canStartImmediately(
+  state: Pick<AnimationQueueState, 'active' | 'queue'>,
+  candidate: TacticalAnimation,
+): boolean {
+  return (
+    !state.queue.some((animation) => animation.mapId === candidate.mapId) &&
+    canStart(candidate, state.active)
+  );
 }
 
 function overlapsHexes(

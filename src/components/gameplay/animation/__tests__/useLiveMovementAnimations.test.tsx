@@ -64,12 +64,43 @@ function token(unitId: string, overrides: Partial<IUnitToken> = {}) {
   } as IUnitToken;
 }
 
-function renderLive(initial: readonly IGameEvent[], tokens: IUnitToken[]) {
-  return renderHook(
-    ({ events }) =>
-      useLiveMovementAnimations({ events, tokens, mapId: MAP_ID }),
-    { initialProps: { events: initial } },
+function renderLive(
+  initial: readonly IGameEvent[],
+  tokens: readonly IUnitToken[],
+) {
+  const view = renderHook(
+    (props: {
+      events: readonly IGameEvent[];
+      tokens: readonly IUnitToken[];
+      mapId: string;
+    }) => useLiveMovementAnimations(props),
+    { initialProps: { events: initial, tokens, mapId: MAP_ID } },
   );
+  return {
+    ...view,
+    rerender: (next: {
+      events: readonly IGameEvent[];
+      tokens?: readonly IUnitToken[];
+      mapId?: string;
+    }) =>
+      view.rerender({
+        events: next.events,
+        tokens: next.tokens ?? tokens,
+        mapId: next.mapId ?? MAP_ID,
+      }),
+  };
+}
+
+function laneMove(sequence: number, unitId: string, lane: number) {
+  return moveEvent(sequence, unitId, {
+    from: { q: 0, r: lane },
+    to: { q: 2, r: lane },
+    path: [
+      { q: 0, r: lane },
+      { q: 1, r: lane },
+      { q: 2, r: lane },
+    ],
+  });
 }
 
 const queued = () => {
@@ -200,9 +231,97 @@ describe('useLiveMovementAnimations', () => {
     );
     const { rerender } = renderLive([], units);
     rerender({
-      events: units.map((unit, i) => moveEvent(i + 1, unit.unitId)),
+      events: units.map((unit, i) => laneMove(i + 1, unit.unitId, i * 2)),
     });
     expect(queued()).toHaveLength(MAX_PENDING_LIVE_MOVES);
+  });
+
+  it('does not draw the hidden origin of a unit that comes out of fog', () => {
+    const { rerender } = renderLive(
+      [],
+      [token('ai-1', { fogStatus: 'lastKnown' })],
+    );
+    rerender({ events: [moveEvent(1, 'ai-1')], tokens: [token('ai-1')] });
+    expect(queued()).toEqual([]);
+  });
+
+  it('does not draw the route of a unit that goes into fog', () => {
+    const { rerender } = renderLive([], [token('ai-1')]);
+    rerender({
+      events: [moveEvent(1, 'ai-1')],
+      tokens: [token('ai-1', { fogStatus: 'lastKnown' })],
+    });
+    expect(queued()).toEqual([]);
+  });
+
+  it('tweens a unit seen before and after the move', () => {
+    const { rerender } = renderLive(
+      [],
+      [token('ai-1', { fogStatus: 'visible' })],
+    );
+    rerender({
+      events: [moveEvent(1, 'ai-1')],
+      tokens: [token('ai-1', { fogStatus: 'visible' })],
+    });
+    expect(queued().map((animation) => animation.id)).toEqual([
+      'movement-evt-1',
+    ]);
+  });
+
+  it('snaps instead of queueing, so a token is never drawn at its destination while it waits', () => {
+    const { rerender } = renderLive([], [token('ai-1'), token('ai-2')]);
+    useAnimationQueue.getState().enqueue({
+      id: 'movement-own',
+      mapId: MAP_ID,
+      unitId: 'me',
+      kind: 'movement',
+      path: [
+        { q: 1, r: 0 },
+        { q: 1, r: 1 },
+      ],
+    });
+    // ai-1 crosses the running move's hexes; ai-2 is clear of them.
+    rerender({ events: [moveEvent(1, 'ai-1'), laneMove(2, 'ai-2', 4)] });
+
+    const { active, queue } = useAnimationQueue.getState();
+    expect(queue).toEqual([]);
+    expect(active.map((animation) => animation.id)).toEqual([
+      'movement-own',
+      'movement-evt-2',
+    ]);
+  });
+
+  it('gives way to the player commit, so the phase waits only for the commit', () => {
+    const { rerender } = renderLive([], [token('ai-1')]);
+    rerender({ events: [moveEvent(1, 'ai-1')] });
+
+    useAnimationQueue.getState().enqueue({
+      id: 'movement-own',
+      mapId: MAP_ID,
+      unitId: 'me',
+      kind: 'movement',
+      path: [
+        { q: 2, r: 0 },
+        { q: 3, r: 0 },
+      ],
+    });
+
+    const { active, queue } = useAnimationQueue.getState();
+    expect(queue).toEqual([]);
+    expect(active.map((animation) => animation.id)).toEqual(['movement-own']);
+    useAnimationQueue.getState().complete('movement-own');
+    expect(useAnimationQueue.getState().isActive).toBe(false);
+  });
+
+  it('drops the old session tweens and replays nothing when the session changes mid-tween', () => {
+    const { rerender } = renderLive([], [token('ai-1')]);
+    rerender({ events: [moveEvent(1, 'ai-1')] });
+    expect(useAnimationQueue.getState().isActive).toBe(true);
+
+    rerender({ events: [moveEvent(7, 'ai-1')], mapId: 'session-2' });
+
+    expect(useAnimationQueue.getState().isActive).toBe(false);
+    expect(hasPhaseHoldingAnimation(useAnimationQueue.getState())).toBe(false);
   });
 
   it('completes an animation no token ran, so the event hold cannot stall', () => {
