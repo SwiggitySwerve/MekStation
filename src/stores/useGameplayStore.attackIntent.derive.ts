@@ -1,6 +1,6 @@
 /**
  * Attack Intent derived-state helpers (change `attack-phase-intent-composer`,
- * ADR 0002 D5/D6/D7) — the pure derivation layer between the stored
+ * design D5/D6/D7) — the pure derivation layer between the stored
  * `IAttackIntentState` and the composer UI.
  *
  * Every value here is DERIVED, never stored, and every rules number is

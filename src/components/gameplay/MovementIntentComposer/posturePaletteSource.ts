@@ -10,8 +10,8 @@
  * costs come from `movement-system` posture-cost helpers (`getStandingCost`,
  * `getHullDownEntryCost`). There is NO UI-local MP math here.
  *
- * "Evade where legal" is modeled as a posture (no destination) per the ADR /
- * design; its MP cost is 0 (Evade consumes a move declaration, not path MP —
+ * "Evade where legal" is modeled as a posture (no destination) per the
+ * `tactical-movement-intent-composer` design; its MP cost is 0 (Evade consumes a move declaration, not path MP —
  * the run/evade budget is what the resolver charges against), so it never
  * shrinks the placeable-hex set on its own.
  *
