@@ -1403,6 +1403,10 @@ export class ServerMatchHost {
       error,
     );
     this.closed = true;
+    // Same teardown as closeMatch minus the store write: a socket that
+    // dropped mid-save must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
     this.dropAllSockets();
   };
 

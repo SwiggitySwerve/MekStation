@@ -12,7 +12,7 @@ import { EventEmitter } from 'node:events';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import handler from '@/pages/api/multiplayer/matches';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { type IServerMessage } from '@/types/multiplayer/Protocol';
 import { UnreadableStoredEventError } from '@/utils/gameplay/gameEvents/serialization';
 
@@ -230,6 +230,51 @@ describe('opening-event save fails closed', () => {
       expect(unhandled).toEqual([]);
       expect(registry.size()).toBe(0);
       expect(await store.getEvents('registry-refused', 0)).toEqual([]);
+    } finally {
+      registry._reset();
+    }
+  });
+
+  it('a stored GameCreated with a failed GameStarted is refused for good', async () => {
+    const matchId = 'registry-second-append-failed';
+    const store = new InMemoryMatchStore({ quiet: true });
+    await store.createMatch(meta(matchId));
+    const append = store.appendEvent;
+    jest
+      .spyOn(store, 'appendEvent')
+      .mockImplementationOnce(append)
+      .mockImplementationOnce(async () => {
+        throw new Error('disk full');
+      })
+      .mockImplementation(append);
+    const create = ServerMatchHost.create;
+    const created: ServerMatchHost[] = [];
+    jest.spyOn(ServerMatchHost, 'create').mockImplementation((...args) => {
+      const host = create(...args);
+      created.push(host);
+      return host;
+    });
+    const registry = new MatchHostRegistry({ store });
+    try {
+      expect(await registry.getOrCreate(matchId)).toBeNull();
+      expect(created).toHaveLength(1);
+      expect(created[0].isClosed()).toBe(true);
+      expect(registry.size()).toBe(0);
+      expect((await store.getMatchMeta(matchId)).status).toBe('lobby');
+      const stored = await store.getEvents(matchId, 0);
+      expect(stored.map((event) => [event.sequence, event.type])).toEqual([
+        [0, GameEventType.GameCreated],
+      ]);
+
+      // The retry builds a fresh host whose GameCreated collides at
+      // sequence 0, so it is refused too and the log does not move.
+      expect(await registry.getOrCreate(matchId)).toBeNull();
+      expect(created).toHaveLength(2);
+      expect(created[1].isClosed()).toBe(true);
+      expect(registry.size()).toBe(0);
+      expect(await store.getEvents(matchId, 0)).toEqual(stored);
+      await settle();
+      expect(unhandled).toEqual([]);
     } finally {
       registry._reset();
     }
