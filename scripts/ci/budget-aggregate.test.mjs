@@ -96,6 +96,29 @@ test('isUnacquiredMacJob detects cancelled macOS legs with no runner and no step
   }
 });
 
+test('diagnoseUnacquiredMacFailure looks up jobs for a cancelled or abandoned needed job', async () => {
+  for (const result of ['cancelled', 'abandoned']) {
+    let called = 0;
+    const diagnosis = await aggregate.diagnoseUnacquiredMacFailure(
+      { 'build-test': { result } },
+      {
+        env: {
+          GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
+          GITHUB_RUN_ID: '48351185634',
+          GITHUB_RUN_ATTEMPT: '1',
+          GH_TOKEN: 'token',
+        },
+        fetchJobs: async () => {
+          called += 1;
+          return [unacquiredMacJob];
+        },
+      },
+    );
+    assert.equal(called, 1, result);
+    assert.equal(diagnosis?.message, aggregate.MAC_UNACQUIRED_MESSAGE, result);
+  }
+});
+
 test('diagnoseUnacquiredMacFailure skips API lookup when no needed job was cancelled', async () => {
   let called = 0;
   const result = await aggregate.diagnoseUnacquiredMacFailure(
@@ -113,7 +136,7 @@ test('diagnoseUnacquiredMacFailure skips API lookup when no needed job was cance
 
 test('diagnoseUnacquiredMacFailure reports the exact infra message and tolerates API errors', async () => {
   const result = await aggregate.diagnoseUnacquiredMacFailure(
-    { 'build-test': { result: 'cancelled' } },
+    { 'build-test': { result: 'abandoned' } },
     {
       env: {
         GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
@@ -311,7 +334,8 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     'static-checks': { result: 'success' },
     'unit-test-shards': { result: 'success' },
     'simulation-checks': { result: 'success' },
-    'build-test': { result: 'cancelled' },
+    // As logged by run 48351185634 attempt 1 for the unacquired mac leg.
+    'build-test': { result: 'abandoned' },
     e2e: { result: 'success' },
   };
   try {
@@ -332,14 +356,14 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(unacquired.status, 1);
-    assert.match(unacquired.stderr, /build-test=cancelled/);
+    assert.match(unacquired.stderr, /build-test=abandoned/);
     assert.match(
       unacquired.stderr,
       /macOS runner never acquired \(GitHub arm64 capacity\); re-run failed jobs/,
     );
     // The real failure prints before the diagnosis.
     assert.ok(
-      unacquired.stderr.indexOf('build-test=cancelled') <
+      unacquired.stderr.indexOf('build-test=abandoned') <
         unacquired.stderr.indexOf('macOS runner never acquired'),
     );
     assert.match(
@@ -355,7 +379,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(acquired.status, 1);
-    assert.match(acquired.stderr, /build-test=cancelled/);
+    assert.match(acquired.stderr, /build-test=abandoned/);
     assert.doesNotMatch(acquired.stderr, /macOS runner never acquired/);
 
     // API failure never masks the underlying check failure.
@@ -365,7 +389,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
       NEEDS_JSON: JSON.stringify(baseNeeds),
     });
     assert.equal(outage.status, 1);
-    assert.match(outage.stderr, /build-test=cancelled/);
+    assert.match(outage.stderr, /build-test=abandoned/);
     assert.doesNotMatch(outage.stderr, /macOS runner never acquired/);
   } finally {
     await new Promise((resolve) => server.close(resolve));

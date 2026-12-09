@@ -7,6 +7,9 @@ export const MAC_UNACQUIRED_MESSAGE =
 const REPO_RE = /^[^/\s]+\/[^/\s]+$/;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const MAX_JOB_PAGES = 10;
+// GitHub reports a matrix job whose leg was never acquired as `abandoned`
+// in `needs` (run 48351185634 attempt 1); the docs list only `cancelled`.
+const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
 export function assertJobResults(expected, gates, needs) {
   if (
@@ -100,7 +103,7 @@ export async function diagnoseUnacquiredMacFailure(
   if (
     !needs ||
     typeof needs !== 'object' ||
-    !Object.values(needs).some((entry) => entry?.result === 'cancelled')
+    !Object.values(needs).some((entry) => STOPPED_RESULTS.has(entry?.result))
   )
     return null;
   try {
