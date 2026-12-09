@@ -419,6 +419,17 @@ const dev =
   !isStandaloneRuntime &&
   process.env.npm_lifecycle_event !== 'start';
 const port = parseInt(process.env.PORT ?? '3600', 10);
+try {
+  // Required here, not at the top: validate-multiplayer-packaged-socket runs
+  // the host checks above with server.js alone, without src/.
+  require('./src/lib/server/reservedPorts.js').assertPortNotReserved(
+    port,
+    'PORT',
+  );
+} catch (error) {
+  console.error(`[mp-boot] ${error.message}`);
+  process.exit(1);
+}
 const appDir = isStandaloneRuntime ? __dirname : process.cwd();
 
 const app = next({
