@@ -345,6 +345,7 @@ export class ServerMatchHost {
    * heals it through the boot fold, so it is never persisted.
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
+  private readonly openingSaved: Promise<void>;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -461,14 +462,25 @@ export class ServerMatchHost {
           ? sessionEvents[sessionEvents.length - 1].sequence
           : -1;
       this.acceptedIntents = AcceptedIntentTracker.fromEventLog(sessionEvents);
+      this.openingSaved = Promise.resolve();
     } else {
       // Fresh match: the engine appended `GameCreated` + `GameStarted`
       // during construction. Persist them BEFORE accepting any intents
-      // so the store + the in-memory session never drift.
+      // so the store + the in-memory session never drift. A refused
+      // save closes this host; the registry awaits `whenOpeningSaved`
+      // and registers nothing on rejection.
       this.lastBroadcastSeq = -1;
-      void this.persistInitialEvents(sessionEvents);
+      this.openingSaved = this.persistInitialEvents(sessionEvents);
+      this.openingSaved.catch(this.failOpening);
     }
   }
+
+  /**
+   * Settles when the opening events are stored (at once for a recovered
+   * host); rejects with the store's or serializer's refusal, by which
+   * time the host has already closed itself.
+   */
+  whenOpeningSaved = (): Promise<void> => this.openingSaved;
 
   /**
    * Convenience factory: build a `ServerMatchHost` from a bootstrap
@@ -1374,8 +1386,28 @@ export class ServerMatchHost {
     // kill) and the win-condition predicate happens to trip, this
     // catches it.
     this.tryPublishOutcome();
-    const socketList = this.lifecycle.snapshot();
-    for (const socket of socketList) {
+    this.dropAllSockets();
+    await this.store.closeMatch(this.matchId);
+  };
+
+  /**
+   * The opening save was refused: stop serving. Unlike `closeMatch`
+   * the stored match row is left as it is, so a later connection that
+   * builds a fresh host retries the save instead of finding the match
+   * completed. Never rethrows; the caller awaiting `whenOpeningSaved`
+   * receives the error.
+   */
+  private failOpening = (error: unknown): void => {
+    logger.error(
+      `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
+      error,
+    );
+    this.closed = true;
+    this.dropAllSockets();
+  };
+
+  private dropAllSockets(): void {
+    for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
@@ -1384,8 +1416,7 @@ export class ServerMatchHost {
       });
       this.detachSocket(socket);
     }
-    await this.store.closeMatch(this.matchId);
-  };
+  }
 
   /**
    * Wave 5: delegate to the outcome-publisher safety net. Kept as a
@@ -1609,10 +1640,8 @@ export class ServerMatchHost {
 
   /**
    * Persist whatever events the session emitted at construction time
-   * (typically `GameCreated` + `GameStarted`). Runs as fire-and-forget;
-   * any store failure here is logged and the host stays usable —
-   * subsequent `appendEvent` calls would surface the same store
-   * failure synchronously and shut the match down properly.
+   * (typically `GameCreated` + `GameStarted`). Rejects on the first
+   * refused event; the constructor turns that into `failOpening`.
    */
   private async persistInitialEvents(
     events: readonly IGameEvent[],
