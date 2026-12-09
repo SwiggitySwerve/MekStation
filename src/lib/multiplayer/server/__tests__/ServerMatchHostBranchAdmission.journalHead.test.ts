@@ -420,13 +420,13 @@ describe('the shipped cutover mode', () => {
     // being on, and go red without it.
     //
     // CLEARING the override rather than naming 'off' is the point: the
-    // row runs on COMBAT_JOURNAL_AUTHORITY_MODE itself. Its VALUE is
-    // then pinned, because that is the only assertion here a cutover
-    // can falsify — measured, the outcome assertions below survive a
-    // flip to 'shadow' on their own, since the mirror's first batch
-    // still loses to `create`'s non-batch initial persist and never
-    // lands. So the day S6 flips the constant, this row reds and has to
-    // be rewritten instead of quietly restating a belief.
+    // row runs on COMBAT_JOURNAL_AUTHORITY_MODE itself, and its VALUE is
+    // pinned. The outcome assertions are a second tripwire: the create
+    // path now stores the opening and seeds it through the mirror before
+    // the host serves, so under 'shadow' a head is installed — measured,
+    // `readEffectiveHead` returns the `main` head and this row reds. So
+    // the day S6 flips the constant, this row reds and has to be
+    // rewritten instead of quietly restating a belief.
     _setCombatJournalAuthorityModeForTests(null);
     expect(getCombatJournalAuthorityMode()).toBe('off');
     expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
