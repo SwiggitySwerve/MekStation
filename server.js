@@ -69,8 +69,37 @@ if (isStandaloneRuntime) {
   }
 }
 
+// Container deployments (only the Dockerfile sets this) may bind every
+// interface through an exact opt-in; desktop and packaged runs keep the
+// loopback-only rule. Electron always passes HOSTNAME=127.0.0.1, so an
+// inherited flag cannot widen its listener. Any other value, or the flag
+// without HOSTNAME=0.0.0.0, is ignored and the loopback rule applies. The
+// same-host guard (src/lib/api/sameHostGuard.ts) is unchanged in both modes.
+const CONTAINER_LISTEN_FLAG = 'MEKSTATION_CONTAINER_LISTEN';
+const CONTAINER_LISTEN_VALUE = 'all-interfaces';
+
+function containerListenOptIn(raw) {
+  const flag = process.env[CONTAINER_LISTEN_FLAG];
+  if (flag === undefined) return false;
+  if (
+    isStandaloneRuntime &&
+    flag === CONTAINER_LISTEN_VALUE &&
+    raw === '0.0.0.0'
+  ) {
+    console.log(
+      `[mp-boot] CONTAINER_LISTEN_ALL_INTERFACES HOSTNAME="0.0.0.0" ${CONTAINER_LISTEN_FLAG}=${CONTAINER_LISTEN_VALUE}`,
+    );
+    return true;
+  }
+  console.log(
+    `[mp-boot] ${CONTAINER_LISTEN_FLAG} ignored (value ${JSON.stringify(flag)}, HOSTNAME ${JSON.stringify(raw)}); loopback rule applies`,
+  );
+  return false;
+}
+
 function resolveListenerHostname() {
   const raw = process.env.HOSTNAME;
+  if (containerListenOptIn(raw)) return '0.0.0.0';
   // prettier-ignore
   if (isStandaloneRuntime ? raw !== undefined && raw !== '127.0.0.1' : raw !== undefined && raw !== 'localhost' && raw !== '127.0.0.1') {
     console.error(`[mp-boot] invalid HOSTNAME ${JSON.stringify(raw)}`);
@@ -562,6 +591,8 @@ app
       console.error('[mp-boot] same-host guard unavailable', err);
       process.exit(1);
     }
+    // The boot sweep's queued checkpoint writes, run once we listen.
+    let writeDeferredCheckpoints = null;
     try {
       const runtime = loadMultiplayerRuntime();
       // Clear any fault sentinel left behind by an ABORTED earlier run
@@ -575,7 +606,12 @@ app
           `[e2e-fault] cleared ${staleSentinels} stale fault sentinel dir(s) from earlier runs`,
         );
       }
-      await runtime.bootstrapMultiplayerServer();
+      // Checkpoint writes wait for the listener (see listen below): they
+      // are a cache, and recovery is what reconnecting players wait on.
+      const boot = await runtime.bootstrapMultiplayerServer({
+        deferCheckpointWrites: true,
+      });
+      writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[mp-boot] runtime load failed', err);
@@ -953,6 +989,15 @@ app
       console.log(
         `> Ready on http://${hostname}:${port} (multiplayer socket: ${WS_UPGRADE_PATH})`,
       );
+      // Recovery, then listen, then the checkpoint writes recovery queued.
+      // A process that dies first loses only acceleration: the next boot
+      // recovers through an earlier checkpoint or a full replay.
+      if (writeDeferredCheckpoints) {
+        writeDeferredCheckpoints().catch((err) => {
+          // eslint-disable-next-line no-console
+          console.error('[mp-boot] deferred checkpoint writes failed', err);
+        });
+      }
     });
   })
   .catch((err) => {

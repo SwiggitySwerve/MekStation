@@ -1586,3 +1586,109 @@ describe('test result cache key: generated outputs are not inputs', () => {
     expect(keyOf(root, 'src/reader.test.ts').key).not.toBe(before.key);
   });
 });
+
+describe('test result cache key: global inputs that cannot change a result', () => {
+  // A PR that edited one npm script, or refreshed the shard weights, re-ran all
+  // ~3,070 unit files on every push (10 of 23 PR runs, 2026-12-06/09).
+  const pkg = (scripts: Record<string, string>, extra = {}) =>
+    JSON.stringify({
+      name: 'x',
+      dependencies: { a: '1.0.0' },
+      ...extra,
+      scripts,
+    });
+  const files = {
+    'package.json': pkg({ lint: 'eslint .' }),
+    'config/jest/test-durations.json': '{"src/a.test.ts":1200}',
+    'config/jest/shard-planner.js': 'module.exports = {};\n',
+    'src/lib/b.ts': 'export const b = 1;\n',
+    'src/a.test.ts':
+      "import { b } from './lib/b';\ntest('x', () => expect(b).toBe(1));\n",
+    'src/pkg.test.ts':
+      "import * as fs from 'fs';\ntest('x', () => fs.readFileSync('package.json'));\n",
+  };
+
+  it('keeps every key when only package.json scripts change', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'package.json': pkg({ lint: 'eslint . --fix', qc: 'node q' }),
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).toBe(before);
+  });
+
+  it('changes every key when any other package.json field changes', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'package.json': pkg(
+        { lint: 'eslint .' },
+        { dependencies: { a: '1.0.1' } },
+      ),
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+
+  it('still keys a test that names package.json on its scripts', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/pkg.test.ts').key;
+    write(root, { 'package.json': pkg({ lint: 'eslint . --fix' }) });
+    expect(keyOf(root, 'src/pkg.test.ts').key).not.toBe(before);
+  });
+
+  it('keys the whole package.json when it does not parse', () => {
+    const root = makeRepo({ ...files, 'package.json': '{ not json' });
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, { 'package.json': '{ still not json' });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+
+  it('ignores the shard weights but not the rest of config/jest/', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'config/jest/test-durations.json': '{"src/a.test.ts":9000}',
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).toBe(before);
+    write(root, {
+      'config/jest/shard-planner.js': 'module.exports = { x: 1 };\n',
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+});
+
+describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
+  const realRoot = path.resolve(__dirname, '../..');
+  const rendererFiles = [
+    'src/components/settings/useElectron.ts',
+    'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+  ];
+
+  it('never import node fs in exempted renderer files', () => {
+    for (const rel of rendererFiles) {
+      const source = fs.readFileSync(path.join(realRoot, rel), 'utf8');
+      expect(source).not.toMatch(
+        /(?:from\s+|(?:require|import)\s*\(\s*)['"](?:node:)?fs(?:\/promises)?['"]/,
+      );
+    }
+  });
+
+  it('does not key renderer settings tests repo-wide for IElectronAPI.readFile', () => {
+    const root = makeRepo({
+      'src/components/settings/useElectron.ts':
+        'export interface IElectronAPI { readFile(p: string): Promise<void>; }\nexport function useElectron() { return null; }\n',
+      'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx':
+        "import { useElectron } from '../useElectron';\nconst api = { readFile: jest.fn() };\ntest('x', () => expect(useElectron() ?? api).toBeTruthy());\n",
+      'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx':
+        "import { useElectron } from '../useElectron';\ntest('x', () => expect(useElectron()).toBeNull());\n",
+    });
+    for (const testRel of [
+      'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+      'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx',
+    ]) {
+      const result = keyOf(root, testRel);
+      expect(result.unkeyable).toBeUndefined();
+      expect(result.repoWide).toBe(false);
+    }
+  });
+});

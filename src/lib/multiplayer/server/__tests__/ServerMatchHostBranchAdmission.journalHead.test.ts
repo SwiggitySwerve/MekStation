@@ -177,11 +177,13 @@ function journalCount(matchId: string): number {
 function seedEvent(matchId: string): IGameEvent {
   return {
     id: `${matchId}-seed-0`,
+    gameId: matchId,
     sequence: 0,
     type: GameEventType.PhaseChanged,
     timestamp: AT,
+    turn: 1,
     phase: GamePhase.Movement,
-    payload: {},
+    payload: { fromPhase: GamePhase.Initiative, toPhase: GamePhase.Movement },
   } as unknown as IGameEvent;
 }
 
@@ -400,7 +402,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     );
 
     expect(errorOf(frames, 'INVALID_INTENT')).toMatchObject({
-      reason: 'accepted-for-gm-review',
+      reason: 'Intent could not be applied.',
     });
     expect((await store.getEvents(matchId)).length).toBe(before);
     expect(journalCount(matchId)).toBe(journalBefore);

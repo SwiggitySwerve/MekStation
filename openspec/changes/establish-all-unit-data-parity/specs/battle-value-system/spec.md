@@ -613,6 +613,46 @@ aggregates and totals SHALL remain unchanged.
 - **AND** represented zero values SHALL remain present and finite
 - **AND** strict replay SHALL accept the optional finite keys and legacy payloads while rejecting nonfinite diagnostics
 
+### Requirement: Editor chassis BV transport preserves source provenance
+
+The shared editable-mech BV projection SHALL carry an explicit source chassis
+technology through the editor, status, and Preview to the existing BV owner.
+It SHALL use the shared chassis resolver and component encoder rather than a
+second decoder. A binary loader default SHALL NOT establish source evidence;
+missing chassis provenance SHALL remain absent in the BV input, preserving the
+owner's current legacy fallback. An explicit source chassis SHALL permit the
+live component selection to reach BV independently of structure material or
+other component technologies. The unit's Mixed technology mode SHALL remain
+distinct from its binary chassis technology.
+
+#### Scenario: Unlisted Mixed Clan construction reaches the BV owner
+
+- **GIVEN** an unlisted Mixed design with explicit Clan chassis evidence
+- **WHEN** its loaded editor state is projected for BV
+- **THEN** the input SHALL contain the Clan chassis fact and Mixed unit identity
+- **AND** native chassis-dependent BV SHALL match the existing owner's explicit Clan calculation
+
+#### Scenario: A legacy loader default is not chassis evidence
+
+- **GIVEN** a listed legacy Clan design whose source omits the chassis field
+- **WHEN** loading supplies an Inner Sphere binary component default
+- **THEN** the BV projection SHALL omit the chassis fact
+- **AND** the owner's existing legacy fallback and BV SHALL remain unchanged
+
+#### Scenario: Explicit IS source evidence overrides legacy identities
+
+- **GIVEN** any of the 43 legacy-listed designs whose pinned source declares IS chassis
+- **WHEN** the explicit IS fact is supplied through the loader and editor projection
+- **THEN** the BV input SHALL carry IS chassis rather than the legacy Clan classification
+
+#### Scenario: Live chassis changes refresh both mounted consumers
+
+- **GIVEN** a Mixed editor state with explicit source chassis evidence
+- **WHEN** only its chassis component selection changes
+- **THEN** status and Preview SHALL refresh their BV inputs with that live selection
+- **AND** Preview SHALL transport the chassis evidence without enabling unrelated full source-BV context
+- **AND** save and reopen SHALL preserve an explicit chassis and its BV
+
 ## MODIFIED Requirements
 
 ### Requirement: Infantry Per-Trooper BV
@@ -1559,6 +1599,25 @@ native equipment numbers or names.
 - **WHEN** its BA breakdown is projected
 - **THEN** `trooper.2.weapon.*.Trooper 2.*` SHALL equal 14 and no other trooper or squad-level term SHALL list that mount
 - **AND** the same rifle marked squad support at the squad SHALL report `7 / 4 + 7 / 4 = 3.5` for every trooper
+
+### Requirement: BA section diagnostics
+
+The BA calculation owner SHALL total, for each trooper, the value each pinned
+weapon pass adds, from the same per-mount pass values that feed the weapon
+diagnostics (`BattleArmorBVCalculator.java:133-160`). The trace SHALL format those
+totals as `section.Weapons:`, `section.Squad Support:` and, only when the squad
+may make anti-Mek attacks, `section.Anti-Mek:` for the squad (trooper 1) and as
+`trooper.N.section.*` for every trooper, without recalculating BV. A pass that
+adds nothing SHALL still report 0. Existing scalar arithmetic, source inputs and
+totals SHALL remain unchanged. A legacy input, or a unit with a counted weapon
+mount that has no native location, SHALL create no section term.
+
+#### Scenario: Zero-valued and trooper-located passes
+
+- **GIVEN** an eligible four-trooper squad with manipulators and a Light Gauss Rifle carried by trooper 2
+- **WHEN** its BA breakdown is projected
+- **THEN** `trooper.2.section.Squad Support:` and `trooper.2.section.Anti-Mek:` SHALL equal 7 and `trooper.2.section.Weapons:` SHALL equal 0
+- **AND** every other trooper and the squad level SHALL report all three sections as 0
 
 ### Requirement: Canonical battle armor anti-Mek chassis projection
 

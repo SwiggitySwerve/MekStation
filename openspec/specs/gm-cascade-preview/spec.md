@@ -17,7 +17,7 @@ The system SHALL compute a cascade preview before applying any GM intervention. 
 
 ### Requirement: Approval and Cancellation
 
-The system SHALL append an intervention record only after GM approval and successful application by the registered domain implementer. Cancelling a preview, blocking a preview, or failing to apply an approved preview SHALL append no intervention and SHALL leave state unchanged.
+The system SHALL append an intervention record only after GM approval and successful application by the registered domain implementer. When a caller applies the approved state outside the implementer (a campaign store, a co-op host or a live engine), the system SHALL append the intervention record and its action ledger record only after that apply succeeded. Cancelling a preview, blocking a preview, or failing to apply an approved preview SHALL append no intervention and SHALL leave state unchanged. The system SHALL refuse an approval or a record whose intervention id the ledger already holds.
 
 #### Scenario: Approval appends accepted intervention
 - **GIVEN** a ready GM intervention preview
@@ -38,6 +38,24 @@ The system SHALL append an intervention record only after GM approval and succes
 - **AND** no intervention ledger record SHALL be appended
 - **AND** no action ledger record SHALL be appended
 - **AND** derived game state SHALL remain unchanged
+
+#### Scenario: Refused caller apply appends nothing
+- **GIVEN** a ready campaign correction preview approved by the GM
+- **WHEN** the campaign store or co-op host refuses or throws on the approved update
+- **THEN** no intervention ledger record and no action ledger record SHALL be appended
+- **AND** a time cascade's roster recovery patches SHALL NOT be applied
+
+#### Scenario: Engine refusal appends nothing
+- **GIVEN** a ready tactical GM preview approved by the GM
+- **WHEN** the live engine throws while applying it
+- **THEN** the approval result SHALL be blocked
+- **AND** no intervention ledger record SHALL be appended
+
+#### Scenario: One preview is applied once
+- **GIVEN** a tactical GM preview that was approved and recorded
+- **WHEN** the same preview is approved again
+- **THEN** the approval result SHALL be blocked before the engine applies anything
+- **AND** the ledger SHALL still hold one record for it
 
 ### Requirement: Conflict and Manual Takeover Result
 
@@ -120,6 +138,7 @@ The GM cascade preview pipeline SHALL keep a command-backed proof that post-comb
 - **WHEN** the campaign ledger QC validator runs
 - **THEN** it SHALL validate focused tests proving normal approval appends no intervention record
 - **AND** it SHALL validate focused tests proving normal approval appends no action ledger record
+
 ### Requirement: Command-Backed Time Cascade Preview Proof
 
 The GM cascade preview pipeline SHALL keep a command-backed proof that time-cascade corrections are previewed before commit, preserve public/private projection boundaries, and block automatic approval when manual takeover is required.
@@ -137,3 +156,45 @@ The GM cascade preview pipeline SHALL keep a command-backed proof that time-casc
 - **WHEN** the time-cascade QC validator runs
 - **THEN** it SHALL validate focused tests proving normal approval appends no intervention record
 - **AND** it SHALL validate focused tests proving normal approval appends no action ledger record
+
+### Requirement: Pipeline-Owned Preview Freshness
+
+The cascade pipeline SHALL bind every preview kind to the state used to compute its projection. Approval SHALL reject a ready preview with missing freshness or changed source state before applying its domain effects or appending either ledger. Campaign freshness SHALL compare campaign identity, version and date. Tactical freshness SHALL compare a state fingerprint built through existing hashing utilities.
+
+#### Scenario: Campaign changes after any correction preview
+
+- **GIVEN** a ready repair, salvage, funds, inventory, base-unit, unit reload or time preview
+- **WHEN** campaign identity, version or date changes before approval
+- **THEN** approval SHALL return blocked and preserve the current state
+- **AND** neither ledger SHALL gain a record
+- **AND** the campaign page SHALL send no co-op host intent for that approval
+
+#### Scenario: Tactical state changes after preview
+
+- **GIVEN** a ready combat or unit-reload preview
+- **WHEN** the current tactical state fingerprint differs at approval
+- **THEN** approval SHALL return blocked before engine application
+- **AND** neither ledger SHALL gain a record
+
+#### Scenario: Regenerated preview may be approved
+
+- **GIVEN** a stale preview was blocked
+- **WHEN** the GM generates a new ready preview against current state and approves without an intervening change
+- **THEN** the registered domain implementer SHALL apply the projection
+- **AND** the successful approval SHALL append one intervention record
+
+### Requirement: Transient Preview Lifecycle Metadata
+
+Freshness metadata SHALL remain on transient previews and SHALL NOT appear in approved records, campaign saves, projected event payloads or co-op wire payloads. Canonical intervention record statuses SHALL be approved or manual only. Previewed and cancelled SHALL remain transient lifecycle states rather than canonical ledger statuses.
+
+#### Scenario: Approval preserves existing persistence shapes
+
+- **GIVEN** a fresh ready preview carrying pipeline freshness
+- **WHEN** approval succeeds and campaign state is serialized or a co-op funds intent is built
+- **THEN** freshness SHALL be absent from both ledgers, the save and the intent
+
+#### Scenario: Preview and cancellation append nothing
+
+- **GIVEN** a GM generates a preview and then cancels it
+- **WHEN** the canonical intervention and action ledgers are read
+- **THEN** neither SHALL contain a previewed or cancelled record

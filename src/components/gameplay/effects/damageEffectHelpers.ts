@@ -230,6 +230,38 @@ export function effectLocationLabel(location: SmokeLocation): string {
   return LOCATION_LABELS[location];
 }
 
+const LOCATION_SHORT_LABELS: Readonly<Record<EffectLocation, string>> = {
+  head: 'HD',
+  centerTorso: 'CT',
+  leftTorso: 'LT',
+  rightTorso: 'RT',
+  leftArm: 'LA',
+  rightArm: 'RA',
+  leftLeg: 'LL',
+  rightLeg: 'RL',
+  frontLeftLeg: 'FLL',
+  frontRightLeg: 'FRL',
+  rearLeftLeg: 'RLL',
+  rearRightLeg: 'RRL',
+};
+
+const REAR_TORSO_CODES: ReadonlySet<string> = new Set(['ctr', 'ltr', 'rtr']);
+
+/**
+ * Record-sheet code for a damage location (`CT`, `LTR`, ...), or null when
+ * the location is not a mech location, so a vehicle or aero hit is never
+ * mislabelled (unlike `normalizeDamageLocation`, which falls back to CT).
+ */
+export function damageLocationShortLabel(
+  location: string | undefined,
+): string | null {
+  const key = toLocationKey(location);
+  const known = LOCATION_ALIASES[key];
+  if (!known) return null;
+  const isRear = key.endsWith('rear') || REAR_TORSO_CODES.has(key);
+  return `${LOCATION_SHORT_LABELS[known]}${isRear ? 'R' : ''}`;
+}
+
 export function compareEffectLocations(
   left: EffectLocation,
   right: EffectLocation,

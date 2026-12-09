@@ -23,6 +23,14 @@ export {
 } from './gameSessionCore';
 
 export {
+  assertGameEventBatchAdmissible,
+  GameEventIdCollisionError,
+  GameEventSequenceError,
+  GameStateRevisionError,
+  isOwnedGameSession,
+} from './gameSessionEvents';
+
+export {
   buildGameSessionFromLobbyState,
   buildLobbyGameData,
   type ILobbyGameData,

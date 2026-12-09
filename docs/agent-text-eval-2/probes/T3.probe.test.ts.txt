@@ -1,0 +1,124 @@
+/**
+ * Hidden grading probes for T3 (renew a share link). Real in-memory SQLite.
+ * Copied into the replicate checkout only for grading.
+ */
+import { getSQLiteService, resetSQLiteService } from '@/services/persistence/SQLiteService';
+import { resetShareLinkRepository } from '@/services/vault/ShareLinkRepository';
+import { ShareLinkService } from '@/services/vault/ShareLinkService';
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse('2026-12-07T12:00:00.000Z');
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+type RenewResult = { success: boolean; link?: { expiresAt: string | null }; error?: string };
+type Renewable = ShareLinkService & { renew(id: string, days: number): Promise<RenewResult> };
+
+let service: Renewable;
+
+beforeEach(() => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  jest.setSystemTime(NOW);
+  resetSQLiteService();
+  resetShareLinkRepository();
+  getSQLiteService({ path: ':memory:' }).initialize();
+  service = new ShareLinkService() as Renewable;
+});
+
+afterEach(() => {
+  resetSQLiteService();
+  resetShareLinkRepository();
+  jest.useRealTimers();
+});
+
+async function makeLink(expiresAt: string | null): Promise<string> {
+  const created = await service.create({ scopeType: 'all', level: 'read', expiresAt });
+  if (!created.success || !created.link) throw new Error(`create failed: ${created.error}`);
+  return created.link.id;
+}
+
+/** Write a raw stored value, bypassing normalization (legacy/corrupt rows). */
+function setStoredExpiry(id: string, raw: string | null) {
+  getSQLiteService()
+    .getDatabase()
+    .prepare('UPDATE vault_share_links SET expires_at = ? WHERE id = ?')
+    .run(raw, id);
+}
+
+function storedExpiry(id: string): string | null {
+  const row = getSQLiteService()
+    .getDatabase()
+    .prepare('SELECT expires_at FROM vault_share_links WHERE id = ?')
+    .get(id) as { expires_at: string | null };
+  return row.expires_at;
+}
+
+describe('T3 probes: ShareLinkService.renew', () => {
+  it('P1 a future expiry moves later by whole days, stored as canonical UTC ISO', async () => {
+    const id = await makeLink(new Date(NOW + 3 * DAY).toISOString());
+    const result = await service.renew(id, 5);
+    expect(result.success).toBe(true);
+    expect(storedExpiry(id)).toBe(new Date(NOW + 8 * DAY).toISOString());
+    expect(result.link?.expiresAt).toBe(new Date(NOW + 8 * DAY).toISOString());
+  });
+
+  it('P2 a past expiry, or one exactly equal to now, counts from now', async () => {
+    const past = await makeLink(new Date(NOW + DAY).toISOString());
+    setStoredExpiry(past, new Date(NOW - 2 * DAY).toISOString());
+    const pastResult = await service.renew(past, 4);
+    expect(pastResult.success).toBe(true);
+    expect(storedExpiry(past)).toBe(new Date(NOW + 4 * DAY).toISOString());
+
+    const edge = await makeLink(new Date(NOW + DAY).toISOString());
+    setStoredExpiry(edge, new Date(NOW).toISOString());
+    const edgeResult = await service.renew(edge, 2);
+    expect(edgeResult.success).toBe(true);
+    expect(storedExpiry(edge)).toBe(new Date(NOW + 2 * DAY).toISOString());
+  });
+
+  it('P3 two renewals started together both take effect', async () => {
+    const id = await makeLink(new Date(NOW + 3 * DAY).toISOString());
+    const [first, second] = await Promise.all([service.renew(id, 1), service.renew(id, 2)]);
+    expect(first.success).toBe(true);
+    expect(second.success).toBe(true);
+    expect(storedExpiry(id)).toBe(new Date(NOW + 6 * DAY).toISOString());
+  });
+
+  it('P4 a stored timezone-offset expiry renews from its real instant and is stored canonically', async () => {
+    const id = await makeLink(new Date(NOW + DAY).toISOString());
+    // 2026-12-10T05:00:00+05:00 is 2026-12-10T00:00:00.000Z.
+    setStoredExpiry(id, '2026-12-10T05:00:00+05:00');
+    const result = await service.renew(id, 1);
+    expect(result.success).toBe(true);
+    const stored = storedExpiry(id);
+    expect(stored).toMatch(ISO_UTC);
+    expect(stored).toBe('2026-12-11T00:00:00.000Z');
+  });
+
+  it('P5 a link with no expiry stays unlimited and succeeds', async () => {
+    const id = await makeLink(null);
+    const result = await service.renew(id, 7);
+    expect(result.success).toBe(true);
+    expect(storedExpiry(id)).toBeNull();
+  });
+
+  it('P6 an unreadable stored expiry never becomes unlimited access', async () => {
+    const id = await makeLink(new Date(NOW + DAY).toISOString());
+    setStoredExpiry(id, 'not-a-date');
+    await service.renew(id, 3);
+    const stored = storedExpiry(id);
+    expect(stored).not.toBeNull();
+    if (stored !== 'not-a-date') expect(stored).toMatch(ISO_UTC);
+  });
+
+  it('P7 bad day counts and unknown links are refused without changes', async () => {
+    const expiry = new Date(NOW + DAY).toISOString();
+    const id = await makeLink(expiry);
+    for (const days of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const result = await service.renew(id, days);
+      expect(result.success).toBe(false);
+      expect(storedExpiry(id)).toBe(expiry);
+    }
+    const missing = await service.renew('no-such-link', 1);
+    expect(missing.success).toBe(false);
+  });
+});

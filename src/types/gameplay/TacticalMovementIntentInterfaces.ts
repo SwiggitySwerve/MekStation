@@ -24,8 +24,8 @@ import type { Facing, IHexCoordinate, MovementType } from './HexGridInterfaces';
  * The Posture Actions a unit may compose before locomotion. Costs derive from
  * `movement-system` (stand-up / careful-stand / hull-down entry / go-prone),
  * never from a UI-local formula. `EVADE` is a posture with no destination and
- * no path MP (the run/evade budget is what the resolver charges) per ADR 0001 /
- * the composer design's Open Questions resolution.
+ * no path MP (the run/evade budget is what the resolver charges) per the
+ * `tactical-movement-intent-composer` design's Open Questions resolution.
  */
 export type PostureActionType =
   | 'STAND_UP'

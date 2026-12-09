@@ -79,3 +79,60 @@ The system SHALL represent the pinned `FERRO_FIBROUS_PROTO` armor (MegaMek Armor
 - **WHEN** the committed unit is loaded, saved and reopened
 - **THEN** its armor SHALL remain Ferro-Fibrous Prototype with 4.5 t of armor
 - **AND** the design SHALL remain a valid 35 t construction with BV 702
+
+#### Scenario: MTF export round trip
+
+- **WHEN** a mech with Ferro-Fibrous Prototype armor is exported to MTF and re-imported
+- **THEN** it SHALL retain its armor identity and per-location armor allocation using the pinned `Ferro-Fibrous Prototype` name (native armor code 9)
+- **AND** the MTF armor vocabulary SHALL exactly cover the mech identities in an explicit classification of every loader-accepted `standardArmorType`
+- **AND** the classification SHALL identify BLK as the owning format for battle armor, aerospace, ProtoMech and support-vehicle BAR identities
+- **AND** Patchwork without complete per-location points, types and tech bases SHALL fail with a named diagnostic and no content
+
+Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
+`ArmorType.java:518-542`; `EquipmentType.java:94,1081-1089`;
+`Mek.java:5385-5403`; `MtfFile.java:414-486`.
+
+### Requirement: Loader armor identities have explicit MTF export outcomes
+
+SHALL provide an MTF export name for every armor identity the loader accepts,
+or refuse export with a named reason and no content. Non-mech identities SHALL
+identify their owning BLK family through the exhaustive armor classification.
+
+#### Scenario: Every accepted armor identity has an explicit outcome
+
+- **WHEN** the loader accepts a `standardArmorType` identity
+- **THEN** the exporter SHALL resolve its pinned MTF name for mech armor, or refuse with a named reason and no content
+- **AND** adding an unclassified loader identity or omitting a classified mech name SHALL fail the coverage contract
+
+#### Scenario: Known Patchwork remainder waits for complete location context
+
+- **WHEN** MTF export is requested for Zeus-X ZEU-X, Spindrift Aquatic SecurityMech SDT-1, Victor VTR-9K2 (St. James), Zeus-X ZEU-X2 or Aquagladius AQS-5 MAM
+- **THEN** it SHALL refuse with the specific Patchwork location-context diagnostic and no content until the required representation and writer are supported
+- **AND** that support SHALL depend in order on C2's allocation splice `76095cfeb`, preservation of `armor.techBaseByLocation`, and the Patchwork location writer from pinned `Mek.java:5385-5403`
+- **AND** restoring allocation alone SHALL NOT enable an export that loses the per-location armor identity or technology
+
+### Requirement: Armor identity has one owner read by TypeScript and Python
+
+The `armor` section of `src/types/formats/mtf-component-vocabulary.json` SHALL
+be the one owner of armor identity: one row per unit-contract `armor.type` tag,
+with its `ArmorTypeEnum` member key (or none), its export family, and for mech
+MTF rows its written name, its TypeScript parse key and the exact spellings the
+Python converter accepts. The TypeScript MTF vocabulary, the export-family
+classification, the armor source tags and the Python `ARMOR_TYPE_MAP` SHALL be
+derived from it, and every table that must stay a literal SHALL be proven equal
+to it by a test.
+
+#### Scenario: A tag added to the contract without an owner row fails in both languages
+
+- **WHEN** a tag is added to or removed from `standardArmorType` in the unit schema without the matching owner row
+- **THEN** the TypeScript identity test and the Python identity test SHALL each fail
+- **AND** both run in the pull-request checks (the Jest unit shards and the `python-conversion` step)
+
+#### Scenario: Folding the owner changes no accepted name
+
+- **WHEN** armor identity moved into the shared owner
+- **THEN** the set of armor names TypeScript accepts and the set Python accepts SHALL each be exactly what it was before, pinned by one shared fixture
+- **AND** the differences between the two sets SHALL stay listed as an open item rather than being unified by the fold
+
+Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
+`Mek.java:5385-5403`; `MtfFile.java:414-471`; `EquipmentType.java:950-971,1081-1089`.

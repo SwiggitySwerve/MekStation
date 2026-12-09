@@ -237,6 +237,8 @@ export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;
 
   private readonly broadcaster = new ServerMatchBroadcaster();
+  private readonly intentConnections = new Map<string, IMatchSocket>();
+  private readonly socketReaderMaxVersions = new Map<IMatchSocket, number>();
   private readonly lifecycle: ServerMatchSocketLifecycle;
   private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
@@ -785,6 +787,8 @@ export class ServerMatchHost {
           socket,
           playerId,
           0,
+          this.matchId,
+          this.socketReaderMaxVersions.get(socket),
         );
       } catch (error) {
         logger.warn(
@@ -820,6 +824,7 @@ export class ServerMatchHost {
   admitSocket = async (
     socket: IMatchSocket,
     verifiedPlayerId: string,
+    connectionKey?: string,
     deferAttachment = false,
   ): Promise<IAuthorizedViewer | null> => {
     try {
@@ -837,6 +842,8 @@ export class ServerMatchHost {
         return null;
       }
       if (!deferAttachment) this.attachSocket(socket, verifiedPlayerId);
+      if (connectionKey != null)
+        this.intentConnections.set(connectionKey, socket);
       return viewer;
     } catch (error) {
       if (error instanceof AuthorizedViewerError) {
@@ -932,6 +939,10 @@ export class ServerMatchHost {
    * path (client bye, heartbeat timeout, host shutdown).
    */
   detachSocket = (socket: IMatchSocket): void => {
+    this.socketReaderMaxVersions.delete(socket);
+    for (const [key, target] of this.intentConnections) {
+      if (target === socket) this.releaseConnection(key);
+    }
     this.lifecycle.detach(socket);
   };
 
@@ -1214,10 +1225,16 @@ export class ServerMatchHost {
       },
     );
     if (!joined) {
+      this.socketReaderMaxVersions.delete(socket);
       this.lifecycle.detach(socket);
       if (socket.readyState === 1) socket.close();
     }
     if (joined) {
+      if (replayFidelityReaderMaxVersion !== undefined)
+        this.socketReaderMaxVersions.set(
+          socket,
+          replayFidelityReaderMaxVersion,
+        );
       await this.queueCommand(async () => {
         await this.retryPendingRewindRebuild();
         if (socket.readyState !== 1) return;
@@ -1237,8 +1254,8 @@ export class ServerMatchHost {
   // ---------------------------------------------------------------------------
 
   /**
-   * Apply an intent. Returns a list of broadcast envelopes (events +
-   * any error) that have already been sent to all sockets. Returning
+   * Apply an intent. Returns published events and private refusal replies.
+   * Refusals are sent only to the submitting connection. Returning
    * them lets tests assert without reaching into the socket mock.
    *
    * `connectionKey` identifies the inbound socket so the per-connection
@@ -1312,7 +1329,7 @@ export class ServerMatchHost {
     return this.queueCommand(async () => {
       await this.retryPendingRewindRebuild();
       const messages = await handleIntentWithContext(
-        buildIntentContext(this.internals()),
+        buildIntentContext(this.internals(false, connectionKey)),
         envelope,
         connectionKey,
         verifiedPrincipalId,
@@ -1349,8 +1366,10 @@ export class ServerMatchHost {
    * connection's rate-limit bucket. The WebSocket upgrade handler calls
    * this on socket detach so per-socket state is not retained forever.
    */
-  releaseConnection = (connectionKey: string): void =>
-    void this.rateLimiter.release(connectionKey);
+  releaseConnection = (connectionKey: string): void => {
+    this.intentConnections.delete(connectionKey);
+    this.rateLimiter.release(connectionKey);
+  };
 
   /** Test/observability: number of accepted intent ids retained. */
   acceptedIntentCount = (): number => this.acceptedIntents.size();
@@ -1495,7 +1514,10 @@ export class ServerMatchHost {
    * callbacks are bound arrows so the free-function modules can hold
    * stable references without `this` rebinding.
    */
-  private internals(internalCommand = false): IServerMatchHostInternals {
+  private internals(
+    internalCommand = false,
+    connectionKey?: string,
+  ): IServerMatchHostInternals {
     return {
       matchId: this.matchId,
       store: this.store,
@@ -1510,6 +1532,13 @@ export class ServerMatchHost {
       pauseSnapshot: this.pauseSnapshot,
       pauseRefusal: pauseRefusalReason(this.pauseSnapshot()?.reason ?? null),
       broadcast: (message) => this.broadcast(message),
+      sendRefusal: (message) => {
+        const socket =
+          connectionKey == null
+            ? undefined
+            : this.intentConnections.get(connectionKey);
+        if (socket != null) this.safeSend(socket, message);
+      },
       broadcastEvent: (message) => this.broadcastEvent(message),
       broadcastUndeliveredEvent: (message) =>
         this.broadcastUndeliveredEvent(message),
@@ -1517,10 +1546,14 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       installFreshCapture: () => this.installFreshCapture(),
+      peekNewEvents: () =>
+        drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
+          .events,
       drainNewEvents: () => this.drainNewEvents(),
       stampRollsOnNewEvents: (events) => this.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
-      handleLobbyIntent: (envelope) => this.handleLobbyIntent(envelope),
+      handleLobbyIntent: (envelope) =>
+        this.handleLobbyIntent(envelope, connectionKey),
       rateLimiter: this.rateLimiter,
       acceptedIntents: this.acceptedIntents,
       viewerResolver: this.viewerResolver,
@@ -1587,7 +1620,7 @@ export class ServerMatchHost {
    * the next engine call's consumed rolls land in a clean buffer.
    * Delegates to the capture collaborator.
    */
-  private installFreshCapture = (): void => void this.capture.installFresh();
+  private installFreshCapture = (): (() => void) => this.capture.installFresh();
 
   /**
    * Per Wave 3a: stamp the captured d6 sequence onto every fresh event
@@ -1707,6 +1740,7 @@ export class ServerMatchHost {
         undefined,
         this.matchId,
         deliverySequence,
+        this.socketReaderMaxVersions.get(attached.socket),
       );
     }
   };
@@ -1757,10 +1791,11 @@ export class ServerMatchHost {
    */
   private async handleLobbyIntent(
     envelope: IIntent,
+    connectionKey?: string,
   ): Promise<readonly IServerMessage[]> {
     const wasPaused = this.isPausedForReconnect();
     const messages = await handleLobbyIntentWithContext(
-      buildLobbyContext(this.internals()),
+      buildLobbyContext(this.internals(false, connectionKey)),
       envelope,
     );
     // Authority-audit PR 2: seats may have changed - revoked members

@@ -168,10 +168,12 @@ describe('reader capability over the serialized socket and real host', () => {
       expect(f.socket.sent).toEqual([
         expect.objectContaining({
           kind: 'Error',
-          reason: 'session-join-timeout',
+          code: 'PROTOCOL_VIOLATION',
+          reason: 'Invalid protocol message.',
         }),
         expect.objectContaining({
           kind: 'Close',
+          code: 'PROTOCOL_VIOLATION',
           reason: 'session-join-timeout',
         }),
       ]);
