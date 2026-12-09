@@ -46,10 +46,8 @@ derive, so absence on a Mixed unit never has to be interpreted:
   battle armor emit no armor side.
 - **Vehicle and fighter engine.** The existing `clanEngine` carrier: the source
   tag when present, otherwise the loader's own rule
-  (`blk_unit_fields.untagged_mixed_clan_engine`). Tank, VTOL, AeroSpaceFighter and
-  ConvFighter take the chassis side (`BLKTankFile.java:144-151`,
-  `BLKVTOLFile.java:94-102`, `BLKAeroSpaceFighterFile.java:115-123`,
-  `BLKConvFighterFile.java:106-114`); LargeSupportTank always takes the chassis
-  side (`BLKLargeSupportTankFile.java:98-101`); SupportTank, SupportVTOL,
-  FixedWingSupport and SmallCraft never set `Engine.CLAN_ENGINE`. An unknown
+  (`blk_unit_fields.untagged_mixed_clan_engine`): the chassis side or never Clan,
+  by UnitType, from `blkEngineSide` in
+  `src/types/formats/mtf-component-vocabulary.json`, which cites the pinned
+  loaders and is shared with `blkEngineIdentity.isClanBlkEngine`. An unknown
   UnitType raises. Non-Mixed sources keep emitting `clanEngine` only from a tag.

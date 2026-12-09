@@ -19,8 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'megameklab-convers
 from blk_aerospace_converter import convert_aerospace_blk
 from blk_infantry_converter import convert_infantry_blk
 from blk_vehicle_converter import convert_vehicle_blk
-from enum_mapping_tables import CLAN_TECH_LEVELS
+from enum_mapping_tables import BLK_ENGINE_SIDE, CLAN_TECH_LEVELS
 from mtf_converter import MTFParser, dataclass_to_dict
+
+SHARED_VOCABULARY = json.loads(
+    (Path(__file__).resolve().parents[2] / 'src/types/formats/mtf-component-vocabulary.json').read_text(encoding='utf-8-sig'))
 
 FIXTURES = json.loads((Path(__file__).parent / 'fixtures' / 'blk_mixed_chassis.json').read_text(encoding='utf-8'))
 BODY = {f['path']: f['body'].replace('\r\n', '\n') for f in FIXTURES}
@@ -54,6 +57,15 @@ class VocabularyTest(unittest.TestCase):
     def test_clan_tech_levels_are_techconstants_isclan(self):
         # TechConstants.java:55-75 numbering; isClan:394-398 (ALL_CLAN 12 included, unknown -1 excluded).
         self.assertEqual(CLAN_TECH_LEVELS, frozenset({2, 6, 8, 10, 12}))
+
+    def test_blk_engine_side_is_the_shared_loader_table(self):
+        # One owner with blkEngineIdentity.ts. MekFileParser.java:233 routes Naval, Surface and Hydrofoil
+        # through BLKTankFile, so they take the chassis side like Tank.
+        self.assertEqual(BLK_ENGINE_SIDE, SHARED_VOCABULARY['blkEngineSide']['loaders'])
+        for loader in ('Tank', 'Naval', 'Surface', 'Hydrofoil', 'LargeSupportTank'):
+            self.assertEqual(BLK_ENGINE_SIDE[loader], 'chassis')
+        for loader in ('SupportTank', 'SupportVTOL', 'FixedWingSupport', 'SmallCraft'):
+            self.assertEqual(BLK_ENGINE_SIDE[loader], 'innerSphere')
 
 
 class MekEngineSideTest(unittest.TestCase):
@@ -140,6 +152,13 @@ class BlkEngineSideTest(unittest.TestCase):
             with self.subTest(header=header, unit=converter.__name__):
                 unit = convert(converter, set_tag(set_tag(body, 'type', header), 'clan_engine', None))
                 self.assertIs(unit['clanEngine'], side)
+
+    def test_untagged_mixed_naval_takes_the_chassis_side(self):
+        # MekFileParser.java:233: a Naval BLK loads through BLKTankFile (:144-151), so it takes the chassis side.
+        for header, side in [('Mixed (Clan Chassis)', True), ('Mixed (IS Chassis)', False)]:
+            with self.subTest(header=header):
+                body = set_tag(set_tag(set_tag(TANK, 'UnitType', 'Naval'), 'type', header), 'clan_engine', None)
+                self.assertIs(convert(convert_vehicle_blk, body)['clanEngine'], side)
 
     def test_a_present_tag_wins_over_the_chassis(self):
         unit = convert(convert_vehicle_blk, set_tag(set_tag(VTOL, 'type', 'Mixed (Clan Chassis)'), 'clan_engine', 'false'))

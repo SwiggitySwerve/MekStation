@@ -105,7 +105,11 @@ export function computeNativeVTOLWeight(
     ...unit,
     unitType: UnitType.VTOL,
     internalStructureType: unit.internalStructureType ?? 0,
-    clanEngine: isClanBlkEngine(source.type, source.rawTags.clan_engine),
+    clanEngine: isClanBlkEngine(
+      'VTOL',
+      source.type,
+      source.rawTags.clan_engine,
+    ),
     ...(Number.isInteger(armorTechLevel) ? { armorTechLevel } : {}),
     turret: unit.chinTurret,
     // BLKVTOLFile.java:132-133,164-172 installs at most one chin turret.

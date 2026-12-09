@@ -1,9 +1,7 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import {
-  isClanBlkEngine,
-  decodeBlkConstructionEngine,
-} from '@/services/conversion/blkEngineIdentity';
+import { decodeBlkConstructionEngine } from '@/services/conversion/blkEngineIdentity';
+import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import {
   EngineType,
   getEngineDefinition,
@@ -169,7 +167,7 @@ export function aerospaceEngineTons(
     : tons;
 }
 
-export const sourceClan = (s: Source) => isClanBlkEngine(s.type);
+export const sourceClan = (s: Source) => isClanSourceChassis(s.type);
 const lines = (v: string | string[] = []) =>
   Array.isArray(v) ? v : v.split(/\r?\n/).filter(Boolean);
 const sourceEquipment = (s: Source) =>

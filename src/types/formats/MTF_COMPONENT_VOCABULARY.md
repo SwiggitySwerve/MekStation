@@ -147,6 +147,16 @@ armor and native aerospace armor rules; Python reads it as
 `enum_mapping_tables.CLAN_TECH_LEVELS` for the converter's Mixed armor side.
 `armorIdentity.test.ts` and `test_mixed_tech_sides.py` pin it.
 
+## BLK engine side without a tag (`blkEngineSide`)
+
+`blkEngineSide.loaders` maps each BLK UnitType to the engine side its pinned
+loader gives a unit with no `clan_engine` tag: `chassis` (the unit's own tech
+level) or `innerSphere` (the loader never sets `Engine.CLAN_ENGINE`). The
+`authority` string cites each loader. A present tag is the stated side in both
+readers. TypeScript reads it in `blkEngineIdentity.isClanBlkEngine`; Python
+reads it as `enum_mapping_tables.BLK_ENGINE_SIDE`.
+`BlkExportServiceCore.formatters.test.ts` and `test_mixed_tech_sides.py` pin it.
+
 ## Adding an entry (for 4.1-g.2)
 
 1. Add the exact source string and identity to the right table, citing the Java

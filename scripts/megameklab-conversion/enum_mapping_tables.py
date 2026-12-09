@@ -39,6 +39,10 @@ MTF_COMPONENT_VOCABULARY: Dict[str, Any] = json.loads(
 # one owner shared with src/utils/construction/vehicle/armor.ts.
 CLAN_TECH_LEVELS = frozenset(MTF_COMPONENT_VOCABULARY["clanTechLevels"]["levels"])
 
+# Engine side of a BLK unit without a clan_engine tag, by UnitType (loader): 'chassis' or 'innerSphere'.
+# One owner shared with src/services/conversion/blkEngineIdentity.ts; the pinned citations live in the JSON.
+BLK_ENGINE_SIDE: Dict[str, str] = MTF_COMPONENT_VOCABULARY["blkEngineSide"]["loaders"]
+
 RULES_LEVEL_MAP: Dict[str, str] = {
     # One-based MTF levels: MegaMek 48fcb2f64 MtfFile.java:828-902.
     **MTF_COMPONENT_VOCABULARY["rulesLevel"],

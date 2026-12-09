@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from blk_common import get_string, normalize_equipment_id, parse_number, map_armor_code, BLK_ARMOR_CODE_MAP, validate_blk_tech_type
 from enum_mappings import map_chassis_tech_base
-from enum_mapping_tables import CLAN_TECH_LEVELS
+from enum_mapping_tables import BLK_ENGINE_SIDE, CLAN_TECH_LEVELS
 from blk_vehicle_tables import BAR_ARMOR_CODES
 from weapon_quirks import append_weapon_quirk
 
@@ -21,15 +21,21 @@ STANDARD_FLUFF_FIELDS = (
 )
 
 
+def blk_mixed_chassis(tech_type: str) -> Optional[str]:
+    """Chassis side of a validated BLK header if it is a qualified Mixed one, else None.
+
+    BLK_TECH_TYPES owns accepted rules-level suffixes; the existing MTF decoder
+    owns the chassis qualifier and tech-base mapping.
+    """
+    return map_chassis_tech_base(validate_blk_tech_type(tech_type).partition(')')[0] + ')')
+
+
 def mixed_chassis_fields(tech_type: str, tags: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Project a validated BLK header through the shared Mixed chassis decoder.
 
-    BLK_TECH_TYPES owns accepted rules-level suffixes; the existing MTF decoder
-    owns the chassis qualifier and tech-base mapping. BA uses clanChassis instead.
-    Given the unit's tags (vehicles and fighters), the armor side is added too.
+    BA uses clanChassis instead. Given the unit's tags (vehicles and fighters), the armor side is added too.
     """
-    header = validate_blk_tech_type(tech_type).partition(')')[0] + ')'
-    chassis = map_chassis_tech_base(header)
+    chassis = blk_mixed_chassis(tech_type)
     if not chassis:
         return {}
     sides = {'chassis': chassis}
@@ -61,29 +67,23 @@ def mixed_armor_side(tags: Dict[str, Any], chassis: str) -> Optional[str]:
     return 'CLAN' if parse_qualifier_number(tags, key, integer=True) in CLAN_TECH_LEVELS else 'INNER_SPHERE'
 
 
-# Engine side of an untagged Mixed unit, by pinned loader. These read clan_engine and otherwise take the
-# chassis side: BLKTankFile:144-151 (Tank, VTOL via BLKVTOLFile:94-102), BLKAeroSpaceFighterFile:115-123,
-# BLKConvFighterFile:106-114. BLKLargeSupportTankFile:98-101 always takes the chassis side. The support and
-# small-craft loaders never set Engine.CLAN_ENGINE (BLKSupportTankFile:99, BLKSupportVTOLFile:99,
-# BLKFixedWingSupportFile:100, BLKSmallCraftFile).
-_ENGINE_CHASSIS_SIDE_LOADERS = frozenset({'Tank', 'VTOL', 'AeroSpaceFighter', 'Aero', 'ConvFighter', 'LargeSupportTank'})
-_ENGINE_NEVER_CLAN_LOADERS = frozenset({'SupportTank', 'SupportVTOL', 'FixedWingSupport', 'SmallCraft'})
-
-
 def untagged_mixed_clan_engine(tags: Dict[str, Any]) -> Optional[bool]:
-    """Resolved engine side of a Mixed unit without a clan_engine tag; None for a non-Mixed unit."""
+    """Resolved engine side of a Mixed unit without a clan_engine tag; None for a non-Mixed unit.
+
+    The loader table (BLK_ENGINE_SIDE, the blkEngineSide key of mtf-component-vocabulary.json) is shared with
+    blkEngineIdentity.ts and cites the pinned loaders.
+    """
     tech_type = get_string(tags, 'type', 'Type')
-    chassis = map_chassis_tech_base(validate_blk_tech_type(tech_type).partition(')')[0] + ')') if tech_type else None
+    chassis = blk_mixed_chassis(tech_type) if tech_type else None
     if chassis is None:
         return None
     unit_type = get_string(tags, 'UnitType')
     if unit_type is None:
         return None  # no loader is known, so no engine side is stated
-    if unit_type in _ENGINE_CHASSIS_SIDE_LOADERS:
-        return chassis == 'CLAN'
-    if unit_type in _ENGINE_NEVER_CLAN_LOADERS:
-        return False
-    raise ValueError(f'No pinned engine-side rule for Mixed BLK UnitType {unit_type!r}')
+    side = BLK_ENGINE_SIDE.get(unit_type)
+    if side is None:
+        raise ValueError(f'No pinned engine-side rule for Mixed BLK UnitType {unit_type!r}')
+    return side == 'chassis' and chassis == 'CLAN'
 
 
 def parse_mul_id(tags: Dict[str, Any]) -> Optional[int]:
