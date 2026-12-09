@@ -85,6 +85,11 @@ describe('calculateFuelPoints (tons × pts-per-ton, floored)', () => {
     }
   });
 
+  it('tolerates only float noise, not a real fraction of a point', () => {
+    // 0.998 points + 0.001 stays below 1; a 0.01 tolerance would round it up.
+    expect(calculateFuelPoints(0.998 / 80, AerospaceEngineType.FUSION)).toBe(0);
+  });
+
   it('returns 0 for zero fuel tonnage', () => {
     expect(calculateFuelPoints(0, AerospaceEngineType.FUSION)).toBe(0);
   });

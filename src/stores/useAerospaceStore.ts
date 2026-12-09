@@ -322,6 +322,16 @@ function createAerospaceStoreState(
     ...initialState,
     // Registry duplication and reopened drafts supply safe thrust; max is derived.
     maxThrust: calculateMaxThrust(initialState.safeThrust),
+    // Drafts and duplicates carry sinks and fuel tons but not these, and older
+    // saves can carry a stale pool: derive them from what they come from.
+    heatSinkPool: aerospaceHeatSinkPool(
+      initialState.heatSinks,
+      initialState.doubleHeatSinks,
+    ),
+    fuelPoints: calculateFuelPoints(
+      initialState.fuelTons,
+      initialState.aerospaceEngineType,
+    ),
     ...createUnitIdentityActions<AerospaceStore>(set),
     ...createAerospaceChassisActions(set),
     ...createAerospaceEngineActions(set),
