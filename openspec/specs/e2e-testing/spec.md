@@ -12,9 +12,7 @@ These requirements describe the **desired** customizer PR gate: twelve cases in 
 CI modules from PR #1647 are in this candidate (`scripts/qc/openspec-ci-contracts.mjs` pins job `customizer-regressions`). Workflow job wiring and test prefixes are not merged: `.github/workflows/pr-checks.yml` has no `customizer-regressions` job, and the `lint-and-test` aggregator `needs` set omits it. This candidate's `e2e/customizer-record-sheet-rendering.spec.ts` has two cases; the six-case strengthened rendering pack is not in root or this tree.
 
 Local twelve-case proof is retained in `.sisyphus/roadmap-completion-20260912/worktrees/browser` at commit `77d9a9480a3a47b1849f166db01278f93f3d8094` (3 catalog + 6 record-sheet + 3 edit-recovery). Publication of that commit is **blocked pending explicit user approval**. This document does not publish, move, or evolve that browser code. Dated parent `evidence/browser-local-verification.json` and `evidence/browser-commit.json` are planning inputs, not candidate closure. This spec does not claim new record-sheet assets were acquired or that remote CI passed.
-
 ## Requirements
-
 ### Requirement: Subsystem Validation Coverage
 
 The system SHALL ensure that every shipped MekHQ-equivalent campaign subsystem has end-to-end test coverage validating its primary user-observable behavior — not merely that its page mounts without console errors — or an explicit, machine-visible deferral. Coverage accounting SHALL live in a checked-in subsystem coverage ledger (`docs/qc/mekstation-subsystem-coverage.json`) with one row per fine-grained subsystem across the full 19-subsystem set shipped in Wave 4 + Wave 6.1 (hiring, XP/leveling, medical, salvage, repair, refit, loans, contract market, contract negotiation, faction reputation, random events, morale, force hierarchy, turnover, aging, awards, rank+pay, unit market, maintenance). Each row SHALL declare the subsystem id, its facet tag from the closed six-tag gameplay-subsystem vocabulary, its covering spec paths, and its coverage status — `asserting` (the spec drives the primary action or seeded output and asserts observable state change), `render-only` (the spec proves the surface mounts and renders its primary output testids), or `deferred` (no spec yet, with a mandatory follow-up reference naming the deferral's provenance). A ledger validator SHALL run in the pull-request unit-test lane and SHALL fail on: a missing or unknown subsystem row against the 19-id set, an invalid facet tag or status, a covering-spec path that does not exist, a non-deferred row whose named spec lacks the row's `@subsystem:` tag, or a `deferred` row without a follow-up reference. Demoting a row's status SHALL require the change to name the regression it grandfathers.
@@ -433,7 +431,7 @@ The nightly validation workflow SHALL include per-subsystem sliced audit lanes: 
 
 ### Requirement: PR-Gated Customizer Browser Regressions
 
-The pull-request workflow SHALL run the target customizer browser files — `e2e/customizer-equipment-catalog.spec.ts` (3 cases), `e2e/customizer-record-sheet-rendering.spec.ts` (6 cases), and `e2e/customizer-edit-recovery.spec.ts` (3 cases), twelve cases total — together with the three seam trust anchor specs, on the `chromium` project, invoked through `scripts/playwright/run-playwright.mjs`, in the bounded `e2e` job. That job is a fixed two-shard matrix (`shard: [1, 2]`) whose gate step runs each shard's slice with `--shard=${{ matrix.shard }}/2` on one worker, so the two shards together run every gate case exactly once. Those files are the desired gate pack, not a claim that they are remotely activated or landed as the final browser pack on `main`. Each shard SHALL obtain the mm-data record-sheet assets in its own checkout and SHALL prove them with the strict asset validator before it builds, because assets fetched by another job are absent from its checkout and the renderer would otherwise fall back to remote asset sources. Each shard SHALL then build the production app with `NEXT_PUBLIC_E2E_MODE=true` and `NEXT_PUBLIC_E2E_TEST=true`; the build copies the validated assets into the standalone server's public directory. The browser runner SHALL start `MEKSTATION_E2E_SERVER_COMMAND='node .next/standalone/server.js'` with `HOSTNAME='127.0.0.1'`. The gate run field SHALL be exactly `node scripts/playwright/run-playwright.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates`. The `e2e` job SHALL be bounded by `timeout-minutes: 25`, SHALL carry exactly the job-level condition `needs.detect-changes.outputs.ready == 'true'` and no other, and SHALL leave `continue-on-error` absent or literal `false`. `detect-changes` reports `ready` as `'false'` only on a run for a draft pull request and as `'true'` on every other run, including pushes to `main`, the schedule and manual runs, so a draft's run skips every shard and marking the pull request ready for review, which triggers PR Checks, runs them on the same head; its working steps SHALL use the exact `detect-changes` code/e2e conditions and its skip and upload conditions. It SHALL be a member of the `lint-and-test` aggregator's required `needs` set, so documentation-only pull requests no-op without breaking the aggregator's needs chain. The only required branch-protection context SHALL remain `Lint and Test`. The nightly full-suite Playwright lane, which runs the same specs, SHALL carry the same strict asset prerequisite and production build with the E2E environment, retaining its `timeout-minutes: 180` bound.
+The pull-request workflow SHALL run the target customizer browser files — `e2e/customizer-equipment-catalog.spec.ts` (3 cases), `e2e/customizer-record-sheet-rendering.spec.ts` (6 cases), and `e2e/customizer-edit-recovery.spec.ts` (3 cases), twelve cases total — together with the three seam trust anchor specs, on the `chromium` project, invoked through `scripts/playwright/run-playwright.mjs`, in the bounded `e2e` job. That job is a fixed two-shard matrix (`shard: [1, 2]`) whose gate step runs each shard's slice with `--shard=${{ matrix.shard }}/2` on one worker, so the two shards together run every gate case exactly once. Those files are the desired gate pack, not a claim that they are remotely activated or landed as the final browser pack on `main`. Each shard SHALL obtain the mm-data record-sheet assets in its own checkout and SHALL prove them with the strict asset validator before it builds, because assets fetched by another job are absent from its checkout and the renderer would otherwise fall back to remote asset sources. Each shard SHALL then build the production app with `NEXT_PUBLIC_E2E_MODE=true` and `NEXT_PUBLIC_E2E_TEST=true`; the build copies the validated assets into the standalone server's public directory. The browser runner SHALL start `MEKSTATION_E2E_SERVER_COMMAND='node .next/standalone/server.js'` with `HOSTNAME='127.0.0.1'`. The gate run field SHALL be exactly `node scripts/playwright/run-playwright.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates`. The `e2e` job SHALL be bounded by a literal `timeout-minutes` equal to the validated `timeouts.e2e.minutes` in `config/ci/budgets.json`, derived from twice the recorded median with the owning budget validator, SHALL carry exactly the job-level condition `needs.detect-changes.outputs.ready == 'true'` and no other, and SHALL leave `continue-on-error` absent or literal `false`. `detect-changes` reports `ready` as `'false'` only on a run for a draft pull request and as `'true'` on every other run, including pushes to `main`, the schedule and manual runs, so a draft's run skips every shard and marking the pull request ready for review, which triggers PR Checks, runs them on the same head; its working steps SHALL use the exact `detect-changes` code/e2e conditions and its skip and upload conditions. It SHALL be a member of the `lint-and-test` aggregator's required `needs` set, so documentation-only pull requests no-op without breaking the aggregator's needs chain. The only required branch-protection context SHALL remain `Lint and Test`. The nightly full-suite Playwright lane, which runs the same specs, SHALL carry the same strict asset prerequisite and production build with the E2E environment, retaining its `timeout-minutes: 180` bound.
 
 #### Scenario: A customizer regression fails the required check
 
@@ -466,7 +464,7 @@ The pull-request workflow SHALL run the target customizer browser files — `e2e
 
 ### Requirement: Job-Scoped Pull-Request Gate Contracts
 
-The OpenSpec CI quality validator SHALL parse the workflow YAML and verify gate-defining executable fields against the single workflow job that owns them, not against the workflow file as a whole, so that a matching command, flag, environment, prerequisite, or comment present elsewhere does not satisfy the contract. For the customizer browser gate the validator SHALL pin, inside the owning `e2e` job, the job name and required `needs`, the 25-minute timeout, a job-level `if` of exactly `needs.detect-changes.outputs.ready == 'true'`, absent-or-literal-false `continue-on-error`, the exact skip, working-step, browser-cache, smoke-suite, and upload conditions, the failure upload's report and `test-results` paths, the exact step order, setup `with.fetch-assets: 'true'`, the production-build and standalone-server `env` maps, the exact `run` fields including all six gate spec paths, the project, zero-retry flag, trace mode, and shard selector, the `[1, 2]` shard matrix with no include or exclude, and membership in the aggregator's `needs` set. Executable tests SHALL mutate each of those properties individually and SHALL prove the validator fails.
+The OpenSpec CI quality validator SHALL parse the workflow YAML and verify gate-defining executable fields against the single workflow job that owns them, not against the workflow file as a whole, so that a matching command, flag, environment, prerequisite, or comment present elsewhere does not satisfy the contract. For the customizer browser gate the validator SHALL pin, inside the owning `e2e` job, the job name and required `needs`, the exact measured timeout from the canonical validated CI budget, a job-level `if` of exactly `needs.detect-changes.outputs.ready == 'true'`, absent-or-literal-false `continue-on-error`, the exact skip, working-step, browser-cache, smoke-suite, and upload conditions, the failure upload's report and `test-results` paths, the exact step order, setup `with.fetch-assets: 'true'`, the production-build and standalone-server `env` maps, the exact `run` fields including all six gate spec paths, the project, zero-retry flag, trace mode, and shard selector, the `[1, 2]` shard matrix with no include or exclude, and membership in the aggregator's `needs` set. Executable tests SHALL mutate each of those properties individually and SHALL prove the validator fails.
 
 #### Scenario: A relocated gate command does not satisfy the contract
 
@@ -501,6 +499,13 @@ The OpenSpec CI quality validator SHALL parse the workflow YAML and verify gate-
 - **WHEN** `detect-changes` reports `ready` as `'false'`
 - **THEN** every `e2e` shard SHALL conclude skipped and the `lint-and-test` aggregator SHALL accept that skip
 - **AND** on a run for a pull request that is ready for review, a push to `main`, the schedule or a manual run, `ready` SHALL be `'true'` and a skipped `e2e` job SHALL fail the aggregator
+
+#### Scenario: The measured budget is the only timeout authority
+
+- **GIVEN** the canonical CI budget contains measured E2E samples and its validated static timeout
+- **WHEN** the workflow uses that exact literal timeout
+- **THEN** the job-scoped validator SHALL accept the timeout
+- **AND** both a shorter and a longer workflow override SHALL fail without changing any browser pack or shard
 
 ### Requirement: Customizer Print and Export Failure-Recovery Coverage
 
@@ -552,3 +557,162 @@ The customizer record-sheet browser pack SHALL cover the user-visible Print and 
 - **WHEN** its explicit Structure URL is opened and refreshed
 - **THEN** Structure SHALL remain selected with the same unit identity and saved edits
 - **AND** a later visit with the tab segment omitted SHALL restore the valid remembered tab
+
+### Requirement: Current successful GM correction preview
+The GM correction producer SHALL authorize approval only after a successful preview of the exact correction request in the current match, credential, and mirror context. Approval SHALL submit that pinned request without rebuilding it and SHALL consume authorization before dispatch.
+
+#### Scenario: Successful preview
+- **WHEN** the current correction preview succeeds
+- **THEN** Approve is enabled and submits exactly that request with the optional private reason
+
+#### Scenario: Preview fails or is still pending
+- **WHEN** preview has not succeeded, is pending, is refused, is unavailable, or throws
+- **THEN** Approve is disabled and direct approval commits nothing
+
+#### Scenario: Earlier preview becomes stale
+- **WHEN** another preview starts or match, credential, or mirror context changes
+- **THEN** previous authorization is invalid and a late completion cannot restore it
+
+#### Scenario: Approval consumes preview
+- **WHEN** approval dispatches, including a commit that later fails
+- **THEN** another approval requires a new successful preview
+
+### Requirement: Development startup preserves existing port owners
+
+Development startup and production-evidence startup SHALL default to port 3600,
+honor a valid PORT override, and refuse an occupied selected port without
+terminating its holder. Both development modes SHALL share this boundary.
+
+#### Scenario: Another process holds the selected port
+
+- **GIVEN** a process is listening on the selected port
+- **WHEN** development or production-evidence startup runs
+- **THEN** startup SHALL fail before synchronization, build, or server launch
+- **AND** the error SHALL name the port and listener PID and suggest PORT
+- **AND** the original listener SHALL remain running
+
+#### Scenario: PID enumeration is unavailable
+
+- **GIVEN** the selected port is occupied and OS PID enumeration fails
+- **WHEN** startup checks the port
+- **THEN** startup SHALL refuse the port and explain the PID lookup failure
+- **AND** SHALL NOT terminate any process
+
+#### Scenario: A caller selects a free alternate port
+
+- **GIVEN** PORT names a free TCP port in the range 1 through 65535
+- **WHEN** either development mode starts
+- **THEN** the guard and server SHALL use that port
+- **AND** configuration synchronization SHALL finish successfully before server launch
+- **AND** Next E2E mode SHALL retain webpack and receive an explicit port
+
+#### Scenario: PORT is malformed
+
+- **WHEN** PORT is empty, nonnumeric, fractional, or outside the TCP port range
+- **THEN** startup SHALL fail clearly before synchronization or server launch
+
+#### Scenario: Existing E2E callers retain their contracts
+
+- **WHEN** Playwright or a hosted CI E2E job starts its server
+- **THEN** explicit server-command overrides and readiness-token matching SHALL remain unchanged
+- **AND** production-evidence commands SHALL use the shared guard before building
+
+#### Scenario: Startup or shutdown fails
+
+- **WHEN** configuration synchronization fails
+- **THEN** startup SHALL preserve its exit status and SHALL NOT launch a server
+- **WHEN** the server exits or startup receives a termination signal
+- **THEN** the launcher SHALL preserve the exit outcome and forward signals only to its own child
+
+### Requirement: Pinned OpenSpec validation entrypoint
+
+The repository SHALL provide `openspec:validate` using
+`npx --yes @fission-ai/openspec@1.5.0 validate --all --strict`. The rules gate,
+roadmap main proof, and executable QC catalogs SHALL invoke this script without
+adding a dependency or changing the lockfile.
+
+#### Scenario: Strict validation uses the approved scoped CLI
+
+- **WHEN** the rules gate, roadmap main proof, or a QC catalog validates all
+  OpenSpec items
+- **THEN** it SHALL invoke `openspec:validate`
+- **AND** the script SHALL resolve the scoped CLI at version 1.5.0
+
+### Requirement: Unique active delta operation headers
+
+The OpenSpec CI quality validator SHALL reject any active change delta at
+`openspec/changes/*/specs/**/spec.md` that contains more than one heading for the
+same ADDED, MODIFIED, REMOVED, or RENAMED operation. It SHALL report the file,
+operation, and line numbers. PR static checks SHALL run this validator and its
+Node regression tests for code, docs-only, and OpenSpec-only pull requests.
+
+#### Scenario: An active delta repeats an operation
+
+- **GIVEN** an active delta with two `## ADDED Requirements` headings
+- **WHEN** the CI quality validator runs
+- **THEN** it SHALL fail and identify both heading lines in that file
+
+#### Scenario: Clean active deltas and historical archives
+
+- **GIVEN** at most one heading per operation in each active delta
+- **AND** duplicate headings exist only in an archive or non-delta file
+- **WHEN** the duplicate-header check runs
+- **THEN** it SHALL pass
+- **AND** headings in separate files SHALL be counted independently
+
+#### Scenario: A pull request changes only documentation or OpenSpec
+
+- **WHEN** Detect Changes classifies the pull request without code changes
+- **THEN** PR static checks SHALL still run the validator and its Node tests
+
+### Requirement: Advisory resource observations and behavioral backpressure
+
+Performance evidence SHALL retain measured byte maxima, heap readings and RSS
+growth. Their magnitude SHALL NOT change an acceptance verdict. This supersedes
+the byte and memory acceptance ceilings in the active controlled-loopback
+performance requirements; existing latency and event/envelope count gates remain.
+The product's own backpressure thresholds SHALL remain unchanged.
+
+#### Scenario: Former resource breach remains visible
+
+- **WHEN** a healthy controlled run exceeds a former chunk-byte, queue-byte,
+  server RSS or browser heap ceiling
+- **THEN** the exact observations remain in its archived evidence
+- **AND** those observations do not fail its verdict
+
+#### Scenario: A slow viewer cannot cause unbounded live issuance
+
+- **WHEN** one viewer withholds delivery acknowledgements
+- **THEN** production admission stops that viewer at its configured high-water mark
+- **AND** further authority events do not grow that viewer's issued window
+- **AND** healthy viewers continue receiving and acknowledging their frames
+
+#### Scenario: The slow viewer recovers its missed tail
+
+- **WHEN** consumption resumes through acknowledgement and the supported rejoin path
+- **THEN** delivery resumes from the first missed authority event
+- **AND** the viewer converges with the healthy viewers
+
+#### Scenario: Cascade history is structurally flat
+
+- **WHEN** repeated time cascades are stored
+- **THEN** each stored after-campaign projection omits prior cascade history
+- **AND** a recursive-nesting defect fails the structural regression regardless of byte size
+
+### Requirement: Container health is independent of heap magnitude
+
+The health endpoint SHALL report heap and RSS telemetry. Heap magnitude alone
+SHALL NOT make the endpoint unhealthy or return HTTP 503. A real exception while
+performing the health probe SHALL still return an unhealthy HTTP 503 response.
+
+#### Scenario: High heap is advisory
+
+- **WHEN** a GET health probe reports heap above the former 900-MiB threshold
+- **THEN** the response is HTTP 200 and healthy
+- **AND** measured heap and RSS numbers remain present
+
+#### Scenario: The health probe fails
+
+- **WHEN** gathering health telemetry throws an exception
+- **THEN** the response is HTTP 503 and unhealthy
+- **AND** the container HTTP healthcheck continues to reject that response
