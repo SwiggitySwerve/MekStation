@@ -1,6 +1,6 @@
 /**
  * Single Attack Authority (change `attack-phase-intent-composer`, phase 4,
- * ADR 0002 D9): while the composer is active no second surface can mutate
+ * design D9): while the composer is active no second surface can mutate
  * `attackPlan` or commit declarations —
  *
  *  - the command registry drops `weapon.fire-volley` / `weapon.clear-attacks`

@@ -4,7 +4,7 @@
  * `tactical-movement-intent-composer` (Single Movement Authority) removes the
  * dock's movement-verb buttons (Walk / Run / Sprint / Jump): the Movement Intent
  * Composer is now the sole surface for movement composition and mode selection.
- * Evade REMAINS a dock command because the ADR / composer design models Evade as
+ * Evade REMAINS a dock command because the movement composer design models Evade as
  * a Posture Action (no destination) — it is a posture toggle, not a locomotion
  * mode, and it keeps its `E` hotkey (hotkey doctrine: E = Evade posture) and its
  * `movement` category so the composer's Posture Palette can reuse this command's

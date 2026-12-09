@@ -26,7 +26,7 @@ export const ARTIFICIAL_PAIN_SHUNT_AMMO_EXPLOSION_SOURCE_REFS = [
   canonicalSpaSourceRef(
     'mekstation-deviation',
     'MekStation heat event coverage proves artificial_pain_shunt suppresses HeatInduced ammo-explosion PilotHit emission and leaves pilot wounds unchanged.',
-    'src/simulation/runner/__tests__/heatEvents.03.test.ts#L127-L170',
+    'src/simulation/runner/__tests__/heatEvents.03.fragment.ts#L127-L170',
     'MekStation working-tree',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
