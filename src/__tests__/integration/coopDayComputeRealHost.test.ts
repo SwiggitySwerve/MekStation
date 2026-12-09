@@ -29,8 +29,10 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   _resetCampaignSyncTransportsForTest,
+  connectCampaignSyncTransport,
   registerCampaignSyncTransport,
   type ICampaignSyncTransport,
+  type ICampaignSyncWebSocket,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import {
@@ -357,4 +359,209 @@ describe('T6 compute-first against the real co-op host', () => {
       registry._reset();
     },
   );
+});
+
+/**
+ * Nightly coop-campaign-two-browser-journey.spec.ts:260. A co-op host is
+ * dirty (co-op campaigns never auto-save), so its advance saves first. On
+ * the real server that PUT goes through the live host's
+ * adoptSavedCheckpoint (src/pages/api/campaigns/[id].ts), which appends a
+ * record checkpoint to the campaign log and publishes it to the joined
+ * guest as a CampaignSnapshot frame (campaignEventWireFrame). The record
+ * server here does the same, where the suite above stubs the PUT with no
+ * live host behind it, and the guest is the real client transport, one
+ * network hop away, so its acknowledgements are the ones the convergence
+ * gate gets in production.
+ */
+describe('a dirty co-op host advances the day with a joined guest', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it("commits the AdvanceDay sent right after the pre-save's checkpoint", async () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('T6 Pre-save', 'mercenary', undefined, {
+      coopSession: createHostCoopSession(ROOM_CODE, MATCH_ID),
+    });
+    const created = store.getState().campaign!;
+    const campaign = {
+      ...created,
+      currentDate: new Date('3025-07-08T00:00:00.000Z'),
+      campaignStartDate: new Date('3025-07-01T00:00:00.000Z'),
+    };
+    store.setState({ campaign });
+    const server = installRecordServer(campaign);
+    await useCampaignPersistenceStore.getState().saveCampaign();
+
+    const registry = new CampaignHostRegistry();
+    const entry = await registry.register(MATCH_ID, {
+      campaignId: campaign.id,
+      hostPlayerId: HOST_PLAYER_ID,
+      roomCode: ROOM_CODE,
+      state: {
+        campaignId: campaign.id,
+        day: 7,
+        balance: campaign.finances.balance.amount,
+        rosterUnits: {},
+        pilots: {},
+        contracts: {},
+        factionStanding: {},
+        salvagePool: 0,
+      },
+    });
+
+    // Every network leg below is one macrotask hop. The route publishes the
+    // checkpoint to the guest before it answers the PUT, so the guest's
+    // acknowledgement has the same number of hops to make as the host's
+    // AdvanceDay, and leaves first.
+    const hop = (): Promise<void> =>
+      new Promise((resolve) => setTimeout(resolve));
+
+    // From here a PUT is the live host's save: the record moves, and the
+    // checkpoint the route's journal save appends is folded and published.
+    const recordPut = jest.mocked(global.fetch).getMockImplementation()!;
+    jest.mocked(global.fetch).mockImplementation(async (input, init) => {
+      if ((init?.method ?? 'GET') !== 'PUT') return recordPut(input, init);
+      const saved = await entry.host.adoptSavedCheckpoint(async () => {
+        const response = await recordPut(input, init);
+        const log = entry.host.getEventLog();
+        const sequence = await log.nextSequence();
+        await log.append({
+          type: 'CampaignSnapshotPublished',
+          sequence,
+          campaignId: campaign.id,
+          ts: new Date().toISOString(),
+          authorPlayerId: 'system',
+          scope: 'campaign',
+          payload: { state: entry.host.getState(), revision: sequence },
+        } as never);
+        return response;
+      });
+      await hop();
+      return saved;
+    });
+
+    const hostSocket = new MockWireSocket();
+    const guestSocket = new MockWireSocket();
+    for (const [socket, playerId] of [
+      [hostSocket, HOST_PLAYER_ID],
+      [guestSocket, GUEST_PLAYER_ID],
+    ] as const) {
+      await bindCampaignSyncConnection({
+        socket,
+        registry,
+        matchId: MATCH_ID,
+        verifiedPlayerId: playerId,
+        replicaStore: null,
+      });
+      socket.inbound({
+        kind: 'CampaignJoin',
+        matchId: MATCH_ID,
+        ts: new Date().toISOString(),
+        playerId,
+        role: playerId === HOST_PLAYER_ID ? 'host' : 'guest',
+        roomCode: ROOM_CODE,
+      });
+    }
+    await flushAsyncHandlers();
+
+    // The guest's browser: the real transport, its socket one hop from the
+    // server's in both directions. Connected before the host's transport is
+    // registered, which takes the shared active slot for the match (the two
+    // browsers share one module registry here).
+    let guestClientSocket: ICampaignSyncWebSocket | null = null;
+    connectCampaignSyncTransport({
+      matchId: MATCH_ID,
+      role: 'guest',
+      playerId: GUEST_PLAYER_ID,
+      wireToken: 'guest-wire-token',
+      roomCode: ROOM_CODE,
+      socketFactory: () => {
+        guestClientSocket = {
+          readyState: 1,
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+          send: (data: string) =>
+            void setTimeout(() => guestSocket.emit('message', data)),
+          close: () => undefined,
+        };
+        return guestClientSocket;
+      },
+    });
+    const guestSend = guestSocket.send.bind(guestSocket);
+    guestSocket.send = (data: string) => {
+      guestSend(data);
+      setTimeout(() => guestClientSocket?.onmessage?.({ data }));
+    };
+
+    const frameHandlers = new Set<(message: IServerMessage) => void>();
+    const hostSend = hostSocket.send.bind(hostSocket);
+    hostSocket.send = (data: string) => {
+      const message = JSON.parse(data) as IServerMessage;
+      // The journal-native record rewrite of the AdvanceDay commit.
+      if (isDayAdvanced(message)) {
+        server.record = {
+          ...server.record,
+          version: server.record.version + 1,
+          body: {
+            ...server.record.body,
+            currentDate: new Date(
+              Date.parse(server.record.body.currentDate) + DAY_MS,
+            ).toISOString(),
+          },
+        };
+      }
+      hostSend(data);
+      frameHandlers.forEach((handler) => handler(message));
+    };
+    const transport = {
+      matchId: MATCH_ID,
+      playerId: HOST_PLAYER_ID,
+      role: 'host',
+      sendProposal: jest.fn(),
+      sendDecision: jest.fn(),
+      sendParticipation: jest.fn(),
+      sendHostIntent: (intent: Record<string, unknown>) =>
+        void hop().then(() =>
+          hostSocket.inbound({
+            kind: 'CampaignHostIntent',
+            matchId: MATCH_ID,
+            ts: new Date().toISOString(),
+            playerId: HOST_PLAYER_ID,
+            intent,
+          }),
+        ),
+      onFrame: (handler: (message: IServerMessage) => void) => {
+        frameHandlers.add(handler);
+        return () => frameHandlers.delete(handler);
+      },
+      onError: jest.fn(() => () => undefined),
+      close: jest.fn(),
+      lastSeq: jest.fn(() => -1),
+    } as unknown as ICampaignSyncTransport;
+    const unregister = registerCampaignSyncTransport(transport);
+
+    useCampaignPersistenceStore.getState().markDirty();
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    const hostDayBefore = entry.host.getState().day;
+
+    const report = await Promise.resolve(store.getState().advanceDay());
+
+    expect(
+      hostSocket.sent.filter(
+        (message) =>
+          message.kind === 'Error' && message.code === 'CAMPAIGN_NOT_CONVERGED',
+      ),
+    ).toEqual([]);
+    expect(report).not.toBeNull();
+    expect(entry.host.getState().day).toBe(hostDayBefore + 1);
+    expect(hostSocket.sent.filter(isDayAdvanced)).toHaveLength(1);
+    expect(Date.parse(server.record.body.currentDate)).toBe(
+      campaign.currentDate.getTime() + DAY_MS,
+    );
+
+    unregister();
+    registry._reset();
+  });
 });
