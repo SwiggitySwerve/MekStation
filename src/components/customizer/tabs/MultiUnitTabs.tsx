@@ -73,13 +73,13 @@ type TargetedSaveUnitDialogProps = Omit<
   | 'isRefreshingLossDiagnostics'
 >;
 
-function StoreValidatedSaveUnitDialog(
-  props: TargetedSaveUnitDialogProps,
-): React.ReactElement {
+function StoreValidatedSaveUnitDialog({
+  catalogReady,
+  ...props
+}: TargetedSaveUnitDialogProps & {
+  catalogReady: boolean;
+}): React.ReactElement {
   const constructionValidation = useUnitValidation();
-  // A reloaded draft can be saved before the equipment catalog loads. The
-  // writer resolves native ammunition tokens through it, so a click waits.
-  const { isReady: catalogReady } = useEquipmentRegistry();
   const { entries, isRefreshing, source, armorSaveLoss } =
     useUnitLoadDiagnostics();
   return (
@@ -104,6 +104,10 @@ export function TargetedSaveUnitDialog(
   const unitType = useTabManagerStore(
     (s) => s.tabs.find((tab) => tab.id === props.currentUnitId)?.unitType,
   );
+  // This dialog is the only way into a library write. A reloaded draft can be
+  // saved before the equipment catalog loads, and the writer resolves native
+  // ammunition tokens through it, so a click waits until it is ready.
+  const { isReady: catalogReady } = useEquipmentRegistry();
   const state =
     props.isOpen && props.currentUnitId
       ? getLibrarySaveStore(props.currentUnitId, unitType)?.getState()
@@ -128,7 +132,7 @@ export function TargetedSaveUnitDialog(
         {...props}
         constructionValidation={{
           isValid,
-          isLoading: false,
+          isLoading: !catalogReady,
           isValidating: false,
           errorCount: isValid ? 0 : 1,
         }}
@@ -156,7 +160,7 @@ export function TargetedSaveUnitDialog(
 
   return (
     <UnitStoreContext.Provider value={targetStore}>
-      <StoreValidatedSaveUnitDialog {...props} />
+      <StoreValidatedSaveUnitDialog {...props} catalogReady={catalogReady} />
     </UnitStoreContext.Provider>
   );
 }

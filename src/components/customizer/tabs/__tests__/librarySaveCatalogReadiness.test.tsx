@@ -31,6 +31,14 @@ import {
   createUnitFromFullState,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore, type TabInfo } from '@/stores/useTabManagerStore';
+import { createVehicleStore } from '@/stores/useVehicleStore';
+import { createDefaultVehicleState } from '@/stores/vehicleState';
+import {
+  clearAllVehicleStores,
+  registerVehicleStore,
+} from '@/stores/vehicleStoreRegistry';
+import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import madCat from '../../../../../public/data/units/battlemechs/6-dark-age/experimental/Mad Cat Mk IV (Prime).json';
 
@@ -93,6 +101,7 @@ function Harness({ tab }: { tab: TabInfo }) {
 afterEach(() => {
   catalogGate = Promise.resolve();
   clearAllStores();
+  clearAllVehicleStores();
   localStorage.clear();
   useTabManagerStore.setState({ tabs: [], activeTabId: null });
 });
@@ -165,4 +174,56 @@ it('holds a library save clicked before the equipment catalog loads, then writes
     getEditorSaveState({ store: 'battlemech', state: store.getState() }).library
       .state,
   ).toBe('matched');
+});
+
+it('holds a non-mech library save until the equipment catalog loads', async () => {
+  const store = createVehicleStore(
+    createDefaultVehicleState({
+      id: '55555555-5555-4555-8555-555555555555',
+      name: 'Carrier C',
+      tonnage: 60,
+      techBase: TechBase.INNER_SPHERE,
+      unitType: UnitType.VEHICLE,
+    }),
+  );
+  store.setState({ chassis: 'Carrier', model: 'C' });
+  registerVehicleStore(store);
+  const tab = {
+    id: store.getState().id,
+    name: 'Carrier C',
+    tonnage: 60,
+    techBase: TechBase.INNER_SPHERE,
+    unitType: UnitType.VEHICLE,
+  };
+  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
+  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
+    isValid: true,
+    isCanonicalConflict: false,
+    isCustomConflict: false,
+  });
+  jest
+    .mocked(customUnitApiService.create)
+    .mockResolvedValue({ success: true, id: 'carrier-library', version: 1 });
+
+  let releaseCatalog!: () => void;
+  catalogGate = new Promise((resolve) => {
+    releaseCatalog = resolve;
+  });
+  resetEquipmentLoader();
+  resetEquipmentRegistry();
+  resetEquipmentLookupService();
+
+  render(<Harness tab={tab} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
+  const save = await screen.findByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  expect(customUnitApiService.create).not.toHaveBeenCalled();
+
+  await act(async () => {
+    releaseCatalog();
+  });
+  await waitFor(() =>
+    expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
+  );
 });
