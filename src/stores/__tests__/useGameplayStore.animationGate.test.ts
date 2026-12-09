@@ -7,6 +7,7 @@ import {
   GameSide,
   GameStatus,
   Facing,
+  GameEventType,
   LockState,
   MovementType,
   type IGameSession,
@@ -255,6 +256,82 @@ describe('useGameplayStore animation gate', () => {
 
     useAnimationQueue.getState().complete('move-a');
     expect(calls.advancePhase).toBe(1);
+  });
+
+  it('a real movement commit holds the advance and pre-empts an AI tween on its path', () => {
+    const built = buildInteractiveSession();
+    let current = built.session;
+    const path = [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+    ];
+    const interactiveSession = {
+      ...built.interactiveSession,
+      getSession: () => current,
+      getState: () => current.currentState,
+      applyMovement: () => {
+        current = {
+          ...current,
+          events: [
+            ...current.events,
+            {
+              id: 'declared-1',
+              gameId: 'game-1',
+              sequence: 1,
+              timestamp: '',
+              type: GameEventType.MovementDeclared,
+              turn: 1,
+              phase: GamePhase.Movement,
+              payload: {
+                unitId: 'unit-a',
+                from: path[0],
+                to: path[1],
+                facing: Facing.North,
+                movementType: MovementType.Walk,
+                mode: MovementType.Walk,
+                path,
+              },
+            },
+          ],
+        } as IGameSession;
+      },
+    } as unknown as InteractiveSession;
+    // Select first: selecting a unit clears any draft plan.
+    useGameplayStore.setState({
+      interactiveSession,
+      session: current,
+      ui: { ...useGameplayStore.getState().ui, selectedUnitId: 'unit-a' },
+    });
+    useGameplayStore.getState().setPlannedMovement({
+      unitId: 'unit-a',
+      destination: path[1],
+      facing: Facing.North,
+      movementType: MovementType.Walk,
+      path,
+    });
+    useAnimationQueue.getState().enqueue({
+      id: 'ai-move',
+      mapId: 'game-1',
+      unitId: 'ai-1',
+      kind: 'movement',
+      path: [
+        { q: 1, r: 0 },
+        { q: 2, r: 0 },
+      ],
+      holdsPhaseAdvance: false,
+    });
+
+    useGameplayStore.getState().commitPlannedMovement();
+
+    expect(useAnimationQueue.getState().active.map((item) => item.id)).toEqual([
+      'movement-declared-1',
+    ]);
+
+    useGameplayStore.getState().advanceInteractivePhase();
+    expect(built.calls.advancePhase).toBe(0);
+
+    useAnimationQueue.getState().complete('movement-declared-1');
+    expect(built.calls.advancePhase).toBe(1);
   });
 
   it('bypasses the gate when reduced motion is enabled', () => {
