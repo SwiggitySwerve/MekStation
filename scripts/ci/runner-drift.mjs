@@ -36,7 +36,7 @@ export function loadExpected(file = EXPECTED) {
 
 /** Fail closed: a fact that is missing, unknown or unexpected is drift. */
 export function compareRunnerFacts({ label, expected, facts, gitAllowList }) {
-  const want = expected[label];
+  const want = Object.hasOwn(expected, label) ? expected[label] : undefined;
   if (!want)
     return [
       `no expectation for runner label ${label} in config/ci/runner-drift.json`,
@@ -106,29 +106,43 @@ async function check(label) {
     drift = [`sentinel could not compare: ${error.message}`];
   }
   for (const line of annotationLines(label, facts, drift)) console.log(line);
-  if (process.env.RUNNER_TEMP)
-    fs.writeFileSync(
-      resultFile(label, process.env.RUNNER_TEMP),
-      JSON.stringify({ label, facts, drift }),
-    );
-  if (process.env.GITHUB_STEP_SUMMARY)
-    fs.appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
-      [
-        `### Runner toolchain (${label})`,
-        '',
-        '| Fact | Value |',
-        '| --- | --- |',
-        ...Object.entries(facts).map(
-          ([key, value]) => `| ${key} | ${value ?? 'missing'} |`,
-        ),
-        '',
-        drift.length
-          ? drift.map((line) => `- Drift: ${line}`).join('\n')
-          : 'No drift from config/ci/runner-drift.json.',
-        '',
-      ].join('\n'),
-    );
+  if (process.env.RUNNER_TEMP) {
+    try {
+      fs.writeFileSync(
+        resultFile(label, process.env.RUNNER_TEMP),
+        JSON.stringify({ label, facts, drift }),
+      );
+    } catch (error) {
+      console.log(
+        `::warning title=${DRIFT_TITLE}::${escapeData(`[${label}] could not write drift result: ${error.message}`)}`,
+      );
+    }
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    try {
+      fs.appendFileSync(
+        process.env.GITHUB_STEP_SUMMARY,
+        [
+          `### Runner toolchain (${label})`,
+          '',
+          '| Fact | Value |',
+          '| --- | --- |',
+          ...Object.entries(facts).map(
+            ([key, value]) => `| ${key} | ${value ?? 'missing'} |`,
+          ),
+          '',
+          drift.length
+            ? drift.map((line) => `- Drift: ${line}`).join('\n')
+            : 'No drift from config/ci/runner-drift.json.',
+          '',
+        ].join('\n'),
+      );
+    } catch (error) {
+      console.log(
+        `::warning title=${DRIFT_TITLE}::${escapeData(`[${label}] could not write step summary: ${error.message}`)}`,
+      );
+    }
+  }
 }
 
 export const resultFile = (label, dir) =>
@@ -140,6 +154,10 @@ export const trustedEvent = (env) =>
 
 /** This leg's drift lines; a missing or unreadable check result is drift. */
 export function readDrift(label, dir) {
+  const unverified = [
+    `the check step left no drift result for ${label}, so this leg's runner is unverified`,
+  ];
+  if (!dir) return unverified;
   try {
     const result = JSON.parse(fs.readFileSync(resultFile(label, dir), 'utf8'));
     if (result.label === label && Array.isArray(result.drift))
@@ -147,29 +165,38 @@ export function readDrift(label, dir) {
   } catch {
     // Falls through: no usable result is itself a problem (fail closed).
   }
-  return [
-    `the check step left no drift result for ${label}, so this leg's runner is unverified`,
-  ];
+  return unverified;
 }
 
-/** Dedupe: the oldest open issue with this leg's exact title, if any. */
+/** Dedupe: the oldest open bot-authored issue with this leg's exact title, if any. */
 export function findOpenIssue(issues, label) {
   return issues
-    .filter((issue) => issue.title === issueTitle(label))
+    .filter(
+      (issue) =>
+        !issue.pull_request &&
+        issue.user?.type === 'Bot' &&
+        issue.user?.login === 'github-actions[bot]' &&
+        issue.title === issueTitle(label),
+    )
     .sort((a, b) => a.number - b.number)[0];
 }
+
+const normalizeProblem = (line) =>
+  String(line)
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
 
 const problemLines = (body) =>
   (body ?? '')
     .split(/\r?\n/)
     .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2));
+    .map((line) => normalizeProblem(line.slice(2)));
 
 export function issueBody(label, problems, evidenceUrl) {
   return [
     `The runner drift sentinel (\`scripts/ci/runner-drift.mjs\`) in the Desktop Packs \`${label}\` leg found a runner that differs from \`config/ci/runner-drift.json\`.`,
     '',
-    ...problems.map((problem) => `- ${problem}`),
+    ...problems.map((problem) => `- ${normalizeProblem(problem)}`),
     '',
     `Latest evidence: ${evidenceUrl}`,
     '',
@@ -179,23 +206,28 @@ export function issueBody(label, problems, evidenceUrl) {
 
 /** Only a new or changed problem set notifies (create or comment). */
 export function planIssue({ label, problems, openIssue, evidenceUrl }) {
-  if (!problems.length)
+  const normalized = problems.map(normalizeProblem);
+  if (!normalized.length)
     return openIssue
       ? { action: 'close', number: openIssue.number }
       : { action: 'none' };
-  const body = issueBody(label, problems, evidenceUrl);
+  const body = issueBody(label, normalized, evidenceUrl);
   if (!openIssue) return { action: 'create', body };
   const before = problemLines(openIssue.body);
   const same =
-    before.length === problems.length &&
-    problems.every((p, i) => p === before[i]);
+    before.length === normalized.length &&
+    normalized.every((p, i) => p === before[i]);
   return same
     ? { action: 'none', number: openIssue.number }
     : { action: 'update', number: openIssue.number, body };
 }
 
 function ghCli(args) {
-  return execFileSync('gh', args, { encoding: 'utf8', timeout: 60000 });
+  return execFileSync('gh', args, {
+    encoding: 'utf8',
+    timeout: 60000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
 }
 
 /** The issue half. It never throws: its own errors become one warning. */
@@ -214,22 +246,17 @@ export function upkeepIssue(
     if (!repo) throw new Error('GITHUB_REPOSITORY is not set');
     const evidenceUrl = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`;
     const problems = readDrift(label, env.RUNNER_TEMP ?? '');
-    // A listing, not a search: the search index lags, which could hide an
-    // issue opened a minute ago and lead to a second one.
+    // Paginated REST listing filtered to github-actions[bot], not search
+    // (search lags) and not unpaginated issue list (silently truncates or
+    // mixes external authors). --slurp wraps pages as arrays; flat() merges.
     const issues = JSON.parse(
       gh([
-        'issue',
-        'list',
-        '--repo',
-        repo,
-        '--state',
-        'open',
-        '--limit',
-        '1000',
-        '--json',
-        'number,title,body',
+        'api',
+        '--paginate',
+        '--slurp',
+        `repos/${repo}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100`,
       ]),
-    );
+    ).flat();
     const plan = planIssue({
       label,
       problems,

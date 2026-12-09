@@ -42,17 +42,20 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       # Warns when this runner's image or Git differs from
       # config/ci/runner-drift.json (scripts/ci/runner-drift.mjs).
       - name: Check runner toolchain drift
+        continue-on-error: true
         run: node scripts/ci/runner-drift.mjs check --label ubuntu-latest
 
       # Main pushes, the schedule and dispatches on main only, never a pull
       # request: opens or updates "Runner image drift: ubuntu-latest" on
       # drift and closes it when clean. Never fails the leg.
       - name: Track runner drift issue
-        if: ${{ !cancelled() && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        if: ${{ contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,15 +113,18 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       # windows-latest is the image CAMP-01's Windows leg runs on.
       - name: Check runner toolchain drift
+        continue-on-error: true
         shell: bash
         run: node scripts/ci/runner-drift.mjs check --label "${{ matrix.os }}"
 
       # Same rules as in Web Build; each leg keeps only its own issue.
       - name: Track runner drift issue
-        if: ${{ !cancelled() && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        if: ${{ contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         shell: bash
         env:

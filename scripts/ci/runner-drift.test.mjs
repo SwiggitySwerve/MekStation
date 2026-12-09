@@ -90,6 +90,9 @@ test('missing facts and unknown labels fail closed as drift', () => {
   assert.deepEqual(compare('windows-2022', windowsFacts), [
     'no expectation for runner label windows-2022 in config/ci/runner-drift.json',
   ]);
+  assert.deepEqual(compare('constructor', windowsFacts), [
+    'no expectation for runner label constructor in config/ci/runner-drift.json',
+  ]);
   const facts = collectFacts({}, () => {
     throw new Error('git not found');
   });
@@ -116,6 +119,13 @@ test('one leg leaves a clean notice or one warning per drift line, escaped', () 
 });
 
 const labels = Object.keys(expected);
+const BOT_USER = { login: 'github-actions[bot]', type: 'Bot' };
+const botIssue = (number, label, body = '- old') => ({
+  number,
+  title: issueTitle(label),
+  body,
+  user: BOT_USER,
+});
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'runner-drift-'));
 const writeResult = (dir, label, drift) =>
   fs.writeFileSync(
@@ -123,8 +133,9 @@ const writeResult = (dir, label, drift) =>
     JSON.stringify({ label, facts: {}, drift }),
   );
 
-test('a leg reads its own check result; a missing or foreign one fails closed', () => {
+test('a leg reads its own check result; a missing or foreign one fails closed', (t) => {
   const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   writeResult(dir, 'macos-15', ['ImageOS macos16, expected macos15']);
   assert.deepEqual(readDrift('macos-15', dir), [
     'ImageOS macos16, expected macos15',
@@ -132,6 +143,7 @@ test('a leg reads its own check result; a missing or foreign one fails closed', 
   const unverified = [
     "the check step left no drift result for windows-latest, so this leg's runner is unverified",
   ];
+  assert.deepEqual(readDrift('windows-latest', ''), unverified);
   assert.deepEqual(readDrift('windows-latest', dir), unverified);
   fs.writeFileSync(resultFile('windows-latest', dir), 'not json');
   assert.deepEqual(readDrift('windows-latest', dir), unverified);
@@ -142,16 +154,31 @@ test('a leg reads its own check result; a missing or foreign one fails closed', 
   assert.deepEqual(readDrift('windows-latest', dir), unverified);
 });
 
-test('dedupe: the oldest open issue with the exact title, never another leg', () => {
+test('dedupe: the oldest open bot issue with the exact title, ignoring humans, PRs and other legs', () => {
   const issues = [
-    { number: 9, title: issueTitle('windows-latest') },
-    { number: 4, title: issueTitle('windows-latest') },
-    { number: 11, title: issueTitle('windows-latest') },
-    { number: 2, title: issueTitle('macos-15') },
-    { number: 1, title: `${issueTitle('windows-latest')} (old)` },
+    {
+      number: 1,
+      title: issueTitle('windows-latest'),
+      user: { login: 'external-user', type: 'User' },
+    },
+    {
+      number: 2,
+      title: issueTitle('windows-latest'),
+      user: BOT_USER,
+      pull_request: { url: 'https://api.github.com/repos/o/r/pulls/2' },
+    },
+    botIssue(9, 'windows-latest'),
+    botIssue(4, 'windows-latest'),
+    botIssue(11, 'windows-latest'),
+    botIssue(3, 'macos-15'),
+    {
+      number: 5,
+      title: `${issueTitle('windows-latest')} (old)`,
+      user: BOT_USER,
+    },
   ];
   assert.equal(findOpenIssue(issues, 'windows-latest').number, 4);
-  assert.equal(findOpenIssue(issues, 'macos-15').number, 2);
+  assert.equal(findOpenIssue(issues, 'macos-15').number, 3);
   assert.equal(findOpenIssue(issues, 'ubuntu-latest'), undefined);
 });
 
@@ -185,6 +212,23 @@ test('the issue opens once, notifies only on a changed set, and closes when clea
     }).action,
     'none',
   );
+  // Multi-line drift entries collapse to one line so they round-trip cleanly.
+  const multi = planIssue({
+    label,
+    problems: ['sentinel could not compare:\nline two'],
+    openIssue: undefined,
+    evidenceUrl: 'u1',
+  });
+  assert.equal(multi.action, 'create');
+  assert.equal(
+    planIssue({
+      label,
+      problems: ['sentinel could not compare:\nline two'],
+      openIssue: { number: 8, body: multi.body },
+      evidenceUrl: 'u2',
+    }).action,
+    'none',
+  );
   const update = planIssue({
     label,
     problems: ['x', 'y'],
@@ -205,30 +249,34 @@ test('the issue opens once, notifies only on a changed set, and closes when clea
 /** Runs the issue half against a fake gh holding the given open issues. */
 function runIssue({ label, drift, open = [], event = 'push', ref, gh }) {
   const dir = tempDir();
-  if (drift) writeResult(dir, label, drift);
-  const calls = [];
-  const logs = [];
-  const plan = upkeepIssue(
-    { label },
-    {
-      env: {
-        GITHUB_EVENT_NAME: event,
-        GITHUB_REF: ref ?? 'refs/heads/main',
-        GITHUB_REPOSITORY: 'o/r',
-        GITHUB_SERVER_URL: 'https://github.com',
-        GITHUB_RUN_ID: '42',
-        RUNNER_TEMP: dir,
+  try {
+    if (drift) writeResult(dir, label, drift);
+    const calls = [];
+    const logs = [];
+    const plan = upkeepIssue(
+      { label },
+      {
+        env: {
+          GITHUB_EVENT_NAME: event,
+          GITHUB_REF: ref ?? 'refs/heads/main',
+          GITHUB_REPOSITORY: 'o/r',
+          GITHUB_SERVER_URL: 'https://github.com',
+          GITHUB_RUN_ID: '42',
+          RUNNER_TEMP: dir,
+        },
+        gh:
+          gh ??
+          ((args) => {
+            calls.push(args);
+            return args[0] === 'api' ? JSON.stringify(open) : '';
+          }),
+        log: (line) => logs.push(line),
       },
-      gh:
-        gh ??
-        ((args) => {
-          calls.push(args);
-          return args[1] === 'list' ? JSON.stringify(open) : '';
-        }),
-      log: (line) => logs.push(line),
-    },
-  );
-  return { plan, calls, logs, writes: calls.filter((a) => a[1] !== 'list') };
+    );
+    return { plan, calls, logs, writes: calls.filter((a) => a[0] !== 'api') };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test('pull requests and non-main refs never touch issues', () => {
@@ -254,7 +302,7 @@ test('drift on a trusted event opens this leg’s issue, or updates it only when
     const { plan, writes } = runIssue({
       label: 'windows-latest',
       drift: ['Git 2.57.0.windows.1 is not in CAMP01_GIT_VERSIONS'],
-      open: [{ number: 3, title: issueTitle('macos-15'), body: '- other' }],
+      open: [[botIssue(3, 'macos-15', '- other')]],
       event,
     });
     assert.equal(plan.action, 'create', event);
@@ -280,14 +328,14 @@ test('drift on a trusted event opens this leg’s issue, or updates it only when
   const same = runIssue({
     label: 'macos-15',
     drift: ['a'],
-    open: [{ number: 5, title: issueTitle('macos-15'), body: '- a' }],
+    open: [[botIssue(5, 'macos-15', '- a')]],
   });
   assert.equal(same.plan.action, 'none');
   assert.deepEqual(same.writes, []);
   const changed = runIssue({
     label: 'macos-15',
     drift: ['a', 'b'],
-    open: [{ number: 5, title: issueTitle('macos-15'), body: '- a' }],
+    open: [[botIssue(5, 'macos-15', '- a')]],
   });
   assert.equal(changed.plan.action, 'update');
   assert.deepEqual(
@@ -299,14 +347,24 @@ test('drift on a trusted event opens this leg’s issue, or updates it only when
   );
 });
 
-test('a duplicate title is never opened twice: the oldest open one is updated', () => {
+test('a duplicate title is never opened twice: the oldest open bot issue across pages is updated', () => {
   const { plan, writes } = runIssue({
     label: 'ubuntu-latest',
     drift: ['new'],
     open: [
-      { number: 12, title: issueTitle('ubuntu-latest'), body: '- old' },
-      { number: 8, title: issueTitle('ubuntu-latest'), body: '- old' },
-      { number: 15, title: issueTitle('ubuntu-latest'), body: '- old' },
+      [
+        {
+          number: 2,
+          title: issueTitle('ubuntu-latest'),
+          body: '- new',
+          user: { login: 'attacker', type: 'User' },
+        },
+        botIssue(12, 'ubuntu-latest', '- old'),
+      ],
+      [
+        botIssue(8, 'ubuntu-latest', '- old'),
+        botIssue(15, 'ubuntu-latest', '- old'),
+      ],
     ],
   });
   assert.equal(plan.action, 'update');
@@ -319,8 +377,7 @@ test('a clean leg closes its own open issue and leaves other legs alone', () => 
     label: 'windows-latest',
     drift: [],
     open: [
-      { number: 2, title: issueTitle('macos-15'), body: '- x' },
-      { number: 6, title: issueTitle('windows-latest'), body: '- x' },
+      [botIssue(2, 'macos-15', '- x'), botIssue(6, 'windows-latest', '- x')],
     ],
   });
   assert.deepEqual(plan, { action: 'close', number: 6 });
@@ -354,16 +411,26 @@ test('the issue step never throws: gh errors become one warning', () => {
 
 const packs = workflow('desktop-packs.yml');
 const TRUSTED_IF =
-  '${{ !cancelled() && contains(fromJSON(\'["push","schedule","workflow_dispatch"]\'), github.event_name) && github.ref == \'refs/heads/main\' }}';
+  '${{ contains(fromJSON(\'["push","schedule","workflow_dispatch"]\'), github.event_name) && github.ref == \'refs/heads/main\' }}';
 
 test('each Desktop Packs leg checks, then keeps its own issue on trusted main events only', () => {
   const seen = [];
   for (const [id, job] of Object.entries(packs.jobs)) {
+    const checkout = job.steps.find((s) =>
+      String(s.uses ?? '').startsWith('actions/checkout@'),
+    );
+    assert.ok(checkout, `${id} checks out the repo`);
+    assert.equal(
+      checkout.with?.['persist-credentials'],
+      false,
+      `${id} checkout must not persist issues:write credentials`,
+    );
     const names = job.steps.map((s) => s.name);
     const at = names.indexOf('Check runner toolchain drift');
     assert.ok(at >= 0, `${id} has the drift check`);
     assert.equal(names[at + 1], 'Track runner drift issue', id);
     const [check, issue] = [job.steps[at], job.steps[at + 1]];
+    assert.equal(check['continue-on-error'], true, id);
     assert.equal(issue.if, TRUSTED_IF, id);
     assert.equal(issue['continue-on-error'], true, id);
     assert.equal(issue.env.GH_TOKEN, '${{ github.token }}', id);
