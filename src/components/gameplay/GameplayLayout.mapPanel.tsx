@@ -27,6 +27,7 @@ import { HexMapDisplay } from './HexMapDisplay';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { WaypointLayer } from './overlays/WaypointLayer';
+import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
 
 export function GameplayMapPanel({
@@ -166,6 +167,12 @@ export function GameplayMapPanel({
             </>
           }
           className="h-full"
+        />
+        <PhaseChangeAnnouncer
+          phase={session.currentState.phase}
+          turn={session.currentState.turn}
+          firstMover={session.currentState.firstMover}
+          playerSide={playerSide}
         />
         {interactivePhase && <HitChancePanel hitChance={hitChance} />}
       </div>

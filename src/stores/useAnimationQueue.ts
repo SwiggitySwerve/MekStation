@@ -19,6 +19,11 @@ export interface TacticalAnimation {
   readonly initialFacing?: Facing;
   readonly finalFacing?: Facing;
   readonly eventSequence?: number;
+  /**
+   * False for purely visual playback of moves the local player did not
+   * command (AI turns): phase advance does not wait for it.
+   */
+  readonly holdsPhaseAdvance?: boolean;
   readonly onComplete?: () => void;
 }
 
@@ -198,10 +203,22 @@ function cloneAnimation(animation: TacticalAnimation): TacticalAnimation {
     ...(animation.eventSequence !== undefined
       ? { eventSequence: animation.eventSequence }
       : {}),
+    ...(animation.holdsPhaseAdvance !== undefined
+      ? { holdsPhaseAdvance: animation.holdsPhaseAdvance }
+      : {}),
     ...(animation.onComplete !== undefined
       ? { onComplete: animation.onComplete }
       : {}),
   };
+}
+
+/** Is any queued or running animation one a phase advance must wait for? */
+export function hasPhaseHoldingAnimation(
+  state: Pick<AnimationQueueState, 'active' | 'queue'>,
+): boolean {
+  return [...state.active, ...state.queue].some(
+    (animation) => animation.holdsPhaseAdvance !== false,
+  );
 }
 
 function copyHex(hex: IHexCoordinate): IHexCoordinate {

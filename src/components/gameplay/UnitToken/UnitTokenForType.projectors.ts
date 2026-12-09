@@ -11,6 +11,7 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
+import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { GameEventType } from '@/types/gameplay';
 import { getHeatTransitionFromPayload } from '@/utils/effects/heatVisualMap';
 
@@ -61,7 +62,13 @@ export function projectEvents(
         if (p.unitId !== unitId) break;
         const variant: DamageFloaterEntry['variant'] =
           p.armorRemaining === 0 ? 'structure' : 'armor';
-        damageEntries.push({ id: event.id, amount: p.damage, variant });
+        const location = damageLocationShortLabel(p.location);
+        damageEntries.push({
+          id: event.id,
+          amount: p.damage,
+          variant,
+          ...(location ? { location } : {}),
+        });
         break;
       }
       case GameEventType.CriticalHitResolved: {

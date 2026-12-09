@@ -9,6 +9,7 @@ import type { UnitTokenWrapperAttributes } from './UnitTokenForType.metadata';
 import type { UnitThermalVisualState } from './UnitTokenForType.projectors';
 
 import { BattleArmorPassengerBadges } from './BattleArmorPassengerBadges';
+import { TokenStatusMarkers } from './TokenStatusMarkers';
 import {
   renderFogMarker,
   renderJumpArc,
@@ -79,6 +80,7 @@ export function UnitTokenWrapper({
               isSpotter={isSpotter}
             />
             {children}
+            <TokenStatusMarkers token={renderToken} />
             <BattleArmorPassengerBadges
               hostToken={renderToken}
               displayPosition={displayPosition}
