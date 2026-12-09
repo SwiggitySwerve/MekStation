@@ -14,6 +14,7 @@ const sources = {
   mech: 'battlemechs/2-star-league/standard/Atlas AS7-D.json',
   capital: 'capital/Achilles (2582).json',
 };
+const loaderChunkSource = /"loadUnitIntoTab"|async function loadUnitIntoTab\(/;
 
 for (const family of ['mech', 'capital'] as const) {
   test(`cold saved ${family} details and library opening work @customizer`, async ({
@@ -126,7 +127,8 @@ for (const failure of [false, true]) {
       if (!armed || !route.request().url().endsWith('.js'))
         return route.continue();
       const response = await route.fetch();
-      if (!(await response.text()).includes('async function loadUnitIntoTab('))
+      // Production chunks keep the export name only as a quoted string.
+      if (!loaderChunkSource.test(await response.text()))
         return route.fulfill({ response });
       intercepted = true;
       await held;
@@ -166,7 +168,9 @@ for (const failure of [false, true]) {
           page.getByRole('button', { name: 'Open read-only', exact: true }),
         ).toBeEnabled();
         await expect(
-          page.getByRole('link', { name: 'Back to Custom Units', exact: true }),
+          page
+            .getByRole('navigation', { name: 'Breadcrumb' })
+            .getByRole('link', { name: 'Units', exact: true }),
         ).toBeVisible();
         await expect(page).toHaveURL(new RegExp(`/units/${id}$`));
         await page.screenshot({ path: testInfo.outputPath('chunk-error.png') });
