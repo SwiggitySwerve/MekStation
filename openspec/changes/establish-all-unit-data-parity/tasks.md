@@ -1469,11 +1469,16 @@ passing execution. An unverified effect or outcome stays "not verified".
     Tripod/QuadVee roster printing supersedes the old one-pilot rendering
     deferral at that scope; authoring/persistence remains under 4.1. Vehicle
     `BV.source` residuals are 0: #3127 (`0a28dca8f`) cleared them, and every
-    catalog record-sheet snapshot on main records `"counts": {}` and
-    `"rejected": 0`, including vehicles 1,444 of 1,444
+    catalog record-sheet snapshot on main `ce1de4209` records `"counts": {}`
+    and `"rejected": 0`, including vehicles 1,444 of 1,444
     (`src/__tests__/service/printing/__snapshots__/catalogRecordSheets.vehicles.test.ts.snap`;
-    the check is `catalogRecordSheets.helpers.ts:685`). The seven-residual text
-    below is historical. Evidence:
+    the check is
+    `src/__tests__/service/printing/catalogRecordSheets.helpers.ts:685`).
+    Execution: hosted PR Checks main-push run 48284871180 on `ce1de4209`
+    passed `catalogRecordSheets.vehicles.test.ts` (Unit Tests (1/4), job
+    148236882268). #3127's own POST-MERGE receipt above stays OPEN; this note
+    ran nothing locally. The seven-residual text below is historical.
+    Evidence:
     `parity-4.3-a/`, `parity-4.3-b/`, `parity-4.3-c/`, `parity-4.3-d/`,
     `parity-5.2-c/PLAN.md`. Close with every applicable family field and
     identity checked against the same domain result, plus native overflow and
