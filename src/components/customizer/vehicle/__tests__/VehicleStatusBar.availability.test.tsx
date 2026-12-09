@@ -6,11 +6,15 @@ import type { VehicleState } from '@/stores/vehicleState';
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
@@ -76,8 +80,13 @@ beforeEach(() => {
   mockError = null;
   catalog.clear();
   jest.restoreAllMocks();
+  // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
+  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
   jest
-    .spyOn(getEquipmentLookupService(), 'getById')
+    .spyOn(getEquipmentRegistry(), 'isReady')
+    .mockImplementation(() => mockReady);
+  jest
+    .spyOn(getEquipmentLookupService(), 'getMountedById')
     .mockImplementation((id) => catalog.get(id));
 });
 
@@ -182,9 +191,24 @@ it('keeps balanced free weight known zero and success-coloured', () => {
     screen.getByText('Weight Free').parentElement?.children[1],
   ).toHaveClass('text-green-400');
 });
-it('retains independent known errors while mass is still loading', () => {
+// Crew is derived (3.2-vd 4a-1): a zero crew is no error; pending mass is never VALID.
+it('keeps a pending-mass design loading, never VALID, with no crew rule', () => {
   mockReady = false;
   render(tree(make({ crewSize: 0, equipment: [mount('pending')] })));
+  expect(value('Weight Free')).toBe('Loading');
+  expect(value('Valid')).toBe('Loading');
+  expect(screen.getByText('Valid').parentElement?.textContent).not.toContain(
+    'VAL-VEHICLE-CREW',
+  );
+});
+it('retains independent known errors while mass is still loading', () => {
+  mockReady = false;
+  // A genuine independent error: the shared source rule's class total.
+  const armorAllocation = {
+    ...createEmptyVehicleArmorAllocation(),
+    [VehicleLocation.FRONT]: 216,
+  };
+  render(tree(make({ armorAllocation, equipment: [mount('pending')] })));
   expect(value('Weight Free')).toBe('Loading');
   expect(value('Valid')).toBe('1 err');
   expect(screen.getByText('Valid').parentElement?.children[1]).toHaveClass(
