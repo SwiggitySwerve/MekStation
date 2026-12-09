@@ -186,9 +186,8 @@ async function tapLocatorWithTouchscreen(
 }
 
 test.describe('Tactical map visual smoke @smoke @game', () => {
-  // The dense tactical-map harness shares one Next dev server; serializing the
-  // suite keeps route compilation and screenshot contrast checks deterministic.
-  test.describe.configure({ mode: 'serial' });
+  // Each case renders the read-only /e2e/tactical-map harness with no shared
+  // mutable state, so cases run safely across parallel workers and CI shards.
 
   test('renders top-down labels and rotatable isometric occlusion in browser', async ({
     page,

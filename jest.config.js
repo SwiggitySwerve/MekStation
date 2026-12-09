@@ -65,6 +65,11 @@ const perfSensitiveSimulationTestPattern =
 const perfSensitiveFrameBudgetTestPattern =
   'src[/\\\\]components[/\\\\]gameplay[/\\\\]__tests__[/\\\\]perfBudgets\\.test\\.tsx$';
 
+const sharedCoveragePathIgnorePatterns = [
+  '/node_modules/',
+  '\\.fragment\\.[jt]sx?$',
+];
+
 const unitTestPathIgnorePatterns = [
   ...sharedTestPathIgnorePatterns,
   '\\.a11y\\.test\\.(ts|tsx)$',
@@ -106,6 +111,7 @@ const unitJestConfig = {
   // Exclude a11y tests from the default test surface — they live in their
   // own project and run via `--selectProjects a11y`.
   testPathIgnorePatterns: unitTestPathIgnorePatterns,
+  coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
   transformIgnorePatterns: sharedTransformIgnorePatterns,
   transform: sharedTransform,
@@ -146,6 +152,7 @@ const a11yJestConfig = {
   testEnvironment: 'jsdom',
   testMatch: ['**/*.a11y.test.(ts|tsx)'],
   testPathIgnorePatterns: sharedTestPathIgnorePatterns,
+  coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
   transformIgnorePatterns: sharedTransformIgnorePatterns,
   transform: sharedTransform,
@@ -185,6 +192,7 @@ module.exports = createJestConfig({
     'src/services/**/*.{js,ts}',
     'src/components/**/*.{js,ts,jsx,tsx}',
     '!**/*.d.ts',
+    '!**/*.fragment.{js,jsx,ts,tsx}',
   ],
   coverageThreshold: {
     global: {

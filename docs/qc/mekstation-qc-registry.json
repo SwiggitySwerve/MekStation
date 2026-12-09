@@ -376,14 +376,11 @@
       "specRefs": ["openspec/specs/tactical-map-interface/spec.md"],
       "activeChangeRefs": [],
       "tests": [
-        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.01.test.tsx",
-        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.02.test.tsx",
-        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.03.test.tsx",
-        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.04.test.tsx",
+        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.test.tsx",
         "e2e/tactical-map-visual-smoke.spec.ts"
       ],
       "commands": [
-        "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.01.test.tsx src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.02.test.tsx src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.03.test.tsx src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.04.test.tsx --no-coverage",
+        "npx.cmd jest --selectProjects unit --ci --runTestsByPath src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.terrainLabels.test.tsx --no-coverage",
         "npx.cmd playwright test e2e/tactical-map-visual-smoke.spec.ts --project=chromium"
       ],
       "manualChecks": [

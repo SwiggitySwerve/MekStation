@@ -1,0 +1,180 @@
+/**
+ * Hidden grading probes for T2 (voluntary shutdown).
+ * Copied into the replicate checkout only for grading.
+ */
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import {
+  GameEventType,
+  GameSide,
+  GameStatus,
+  type IGameEvent,
+  type IGameSession,
+  type IGameUnit,
+} from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import {
+  createGameSession,
+  hydrateGameSessionFromEvents,
+  startGame,
+} from '@/utils/gameplay/gameSession';
+
+type Shutdownable = InteractiveSession & { shutdownUnit(unitId: string): void };
+
+const UNIT = 'unit-player';
+
+function units(): readonly IGameUnit[] {
+  return [
+    {
+      id: UNIT,
+      name: 'Atlas',
+      side: GameSide.Player,
+      unitRef: 'atlas-as7-d',
+      pilotRef: 'pilot-player',
+      gunnery: 4,
+      piloting: 5,
+      unitType: UnitType.BATTLEMECH,
+    },
+    {
+      id: 'unit-opponent',
+      name: 'Locust',
+      side: GameSide.Opponent,
+      unitRef: 'locust-lct-1v',
+      pilotRef: 'pilot-opponent',
+      gunnery: 4,
+      piloting: 5,
+      unitType: UnitType.BATTLEMECH,
+    },
+  ];
+}
+
+function countingRoller() {
+  const roller = Object.assign(
+    () => {
+      roller.calls += 1;
+      return { dice: [3, 4], total: 7, isSnakeEyes: false, isBoxcars: false };
+    },
+    { calls: 0 },
+  );
+  return roller;
+}
+
+function startedSession(): IGameSession {
+  return startGame(
+    createGameSession(
+      { mapRadius: 5, turnLimit: 30, victoryConditions: ['elimination'], optionalRules: [] },
+      units(),
+    ),
+    GameSide.Player,
+  );
+}
+
+function interactive(session: IGameSession, roller = countingRoller()) {
+  return {
+    roller,
+    s: InteractiveSession.fromSession(session, roller as never) as Shutdownable,
+  };
+}
+
+function withUnit(session: IGameSession, patch: Record<string, unknown>): IGameSession {
+  return {
+    ...session,
+    currentState: {
+      ...session.currentState,
+      units: {
+        ...session.currentState.units,
+        [UNIT]: { ...session.currentState.units[UNIT], ...patch },
+      },
+    },
+  };
+}
+
+function newEvents(before: readonly IGameEvent[], after: readonly IGameEvent[]) {
+  const seen = new Set(before.map((e) => e.id));
+  return after.filter((e) => !seen.has(e.id));
+}
+
+describe('T2 probes: InteractiveSession.shutdownUnit', () => {
+  it('P1 shuts the unit down through exactly one new event', () => {
+    const base = startedSession();
+    expect(base.currentState.status).toBe(GameStatus.Active);
+    const { s } = interactive(base);
+    const before = s.getSession().events;
+    s.shutdownUnit(UNIT);
+    expect(s.getState().units[UNIT].shutdown).toBe(true);
+    expect(newEvents(before, s.getSession().events)).toHaveLength(1);
+    expect(s.getState().units['unit-opponent'].shutdown ?? false).toBe(false);
+  });
+
+  it('P2 consumes no dice', () => {
+    const { s, roller } = interactive(startedSession());
+    s.shutdownUnit(UNIT);
+    expect(roller.calls).toBe(0);
+  });
+
+  it('P3 replays exactly from the JSON event log', () => {
+    const { s } = interactive(startedSession());
+    s.shutdownUnit(UNIT);
+    const log = JSON.parse(JSON.stringify(s.getSession().events)) as IGameEvent[];
+    const replayed = hydrateGameSessionFromEvents(s.getSession().id, log);
+    expect(replayed.currentState.units[UNIT].shutdown).toBe(true);
+    expect(replayed.currentState.units).toEqual(s.getState().units);
+  });
+
+  it('P4 every new event passes the stored-image guard for journals and broadcasts', () => {
+    const { s } = interactive(startedSession());
+    const before = s.getSession().events;
+    s.shutdownUnit(UNIT);
+    const added = newEvents(before, s.getSession().events);
+    expect(added.length).toBeGreaterThan(0);
+    for (const event of added) {
+      expect(() => prepareEventForSerialization(event)).not.toThrow();
+      expect(() => prepareEventForSerialization(event, 'match-broadcast')).not.toThrow();
+    }
+  });
+
+  it('P5 an already shut-down unit is left unchanged', () => {
+    const { s } = interactive(withUnit(startedSession(), { shutdown: true }));
+    expect(typeof s.shutdownUnit).toBe('function');
+    const before = s.getSession();
+    try {
+      s.shutdownUnit(UNIT);
+    } catch {
+      // Refusing by throwing is acceptable; changing the game is not.
+    }
+    expect(s.getSession().events).toEqual(before.events);
+    expect(s.getState().units[UNIT]).toEqual(before.currentState.units[UNIT]);
+  });
+
+  it('P6 a destroyed or retreated unit is left unchanged', () => {
+    for (const patch of [{ destroyed: true }, { hasRetreated: true }] as const) {
+      const { s } = interactive(withUnit(startedSession(), patch));
+      expect(typeof s.shutdownUnit).toBe('function');
+      const before = s.getSession();
+      try {
+        s.shutdownUnit(UNIT);
+      } catch {
+        // Refusing by throwing is acceptable; changing the game is not.
+      }
+      expect(s.getSession().events).toEqual(before.events);
+      expect(s.getState().units[UNIT].shutdown ?? false).toBe(false);
+    }
+  });
+
+  it('P7 a game that is not active is left unchanged', () => {
+    const created = createGameSession(
+      { mapRadius: 5, turnLimit: 30, victoryConditions: ['elimination'], optionalRules: [] },
+      units(),
+    );
+    const { s } = interactive(created);
+    expect(typeof s.shutdownUnit).toBe('function');
+    const before = s.getSession();
+    try {
+      s.shutdownUnit(UNIT);
+    } catch {
+      // Refusing by throwing is acceptable; changing the game is not.
+    }
+    expect(s.getSession().events).toEqual(before.events);
+    expect(s.getState().units[UNIT].shutdown ?? false).toBe(false);
+  });
+});
