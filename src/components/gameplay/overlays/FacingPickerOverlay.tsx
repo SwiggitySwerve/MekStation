@@ -41,11 +41,11 @@ export function FacingPickerOverlay({
     onSelect(facing);
   };
 
-  // lg:right-52 sits left of the map controls even when a short map panel
-  // wraps their toggle column into two columns (about 200px from the edge).
+  // lg:right-56 sits left of the top-down map controls even when a short map
+  // panel wraps their toggle column into two columns (216px from the edge).
   return (
     <div
-      className="bg-surface-base/95 pointer-events-auto absolute right-4 bottom-20 flex flex-col gap-1 rounded p-2 text-xs shadow lg:right-52 lg:bottom-4"
+      className="bg-surface-base/95 pointer-events-auto absolute right-4 bottom-20 flex flex-col gap-1 rounded p-2 text-xs shadow lg:right-56 lg:bottom-4"
       data-testid="facing-picker-overlay"
       data-anchor-hex={`${anchorHex.q},${anchorHex.r}`}
     >
