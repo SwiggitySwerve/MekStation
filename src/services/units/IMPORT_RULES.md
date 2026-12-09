@@ -46,8 +46,10 @@ does not yet admit capital BLK sources.
 Malformed current stored or target-version JSON refuses updates and history reverts with
 `VALIDATION_ERROR` (HTTP 400), without changing the record or its history. Known
 capital records or proposed definitions retain `READ_ONLY` (HTTP 403), even when
-the current stored or target-version JSON is malformed. The shared repository access check owns
-both outcomes; parse failure never grants write access.
+the current stored or target-version JSON is malformed. For malformed current stored JSON, the
+shared repository access check owns both outcomes. For a malformed target version, revert runs
+that check first, without a target definition, and only then returns the malformed result, so
+`READ_ONLY` still wins. Parse failure never grants write access.
 
 Saved capital records reopen in the existing frozen viewer without an editor
 store. Preview resolves the custom source reference, preserving print and PDF.
