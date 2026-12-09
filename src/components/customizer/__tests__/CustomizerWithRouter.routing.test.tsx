@@ -27,7 +27,6 @@ function MockUnitRouterProbe({
   activeTab?: { id: string };
 }) {
   const [count, setCount] = React.useState(0);
-  const { requestConfirmation } = useCustomizerConfirmation();
   return (
     <div
       data-testid="unit-type-router"
@@ -35,19 +34,32 @@ function MockUnitRouterProbe({
       data-rendered-unit={activeTab?.id}
     >
       <button onClick={() => setCount(count + 1)}>Controller {count}</button>
-      <button
-        onClick={() =>
-          requestConfirmation({
-            title: 'Confirm route action',
-            message: 'Apply?',
-            isCurrent: () => true,
-            onConfirm: mockRoutingConfirm,
-          })
-        }
-      >
-        Request route action
-      </button>
     </div>
+  );
+}
+
+/**
+ * Requests a confirmation from above the per-unit keyed router boundary (where
+ * MultiUnitTabs sits), so it stays mounted across a unit switch and only the
+ * provider's scope can close its dialog.
+ */
+function MockTabsProbe() {
+  const [requests, setRequests] = React.useState(0);
+  const { requestConfirmation } = useCustomizerConfirmation();
+  return (
+    <button
+      onClick={() => {
+        setRequests(requests + 1);
+        requestConfirmation({
+          title: 'Confirm route action',
+          message: 'Apply?',
+          isCurrent: () => true,
+          onConfirm: mockRoutingConfirm,
+        });
+      }}
+    >
+      Request route action {requests}
+    </button>
   );
 }
 
@@ -104,7 +116,10 @@ jest.mock(
 
 jest.mock('@/components/customizer/tabs', () => ({
   MultiUnitTabs: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
+    <>
+      <MockTabsProbe />
+      {children}
+    </>
   ),
 }));
 
@@ -206,7 +221,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Controller 0' }));
       fireEvent.click(
-        screen.getByRole('button', { name: 'Request route action' }),
+        screen.getByRole('button', { name: 'Request route action 0' }),
       );
       expect(
         screen.getByRole('dialog', { name: 'Confirm route action' }),
@@ -223,6 +238,11 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
         'data-rendered-unit',
         secondId,
       );
+      // The requester sits above the keyed boundary and stayed mounted, so the
+      // dialog closed because the provider's unit scope changed.
+      expect(
+        screen.getByRole('button', { name: 'Request route action 1' }),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       // The router boundary is keyed per unit, so editor state starts fresh.
       expect(

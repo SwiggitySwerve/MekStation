@@ -139,7 +139,7 @@ describe('CustomizerWithRouter hydration recovery', () => {
   });
 
   it('drops the router error fallback when another unit is selected', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const crashing = '00000000-0000-4000-8000-0000000000e1';
     const healthy = '00000000-0000-4000-8000-0000000000e2';
     const unitTab = (id: string, name: string) => ({
@@ -163,12 +163,22 @@ describe('CustomizerWithRouter hydration recovery', () => {
       }),
     );
 
-    render(<CustomizerWithRouter />);
-    expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
+    try {
+      render(<CustomizerWithRouter />);
+      expect(
+        await screen.findByText('Something went wrong'),
+      ).toBeInTheDocument();
 
-    act(() => useTabManagerStore.getState().selectTab(healthy));
+      act(() => useTabManagerStore.getState().selectTab(healthy));
 
-    expect(await screen.findByText('Editing Healthy Unit')).toBeInTheDocument();
-    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+      expect(
+        await screen.findByText('Editing Healthy Unit'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Something went wrong'),
+      ).not.toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
