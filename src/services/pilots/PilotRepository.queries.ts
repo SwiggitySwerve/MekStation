@@ -44,6 +44,10 @@ export function buildUpdateQuery(
     fields.push('wounds = ?');
     values.push(updates.wounds);
   }
+  if (updates.awards !== undefined) {
+    fields.push('awards = ?');
+    values.push(JSON.stringify(updates.awards));
+  }
 
   if (fields.length > 0) {
     fields.push('updated_at = ?');

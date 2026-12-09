@@ -11,6 +11,7 @@ import {
   getAmmunitionWeightEntry,
 } from '../equipmentBVResolver';
 import { getSupportVehicleBarRatings } from '../vehicle/armor';
+import { isSmallSupportVehicle } from '../vehicle/engine';
 import { supportFireControlFactor } from '../vehicle/vehicleBVOffensive';
 
 /** MegaMek 48fcb2f6 FixedWingSupport:325-349; TestSupportVehicle.SVType:90.
@@ -81,7 +82,7 @@ export function validateFixedWingSupport(d: IBlkDocument): string[] {
     if (isAmmunitionEquipmentId(id) || /ammo/i.test(id)) {
       const entry = getAmmunitionWeightEntry(id);
       const key = entry?.id ?? normalizeEquipmentId(id);
-      if (d.tonnage >= 5)
+      if (!isSmallSupportVehicle(d.tonnage))
         ammo.add(
           getCatalogAmmoBVGroup(key) ?? extractWeaponTypeFromAmmoId(key),
         );

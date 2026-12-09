@@ -3,8 +3,8 @@
  *
  * Per `add-victory-and-post-battle-summary` design D4 / D10:
  * persistence layer for `IPostBattleReport`. Reads/writes the
- * `match_logs` SQLite table introduced in migration v5. Both tactical
- * (interactive) and ACAR (auto-resolve) paths POST through here.
+ * `match_logs` SQLite table introduced in migration v5. The interactive
+ * end-of-match finalize hook POSTs through here.
  *
  * Strict version handshake on read — both an unversioned payload
  * (`version` missing from the JSON blob) AND an unknown version
