@@ -13,6 +13,7 @@ import {
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { UnsavedChangesDialog } from '@/components/customizer/dialogs/UnsavedChangesDialog';
 import { useToast } from '@/components/shared/Toast';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
@@ -76,12 +77,18 @@ function StoreValidatedSaveUnitDialog(
   props: TargetedSaveUnitDialogProps,
 ): React.ReactElement {
   const constructionValidation = useUnitValidation();
+  // A reloaded draft can be saved before the equipment catalog loads. The
+  // writer resolves native ammunition tokens through it, so a click waits.
+  const { isReady: catalogReady } = useEquipmentRegistry();
   const { entries, isRefreshing, source, armorSaveLoss } =
     useUnitLoadDiagnostics();
   return (
     <SaveUnitDialog
       {...props}
-      constructionValidation={constructionValidation}
+      constructionValidation={{
+        ...constructionValidation,
+        isLoading: constructionValidation.isLoading || !catalogReady,
+      }}
       unrecoveredCriticalSlots={entries}
       criticalSlotSource={source}
       armorSaveLoss={armorSaveLoss}
