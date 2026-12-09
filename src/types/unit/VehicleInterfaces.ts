@@ -270,8 +270,11 @@ export interface ISupportVehicle
   /** Cargo capacity (tons) */
   readonly cargoCapacity: number;
 
-  /** Crew size */
-  readonly crewSize: number;
+  /**
+   * Required crew from the one owner (Compute.getFullCrewSize); null while a
+   * mount it depends on is unresolved.
+   */
+  readonly crewSize: number | null;
 
   /** Passenger capacity */
   readonly passengerCapacity: number;
