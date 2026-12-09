@@ -244,7 +244,10 @@ test('validateApprovalRecord accepts the committed record', async () => {
       to,
       section,
     ]),
-    [[3418, 'limits.repoWideKeys', 93, 94, 'PARITY-PLAN §185']],
+    [
+      [3418, 'limits.repoWideKeys', 93, 94, 'PARITY-PLAN §185'],
+      [3496, 'timeouts.web-build.minutes', null, 4, 'D-prb-producer'],
+    ],
   );
 });
 
