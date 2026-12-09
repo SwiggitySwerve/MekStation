@@ -1,4 +1,3 @@
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
 import type { IPhysicalAttackPlan } from '@/stores/useGameplayStore.combatFlows';
 import type {
@@ -11,6 +10,7 @@ import type {
 import {
   MovementType,
   type IGameSession,
+  type IHexGrid,
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -31,7 +31,7 @@ import type { MeleeTarget } from './PhysicalAttackPanel.renderers';
 
 import { EMPTY_DAMAGE, intentVariantFor } from './PhysicalAttackPanel.helpers';
 
-type PhysicalGrid = ReturnType<InteractiveSession['getGrid']>;
+type PhysicalGrid = IHexGrid;
 
 interface PhysicalAttackProjectionArgs {
   selected: ISelectedUnitProjection | null;
