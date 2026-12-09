@@ -15,6 +15,7 @@ import { EditorLoadDiagnostics } from '@/components/customizer/shared/Unrecovere
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import { loadUnitIntoTab } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
+import { isMTFCriticalSlotSystemName } from '@/services/conversion/MTFVocabulary';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -49,7 +50,10 @@ import { parseUnit, unitLoaderService } from '../../unitLoaderService';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
 import { isDefinitionForFamily } from '../definitionTypes';
 import { mapEquipment } from '../equipmentMapping';
-import { resolveEquipmentId } from '../equipmentResolution';
+import {
+  parseCriticalSlotToken,
+  resolveEquipmentId,
+} from '../equipmentResolution';
 import oldMainSaves from './fixtures/old-main-ammo-identity/manifest.json';
 import { unitStateBV as ammoIdentityBV } from './unitStateBV.helpers';
 
@@ -251,6 +255,38 @@ function oldSaveSlotFacts(state: UnitState) {
     .sort();
 }
 
+type CriticalGrid = Record<string, (string | null)[]>;
+
+/** Old bytes plus the adopted ID; the grid may only gain fixed-system cells. */
+function expectOldSaveOverwrite(raw: object, libraryId: string, saved: string) {
+  const expected = JSON.parse(JSON.stringify({ ...raw, id: libraryId })) as {
+    criticalSlots: CriticalGrid;
+  };
+  const document = JSON.parse(saved) as { criticalSlots: CriticalGrid };
+  expect(Object.keys(document)).toEqual(Object.keys(expected));
+  expect({ ...document, criticalSlots: null }).toEqual({
+    ...expected,
+    criticalSlots: null,
+  });
+  const added: string[] = [];
+  for (const [location, cells] of Object.entries(document.criticalSlots)) {
+    const stored = expected.criticalSlots[location] ?? [];
+    cells.forEach((cell, slot) => {
+      if (stored[slot]) expect(cell).toBe(stored[slot]);
+      else if (cell) added.push(cell);
+    });
+  }
+  for (const [location, cells] of Object.entries(expected.criticalSlots))
+    expect(document.criticalSlots[location]).toHaveLength(cells.length);
+  expect(added.length).toBeGreaterThan(0);
+  expect(
+    added.filter(
+      (cell) =>
+        !isMTFCriticalSlotSystemName(parseCriticalSlotToken(cell).lookupToken),
+    ),
+  ).toEqual([]);
+}
+
 describe('frozen main-writer old saves', () => {
   it.each(oldMainSaves.fixtures)(
     '$catalogId opens without slot changes and stabilizes after the first A overwrite',
@@ -372,9 +408,10 @@ describe('frozen main-writer old saves', () => {
         await saveThroughDialog(state, fixture.libraryId);
         const saved = repository.getById(fixture.libraryId)?.data;
         if (!saved) throw new Error('Missing overwritten SQLite document');
-        // The only first-overwrite difference is the existing library-ID adoption.
-        // In particular the old unmarked ammo cells are not silently reconstructed.
-        expect(saved).toBe(JSON.stringify({ ...raw, id: fixture.libraryId }));
+        // The first overwrite adopts the existing library ID and completes the
+        // fixed-system grid (S2). Every stored cell is kept verbatim, so the old
+        // unmarked ammo cells are not silently reconstructed.
+        expectOldSaveOverwrite(raw, fixture.libraryId, saved);
         if (firstBytes === undefined) firstBytes = saved;
         expect(saved).toBe(firstBytes);
         hashes.push(createHash('sha256').update(saved).digest('hex'));
@@ -390,12 +427,14 @@ describe('frozen main-writer old saves', () => {
         );
       }
       expect(new Set(hashes).size).toBe(1);
+      // S2: the old bytes plus the gap-filled fixed-system cells checked above
+      // (S1 hashes: 4c3d0f5c…, 725ff0f4…).
       expect(hashes[0]).toBe(
         {
           'sentinel-stn-3l':
-            '4c3d0f5c0538bf1b38a11c7f1f8185368749f5366b7c6963b4c01e700b84726b',
+            'b715f39c40c977db33db4ce886997d52af7af6c85b2720d514cd99c9e1b32d5d',
           'warhammer-whm-6r':
-            '725ff0f4d8b510704f7281eb090999a4b4319e3aed1038d4f3096abc570ab6ba',
+            'df60fa23b621ddaeb4695ae0e914508772ecc1a94041f0a619c9d8a6232d54c0',
         }[fixture.catalogId],
       );
       console.info(
@@ -759,11 +798,13 @@ describe('source ammo identity round trips', () => {
       // reproduced on main; non-cell facts, draft fingerprints and Java BV stay.
       // S1 adds only the persisted source quirks, weapon quirks and publication
       // source; without them the A2 hashes (f7a347a1…, 2b0394a3…) reproduce.
+      // S2 adds only the fixed-system cells and keeps the native arm actuator
+      // tokens; without them the S1 hashes (c67a3ddc…, e28b814b…) reproduce.
       const writerFingerprints = {
         'sentinel-stn-3l':
-          'c67a3ddc9c90598532d7576213730a95eca9a2e8933f3bce6d851b47d06a4103',
+          '2d0bcfb8af40622367071c1a530fa3db28b859d690038a8da794c8bfe1e329d1',
         'archer-c':
-          'e28b814b66277bc8bc2c20d0f296077b54c6cde22ddf970f6748dcf624507ec3',
+          'cea960ff305feaec12ae4b517bd531e80db644eed33aa678b94925048666ee74',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],

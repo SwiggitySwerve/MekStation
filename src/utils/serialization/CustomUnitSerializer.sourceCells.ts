@@ -11,10 +11,20 @@ import {
   LOCATION_SLOT_COUNTS,
   MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
-import { getGyroDefinition } from '@/types/construction/GyroType';
+import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
+
+/** System identity of a topology fixed-slot name; topology names gyros by definition. */
+export function getFixedSlotIdentity(
+  name: string,
+  gyroType: GyroType,
+): string | undefined {
+  return name === getGyroDefinition(gyroType)?.name
+    ? 'gyro'
+    : getMTFCriticalSlotSystemIdentity(name);
+}
 
 /** Save source evidence only while the selected systems still name that layout. */
 export function preserveSourceSystemCells(
@@ -62,7 +72,7 @@ export function preserveSourceSystemCells(
       const identity = getMTFCriticalSlotSystemIdentity(parsed.lookupToken);
       if (!identity) return;
       const engine = identity === 'engine';
-      if (engine ? !sameLayout : !parsed.isArmored) return;
+      if (engine && !sameLayout) return;
       if (!engine) {
         // Limb topology is independent of engine/gyro/cockpit selections.
         const torsoOrHead =
@@ -72,11 +82,11 @@ export function preserveSourceSystemCells(
           location === MechLocation.RIGHT_TORSO;
         if (!sameFrame || (torsoOrHead && !sameLayout)) return;
         const current = fixed.get(index);
-        const currentIdentity =
-          current === getGyroDefinition(state.gyroType)?.name
-            ? 'gyro'
-            : getMTFCriticalSlotSystemIdentity(current ?? '');
-        if (identity !== currentIdentity) return;
+        if (
+          current === undefined ||
+          identity !== getFixedSlotIdentity(current, state.gyroType)
+        )
+          return;
       }
       const slots = (result[location] ??= Array.from(
         { length: LOCATION_SLOT_COUNTS[location] },
