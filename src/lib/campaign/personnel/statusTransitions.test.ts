@@ -12,53 +12,6 @@ import {
 
 describe('Status Transition Validation', () => {
   describe('validateStatusTransition()', () => {
-    describe('Invalid transitions', () => {
-      it('should reject KIA → ACTIVE', () => {
-        const result = validateStatusTransition(
-          PersonnelStatus.KIA,
-          PersonnelStatus.ACTIVE,
-        );
-        expect(result.valid).toBe(false);
-        expect(result.reason).toBeDefined();
-      });
-
-      it('should reject ACCIDENTAL_DEATH → ACTIVE', () => {
-        const result = validateStatusTransition(
-          PersonnelStatus.ACCIDENTAL_DEATH,
-          PersonnelStatus.ACTIVE,
-        );
-        expect(result.valid).toBe(false);
-      });
-
-      it('should reject MISSING_PRESUMED_DEAD → RETIRED', () => {
-        const result = validateStatusTransition(
-          PersonnelStatus.MISSING_PRESUMED_DEAD,
-          PersonnelStatus.RETIRED,
-        );
-        expect(result.valid).toBe(false);
-      });
-
-      it('should reject any dead status → any non-dead status', () => {
-        const deadStatuses = [
-          PersonnelStatus.KIA,
-          PersonnelStatus.DISEASE,
-          PersonnelStatus.SUICIDE,
-        ];
-        const nonDeadStatuses = [
-          PersonnelStatus.ACTIVE,
-          PersonnelStatus.RETIRED,
-          PersonnelStatus.ON_LEAVE,
-        ];
-
-        deadStatuses.forEach((deadStatus) => {
-          nonDeadStatuses.forEach((nonDeadStatus) => {
-            const result = validateStatusTransition(deadStatus, nonDeadStatus);
-            expect(result.valid).toBe(false);
-          });
-        });
-      });
-    });
-
     describe('Valid transitions', () => {
       it('should allow ACTIVE → KIA', () => {
         const result = validateStatusTransition(

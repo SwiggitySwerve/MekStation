@@ -14,7 +14,6 @@
  * Uses CSS-based responsive display (md: breakpoint) for smooth transitions
  * without layout shift on resize.
  *
- * @spec openspec/changes/pwa-implementation-tasks.md - Phase 3.3
  * @spec openspec/specs/customizer-responsive-layout/spec.md
  */
 

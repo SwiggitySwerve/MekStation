@@ -11,6 +11,7 @@ export const CI_SUITES = [
     name: 'gates',
     workers: 1,
     options: ['--retries=0', '--trace=retain-on-failure'],
+    split: 'test',
     files: [
       'active-session-recovery.spec.ts',
       'seam-roster-materialization-handoff.spec.ts',
@@ -26,7 +27,7 @@ export const CI_SUITES = [
   },
   {
     name: 'library',
-    workers: 1,
+    workers: 4,
     options: [],
     split: 'test',
     files: ['customizer-library-open.spec.ts'],
@@ -35,6 +36,7 @@ export const CI_SUITES = [
     name: 'smoke',
     workers: 4,
     options: [],
+    split: 'test',
     files: ['tactical-map-visual-smoke.spec.ts'],
   },
 ];
@@ -86,8 +88,16 @@ export function nightlySuites(tests) {
 // Playwright arguments, owned here so a runner change cannot drift from the
 // invocation the contract tests pin. PR selection names its spec files; Nightly
 // selects by the generated --test-list inside the grep-filtered census.
-export const prCensusArgs = (suites) =>
-  suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`));
+
+// The committed screenshot baselines are win32-only, so CI never compares them:
+// toHaveScreenshot specs (audit-capture, visual-regression) run as page checks.
+// Nightly and every PR suite, the data-keyed one included (#3448), use this.
+export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
+
+export const prCensusArgs = (suites) => [
+  ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
+  ...SNAPSHOT_ARGS,
+];
 
 export const prTaskArgs = (suite, list) => [
   ...suite.files.map((f) => `e2e/${f}`),
@@ -95,11 +105,12 @@ export const prTaskArgs = (suite, list) => [
   '--project=chromium',
   `--workers=${suite.workers}`,
   ...suite.options,
+  ...SNAPSHOT_ARGS,
   `--output=test-results/${suite.name}`,
 ];
 
 export const nightlyCensusArgs = () => [
-  '--ignore-snapshots',
+  ...SNAPSHOT_ARGS,
   '--grep-invert',
   NIGHTLY_GREP_INVERT,
 ];
@@ -230,9 +241,14 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
   for (const report of reports) {
     for (const test of collectTests(report)) {
       suiteFor(test, suites);
+      // A test.fail() row that fails as expected ran in full: its time is a
+      // real weight, or the planner would give it the largest one.
       const passed = test.results.filter(
         ({ status, retry, duration }) =>
-          status === 'passed' && retry === 0 && duration > 0,
+          (status === 'passed' ||
+            (status === 'failed' && test.expectedStatus === 'failed')) &&
+          retry === 0 &&
+          duration > 0,
       );
       if (!passed.length) continue;
       const values = observations.get(test.key) ?? [];
@@ -289,9 +305,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   let unknown = 0;
   for (const test of tests) {
     const suite = suiteFor(test, suites);
-    // Keep gate files and the smoke spec intact, including its serial describe.
-    // The library is already split at test boundaries by native sharding; its
-    // independent tests remain single-worker within each server invocation.
+    // Keep file-level suites (data, nightly) intact; gates, library and smoke
+    // split at test boundaries so their independent cases balance evenly across
+    // all shards.
     const groupKey = suite.split === 'test' ? test.key : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,
@@ -307,13 +323,20 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
       (!Number.isFinite(fileWeight) || fileWeight <= 0)
     )
       throw new Error('Invalid E2E file duration');
-    const duration =
+    let rawDuration =
       fileWeight === undefined
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
-    if (duration === undefined) unknown++;
+    // The census lists test.skip/test.fixme rows as skipped. They never run,
+    // so they weigh nothing instead of the largest recorded weight.
+    if (rawDuration === undefined && test.expectedStatus === 'skipped')
+      rawDuration = 0;
+    if (rawDuration === undefined) unknown++;
     group.tests.push(test);
-    group.milliseconds += duration ?? fallback;
+    // Weigh by effective wall-clock duration (raw test time divided by the
+    // suite's worker count) so 1-worker gate files balance evenly across shards
+    // alongside 4-worker library and smoke tests.
+    group.milliseconds += (rawDuration ?? fallback) / suite.workers;
     groups.set(groupKey, group);
   }
   const shards = Array.from({ length: shardCount }, (_, index) => ({
@@ -375,4 +398,34 @@ export function assertShardsCoverCensus(shardLists, census) {
     seen.add(key);
   }
   assertSameTests(census, all);
+}
+
+/**
+ * Retry accounting over executed tests (merged across shards). A test is a
+ * first-attempt result when its first attempt had the expected status
+ * (test.fail() rows expect 'failed'), retry-only when only a retry did, and
+ * failed when no attempt did. Retry-only passes are named, never folded in.
+ * A test is skipped only when every attempt skipped: like Playwright, a failure
+ * followed by a runtime skip on the retry (reported with expectedStatus
+ * 'skipped') is flaky, so it lands in retry-only.
+ */
+export function retryAccounting(tests) {
+  const firstAttempt = [];
+  const retryOnly = [];
+  const failed = [];
+  const skipped = [];
+  for (const test of [...tests].sort((a, b) => compare(a.key, b.key))) {
+    const attempts = [...test.results].sort((a, b) => a.retry - b.retry);
+    const expected = test.expectedStatus ?? 'passed';
+    if (
+      attempts.length > 0 &&
+      attempts.every(({ status }) => status === 'skipped')
+    )
+      skipped.push(test.key);
+    else if (attempts[0]?.status === expected) firstAttempt.push(test.key);
+    else if (attempts.at(-1)?.status === expected)
+      retryOnly.push({ key: test.key, attempts: attempts.length });
+    else failed.push(test.key);
+  }
+  return { firstAttempt, retryOnly, failed, skipped };
 }

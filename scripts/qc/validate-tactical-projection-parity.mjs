@@ -36,7 +36,7 @@ const requiredSurfaces = [
     id: 'topdown-hex-legibility',
     claimId: 'ui.tactical.topdown-legibility',
     commandIncludes: [
-      'HexMapDisplay.terrainLabels.01.test.tsx',
+      'HexMapDisplay.terrainLabels.test.tsx',
       'tactical-map-visual-smoke.spec.ts',
     ],
   },

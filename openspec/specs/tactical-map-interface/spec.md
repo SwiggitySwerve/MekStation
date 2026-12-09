@@ -19,6 +19,7 @@ Defines the interactive hex map rendering and interaction system for BattleTech 
 **In Scope:**
 
 - Hex grid rendering using SVG for tactical maps (15x17 to 30x34 hexes)
+- SVG is the tactical map's primary renderer (top-down and 2.5D isometric). A WebGL 3D view MAY be added as an opt-in second renderer that draws the same view-model and SHALL NOT import engine, simulation or reducer modules (enforced by the `gameplay-view-model-boundary` rule). It is gated on owner decision D-3d (3D default view): the owner reversed the 2026-04-17 'No 3D' ruling on 2026-12-09, and the default view is chosen after the Phase 1 spike. 3D assets SHALL be procedural or low-poly generic mechs and CC0 terrain only, with no named-mech models and no mm-data art.
 - Pan and zoom controls (mouse wheel, drag, keyboard)
 - Terrain visualization (colors, patterns by terrain type)
 - Effect overlays (movement cost, cover level, LOS, heat)
@@ -28,7 +29,6 @@ Defines the interactive hex map rendering and interaction system for BattleTech 
 
 **Out of Scope:**
 
-- Canvas/WebGL rendering (reserved for starmap with 500+ nodes)
 - Campaign-level UI (see campaign-hud spec)
 - Combat resolution logic (see combat-resolution spec)
 - Multiplayer synchronization (handled by game state layer)
@@ -2419,7 +2419,7 @@ The tactical map interface SHALL expose a typed view contract for projection and
 
 ### Requirement: Render-Only Map Projection Mode
 
-The tactical map interface SHALL support `MapProjectionMode = 'topDown' | 'isometricPreview'` as presentation state only.
+The tactical map interface SHALL support `MapProjectionMode = 'topDown' | 'isometric2d' | 'isometricPreview'` as presentation state only.
 
 **Priority**: High
 
@@ -2437,6 +2437,12 @@ The tactical map interface SHALL support `MapProjectionMode = 'topDown' | 'isome
 **THEN** the map SHALL report the same axial `{q, r}` coordinate it would report in `topDown`
 **AND** movement, range, cover, heat, LOS, and facing SHALL NOT read screen coordinates
 **AND** the session save/replay format SHALL remain unchanged
+
+#### Scenario: Isometric 2D reports the same hex coordinates as top-down
+
+**GIVEN** the map is in `isometric2d`
+**WHEN** a hex is clicked
+**THEN** the map SHALL report the same axial `{q, r}` coordinate it would report in `topDown`
 
 ### Requirement: Rules-Backed Tactical Projection Contract
 
@@ -4027,7 +4033,7 @@ During movement composition, the map SHALL render the composed Locomotion Path a
 
 ### Requirement: Attack Intent Map Interaction
 
-While the Attack Intent Composer is active, clicking an enemy token SHALL focus it as the composer's working target (target-first assignment, ADR 0002 D6) — weapon toggles then assign against the focused target — and enemy tokens SHALL carry at-source feasibility visuals for the composing unit — out-of-arc, out-of-range, and no-LOS states rendered with a non-color-redundant encoding and the rules-backed reason available on inspection. Feasibility visuals SHALL recompute live when the composed torso-twist intent changes.
+While the Attack Intent Composer is active, clicking an enemy token SHALL focus it as the composer's working target (target-first assignment, `attack-phase-intent-composer` design D6) — weapon toggles then assign against the focused target — and enemy tokens SHALL carry at-source feasibility visuals for the composing unit — out-of-arc, out-of-range, and no-LOS states rendered with a non-color-redundant encoding and the rules-backed reason available on inspection. Feasibility visuals SHALL recompute live when the composed torso-twist intent changes.
 
 #### Scenario: Enemy click focuses the working target
 
@@ -4418,7 +4424,7 @@ if (
 ### Performance Considerations
 
 - SVG rendering is suitable for <3000 hexes (typical tactical maps)
-- For larger maps (starmap), consider Canvas or WebGL rendering
+- SVG is the primary renderer for tactical maps; an opt-in WebGL view is permitted per D-3d (see Scope).
 - Use React.memo for HexCell and UnitToken components to prevent unnecessary re-renders
 - Pre-calculate hex positions and cache in useMemo
 - Use Map for movement range lookup instead of array iteration
