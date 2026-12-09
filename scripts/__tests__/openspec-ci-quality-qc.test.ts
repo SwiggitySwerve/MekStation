@@ -35,7 +35,7 @@ const GATE_COMMAND =
   'e2e/customizer-mech-crew-roster.spec.ts ' +
   'e2e/gm-campaign-ledger-control-plane.spec.ts ' +
   '--project=chromium --retries=0 --trace=retain-on-failure ' +
-  '--workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates';
+  '--workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/gates';
 
 interface ValidatorManifest {
   status: string;
@@ -543,8 +543,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/2)',
-            '    name: E2E Gate (${{ matrix.shard }}/2)',
+            '    name: E2E (${{ matrix.shard }}/4)',
+            '    name: E2E Gate (${{ matrix.shard }}/4)',
           ),
         'workflow-job-token-missing',
       ],
@@ -570,8 +570,22 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        if: failure() && (' + CHANGE_GATE_IF + ')',
+            '        if: (failure() || cancelled()) && (' +
+              CHANGE_GATE_IF +
+              ')',
             '        if: failure()',
+          ),
+        'workflow-job-condition-invalid',
+      ],
+      [
+        'upload skipped when the job is cancelled',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            '        if: (failure() || cancelled()) && (' +
+              CHANGE_GATE_IF +
+              ')',
+            '        if: failure() && (' + CHANGE_GATE_IF + ')',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -597,6 +611,26 @@ describe('OpenSpec CI quality QC validator', () => {
         'workflow-job-condition-invalid',
       ],
       [
+        'system deps back to raw install-deps',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            '        uses: ./.github/actions/playwright-system-deps',
+            '        run: npx playwright install-deps chromium',
+          ),
+        'workflow-job-condition-invalid',
+      ],
+      [
+        'system deps cached-action condition',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            /(Install Playwright system dependencies \(browser cached\)\n {8})if: [^\n]*/,
+            '$1if: always()',
+          ),
+        'workflow-job-condition-invalid',
+      ],
+      [
         'smoke suite condition',
         GATE_JOB,
         (block: string) =>
@@ -610,7 +644,10 @@ describe('OpenSpec CI quality QC validator', () => {
         'shard matrix',
         GATE_JOB,
         (block: string) =>
-          block.replace('        shard: [1, 2]', '        shard: [1]'),
+          block.replace(
+            '        shard: [1, 2, 3, 4]',
+            '        shard: [1, 2, 3]',
+          ),
         'workflow-job-condition-invalid',
       ],
       [
@@ -618,8 +655,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2]',
-            '        shard: [1, 2]\n        exclude:\n          - shard: 2',
+            '        shard: [1, 2, 3, 4]',
+            '        shard: [1, 2, 3, 4]\n        exclude:\n          - shard: 4',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -649,8 +686,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/2)',
-            '    if: false\n    name: E2E (${{ matrix.shard }}/2)',
+            '    name: E2E (${{ matrix.shard }}/4)',
+            '    if: false\n    name: E2E (${{ matrix.shard }}/4)',
           ),
       ],
       [
@@ -658,8 +695,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/2)',
-            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/2)',
+            '    name: E2E (${{ matrix.shard }}/4)',
+            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/4)',
           ),
       ],
       [
@@ -813,7 +850,7 @@ describe('OpenSpec CI quality QC validator', () => {
       [
         'runs one shard for every matrix leg',
         (block: string) =>
-          block.replace(' --shard=${{ matrix.shard }}/2', ' --shard=1/2'),
+          block.replace(' --shard=${{ matrix.shard }}/4', ' --shard=1/4'),
       ],
     ] as const)('rejects a browser gate that %s', (_label, mutate) => {
       const manifest = runWithWorkflow(

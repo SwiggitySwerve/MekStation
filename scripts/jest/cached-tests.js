@@ -122,10 +122,10 @@ const isUnsupportedJestOption = (arg) =>
 const HERMETIC_FS_READERS = new Set([
   // reads E2E fault sentinels from the runtime-created data/.e2e-fault dir
   'src/lib/multiplayer/server/DurableMatchStore.ts',
-  // False positive, not a hermetic reader: FS_READ matches
-  // `IElectronAPI.readFile`, an interface method declaration. The module
-  // imports only react and performs no filesystem read.
+  // renderer-only hook: declares IElectronAPI.readFile, never imports node:fs
   'src/components/settings/useElectron.ts',
+  // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
+  'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database

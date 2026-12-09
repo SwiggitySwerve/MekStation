@@ -77,8 +77,6 @@ megamek-web/
 └── docs/                   # Documentation
 ```
 
-See `docs/architecture/project-structure.md` for the complete tree.
-
 ## OpenSpec System
 
 This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
@@ -194,8 +192,7 @@ Useful scripts:
 
 ```bash
 npm run convert:mtf       # Convert MTF files to JSON
-npm run extract:equipment # Extract equipment data
-npm run generate:index    # Generate unit index with metrics
+npm run convert:blk       # Convert BLK files (vehicles, aerospace, infantry, ...)
 ```
 
 ## Roadmap (snapshot)
@@ -208,8 +205,8 @@ npm run generate:index    # Generate unit index with metrics
 
 ## Credits & Attribution
 
-- Inspired by **MegaMek** (https://megamek.org). Data/assets licensed CC-BY-NC-SA-4.0; original code GPLv3.
+- Inspired by **MegaMek** (https://megamek.org). Data/assets licensed CC BY-NC-SA 4.0; original code GPL-3.0-or-later.
 - Built by **SwerveLabs** as a modern TypeScript/React implementation with OpenSpec-driven rules.
-- Non-commercial use for derived data per CC-BY-NC-SA-4.0 and MegaMek content policy.
+- Non-commercial use for derived data per CC BY-NC-SA 4.0 and MegaMek content policy.
 
 BattleTech trademarks are owned by their respective holders. This is an unofficial, fan-created tool.

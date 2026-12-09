@@ -1,5 +1,58 @@
 # Unit definition loading
 
+## Critical-entry recognition and sizing context
+
+`criticalSlotEquipment.ts` owns `recognizeCriticalSlotEntries`. It resolves
+source cells once, preserves raw/parsed token evidence, and computes actual
+primary/split/spread coverage. Recognition alone does not admit a new recovery
+kind. The diagnostic residual is the missing subset of those same facts.
+`mtf-component-vocabulary.json:criticalSlotMarkers` owns native marker names,
+material/tech metadata and individual pinned citations; no editor/saver names
+table is needed.
+
+Each entry carries `parsedToken.parameters`: both native `:SIZE:` and legacy
+parenthesized size (raw value and units included). The grammar follows MegaMek
+48fcb2f64 `MtfFile.java:207-227,1005-1009,1151-1155`. Malformed explicit size
+remains evidence, with no guessed default. Existing lookup spelling and rear/pod
+suffix semantics are unchanged.
+
+Recognition/recovery input includes current mounted equipment (including
+weapons), source locations, tonnage, tech, Omni status and optional system,
+configuration and engine context. Recovery dispatch receives its entry and all
+recognized entries at that location. Callers refresh current equipment after
+preceding weapon recovery before passing context to sizing owners.
+
+TC uses `weapons/utilities.ts` direct-fire tonnage and
+`targetingComputerUtils.ts` weight/slots, or the existing calculator formulas.
+This base has no callable AES mass/slot sizing owner. Cargo/communications mass
+exists in `vehicle/variableEquipmentMass.ts` under vehicle/support rounding;
+mech sizing requires a coordinated owner extension. Those are explicit PR-D
+prerequisites, not sizing formulas to add to a recovery switch.
+
+## Shared callable recovery dispatcher
+
+`recoverCriticalSlotEntries(input: ICriticalSlotRecoveryInput)` returns zero or
+more mounted allocations without mutating its input. It is the only switch
+that creates missing critical-entry mounts: ammo, bomb bays, sinks, grouped
+source weapons. The exhaustive kind switch has no default arm: marker,
+mobility, configuration-system and unclassified kinds explicitly return no
+allocations. A new kind requires its own arm and must satisfy the never check.
+Marker cells stay in the residual and notice exactly as on main until the marker
+PR; this core change adds no marker mounts or hydration.
+The loader preserves the existing component -> source-weapon -> remaining-kind
+order, applies returned allocations and refreshes actual coverage, current
+equipment and location facts before each next call. The component-kind set is
+stage scheduling only; admission, matching, native entry sizing and creation
+remain in the callable switch.
+
+`physicalOnly` retains the existing summary guard for ammo/bays/sinks only.
+`reservedSlots` preserves serialized reservations, including invalid ones;
+when omitted by a direct caller it defaults to actual input allocations through
+the same coverage owner. `sourceWeapon` is already grouped evidence from
+`sourceCriticalWeapons`, never a second weapon-grouping calculation. Existing
+listed-weapon binding stays in the loader; newly discovered weapon creation
+goes through the dispatcher. The final o1 pod projection is unchanged.
+
 ## Unrecovered critical-slot diagnostics
 
 `criticalSlotEquipment.ts` owns both the recovered mounts and the remaining
@@ -124,6 +177,8 @@ available for allocation validation. Unplaced source summaries retain their
 existing location-hint behavior. Native prefixes and display markers such as
 `(Clan)` name the token's own technology, including during split restoration.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1052-1064,1210-1212.
+AmmoType.java:10617-10692 gives IS Streak SRM bins 4/7/11 BV; 8566-8579 gives
+Clan LRM-20 bins 27 BV. Unmarked display names are not equivalent source IDs.
 
 Critical-slot joins use both the catalog ID and the ammo/non-ammo category.
 Custom mech saves retain category with optional `isAmmo` metadata only when the
@@ -442,3 +497,20 @@ but has UNOFFICIAL catalog metadata, while pinned `CLActiveProbe` is
 Clan/STANDARD (MiscType.java:5803-5838, 48fcb2f64). Likewise both Light Active
 Probe records are Clan (5848-5884). A mismatched actual side declines the suffix
 and retains the existing fallback; it introduces no alias or candidate fallback.
+
+## Mounted ammunition source tokens
+
+`equipmentResolution.getMountedAmmoSourceToken` owns whether a source cell still
+names the current ammo mount. It reuses the placed resolver for that cell and
+requires the same ID, category and technology. Established decorated identities
+win before the shared token decoder removes native pod/rear wrappers. The custom
+critical writer preserves this validated token instead of replacing it with an
+unmarked display name. It reads the existing editable projection, which removes
+stale source cells after a mount edit; other mounts retain their existing writer.
+The BV ammo consumer receives the same native token and uses its existing lookup.
+No recovery, catalog, portable schema or fingerprint format is added.
+
+The existing `unitEditSnapshot` library projection still normalizes temporary
+equipment IDs before serialization. Old literal fingerprints and the pre-change
+Sentinel/Archer library bytes are regression assertions; fixtures are not rebuilt.
+Pinned MegaMek 48fcb2f64: MtfFile.java:1052-1064,1210-1212.

@@ -1,9 +1,12 @@
+import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+
 import type {
   ICriticalSlotNoticeIdentity,
   ICriticalSlotEntryClassification,
   ICriticalSlotNoticeEffect,
   INoticeKindRule,
 } from './criticalSlotNoticeTypes';
+import type { CriticalEntryKind } from './criticalSlotRecognitionTypes';
 export type {
   ICriticalSlotNoticeIdentity,
   ICriticalSlotEntryClassification,
@@ -93,7 +96,7 @@ export const CRITICAL_SLOT_NOTICE_RULES: readonly INoticeKindRule[] = [
         CriticalSlotRecoveryResponsibility.PR_D,
         'Ammo explosion protection is lost; BV changes.',
         'King Crab KGC-000',
-        'CASE protection and BV: King Crab KGC-000',
+        'CASE protection and BV are lost when CASE stays unrecovered: King Crab KGC-000',
       ),
     ],
   },
@@ -241,7 +244,7 @@ export const CRITICAL_SLOT_NOTICE_RULES: readonly INoticeKindRule[] = [
         CriticalSlotRecoveryResponsibility.PR_D,
         unestablished,
         'Scarecrow UCU-F4',
-        'unestablished electronics: Scarecrow UCU-F4',
+        'unestablished electronics (Chameleon): Scarecrow UCU-F4',
       ),
     ],
   },
@@ -373,4 +376,47 @@ export function classifyCriticalSlotNoticeIdentity(
   identity: ICriticalSlotNoticeIdentity,
 ): ICriticalSlotEntryClassification {
   return matchCriticalSlotNoticeIdentity(identity, CRITICAL_SLOT_NOTICE_RULES);
+}
+
+/** Recovery dispositions use resolved facts, never the notice's broad patterns.
+ * The caller still owns admission, grouping, sizing and slot availability.
+ */
+export function classifyCriticalSlotRecoveryKind(identity: {
+  readonly markerKind?: string;
+  readonly heatSink: boolean;
+  readonly equipmentCategory?: EquipmentCategory;
+  readonly equipmentId?: string;
+  readonly physicalWeapon: boolean;
+  readonly lookupToken: string;
+  readonly equipmentName?: string;
+  /** The resolved id is an exact `criticalSlotEquipment` vocabulary row and
+   * the cell's lookup token is one of that row's listed native spellings. */
+  readonly vocabularyEquipment: boolean;
+}): CriticalEntryKind {
+  if (
+    identity.markerKind === 'armor-marker' ||
+    identity.markerKind === 'structure-marker'
+  )
+    return identity.markerKind;
+  if (identity.heatSink) return 'heat-sink';
+  if (identity.equipmentCategory === EquipmentCategory.AMMUNITION)
+    return 'ammunition';
+  if (identity.equipmentId === 'bomb-bay') return 'bomb-bay';
+  // Admission is the exact resolved id; this table only names its PR-D kind.
+  if (identity.vocabularyEquipment) {
+    const { kind } = classifyCriticalSlotNoticeIdentity({
+      lookupToken: identity.lookupToken,
+      equipmentId: identity.equipmentId,
+      equipmentName: identity.equipmentName,
+      equipmentCategory: identity.equipmentCategory,
+    });
+    if (kind === CriticalSlotEntryKind.CASE) return 'case';
+    if (kind === CriticalSlotEntryKind.ELECTRONICS) return 'electronics';
+  }
+  if (
+    identity.equipmentCategory &&
+    (isWeaponCategory(identity.equipmentCategory) || identity.physicalWeapon)
+  )
+    return 'weapon';
+  return 'unclassified';
 }
