@@ -208,6 +208,7 @@ export const requiredWorkflowJobContracts = [
       {
         id: 'production-build-wait',
         run: 'for _ in $(seq 540); do [ -f "$RUNNER_TEMP/e2e-build.exit" ] && break; sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; if [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; then echo "::error::production build did not finish within 9 minutes"; pkill -f \'next build\' || true; exit 1; fi; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"',
+        timeoutMinutes: 10,
       },
       {
         id: 'browser-gates-playwright',
