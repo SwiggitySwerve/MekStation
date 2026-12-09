@@ -76,6 +76,51 @@ export function calculateStructureWeight(
   return ceilToHalfTon(weight);
 }
 
+const QUAD_LEG_KEYS = new Set([
+  'LEFT_ARM',
+  'RIGHT_ARM',
+  'LEFT_LEG',
+  'RIGHT_LEG',
+  'FRONT_LEFT_LEG',
+  'FRONT_RIGHT_LEG',
+  'REAR_LEFT_LEG',
+  'REAR_RIGHT_LEG',
+]);
+const LEG_KEYS = new Set(['LEFT_LEG', 'RIGHT_LEG', 'CENTER_LEG']);
+
+/** FrankenMek donor tonnage after a chassis tonnage change. Mek.java:712-723
+ * (syncMatchingFrankenMekStructureTonnageToChassis, matching the old centre torso; the new value is
+ * Mek.java:655-657's default), then the centre-torso clamp of Mek.java:742-775: other locations at
+ * most 100 (200 when the centre torso is over 100), legs at least the centre torso. Donors that did
+ * not match keep their tonnage.
+ */
+export function syncFrankenStructureToChassis(
+  structure: ISerializedStructure | undefined,
+  oldTonnage: number,
+  newTonnage: number,
+  configuration: MechConfiguration = MechConfiguration.BIPED,
+): ISerializedStructure | undefined {
+  const tonnage = structure?.locationTonnage;
+  if (structure === undefined || tonnage === undefined) return structure;
+  const centerTorso = Math.max(10, Math.ceil(newTonnage));
+  const matching = tonnage.CENTER_TORSO ?? Math.max(10, Math.ceil(oldTonnage));
+  const maximum = centerTorso <= 100 ? 100 : 200;
+  const legs =
+    configuration === MechConfiguration.QUAD ||
+    configuration === MechConfiguration.QUADVEE
+      ? QUAD_LEG_KEYS
+      : LEG_KEYS;
+  const synced: Record<string, number> = {};
+  for (const [key, value] of Object.entries(tonnage)) {
+    let next = value === matching ? centerTorso : value;
+    if (key === 'CENTER_TORSO') next = centerTorso;
+    else if (next > maximum) next = maximum;
+    if (legs.has(key) && next < centerTorso) next = centerTorso;
+    synced[key] = next;
+  }
+  return { ...structure, locationTonnage: synced };
+}
+
 /** Structure.java:65-108; expression order is significant before half-ton ceiling. */
 function nativeFullStructureWeight(
   tonnage: number,

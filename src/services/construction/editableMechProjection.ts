@@ -378,9 +378,9 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       source?.cockpit,
     ),
     structure: {
-      locationTonnage: mech.frankenStructure?.locationTonnage
-        ? { ...mech.frankenStructure.locationTonnage }
-        : undefined,
+      ...(mech.frankenStructure?.locationTonnage
+        ? { locationTonnage: { ...mech.frankenStructure.locationTonnage } }
+        : {}),
       type: sourceType(
         String(mech.structureType),
         types?.internalStructureType,
