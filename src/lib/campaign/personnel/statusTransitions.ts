@@ -1,5 +1,7 @@
 import { PersonnelStatus } from '@/types/campaign/enums/PersonnelStatus';
 
+import { DEPARTED_UNIT_STATUSES, isDead } from './statusRules';
+
 export interface IStatusTransitionResult {
   readonly valid: boolean;
   readonly reason?: string;
@@ -15,47 +17,28 @@ export type IStatusTransitionEffect =
   | { type: 'clear_retirement_date' }
   | { type: 'release_commander_flag' };
 
-const DEAD_STATUSES = new Set([
-  PersonnelStatus.KIA,
-  PersonnelStatus.ACCIDENTAL_DEATH,
-  PersonnelStatus.DISEASE,
-  PersonnelStatus.NATURAL_CAUSES,
-  PersonnelStatus.MURDER,
-  PersonnelStatus.WOUNDS,
-  PersonnelStatus.MIA_PRESUMED_DEAD,
-  PersonnelStatus.OLD_AGE,
-  PersonnelStatus.MEDICAL_COMPLICATIONS,
-  PersonnelStatus.PREGNANCY_COMPLICATIONS,
-  PersonnelStatus.UNDETERMINED,
-  PersonnelStatus.SUICIDE,
-  PersonnelStatus.EXECUTION,
-  PersonnelStatus.MISSING_PRESUMED_DEAD,
-]);
-
-const DEPARTED_STATUSES = new Set([
-  PersonnelStatus.RESIGNED,
-  PersonnelStatus.FIRED,
-  PersonnelStatus.LEFT,
-  PersonnelStatus.SACKED,
-  PersonnelStatus.DEFECTED,
-  PersonnelStatus.STUDENT_GRADUATED,
-  PersonnelStatus.RETIRED_FROM_WOUNDS,
-  PersonnelStatus.MEDICAL_RETIREMENT,
-  PersonnelStatus.CONTRACT_ENDED,
-  PersonnelStatus.RETIRED,
-]);
+/**
+ * Employment-departure statuses for transition side effects: the canonical
+ * `DEPARTED_UNIT_STATUSES` owner plus `RETIRED` (which sets a retirement date
+ * and releases command even though `isDepartedUnit(RETIRED)` stays false for
+ * roster-retention rules).
+ */
+function isDepartureTransitionStatus(status: PersonnelStatus): boolean {
+  return (
+    status === PersonnelStatus.RETIRED || DEPARTED_UNIT_STATUSES.has(status)
+  );
+}
 
 export function validateStatusTransition(
   from: PersonnelStatus,
   to: PersonnelStatus,
 ): IStatusTransitionResult {
-  const fromIsDead = DEAD_STATUSES.has(from);
-  const toIsDead = DEAD_STATUSES.has(to);
-
-  if (fromIsDead && !toIsDead) {
+  if (isDead(from) && to !== from) {
     return {
       valid: false,
-      reason: 'Cannot transition from dead status to non-dead status',
+      reason: isDead(to)
+        ? 'Cannot change cause of death for deceased personnel'
+        : 'Cannot transition from dead status to non-dead status',
       sideEffects: [],
     };
   }
@@ -74,16 +57,17 @@ export function getTransitionSideEffects(
 ): readonly IStatusTransitionEffect[] {
   const effects: IStatusTransitionEffect[] = [];
 
-  const fromIsDead = DEAD_STATUSES.has(from);
-  const toDead = DEAD_STATUSES.has(to);
-  const fromDeparted = DEPARTED_STATUSES.has(from);
-  const toDeparted = DEPARTED_STATUSES.has(to);
+  const fromIsDead = isDead(from);
+  const toDead = isDead(to);
+  const fromDeparted = isDepartureTransitionStatus(from);
+  const toDeparted = isDepartureTransitionStatus(to);
 
   if (toDead && !fromIsDead) {
     effects.push({ type: 'set_death_date' });
     effects.push({ type: 'clear_unit_assignment' });
     effects.push({ type: 'clear_doctor_assignment' });
     effects.push({ type: 'clear_tech_jobs' });
+    effects.push({ type: 'release_commander_flag' });
   }
 
   if (toDeparted && !fromDeparted) {
@@ -91,7 +75,7 @@ export function getTransitionSideEffects(
     effects.push({ type: 'release_commander_flag' });
   }
 
-  if (fromDeparted && !toDeparted && to === PersonnelStatus.ACTIVE) {
+  if (fromDeparted && !toDeparted && !toDead) {
     effects.push({ type: 'clear_retirement_date' });
   }
 

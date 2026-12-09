@@ -30,7 +30,7 @@
  * itself touches per-turn fields; this is an ordering and replay-smoke test,
  * not a combat test. Full trajectory equality with `GameEngine.runToCompletion`
  * is deliberately not asserted: `InteractiveSession` isolates its AI RNG from
- * the dice roller (engine/AGENTS.md), so one seed gives different actions.
+ * the dice roller (`random` vs `d6Roller`), so one seed gives different actions.
  */
 
 import {

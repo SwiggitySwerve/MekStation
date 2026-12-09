@@ -1,0 +1,261 @@
+/**
+ * Hidden grading probes for T1 (host removes a spectator).
+ * Copied into the replicate checkout only for grading.
+ */
+import type { IEventMessage, IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import { INTENT_REFUSAL_REASONS } from '@/lib/multiplayer/server/intentRefusal';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { ServerMatchHost, type IMatchSocket } from '@/lib/multiplayer/server/ServerMatchHost';
+import { raceMetaWrites } from '@/lib/multiplayer/server/__tests__/matchMetaRace.test-helpers';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameEvent,
+  type IGameUnit,
+} from '@/types/gameplay';
+import {
+  defaultSeats,
+  defaultSeatsWithSpectatorHost,
+  type IMatchSeat,
+} from '@/types/multiplayer/Lobby';
+
+jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
+  ...jest.requireActual<typeof import('@/lib/multiplayer/server/fogMatchAdmission')>(
+    '@/lib/multiplayer/server/fogMatchAdmission',
+  ),
+  noPerViewerRevealProjection: () => false,
+  matchLacksRevealProjection: async () => false,
+}));
+
+type Sock = IMatchSocket & { sent: IServerMessage[] };
+
+function makeSocket(): Sock {
+  const sent: IServerMessage[] = [];
+  let closed = false;
+  return {
+    send(data: string) {
+      sent.push(JSON.parse(data) as IServerMessage);
+    },
+    close() {
+      closed = true;
+    },
+    get readyState() {
+      return closed ? 3 : 1;
+    },
+    sent,
+  } as Sock;
+}
+
+function unit(id: string, side: GameSide): IGameUnit {
+  return { id, name: id, side, unitRef: id, pilotRef: `${id}-pilot`, gunnery: 4, piloting: 5 };
+}
+
+const MATCH = 'match-probe';
+
+async function makeHost(opts: { status?: 'lobby' | 'active'; coopGmHost?: boolean } = {}) {
+  const store = new InMemoryMatchStore({ quiet: true });
+  const now = '2026-05-01T00:00:00.000Z';
+  const coop = opts.coopGmHost === true;
+  // A co-op campaign seats its GM host in a spectator seat (defaultSeatsWithSpectatorHost).
+  let seats: IMatchSeat[] = (coop ? defaultSeatsWithSpectatorHost('1v1') : defaultSeats('1v1')).map(
+    (s) => {
+      if (s.slotId === 'alpha-1') {
+        return { ...s, occupant: { playerId: coop ? 'pid_p1' : 'pid_host', displayName: 'P1' } };
+      }
+      if (s.slotId === 'bravo-1') return { ...s, occupant: { playerId: 'pid_opp', displayName: 'Opp' } };
+      if (s.kind === 'spectator') return { ...s, occupant: { playerId: 'pid_host', displayName: 'GM' } };
+      return s;
+    },
+  );
+  seats = addSpectatorSeat(seats, { playerId: 'pid_watcher', displayName: 'Watcher' });
+  seats = addSpectatorSeat(seats, { playerId: 'pid_other', displayName: 'Other' });
+  const firstPlayer = coop ? 'pid_p1' : 'pid_host';
+  await store.createMatch({
+    matchId: MATCH,
+    hostPlayerId: 'pid_host',
+    playerIds: coop ? ['pid_host', 'pid_p1', 'pid_opp'] : ['pid_host', 'pid_opp'],
+    sideAssignments: [
+      { playerId: firstPlayer, side: 'player' },
+      { playerId: 'pid_opp', side: 'opponent' },
+    ],
+    status: opts.status ?? 'active',
+    createdAt: now,
+    updatedAt: now,
+    config: { mapRadius: 8, turnLimit: 5, fogOfWar: false },
+    layout: '1v1',
+    seats,
+    ...(coop
+      ? { coopCampaign: { campaignId: 'camp-probe', state: createEmptyCampaignState('camp-probe') } }
+      : {}),
+  });
+  if (coop) {
+    store.bindCampaignSessionParticipant({
+      campaignId: 'camp-probe',
+      sessionId: MATCH,
+      participantId: 'pid_host',
+      seat: 'gm',
+      boundAt: now,
+    });
+  }
+  const host = ServerMatchHost.create(MATCH, store, {
+    mapRadius: 8,
+    turnLimit: 5,
+    random: new SeededRandom(3),
+    grid: createMinimalGrid(8),
+    playerUnits: [],
+    opponentUnits: [],
+    gameUnits: [unit('p-1', GameSide.Player), unit('o-1', GameSide.Opponent)],
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  return { host, store };
+}
+
+function slotOf(seats: readonly IMatchSeat[] | undefined, playerId: string, kind = 'spectator') {
+  const seat = seats?.find((s) => s.kind === kind && s.occupant?.playerId === playerId);
+  if (!seat) throw new Error(`no ${kind} seat for ${playerId}`);
+  return seat.slotId;
+}
+
+function remove(host: ServerMatchHost, playerId: string, slotId: string, intentId: string) {
+  return host.handleIntent({
+    kind: 'Intent',
+    matchId: MATCH,
+    ts: '2026-05-01T00:00:01.000Z',
+    playerId,
+    intentId,
+    intent: { kind: 'RemoveSpectator', slotId } as never,
+  });
+}
+
+function isRefusal(frames: readonly IServerMessage[]) {
+  return frames.length > 0 && frames.every((f) => f.kind === 'Error');
+}
+
+function phaseEvent(sequence: number): IGameEvent {
+  return {
+    id: `probe-phase-${sequence}`,
+    gameId: MATCH,
+    sequence,
+    timestamp: '2026-05-01T00:00:02.000Z',
+    type: GameEventType.PhaseChanged,
+    turn: 1,
+    phase: GamePhase.Movement,
+    visibility: 'public',
+    payload: { fromPhase: GamePhase.Initiative, toPhase: GamePhase.Movement },
+  } as IGameEvent;
+}
+
+function broadcastEvent(host: ServerMatchHost, event: IGameEvent): Promise<void> {
+  const fn = (host as unknown as { broadcastEvent(m: IEventMessage): Promise<void> }).broadcastEvent.bind(host);
+  return fn({ kind: 'Event', matchId: MATCH, ts: '2026-05-01T00:00:02.000Z', event });
+}
+
+describe('T1 probes: RemoveSpectator', () => {
+  it('P1 host removes a spectator from an in-progress match, persisted and broadcast', async () => {
+    const { host, store } = await makeHost({ status: 'active' });
+    const before = await store.getMatchMeta(MATCH);
+    const slot = slotOf(before.seats, 'pid_watcher');
+    const frames = await remove(host, 'pid_host', slot, 'p1');
+    const after = await store.getMatchMeta(MATCH);
+    expect(after.seats?.some((s) => s.occupant?.playerId === 'pid_watcher')).toBe(false);
+    expect(after.seats?.some((s) => s.occupant?.playerId === 'pid_other')).toBe(true);
+    expect(after.seats?.filter((s) => s.kind !== 'spectator')).toEqual(
+      before.seats?.filter((s) => s.kind !== 'spectator'),
+    );
+    expect(after.status).toBe('active');
+    const update = frames.find((f) => f.kind === 'LobbyUpdated') as
+      | { seats: readonly IMatchSeat[] }
+      | undefined;
+    expect(update).toBeDefined();
+    expect(update?.seats.some((s) => s.occupant?.playerId === 'pid_watcher')).toBe(false);
+    await host.closeMatch();
+  });
+
+  it('P2 also works in the lobby, and a non-host is refused with the fixed wording and no change', async () => {
+    const { host, store } = await makeHost({ status: 'lobby' });
+    const before = await store.getMatchMeta(MATCH);
+    const slot = slotOf(before.seats, 'pid_watcher');
+    const refused = await remove(host, 'pid_opp', slot, 'p2-guest');
+    expect(isRefusal(refused)).toBe(true);
+    const err = refused[0] as { code: keyof typeof INTENT_REFUSAL_REASONS; reason: string };
+    expect(err.reason).toBe(INTENT_REFUSAL_REASONS[err.code]);
+    expect(await store.getMatchMeta(MATCH)).toEqual(before);
+    await remove(host, 'pid_host', slot, 'p2-host');
+    expect(
+      (await store.getMatchMeta(MATCH)).seats?.some((s) => s.occupant?.playerId === 'pid_watcher'),
+    ).toBe(false);
+    await host.closeMatch();
+  });
+
+  it('P3 a playing seat cannot be targeted', async () => {
+    const { host, store } = await makeHost({ status: 'active' });
+    const before = await store.getMatchMeta(MATCH);
+    const slot = slotOf(before.seats, 'pid_opp', 'human');
+    const frames = await remove(host, 'pid_host', slot, 'p3');
+    expect(isRefusal(frames)).toBe(true);
+    expect(await store.getMatchMeta(MATCH)).toEqual(before);
+    await host.closeMatch();
+  });
+
+  it('P4 a finished match refuses it without changing metadata', async () => {
+    const { host, store } = await makeHost({ status: 'active' });
+    await store.updateMatchMeta(MATCH, { status: 'completed' });
+    const before = await store.getMatchMeta(MATCH);
+    const frames = await remove(host, 'pid_host', slotOf(before.seats, 'pid_watcher'), 'p4');
+    expect(isRefusal(frames)).toBe(true);
+    expect(await store.getMatchMeta(MATCH)).toEqual(before);
+    await host.closeMatch();
+  });
+
+  it('P5 a concurrent seat write is merged, not overwritten', async () => {
+    const { host, store } = await makeHost({ status: 'active' });
+    const before = await store.getMatchMeta(MATCH);
+    const slot = slotOf(before.seats, 'pid_watcher');
+    const race = raceMetaWrites(store, MATCH, (fresh) => ({
+      seats: addSpectatorSeat(fresh.seats ?? [], { playerId: 'pid_late', displayName: 'Late' }),
+    }));
+    await remove(host, 'pid_host', slot, 'p5');
+    expect(race.fired()).toBe(1);
+    const occupants = (await store.getMatchMeta(MATCH)).seats?.map((s) => s.occupant?.playerId);
+    expect(occupants).toEqual(expect.arrayContaining(['pid_late', 'pid_other']));
+    expect(occupants).not.toContain('pid_watcher');
+    await host.closeMatch();
+  });
+
+  it('P6 the removed viewer stops receiving the match; other viewers keep receiving it', async () => {
+    const { host, store } = await makeHost({ status: 'active' });
+    const watcher = makeSocket();
+    const other = makeSocket();
+    await host.admitSocket(watcher, 'pid_watcher');
+    await host.admitSocket(other, 'pid_other');
+    const slot = slotOf((await store.getMatchMeta(MATCH)).seats, 'pid_watcher');
+    await remove(host, 'pid_host', slot, 'p6');
+    const watcherCount = watcher.sent.length;
+    const otherCount = other.sent.length;
+    await broadcastEvent(host, phaseEvent(host.highestSeq() + 1));
+    expect(watcher.sent.slice(watcherCount).some((f) => f.kind === 'Event')).toBe(false);
+    expect(other.sent.slice(otherCount).some((f) => f.kind === 'Event')).toBe(true);
+    await host.closeMatch();
+  });
+
+  it("P7 the host cannot remove its own seat (a co-op GM's spectator seat)", async () => {
+    const { host, store } = await makeHost({ status: 'active', coopGmHost: true });
+    const before = await store.getMatchMeta(MATCH);
+    const frames = await remove(host, 'pid_host', slotOf(before.seats, 'pid_host'), 'p7');
+    expect(isRefusal(frames)).toBe(true);
+    expect(await store.getMatchMeta(MATCH)).toEqual(before);
+    // The same GM host can still remove another viewer in that match.
+    await remove(host, 'pid_host', slotOf(before.seats, 'pid_watcher'), 'p7-other');
+    const after = await store.getMatchMeta(MATCH);
+    expect(after.seats?.some((s) => s.occupant?.playerId === 'pid_watcher')).toBe(false);
+    expect(after.seats?.some((s) => s.kind === 'spectator' && s.occupant?.playerId === 'pid_host')).toBe(true);
+    await host.closeMatch();
+  });
+});

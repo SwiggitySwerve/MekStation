@@ -2,7 +2,8 @@
 import * as fs from 'node:fs';
 /**
  * Refresh config/jest/test-durations.json (the weights behind the Jest shard
- * sequencer) from one or more `jest --json --outputFile=<file>` reports.
+ * sequencer) from one or more `jest --json --outputFile=<file>` reports or
+ * `cached-tests` CI `timingFiles` reports (`jest-results-*.json`).
  *
  *   npx jest --json --outputFile=jest-shard-1.json --shard=1/6 ...
  *   node scripts/jest/update-test-durations.mjs jest-shard-*.json
@@ -39,7 +40,7 @@ const { values, positionals } = parseArgs({
 const minMs = Number(values['min-ms']);
 if (positionals.length === 0 || !Number.isFinite(minMs) || minMs < 0) {
   console.error(
-    'usage: update-test-durations.mjs [--out file] [--root dir] [--min-ms 1000] <jest-json-report>...',
+    'usage: update-test-durations.mjs [--out file] [--root dir] [--min-ms 1000] <jest-json-or-cached-tests-report>...',
   );
   process.exit(1);
 }
