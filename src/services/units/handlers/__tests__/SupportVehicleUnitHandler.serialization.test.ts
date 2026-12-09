@@ -5,7 +5,11 @@
  *
  * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
+import fs from 'node:fs';
+import path from 'node:path';
 
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase, RulesLevel, WeightClass } from '@/types/enums';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -17,6 +21,16 @@ import {
   SupportVehicleUnitHandler,
   createSupportVehicleHandler,
 } from '../SupportVehicleUnitHandler';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
 // ============================================================================
 import {
   createMockBlkDocument,
@@ -174,8 +188,18 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.success).toBe(true);
       expect(result.data?.unit?.totalArmorPoints).toBe(0);
     });
+  });
 
-    it('should handle crew and passenger parsing', () => {
+  // Crew is derived (Compute.java:7492-7496,7758-7764, 48fcb2f64): a 20 t
+  // unarmed medium support vehicle needs 2, whatever crew the source states.
+  // The catalog classifies its mounts (an unresolved mount leaves crew null).
+  describe('derived crew (4a-1)', () => {
+    beforeAll(async () => {
+      await getEquipmentLookupService().initialize();
+      await getEquipmentRegistry().initialize();
+    });
+
+    it('derives crew and parses passengers', () => {
       const doc = createMockBlkDocument({
         crew: 3,
         passengers: 10,
@@ -183,16 +207,16 @@ describe('SupportVehicleUnitHandler', () => {
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.crewSize).toBe(3);
+      expect(result.data?.unit?.crewSize).toBe(2);
       expect(result.data?.unit?.passengerCapacity).toBe(10);
     });
 
-    it('should default crew to 1 and passengers to 0', () => {
+    it('derives crew without a source crew and defaults passengers to 0', () => {
       const doc = createMockBlkDocument({});
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.crewSize).toBe(1);
+      expect(result.data?.unit?.crewSize).toBe(2);
       expect(result.data?.unit?.passengerCapacity).toBe(0);
     });
   });

@@ -21,6 +21,7 @@ import {
   type IVehicleArmorProfile,
   type VehicleArmorLocation,
 } from './armorLimits';
+import { isSmallSupportVehicle } from './engine';
 
 export {
   getMaxVehicleArmor,
@@ -113,7 +114,7 @@ export function getVehicleArmorEditorFigures(input: IVehicleArmorEditorInput): {
             maxTotalArmor,
             bar,
             rating,
-            input.tonnage < 5,
+            isSmallSupportVehicle(input.tonnage),
           ),
     unallocatedPoints: availablePoints - allocatedPoints,
     wastedPoints: Math.max(0, rawPoints - availablePoints),

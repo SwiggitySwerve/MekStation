@@ -1,10 +1,13 @@
 /** @spec openspec/changes/validate-combat-omni-turret-mechanisms/specs/vehicle-unit-system/spec.md */
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
+import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
 import { VehicleStructureType } from '../structure';
 import {
   validateVehicleConstruction,
@@ -25,12 +28,39 @@ const validationInput = (
   secondaryTurretStructureWeight: 0,
   armorType: ArmorTypeEnum.STANDARD,
   armorAllocation: {},
-  crewSize: 4,
   energyWeaponWeight: 0,
   powerAmpWeight: 0,
   structureType: VehicleStructureType.STANDARD,
   ...overrides,
 });
+
+/** The status bar's input: the shared source rules fed by the editor adapter. */
+const withEditorSourceRules = (
+  input: VehicleValidationInput,
+  facts: { turret?: unknown; secondaryTurret?: unknown } = {},
+): VehicleValidationInput => {
+  const state = createDefaultVehicleState({
+    name: 'Probe',
+    tonnage: input.tonnage,
+    techBase: TechBase.INNER_SPHERE,
+    motionType: input.motionType,
+    unitType: input.unitType ?? UnitType.VEHICLE,
+  });
+  return {
+    ...input,
+    sourceRules: projectEditorVehicleSourceRuleInput({
+      ...state,
+      ...facts,
+      armorAllocation: input.armorAllocation,
+    }),
+  };
+};
+
+/** The shared source rule's class-total message (TestTank.java:338-350). */
+const classTotalErrors = (input: VehicleValidationInput) =>
+  validateVehicleConstruction(input).errors.filter(
+    (e) => e.ruleId === 'VAL-VEHICLE-SOURCE' && /^Total armor/.test(e.message),
+  );
 
 it('validates assigned Omni mass rather than ordinary derived equality', () => {
   const result = validateVehicleConstruction(
@@ -88,18 +118,19 @@ it('explicit absent secondary overrides a stale primary DUAL label', () => {
   ).toEqual([]);
 });
 
-it('retains known construction errors when dependent mass is incomplete', () => {
-  const result = validateVehicleConstruction(
-    validationInput({
-      turretEquipmentWeight: null,
-      turretStructureWeight: null,
-      energyWeaponWeight: null,
-      powerAmpWeight: null,
-      crewSize: 0,
-    }),
-  );
+const PENDING_MASS = {
+  turretEquipmentWeight: null,
+  turretStructureWeight: null,
+  energyWeaponWeight: null,
+  powerAmpWeight: null,
+} as const;
+
+it('stays incomplete and non-valid with pending mass and no crew rule', () => {
+  const result = validateVehicleConstruction(validationInput(PENDING_MASS));
   expect(result).toMatchObject({ isComplete: false, isValid: false });
-  expect(result.errors.some((e) => e.ruleId === 'VAL-VEHICLE-CREW')).toBe(true);
+  expect(result.errors.some((e) => e.ruleId === 'VAL-VEHICLE-CREW')).toBe(
+    false,
+  );
   expect(
     result.errors.some(
       (e) =>
@@ -107,6 +138,20 @@ it('retains known construction errors when dependent mass is incomplete', () => 
         e.ruleId === 'VAL-VEHICLE-POWER-AMP',
     ),
   ).toBe(false);
+});
+
+it('retains known construction errors when dependent mass is incomplete', () => {
+  const input = withEditorSourceRules(
+    validationInput({ ...PENDING_MASS, armorAllocation: { Front: 216 } }),
+  );
+  const result = validateVehicleConstruction(input);
+  expect(result).toMatchObject({ isComplete: false, isValid: false });
+  expect(classTotalErrors(input)).toEqual([
+    {
+      ruleId: 'VAL-VEHICLE-SOURCE',
+      message: 'Total armor (216) exceeds maximum (215)',
+    },
+  ]);
 });
 
 it('never marks an otherwise valid incomplete configuration valid', () => {
@@ -243,18 +288,22 @@ describe('pinned vehicle armor diagnostics', () => {
   ] as const)(
     'checks the class total for %s %s at %s tons',
     (unitType, motionType, tonnage, maximum) => {
-      const input = { unitType, motionType, tonnage };
-      expect(
-        armorErrors({ ...input, armorAllocation: { Front: maximum } }),
-      ).toEqual([]);
-      expect(
-        armorErrors({ ...input, armorAllocation: { Front: maximum + 1 } }),
-      ).toEqual([
-        expect.objectContaining({
-          ruleId: 'VAL-VEHICLE-ARMOR-TOTAL',
-          maximum,
-          allocated: maximum + 1,
-        }),
+      const at = (front: number) =>
+        withEditorSourceRules(
+          validationInput({
+            unitType,
+            motionType,
+            tonnage,
+            armorAllocation: { Front: front },
+          }),
+        );
+      expect(armorErrors(at(maximum + 1))).toEqual([]);
+      expect(classTotalErrors(at(maximum))).toEqual([]);
+      expect(classTotalErrors(at(maximum + 1))).toEqual([
+        {
+          ruleId: 'VAL-VEHICLE-SOURCE',
+          message: `Total armor (${maximum + 1}) exceeds maximum (${maximum})`,
+        },
       ]);
     },
   );
@@ -280,12 +329,26 @@ describe('pinned vehicle armor diagnostics', () => {
   });
 
   it('counts both installed turrets in one budget without separate turret maxima', () => {
-    expect(
-      armorErrors({
-        secondaryTurretType: TurretType.SINGLE,
-        armorAllocation: { Front: 15, Turret: 100, 'Turret 2': 100 },
-      }),
-    ).toEqual([]);
+    const turrets = {
+      turret: { type: TurretType.SINGLE },
+      secondaryTurret: { type: TurretType.SINGLE },
+    };
+    const at = (front: number) =>
+      withEditorSourceRules(
+        validationInput({
+          secondaryTurretType: TurretType.SINGLE,
+          armorAllocation: { Front: front, Turret: 100, 'Turret 2': 100 },
+        }),
+        turrets,
+      );
+    expect(armorErrors(at(15))).toEqual([]);
+    expect(classTotalErrors(at(15))).toEqual([]);
+    expect(classTotalErrors(at(16))).toEqual([
+      {
+        ruleId: 'VAL-VEHICLE-SOURCE',
+        message: 'Total armor (216) exceeds maximum (215)',
+      },
+    ]);
   });
 
   it('retains unavailable location guards', () => {

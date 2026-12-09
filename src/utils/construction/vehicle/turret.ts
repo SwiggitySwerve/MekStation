@@ -4,7 +4,7 @@
  * Implements turret weight rules and eligibility checks per TechManual:
  *
  * - Single turret: 10% of turret-mounted equipment weight, ceil to half-ton
- * - Dual turret: each turret weighs 10% of its own equipment; requires ≥ 50t
+ * - Dual turret: each turret weighs 10% of its own equipment (no tonnage floor)
  * - Chin turret (VTOL only): same 10% rule as an ordinary combat turret
  * - Sponson turret: 5% of equipment weight per sponson (pair = 10%)
  * - None: no turret weight
@@ -20,9 +20,6 @@ import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
 
 import { isVehicleArmorEquipment } from './itemSlots';
 import { roundSupportComponentWeight } from './supportRounding';
-
-// Minimum tonnage required for dual turrets
-export const DUAL_TURRET_MIN_TONNAGE = 50;
 
 /**
  * Project explicit installed locations without inventing a missing turret.
@@ -353,14 +350,13 @@ export interface TurretEligibilityResult {
  * Validate that a turret configuration is legal for the given motion type and tonnage.
  *
  * Emits VAL-VEHICLE-TURRET errors for:
- * - Dual turret on vehicles < 50 tons
- * - Non-chin turret on VTOLs
+ * - Non-chin turret (single or dual) on VTOLs
  * - Chin turret on non-VTOL vehicles
  */
 export function validateTurretEligibility(
   turretType: TurretType,
   motionType: GroundMotionType,
-  tonnage: number,
+  _tonnage: number,
 ): TurretEligibilityResult {
   const errors: Array<{ ruleId: string; message: string }> = [];
   const isVTOL = motionType === GroundMotionType.VTOL;
@@ -398,12 +394,9 @@ export function validateTurretEligibility(
             'VTOLs may only use None or Chin turret configuration — Dual is not permitted',
         });
       }
-      if (tonnage < DUAL_TURRET_MIN_TONNAGE) {
-        errors.push({
-          ruleId: 'VAL-VEHICLE-TURRET',
-          message: `Dual turrets require a vehicle of at least ${DUAL_TURRET_MIN_TONNAGE} tons (this vehicle is ${tonnage}t)`,
-        });
-      }
+      // No dual-turret tonnage floor at MegaMek 48fcb2f64: BLKTankFile.java:174-193
+      // installs dual turrets from the armor layout, TestTank.java:209-227 weighs
+      // the secondary, and isValidTankLocation:974-1042 accepts both turrets.
       break;
   }
 

@@ -41,6 +41,9 @@ import type {
 import { useMapCameraActions } from './useMapInteraction.actions';
 import {
   buildMapViewBox,
+  cameraViewBox,
+  formatViewBox,
+  overscanViewBox,
   transformedViewBoxForCamera,
   type CameraPoint,
   type ViewBox,
@@ -52,6 +55,7 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from './useMapInteraction.constants';
+import { useMapGesturePreview } from './useMapInteraction.gesturePreview';
 import { useMapInteractionHandlers } from './useMapInteraction.handlers';
 import {
   useCenterEaseRef,
@@ -147,10 +151,34 @@ export function worldToScreen(
 
 export interface MapInteractionState extends IMapLayerInteractionState {
   svgRef: React.RefObject<SVGSVGElement | null>;
+  /**
+   * Wrapper `<div>` around the svg, on its own compositor layer. Camera
+   * gestures move it with a CSS transform and commit `pan`/`zoom` (and
+   * so `transformedViewBox`) when the gesture ends.
+   */
+  cameraLayerRef: React.RefObject<HTMLDivElement | null>;
+  /** Empty in-flow svg that sets the map's layout box (the viewport). */
+  viewportSizerRef: React.RefObject<SVGSVGElement | null>;
+  /** Laid-out viewport size; null until measured (and always in jsdom). */
+  viewportSize: { readonly width: number; readonly height: number } | null;
+  /** The camera's viewBox for a viewport-sized svg. */
   transformedViewBox: string;
+  /**
+   * What the svg renders: `transformedViewBox` widened by `overscan` px
+   * of board on every side (the svg box is that much larger and the map
+   * container clips it). Equal to `transformedViewBox` when overscan is 0.
+   */
+  renderedViewBox: string;
+  /** Px of board drawn past each viewport edge for camera gestures. */
+  overscan: number;
   viewBox: ViewBox;
   zoom: number;
   pan: CameraPoint;
+  /**
+   * Set the camera directly (map buttons). An updater receives the live
+   * value, which a gesture in flight may have moved ahead of `zoom`/`pan`;
+   * the change commits at once and cancels a pending wheel commit.
+   */
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   setPan: React.Dispatch<React.SetStateAction<CameraPoint>>;
   /**
@@ -167,6 +195,8 @@ export interface MapInteractionState extends IMapLayerInteractionState {
    * cursorPoint is provided, zoom in place (center anchoring).
    */
   zoomTo: (nextZoom: number, cursorPoint?: { x: number; y: number }) => void;
+  /** Zoom by a factor of the live zoom (keyboard `+`/`-`). */
+  zoomBy: (factor: number) => void;
   /**
    * Center the camera on a hex coordinate. Eases over 200ms unless
    * the user requests reduced motion (or `animate: false` is passed).
@@ -178,9 +208,15 @@ export interface MapInteractionState extends IMapLayerInteractionState {
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
   ) => void;
   handleWheel: (e: IWheelEventLike) => void;
+  /** Records the mouse/pen pointer id so a drag can capture it. */
+  handlePointerDown: (e: React.PointerEvent) => void;
   handleMouseDown: (e: React.MouseEvent) => void;
   handleMouseMove: (e: React.MouseEvent) => void;
   handleMouseUp: () => void;
+  /** Ends an uncaptured drag; a captured one continues off the map. */
+  handleMouseLeave: () => void;
+  /** pointercancel / lostpointercapture: end the mouse or pen gesture. */
+  handlePointerEnd: (e: React.PointerEvent) => void;
   handleKeyDown: (e: React.KeyboardEvent) => void;
   handleTouchStart: (e: ITouchEventLike) => void;
   handleTouchMove: (e: ITouchEventLike) => void;
@@ -195,14 +231,11 @@ export function useMapInteraction(
   radius: number,
   initialProjectionMode: MapProjectionMode = 'topDown',
 ): MapInteractionState {
-  const [viewBox, setViewBox] = useState<ViewBox>({
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  });
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
+  // Derived, not state: the first render already has the board's
+  // viewBox (an effect used to set it, costing a second full render).
+  const viewBox = useMemo<ViewBox>(() => buildMapViewBox(radius), [radius]);
+  const [pan, setPanState] = useState<CameraPoint>({ x: 0, y: 0 });
+  const [zoom, setZoomState] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
   const layerInteraction = useMapLayerState(initialProjectionMode);
   const refs = useLatestMapInteractionRefs({
@@ -229,36 +262,55 @@ export function useMapInteraction(
   // Track mid-flight ease animations so a new centerOn call can
   // cancel the previous one cleanly.
 
-  useEffect(() => {
-    setViewBox(buildMapViewBox(radius));
-  }, [radius]);
+  const preview = useMapGesturePreview({
+    pan,
+    zoom,
+    viewBox,
+    panRef: refs.panRef,
+    zoomRef: refs.zoomRef,
+    viewBoxRef: refs.viewBoxRef,
+    setPan: setPanState,
+    setZoom: setZoomState,
+  });
+  const { cameraLayerRef, viewportSizerRef } = preview;
 
-  const { clampPan, panBy, zoomTo, centerOn } = useMapCameraActions({
-    svgRef,
+  const {
+    clampPan,
+    moveLiveCamera,
     setPan,
     setZoom,
+    panBy,
+    zoomTo,
+    zoomBy,
+    zoomedCamera,
+    centerOn,
+  } = useMapCameraActions({
+    preview,
+    dragRefs,
     ...refs,
     easeRafRef,
   });
   const {
     handleWheel,
+    handlePointerDown,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
     handleKeyDown,
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
   } = useMapInteractionHandlers({
-    svgRef,
-    setPan,
-    setZoom,
+    preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     layerInteractionRef: refs.layerInteractionRef,
     dragRefs,
     clampPan,
-    zoomTo,
+    zoomedCamera,
+    moveLiveCamera,
   });
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
@@ -296,6 +348,20 @@ export function useMapInteraction(
   const transformedViewBox = useMemo(() => {
     return transformedViewBoxForCamera({ pan, viewBox, zoom });
   }, [viewBox, zoom, pan]);
+  const { overscan, viewportSize } = preview;
+  const renderedViewBox = useMemo(
+    () =>
+      overscan > 0 && viewportSize && viewBox.width > 0 && viewBox.height > 0
+        ? formatViewBox(
+            overscanViewBox(
+              cameraViewBox({ pan, viewBox, zoom }),
+              viewportSize,
+              overscan,
+            ),
+          )
+        : transformedViewBox,
+    [overscan, pan, transformedViewBox, viewBox, viewportSize, zoom],
+  );
 
   // Memoize the returned object so consumers (e.g. HexMapDisplay's
   // `onInteractionReady` effect in GameplayLayout) see a stable
@@ -309,7 +375,12 @@ export function useMapInteraction(
   return useMemo(
     () => ({
       svgRef,
+      cameraLayerRef,
+      viewportSizerRef,
+      viewportSize,
       transformedViewBox,
+      renderedViewBox,
+      overscan,
       viewBox,
       zoom,
       pan,
@@ -318,29 +389,44 @@ export function useMapInteraction(
       ...layerInteraction,
       panBy,
       zoomTo,
+      zoomBy,
       centerOn,
       handleWheel,
+      handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
       handleKeyDown,
       handleTouchStart,
       handleTouchMove,
       handleTouchEnd,
     }),
     [
+      cameraLayerRef,
+      viewportSizerRef,
+      viewportSize,
       transformedViewBox,
+      renderedViewBox,
+      overscan,
       viewBox,
       zoom,
       pan,
+      setZoom,
+      setPan,
       layerInteraction,
       panBy,
       zoomTo,
+      zoomBy,
       centerOn,
       handleWheel,
+      handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
       handleKeyDown,
       handleTouchStart,
       handleTouchMove,
