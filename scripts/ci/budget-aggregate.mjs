@@ -7,6 +7,9 @@ export const MAC_UNACQUIRED_MESSAGE =
 const REPO_RE = /^[^/\s]+\/[^/\s]+$/;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const MAX_JOB_PAGES = 10;
+// GitHub reports a matrix job whose leg was never acquired as `abandoned`
+// in `needs` (run 48351185634 attempt 1); the docs list only `cancelled`.
+const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
 export function assertJobResults(expected, gates, needs, retries = {}) {
   if (
@@ -44,7 +47,7 @@ export function assertJobResults(expected, gates, needs, retries = {}) {
     if (retry) {
       const retried = needs[retry]?.result;
       // Only a cancelled job may be made good, and only by its retry passing.
-      if (result === 'cancelled' && retried === 'success') continue;
+      if (STOPPED_RESULTS.has(result) && retried === 'success') continue;
       if (retried !== 'skipped')
         throw new Error(
           `${id}=${result}, ${retry}=${retried}: no single passing leg`,
@@ -133,7 +136,7 @@ export async function diagnoseUnacquiredMacFailure(
   if (
     !needs ||
     typeof needs !== 'object' ||
-    !Object.values(needs).some((entry) => entry?.result === 'cancelled')
+    !Object.values(needs).some((entry) => STOPPED_RESULTS.has(entry?.result))
   )
     return null;
   try {

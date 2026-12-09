@@ -1330,15 +1330,17 @@ jobs:
   # cancelled about 15 minutes later with no runner and no steps
   # (actions/runner-images#15291). This job packs the macOS leg once more in
   # the same run, on the same arm64 image, only when Build Test was cancelled
-  # and its first step proves through the jobs API that Build Test / win
+  # (GitHub reports an unacquired leg's matrix job as `abandoned`, run
+  # 48351185634) and its first step proves through the jobs API that Build Test / win
   # passed and Build Test / mac never got a runner. A real failure, a
-  # timeout or a superseded run never retries. Lint and Test accepts
-  # build-test=cancelled only with this job's success, so every merge is
-  # still arm64-tested.
+  # timeout or a superseded run never retries. Lint and Test accepts a
+  # cancelled or abandoned build-test only with this job's success, so every
+  # merge is still arm64-tested. Its 4 minutes follow the budget rule
+  # ceil(2 x median / 60) over 10 acquired mac legs (median 98 s).
   build-test-mac-retry:
     name: Build Test / ${{ matrix.platform }} retry
     needs: [detect-changes, build-test]
-    if: "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.build-test.result == 'cancelled'"
+    if: "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')"
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:

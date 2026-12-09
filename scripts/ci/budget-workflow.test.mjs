@@ -261,7 +261,7 @@ const DRAFT_HELD = {
   'build-test':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test-mac-retry':
-    "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.build-test.result == 'cancelled'",
+    "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')",
 };
 
 test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition runs the full set', () => {

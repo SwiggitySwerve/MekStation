@@ -360,7 +360,7 @@ describe('Lint and Test aggregator', () => {
       // A retry job adds only "not cancelled" and "its job was cancelled".
       expect(job.if).toBe(
         id in retries
-          ? `!cancelled() && ${detect} && needs.${retries[id]}.result == 'cancelled'`
+          ? `!cancelled() && ${detect} && (needs.${retries[id]}.result == 'cancelled' || needs.${retries[id]}.result == 'abandoned')`
           : detect,
       );
     }
