@@ -18,7 +18,7 @@ During the weapon-attack phase the active player SHALL compose a volley as attac
 
 ### Requirement: Target Assignment with Primary/Secondary Surfacing
 
-Target assignment SHALL be target-first (ADR 0002 D6): clicking an enemy focuses it as the working target, and weapon toggles assign against the focused target. The first target assigned in the composed volley SHALL be the primary target; assigning any weapon to a different (focused) target SHALL immediately display that weapon's secondary-target penalty inline (penalty values per `secondary-target-tracking`, consumed as-is). Reassigning all weapons off a target SHALL remove it from the volley.
+Target assignment SHALL be target-first (`attack-phase-intent-composer` design D6): clicking an enemy focuses it as the working target, and weapon toggles assign against the focused target. The first target assigned in the composed volley SHALL be the primary target; assigning any weapon to a different (focused) target SHALL immediately display that weapon's secondary-target penalty inline (penalty values per `secondary-target-tracking`, consumed as-is). Reassigning all weapons off a target SHALL remove it from the volley.
 
 #### Scenario: Target-first focus drives weapon toggles
 
@@ -47,7 +47,7 @@ The weapon palette SHALL block illegal assignments at the source with the rules-
 
 ### Requirement: Torso Twist Intent
 
-Torso twist SHALL be a composer intent item (ADR 0002 D7): setting or changing the twist within the composer SHALL recompute arc feasibility live across all weapon rows and target encodings, and clearing the twist SHALL restore the prior gating exactly. Twist legality and arc math are consumed from the existing torso-twist rules verbatim. Assignments made legal only by the composed twist SHALL be blocked at the source again if the twist is removed.
+Torso twist SHALL be a composer intent item (`attack-phase-intent-composer` design D7): setting or changing the twist within the composer SHALL recompute arc feasibility live across all weapon rows and target encodings, and clearing the twist SHALL restore the prior gating exactly. Twist legality and arc math are consumed from the existing torso-twist rules verbatim. Assignments made legal only by the composed twist SHALL be blocked at the source again if the twist is removed.
 
 #### Scenario: Twist unlocks an arc live
 

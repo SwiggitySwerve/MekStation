@@ -20,6 +20,7 @@ import {
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { unitOverweightErrors } from '@/utils/validation/unitWeight';
 
 import {
   UnitValidationMessages,
@@ -362,11 +363,8 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     }
 
     // Check total weight doesn't exceed tonnage
-    if (this.requiresUnitTonnage && unit.totalWeight > unit.tonnage) {
-      errors.push(
-        `Total weight (${unit.totalWeight.toFixed(2)}t) exceeds tonnage (${unit.tonnage}t)`,
-      );
-    }
+    if (this.requiresUnitTonnage)
+      errors.push(...unitOverweightErrors(unit.totalWeight, unit.tonnage));
 
     // Metadata validation
     if (!unit.metadata?.chassis) {
@@ -470,47 +468,6 @@ export function createFailureResult<T extends IBaseUnit>(
     success: false,
     error: { errors, warnings },
   };
-}
-
-/**
- * Parse a numeric field from BLK tags with default
- */
-export function parseNumericField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: number = 0,
-): number {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  const parsed = parseFloat(value);
-  return isNaN(parsed) ? defaultValue : parsed;
-}
-
-/**
- * Parse an integer field from BLK tags with default
- */
-export function parseIntField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: number = 0,
-): number {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? defaultValue : parsed;
-}
-
-/**
- * Parse a boolean field from BLK tags
- */
-export function parseBooleanField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: boolean = false,
-): boolean {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  return value.toLowerCase() === 'true' || value === '1';
 }
 
 /**

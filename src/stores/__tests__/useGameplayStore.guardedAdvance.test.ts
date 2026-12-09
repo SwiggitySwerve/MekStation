@@ -35,6 +35,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { declareMovement } from '@/utils/gameplay/gameSession';
@@ -85,8 +86,26 @@ function adapted(id: string, side: GameSide): IAdaptedUnit {
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
-    armor: { center_torso: 31 },
-    structure: { center_torso: 21 },
+    armor: {
+      head: 9,
+      center_torso: 31,
+      left_torso: 31,
+      right_torso: 31,
+      left_arm: 31,
+      right_arm: 31,
+      left_leg: 31,
+      right_leg: 31,
+    },
+    structure: {
+      head: 3,
+      center_torso: 21,
+      left_torso: 21,
+      right_torso: 21,
+      left_arm: 21,
+      right_arm: 21,
+      left_leg: 21,
+      right_leg: 21,
+    },
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
@@ -133,6 +152,8 @@ function makeSession(): InteractiveSession {
     [adapted(PLAYER, GameSide.Player)],
     [adapted(OPPONENT, GameSide.Opponent)],
     gameUnits(),
+    {},
+    defaultD6Roller,
   );
 }
 
@@ -201,7 +222,7 @@ function makeAdjacentSessionInPhysicalAttack(): InteractiveSession {
       [unit.position, destination],
     );
   }
-  const session = InteractiveSession.fromSession(replayable);
+  const session = InteractiveSession.fromSession(replayable, defaultD6Roller);
   session.advancePhase(); // Movement -> WeaponAttack
   session.advancePhase(); // WeaponAttack -> PhysicalAttack
   return session;

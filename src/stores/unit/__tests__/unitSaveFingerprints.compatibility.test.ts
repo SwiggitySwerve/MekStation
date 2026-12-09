@@ -1,6 +1,7 @@
 import type { UnitState } from '@/stores/unitState';
 
 import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import {
   clearAllStores,
   getUnitStore,
@@ -26,6 +27,31 @@ beforeEach(() => {
   clearAllStores();
   localStorage.clear();
 });
+
+it.each(fixture.cases)(
+  'editor loss metadata preserves every existing U3 literal: $name',
+  (sample) => {
+    const { state } = JSON.parse(sample.rawDraft) as { state: UnitState };
+    const withDiagnostics: UnitState = {
+      ...state,
+      unrecoveredCriticalSlots: [
+        { text: 'Cargo:SIZE:1.0', location: MechLocation.LEFT_TORSO, slot: 7 },
+      ],
+    };
+    expect(getUnitEditFingerprint(withDiagnostics)).toBe(
+      sample.editFingerprint,
+    );
+    expect(getUnitDraftFingerprint(withDiagnostics)).toBe(
+      sample.draftFingerprint,
+    );
+    expect(getUnitLibraryFingerprint(withDiagnostics)).toBe(
+      sample.libraryFingerprint,
+    );
+    expect(getEditableUnitSnapshot(withDiagnostics)).not.toHaveProperty(
+      'unrecoveredCriticalSlots',
+    );
+  },
+);
 afterEach(() => clearAllStores());
 
 it.each(fixture.cases)(
@@ -89,6 +115,7 @@ it.each(fixture.cases)(
     expect(store.getState().librarySave).toEqual({
       ...state.librarySave,
       draftFingerprint: getUnitDraftFingerprint(hydrated),
+      writerVersion: LIBRARY_WRITER_VERSION,
     });
     clearAllStores();
     expect(getUnitStore(state.id)).toBeUndefined();

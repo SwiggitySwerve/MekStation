@@ -73,10 +73,15 @@ import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenari
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  battleUnitManifestFor,
+  resolveDeltaRosterUnit,
+} from '@/lib/campaign/battleUnitManifest';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
@@ -88,7 +93,13 @@ import {
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
+import {
+  groupRepairBayByUnit,
+  selectRepairBay,
+} from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
@@ -310,15 +321,23 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
   // the drain (module doc: repairQueueBuilderProcessor is same-day-coupled
   // to the outcome's apply, so injecting later never retroactively builds
   // tickets).
+  // Keyed by ROSTER unit id (T1): damage lands there, resolved through the
+  // battle's launch manifest exactly as the post-battle apply resolves it.
   const unitMaxStates: Record<string, IUnitMaxState> = {};
+  const liveCampaign = store.getState().campaign;
+  if (!liveCampaign) {
+    throw new Error('runMaintenanceFastForward: no live campaign');
+  }
   for (const c of captured) {
+    const manifest = battleUnitManifestFor(liveCampaign, c.outcome)?.units;
     for (const delta of c.outcome.unitDeltas) {
-      if (delta.side !== GameSide.Player) continue;
+      const resolution = resolveDeltaRosterUnit(delta, manifest);
+      if (resolution.kind !== 'roster') continue;
       const unitRef = unitRefFromSessionUnitId(delta.unitId);
       const sheet = CANONICAL_COMBAT_SHEETS[unitRef];
       if (!sheet) continue;
-      unitMaxStates[delta.unitId] = {
-        unitId: delta.unitId,
+      unitMaxStates[resolution.rosterUnitId] = {
+        unitId: resolution.rosterUnitId,
         maxArmorPerLocation: { ...sheet.armor },
         maxStructurePerLocation: { ...sheet.structure },
         maxAmmoPerBin: {},
@@ -357,17 +376,7 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
       'runMaintenanceFastForward: no campaign in the store after the drain',
     );
   }
-  const mintedRepairQueue =
-    (
-      afterDrain as unknown as {
-        readonly repairQueue?: readonly {
-          readonly partsRequired: readonly {
-            readonly partId: string;
-            readonly quantity: number;
-          }[];
-        }[];
-      }
-    ).repairQueue ?? [];
+  const mintedRepairQueue = afterDrain.repairQueue ?? [];
   if (mintedRepairQueue.length === 0) {
     throw new Error(
       'runMaintenanceFastForward: drain completed but campaign.repairQueue is empty — no damaged, combat-ready player unit resolved this seed (a write-off unit produces no tickets, buildTicketsFromUnitState.ts)',
@@ -399,6 +408,62 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
   await store.getState().updateCampaign({
     ...({ partsInventory } as unknown as Record<string, unknown>),
   } as never);
+
+  // D8 needs visible partial work after the next day, rather than only
+  // completed jobs (which the bay hides): the 8-hour repair day must end
+  // INSIDE a ticket. Tickets are honest per-roster-unit jobs (T1), so
+  // whether a boundary falls inside one depends on their order: before T1,
+  // damage from different battles piled onto shared session keys and made
+  // a few large tickets, which a fixed "raise the longest job one slot"
+  // happened to split; with honest 0.5-2.5h tickets this seed's day ended
+  // exactly on a ticket boundary (8.0h). So the fixture now tries the
+  // RepairBay Move Up control (the public action repair-bay.tsx:54 calls)
+  // on each movable job, longest first, and keeps the first order a dry
+  // run of the real `repairProgressProcessor` shows leaving a ticket
+  // partly worked; any other order is put back. The pack's tickets and
+  // damage are untouched; only the bay priority is chosen.
+  const unitGroups = groupRepairBayByUnit(selectRepairBay(afterDrain));
+  const movableTickets = Array.from(unitGroups.values())
+    .flatMap((tickets) => tickets.slice(1))
+    .sort((a, b) => b.expectedHours - a.expectedHours);
+  const queueBeforeRaise = store.getState().getCampaign()?.repairQueue;
+  const leavesPartialWork = (): boolean => {
+    const current = store.getState().getCampaign();
+    if (!current) return false;
+    const day = repairProgressProcessor.process(
+      current,
+      current.currentDate,
+    ).campaign;
+    return (day.repairQueue ?? []).some(
+      (ticket) =>
+        ticket.remainingHours !== undefined &&
+        ticket.remainingHours > 0 &&
+        ticket.remainingHours < ticket.expectedHours,
+    );
+  };
+  const raisedJob = movableTickets.find((job) => {
+    const reordered = [...(unitGroups.get(job.unitId) ?? [])];
+    const index = reordered.findIndex(
+      (ticket) => ticket.ticketId === job.ticketId,
+    );
+    const [raised] = reordered.splice(index, 1);
+    if (!raised) return false;
+    reordered.splice(index - 1, 0, raised);
+    if (
+      !reorderRepairTicketPriority(reordered.map((ticket) => ticket.ticketId))
+        .applied
+    ) {
+      throw new Error('The maintenance repair priority request was refused');
+    }
+    if (leavesPartialWork()) return true;
+    void store.getState().updateCampaign({ repairQueue: queueBeforeRaise });
+    return false;
+  });
+  if (!raisedJob) {
+    throw new Error(
+      'The maintenance fixture has no single Move Up that leaves partial work after one day',
+    );
+  }
 
   const finalCampaign = store.getState().getCampaign();
   if (!finalCampaign) {
@@ -616,35 +681,56 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
     assertIdenticalCanonicalIdGraph(payloadA, payloadB);
   });
 
-  it('a second day advance — WITH the stitched partsInventory now present — applies real progress (proves the post-load action dependency, task 5.3 acceptance)', async () => {
+  it('a minted pack leaves visible partial work only after one production day (design D8)', async () => {
     const result = await runMaintenanceFastForward();
+    const { payload } = dumpAndCanonicalizeFastForwardCampaign(
+      result.campaign,
+      { packId: MAINTENANCE_PACK_ID },
+    );
+    const wirePayload: unknown = JSON.parse(JSON.stringify(payload));
+    const wireBody: unknown = campaignPackSchema.parse(wirePayload).body;
     const store = useCampaignStore();
-    const before = (
-      store.getState().getCampaign() as unknown as {
-        readonly repairQueue?: readonly {
-          readonly ticketId: string;
-          readonly status: string;
-        }[];
-      }
-    ).repairQueue!;
-    expect(before.every((t) => t.status === 'parts-needed')).toBe(true);
+    // The pack schema validates a field floor, while this body came from
+    // the typed production serializer. Mirror the loader's JSON boundary
+    // before handing the full generated body to the persistence deserializer.
+    store
+      .getState()
+      .switchCampaign(
+        deserializeCampaignBody(wireBody as SerializedCampaignBody),
+      );
+    const before = store.getState().getCampaign();
+    if (!before) throw new Error('The minted campaign did not load');
+    const untouchedRows = selectRepairBay(before);
+    expect(untouchedRows.length).toBeGreaterThan(0);
+    expect(untouchedRows.every((row) => row.status === 'parts-needed')).toBe(
+      true,
+    );
+    expect(
+      before.repairQueue?.every(
+        (ticket) =>
+          (ticket.remainingHours ?? ticket.expectedHours) ===
+          ticket.expectedHours,
+      ),
+    ).toBe(true);
 
-    await store.getState().advanceDay();
-
-    const after = (
-      store.getState().getCampaign() as unknown as {
-        readonly repairQueue?: readonly {
-          readonly ticketId: string;
-          readonly status: string;
-        }[];
-      }
-    ).repairQueue!;
-    // At least one ticket moved off its minted 'parts-needed' status —
-    // this is the exact causal link the parity spec's post-load
-    // `advance-day` action relies on; removing the action (never calling
-    // `advanceDay()` again) leaves every ticket at 'parts-needed'
-    // (proven above, `before`).
-    expect(after.some((t) => t.status !== 'parts-needed')).toBe(true);
+    const report = await store.getState().advanceDay();
+    if (!report) throw new Error('The post-load day advance did not commit');
+    const after = report.campaign;
+    // Completed repairs are hidden by the real bay selector. D8 needs at
+    // least one visible task with hours applied and work still outstanding.
+    expect(
+      selectRepairBay(after).some((row) => {
+        const ticket = after.repairQueue?.find(
+          (candidate) => candidate.ticketId === row.ticketId,
+        );
+        const remaining = ticket?.remainingHours;
+        return (
+          remaining !== undefined &&
+          remaining > 0 &&
+          remaining < row.expectedHours
+        );
+      }),
+    ).toBe(true);
   });
 });
 
@@ -693,7 +779,11 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
     );
     session = startGame(session, GameSide.Player);
     session = endGame(session, GameSide.Player, 'destruction');
-    return deriveCombatOutcome({ ...session, id: matchId });
+    // T1 launch manifest: this synthetic player unit has no roster unit.
+    return {
+      ...deriveCombatOutcome({ ...session, id: matchId }),
+      unitManifest: { a: { notOnRoster: true as const } },
+    };
   }
 
   interface IDayTrace {

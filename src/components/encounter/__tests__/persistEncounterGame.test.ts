@@ -17,6 +17,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { toRecordableGameCreatedFixture } from '@/__tests__/helpers/replayWriterFixtures';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 import {
   GameEventType,
@@ -194,11 +195,11 @@ describe('buildEncounterManifestEntry', () => {
     expect(entry.bvTotal).toBe(3200);
   });
 
-  it('falls back to bvTotal=0 when no GameCreated event present', () => {
+  it('records unknown BV when no GameCreated event is present', () => {
     const entry = buildEncounterManifestEntry(
       makeBaseInput({ events: [turnStartedEvent(0, 1)] }),
     );
-    expect(entry.bvTotal).toBe(0);
+    expect(entry.bvTotal).toBeNull();
   });
 });
 
@@ -242,7 +243,9 @@ describe('persistEncounterGame (Node env)', () => {
 
   it('happy path: writes file under tmpdir, appends manifest, returns persisted=true with the right discriminator', async () => {
     const events: IGameEvent[] = [
-      gameCreatedEvent([unit('p1', 1500), unit('o1', 1700)]),
+      toRecordableGameCreatedFixture(
+        gameCreatedEvent([unit('p1', 1500), unit('o1', 1700)]),
+      ),
       turnStartedEvent(1, 1),
     ];
 
@@ -366,7 +369,26 @@ describe('persistEncounterGame (Node env)', () => {
   });
 
   it('manifest entry shape: replaySource=encounter, all source-specific fields populated correctly', async () => {
-    const events: IGameEvent[] = [gameCreatedEvent([unit('p1', 2000)])];
+    const created = gameCreatedEvent([
+      {
+        id: 'p1',
+        name: 'Locust',
+        side: GameSide.Player,
+        unitRef: 'locust-lct-1v',
+        pilotRef: 'pilot',
+        gunnery: 4,
+        piloting: 5,
+      },
+    ]);
+    const events: IGameEvent[] = [
+      {
+        ...created,
+        payload: {
+          ...(created.payload as IGameCreatedPayload),
+          quickMeta: { bvTotal: 2000 },
+        },
+      },
+    ];
     const result = await persistEncounterGame({
       ...makeBaseInput({
         events,
@@ -393,7 +415,7 @@ describe('persistEncounterGame (Node env)', () => {
 
   it('round-trip: written file parses back into an event array with the post-stamped source', async () => {
     const events: IGameEvent[] = [
-      gameCreatedEvent([unit('p1', 1500)]),
+      toRecordableGameCreatedFixture(gameCreatedEvent([unit('p1', 1500)])),
       turnStartedEvent(1, 1),
       turnStartedEvent(2, 2),
     ];

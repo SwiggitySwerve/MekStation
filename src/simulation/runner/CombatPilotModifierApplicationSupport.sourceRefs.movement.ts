@@ -155,13 +155,13 @@ export const MEKSTATION_NIGHTWALKER_LIGHT_MOVEMENT_SOURCE_REFS = [
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
     'MekStation reachable movement coverage proves represented low-light Nightwalker movement relief and run prohibition in projection and commit validation paths for legacy and MegaMek light states.',
-    'src/utils/gameplay/movement/__tests__/reachable.18.movement-heat-and-validator-agreement-audi.test.ts#L113-L249',
+    'src/utils/gameplay/movement/__tests__/reachable.18.movement-heat-and-validator-agreement-audi.fragment.ts#L113-L249',
     'MekStation working-tree',
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
     'MekStation reachable and commit movement coverage proves represented airborne LAM AirMek units with tm_nightwalker remain blocked from low-light ground projection before Nightwalker relief can apply.',
-    'src/utils/gameplay/movement/__tests__/reachable.19.movement-heat-and-validator-agreement-audi.test.ts#L31-L91',
+    'src/utils/gameplay/movement/__tests__/reachable.19.movement-heat-and-validator-agreement-audi.fragment.ts#L31-L91',
     'MekStation working-tree',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];

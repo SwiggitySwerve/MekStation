@@ -11,6 +11,7 @@ import type {
 
 import {
   buildEditableMechBVInput,
+  buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
 import {
@@ -20,6 +21,7 @@ import {
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
@@ -30,7 +32,12 @@ import { GyroType, NO_GYRO_SOURCE_TAG } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import {
+  TechBaseMode,
+  applyUnitTechBaseIdentity,
+  serializeComponentTechBases,
+  serializeTechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -49,9 +56,14 @@ import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
-import { isRearLoc } from '../../../scripts/validate-bv-normalizers';
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
+import {
+  getMountedRearSuffix,
+  getMountedSourceArmorSuffix,
+  preserveSourceSystemCells,
+} from './CustomUnitSerializer.sourceCells';
+import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
 import { cloneSerializedStructure } from './structureMetadata';
 
@@ -87,23 +99,6 @@ const JUMP_JET_TYPE = {
   [JumpJetType.IMPROVED]: 'IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
-
-const TECH_BASE = {
-  [TechBaseMode.INNER_SPHERE]: 'INNER_SPHERE',
-  [TechBaseMode.CLAN]: 'CLAN',
-  [TechBaseMode.MIXED]: 'MIXED',
-} as const satisfies Readonly<Record<TechBaseMode, string>>;
-
-function serializeComponentTechBases(
-  components: UnitState['componentTechBases'],
-): Record<string, 'INNER_SPHERE' | 'CLAN'> {
-  return Object.fromEntries(
-    Object.entries(components).map(([component, techBase]) => [
-      component,
-      techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
-    ]),
-  );
-}
 
 export type CustomUnitSaveIdentity = {
   readonly id: string;
@@ -166,7 +161,9 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
   // Reuse the source-aware projection: editor mounts alone cannot represent
   // original critical-grid details such as the Atlas's rear laser markers.
   const projected = state.bvContext
-    ? buildEditableMechBVInput(projectEditableMech(state, walk)).criticalSlots
+    ? buildEditableMechBVInput(
+        projectEditableMech(buildEditableMechProjectionInput(state), walk),
+      ).criticalSlots
     : undefined;
   const result: Record<string, (string | null)[]> = {};
   const locations = getLocationsForConfig(state.configuration);
@@ -186,6 +183,7 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
     });
     result[location] = slots;
   }
+  preserveSourceSystemCells(state, result);
 
   for (const item of state.equipment) {
     if (!item.location || !item.slots) continue;
@@ -197,7 +195,21 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
       for (const slot of slots) {
         if (slot >= 0 && slot < locationSlots.length) {
           locationSlots[slot] =
-            item.name + (isRearLoc(sourceSlots?.[slot] ?? '') ? ' (R)' : '');
+            getMountedAmmoSourceToken(
+              item,
+              sourceSlots?.[slot],
+              state.techBase,
+              state.techBaseMode,
+            ) ??
+            item.name +
+              getMountedRearSuffix(
+                state,
+                item,
+                location,
+                slot,
+                sourceSlots?.[slot],
+              ) +
+              getMountedSourceArmorSuffix(state, item, location, slot);
         }
       }
       result[location] = locationSlots;
@@ -222,7 +234,7 @@ export function serializeCustomUnitState(
       ? numericMulId
       : state.mulId;
 
-  return {
+  const written = {
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
     chassis: identity.chassis,
@@ -231,7 +243,7 @@ export function serializeCustomUnitState(
     unitType: state.unitType,
     configuration: state.configuration,
     lamType: state.lamType,
-    techBase: TECH_BASE[state.techBaseMode],
+    techBase: serializeTechBaseMode(state.techBaseMode),
     rulesLevel: RULES_LEVEL[state.rulesLevel],
     era: identity.era,
     year: state.year,
@@ -271,6 +283,7 @@ export function serializeCustomUnitState(
         : undefined,
     ...crewSeatSaveFields(state),
   };
+  return { ...written, ...sourceOnlyFacts(state) };
 }
 
 /** Vehicle store -> catalog contract; editor-only facts use a validated extension. */
@@ -351,7 +364,11 @@ export function serializeCustomVehicleState(
     })),
     vehicleEditor,
   });
-  return { ...definition, family: 'vehicles' as const, vehicleEditor };
+  return {
+    ...applyUnitTechBaseIdentity(definition, state, 'vehicles'),
+    family: 'vehicles' as const,
+    vehicleEditor,
+  };
 }
 
 /** Aerospace store -> catalog contract, sharing the custom-library save owner. */
@@ -437,7 +454,12 @@ export function serializeCustomAerospaceState(
     })),
     aerospaceEditor,
   });
-  return { ...definition, family: 'aerospace' as const, aerospaceEditor };
+  return {
+    ...applyUnitTechBaseIdentity(definition, state, 'aerospace'),
+    family: 'aerospace' as const,
+    aerospaceEditor,
+  };
 }
 
 export { serializeCustomSmallUnitState } from './CustomUnitSerializer.smallUnits';
+export { SOURCE_ONLY_FACTS } from './CustomUnitSerializer.sourceFacts';
