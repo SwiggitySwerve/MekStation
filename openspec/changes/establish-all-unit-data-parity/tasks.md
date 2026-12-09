@@ -752,8 +752,9 @@ passing execution. An unverified effect or outcome stays "not verified".
       this SHA: `src/services/units/importBLKDefinition.ts`,
       `src/__tests__/api/units/importBLK.test.ts`. POST-MERGE: OPEN (not
       verified).
-    - #3215 (`71a99df86`): adds capital read-only source import. POST-MERGE:
-      done locally on `ad26828c9`.
+    - #3215 (`71a99df86`): adds the read-only lifecycle for capital library
+      records; it does not import capital BLK sources (see the 2026-12-09
+      check below). POST-MERGE: done locally on `ad26828c9`.
     - #3163 (`e54923787`): mounts file import on the unit library. Merged
       code/tests at this SHA: `src/pages-modules/units/UnitImportDialog.tsx`,
       `src/__tests__/integration/unitLibraryImport.realStore.test.tsx`.
@@ -801,6 +802,28 @@ passing execution. An unverified effect or outcome stays "not verified".
       done on hosted main run 42765012031 (`4d4c5ebe4`).
     - #3295 (`f47daca70`): supplies committed Mixed mech chassis fields.
       POST-MERGE: done locally on `f47daca70` (splice 377/0; 341/341 suites).
+  - Checked on main `ce1de4209` (2026-12-09), code read only: of the three
+    items the historical `Open:` clause below still lists, browser selection
+    and the legacy importer's retirement are on main; BLK import is on main
+    for every family except capital.
+    - Browser file selection, #3163 (`e54923787`): the unit library page
+      mounts `UnitImportDialog` (`src/pages/units/index.tsx:362`), which
+      accepts `.json,.mtf,.blk` (`src/pages-modules/units/UnitImportDialog.tsx:104`).
+    - Legacy runtime-object importer, retired by #3162 (`b1a3b94bd`):
+      `IMTFImporter` and `MTFImportService` have no code on main. What remains
+      is the ban in `scripts/qc/check-domain-ownership.ts:72-74` and the
+      retirement notes (`src/services/units/IMPORT_RULES.md:107-112`).
+    - BLK import: `POST /api/units/import` sends `sourceFormat: 'blk'` to
+      `importBLKDefinition` (`src/pages/api/units/import.ts:70`). It admits
+      ProtoMech (#2993), vehicle (#3137), aerospace (#3149), battle armor
+      (#3166) and infantry (#3189) sources, including VTOL, support vehicle,
+      conventional fighter, fixed-wing support and small craft
+      (`src/services/units/importBLKDefinition.ts:47-77`).
+    - OPEN: capital BLK sources are still refused as an unsupported unit type
+      (`importBLKDefinition.ts:104`; `IMPORT_RULES.md:34-35, 44`). Owner ruling
+      O2 requires a read-only capital import. Close with that import and its
+      save/reopen proof.
+    - The POST-MERGE receipts above stay OPEN; this check ran nothing.
   - OPEN, C2: validation on `3e96c2283` finds `structure.locationTonnage`
     missing on 6 mechs, not 5, including Hunchback HBK-LGN-Pin 'Anastasia';
     not a regression. Evidence:
@@ -1438,12 +1461,24 @@ passing execution. An unverified effect or outcome stays "not verified".
       place of NaN.
     - Evidence: `parity-5.2-c/PLAN.md` (C3 record-sheet templates note),
       `c3-pending-notes.md` (13:37:39Z/13:39:38Z).
-  - OPEN, C3: complete all-family figure, location, unit/weapon/pilot quirk and
-    SPA proof is not recorded. Supplied Tripod/QuadVee roster printing
-    supersedes the old one-pilot rendering deferral at that scope;
-    authoring/persistence remains under 4.1. Earlier seven vehicle BV.source
-    residuals below are historical, #3127 changes source BAR loading and sheet
-    BV assertions; the old seven-row count is not a current census. Evidence:
+  - OPEN, C3: unit and weapon quirks are never printed, because printing has
+    no quirk code: no file under `src/services/printing` or
+    `src/types/printing` mentions quirks on main `ce1de4209` (2026-12-09).
+    This is missing work, not just missing proof. Complete all-family figure,
+    location, pilot quirk and SPA proof is also not recorded. Supplied
+    Tripod/QuadVee roster printing supersedes the old one-pilot rendering
+    deferral at that scope; authoring/persistence remains under 4.1. Vehicle
+    `BV.source` residuals are 0: #3127 (`0a28dca8f`) cleared them, and every
+    catalog record-sheet snapshot on main `ce1de4209` records `"counts": {}`
+    and `"rejected": 0`, including vehicles 1,444 of 1,444
+    (`src/__tests__/service/printing/__snapshots__/catalogRecordSheets.vehicles.test.ts.snap`;
+    the check is
+    `src/__tests__/service/printing/catalogRecordSheets.helpers.ts:685`).
+    Execution: hosted PR Checks main-push run 48284871180 on `ce1de4209`
+    passed `catalogRecordSheets.vehicles.test.ts` (Unit Tests (1/4), job
+    148236882268). #3127's own POST-MERGE receipt above stays OPEN; this note
+    ran nothing locally. The seven-residual text below is historical.
+    Evidence:
     `parity-4.3-a/`, `parity-4.3-b/`, `parity-4.3-c/`, `parity-4.3-d/`,
     `parity-5.2-c/PLAN.md`. Close with every applicable family field and
     identity checked against the same domain result, plus native overflow and
