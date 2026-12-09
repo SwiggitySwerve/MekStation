@@ -17,7 +17,10 @@ import {
 } from '@/components/campaign/coop';
 import { isElectron } from '@/components/settings/useElectron';
 import { EmptyState, PageLayout } from '@/components/ui';
-import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import {
+  isLifecycleRefusalCode,
+  LIFECYCLE_UNSUPPORTED_CODE,
+} from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -162,6 +165,7 @@ export function useCampaignRouteLoader({
   const saveState = useCampaignPersistenceStore((state) => state.saveState);
   const baseVersion = useCampaignPersistenceStore((state) => state.baseVersion);
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
+  const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
     null,
   );
@@ -191,7 +195,13 @@ export function useCampaignRouteLoader({
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
       return;
     }
-    if (requestedCampaignId === routeCampaignId && saveState !== 'error') {
+    // A reader-gate refusal (S1b) is final for this build: only a reload into
+    // a newer one clears it, so asking again would loop without end.
+    const refusedByReaderGate = isLifecycleRefusalCode(saveRefusal?.code);
+    if (
+      requestedCampaignId === routeCampaignId &&
+      (saveState !== 'error' || refusedByReaderGate)
+    ) {
       return;
     }
 
@@ -206,6 +216,7 @@ export function useCampaignRouteLoader({
     rehydratedCampaignId,
     requestedCampaignId,
     routeCampaignId,
+    saveRefusal,
     saveState,
   ]);
 
