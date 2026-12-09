@@ -40,6 +40,7 @@ import {
   AerospaceActions,
   AerospaceStore,
   CreateAerospaceOptions,
+  aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createAerospaceMountedEquipment,
   createEmptyAerospaceArmorAllocation,
@@ -167,9 +168,20 @@ function createAerospaceStructureActions(
       set(modifiedPatch({ structuralIntegrity: Math.max(1, si) })),
     setCockpitType: (cockpitType) => set(modifiedPatch({ cockpitType })),
     setHeatSinks: (count) =>
-      set(modifiedPatch({ heatSinks: Math.max(0, count) })),
+      set((state) => {
+        const heatSinks = Math.max(0, count);
+        return modifiedPatch({
+          heatSinks,
+          heatSinkPool: aerospaceHeatSinkPool(heatSinks, state.doubleHeatSinks),
+        });
+      }),
     setDoubleHeatSinks: (doubleHeatSinks) =>
-      set(modifiedPatch({ doubleHeatSinks })),
+      set((state) =>
+        modifiedPatch({
+          doubleHeatSinks,
+          heatSinkPool: aerospaceHeatSinkPool(state.heatSinks, doubleHeatSinks),
+        }),
+      ),
     setCrew: (crew) => set(modifiedPatch({ crew })),
   };
 }

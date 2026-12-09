@@ -67,6 +67,24 @@ describe('calculateFuelPoints (tons × pts-per-ton, floored)', () => {
     expect(calculateFuelPoints(0.51, AerospaceEngineType.FUSION)).toBe(40);
   });
 
+  it('round-trips catalog fuel points through tons without losing a point', () => {
+    // The loader stores fuelTons = fuelPoints / rate; 123 / 60 * 60 is
+    // 122.99999999999999 in floating point. Pinned MegaMek floors with a
+    // 0.001 tolerance (Aero.java:1082 at 48fcb2f64:
+    // `fuel = (int) Math.floor(pointsPerTon * fuelTons + 0.001)`).
+    expect(calculateFuelPoints(123 / 60, AerospaceEngineType.FUEL_CELL)).toBe(
+      123,
+    );
+    for (const engine of Object.values(AerospaceEngineType)) {
+      const rate = FUEL_POINTS_PER_TON[engine];
+      for (let points = 0; points <= 3000; points++) {
+        if (calculateFuelPoints(points / rate, engine) !== points) {
+          throw new Error(`${engine}: ${points} points round-trip lost`);
+        }
+      }
+    }
+  });
+
   it('returns 0 for zero fuel tonnage', () => {
     expect(calculateFuelPoints(0, AerospaceEngineType.FUSION)).toBe(0);
   });

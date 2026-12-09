@@ -401,6 +401,17 @@ export interface CreateAerospaceOptions {
  * AeroSpaceFighter → ETYPE_AEROSPACE_FIGHTER, ConvFighter → ETYPE_CONV_FIGHTER,
  * SmallCraft → ETYPE_SMALL_CRAFT (megamek/common/units/*.java getEntityType).
  */
+/**
+ * Heat dissipation capacity: one point per single sink, two per double
+ * (MegaMek Aero.getHeatCapacity: activeSinks × (heatType + 1)).
+ */
+export function aerospaceHeatSinkPool(
+  heatSinks: number,
+  doubleHeatSinks: boolean,
+): number {
+  return heatSinks * (doubleHeatSinks ? 2 : 1);
+}
+
 export function unitTypeForAerospaceSubType(
   subType: AerospaceSubType,
 ): AerospaceState['unitType'] {
@@ -501,7 +512,7 @@ export function createDefaultAerospaceState(
     }),
     cockpitType: AerospaceCockpitType.STANDARD,
     heatSinks: 10, // Default 10 heat sinks
-    heatSinkPool: 10,
+    heatSinkPool: aerospaceHeatSinkPool(10, false),
     doubleHeatSinks: false,
 
     // Armor
