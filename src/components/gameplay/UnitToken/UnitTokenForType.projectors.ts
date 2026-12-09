@@ -127,6 +127,31 @@ export function projectEvents(
   };
 }
 
+/**
+ * A token's event state under fog. While the unit is visible, its persistent
+ * state (pilot unconscious or killed, destroyed) is current information, so
+ * it comes from every event, including those it took while unseen. One-shot
+ * animations (damage floaters, crit and pilot-wound pulses) come only from
+ * `witnessedEvents`, so nothing that happened in fog replays when the unit
+ * comes back into view.
+ */
+export function projectTokenEventState(
+  unitId: string,
+  events: readonly IGameEvent[] | undefined,
+  witnessedEvents: readonly IGameEvent[] | undefined,
+  visibility: IViewerVisibility,
+): IUnitEventState {
+  const current = projectEvents(unitId, events, visibility);
+  if (!visibility.visibleToViewer || witnessedEvents === events) return current;
+  const witnessed = projectEvents(unitId, witnessedEvents, visibility);
+  return {
+    ...witnessed,
+    unconscious: current.unconscious,
+    killed: current.killed,
+    destroyed: current.destroyed,
+  };
+}
+
 function isUnitDestroyedIn(
   unitId: string,
   events: readonly IGameEvent[],
@@ -199,5 +224,30 @@ export function projectThermalVisualState(
     startupAttemptId,
     startupSucceeded,
     ammoExplosionRisk,
+  };
+}
+
+/**
+ * A token's heat state under fog. While the unit is visible, heat, shutdown
+ * and ammo risk are its current state, so they come from every event; the
+ * one-shot startup pulse comes only from `witnessedEvents`.
+ */
+export function projectTokenThermalState(
+  unitId: string,
+  events: readonly IGameEvent[] | undefined,
+  witnessedEvents: readonly IGameEvent[] | undefined,
+  visibility: IViewerVisibility,
+): UnitThermalVisualState {
+  const current = projectThermalVisualState(unitId, events, visibility);
+  if (!visibility.visibleToViewer || witnessedEvents === events) return current;
+  const witnessed = projectThermalVisualState(
+    unitId,
+    witnessedEvents,
+    visibility,
+  );
+  return {
+    ...current,
+    startupAttemptId: witnessed.startupAttemptId,
+    startupSucceeded: witnessed.startupSucceeded,
   };
 }

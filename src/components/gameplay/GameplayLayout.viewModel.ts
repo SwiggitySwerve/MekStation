@@ -156,8 +156,11 @@ function buildFogProjection(
   visibility: ITokenVisibility,
 ): IFogProjection {
   if (params.config.fogOfWar !== true) return {};
-  if (visibility.isOwnedSide) return { sensorRange: DEFAULT_FOG_SENSOR_RANGE };
-  if (visibility.isVisibleEnemy) return {};
+  // Under fog every token is marked; the map withholds an unmarked one.
+  if (visibility.isOwnedSide) {
+    return { fogStatus: 'visible', sensorRange: DEFAULT_FOG_SENSOR_RANGE };
+  }
+  if (visibility.isVisibleEnemy) return { fogStatus: 'visible' };
   const observed = params.fogContactMemory?.get(unitId);
   return {
     fogStatus: 'lastKnown',

@@ -6,7 +6,7 @@ import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 
 import { BattleArmorToken } from './BattleArmorToken';
-import { projectEvents } from './UnitTokenForType.projectors';
+import { projectTokenEventState } from './UnitTokenForType.projectors';
 
 export type BattleArmorPassengerToken = Extract<
   IUnitToken,
@@ -130,7 +130,10 @@ export interface BattleArmorPassengerBadgesProps {
   readonly hostToken: IUnitToken;
   readonly displayPosition: IHexCoordinate;
   readonly allTokens?: readonly IUnitToken[];
+  /** Events witnessed on arrival: drive one-shot effects. */
   readonly events?: readonly IGameEvent[];
+  /** Every event: current state of passengers the viewer can see. */
+  readonly allEvents?: readonly IGameEvent[];
   readonly electedSpotters: readonly ElectedSpotterSummary[];
   readonly onClick: (unitId: string) => void;
   readonly onDoubleClick?: (unitId: string) => void;
@@ -141,6 +144,7 @@ export function BattleArmorPassengerBadges({
   displayPosition,
   allTokens,
   events,
+  allEvents,
   electedSpotters,
   onClick,
   onDoubleClick,
@@ -154,9 +158,12 @@ export function BattleArmorPassengerBadges({
         const visibleToViewer =
           isTokenVisibleToViewer(passenger) &&
           isTokenVisibleToViewer(hostToken);
-        const passengerEventState = projectEvents(passenger.unitId, events, {
-          visibleToViewer,
-        });
+        const passengerEventState = projectTokenEventState(
+          passenger.unitId,
+          allEvents ?? events,
+          events,
+          { visibleToViewer },
+        );
         const passengerIsSpotter = electedSpotters.some(
           (spotter) => spotter.spotterId === passenger.unitId,
         );

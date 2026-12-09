@@ -65,7 +65,9 @@ export function formatIsometricSceneTokenLabel({
     visibleToViewer ? `source position ${formatHexKey(token.position)}` : '',
     visibleToViewer ? `facing ${token.facing}` : '',
     ...formatIsometricSceneTokenTypeParts(token),
-    token.fogStatus ? `visibility ${token.fogStatus}` : '',
+    token.fogStatus && token.fogStatus !== 'visible'
+      ? `visibility ${token.fogStatus}`
+      : '',
     combatProjectionValidTarget === undefined
       ? ''
       : `combat projection target ${combatProjectionValidTarget ? 'valid' : 'blocked'}`,

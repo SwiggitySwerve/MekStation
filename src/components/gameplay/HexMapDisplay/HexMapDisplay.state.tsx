@@ -13,6 +13,8 @@ import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import {
+  useEffectiveHexTerrain,
+  useFogSafeTokens,
   useHasActiveMovementAnimation,
   useHoverIsometricOccluderInfo,
   useHoverUnreachableReason,
@@ -24,7 +26,6 @@ import {
 import { buildIsometricSceneItems } from './HexMapDisplay.isometric';
 import { renderHexCell as renderHexCellElement } from './HexMapDisplay.renderHexCell';
 import {
-  buildEffectiveHexTerrainFromProjectionFrame,
   EMPTY_ATTACK_RANGE,
   EMPTY_EVENTS,
   EMPTY_HEX_TERRAIN,
@@ -62,7 +63,8 @@ const ELEVATION_BADGE_MIN_ZOOM = 0.75;
 export function useHexMapDisplayState({
   mapId = 'default-map',
   radius,
-  tokens,
+  tokens: suppliedTokens,
+  fogOfWar = false,
   events = EMPTY_EVENTS,
   selectedHex,
   hexTerrain = EMPTY_HEX_TERRAIN,
@@ -86,6 +88,7 @@ export function useHexMapDisplayState({
   showCoordinates = false,
 }: HexMapDisplayProps): HexMapDisplayState {
   const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
+  const tokens = useFogSafeTokens(suppliedTokens, fogOfWar);
   const activeAnimations = useAnimationQueue((s) => s.active);
   const screenShake = useScreenShake({ events, tokens });
   const interaction = useMapInteraction(radius, projectionMode);
@@ -99,13 +102,9 @@ export function useHexMapDisplayState({
     interaction.showElevationBadges &&
     interaction.zoom >= ELEVATION_BADGE_MIN_ZOOM;
   const hexes = useMemo(() => generateHexesInRadius(radius), [radius]);
-  const effectiveHexTerrain = useMemo(
-    () =>
-      buildEffectiveHexTerrainFromProjectionFrame(
-        hexTerrain,
-        suppliedTacticalProjectionFrame,
-      ),
-    [hexTerrain, suppliedTacticalProjectionFrame],
+  const effectiveHexTerrain = useEffectiveHexTerrain(
+    hexTerrain,
+    suppliedTacticalProjectionFrame,
   );
   const terrainLookup = useTerrainLookup(effectiveHexTerrain);
   const movementRangeLookup = useMovementRangeLookup(movementRange);
@@ -119,8 +118,7 @@ export function useHexMapDisplayState({
     terrainLookup,
   });
 
-  const selectedToken = useSelectedToken(tokens);
-  const selectedUnitPosition = selectedToken?.position ?? null;
+  const { selectedToken, selectedUnitPosition } = useSelectedToken(tokens);
   const movementAnimationsByUnit = useMovementAnimationsByUnit(
     activeAnimations,
     mapId,

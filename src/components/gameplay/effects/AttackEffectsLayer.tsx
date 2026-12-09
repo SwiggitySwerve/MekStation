@@ -61,12 +61,19 @@ export function AttackEffectsLayer({
     [viewerUnitIds],
   );
   const witnessedEvents = useWitnessedEvents(events, isWitnessed) ?? events;
+  // ...and only while both ends are still visible: geometry reads each end's
+  // current token hex on every render, so an attack whose end drops into fog
+  // mid-animation stops drawing instead of following that unit's live hex.
   const effectEvents = useMemo(
     () =>
       witnessedEvents
         .map(toSupportedAttackEvent)
-        .filter((event): event is SupportedAttackEvent => event !== null),
-    [witnessedEvents],
+        .filter(
+          (event): event is SupportedAttackEvent =>
+            event !== null &&
+            isAttackVisibleToViewer(event.payload, viewerUnitIds),
+        ),
+    [witnessedEvents, viewerUnitIds],
   );
 
   useEffect(

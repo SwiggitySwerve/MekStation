@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IUnitToken } from '@/types/gameplay';
 
 import { pixelToHex } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
@@ -9,10 +9,11 @@ import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { noopInteraction } from './GameplayLayout.sections';
+import { tokenDisplayPosition } from './UnitToken/UnitTokenForType.state';
 
 interface UseGameplayLayoutControlsParams {
-  readonly currentState: IGameSession['currentState'];
-  readonly selectedUnit: IUnitGameState | null;
+  /** Map tokens: the camera centres on a unit's displayed (ghost) hex. */
+  readonly tokens: readonly IUnitToken[];
   readonly selectedUnitId: string | null;
   readonly mapInteraction: MapInteractionState | null;
   readonly onUnitSelect: (unitId: string | null) => void;
@@ -32,8 +33,7 @@ export interface GameplayLayoutControls {
 }
 
 export function useGameplayLayoutControls({
-  currentState,
-  selectedUnit,
+  tokens,
   selectedUnitId,
   mapInteraction,
   onUnitSelect,
@@ -74,20 +74,21 @@ export function useGameplayLayoutControls({
   );
   const handleTokenDoubleClick = useCallback(
     (unitId: string) => {
-      const unitState = currentState.units[unitId];
-      if (!unitState || !unitState.position) return;
+      const token = tokens.find((candidate) => candidate.unitId === unitId);
+      if (!token) return;
       onUnitSelect(unitId);
-      mapInteraction?.centerOn(unitState.position, {
+      mapInteraction?.centerOn(tokenDisplayPosition(token), {
         animate: true,
         bumpLowZoom: true,
       });
     },
-    [currentState.units, onUnitSelect, mapInteraction],
+    [tokens, onUnitSelect, mapInteraction],
   );
+  const selectedToken = tokens.find((token) => token.unitId === selectedUnitId);
 
   useGameplayHotkeys({
     camera,
-    selectedUnitHex: selectedUnit?.position ?? null,
+    selectedUnitHex: selectedToken ? tokenDisplayPosition(selectedToken) : null,
     onToggleMinimap: handleToggleMinimap,
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,

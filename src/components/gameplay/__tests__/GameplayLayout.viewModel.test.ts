@@ -193,7 +193,7 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
 
     // 1) Contact observed in the open at (0,1).
     const seen = buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid);
-    expect(seen?.fogStatus).toBeUndefined();
+    expect(seen?.fogStatus).toBe('visible');
 
     // 2) Contact slips behind the woods to (3,0) — ghost must freeze
     //    at the last OBSERVED hex (0,1), not the live position.
@@ -224,7 +224,7 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
 
     // Re-acquired on a clear line at (0,2)…
     const reacquired = buildTargetToken({ q: 0, r: 2 }, fogContactMemory, grid);
-    expect(reacquired?.fogStatus).toBeUndefined();
+    expect(reacquired?.fogStatus).toBe('visible');
 
     // …then lost again: the ghost now freezes at the NEW last-seen hex.
     const lostAgain = buildTargetToken({ q: 4, r: 0 }, fogContactMemory, grid);
@@ -292,8 +292,44 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
       grid,
       Facing.Southwest,
     );
-    expect(reacquired?.fogStatus).toBeUndefined();
+    expect(reacquired?.fogStatus).toBe('visible');
     expect(reacquired?.facing).toBe(Facing.Southwest);
+  });
+
+  it('keeps the facing seen in view when a never-observed contact turns after dropping back into fog', () => {
+    const grid = makeWoodsGrid();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
+
+    // Never observed: neutral facing.
+    const unseen = buildTargetToken(
+      { q: 3, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.South,
+    );
+    expect(unseen?.facing).toBe(NEVER_OBSERVED_CONTACT_FACING);
+    // In view facing Northeast.
+    const seen = buildTargetToken(
+      { q: 0, r: 1 },
+      fogContactMemory,
+      grid,
+      Facing.Northeast,
+    );
+    expect(seen).toMatchObject({
+      fogStatus: 'visible',
+      facing: Facing.Northeast,
+    });
+    // Back in fog, it turns: the ghost keeps the facing seen in view.
+    const hiddenAgain = buildTargetToken(
+      { q: 3, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.Northwest,
+    );
+    expect(hiddenAgain).toMatchObject({
+      fogStatus: 'lastKnown',
+      facing: Facing.Northeast,
+    });
   });
 
   it('shows a never-observed contact at the neutral facing, not its live one', () => {
@@ -371,7 +407,11 @@ describe('buildGameplayTokens', () => {
       isValidTarget: true,
       isActiveTarget: true,
     });
-    expect(target?.fogStatus).toBeUndefined();
+    // Under fog every token is marked, so the map can withhold an unmarked one.
+    expect(target?.fogStatus).toBe('visible');
+    expect(tokens.find((token) => token.unitId === 'attacker')?.fogStatus).toBe(
+      'visible',
+    );
   });
 
   it('marks the active unit, but never a fog-hidden one', () => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
@@ -23,6 +23,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
+import { withholdUnmarkedFogTokens } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
@@ -86,11 +87,16 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const fogOfWar = session.config.fogOfWar === true;
+  const mapTokens = useMemo(
+    () => withholdUnmarkedFogTokens(tokens, fogOfWar),
+    [tokens, fogOfWar],
+  );
   // Tweens AI and remote moves from the full log (the map itself gets the
   // event list held back for running animations).
   useLiveMovementAnimations({
     events: session.events,
-    tokens,
+    tokens: mapTokens,
     mapId: session.id,
   });
   const composerActive = Boolean(intentComposer?.composerActive);
@@ -106,6 +112,7 @@ export function GameplayMapPanel({
         <HexMapDisplay
           radius={session.config.mapRadius}
           tokens={tokens}
+          fogOfWar={fogOfWar}
           mapId={session.id}
           events={visibleEvents}
           selectedHex={selectedUnit?.position || null}

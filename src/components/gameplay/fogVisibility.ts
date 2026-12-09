@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
@@ -6,10 +6,13 @@ import type { IGameEvent, IUnitToken } from '@/types/gameplay';
  * Whether the viewing side can currently see a token's unit — the one rule
  * every per-unit map effect, animation and accessible label gates on.
  *
- * Fails closed: only a token with no fog status (fog off, an owned unit, or
- * an enemy in sight) or an explicit `'visible'` counts. `'lastKnown'`,
- * `'hidden'` and a unit with no token are not visible, so an effect about
- * such a unit draws nothing and its label carries no live hex or facing.
+ * Fails closed: only an explicit `'visible'`, or no fog status at all,
+ * counts. With fog on, the gameplay view model marks every token, and the
+ * map withholds any token it left unmarked (`withholdUnmarkedFogTokens`), so
+ * a token with no status only reaches this check when fog is off (replays,
+ * spectators, server-projected multiplayer). `'lastKnown'`, `'hidden'` and a
+ * unit with no token are not visible, so an effect about such a unit draws
+ * nothing and its label carries no live hex or facing.
  */
 export function isTokenVisibleToViewer(token: IUnitToken | undefined): boolean {
   if (!token) return false;
@@ -28,12 +31,33 @@ export function visibleUnitIds(
 }
 
 /**
+ * Under fog, drop every token without a fog status. The view model gives
+ * each token one when fog is on, so an unmarked token came from a path that
+ * skipped the fog projection; withholding it keeps its live hex and state
+ * off every map layer. With fog off, tokens pass through unchanged.
+ */
+export function withholdUnmarkedFogTokens(
+  tokens: readonly IUnitToken[],
+  fogOfWar: boolean,
+): readonly IUnitToken[] {
+  if (!fogOfWar || tokens.every((token) => token.fogStatus !== undefined)) {
+    return tokens;
+  }
+  return tokens.filter((token) => token.fogStatus !== undefined);
+}
+
+const NO_VERDICTS: ReadonlyMap<string, boolean> = new Map();
+
+/**
  * Keep only the events the viewer witnessed when they first arrived. Each
- * event is judged once, on the first render that sees it, and the verdict
- * sticks: a contact that comes back into view never replays the hits, crits
- * and attacks it took in fog (the effect components animate any event id
- * they have not seen yet), and what was witnessed stays counted after the
- * unit drops back into fog.
+ * event is judged once, on the first committed render that sees it, and the
+ * verdict sticks: a contact that comes back into view never replays the
+ * hits, crits and attacks it took in fog (the effect components animate any
+ * event id they have not seen yet), and what was witnessed stays counted
+ * after the unit drops back into fog.
+ *
+ * Render stays pure: new verdicts are kept with the memoised result and only
+ * stored after commit, so a render React discards leaves no verdict behind.
  *
  * `isWitnessed` must be stable between renders (wrap it in `useCallback`).
  */
@@ -42,19 +66,28 @@ export function useWitnessedEvents(
   isWitnessed: (event: IGameEvent) => boolean,
 ): readonly IGameEvent[] | undefined {
   const verdictsRef = useRef<Map<string, boolean>>(new Map());
-  return useMemo(() => {
-    if (!events) return events;
-    const verdicts = verdictsRef.current;
+  const judgement = useMemo(() => {
+    if (!events) return { witnessed: events, newVerdicts: NO_VERDICTS };
+    const stored = verdictsRef.current;
+    const newVerdicts = new Map<string, boolean>();
     let dropped = false;
     const witnessed = events.filter((event) => {
-      let verdict = verdicts.get(event.id);
+      let verdict = stored.get(event.id);
       if (verdict === undefined) {
         verdict = isWitnessed(event);
-        verdicts.set(event.id, verdict);
+        newVerdicts.set(event.id, verdict);
       }
       if (!verdict) dropped = true;
       return verdict;
     });
-    return dropped ? witnessed : events;
+    return { witnessed: dropped ? witnessed : events, newVerdicts };
   }, [events, isWitnessed]);
+  // Layout effect: stored before any later render can re-judge the event.
+  useLayoutEffect(() => {
+    const stored = verdictsRef.current;
+    judgement.newVerdicts.forEach((verdict, id) => {
+      if (!stored.has(id)) stored.set(id, verdict);
+    });
+  }, [judgement]);
+  return judgement.witnessed;
 }

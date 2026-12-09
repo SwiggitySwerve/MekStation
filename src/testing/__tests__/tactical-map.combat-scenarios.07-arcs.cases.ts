@@ -67,7 +67,7 @@ describe('tactical map combat scenarios', () => {
       isValidTarget: true,
       isActiveTarget: true,
     });
-    expect(visibleTarget?.fogStatus).toBeUndefined();
+    expect(visibleTarget?.fogStatus).toBe('visible');
 
     const blockedTarget = combatScenario.tacticalMapFogLosTokens.find(
       (token) => token.unitId === combatScenario.tacticalMapFogLosTargetId,

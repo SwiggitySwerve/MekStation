@@ -45,8 +45,8 @@ import {
   tokenTweenPath,
 } from './UnitTokenForType.metadata';
 import {
-  projectEvents,
-  projectThermalVisualState,
+  projectTokenEventState,
+  projectTokenThermalState,
 } from './UnitTokenForType.projectors';
 import { renderUnitTokenForType } from './UnitTokenForType.renderers';
 import {
@@ -123,17 +123,17 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
   const witnessedEvents = useWitnessedEvents(events, isWitnessed);
   const eventState = useMemo(
     () =>
-      projectEvents(token.unitId, visibleToViewer ? witnessedEvents : events, {
+      projectTokenEventState(token.unitId, events, witnessedEvents, {
         visibleToViewer,
       }),
     [token.unitId, events, witnessedEvents, visibleToViewer],
   );
   const thermalVisualState = useMemo(
     () =>
-      projectThermalVisualState(token.unitId, witnessedEvents, {
+      projectTokenThermalState(token.unitId, events, witnessedEvents, {
         visibleToViewer,
       }),
-    [token.unitId, witnessedEvents, visibleToViewer],
+    [token.unitId, events, witnessedEvents, visibleToViewer],
   );
   const movementAnimationId = movementAnimation?.id;
   const animationPath = movementAnimation?.path;
@@ -246,6 +246,7 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
       wrapperProps={wrapperProps}
       tokenAriaLabel={tokenAriaLabel}
       events={witnessedEvents}
+      allEvents={events}
       thermalVisualState={thermalVisualState}
       allTokens={allTokens}
       electedSpotters={shellSpotters}
