@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { TERRAIN_ART_BASE_FILLS as BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
+
 /**
  * Shared clip polygon for all terrain symbols — matches the flat-top
  * hex shape at the 200x200 viewBox used by the source assets.
@@ -58,7 +60,7 @@ function SymbolBody({
 export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   clear: () => (
     <SymbolBody shape="grass-wash" label="Clear terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#e6f4d8" />
+      <rect width="200" height="200" fill={BASE_FILLS.clear} />
       <g
         stroke="#a6c482"
         strokeWidth={1.2}
@@ -80,7 +82,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'light-woods': () => (
     <SymbolBody shape="triangular-canopy" label="Light woods terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#d8e9c4" />
+      <rect width="200" height="200" fill={BASE_FILLS['light-woods']} />
       <g
         fill="#4a7a2f"
         stroke="#2f5019"
@@ -102,7 +104,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'heavy-woods': () => (
     <SymbolBody shape="triangular-canopy-dense" label="Heavy woods terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#b8d4a0" />
+      <rect width="200" height="200" fill={BASE_FILLS['heavy-woods']} />
       <g
         fill="#2f5019"
         stroke="#1e3510"
@@ -130,7 +132,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'light-building': () => (
     <SymbolBody shape="rectangular-outline" label="Light building terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#d4d4d4" />
+      <rect width="200" height="200" fill={BASE_FILLS['light-building']} />
       <rect
         x="70"
         y="70"
@@ -156,7 +158,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'medium-building': () => (
     <SymbolBody shape="rectangular-outline" label="Medium building terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#c4c4c4" />
+      <rect width="200" height="200" fill={BASE_FILLS['medium-building']} />
       <rect
         x="60"
         y="50"
@@ -196,7 +198,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'heavy-building': () => (
     <SymbolBody shape="rectangular-outline" label="Heavy building terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#b5b5b5" />
+      <rect width="200" height="200" fill={BASE_FILLS['heavy-building']} />
       <rect
         x="40"
         y="40"
@@ -251,7 +253,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'hardened-building': () => (
     <SymbolBody shape="rectangular-outline" label="Hardened building terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#a6a6a6" />
+      <rect width="200" height="200" fill={BASE_FILLS['hardened-building']} />
       <rect
         x="40"
         y="40"
@@ -282,7 +284,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'shallow-water': () => (
     <SymbolBody shape="wave-pattern" label="Shallow water terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#bce3f5" />
+      <rect width="200" height="200" fill={BASE_FILLS['shallow-water']} />
       <g stroke="#5ba8d2" strokeWidth={1.5} fill="none" strokeLinecap="round">
         <path d="M20,60 Q30,54 40,60 T60,60" />
         <path d="M80,60 Q90,54 100,60 T120,60" />
@@ -298,7 +300,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   'deep-water': () => (
     <SymbolBody shape="wave-pattern" label="Deep water terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#2a5a8a" />
+      <rect width="200" height="200" fill={BASE_FILLS['deep-water']} />
       <g
         stroke="#c5dceb"
         strokeWidth={2}
@@ -321,7 +323,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   rough: () => (
     <SymbolBody shape="dotted-pattern" label="Rough terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#cdbfa6" />
+      <rect width="200" height="200" fill={BASE_FILLS.rough} />
       <g fill="#6f5a3f">
         <circle cx="30" cy="50" r={3} />
         <circle cx="60" cy="40" r={2} />
@@ -354,7 +356,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   rubble: () => (
     <SymbolBody shape="debris-chunks" label="Rubble terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#9c938a" />
+      <rect width="200" height="200" fill={BASE_FILLS.rubble} />
       <g fill="#5a524a" stroke="#2d2720" strokeWidth={1.2}>
         <polygon points="30,50 50,45 55,65 40,75 25,60" />
         <polygon points="80,40 100,38 105,55 90,60 75,50" />
@@ -399,7 +401,7 @@ export const renderSymbolBody: Record<string, () => React.ReactElement> = {
   ),
   pavement: () => (
     <SymbolBody shape="gridded-pattern" label="Pavement terrain">
-      <rect x="0" y="0" width="200" height="200" fill="#bfbcb7" />
+      <rect width="200" height="200" fill={BASE_FILLS.pavement} />
       <g stroke="#6a665e" strokeWidth={1.5}>
         <line x1="0" y1="50" x2="200" y2="50" />
         <line x1="0" y1="100" x2="200" y2="100" />
