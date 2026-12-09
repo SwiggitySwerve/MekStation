@@ -177,7 +177,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
     });
   });
 
-  it('uses rendered unit scope and preserves mounted controller state across unit switches', async () => {
+  it('uses rendered unit scope and remounts the editor subtree on a unit switch', async () => {
     const show = Object.getOwnPropertyDescriptor(
       HTMLDialogElement.prototype,
       'showModal',
@@ -224,8 +224,9 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
         secondId,
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // The router boundary is keyed per unit, so editor state starts fresh.
       expect(
-        screen.getByRole('button', { name: 'Controller 1' }),
+        screen.getByRole('button', { name: 'Controller 0' }),
       ).toBeInTheDocument();
       expect(mockRoutingConfirm).not.toHaveBeenCalled();
     } finally {
