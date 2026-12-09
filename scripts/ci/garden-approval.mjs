@@ -36,13 +36,13 @@ export function validateApprovalRecord(record) {
     if (!Number.isSafeInteger(entry.pr) || entry.pr < 1)
       return `${where}.pr must be a PR number`;
     if (!login(entry.key)) return `${where}.key must be a budget key`;
-    const validFrom = entry.from === null || Number.isFinite(entry.from);
     if (
-      !validFrom ||
-      !Number.isFinite(entry.to) ||
-      (entry.from === null && entry.to <= 0)
+      !(entry.from === null || Number.isFinite(entry.from)) ||
+      !Number.isFinite(entry.to)
     )
-      return `${where}.from must be a number or null (new budget with positive .to) and .to must be a number`;
+      return `${where}.from must be a number or null, and .to a number`;
+    if (entry.from === null && entry.to <= 0)
+      return `${where}.to must be positive for a new budget (from: null)`;
     if (
       !keysAre(entry.ruling, ['section', 'quote']) ||
       typeof entry.ruling.section !== 'string' ||

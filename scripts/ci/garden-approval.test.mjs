@@ -370,7 +370,9 @@ test('a new budget key (before: null) passes with a matching from: null base rec
   );
 
   // Also passes with a PARITY-PLAN §N ruling section and real budgetRaises output.
+  // The base must not have the key yet, even once the producer job lands.
   const base = loadBudgets();
+  delete base.timeouts['web-build'];
   const next = structuredClone(base);
   next.timeouts['web-build'] = {
     minutes: 4,
