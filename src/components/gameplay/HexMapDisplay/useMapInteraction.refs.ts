@@ -24,11 +24,23 @@ export function useLatestMapInteractionRefs({
   const viewBoxRef = useRef(viewBox);
   viewBoxRef.current = viewBox;
 
+  // panRef/zoomRef hold the LIVE camera: a gesture moves them ahead of
+  // React state (see useMapInteraction.gesturePreview). Re-sync them
+  // only when the state itself changes, so an unrelated re-render in
+  // the middle of a drag doesn't snap the camera back.
   const panRef = useRef(pan);
-  panRef.current = pan;
+  const syncedPanRef = useRef(pan);
+  if (syncedPanRef.current !== pan) {
+    syncedPanRef.current = pan;
+    panRef.current = pan;
+  }
 
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  const syncedZoomRef = useRef(zoom);
+  if (syncedZoomRef.current !== zoom) {
+    syncedZoomRef.current = zoom;
+    zoomRef.current = zoom;
+  }
 
   const layerInteractionRef = useRef(layerInteraction);
   layerInteractionRef.current = layerInteraction;

@@ -2,12 +2,12 @@ import {
   useCallback,
   type Dispatch,
   type MutableRefObject,
-  type RefObject,
   type SetStateAction,
 } from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import type { ViewportRect } from './useMapInteraction.gesturePreview';
 import type { IMapLayerInteractionState } from './useMapLayerState';
 
 import {
@@ -33,6 +33,11 @@ export interface MapCameraActions {
     nextZoom: number,
     cursorPoint?: { x: number; y: number },
   ) => void;
+  /** The camera `zoomTo` would land on, from the live camera. */
+  readonly zoomedCamera: (
+    nextZoom: number,
+    cursorPoint?: { x: number; y: number },
+  ) => { readonly pan: CameraPoint; readonly zoom: number };
   readonly centerOn: (
     hex: IHexCoordinate,
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
@@ -40,7 +45,7 @@ export interface MapCameraActions {
 }
 
 export function useMapCameraActions({
-  svgRef,
+  viewportRect,
   setPan,
   setZoom,
   viewBoxRef,
@@ -49,7 +54,7 @@ export function useMapCameraActions({
   layerInteractionRef,
   easeRafRef,
 }: {
-  readonly svgRef: RefObject<SVGSVGElement | null>;
+  readonly viewportRect: () => ViewportRect | null;
   readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
   readonly setZoom: Dispatch<SetStateAction<number>>;
   readonly viewBoxRef: MutableRefObject<ViewBox>;
@@ -64,42 +69,50 @@ export function useMapCameraActions({
     [viewBoxRef],
   );
 
+  // panBy/zoomTo start from the live camera (panRef/zoomRef), which a
+  // gesture in flight may have moved ahead of React state, and write it
+  // straight back so calls in the same tick compose.
   const panBy = useCallback(
     (dx: number, dy: number) => {
-      setPan((prev) =>
-        clampPan({ x: prev.x + dx, y: prev.y + dy }, zoomRef.current),
+      const next = clampPan(
+        { x: panRef.current.x + dx, y: panRef.current.y + dy },
+        zoomRef.current,
       );
+      panRef.current = next;
+      setPan(next);
     },
-    [clampPan, setPan, zoomRef],
+    [clampPan, panRef, setPan, zoomRef],
+  );
+
+  const zoomedCamera = useCallback(
+    (nextZoom: number, cursorPoint?: { x: number; y: number }) => {
+      const zoom = clamp(nextZoom, ZOOM_MIN, ZOOM_MAX);
+      const rect = cursorPoint ? viewportRect() : null;
+      if (!cursorPoint || !rect || rect.width === 0 || rect.height === 0) {
+        return { pan: panRef.current, zoom };
+      }
+      const pan = cursorAnchoredPan({
+        clampedZoom: zoom,
+        cursorPoint,
+        currentPan: panRef.current,
+        currentZoom: zoomRef.current,
+        svgBounds: rect,
+        viewBox: viewBoxRef.current,
+      });
+      return { pan, zoom };
+    },
+    [panRef, viewBoxRef, viewportRect, zoomRef],
   );
 
   const zoomTo = useCallback(
     (nextZoom: number, cursorPoint?: { x: number; y: number }) => {
-      const clamped = clamp(nextZoom, ZOOM_MIN, ZOOM_MAX);
-      const svg = svgRef.current;
-      if (!svg || !cursorPoint) {
-        setZoom(clamped);
-        return;
-      }
-      const rect = svg.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) {
-        setZoom(clamped);
-        return;
-      }
-      const viewBoxNow = viewBoxRef.current;
-      setPan((prev) =>
-        cursorAnchoredPan({
-          clampedZoom: clamped,
-          cursorPoint,
-          currentPan: prev,
-          currentZoom: zoomRef.current,
-          svgBounds: rect,
-          viewBox: viewBoxNow,
-        }),
-      );
-      setZoom(clamped);
+      const next = zoomedCamera(nextZoom, cursorPoint);
+      panRef.current = next.pan;
+      zoomRef.current = next.zoom;
+      setPan(next.pan);
+      setZoom(next.zoom);
     },
-    [setPan, setZoom, svgRef, viewBoxRef, zoomRef],
+    [panRef, setPan, setZoom, zoomRef, zoomedCamera],
   );
 
   const centerOn = useCallback(
@@ -163,5 +176,5 @@ export function useMapCameraActions({
     ],
   );
 
-  return { clampPan, panBy, zoomTo, centerOn };
+  return { clampPan, panBy, zoomTo, zoomedCamera, centerOn };
 }

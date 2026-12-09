@@ -22,7 +22,12 @@ import { WithdrawControl } from './WithdrawControl';
 
 export const noopInteraction: MapInteractionState = {
   svgRef: { current: null },
+  cameraLayerRef: { current: null },
+  viewportSizerRef: { current: null },
+  viewportSize: null,
   transformedViewBox: '0 0 0 0',
+  renderedViewBox: '0 0 0 0',
+  overscan: 0,
   viewBox: { x: 0, y: 0, width: 0, height: 0 },
   zoom: 1,
   pan: { x: 0, y: 0 },

@@ -24,6 +24,27 @@ import { TerrainPatternDefs } from './Overlays';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+// The board svg sits over the in-flow sizer svg; with overscan it is
+// `margin` px larger than the measured viewport on every side. The
+// negative outline offset keeps the keyboard focus ring inside the
+// visible viewport instead of in the clipped overscan.
+function boardSvgStyle(
+  margin: number,
+  size: { readonly width: number; readonly height: number } | null,
+): React.CSSProperties {
+  if (margin <= 0 || !size) {
+    return { position: 'absolute', left: 0, top: 0 };
+  }
+  return {
+    position: 'absolute',
+    left: -margin,
+    top: -margin,
+    width: size.width + 2 * margin,
+    height: size.height + 2 * margin,
+    outlineOffset: -margin,
+  };
+}
+
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
     className = '',
@@ -93,143 +114,169 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
       }
       style={screenShake.style}
     >
-      <svg
-        ref={interaction.svgRef}
-        viewBox={interaction.transformedViewBox}
-        className="h-full w-full touch-manipulation"
-        // Wheel + touchmove are intentionally NOT bound as React props:
-        // React attaches those listeners passively at the root, so
-        // `preventDefault()` could never cancel page scrolling. The
-        // hook binds non-passive native listeners on this SVG instead
-        // (audit 2026-06-09 G, W5.1a — see useMapInteraction).
-        onMouseDown={interaction.handleMouseDown}
-        onMouseMove={interaction.handleMouseMove}
-        onMouseUp={interaction.handleMouseUp}
-        onMouseLeave={interaction.handleMouseUp}
-        onKeyDown={interaction.handleKeyDown}
-        onTouchStart={interaction.handleTouchStart}
-        onTouchEnd={interaction.handleTouchEnd}
-        onTouchCancel={interaction.handleTouchEnd}
-        tabIndex={0}
-        aria-label="Tactical map battlefield"
-        {...isometricSvgCameraControlAttributes(isIsometricView)}
-        data-testid="hex-grid"
+      {/* Own compositor layer: camera gestures move this wrapper with a
+          transform instead of repainting the board
+          (useMapInteraction.gesturePreview). The empty sizer svg keeps the
+          map's layout exactly as a single in-flow svg had it; the board svg
+          over it overscans the viewport by `interaction.overscan` px so a
+          gesture shows board, not blank edges, and this container clips it. */}
+      <div
+        ref={interaction.cameraLayerRef}
+        className="relative h-full w-full origin-top-left will-change-transform"
+        data-testid="map-camera-layer"
       >
-        <TerrainPatternDefs />
-        <defs>
-          <TerrainSymbolDefs />
-        </defs>
-        <g
-          data-testid="map-projection-layer"
-          data-projection-mode={interaction.projectionMode}
-          data-isometric-rotation-step={interaction.isometricRotationStep}
-          data-tactical-projection-frame-source={tacticalProjectionFrameSource}
-          data-tactical-projection-frame-hex-count={
-            tacticalProjectionFrameHexCount
-          }
-          data-tactical-projection-missing-hexes={
-            tacticalProjectionMissingHexKeys.length > 0
-              ? tacticalProjectionMissingHexKeys.join('|')
-              : undefined
-          }
-          data-tactical-projection-coverage-status={
-            tacticalProjectionMissingHexKeys.length > 0 ? 'partial' : 'complete'
-          }
-          transform={projectionTransform}
+        <svg
+          ref={interaction.viewportSizerRef}
+          viewBox={interaction.transformedViewBox}
+          className="invisible h-full w-full"
+          aria-hidden="true"
+          data-testid="map-viewport-sizer"
+        />
+        <svg
+          ref={interaction.svgRef}
+          viewBox={interaction.renderedViewBox}
+          className="h-full w-full touch-manipulation"
+          style={boardSvgStyle(interaction.overscan, interaction.viewportSize)}
+          // Wheel + touchmove are intentionally NOT bound as React props:
+          // React attaches those listeners passively at the root, so
+          // `preventDefault()` could never cancel page scrolling. The
+          // hook binds non-passive native listeners on this SVG instead
+          // (audit 2026-06-09 G, W5.1a — see useMapInteraction).
+          onMouseDown={interaction.handleMouseDown}
+          onMouseMove={interaction.handleMouseMove}
+          onMouseUp={interaction.handleMouseUp}
+          onMouseLeave={interaction.handleMouseUp}
+          onKeyDown={interaction.handleKeyDown}
+          onTouchStart={interaction.handleTouchStart}
+          onTouchEnd={interaction.handleTouchEnd}
+          onTouchCancel={interaction.handleTouchEnd}
+          tabIndex={0}
+          aria-label="Tactical map battlefield"
+          {...isometricSvgCameraControlAttributes(isIsometricView)}
+          data-testid="hex-grid"
         >
-          {isIsometricView ? (
-            <IsometricSceneLayer
-              items={isometricSceneItems}
-              renderHexCell={renderHexCell}
-              occlusionInfoByUnit={isometricTerrainOcclusionInfoByUnit}
-              occlusionInfosByUnit={isometricTerrainOcclusionInfosByUnit}
-              movementAnimationsByUnit={movementAnimationsByUnit}
-              events={events}
-              tokens={tokens}
-              onTokenClick={handleTokenClick}
-              onTokenDoubleClick={handleTokenDoubleClick}
-              isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+          <TerrainPatternDefs />
+          <defs>
+            <TerrainSymbolDefs />
+          </defs>
+          <g
+            data-testid="map-projection-layer"
+            data-projection-mode={interaction.projectionMode}
+            data-isometric-rotation-step={interaction.isometricRotationStep}
+            data-tactical-projection-frame-source={
+              tacticalProjectionFrameSource
+            }
+            data-tactical-projection-frame-hex-count={
+              tacticalProjectionFrameHexCount
+            }
+            data-tactical-projection-missing-hexes={
+              tacticalProjectionMissingHexKeys.length > 0
+                ? tacticalProjectionMissingHexKeys.join('|')
+                : undefined
+            }
+            data-tactical-projection-coverage-status={
+              tacticalProjectionMissingHexKeys.length > 0
+                ? 'partial'
+                : 'complete'
+            }
+            transform={projectionTransform}
+          >
+            {isIsometricView ? (
+              <IsometricSceneLayer
+                items={isometricSceneItems}
+                renderHexCell={renderHexCell}
+                occlusionInfoByUnit={isometricTerrainOcclusionInfoByUnit}
+                occlusionInfosByUnit={isometricTerrainOcclusionInfosByUnit}
+                movementAnimationsByUnit={movementAnimationsByUnit}
+                events={events}
+                tokens={tokens}
+                onTokenClick={handleTokenClick}
+                onTokenDoubleClick={handleTokenDoubleClick}
+                isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+                tacticalMapProjectionLookup={tacticalMapProjectionLookup}
+                combatProjectionValidTargetUnitIds={
+                  combatProjectionValidTargetUnitIds
+                }
+              />
+            ) : (
+              <g>{renderedHexes.map(renderHexCell)}</g>
+            )}
+
+            {interaction.showFiringArcOverlay &&
+              selectedToken &&
+              selectedToken.side === friendlySide &&
+              !hasActiveMovementAnimation && (
+                <FiringArcOverlay
+                  unit={{
+                    coord: selectedToken.position,
+                    facing: selectedToken.facing,
+                    unitId: selectedToken.unitId,
+                  }}
+                  hexes={hexes}
+                  maxRange={selectedWeaponMaxRange}
+                  visibleArcs={visibleFiringArcs}
+                  combatProjectionLookup={combatRangeLookup}
+                  zoom={interaction.zoom}
+                  enabled
+                  testId="firing-arc-overlay"
+                />
+              )}
+
+            {interaction.showLOSOverlay &&
+              selectedUnitPosition &&
+              hoveredHex &&
+              !hasActiveMovementAnimation && (
+                <LineOfSightOverlay
+                  origin={selectedUnitPosition}
+                  target={hoveredHex}
+                  grid={hexGrid}
+                  combatProjection={hoverCombatInfo}
+                  testId="los-overlay"
+                />
+              )}
+
+            {svgOverlayChildren}
+
+            {objectives && Object.keys(objectives).length > 0 && (
+              <ObjectiveMarkersLayer
+                objectives={objectives}
+                tokens={tokens}
+                friendlySide={friendlySide}
+              />
+            )}
+
+            <SensorRingsLayer orderedTokens={orderedTokens} />
+
+            {!isIsometricView && (
+              <UnitTokensLayer
+                orderedTokens={orderedTokens}
+                movementAnimationsByUnit={movementAnimationsByUnit}
+                events={events}
+                tokens={tokens}
+                onTokenClick={handleTokenClick}
+                onTokenDoubleClick={handleTokenDoubleClick}
+                isIsometricView={isIsometricView}
+                isometricOcclusionUnitIds={isometricOcclusionUnitIds}
+                combatProjectionValidTargetUnitIds={
+                  combatProjectionValidTargetUnitIds
+                }
+                isometricOcclusionInfoByUnit={
+                  isometricTerrainOcclusionInfoByUnit
+                }
+              />
+            )}
+
+            <PersistentEffectsLayer tokens={tokens} events={events} />
+            <AttackEffectsLayer events={events} tokens={tokens} mapId={mapId} />
+            <TerrainOverlayLayers
+              interaction={interaction}
+              hexes={hexes}
+              terrainLookup={terrainLookup}
               tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-              combatProjectionValidTargetUnitIds={
-                combatProjectionValidTargetUnitIds
-              }
             />
-          ) : (
-            <g>{renderedHexes.map(renderHexCell)}</g>
-          )}
-
-          {interaction.showFiringArcOverlay &&
-            selectedToken &&
-            selectedToken.side === friendlySide &&
-            !hasActiveMovementAnimation && (
-              <FiringArcOverlay
-                unit={{
-                  coord: selectedToken.position,
-                  facing: selectedToken.facing,
-                  unitId: selectedToken.unitId,
-                }}
-                hexes={hexes}
-                maxRange={selectedWeaponMaxRange}
-                visibleArcs={visibleFiringArcs}
-                combatProjectionLookup={combatRangeLookup}
-                zoom={interaction.zoom}
-                enabled
-                testId="firing-arc-overlay"
-              />
-            )}
-
-          {interaction.showLOSOverlay &&
-            selectedUnitPosition &&
-            hoveredHex &&
-            !hasActiveMovementAnimation && (
-              <LineOfSightOverlay
-                origin={selectedUnitPosition}
-                target={hoveredHex}
-                grid={hexGrid}
-                combatProjection={hoverCombatInfo}
-                testId="los-overlay"
-              />
-            )}
-
-          {svgOverlayChildren}
-
-          {objectives && Object.keys(objectives).length > 0 && (
-            <ObjectiveMarkersLayer
-              objectives={objectives}
-              tokens={tokens}
-              friendlySide={friendlySide}
-            />
-          )}
-
-          <SensorRingsLayer orderedTokens={orderedTokens} />
-
-          {!isIsometricView && (
-            <UnitTokensLayer
-              orderedTokens={orderedTokens}
-              movementAnimationsByUnit={movementAnimationsByUnit}
-              events={events}
-              tokens={tokens}
-              onTokenClick={handleTokenClick}
-              onTokenDoubleClick={handleTokenDoubleClick}
-              isIsometricView={isIsometricView}
-              isometricOcclusionUnitIds={isometricOcclusionUnitIds}
-              combatProjectionValidTargetUnitIds={
-                combatProjectionValidTargetUnitIds
-              }
-              isometricOcclusionInfoByUnit={isometricTerrainOcclusionInfoByUnit}
-            />
-          )}
-
-          <PersistentEffectsLayer tokens={tokens} events={events} />
-          <AttackEffectsLayer events={events} tokens={tokens} mapId={mapId} />
-          <TerrainOverlayLayers
-            interaction={interaction}
-            hexes={hexes}
-            terrainLookup={terrainLookup}
-            tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-          />
-        </g>
-      </svg>
+          </g>
+        </svg>
+      </div>
 
       <div className="sr-only" aria-live="polite">
         {screenShake.liveMessage}

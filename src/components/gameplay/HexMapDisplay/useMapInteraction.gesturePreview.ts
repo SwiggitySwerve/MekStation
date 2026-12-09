@@ -1,0 +1,238 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
+
+import {
+  cameraViewBox,
+  IDENTITY_SCREEN_TRANSFORM,
+  overscanCoversViewport,
+  screenTransformBetweenViewBoxes,
+  type CameraPoint,
+  type CameraState,
+  type ScreenTransform,
+  type ViewBox,
+} from './useMapInteraction.camera';
+
+/** A client rect: the parts of `DOMRect` the camera math reads. */
+export interface ViewportRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Quiet time after the last wheel tick before the zoom is committed. */
+export const WHEEL_COMMIT_DELAY_MS = 150;
+
+/**
+ * Board drawn past each viewport edge, so a gesture can move the layer
+ * this far before an edge would show blank. Clipped at the svg box: with
+ * `overflow: visible` (or any overflow-clip-margin, even 60 px) Chrome
+ * split the layer into ~60 overlap layers once the board was panned
+ * off-centre and a drag frame went from ~6 to ~33 ms; a 400 px overscan
+ * did the same in 2 of 5 samples, 150 px in none.
+ */
+export const MAP_OVERSCAN_PX = 150;
+
+export interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Camera gestures (drag, touch pan, pinch, wheel zoom) without a board
+ * repaint per frame (2.7.2 F0 pan stall).
+ *
+ * Changing the svg `viewBox` makes the browser lay out, paint and
+ * raster the whole board (~12.9k elements on a 547-hex map): 177 ms a
+ * frame on an RTX 3070 with React taken out entirely. Moving an HTML
+ * wrapper that sits on its own compositor layer costs ~3.5 ms a frame
+ * on the same board, because the GPU only re-composites the board it
+ * already rasterised.
+ *
+ * So during a gesture the handlers move the LIVE camera (`panRef`,
+ * `zoomRef`) and `show()` draws it as a CSS transform on the wrapper:
+ * the transform that turns the rendered viewBox into the live one.
+ * `commit()` at gesture end writes the live camera to React state;
+ * the layout effect below then finds rendered == live and clears the
+ * transform in the same frame the new viewBox paints. A gesture that
+ * would move past the overscan commits early (one repaint) instead of
+ * showing a blank edge.
+ */
+export interface MapGesturePreview {
+  /** The wrapper `<div>` around the svg; the transform goes here. */
+  readonly cameraLayerRef: RefObject<HTMLDivElement | null>;
+  /**
+   * An empty in-flow svg inside the wrapper, laid out exactly like the
+   * board svg was before overscan (so auto-height map containers keep
+   * their height). Its box is the viewport the camera maths uses.
+   */
+  readonly viewportSizerRef: RefObject<SVGSVGElement | null>;
+  /** Draw the live camera (after a handler moved `panRef`/`zoomRef`). */
+  readonly show: () => void;
+  /** Write the live camera to React state (gesture end). */
+  readonly commit: () => void;
+  /** `commit()` once no further call arrives for WHEEL_COMMIT_DELAY_MS. */
+  readonly commitSoon: () => void;
+  /** The viewport's client rect as laid out, without the preview transform. */
+  readonly viewportRect: () => ViewportRect | null;
+  /** Laid-out viewport size; null until measured (and always in jsdom). */
+  readonly viewportSize: ViewportSize | null;
+  /** Overscan in px: MAP_OVERSCAN_PX once the viewport is measured, else 0. */
+  readonly overscan: number;
+}
+
+export function useMapGesturePreview({
+  pan,
+  zoom,
+  viewBox,
+  panRef,
+  zoomRef,
+  viewBoxRef,
+  setPan,
+  setZoom,
+}: {
+  readonly pan: CameraPoint;
+  readonly zoom: number;
+  readonly viewBox: ViewBox;
+  readonly panRef: MutableRefObject<CameraPoint>;
+  readonly zoomRef: MutableRefObject<number>;
+  readonly viewBoxRef: MutableRefObject<ViewBox>;
+  readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
+  readonly setZoom: Dispatch<SetStateAction<number>>;
+}): MapGesturePreview {
+  const cameraLayerRef = useRef<HTMLDivElement>(null);
+  const viewportSizerRef = useRef<SVGSVGElement>(null);
+  const renderedRef = useRef<CameraState>({ pan, zoom, viewBox });
+  const appliedRef = useRef<ScreenTransform>(IDENTITY_SCREEN_TRANSFORM);
+  const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [viewportSize, setViewportSize] = useState<ViewportSize | null>(null);
+  const overscan = viewportSize ? MAP_OVERSCAN_PX : 0;
+  const overscanRef = useRef(overscan);
+  overscanRef.current = overscan;
+
+  // The sizer sits at the wrapper's top-left, so its client rect includes
+  // the preview transform, which scales about that point.
+  const viewportRect = useCallback((): ViewportRect | null => {
+    const sizer = viewportSizerRef.current;
+    if (!sizer) return null;
+    const rect = sizer.getBoundingClientRect();
+    const { x, y, scale } = appliedRef.current;
+    if (x === 0 && y === 0 && scale === 1) return rect;
+    return {
+      left: rect.left - x,
+      top: rect.top - y,
+      width: rect.width / scale,
+      height: rect.height / scale,
+    };
+  }, []);
+
+  const commit = useCallback(() => {
+    if (commitTimerRef.current !== null) {
+      clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+    }
+    setPan(panRef.current);
+    setZoom(zoomRef.current);
+  }, [panRef, setPan, setZoom, zoomRef]);
+
+  const apply = useCallback(
+    (rebaseIfUncovered: boolean) => {
+      const layer = cameraLayerRef.current;
+      const rect = viewportRect();
+      if (!layer || !rect) return;
+      const live: CameraState = {
+        pan: panRef.current,
+        zoom: zoomRef.current,
+        viewBox: viewBoxRef.current,
+      };
+      const next =
+        screenTransformBetweenViewBoxes(
+          cameraViewBox(renderedRef.current),
+          cameraViewBox(live),
+          rect,
+        ) ?? IDENTITY_SCREEN_TRANSFORM;
+      const isIdentity =
+        Math.abs(next.x) < 0.01 &&
+        Math.abs(next.y) < 0.01 &&
+        Math.abs(next.scale - 1) < 1e-6;
+      appliedRef.current = isIdentity ? IDENTITY_SCREEN_TRANSFORM : next;
+      layer.style.transform = isIdentity
+        ? ''
+        : `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+      const margin = overscanRef.current;
+      if (
+        rebaseIfUncovered &&
+        margin > 0 &&
+        !overscanCoversViewport(next, rect, margin)
+      ) {
+        commit();
+      }
+    },
+    [commit, panRef, viewBoxRef, viewportRect, zoomRef],
+  );
+
+  const show = useCallback(() => apply(true), [apply]);
+
+  const commitSoon = useCallback(() => {
+    if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current);
+    commitTimerRef.current = setTimeout(commit, WHEEL_COMMIT_DELAY_MS);
+  }, [commit]);
+
+  // Runs before paint, so a committed viewBox and the cleared transform
+  // reach the screen in the same frame (no jump back and forth).
+  useLayoutEffect(() => {
+    renderedRef.current = { pan, zoom, viewBox };
+    apply(false);
+  }, [pan, zoom, viewBox, apply]);
+
+  useLayoutEffect(() => {
+    const sizer = viewportSizerRef.current;
+    if (!sizer || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.contentRect;
+      if (!box) return;
+      const next =
+        box.width > 0 && box.height > 0
+          ? { width: box.width, height: box.height }
+          : null;
+      setViewportSize((prev) =>
+        prev?.width === next?.width && prev?.height === next?.height
+          ? prev
+          : next,
+      );
+    });
+    observer.observe(sizer);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current);
+    },
+    [],
+  );
+
+  return useMemo(
+    () => ({
+      cameraLayerRef,
+      viewportSizerRef,
+      show,
+      commit,
+      commitSoon,
+      viewportRect,
+      viewportSize,
+      overscan,
+    }),
+    [show, commit, commitSoon, viewportRect, viewportSize, overscan],
+  );
+}

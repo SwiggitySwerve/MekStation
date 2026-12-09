@@ -64,12 +64,13 @@ import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
  */
 function setupInteraction(radius: number, size = 800) {
   const result = renderHook(() => useMapInteraction(radius));
-  // Patch the svg ref so zoomTo's rect check doesn't early-return.
+  // Patch the viewport sizer ref (the element the camera measures the
+  // viewport on) so zoomTo's rect check doesn't early-return.
   // Using Object.defineProperty to shadow getBoundingClientRect only
   // on the ref target — other DOM nodes keep jsdom defaults.
-  if (!result.result.current.svgRef.current) {
-    // Manually assign a fake SVG element so the hook's .svgRef.current
-    // is a truthy DOMRect-provider. We can do this because `svgRef`
+  if (!result.result.current.viewportSizerRef.current) {
+    // Manually assign a fake SVG element so the hook's ref .current
+    // is a truthy DOMRect-provider. We can do this because the ref
     // is a RefObject and React never overwrites `.current` once we
     // set it externally outside of ref-callback lifecycle.
     const fakeSvg = {
@@ -86,7 +87,8 @@ function setupInteraction(radius: number, size = 800) {
       }),
     } as unknown as SVGSVGElement;
     (
-      result.result.current.svgRef as React.MutableRefObject<SVGSVGElement>
+      result.result.current
+        .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
     ).current = fakeSvg;
   }
   return result;

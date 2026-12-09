@@ -41,6 +41,9 @@ import type {
 import { useMapCameraActions } from './useMapInteraction.actions';
 import {
   buildMapViewBox,
+  cameraViewBox,
+  formatViewBox,
+  overscanViewBox,
   transformedViewBoxForCamera,
   type CameraPoint,
   type ViewBox,
@@ -52,6 +55,7 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from './useMapInteraction.constants';
+import { useMapGesturePreview } from './useMapInteraction.gesturePreview';
 import { useMapInteractionHandlers } from './useMapInteraction.handlers';
 import {
   useCenterEaseRef,
@@ -147,7 +151,26 @@ export function worldToScreen(
 
 export interface MapInteractionState extends IMapLayerInteractionState {
   svgRef: React.RefObject<SVGSVGElement | null>;
+  /**
+   * Wrapper `<div>` around the svg, on its own compositor layer. Camera
+   * gestures move it with a CSS transform and commit `pan`/`zoom` (and
+   * so `transformedViewBox`) when the gesture ends.
+   */
+  cameraLayerRef: React.RefObject<HTMLDivElement | null>;
+  /** Empty in-flow svg that sets the map's layout box (the viewport). */
+  viewportSizerRef: React.RefObject<SVGSVGElement | null>;
+  /** Laid-out viewport size; null until measured (and always in jsdom). */
+  viewportSize: { readonly width: number; readonly height: number } | null;
+  /** The camera's viewBox for a viewport-sized svg. */
   transformedViewBox: string;
+  /**
+   * What the svg renders: `transformedViewBox` widened by `overscan` px
+   * of board on every side (the svg box is that much larger and the map
+   * container clips it). Equal to `transformedViewBox` when overscan is 0.
+   */
+  renderedViewBox: string;
+  /** Px of board drawn past each viewport edge for camera gestures. */
+  overscan: number;
   viewBox: ViewBox;
   zoom: number;
   pan: CameraPoint;
@@ -233,13 +256,26 @@ export function useMapInteraction(
     setViewBox(buildMapViewBox(radius));
   }, [radius]);
 
-  const { clampPan, panBy, zoomTo, centerOn } = useMapCameraActions({
-    svgRef,
+  const preview = useMapGesturePreview({
+    pan,
+    zoom,
+    viewBox,
+    panRef: refs.panRef,
+    zoomRef: refs.zoomRef,
+    viewBoxRef: refs.viewBoxRef,
     setPan,
     setZoom,
-    ...refs,
-    easeRafRef,
   });
+  const { cameraLayerRef, viewportSizerRef } = preview;
+
+  const { clampPan, panBy, zoomTo, zoomedCamera, centerOn } =
+    useMapCameraActions({
+      viewportRect: preview.viewportRect,
+      setPan,
+      setZoom,
+      ...refs,
+      easeRafRef,
+    });
   const {
     handleWheel,
     handleMouseDown,
@@ -250,15 +286,13 @@ export function useMapInteraction(
     handleTouchMove,
     handleTouchEnd,
   } = useMapInteractionHandlers({
-    svgRef,
-    setPan,
-    setZoom,
+    preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     layerInteractionRef: refs.layerInteractionRef,
     dragRefs,
     clampPan,
-    zoomTo,
+    zoomedCamera,
   });
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
@@ -296,6 +330,20 @@ export function useMapInteraction(
   const transformedViewBox = useMemo(() => {
     return transformedViewBoxForCamera({ pan, viewBox, zoom });
   }, [viewBox, zoom, pan]);
+  const { overscan, viewportSize } = preview;
+  const renderedViewBox = useMemo(
+    () =>
+      overscan > 0 && viewportSize && viewBox.width > 0 && viewBox.height > 0
+        ? formatViewBox(
+            overscanViewBox(
+              cameraViewBox({ pan, viewBox, zoom }),
+              viewportSize,
+              overscan,
+            ),
+          )
+        : transformedViewBox,
+    [overscan, pan, transformedViewBox, viewBox, viewportSize, zoom],
+  );
 
   // Memoize the returned object so consumers (e.g. HexMapDisplay's
   // `onInteractionReady` effect in GameplayLayout) see a stable
@@ -309,7 +357,12 @@ export function useMapInteraction(
   return useMemo(
     () => ({
       svgRef,
+      cameraLayerRef,
+      viewportSizerRef,
+      viewportSize,
       transformedViewBox,
+      renderedViewBox,
+      overscan,
       viewBox,
       zoom,
       pan,
@@ -329,7 +382,12 @@ export function useMapInteraction(
       handleTouchEnd,
     }),
     [
+      cameraLayerRef,
+      viewportSizerRef,
+      viewportSize,
       transformedViewBox,
+      renderedViewBox,
+      overscan,
       viewBox,
       zoom,
       pan,
