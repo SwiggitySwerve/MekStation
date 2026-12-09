@@ -114,6 +114,11 @@ export async function diagnoseUnacquiredMacFailure(
     if (!Array.isArray(jobs)) return null;
     const unacquired = findUnacquiredMacJobs(jobs);
     if (unacquired.length === 0) return null;
+    // A superseded or manually cancelled run also leaves a queued mac leg
+    // with no runner; it cancels other jobs too, so name capacity only when
+    // every cancelled job is an unacquired mac leg.
+    const cancelled = jobs.filter((job) => job?.conclusion === 'cancelled');
+    if (cancelled.length !== unacquired.length) return null;
     return {
       message: MAC_UNACQUIRED_MESSAGE,
       jobs: unacquired.map((job) => job.name).filter(Boolean),
@@ -123,22 +128,14 @@ export async function diagnoseUnacquiredMacFailure(
   }
 }
 
-export function formatFailureReport(
-  errorMessage,
-  diagnosis,
-  env = process.env,
-) {
-  const lines = [errorMessage];
-  if (diagnosis) {
-    const suffix = diagnosis.jobs?.length
-      ? ` (${diagnosis.jobs.join(', ')})`
-      : '';
-    lines.push(`${diagnosis.message}${suffix}`);
-    if (env.GITHUB_ACTIONS === 'true')
-      lines.push(
-        `::error title=macOS runner acquisition::${diagnosis.message}`,
-      );
-  }
+export function formatDiagnosis(diagnosis, env = process.env) {
+  if (!diagnosis) return [];
+  const suffix = diagnosis.jobs?.length
+    ? ` (${diagnosis.jobs.join(', ')})`
+    : '';
+  const lines = [`${diagnosis.message}${suffix}`];
+  if (env.GITHUB_ACTIONS === 'true')
+    lines.push(`::error title=macOS runner acquisition::${diagnosis.message}`);
   return lines;
 }
 
@@ -155,9 +152,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     assertJobResults(expected, JSON.parse(process.env.GATES_JSON), parsedNeeds);
     console.log('Every fan-out job passed or proved its gate false');
   } catch (error) {
-    const diagnosis = await diagnoseUnacquiredMacFailure(parsedNeeds);
-    for (const line of formatFailureReport(error.message, diagnosis))
-      console.error(line);
+    // Red and the real cause first; the diagnosis below only adds a line.
     process.exitCode = 1;
+    console.error(error.message);
+    const diagnosis = await diagnoseUnacquiredMacFailure(parsedNeeds);
+    for (const line of formatDiagnosis(diagnosis)) console.error(line);
   }
 }

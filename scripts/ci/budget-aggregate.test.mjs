@@ -71,6 +71,10 @@ test('isUnacquiredMacJob detects cancelled macOS legs with no runner and no step
     },
     {
       ...unacquiredMacJob,
+      runner_name: 'GitHub Actions 1000147604',
+    },
+    {
+      ...unacquiredMacJob,
       steps: [{ name: 'Checkout code' }],
     },
     {
@@ -154,6 +158,77 @@ test('diagnoseUnacquiredMacFailure reports the exact infra message and tolerates
   assert.equal(failedLookup, null);
 });
 
+test('diagnoseUnacquiredMacFailure stays silent when other jobs were cancelled too (superseded run)', async () => {
+  const env = {
+    GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
+    GITHUB_RUN_ID: '48351185634',
+    GITHUB_RUN_ATTEMPT: '1',
+    GH_TOKEN: 'token',
+  };
+  const superseded = await aggregate.diagnoseUnacquiredMacFailure(
+    { 'build-test': { result: 'cancelled' } },
+    {
+      env,
+      fetchJobs: async () => [
+        unacquiredMacJob,
+        {
+          id: 2,
+          name: 'E2E (1/4)',
+          conclusion: 'cancelled',
+          runner_id: 11,
+          runner_name: 'GitHub Actions 11',
+          labels: ['ubuntu-latest'],
+          steps: [{ name: 'Checkout' }],
+        },
+      ],
+    },
+  );
+  assert.equal(superseded, null);
+});
+
+test('fetchAttemptJobs follows full pages and stops on a short one', async () => {
+  const urls = [];
+  const job = (id) => ({ ...unacquiredMacJob, id });
+  const jobs = await aggregate.fetchAttemptJobs({
+    repo: 'SwiggitySwerve/MekStation',
+    runId: '48351185634',
+    attempt: '2',
+    token: 'token',
+    apiBase: 'http://api.test/',
+    fetchImpl: async (url) => {
+      urls.push(url);
+      const page = Number(new URL(url).searchParams.get('page'));
+      const count = page === 1 ? 100 : 3;
+      return {
+        ok: true,
+        json: async () => ({
+          jobs: Array.from({ length: count }, (_, i) => job(page * 1000 + i)),
+        }),
+      };
+    },
+  });
+  assert.equal(jobs.length, 103);
+  assert.deepEqual(urls, [
+    'http://api.test/repos/SwiggitySwerve/MekStation/actions/runs/48351185634/attempts/2/jobs?per_page=100&page=1',
+    'http://api.test/repos/SwiggitySwerve/MekStation/actions/runs/48351185634/attempts/2/jobs?per_page=100&page=2',
+  ]);
+});
+
+test('formatDiagnosis adds the annotation only inside GitHub Actions', () => {
+  const diagnosis = {
+    message: aggregate.MAC_UNACQUIRED_MESSAGE,
+    jobs: ['Build Test / mac'],
+  };
+  assert.deepEqual(aggregate.formatDiagnosis(null, {}), []);
+  assert.deepEqual(aggregate.formatDiagnosis(diagnosis, {}), [
+    `${aggregate.MAC_UNACQUIRED_MESSAGE} (Build Test / mac)`,
+  ]);
+  assert.deepEqual(
+    aggregate.formatDiagnosis(diagnosis, { GITHUB_ACTIONS: 'true' })[1],
+    `::error title=macOS runner acquisition::${aggregate.MAC_UNACQUIRED_MESSAGE}`,
+  );
+});
+
 test('CLI prints the macOS infra message while staying red on an unacquired mac leg', async () => {
   let mode = 'unacquired';
   let hits = 0;
@@ -187,7 +262,9 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
   const { port } = server.address();
   const baseEnv = {
     ...process.env,
-    GATES_JSON: '{"simulation-checks":"code","build-test":"pr-desktop"}',
+    GATES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
+      (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+    ).env.GATES_JSON,
     GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
     GITHUB_RUN_ID: '48351185634',
     GITHUB_RUN_ATTEMPT: '1',
@@ -198,7 +275,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
   const baseNeeds = {
     'detect-changes': {
       result: 'success',
-      outputs: { code: 'true', 'pr-desktop': 'true' },
+      outputs: { code: 'true', 'pr-desktop': 'true', ready: 'true' },
     },
     'static-checks': { result: 'success' },
     'unit-test-shards': { result: 'success' },
