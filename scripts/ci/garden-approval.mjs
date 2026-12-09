@@ -8,7 +8,8 @@ export const BUDGET_RAISE_LABEL = 'ci-budget-raise';
 // base commit (main as of the PR's last push), not just on main's live tip.
 export const BUDGET_RAISE_RECORD_PATH = 'config/ci/approved-budget-raises.json';
 const RECORD_SCHEMA = 'mekstation/ci-budget-raise-approvals/v1';
-const RULING_SECTION = /^PARITY-PLAN §\d+(\.\d+)?$/;
+const RULING_SECTION =
+  /^(?:PARITY-PLAN §\d+(\.\d+)?|D-[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
 const sha = (value) =>
   typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
@@ -35,8 +36,13 @@ export function validateApprovalRecord(record) {
     if (!Number.isSafeInteger(entry.pr) || entry.pr < 1)
       return `${where}.pr must be a PR number`;
     if (!login(entry.key)) return `${where}.key must be a budget key`;
-    if (!Number.isFinite(entry.from) || !Number.isFinite(entry.to))
-      return `${where}.from and .to must be numbers`;
+    const validFrom = entry.from === null || Number.isFinite(entry.from);
+    if (
+      !validFrom ||
+      !Number.isFinite(entry.to) ||
+      (entry.from === null && entry.to <= 0)
+    )
+      return `${where}.from must be a number or null (new budget with positive .to) and .to must be a number`;
     if (
       !keysAre(entry.ruling, ['section', 'quote']) ||
       typeof entry.ruling.section !== 'string' ||
@@ -44,7 +50,7 @@ export function validateApprovalRecord(record) {
       typeof entry.ruling.quote !== 'string' ||
       entry.ruling.quote.trim() === ''
     )
-      return `${where}.ruling must cite a PARITY-PLAN §N section and quote the owner`;
+      return `${where}.ruling must cite a PARITY-PLAN §N section or D-<id> decision and quote the owner`;
     const id = `${entry.pr} ${entry.key}`;
     if (seen.has(id)) return `${where} repeats PR #${entry.pr} ${entry.key}`;
     seen.add(id);
@@ -80,7 +86,13 @@ function evaluateRecord(raises, record, number, deny) {
   return {
     allowed: true,
     code: 'owner-ruling-record',
-    message: `${[...sections].join(', ')} approve ${raises.map((r) => `${r.id} ${r.before}->${r.after}`).join(', ')}.`,
+    message: `${[...sections].join(', ')} approve ${raises
+      .map((r) =>
+        r.before === null
+          ? `${r.id} null->${r.after} (new budget)`
+          : `${r.id} ${r.before}->${r.after}`,
+      )
+      .join(', ')}.`,
   };
 }
 
