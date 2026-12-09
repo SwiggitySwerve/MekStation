@@ -17,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'megameklab-conversion'))
 from blk_aerospace_converter import convert_aerospace_blk
+from blk_common import extract_tags, remove_comments
+from blk_unit_fields import untagged_mixed_clan_engine
 from blk_infantry_converter import convert_infantry_blk
 from blk_vehicle_converter import convert_vehicle_blk
 from enum_mapping_tables import BLK_ENGINE_SIDE, CLAN_TECH_LEVELS
@@ -159,6 +161,14 @@ class BlkEngineSideTest(unittest.TestCase):
             with self.subTest(header=header):
                 body = set_tag(set_tag(set_tag(TANK, 'UnitType', 'Naval'), 'type', header), 'clan_engine', None)
                 self.assertIs(convert(convert_vehicle_blk, body)['clanEngine'], side)
+
+    def test_untagged_mixed_unknown_loader_is_refused(self):
+        # MekFileParser.java:233-258 routes no loader for UnitType Hover ("Unknown UnitType"), so no side is pinned.
+        # The vehicle converter refuses Hover earlier (armor layout), so the engine rule is called on the tags directly.
+        body = set_tag(set_tag(TANK, 'type', 'Mixed (Clan Chassis)'), 'clan_engine', None)
+        self.assertIs(untagged_mixed_clan_engine(extract_tags(remove_comments(body))), True)
+        with self.assertRaisesRegex(ValueError, 'No pinned engine-side rule'):
+            untagged_mixed_clan_engine(extract_tags(remove_comments(set_tag(body, 'UnitType', 'Hover'))))
 
     def test_a_present_tag_wins_over_the_chassis(self):
         unit = convert(convert_vehicle_blk, set_tag(set_tag(VTOL, 'type', 'Mixed (Clan Chassis)'), 'clan_engine', 'false'))
