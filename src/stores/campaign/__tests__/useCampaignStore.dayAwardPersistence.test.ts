@@ -9,9 +9,17 @@
  * the server kept the award, and the PUT's own reload brought it back into
  * the vault for a day that never happened.
  *
- * The processor here is the real one; only the pilot and campaign REST
- * endpoints are stubbed, with a server-side pilot record to read back.
+ * The processor here is the real one. Pilot requests go to the real
+ * Pages Router handlers (`src/pages/api/pilots/index.ts`,
+ * `src/pages/api/pilots/[id].ts`) over the real `PilotService` /
+ * `PilotRepository` on an in-memory SQLite database, so a field the
+ * repository does not store is dropped exactly as the running app drops
+ * it. Only the campaign save endpoint is stubbed.
  */
+
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks, type RequestMethod } from 'node-mocks-http';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot';
@@ -27,6 +35,17 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import pilotByIdHandler from '@/pages/api/pilots/[id]';
+import pilotsHandler from '@/pages/api/pilots/index';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import {
+  getPilotRepository,
+  resetPilotRepository,
+  resetPilotService,
+} from '@/services/pilots';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -37,7 +56,7 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
+import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -46,11 +65,10 @@ const { toast } = require('@/components/shared/Toast') as {
   toast: jest.Mock;
 };
 
-const PILOT_ID = 'pilot-001';
 const FIRST_OF_MONTH = new Date('3025-06-01T00:00:00Z');
 
-const rosterEntry = (): ICampaignRosterEntry => ({
-  pilotId: PILOT_ID,
+const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
+  pilotId,
   pilotName: 'Ace',
   status: CampaignPilotStatus.Active,
   wounds: 0,
@@ -64,25 +82,20 @@ const rosterEntry = (): ICampaignRosterEntry => ({
   rankIndex: 0,
 });
 
-const vaultPilot = (): IPilot => ({
-  id: PILOT_ID,
-  name: 'Ace',
-  type: PilotType.Persistent,
-  status: PilotStatus.Active,
-  skills: { gunnery: 4, piloting: 5 },
-  wounds: 0,
-  abilities: [],
-  awards: [],
-  createdAt: '3020-01-01T00:00:00Z',
-  updatedAt: '3025-05-01T00:00:00Z',
-});
-
-interface IPilotServer {
-  /** The server-side pilot rows. */
-  readonly pilots: Map<string, IPilot>;
-  /** Every request, in order, as `METHOD url`. */
-  readonly requests: string[];
+/** Create the pilot through the real repository, as the app's POST does. */
+function createVaultPilot(): string {
+  const result = getPilotRepository().create({
+    identity: { name: 'Ace' },
+    type: PilotType.Persistent,
+    skills: { gunnery: 4, piloting: 5 },
+  });
+  if (!result.success || !result.id) throw new Error(result.error);
+  return result.id;
 }
+
+/** The pilot as SQLite holds it. */
+const serverPilot = (pilotId: string): IPilot | null =>
+  getPilotRepository().getById(pilotId);
 
 function jsonResponse(status: number, body: unknown): Response {
   return {
@@ -93,29 +106,49 @@ function jsonResponse(status: number, body: unknown): Response {
   } as unknown as Response;
 }
 
-/** Stub the pilot REST API (and accept campaign saves). */
-function stubApi(): IPilotServer {
-  const server: IPilotServer = {
-    pilots: new Map([[PILOT_ID, vaultPilot()]]),
-    requests: [],
-  };
+/** Run a real Pages Router pilot handler in-process. */
+async function callPilotHandler(
+  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
+  method: string,
+  query: Record<string, string>,
+  body: string | undefined,
+): Promise<Response> {
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: method as RequestMethod,
+    query,
+    body: body ? (JSON.parse(body) as Record<string, unknown>) : undefined,
+  });
+  await handler(req, res);
+  const raw = res._getData() as unknown;
+  return jsonResponse(
+    res._getStatusCode(),
+    typeof raw === 'string' && raw.length > 0 ? JSON.parse(raw) : raw,
+  );
+}
+
+/**
+ * Route pilot requests to the real handlers; accept campaign saves.
+ * Returns every request, in order, as `METHOD url`.
+ */
+function stubApi(): string[] {
+  const requests: string[] = [];
   let campaignVersion = 0;
   global.fetch = jest.fn(
     async (url: unknown, init?: { method?: string; body?: string }) => {
       const method = (init?.method ?? 'GET').toUpperCase();
       const path = String(url);
-      server.requests.push(`${method} ${path}`);
-      if (path === '/api/pilots' && method === 'GET') {
-        const pilots = [...server.pilots.values()];
-        return jsonResponse(200, { pilots, count: pilots.length });
+      requests.push(`${method} ${path}`);
+      if (path === '/api/pilots') {
+        return callPilotHandler(pilotsHandler, method, {}, init?.body);
       }
       const pilotMatch = /^\/api\/pilots\/([^/]+)$/.exec(path);
-      if (pilotMatch && method === 'PUT') {
-        const current = server.pilots.get(pilotMatch[1]);
-        if (!current) return jsonResponse(404, { success: false });
-        const updates = JSON.parse(init?.body ?? '{}') as Partial<IPilot>;
-        server.pilots.set(pilotMatch[1], { ...current, ...updates });
-        return jsonResponse(200, { success: true });
+      if (pilotMatch) {
+        return callPilotHandler(
+          pilotByIdHandler,
+          method,
+          { id: pilotMatch[1] },
+          init?.body,
+        );
       }
       if (path.startsWith('/api/campaigns/') && method === 'PUT') {
         const body = JSON.parse(init?.body ?? '{}') as {
@@ -130,7 +163,7 @@ function stubApi(): IPilotServer {
       return jsonResponse(404, {});
     },
   ) as unknown as typeof fetch;
-  return server;
+  return requests;
 }
 
 /** Let every fire-and-forget PUT and its reload settle. */
@@ -156,6 +189,9 @@ function resetWorld(): void {
   _resetBuiltinRegistration();
   useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
   usePilotStore.setState({ pilots: [], error: null });
+  resetPilotService();
+  resetPilotRepository();
+  resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
   toast.mockClear();
 }
@@ -166,7 +202,9 @@ function resetWorld(): void {
  * (and `extra`) registered.
  */
 function buildWorld(extra: readonly IDayProcessor[] = []) {
-  const server = stubApi();
+  getSQLiteService({ path: ':memory:' }).initialize();
+  const pilotId = createVaultPilot();
+  const requests = stubApi();
   const store = getCampaignStore();
   store.getState().createCampaign('T6 Awards Co.', 'mercenary');
   const campaign = store.getState().campaign!;
@@ -181,18 +219,18 @@ function buildWorld(extra: readonly IDayProcessor[] = []) {
     },
   });
   useCampaignRosterStore.getState().initRoster(campaign.id);
-  useCampaignRosterStore.getState().addPilot(rosterEntry());
-  usePilotStore.setState({ pilots: [vaultPilot()] });
+  useCampaignRosterStore.getState().addPilot(rosterEntry(pilotId));
+  usePilotStore.setState({ pilots: [serverPilot(pilotId)!] });
   registerBuiltinProcessors();
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   [autoAwardsProcessor, ...extra].forEach(pipeline.register);
-  server.requests.length = 0;
+  requests.length = 0;
   toast.mockClear();
-  return { store, server };
+  return { store, requests, pilotId };
 }
 
-const awardIds = (pilot: IPilot | undefined): string[] =>
+const awardIds = (pilot: IPilot | null | undefined): string[] =>
   (pilot?.awards ?? []).map((a) => a.awardId);
 
 describe('T6 auto-award persistence follows the day', () => {
@@ -200,16 +238,16 @@ describe('T6 auto-award persistence follows the day', () => {
   afterEach(resetWorld);
 
   it('a day that fails after the awards processor sends no award PUT, and the award does not come back', async () => {
-    const { store, server } = buildWorld([throwing]);
+    const { store, requests, pilotId } = buildWorld([throwing]);
 
     const report = store.getState().advanceDay();
     await settle();
 
     expect(report).toBeNull();
-    expect(
-      server.requests.filter((r) => r.startsWith('PUT /api/pilots/')),
-    ).toEqual([]);
-    expect(awardIds(server.pilots.get(PILOT_ID))).toEqual([]);
+    expect(requests.filter((r) => r.startsWith('PUT /api/pilots/'))).toEqual(
+      [],
+    );
+    expect(awardIds(serverPilot(pilotId))).toEqual([]);
     expect(awardIds(usePilotStore.getState().pilots[0])).toEqual([]);
     expect(store.getState().campaign!.currentDate.toISOString()).toBe(
       FIRST_OF_MONTH.toISOString(),
@@ -217,11 +255,11 @@ describe('T6 auto-award persistence follows the day', () => {
   });
 
   it('a day that stands sends the award PUT after its save, and the award survives the reload', async () => {
-    const { store, server } = buildWorld();
+    const { store, requests, pilotId } = buildWorld();
     const original = store.getState().saveCampaign;
     let putsBeforeSave = -1;
     const save = jest.fn(() => {
-      putsBeforeSave = server.requests.filter((r) =>
+      putsBeforeSave = requests.filter((r) =>
         r.startsWith('PUT /api/pilots/'),
       ).length;
       return original();
@@ -234,12 +272,35 @@ describe('T6 auto-award persistence follows the day', () => {
     expect(report).not.toBeNull();
     expect(save).toHaveBeenCalledTimes(1);
     expect(putsBeforeSave).toBe(0);
-    expect(
-      server.requests.filter((r) => r.startsWith('PUT /api/pilots/')),
-    ).toEqual([`PUT /api/pilots/${PILOT_ID}`]);
-    expect(awardIds(server.pilots.get(PILOT_ID))).toContain('first-blood');
+    expect(requests.filter((r) => r.startsWith('PUT /api/pilots/'))).toEqual([
+      `PUT /api/pilots/${pilotId}`,
+    ]);
+    expect(awardIds(serverPilot(pilotId))).toContain('first-blood');
     expect(awardIds(usePilotStore.getState().pilots[0])).toContain(
       'first-blood',
     );
+  });
+
+  it('the next month does not grant a non-repeatable award the server already holds', async () => {
+    const { store, requests, pilotId } = buildWorld();
+    store.getState().advanceDay();
+    await settle();
+    const granted = serverPilot(pilotId)?.awards ?? [];
+    expect(granted.filter((a) => a.awardId === 'first-blood')).toHaveLength(1);
+
+    const campaign = store.getState().campaign!;
+    store.setState({
+      campaign: { ...campaign, currentDate: new Date('3025-07-01T00:00:00Z') },
+    });
+    requests.length = 0;
+    const report = store.getState().advanceDay();
+    await settle();
+
+    expect(report).not.toBeNull();
+    expect(requests.filter((r) => r.startsWith('PUT /api/pilots/'))).toEqual(
+      [],
+    );
+    expect(serverPilot(pilotId)?.awards).toEqual(granted);
+    expect(usePilotStore.getState().pilots[0].awards).toEqual(granted);
   });
 });
