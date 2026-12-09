@@ -215,3 +215,97 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+// Two tabs of one family share a shell component; the editor is keyed per tab,
+// so the second unit must not inherit the first unit's sub-tab.
+test.describe('same-family tab switch', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const secondId = '6b0f7d1e-2c3a-4e5f-9a8b-7c6d5e4f3a21';
+  const second = { ...options, id: secondId, name: 'Second unit' };
+  const pairs = [
+    {
+      name: 'vehicle on Armor -> second vehicle',
+      key: 'vehicle',
+      shell: 'vehicle-customizer',
+      subTab: 'Armor',
+      first: {
+        type: UnitType.VEHICLE,
+        state: createDefaultVehicleState(options),
+      },
+      next: {
+        type: UnitType.VEHICLE,
+        state: createDefaultVehicleState(second),
+      },
+    },
+    {
+      name: 'fighter on Bombs -> conventional fighter',
+      key: 'aerospace',
+      shell: 'aerospace-customizer',
+      subTab: 'Bombs',
+      first: {
+        type: UnitType.AEROSPACE,
+        state: createDefaultAerospaceState(options),
+      },
+      next: {
+        type: UnitType.CONVENTIONAL_FIGHTER,
+        state: createDefaultAerospaceState({ ...second, isConventional: true }),
+      },
+    },
+  ];
+  for (const pair of pairs) {
+    test(`${pair.name} opens on Structure @customizer`, async ({ page }) => {
+      await page.addInitScript(
+        ({ tabs, entries }) => {
+          Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
+          localStorage.setItem(
+            'megamek-tab-manager',
+            JSON.stringify({
+              state: { tabs, activeTabId: tabs[0].id },
+              version: 0,
+            }),
+          );
+          for (const [key, state] of entries)
+            localStorage.setItem(
+              key,
+              JSON.stringify({ state: JSON.parse(state), version: 0 }),
+            );
+        },
+        {
+          tabs: [
+            { ...options, unitType: pair.first.type },
+            { ...second, unitType: pair.next.type },
+          ],
+          entries: [
+            [`megamek-${pair.key}-${id}`, JSON.stringify(pair.first.state)],
+            [
+              `megamek-${pair.key}-${secondId}`,
+              JSON.stringify(pair.next.state),
+            ],
+          ],
+        },
+      );
+      await page.goto(`/customizer/${id}/structure`);
+      const shell = page.getByTestId(pair.shell);
+      await expect(shell).toBeVisible();
+      const subTabs = shell.getByRole('tablist', {
+        name: 'Unit configuration tabs',
+      });
+      await subTabs
+        .getByRole('tab', { name: pair.subTab, exact: true })
+        .click();
+      await expect(
+        subTabs.getByRole('tab', { name: pair.subTab, exact: true }),
+      ).toHaveAttribute('aria-selected', 'true');
+
+      const units = page.getByRole('tablist', { name: 'Open units' });
+      await units.getByRole('tab', { name: 'Second unit' }).click();
+      await expect(
+        units.getByRole('tab', { name: 'Second unit' }),
+      ).toHaveAttribute('aria-selected', 'true');
+
+      const selected = subTabs.getByRole('tab', { selected: true });
+      await expect(selected).toHaveCount(1);
+      await expect(selected).toHaveAccessibleName('Structure');
+    });
+  }
+});
