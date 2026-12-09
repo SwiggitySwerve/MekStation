@@ -71,6 +71,30 @@ describe('artifact validation boundaries', () => {
     expect(assertion['continue-on-error']).toBeUndefined();
   });
 
+  it('sparse-checks-out every file the aggregator assertion reads', () => {
+    const checkout = pr.jobs['lint-and-test'].steps.find(
+      (step) => step.name === 'Checkout aggregator contract',
+    );
+    const sparse = (checkout?.with?.['sparse-checkout'] ?? '')
+      .split('\n')
+      .filter(Boolean);
+    const source = fs.readFileSync(
+      path.join(root, 'scripts/ci/budget-aggregate.mjs'),
+      'utf8',
+    );
+    // Imports are Node built-ins only; every file read is in the checkout.
+    for (const [, specifier] of source.matchAll(/from '([^']+)'/g))
+      expect(specifier).toMatch(/^node:/);
+    const reads = [...source.matchAll(/readFileSync\(\s*'([^']+)'/g)].map(
+      ([, file]) => file,
+    );
+    expect(reads.length).toBeGreaterThan(0);
+    expect(sparse).toEqual(
+      expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
+    );
+    expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
+  });
+
   it('runs real PR validation commands and generates route types first', () => {
     const job = pr.jobs['static-checks'];
     command(job, 'npm run lint');

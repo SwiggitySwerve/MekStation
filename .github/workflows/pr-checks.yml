@@ -1143,6 +1143,12 @@ jobs:
     steps:
       - name: Checkout aggregator contract
         uses: actions/checkout@v6
+        with:
+          # The assertion reads only these two files (Node built-ins only).
+          sparse-checkout: |
+            scripts/ci/budget-aggregate.mjs
+            config/ci/budgets.json
+          sparse-checkout-cone-mode: false
       - name: Assert every fan-out check succeeded or was gated off
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
