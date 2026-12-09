@@ -140,7 +140,10 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         <svg
           ref={interaction.svgRef}
           viewBox={interaction.renderedViewBox}
-          className={`h-full w-full touch-manipulation ${BOARD_FOCUS_RING_CLASS}`}
+          // select-none: a drag would otherwise select hex label text, and
+          // the next drag starting on it becomes a native drag-and-drop
+          // (pointercancel), which ends the pan after a few pixels.
+          className={`h-full w-full touch-manipulation select-none ${BOARD_FOCUS_RING_CLASS}`}
           style={boardSvgStyle(interaction.overscan, interaction.viewportSize)}
           // Wheel + touchmove are intentionally NOT bound as React props:
           // React attaches those listeners passively at the root, so
