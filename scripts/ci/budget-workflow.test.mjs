@@ -785,11 +785,12 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
         ]),
       ),
     );
-  const held = ['e2e', 'simulation-checks', 'build-test'];
+  const held = ['e2e', 'simulation-checks', 'web-build', 'build-test'];
   const draft = { code: 'true', 'pr-desktop': 'true', ready: 'false' };
   const readyPr = { ...draft, ready: 'true' };
   const push = { code: 'true', 'pr-desktop': 'false', ready: 'true' };
-  // Draft: E2E, Sim/Pack and Build Test skipped, every gate otherwise on.
+  // Draft: E2E, Sim/Pack, Web Build and Build Test skipped, every gate
+  // otherwise on.
   assert.doesNotThrow(() => run(draft, held));
   // Drafts still require Detect, Static and the unit shards.
   for (const id of ['detect-changes', 'static-checks', 'unit-test-shards'])
@@ -797,8 +798,8 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
   // Ready PR: each held job must run when its other gates are on.
   for (const id of held)
     assert.throws(() => run(readyPr, [id]), new RegExp(`${id}=skipped`));
-  // Push to main: unchanged. Only win/mac packs skip (Desktop Packs).
-  assert.doesNotThrow(() => run(push, ['build-test']));
+  // Push to main: only Web Build and the win/mac packs skip (Desktop Packs).
+  assert.doesNotThrow(() => run(push, ['web-build', 'build-test']));
   for (const id of ['e2e', 'simulation-checks'])
     assert.throws(() => run(push, [id]), new RegExp(`${id}=skipped`));
   // A missing or malformed draft fact never excuses a skipped E2E.
