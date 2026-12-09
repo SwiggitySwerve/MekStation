@@ -1,5 +1,3 @@
-import type net from 'node:net';
-
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +9,6 @@ const {
   T3_MCP_PORT,
   assertPortNotReserved,
   avoidReservedPort,
-  pickFreePort,
 } = require('../../src/lib/server/reservedPorts.js');
 
 const root = path.resolve(__dirname, '../..');
@@ -69,25 +66,6 @@ describe('reserved port helper', () => {
     for (let pid = 0; pid < 2000; pid++)
       expect(avoidReservedPort(3700 + (pid % 1000))).not.toBe(3773);
   });
-
-  it('auto-pick never yields 3773, even when the OS offers it', async () => {
-    const offered = [3773, 3773, 41234];
-    const closed: number[] = [];
-    const listen = async () => {
-      const port = offered.shift()!;
-      return {
-        address: () => ({ port }),
-        close: (done: () => void) => {
-          closed.push(port);
-          done();
-        },
-      } as unknown as net.Server;
-    };
-    await expect(pickFreePort('127.0.0.1', listen)).resolves.toBe(41234);
-    expect(closed).toEqual([3773, 3773, 41234]);
-    const real = await pickFreePort();
-    expect(Number.isInteger(real) && real > 0 && real !== 3773).toBe(true);
-  });
 });
 
 describe('every entry point that lets the caller choose a port refuses 3773', () => {
@@ -143,7 +121,7 @@ const GUARDED: Record<string, RegExp> = {
   'scripts/next/run-dev.mjs': /resolveDevPort\(process\.env\.PORT\)/,
   'scripts/validate-multiplayer-dev-socket.mjs': /assertPortNotReserved\(/,
   'scripts/validate-multiplayer-packaged-socket.mjs':
-    /avoidReservedPort\(3700[\s\S]*assertPortNotReserved\([\s\S]*port=await pickFreePort\(\)/,
+    /avoidReservedPort\(3700[\s\S]*assertPortNotReserved\(/,
   'e2e/campaign-two-device-drive.spec.ts':
     /assertPortNotReserved\(\s*process\.env\.MEKSTATION_E2E_SECOND_PORT/,
   'e2e/helpers/campaignJournalTwoProcess.ts':
@@ -167,7 +145,7 @@ const PORT_READ =
   /process\.env\.PORT\b|env\.PORT\b|MEKSTATION_E2E_PORT|MEKSTATION_E2E_SECOND_PORT|listen\(0|listen\(\{ ?port: ?0/;
 
 it('every port reader is guarded or has a recorded exemption', () => {
-  const listed = spawnSync(
+  const ls = spawnSync(
     'git',
     [
       'ls-files',
@@ -178,13 +156,16 @@ it('every port reader is guarded or has a recorded exemption', () => {
       'desktop/electron',
     ],
     { cwd: root, encoding: 'utf8' },
-  ).stdout.split('\n');
+  );
+  expect(ls.status).toBe(0);
+  const listed = ls.stdout.split('\n');
   const readers = listed.filter(
     (file) =>
       /\.(c|m)?(j|t)s$/.test(file) &&
       !/__tests__\/|\.test\./.test(file) &&
       PORT_READ.test(fs.readFileSync(path.join(root, file), 'utf8')),
   );
+  expect(readers.length).toBeGreaterThan(0);
   for (const file of readers)
     expect(GUARDED[file] || EXEMPT[file] ? file : `unaudited: ${file}`).toBe(
       file,

@@ -14,7 +14,6 @@ import WebSocket from 'ws';
 import {
   assertPortNotReserved,
   avoidReservedPort,
-  pickFreePort,
 } from '../src/lib/server/reservedPorts.js';
 
 const BASE58_ALPHABET =
@@ -626,7 +625,7 @@ function waitReady(child,requestedPort) { const parser=createReadyParser(request
 // prettier-ignore
 function runCommand(args,cwd,env,timeoutMs) { return new Promise((resolve,reject)=>{ const child=spawn(process.execPath,args,{cwd,env,shell:false,stdio:['ignore','pipe','pipe']}); let tail=''; const take=(c)=>{ tail=(tail+c).slice(-8000); }; child.stdout.on('data',take); child.stderr.on('data',take); const timer=setTimeout(()=>{ child.kill(); reject(new Error(`command timeout ${tail}`)); },timeoutMs); child.once('exit',(code)=>{ clearTimeout(timer); if(code===0) resolve(); else reject(new Error(`exit ${code} ${tail}`)); }); }); }
 // prettier-ignore
-async function rejectHost(standalone,preload,overlay) { const port=await pickFreePort(), env=withoutHostMode({...process.env,PORT:String(port),MULTIPLAYER_DB_PATH:dbPath,DATABASE_PATH:dbPath},overlay), child=spawn(process.execPath,['--require',preload,'server.js'],{cwd:standalone,env,shell:false,stdio:['ignore','pipe','pipe']}); let output=''; child.stdout.on('data',(c)=>{ output+=c; }); child.stderr.on('data',(c)=>{ output+=c; }); const code=await waitExit(child,5000); if(code===0||output.includes('NEXT_IMPORT_SENTINEL')||output.includes('MEKSTATION_LISTENER_READY')) throw new Error(`host accepted ${JSON.stringify(overlay)}`); await bindPort(port); }
+async function rejectHost(standalone,preload,overlay) { const port=await bindPort(0), env=withoutHostMode({...process.env,PORT:String(port),MULTIPLAYER_DB_PATH:dbPath,DATABASE_PATH:dbPath},overlay), child=spawn(process.execPath,['--require',preload,'server.js'],{cwd:standalone,env,shell:false,stdio:['ignore','pipe','pipe']}); let output=''; child.stdout.on('data',(c)=>{ output+=c; }); child.stderr.on('data',(c)=>{ output+=c; }); const code=await waitExit(child,5000); if(code===0||output.includes('NEXT_IMPORT_SENTINEL')||output.includes('MEKSTATION_LISTENER_READY')) throw new Error(`host accepted ${JSON.stringify(overlay)}`); await bindPort(port); }
 // prettier-ignore
 function processRecord(ready,requestedPort) { return {configuredHostname:ready.configuredHostname,boundAddress:ready.boundAddress,family:ready.family,requestedPort,boundPort:ready.port,readyRecordCount:1}; }
 // prettier-ignore
