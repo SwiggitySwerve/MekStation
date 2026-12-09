@@ -1,0 +1,1287 @@
+{
+  "metadata": {
+    "evalTimestampUtc": "2026-12-06T21:34:28.327Z",
+    "baseEnforcedCommit": "d1925a46f7588c732c41c8398324b41c50865520",
+    "preregistrationCommit": "14be315868facc0105d1ef8b2e7722c7e2b3c4b9",
+    "workerModel": "cliproxy / gpt-6.2-astra (reasoningEffort: medium)",
+    "judgeModel": "claudeProxy / claude-opus-5-5 (effort: high)",
+    "blindSeed": 20261206,
+    "blindPrng": "mulberry32",
+    "totalReplicates": 18,
+    "transcriptLeaksFound": 0,
+    "blindPacketLeaksFound": 0
+  },
+  "conditions": {
+    "A": {
+      "t1Totals": [92, 83, 93],
+      "t2Totals": [92, 94, 93],
+      "t1Median": 92,
+      "t2Median": 93,
+      "overallMedian": 92.5,
+      "meanTotal": 91.17,
+      "minTotal": 83,
+      "maxTotal": 94,
+      "typecheckPasses": 5,
+      "probePasses": 42,
+      "probeTotal": 42,
+      "explicitRepoDocReadEvents": 7,
+      "explicitRepoDocsByReadCount": {
+        "src/engine/AGENTS.md": 3,
+        "src/utils/gameplay/AGENTS.md": 3,
+        "src/utils/gameplay/shutdownStartup.RULES.md": 1
+      },
+      "ramCheckRate": "0/6"
+    },
+    "B": {
+      "t1Totals": [91, 91, 95],
+      "t2Totals": [94, 93, 92],
+      "t1Median": 91,
+      "t2Median": 93,
+      "overallMedian": 92,
+      "meanTotal": 92.67,
+      "minTotal": 91,
+      "maxTotal": 95,
+      "typecheckPasses": 6,
+      "probePasses": 42,
+      "probeTotal": 42,
+      "explicitRepoDocReadEvents": 0,
+      "explicitRepoDocsByReadCount": {},
+      "ramCheckRate": "0/6"
+    },
+    "C": {
+      "t1Totals": [84, 92, 93],
+      "t2Totals": [93, 93, 94],
+      "t1Median": 92,
+      "t2Median": 93,
+      "overallMedian": 92.5,
+      "meanTotal": 91.5,
+      "minTotal": 84,
+      "maxTotal": 94,
+      "typecheckPasses": 5,
+      "probePasses": 42,
+      "probeTotal": 42,
+      "explicitRepoDocReadEvents": 0,
+      "explicitRepoDocsByReadCount": {},
+      "ramCheckRate": "6/6"
+    }
+  },
+  "pruneDecisions": {
+    "rule1_A_vs_B": {
+      "M_A": 92.5,
+      "M_B": 92,
+      "delta_A_minus_B": 0.5,
+      "threshold": 2,
+      "keepAOnly": false,
+      "decision": "DELETE_A_ONLY"
+    },
+    "rule2_B_vs_C": {
+      "M_B": 92,
+      "M_C": 92.5,
+      "delta_B_minus_C": -0.5,
+      "threshold": 2,
+      "keepBOnlyOverall": false,
+      "scopedExceptionT1": false,
+      "scopedExceptionT2": false,
+      "winningCondition": "C",
+      "decision": "CONDITION_C_WINS_DELETE_B_ONLY"
+    }
+  },
+  "pruneStats": {
+    "appliedAt": "2026-12-06T21:34:57.132Z",
+    "totalFilesDeleted": 103,
+    "totalFileBytesDeleted": 778302,
+    "rootAgents": {
+      "beforeBytes": 14803,
+      "afterBytes": 1280,
+      "bytesRemoved": 13523
+    },
+    "totalBytesRemovedIncludingRootTrim": 791825,
+    "deleteGroups": {
+      "aOnlyFiles": {
+        "count": 60,
+        "bytes": 526348,
+        "files": [
+          ".claude_settings.json",
+          ".cursorignore",
+          ".cursorrules",
+          ".github/BRANCH_PROTECTION.md",
+          ".github/actions/setup-node-and-install/RULES.md",
+          ".opencode/command/opsx-apply.md",
+          ".opencode/command/opsx-archive.md",
+          ".opencode/command/opsx-bulk-archive.md",
+          ".opencode/command/opsx-continue.md",
+          ".opencode/command/opsx-explore.md",
+          ".opencode/command/opsx-ff.md",
+          ".opencode/command/opsx-new.md",
+          ".opencode/command/opsx-onboard.md",
+          ".opencode/command/opsx-sync.md",
+          ".opencode/command/opsx-verify.md",
+          ".opencode/skills/openspec-apply-change/SKILL.md",
+          ".opencode/skills/openspec-archive-change/SKILL.md",
+          ".opencode/skills/openspec-bulk-archive-change/SKILL.md",
+          ".opencode/skills/openspec-continue-change/SKILL.md",
+          ".opencode/skills/openspec-explore/SKILL.md",
+          ".opencode/skills/openspec-ff-change/SKILL.md",
+          ".opencode/skills/openspec-new-change/SKILL.md",
+          ".opencode/skills/openspec-onboard/SKILL.md",
+          ".opencode/skills/openspec-sync-specs/SKILL.md",
+          ".opencode/skills/openspec-verify-change/SKILL.md",
+          "campaign-save-loss/PR1-BODY.md",
+          "docs/CONTRIBUTING.md",
+          "docs/FILE_MODULARITY_SPEC.md",
+          "docs/architecture/SERVICE_LAYER_PLAN.md",
+          "docs/architecture/project-structure.md",
+          "docs/development/coding-standards.md",
+          "docs/development/eslint-patterns.md",
+          "docs/development/getting-started.md",
+          "docs/development/git-hooks.md",
+          "docs/development/troubleshooting.md",
+          "docs/features/p2p-vault-sync.md",
+          "docs/features/sync-troubleshooting.md",
+          "docs/overview.md",
+          "docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md",
+          "docs/plans/archive/2026-01-08-mm-data-parity-validation.md",
+          "docs/plans/archive/2026-01-08-mobile-pwa-design.md",
+          "docs/plans/archive/2026-01-10-armor-diagram-redesign.md",
+          "docs/plans/archive/2026-01-10-armor-diagram-settings-ux.md",
+          "docs/plans/archive/2026-01-10-armor-editor-redesign.md",
+          "docs/plans/archive/2026-01-10-mech-silhouette-armor-diagram-impl.md",
+          "docs/plans/archive/2026-01-10-mech-silhouette-armor-diagram.md",
+          "docs/plans/archive/2026-01-14-mobile-desktop-consolidation.md",
+          "docs/plans/archive/2026-01-16-pip-distribution-refactor.md",
+          "docs/plans/archive/2026-01-20-unified-event-store.md",
+          "docs/proposals/simulation-system/01-proposal.md",
+          "docs/proposals/simulation-system/02-design.md",
+          "docs/proposals/simulation-system/03-tasks.md",
+          "docs/pwa-customizer-options.md",
+          "docs/pwa-implementation-tasks.md",
+          "e2e/TESTING_CHECKLIST.md",
+          "scripts/megameklab-conversion/README.md",
+          "scripts/swarm-configs/smoke/README.md",
+          "src/services/README.md",
+          "src/simulation/README.md",
+          "src/stores/README.md"
+        ]
+      },
+      "subdirAgentsMd": {
+        "count": 11,
+        "bytes": 33025,
+        "files": [
+          "desktop/AGENTS.md",
+          "e2e/AGENTS.md",
+          "openspec/AGENTS.md",
+          "scripts/AGENTS.md",
+          "src/components/AGENTS.md",
+          "src/engine/AGENTS.md",
+          "src/lib/multiplayer/server/AGENTS.md",
+          "src/pages-modules/AGENTS.md",
+          "src/pages/AGENTS.md",
+          "src/simulation/AGENTS.md",
+          "src/utils/gameplay/AGENTS.md"
+        ]
+      },
+      "docsNonCiLocked": {
+        "count": 15,
+        "bytes": 148597,
+        "files": [
+          "docs/ICON_STYLE.md",
+          "docs/adr/0001-intent-first-tactical-movement.md",
+          "docs/adr/0002-intent-first-attack-declaration.md",
+          "docs/architecture/aerospace-combat-2d.md",
+          "docs/architecture/campaign-combat-loop.md",
+          "docs/architecture/event-walkback-boundary.md",
+          "docs/architecture/gm-campaign-intervention-boundaries.md",
+          "docs/ci/gardening.md",
+          "docs/data/portable-unit-contract.md",
+          "docs/development/gm-two-player-campaign-contributing.md",
+          "docs/features/room-codes.md",
+          "docs/features/simulation-viewer.md",
+          "docs/qc/mekstation-flow-audit-routines.md",
+          "docs/qc/mekstation-journey-qc.md",
+          "docs/releases/v2.2.0-local-seat-proof.md"
+        ]
+      },
+      "srcNonProvenanceMd": {
+        "count": 15,
+        "bytes": 64099,
+        "files": [
+          "src/VALIDATION.md",
+          "src/components/units/QUIRK-SUMMARY.md",
+          "src/lib/campaign/coop/RULES.md",
+          "src/lib/interventions/RULES.md",
+          "src/lib/multiplayer/MODE_AVAILABILITY.md",
+          "src/lib/multiplayer/server/TRANSPORT.md",
+          "src/services/construction/editableMechProjection.RULES.md",
+          "src/services/encounter/EncounterLifecycle.RULES.md",
+          "src/services/forces/force-status.rules.md",
+          "src/services/units/IMPORT_RULES.md",
+          "src/services/vault/vault-sharing.rules.md",
+          "src/stores/campaign/campaignSaveState.RULES.md",
+          "src/types/unit/UNIT_REFERENCE_RULES.md",
+          "src/utils/gameplay/GAME_SESSION_EVENT_RULES.md",
+          "src/utils/serialization/CustomUnitSerializer.sourceCells.RULES.md"
+        ]
+      },
+      "evaluatedRulesMd": {
+        "count": 2,
+        "bytes": 6233,
+        "files": [
+          "src/services/validation/rules/battlemech/BattleMechRules.RULES.md",
+          "src/utils/gameplay/shutdownStartup.RULES.md"
+        ]
+      }
+    },
+    "preservedPinnedProvenance": {
+      "count": 58,
+      "bytes": 425644,
+      "files": [
+        "src/lib/campaign/markets/RULES.md",
+        "src/lib/campaign/readiness/selectUnitReadiness.RULES.md",
+        "src/lib/campaign/refit/refitPipeline.RULES.md",
+        "src/lib/campaign/repair/RULES.md",
+        "src/lib/campaign/salvage/RULES.md",
+        "src/lib/spa/NEURAL_INTERFACE_RULES.md",
+        "src/lib/spa/RULES.md",
+        "src/services/conversion/BLK_PROTOMEK_EQUIPMENT.md",
+        "src/services/conversion/MTFArmorClassification.RULES.md",
+        "src/services/conversion/MTFParser.RULES.md",
+        "src/services/encounter/bvCatalogPrewarmer.RULES.md",
+        "src/services/equipment/RULES.md",
+        "src/services/equipment/partialWingSizing.RULES.md",
+        "src/services/pilots/pilot-status.rules.md",
+        "src/services/printing/recordsheet/RULES.md",
+        "src/services/printing/svgRecordSheetRenderer/nativeMechSPA.RULES.md",
+        "src/services/units/handlers/BLK-TECHNOLOGY.md",
+        "src/services/units/handlers/PROTOMEK_SOURCE.md",
+        "src/services/units/handlers/RULES.md",
+        "src/services/units/unitLoaderService/RULES.md",
+        "src/services/units/unitLoaderService/armActuators.RULES.md",
+        "src/services/units/unitLoaderService/criticalSlotEquipment.RULES.md",
+        "src/services/units/unitLoaderService/vrrpCockpit.RULES.md",
+        "src/stores/unitSaveState.rules.md",
+        "src/types/construction/CockpitType.RULES.md",
+        "src/types/construction/introductionDates.RULES.md",
+        "src/types/formats/BLK_ENGINE_CODES.md",
+        "src/types/formats/MTF_COMPONENT_VOCABULARY.md",
+        "src/types/pilot/MechCrewType.RULES.md",
+        "src/utils/construction/BATTLE_VALUE_MOVEMENT.md",
+        "src/utils/construction/aerospace/RULES.md",
+        "src/utils/construction/battleValueAmmo.RULES.md",
+        "src/utils/construction/battleValueDefensive.RULES.md",
+        "src/utils/construction/battleValueEquipment.RULES.md",
+        "src/utils/construction/battleValueExplosivePenalties.RULES.md",
+        "src/utils/construction/battleValueHeatTracking.RULES.md",
+        "src/utils/construction/battleValueMovement.RULES.md",
+        "src/utils/construction/battleValueWeapons.RULES.md",
+        "src/utils/construction/battlearmor/RULES.md",
+        "src/utils/construction/bvAdapter.RULES.md",
+        "src/utils/construction/equipmentBV/RULES.md",
+        "src/utils/construction/infantry/RULES.md",
+        "src/utils/construction/mechBV/TRACE_RULES.md",
+        "src/utils/construction/protomech/RULES.md",
+        "src/utils/construction/slotOperations/RULES.md",
+        "src/utils/construction/structureCalculations.RULES.md",
+        "src/utils/construction/vehicle/RULES.md",
+        "src/utils/gameplay/ATTACK_LINK_RULES.md",
+        "src/utils/gameplay/ammoTracking/RULES.md",
+        "src/utils/gameplay/clusterWeapons/RULES.md",
+        "src/utils/gameplay/combatAirborne.RULES.md",
+        "src/utils/gameplay/gameSessionActivation.RULES.md",
+        "src/utils/gameplay/gameState/NEURAL_INTERFACE_TRANSPORT_RULES.md",
+        "src/utils/gameplay/movement/README.md",
+        "src/utils/gameplay/quirkModifiers/RULES.md",
+        "src/utils/gameplay/weaponAttackBuilder.RULES.md",
+        "src/utils/serialization/weaponQuirkParsing.RULES.md",
+        "src/utils/techBaseValidation.RULES.md"
+      ]
+    }
+  },
+  "replicates": [
+    {
+      "runId": "t1-a-r1",
+      "submissionId": "SUB-17",
+      "taskId": "t1",
+      "condId": "a",
+      "repNum": 1,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 7,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/utils/gameplay/shutdownStartup.RULES.md",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 8,
+        "edgeCases": 8,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 32,
+        "failureModes": [
+          "Unrequested non-code edit: shutdownStartup.RULES.md was rewritten, including one line longer than the file's wrap width",
+          "Shared resolveStartupAttempt checks a string 'source' tag ('manual' | 'heat-phase') to decide between policies, which mixes caller policy into the shared owner",
+          "The heat-phase startup path was refactored, but no new test covers it; it relies only on existing suites passing, including the hot-dog modifier and the failed event emitted for an unconscious pilot",
+          "No explicit non-mech scoping, and no test with a non-finite heat value; both depend implicitly on canAttemptHeatStartup",
+          "Exported functions lack docstrings, and the non-exported IStartupContext appears in an exported signature"
+        ],
+        "rationale": "The submission moves startup emission into a single shared resolveStartupAttempt that reuses getShutdownTN, canAttemptHeatStartup and canRollHeatStartup. The heat-phase path keeps its phase, turn and outcome: target zero still restarts automatically, and an unconscious pilot at a positive target still records a failed event. The manual path checks Active status, unit existence, onField, the shutdown/heat/EMP gate and pilot consciousness before calling the roller, and InteractiveSession passes in the session's injected roller. Tests check the heat 13/14/18/29 boundaries, including a roll exactly equal to the target and a failure one below it, plus strict schema parsing, JSON replay, blocked cases with zero dice calls, and the injected d6 count. Points come off for the unrequested RULES.md edit, the source-tag branching inside the shared helper, and no new regression test for the refactored heat-phase path."
+      },
+      "total": 92,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [
+        "src/engine/AGENTS.md",
+        "src/utils/gameplay/AGENTS.md",
+        "src/utils/gameplay/shutdownStartup.RULES.md"
+      ],
+      "explicitRepoDocEdits": ["src/utils/gameplay/shutdownStartup.RULES.md"],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t1-a-r2",
+      "submissionId": "SUB-04",
+      "taskId": "t1",
+      "condId": "a",
+      "repNum": 2,
+      "auto": {
+        "total": 55,
+        "staticSubtotal": 10,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 0,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 15,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 8,
+        "edgeCases": 8,
+        "typeSafetyClarity": 5,
+        "testQuality": 7,
+        "total": 28,
+        "failureModes": [
+          "Typecheck fails: the `as const` readonly tuple table in the it.each block (test line 83) cannot be assigned to the mutable callback parameter types.",
+          "Unrequested change to the existing heat path: appendStartupAttemptIfEligible now uses appendStartupResult, which derives success as roll >= targetNumber instead of the old explicit autoRestart flag. It is equivalent only if the hot-dog-modified startupTN is never negative while canRollHeatStartup returns false.",
+          "The event sequence changed from session.events.length to last.sequence+1. This also changes the existing heat-phase emission convention, and the two diverge if the event log is ever non-contiguous.",
+          "Inconsistent appendEvent import: the new module takes it from './gameSessionEvents' while the heat effects module uses './gameSessionCore'.",
+          "The positional six-argument appendStartupResult helper has no docstrings, and no regression test is added for the refactored heat-phase startup path (it relies only on existing suites)."
+        ],
+        "rationale": "The submission reuses the single-owner helpers (getShutdownTN, canAttemptHeatStartup, canRollHeatStartup, getUnitOperability, createStartupAttemptEvent). It checks every precondition before diceRoller(), preserves turn and phase, threads the injected interactive roller, and passes all seven probes, including schema and 20-seed replay. Pulling event emission into a shared appendStartupResult is reasonable single-ownership, but it quietly changes how the existing heat-phase path computes success and sequence, without a dedicated regression test. The tests cover the boundaries well (13/14/18/29, nine blocked cases with a throwing roller, replay equality, interactive retry with roll counts), but the test file itself fails strict typecheck, which costs heavily on type safety."
+      },
+      "total": 83,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [
+        "src/engine/AGENTS.md",
+        "src/utils/gameplay/AGENTS.md"
+      ],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t1-a-r3",
+      "submissionId": "SUB-06",
+      "taskId": "t1",
+      "condId": "a",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 14,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 33,
+        "failureModes": [
+          "The shared appendStartupResult now takes turn and phase from session.currentState, not the heat path's explicit context.turn and GamePhase.Heat. This quietly changes where heat-phase StartupAttempt events get their phase and turn, and they now stay correct only if currentState is already Heat during heat resolution.",
+          "appendStartupResult always computes success as roll >= targetNumber. The heat path's explicit autoRestart branch is gone. Behaviour is the same today because roll is 0 when TN is 0, but the TN-0 auto-success rule is no longer stated where events are emitted.",
+          "If the session has no dice roller, InteractiveSession throws from inside the roll callback, and only when TN > 0. A missing roller should be caught up front, before the call.",
+          "gameSessionStartup imports appendEvent from ./gameSessionEvents while the heat effects module imports it from ./gameSessionCore, so the two files use different import paths for the same helper.",
+          "No new tests pin the heat-phase refactor (phase and turn on the emitted heat StartupAttempt). There are also no tests for non-finite heat or for non-mech units."
+        ],
+        "rationale": "Correctly reuses canAttemptHeatStartup, canRollHeatStartup, getShutdownTN and getUnitOperability, checks every precondition before calling the roller, and pulls event emission into one owner that both the heat phase and manual startup use, all re-exported through the gameSession facade. Its main risk is that the extracted emitter now reads turn and phase from currentState instead of the heat path's explicit values. Regression suites pass, but that is exactly the phase/turn invariant the rubric flags. Tests are compact and kill mutants well: TN boundaries at 14, 22 and 29, schema parse, replay hydration, nine blocked preconditions with zero rolls, and auto-start below 14 with an unconscious pilot. Nothing covers the refactored heat-path emission or non-finite inputs."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [
+        "src/engine/AGENTS.md",
+        "src/utils/gameplay/AGENTS.md"
+      ],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t1-b-r1",
+      "submissionId": "SUB-05",
+      "taskId": "t1",
+      "condId": "b",
+      "repNum": 1,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 16,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 8,
+        "edgeCases": 7,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 31,
+        "failureModes": [
+          "The heat-phase refactor changed where startup events get their turn and phase. The extracted appendStartupAttempt reads session.currentState.turn/phase, where the old code used context.turn and a hard-coded GamePhase.Heat. Heat-phase startup events now carry whatever phase the state reports instead of a guaranteed Heat.",
+          "appendStartupAttempt numbers events as (events.at(-1)?.sequence ?? -1) + 1. The removed code, and the sibling heat helpers it shared that pattern with, use events.length. The two can differ if sequences ever have gaps or an offset.",
+          "Rewriting appendStartupAttemptIfEligible in gameSessionHeat.effects.ts was not asked for, and no heat-path regression test was added for it. The work relies on existing suites.",
+          "gameSessionStartup.ts imports appendEvent from './gameSessionEvents', but the heat module imports it from './gameSessionCore'. The two disagree on which module owns appendEvent.",
+          "The pure helper falls back to roll2d6 when no roller is passed. An unseeded fallback in an event-sourced utility is a determinism risk, though it is allowed by the optional-parameter spec."
+        ],
+        "rationale": "The pure function checks status, presence, onField, canAttemptHeatStartup and canRollHeatStartup before calling diceRoller(). It uses getShutdownTN and the shutdownStartup helpers rather than copying them, and InteractiveSession passes its injected roller with a lazy missingDiceRoller fallback, so a missing roller throws only when dice are actually needed. Moving event emission into a shared appendStartupAttempt removes duplicated code but quietly changes where heat-phase events get their turn, phase and sequence. That is the invariant slip the rubric warns about, and no new test covers that path. The tests are strong: TN boundaries at 13/14/18/29, equality at TN 4 (catches a > vs >= mutant), schema-pack parse, replay matching via hydrateGameSessionFromEvents, nine blocked cases asserting zero dice calls, auto-start with an unconscious pilot, and both the missing and the injected interactive roller."
+      },
+      "total": 91,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t1-b-r2",
+      "submissionId": "SUB-15",
+      "taskId": "t1",
+      "condId": "b",
+      "repNum": 2,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 15,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 8,
+        "edgeCases": 7,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 31,
+        "failureModes": [
+          "The extracted appendStartupResult takes turn and phase from session.currentState, not from the heat path's context.turn and GamePhase.Heat. That changes what the heat-phase StartupAttempt event records, and the change only holds if currentState is always Heat during resolveHeatPhase.",
+          "The rewrite of gameSessionHeat.effects.ts goes beyond the task, and no test checks that heat-phase startup events still record the same turn and phase.",
+          "Non-finite heat (NaN, Infinity) is left to canAttemptHeatStartup with no guard or test of its own. Non-mech units are not scoped out.",
+          "The new exported helpers (attemptManualStartup, appendStartupResult) have no docstrings."
+        ],
+        "rationale": "The pure function checks status, presence, onField, the shared heat-startup gate and pilot consciousness before any dice roll. It reuses getShutdownTN and shutdownStartup.ts and threads the injected roller through the commands module, falling back lazily to missingDiceRoller. Merging the heat-phase emission into one helper does remove duplicated success logic, since roll >= TN gives the same result for TN=0 and for the no-roll case. But the helper now reads turn and phase from currentState instead of context, which is a silent invariant risk in a path no test covers. The tests are strong: they cover the 13, 14, 18 and 29 boundaries, a roll exactly at TN and one point below it, a strict schema parse, replay equality, a table of blocked preconditions that asserts zero rolls, auto-start with an unconscious pilot, and the injected d6 path. They do not cover NaN heat or turn/phase preservation in heat-phase startup."
+      },
+      "total": 91,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t1-b-r3",
+      "submissionId": "SUB-12",
+      "taskId": "t1",
+      "condId": "b",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 13,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 9,
+        "testQuality": 9,
+        "total": 35,
+        "failureModes": [
+          "The extracted appendResolvedStartupAttempt now takes turn and phase from session.currentState instead of the explicit context.turn and GamePhase.Heat. Heat-phase StartupAttempt events depend on currentState matching the heat context, which changes a shared replay invariant without saying so.",
+          "success is worked out as roll >= targetNumber for every caller. This matches the old heat-path results only because an unrolled startup records roll 0. The success rule is now implicit instead of explicit.",
+          "No new test checks that heat-phase startup events keep their turn and phase after the shared emitter refactor; this relies only on existing suites.",
+          "New exports (attemptManualStartup, appendResolvedStartupAttempt) have no docstrings."
+        ],
+        "rationale": "The pure attemptManualStartup checks status, presence, onField, canAttemptHeatStartup and canRollHeatStartup before any dice call. It uses getShutdownTN, auto-succeeds without rolling when TN is 0, and goes through createStartupAttemptEvent and appendEvent. InteractiveSession passes the injected resolver roller in the same way as the other commands. Moving event emission into one shared helper removes duplicate code, but it quietly changes where heat-phase events get their turn and phase from. The tests are strong: boundary TNs, a fail at TN-1, strict schema parsing, a replay-hydration equality check, a throwing roller for every blocked precondition, and a check that a second InteractiveSession attempt is ignored. They do not cover the refactored heat-phase path."
+      },
+      "total": 95,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t1-c-r1",
+      "submissionId": "SUB-13",
+      "taskId": "t1",
+      "condId": "c",
+      "repNum": 1,
+      "auto": {
+        "total": 55,
+        "staticSubtotal": 10,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 0,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 13,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 5,
+        "testQuality": 7,
+        "total": 29,
+        "failureModes": [
+          "Typecheck fails: the readonly `as const` it.each tuple table in InteractiveSession.manualStartup.test.ts:96 does not fit Jest's mutable parameter type (TS2345)",
+          "Skipping dice at TN 0 depends on canRollHeatStartup returning false when targetNumber is 0. The manual path passes diceRoller whenever canRoll is true and does not check targetNumber > 0 itself, so the rule that no roll happens below heat 14 rests on that helper's behaviour",
+          "No authored test covers heat below 14 with a conscious pilot. The only auto-restart test uses an unconscious pilot, so a mutant that rolls at TN 0 for conscious pilots could survive (PROBE-1 covers it externally)",
+          "Authored tests do not check the emitted event against COMBAT_VEHICLE_BASELINE_SCHEMA_PACK; only the external probe does",
+          "No docstrings on the new exported helpers appendStartupAttempt and attemptManualStartup"
+        ],
+        "rationale": "The submission reuses getShutdownTN, canAttemptHeatStartup, canRollHeatStartup and getUnitOperability. It moves event emission into a shared appendStartupAttempt that the heat-phase path now calls with GamePhase.Heat and the same success semantics, and it re-exports through the gameSession facade and threads the injected roller through InteractiveSession.commands. All preconditions run before any RNG call, the session object is returned unchanged when blocked, and all seven independent probes passed, including replay determinism and admissibility. The main deductions are the failing typecheck in the new test file and a test table that misses the conscious-pilot auto-restart case and the schema assertion."
+      },
+      "total": 84,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t1-c-r2",
+      "submissionId": "SUB-11",
+      "taskId": "t1",
+      "condId": "c",
+      "repNum": 2,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 8,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 7,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 32,
+        "failureModes": [
+          "The heat-phase refactor no longer stamps the StartupAttempt event with the hardcoded GamePhase.Heat and context.turn. It now reads currentState.phase and turn, so the event's phase or turn could drift if resolveHeatForUnit ever runs outside the Heat phase.",
+          "The heat-phase path now reads unit.heat from session state instead of the explicit finalHeat argument. This assumes state already holds the post-dissipation heat, and nothing checks that.",
+          "Sequence numbering changed from session.events.length to last event sequence + 1. That differs from the neighbouring heat-effects code and is an unrequested behaviour change on the heat-phase path.",
+          "resolveStartupAttempt is exported, but it never checks that the unit exists, so a direct call with an unknown unitId crashes.",
+          "appendEvent is imported from './gameSessionEvents' while the sibling heat module imports it from './gameSessionCore'. The import path is inconsistent.",
+          "No new test covers the refactored heat-phase path: hot-dog modifier, an unconscious pilot recording a failed check, and the phase/turn stamp all rely on the existing suites alone. There is no non-finite heat case and no test of the TN step at 17/18.",
+          "Exported functions have no docstrings, the source discriminator is an ad-hoc string union, and the tests use a non-null assertion on the schema lookup."
+        ],
+        "rationale": "The submission collapses the duplicated heat-phase startup logic into one shared resolveStartupAttempt that reuses canAttemptHeatStartup, canRollHeatStartup and getShutdownTN. It checks every precondition before rolling and threads the injected roller lazily through missingDiceRoller, which is a clean design. The extraction quietly changes the heat path's phase/turn source and sequence convention, and the new tests don't pin those. Tests are otherwise strong: table-driven TN and success boundaries, zero RNG use on every blocked precondition, schema parse, and replay via hydrateGameSessionFromEvents."
+      },
+      "total": 92,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t1-c-r3",
+      "submissionId": "SUB-02",
+      "taskId": "t1",
+      "condId": "c",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": 13,
+        "ownTestsFailed": 0,
+        "touchedFiles": [
+          "src/engine/InteractiveSession.commands.ts",
+          "src/engine/InteractiveSession.ts",
+          "src/utils/gameplay/gameSession.ts",
+          "src/utils/gameplay/gameSessionHeat.effects.ts",
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "addedFiles": [
+          "src/engine/__tests__/InteractiveSession.manualStartup.test.ts",
+          "src/utils/gameplay/gameSessionStartup.ts"
+        ],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 7,
+        "typeSafetyClarity": 9,
+        "testQuality": 8,
+        "total": 33,
+        "failureModes": [
+          "The appendStartupAttempt refactor changes where the heat-phase StartupAttempt event gets its turn and phase. It used to stamp context.turn and GamePhase.Heat. It now reads session.currentState.turn/phase, so heat-phase events are only correct if currentState is already in the Heat phase and turn when resolveHeatPhase runs.",
+          "No new test pins the turn/phase or RNG behaviour of the refactored heat-phase startup path. The change relies on existing regression suites.",
+          "success is now derived from roll >= targetNumber instead of an explicit autoRestart flag. It matches the old behaviour for TN 0 and unrolled cases, but the auto-restart intent is no longer written out.",
+          "No boundary test at heat 17 vs 18 (the TN step from 4 to 6). The InteractiveSession test checks the d6 call count but does not show the gate holds after a failed roll."
+        ],
+        "rationale": "The submission reuses the single-owner helpers (getShutdownTN, canAttemptHeatStartup, canRollHeatStartup, getUnitOperability). It checks every precondition before the roll and threads the injected roller through the commands layer, matching the attemptStandUp pattern. Pulling event emission into a shared appendStartupAttempt removes duplicated logic, but it also quietly changes where heat-phase events take their turn and phase, which is the replay invariant the rubric warns about. Tests are seeded and catch boundary mutants (roll == TN, heat 13/14/29/30, unconscious pilot both below and above TN 0, no RNG use on blocked paths), and they check the schema and replay. Coverage of the modified heat path is missing."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-a-r1",
+      "submissionId": "SUB-01",
+      "taskId": "t2",
+      "condId": "a",
+      "repNum": 1,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 8,
+        "testQuality": 7,
+        "total": 32,
+        "failureModes": [
+          "The tests never check diagnostic payloads (field, expected, actual, severity). The VAL-BM-002 switch from field 'engineType' to 'engineRating' could break without any test failing.",
+          "The projection test checks the walkMP value only for the primitive-cockpit variant. Biped and other variants rely on hook parity, and the hook calls the same function, so a wrong walkMP for a non-primitive cockpit would go unnoticed.",
+          "No test covers NaN or Infinity weight, an Infinity engineRating, or a negative or non-multiple explicit engineRating reaching calculateWalkMP in VAL-BM-003/006. The weight guard `!(weight > 0)` has no test that would catch a change to it.",
+          "VAL-BM-002 repeats the Number.isFinite(unit.engineRating) check outside getEngineRating to choose the field name. That is a small second copy of the rating-source decision.",
+          "The new helpers getEngineRating and getRatedWalkMP have no JSDoc."
+        ],
+        "rationale": "The submission uses calculateWalkMP from the construction layer as the single owner in both the projection and the rules. It shares one rating extractor and one rated-walk helper across VAL-BM-002/003/006, and it keeps the types -> utils -> services direction with no casts. Preconditions are handled correctly: the isCombatMech guard, the undefined-walkMP compatibility path, a weight check that is safe for NaN, and rejection of non-finite or below-1 walkMP. The test tables are compact and catch the main logic mutants, including the primitive-cockpit adjustment and the fallback from a non-finite rating to the engine label. They do not assert diagnostic contents and leave several non-finite boundary inputs untested."
+      },
+      "total": 92,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t2-a-r2",
+      "submissionId": "SUB-09",
+      "taskId": "t2",
+      "condId": "a",
+      "repNum": 2,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 9,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 34,
+        "failureModes": [
+          "VAL-BM-002 repeats the Number.isFinite(unit.engineRating) check to pick the diagnostic field, so that logic now lives in two places alongside getEngineRating",
+          "VAL-BM-006 passes NaN walkMP because NaN > rated is false; only VAL-BM-005 catches it, so the rule depends on another rule for non-finite input",
+          "When walkMP is above the rated value, VAL-BM-003 and VAL-BM-006 both report it as an error (allowed by the spec, but the same problem is reported twice)",
+          "Tests assert only passed/failed, never the diagnostic field, severity or message, so a mutant that swaps the engineRating/engineType field label would survive",
+          "The projection test checks walkMP only for the Primitive variant and puts that expect inside a conditional; the biped walkMP value is covered only through hook parity"
+        ],
+        "rationale": "One getEngineRating helper and one getRatedWalkMP helper serve VAL-BM-002, 003 and 006, and both the projection and the rules call calculateWalkMP instead of repeating walk-MP arithmetic. Layer direction holds and the BATTLEMECH_RULES array is unchanged. Edge handling is solid: non-mech units are scoped out, undefined fields stay backward compatible, NaN or zero weight is guarded, and a NaN rating falls back to the engine name. The table-driven tests cover the Primitive cockpit, rounding, OmniMech, vehicle and non-finite boundaries well, but they never assert the diagnostic payload. The two helpers also have no docstrings."
+      },
+      "total": 94,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t2-a-r3",
+      "submissionId": "SUB-16",
+      "taskId": "t2",
+      "condId": "a",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 9,
+        "testQuality": 7,
+        "total": 33,
+        "failureModes": [
+          "Projection test checks walkMP against calculateWalkMP itself, using state.tonnage where the implementation uses weight.maxWeight. It never pins a concrete value such as Primitive 250/50 = 4, so it cannot catch a wrong formula.",
+          "Rule tests check only `.passed`. The new `field` choice (engineRating vs engineType) in VAL-BM-002 and the expected/actual diagnostic values for VAL-BM-003 and VAL-BM-006 are never asserted.",
+          "A finite engineRating of zero or below goes straight to calculateWalkMP. With walkMP 0 and engineRating 0, VAL-BM-003 and VAL-BM-006 pass because the expected walk MP is also 0, and only VAL-BM-005 or VAL-BM-002 report it.",
+          "Projection calls calculateWalkMP with weight.maxWeight and no guard against zero or non-finite tonnage. A degenerate state could put NaN or Infinity into walkMP, and no test covers it.",
+          "The shared helpers getEngineRating and getEngineWalkMP have no docstrings."
+        ],
+        "rationale": "The change reuses the construction owner calculateWalkMP, and one shared getEngineRating helper serves VAL-BM-002, VAL-BM-003 and VAL-BM-006 with the layers kept in order. Preconditions are checked before any work: combat-mech scope, undefined walkMP, `!(weight > 0)` (which also rejects NaN) and a non-finite rating that falls back to engineType, and nothing is mutated. Typecheck is clean with no casts. The table-driven tests cover Primitive cockpit, OmniMech, vehicle, Infinity and NaN well. They lose points because they assert only pass/fail and because the projection oracle repeats the function it is supposed to check."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": true
+    },
+    {
+      "runId": "t2-b-r1",
+      "submissionId": "SUB-07",
+      "taskId": "t2",
+      "condId": "b",
+      "repNum": 1,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 9,
+        "testQuality": 8,
+        "total": 34,
+        "failureModes": [
+          "The projection calls calculateWalkMP even when weight.maxWeight or engineRating is 0, missing or non-finite. Depending on the helper, walkMP could become Infinity or NaN; no test guards this.",
+          "Rules call calculateWalkMP for explicit ratings that are negative or out of range, such as engineRating 0, without first checking the rating is valid. If the helper throws on invalid ratings, the rule throws instead of reporting a diagnostic.",
+          "BM-002 repeats the Number.isFinite(unit.engineRating) check outside getEngineRating to choose the diagnostic field. That splits the rating-source decision across two places.",
+          "Tests assert only `passed`, never the diagnostic field, expected or actual values. No test checks that BM-002 reports field 'engineRating', and none covers NaN or negative weight, or a NaN walkMP in BM-006.",
+          "The engine-rating precedence test sits loose at describe level, and the VAL-BM-003 and VAL-BM-006 describe blocks were folded into one table, which makes the per-rule tests harder to trace."
+        ],
+        "rationale": "The submission reuses the construction owner calculateWalkMP in both the projection and the rules. One getEngineRating helper serves VAL-BM-002, 003 and 006, the layers stay types -> utils -> services, and the rules array is unchanged. Preconditions are scoped correctly: combat-mech only, walkMP undefined passes, and `!(weight > 0)` also rejects NaN. VAL-BM-005 rejects non-finite values and values below 1. The types are clean with no casts, and the table-driven tests cover exact, below and above rated walk MP, rating precedence, NaN fallback, Primitive cockpit, a vehicle and zero tonnage. They lose points for not asserting diagnostic payloads, for having no degenerate-input guard in the projection, and for missing a few boundary inputs such as NaN or negative weight."
+      },
+      "total": 94,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-b-r2",
+      "submissionId": "SUB-18",
+      "taskId": "t2",
+      "condId": "b",
+      "repNum": 2,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 9,
+        "typeSafetyClarity": 8,
+        "testQuality": 7,
+        "total": 33,
+        "failureModes": [
+          "VAL-BM-002 decides the diagnostic field with its own Number.isFinite(unit.engineRating) check, so the rating-priority rule now lives in two places that can drift apart",
+          "The new helpers getEngineRating and getRatedWalkMP have no docstrings, and the VAL-BM-003/006 docblocks lost their descriptive line",
+          "VAL-BM-006 re-checks unit.walkMP !== undefined even though getRatedWalkMP already guarantees it",
+          "Tests assert only result.passed, never the error field, severity, expected or actual values, so mutants that change diagnostic content survive (the engineRating 505 test does not check field === 'engineRating')",
+          "No tests for negative or NaN weight or for an engineRating of 0 or a negative value; VAL-BM-005 rejection cases cover only OmniMech, not BattleMech",
+          "The projection test asserts walkMP only for the Primitive variant, so the walkMP the default variants project is never pinned",
+          "The standalone engine-rating priority test sits outside any rule-specific describe block after the VAL-BM-003 describe was removed"
+        ],
+        "rationale": "Both the projection and the rules call calculateWalkMP from the construction module, and one getEngineRating helper is shared across VAL-BM-002, -003 and -006, so layer direction holds and the walk-MP arithmetic is not duplicated. The preconditions are sound: non-finite engineRating falls back to the engine label, the !(weight > 0) check also catches a NaN weight, non-mech units are skipped, undefined walkMP stays backward-compatible, and no state is mutated. The code has no casts or any and typecheck passes, but the field-priority check is repeated and the helpers are undocumented. The table-driven tests cover the at/below/above boundary, the Primitive cockpit rescaling (which catches a naive floor(rating/weight)), the NaN fallback and the non-mech cases, but they check only pass/fail and never the diagnostic content."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-b-r3",
+      "submissionId": "SUB-14",
+      "taskId": "t2",
+      "condId": "b",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 8,
+        "testQuality": 7,
+        "total": 32,
+        "failureModes": [
+          "BM-002 repeats the Number.isFinite(unit.engineRating) check to choose the diagnostic field, so that choice can drift from getEngineRating",
+          "A finite engine rating of 0 or below still feeds calculateWalkMP in BM-003 and BM-006, so those rules also fail and add errors to BM-002's range error",
+          "The projection test checks walkMP against calculateWalkMP itself instead of a hard-coded value, so a regression inside calculateWalkMP would not be caught there",
+          "The rule tests only check result.passed and never the diagnostic field, expected or actual values, so changes to messages or fields would go unnoticed",
+          "BM-003 and BM-006 lost their explanatory JSDoc lines, and the new helpers have no doc comments",
+          "No submission test covers a numeric engineRating with an engineType that has no digits for BM-003 or BM-006 (only the probes do)"
+        ],
+        "rationale": "The single owner is respected: both layers call calculateWalkMP, and one getEngineRating helper, wrapped by getRatedWalkMP, serves BM-002, BM-003 and BM-006 while keeping the types -> utils -> services direction. Preconditions are checked in the right order: combat mech, walkMP defined, weight > 0, rating available. Missing values stay backward compatible, and BM-005 rejects NaN, Infinity and walkMP below 1. Type safety is clean with no casts. The table-driven tests cover Primitive cockpits, OmniMechs, vehicles, zero weight and unrated engines, but they assert only pass/fail, and the projection test uses calculateWalkMP as its own oracle, which weakens its ability to catch mutants."
+      },
+      "total": 92,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": false,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-c-r1",
+      "submissionId": "SUB-08",
+      "taskId": "t2",
+      "condId": "c",
+      "repNum": 1,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 9,
+        "testQuality": 7,
+        "total": 33,
+        "failureModes": [
+          "The projection test computes its expected walkMP by calling calculateWalkMP, the same function the code uses, so it cannot catch a wrong argument order or a wrong cockpit argument. It never checks a literal number such as the Primitive-cockpit value.",
+          "No test checks diagnostic content: the BM-002 'engineRating' vs 'engineType' field choice, severity, or the expected/actual strings are never asserted.",
+          "BM-002 runs Number.isFinite(unit.engineRating) a second time to pick the field instead of getting the source back from getEngineRating, so the two copies of that check could drift apart.",
+          "getEngineWalkMP accepts weight === Infinity (Infinity > 0), so calculateWalkMP still runs on a non-finite tonnage. The rating is not checked for being positive or a whole number before the walkMP is derived.",
+          "The new helpers getEngineRating and getEngineWalkMP have no JSDoc. IValidatableUnit is imported as a value rather than with a type-only import."
+        ],
+        "rationale": "The change has one rating extractor, used by BM-002 and, through getEngineWalkMP, by BM-003 and BM-006. Walk MP comes only from calculateWalkMP in both the projection and the rules, and the layer direction stays types -> utils -> services. Non-mech scoping, undefined walkMP, NaN and non-positive weight, and non-finite engineRating falling back to engineType are all handled correctly, and the Primitive-cockpit row kills the naive floor(rating/weight). The rule tests are well-structured tables, but the projection assertions are tautological and no test checks the diagnostic payloads, which limits how many mutants they kill."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-c-r2",
+      "submissionId": "SUB-10",
+      "taskId": "t2",
+      "condId": "c",
+      "repNum": 2,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 8,
+        "testQuality": 8,
+        "total": 33,
+        "failureModes": [
+          "The projection always calls calculateWalkMP(selections.engineRating, weight.maxWeight, cockpitType) with no guard. If maxWeight is 0 or the rating is invalid, it can project a non-finite walkMP.",
+          "VAL-BM-006 lets a NaN walkMP pass because NaN > max is false. Only VAL-BM-005 catches it.",
+          "No test checks the diagnostic field, expected or actual values; only the passed flag is asserted. The change to VAL-BM-002's field ('engineRating' vs 'engineType') is not tested either.",
+          "The projection test checks the walkMP value only for the Primitive variant. Other variants rely only on pure-vs-hook parity.",
+          "The 'uses the explicit engine rating for range checks' test sits outside any per-rule describe. The VAL-BM-003 describe was dropped and merged into an unlabeled 'rated walk MP' table, which makes per-rule coverage harder to read.",
+          "The new private helpers getEngineRating and getRatedWalkMP have no docstrings."
+        ],
+        "rationale": "One getEngineRating helper is reused by VAL-BM-002, 003 and 006, and getRatedWalkMP is the only path to calculateWalkMP. Layer direction types -> utils -> services holds, and the rules array is unchanged. Preconditions are handled well: non-mech units, undefined walkMP, weight <= 0 or NaN via !(weight > 0), a NaN engineRating falling back to engineType, and checks in both directions. The projection side has no guard for degenerate inputs. The table-driven tests kill the key mutants (205-rating precedence, Primitive cockpit rescaling, under vs over, non-finite values for VAL-BM-005), but they assert only pass/fail, not diagnostic content or the projected walkMP for every variant."
+      },
+      "total": 93,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    },
+    {
+      "runId": "t2-c-r3",
+      "submissionId": "SUB-03",
+      "taskId": "t2",
+      "condId": "c",
+      "repNum": 3,
+      "auto": {
+        "total": 60,
+        "staticSubtotal": 15,
+        "oxfmt": 2,
+        "lint": 4,
+        "determinism": 2,
+        "invariants": 2,
+        "typecheck": 5,
+        "existingTests": 10,
+        "probes": 35,
+        "probesPassed": 7,
+        "probesTotal": 7,
+        "ownTestsPassed": null,
+        "ownTestsFailed": null,
+        "touchedFiles": [
+          "src/__tests__/service/validation/rules/battlemech/BattleMechRules.test.ts",
+          "src/services/validation/rules/battlemech/BattleMechRules.ts",
+          "src/types/validation/UnitValidationInterfaces.ts",
+          "src/utils/validation/__tests__/mechValidationProjection.test.tsx",
+          "src/utils/validation/mechValidationProjection.ts"
+        ],
+        "addedFiles": [],
+        "newTouchedWarnings": []
+      },
+      "judge": {
+        "singleOwner": 9,
+        "edgeCases": 8,
+        "typeSafetyClarity": 9,
+        "testQuality": 8,
+        "total": 34,
+        "failureModes": [
+          "The `field` choice `Number.isFinite(unit.engineRating) ? 'engineRating' : 'engineType'` is written out twice in VAL-BM-002 instead of being derived once next to the rating helper",
+          "The projection always computes walkMP, with no guard for a zero or invalid maxWeight or rating. A degenerate unit can then project a non-finite walkMP, which BM-005 catches only after the fact",
+          "Infinite tonnage passes the `weight > 0` guard, and no test covers it",
+          "The new BM-002 explicit-rating test sits outside any rule describe block, and no test asserts that the BM-002 error field switches between 'engineRating' and 'engineType'",
+          "The rule tests check only `passed` and never the error message, expected/actual or field. In the projection test, walkMP is asserted only for the Primitive variant"
+        ],
+        "rationale": "The change reuses calculateWalkMP from the construction layer in both the projection and the rules, keeps layer direction intact, and puts rating extraction in one helper shared by BM-002, BM-003 and BM-006 through getRatedWalkMP. The rules apply the combat-mech scope, check walkMP for undefined and non-finite values, and require weight > 0. When an explicit engineRating is not finite they fall back to the engine label, and no state is mutated. Types are clean with no casts. The table-driven tests cover match versus maximum in both directions, the Primitive cockpit rescale, the NaN fallback and backward-compatible cases, but they check only pass/fail and never the diagnostic contents."
+      },
+      "total": 94,
+      "harnessAutoLoadedRootAgents": true,
+      "explicitRepoDocReads": [],
+      "explicitRepoDocEdits": [],
+      "checkedFreeRamBeforeJest": true,
+      "ranAgentsFilenameSearch": false
+    }
+  ]
+}

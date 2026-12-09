@@ -1,7 +1,7 @@
 # Phase 4 Execution Plan — Multiplayer Foundation
 
 **Branch:** `feat/phase-4-multiplayer-foundation`
-**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](../../docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 4 (lines 168-203)
+**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](https://github.com/SwiggitySwerve/MekStation/blob/aa7d36239b92a0afd00ce4a372d3678e533fc029/docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 4 (lines 168-203)
 **Phase 1 status:** ✅ COMPLETE (PRs #301-#320)
 **Phase 2 status:** ✅ COMPLETE (PR #321)
 **Phase 3 status:** ✅ COMPLETE (PR #322)
