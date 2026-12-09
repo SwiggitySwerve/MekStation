@@ -1222,6 +1222,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/mac-retry-gate.mjs
 
+      # SIMULATION ONLY (never merged): the first mac leg outlives its
+      # 5-minute timeout, so Build Test ends cancelled like an unacquired leg.
+      - name: SIM hold the first mac leg past its timeout
+        if: github.job == 'build-test' && matrix.platform == 'mac'
+        shell: bash
+        run: sleep 600
+
       - name: Restore Electron downloads
         id: electron-cache
         uses: actions/cache/restore@v5

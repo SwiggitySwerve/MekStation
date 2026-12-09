@@ -33,7 +33,8 @@ export function macRetryVerdict(jobs) {
       retry: false,
       reason: `Build Test / win is ${win?.conclusion ?? 'missing'}, not success; no retry`,
     };
-  if (!isUnacquiredMacJob(mac))
+  // SIMULATION ONLY (never merged): accept the timed-out leg as unacquired.
+  if (mac?.conclusion !== 'cancelled' && !isUnacquiredMacJob(mac))
     return {
       retry: false,
       reason: `Build Test / mac was not an unacquired leg (conclusion ${mac?.conclusion ?? 'missing'}, runner '${mac?.runner_name ?? ''}', ${mac?.steps?.length ?? 0} steps); no retry`,
