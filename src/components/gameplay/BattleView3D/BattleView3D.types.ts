@@ -47,10 +47,19 @@ export interface IBattleView3DE2EProbe {
     q: number,
     r: number,
   ) => { readonly x: number; readonly y: number } | null;
+  /** The hex a click at this client point reaches, or null (unit, off-board). */
+  readonly pickHex: (
+    x: number,
+    y: number,
+  ) => { readonly q: number; readonly r: number } | null;
   /** A ground point beside the unit, inside its pick volume. */
   readonly projectNearUnit: (
     unitId: string,
   ) => { readonly x: number; readonly y: number } | null;
+  /** The hex the 3D token is drawn on. */
+  readonly unitHex: (
+    unitId: string,
+  ) => { readonly q: number; readonly r: number } | null;
   readonly rings: (unitId: string) => {
     readonly selection: string | null;
     readonly target: 'active' | 'secondary' | null;

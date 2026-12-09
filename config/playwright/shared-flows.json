@@ -168,11 +168,22 @@
       "owner": "C4",
       "paths": [
         "src/components/gameplay/BattleView3D/**",
+        "src/components/gameplay/**/BattleView3D*",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.view3dControls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
+        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.view3dToggle.test.tsx",
+        "src/components/gameplay/GameplayLayout.controls.ts",
         "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/gameplay/UnitToken/MechToken.tsx",
         "src/components/gameplay/UnitToken/tokenVisuals.tsx",
+        "src/components/gameplay/terrain/TerrainSymbolBodies.tsx",
+        "src/hooks/useGameplayHotkeys.ts",
         "src/stores/useTacticalSettingsStore.ts",
-        "src/utils/terrain/terrainVisualMap.ts"
+        "src/stores/utils/persistedStoreSchemas.ts",
+        "src/utils/terrain/terrainVisualMap.ts",
+        "e2e/battle-view-3d.spec.ts"
       ],
       "specs": ["e2e/battle-view-3d.spec.ts"],
       "tier": "pr",

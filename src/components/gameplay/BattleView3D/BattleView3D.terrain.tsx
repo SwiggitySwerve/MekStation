@@ -32,6 +32,9 @@ const waterGeometry = new THREE.CylinderGeometry(
 );
 const treeGeometry = new THREE.ConeGeometry(0.26, 0.85, 6);
 
+/** Names the clickable hex-prism mesh so the E2E probe can find its hits. */
+export const GROUND_MESH_NAME = 'battle-view-3d-ground';
+
 function hash(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -149,6 +152,7 @@ export function Terrain({
       <instancedMesh
         key={`ground-${board.hexes.length}`}
         ref={ground}
+        name={GROUND_MESH_NAME}
         args={[prismGeometry, undefined, board.hexes.length]}
         onPointerMove={(event) => {
           event.stopPropagation();

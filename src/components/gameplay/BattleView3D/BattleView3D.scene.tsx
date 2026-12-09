@@ -49,7 +49,7 @@ import {
   fitCameraDistance,
   hexToWorld,
 } from './battleView3d.model';
-import { Terrain } from './BattleView3D.terrain';
+import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { Units } from './BattleView3D.units';
 
 const BACKGROUND = '#0f172a';
@@ -86,6 +86,7 @@ function E2EProbe({
 }): null {
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
   const frames = useRef(0);
   useFrame(() => {
     frames.current += 1;
@@ -134,6 +135,10 @@ function E2EProbe({
           ),
         );
       },
+      unitHex: (unitId) => {
+        const token = tokens.find((t) => t.unitId === unitId);
+        return token ? { q: token.hex.q, r: token.hex.r } : null;
+      },
       rings: (unitId) => {
         const token = tokens.find((t) => t.unitId === unitId);
         return token
@@ -150,11 +155,34 @@ function E2EProbe({
           new THREE.Vector3(world.x, hex ? hex.topY : 0, world.z),
         );
       },
+      pickHex: (x, y) => {
+        // Only the ground prisms and the unit pick cylinders raycast, the same
+        // objects the click handlers sit on, so the nearest hit is what a
+        // click at (x, y) would reach.
+        const rect = gl.domElement.getBoundingClientRect();
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(
+          new THREE.Vector2(
+            ((x - rect.left) / rect.width) * 2 - 1,
+            -((y - rect.top) / rect.height) * 2 + 1,
+          ),
+          camera,
+        );
+        const [nearest] = raycaster.intersectObject(scene, true);
+        if (
+          nearest?.object.name !== GROUND_MESH_NAME ||
+          nearest.instanceId === undefined
+        ) {
+          return null;
+        }
+        const hex = board.hexes[nearest.instanceId]?.coordinate;
+        return hex ? { q: hex.q, r: hex.r } : null;
+      },
     };
     return () => {
       delete window.__MEKSTATION_BATTLE_VIEW_3D__;
     };
-  }, [gl, camera, tokens, board]);
+  }, [gl, camera, scene, tokens, board]);
   return null;
 }
 

@@ -12,7 +12,9 @@
  * browser changes. Screenshots of the SVG and 3D boards (and the 3D board
  * with a locked target) are written when BATTLE_VIEW_3D_SHOT_DIR is set
  * (evidence runs only). A third test plays a real move in an interactive
- * skirmish from a 3D hex click, since movement overlays draw only in 2.5D.
+ * skirmish from a 3D hex click, since movement overlays draw only in 2.5D; a
+ * fourth checks every map control, 3D View included, can be clicked in a
+ * 1280x720 Movement phase, the shortest common laptop map panel.
  *
  * @tags @game @battle-view
  */
@@ -250,13 +252,20 @@ async function selectRailUnitForMovement(page: Page): Promise<string> {
 
 /**
  * Reachable hexes (from the board's reachability flags) whose 3D screen
- * point is at least one hex pitch from every unit, so the click lands on the
- * ground rather than a unit's pick volume; most isolated first.
+ * point is at least one hex pitch from every unit and which the scene's own
+ * pick resolves to that same hex (not a taller neighbour in front, not a
+ * unit); most isolated first. Also returns the screen hex pitch.
  */
 async function clearReachableHexes(
   page: Page,
   unitId: string,
-): Promise<readonly { readonly hex: HexCoord; readonly point: Point }[]> {
+): Promise<{
+  readonly pitch: number;
+  readonly candidates: readonly {
+    readonly hex: HexCoord;
+    readonly point: Point;
+  }[];
+}> {
   const found = await page.evaluate((selected) => {
     const probe = window.__MEKSTATION_BATTLE_VIEW_3D__;
     const state = window.__ZUSTAND_STORES__?.gameplay.getState();
@@ -292,11 +301,14 @@ async function clearReachableHexes(
             Math.hypot(unit.x - point.x, unit.y - point.y),
           ),
         );
-        return { hex, point, distance, clearance };
+        const picked = probe.pickHex(point.x, point.y);
+        const unoccluded = picked?.q === hex.q && picked.r === hex.r;
+        return { hex, point, distance, clearance, unoccluded };
       })
       .filter(
         (candidate): candidate is NonNullable<typeof candidate> =>
           candidate !== null &&
+          candidate.unoccluded &&
           candidate.distance >= 1 &&
           candidate.clearance >= pitch &&
           candidate.point.x > 0 &&
@@ -305,9 +317,14 @@ async function clearReachableHexes(
           candidate.point.y < window.innerHeight,
       )
       .sort((a, b) => b.clearance - a.clearance);
-    return candidates.map(({ hex, point }) => ({ hex, point }));
+    return {
+      pitch,
+      candidates: candidates.map(({ hex, point }) => ({ hex, point })),
+    };
   }, unitId);
-  if (!found?.length) throw new Error('No clear reachable hex on the 3D board');
+  if (!found?.candidates.length) {
+    throw new Error('No clear reachable hex on the 3D board');
+  }
   return found;
 }
 
@@ -322,6 +339,66 @@ async function composedWaypoint(page: Page): Promise<HexCoord | null> {
     const legs = locomotion?.legs ?? [];
     return legs[legs.length - 1]?.to?.hex ?? null;
   });
+}
+
+/**
+ * Map controls whose centre is not their own (a click there would land on
+ * something else), with what covers them.
+ */
+async function coveredMapControls(
+  page: Page,
+): Promise<readonly { readonly id: string; readonly coveredBy: string }[]> {
+  return page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-testid="zoom-controls"] button',
+      ),
+    ).flatMap((button) => {
+      const box = button.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      if (top && button.contains(top)) return [];
+      return [
+        {
+          id: button.dataset.testid ?? button.title,
+          coveredBy:
+            top?.closest('[data-testid]')?.getAttribute('data-testid') ??
+            top?.tagName ??
+            'nothing (off screen)',
+        },
+      ];
+    }),
+  );
+}
+
+/** Map controls whose box intersects the given element's box. */
+async function mapControlsOverlapping(
+  page: Page,
+  testId: string,
+): Promise<readonly string[]> {
+  return page.evaluate((id) => {
+    const other = document
+      .querySelector(`[data-testid="${id}"]`)
+      ?.getBoundingClientRect();
+    if (!other) return [`${id} missing`];
+    return Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-testid="zoom-controls"] button',
+      ),
+    )
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        return (
+          box.left < other.right &&
+          other.left < box.right &&
+          box.top < other.bottom &&
+          other.top < box.bottom
+        );
+      })
+      .map((button) => button.dataset.testid ?? button.title);
+  }, testId);
 }
 
 test.describe('opt-in 3D battle view @game @battle-view', () => {
@@ -618,11 +695,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     // board, so prove a move started from the canvas can still be finished:
     // the waypoint composes, the facing picker is on top of the canvas, and
     // the composer's budget and Lock In controls commit it.
-    // At 1280x720 the game page's map-control column is taller than the map
-    // area and its top row (3D View, isometric) sits under the morale panel,
-    // an existing layout limit of the control stack; use a taller window so
-    // the toggle can be clicked.
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.setViewportSize({ width: 1280, height: 720 });
     await startPlayerMovementSkirmish(page);
     await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
     const unitId = await selectRailUnitForMovement(page);
@@ -639,28 +712,14 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     });
     await expect(page.getByTestId('battle-view-3d-overlay-hint')).toBeVisible();
 
-    // Click clear reachable hexes until one composes (a click near a hex
-    // edge can land on its neighbour; the board's own pick decides).
-    let hex: HexCoord | null = null;
-    for (const candidate of (await clearReachableHexes(page, unitId)).slice(
-      0,
-      4,
-    )) {
-      await page.mouse.click(candidate.point.x, candidate.point.y);
-      const composed = await expect
-        .poll(() => composedWaypoint(page), { timeout: 3_000 })
-        .toEqual(candidate.hex)
-        .then(
-          () => true,
-          () => false,
-        );
-      if (composed) {
-        hex = candidate.hex;
-        break;
-      }
-    }
-    expect(hex, 'a 3D hex click composed a waypoint').not.toBeNull();
-    if (!hex) return;
+    // One click on the clearest reachable hex the scene's pick resolves to
+    // itself: that exact hex must become the composed waypoint.
+    const { pitch, candidates } = await clearReachableHexes(page, unitId);
+    const [{ hex, point }] = candidates;
+    await page.mouse.click(point.x, point.y);
+    await expect
+      .poll(() => composedWaypoint(page), { timeout: 5_000 })
+      .toEqual(hex);
     expect(await selectedUnitId(page)).toBe(unitId);
 
     // The facing picker is an HTML panel outside the hidden SVG, drawn over
@@ -709,9 +768,102 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         { timeout: 20_000 },
       )
       .toEqual({ position: hex, locked: true });
-    // The 3D view is still up and the token moved there in it.
+    // The 3D view is still up and its token is drawn on the clicked hex: the
+    // model places it there, and on screen it sits within one hex pitch of
+    // that hex (every candidate started at least a pitch from every unit).
     await expect(host).toBeVisible();
-    const moved = await projectUnit(page, unitId);
-    expect(moved).not.toBeNull();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (id) => window.__MEKSTATION_BATTLE_VIEW_3D__?.unitHex(id) ?? null,
+            unitId,
+          ),
+        { timeout: 10_000 },
+      )
+      .toEqual(hex);
+    const drawnAt = await projectUnit(page, unitId);
+    const hexAt = await page.evaluate(
+      ({ q, r }) =>
+        window.__MEKSTATION_BATTLE_VIEW_3D__?.projectHex(q, r) ?? null,
+      hex,
+    );
+    if (!drawnAt || !hexAt) throw new Error('3D probe lost the unit or hex');
+    expect(
+      Math.hypot(drawnAt.x - hexAt.x, drawnAt.y - hexAt.y),
+      '3D token drawn on the clicked hex',
+    ).toBeLessThan(pitch);
+  });
+
+  test('every map control, 3D View included, can be clicked in a 1280x720 Movement phase', async ({
+    page,
+  }) => {
+    // The interactive Movement phase has the shortest map panel (about 250px
+    // at 1280x720, under the turn rail and morale band). The control cluster
+    // must stay inside it: it used to rise under the morale band, which then
+    // took the 3D View toggle's clicks.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await startPlayerMovementSkirmish(page);
+    const unitId = await selectRailUnitForMovement(page);
+    const toggle = page.getByTestId('battle-view-3d-toggle');
+    await expect(toggle).toBeVisible();
+
+    for (const isometric of [false, true]) {
+      const projection = page.getByTestId('projection-toggle');
+      if (
+        ((await projection.getAttribute('aria-pressed')) === 'true') !==
+        isometric
+      ) {
+        await projection.click();
+      }
+      await expect(projection).toHaveAttribute(
+        'aria-pressed',
+        String(isometric),
+      );
+      expect(
+        await coveredMapControls(page),
+        `${isometric ? 'isometric' : 'top-down'}: every map control on top`,
+      ).toEqual([]);
+    }
+    await page.getByTestId('projection-toggle').click();
+
+    // Compose a waypoint on the SVG board: the facing picker opens beside the
+    // control cluster without covering it.
+    const destination = await page.evaluate((id) => {
+      const origin =
+        window.__ZUSTAND_STORES__?.gameplay.getState().session?.currentState
+          .units[id]?.position;
+      return (
+        Array.from(
+          document.querySelectorAll<SVGGElement>(
+            '[data-testid^="hex-"][data-reachable="true"]',
+          ),
+        )
+          .map((element) => element.dataset.testid ?? '')
+          .find(
+            (testId) =>
+              /^hex-(-?\d+)-(-?\d+)$/.test(testId) &&
+              testId !== `hex-${origin?.q}-${origin?.r}`,
+          ) ?? null
+      );
+    }, unitId);
+    if (!destination) throw new Error('No reachable destination hex');
+    await page.getByTestId(destination).dispatchEvent('click');
+    await expect(page.getByTestId('facing-picker-overlay')).toBeVisible();
+    expect(await mapControlsOverlapping(page, 'facing-picker-overlay')).toEqual(
+      [],
+    );
+    expect(await coveredMapControls(page)).toEqual([]);
+
+    // A real click (Playwright's actionability check fails if anything else
+    // would receive it) turns the 3D view on.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
+      'data-frame-rendered',
+      'true',
+      { timeout: 30_000 },
+    );
+    expect(await coveredMapControls(page)).toEqual([]);
   });
 });
