@@ -128,7 +128,7 @@ test('each measure maps to its port entry, which gets --family, and a missing en
   assert.match(run, /if \[ ! -f "\$entry" \]; then[\s\S]*exit 1/);
   assert.match(
     run,
-    /node "\$entry" --out "\$PARITY_RUNTIME_OUTPUT" --family "\$FAMILY" \|\| status=\$\?/,
+    /node "\$entry" --out "\$PARITY_RUNTIME_OUTPUT" --family "\$FAMILY" --shards 2 \|\| status=\$\?/,
   );
   assert.match(run, /exit "\$status"$/m);
   // Run the step with a fake node: the entry gets exactly --out and --family.
@@ -164,7 +164,15 @@ test('each measure maps to its port entry, which gets --family, and a missing en
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(
       fs.readFileSync(path.join(out, 'args'), 'utf8').split('\n').slice(0, -1),
-      ['scripts/runtime-path-bv/run.mjs', '--out', out, '--family', family],
+      [
+        'scripts/runtime-path-bv/run.mjs',
+        '--out',
+        out,
+        '--family',
+        family,
+        '--shards',
+        '2',
+      ],
     );
     assert.equal(
       JSON.parse(fs.readFileSync(path.join(out, 'run-meta.json'), 'utf8'))
