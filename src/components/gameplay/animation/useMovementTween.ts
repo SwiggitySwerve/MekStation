@@ -214,7 +214,7 @@ const JUMP_DURATION_MS = 600;
 const JUMP_ARC_FADE_MS = 100;
 const MIN_JUMP_LIFT_PX = 24;
 
-function durationForPath(
+export function durationForPath(
   path: readonly IHexCoordinate[],
   mode: MovementAnimationMode,
 ): number {

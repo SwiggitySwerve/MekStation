@@ -256,13 +256,19 @@ export interface IUnitTokenBase {
   /** Is this unit destroyed? */
   readonly isDestroyed: boolean;
   /**
-   * Is this unit prone? Optional and currently projected by the replay
-   * reducer (`useHexMapStateFromEvents`) from `UnitFell` / `UnitStood` and
+   * Is this unit prone? Projected by the replay reducer
+   * (`useHexMapStateFromEvents`) from `UnitFell` / `UnitStood` and
    * posture-as-movement `MovementDeclared` events (audit 2026-06-09 G,
-   * W5.1b). Live-play projections may leave it unset; renderers treat
-   * `undefined` as standing.
+   * W5.1b), and in live play by `unitStateToToken` from
+   * `IUnitGameState.prone`. Renderers treat `undefined` as standing.
    */
   readonly isProne?: boolean;
+  /**
+   * Is it this unit's activation in the current alternating phase? Projected
+   * from the phase queue (`usePhaseQueueProjection().activeUnitId`) by the
+   * live gameplay layout; renderers draw a side-coloured marker above it.
+   */
+  readonly isActiveUnit?: boolean;
   /** Short designation (e.g., "ATL-1") */
   readonly designation: string;
 }

@@ -66,43 +66,15 @@ describe('Scenario: Quad arm-loss / leg-destruction (P6b — task 6.12)', () => 
 
     const { armor, totalArmor } = hydrateArmorFromFullUnit(goliath);
 
-    // ENGINE GAP — Quad-leg catalog keys are not mapped:
-    //
-    // The Goliath GOL-1H catalog file uses short-form keys
-    // `FLL` / `FRL` / `RLL` / `RRR` for the four legs; the
-    // `CATALOG_TO_RUNNER_LOC` map in `UnitHydration.ts:204` only
-    // recognizes the long-form `FRONT_LEFT_LEG` / `FRONT_RIGHT_LEG`
-    // / `REAR_LEFT_LEG` / `REAR_RIGHT_LEG` keys. As a result, a
-    // hydrated Goliath has its FOUR LEG ARMOR VALUES SILENTLY DROPPED,
-    // yielding total armor of 124 (only torsos + head are mapped) —
-    // not the catalog's 232.
-    //
-    // This is recorded in `notepad/issues.md` as a deferred follow-up
-    // for `add-combat-fidelity-catalog-matrix`. The fix is a one-line
-    // addition to `CATALOG_TO_RUNNER_LOC`. Until then, this test
-    // documents the OBSERVED (broken) behavior — torsos + head map,
-    // legs do not.
-    //
-    // What we CAN assert — the catalog's torso/head allocation IS
-    // correctly mapped to runner-side keys, demonstrating that the
-    // mapper itself works for the keys it knows about.
+    // The catalog file uses the short-form leg keys FLL/FRL/RLL/RRL.
     expect((goliath as unknown as { tonnage?: number }).tonnage).toBe(80);
-    expect(armor.center_torso).toBeGreaterThan(0); // From CENTER_TORSO.front
-    expect(armor.left_torso).toBeGreaterThan(0);
-    expect(armor.right_torso).toBeGreaterThan(0);
-    expect(armor.head).toBeGreaterThan(0);
-    expect(totalArmor).toBeGreaterThan(0);
-
-    // The known gap is asserted explicitly so a future fix to
-    // `CATALOG_TO_RUNNER_LOC` (FLL/FRL/RLL/RRR additions) flips this
-    // test green AS the gap closes — surfacing the moment the mapper
-    // catches up to the catalog format.
-    const legArmorMissing =
-      armor.left_arm === undefined &&
-      armor.right_arm === undefined &&
-      armor.left_leg === undefined &&
-      armor.right_leg === undefined;
-    expect(legArmorMissing).toBe(true);
+    expect(armor).toMatchObject({
+      left_arm: 24,
+      right_arm: 24,
+      left_leg: 30,
+      right_leg: 30,
+    });
+    expect(totalArmor).toBe(232);
   });
 
   it('repeated left_arm (quad FLL) damage → LocationDestroyed { location: left_arm } + transfer to left_torso', () => {

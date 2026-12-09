@@ -518,14 +518,20 @@ export function connectCampaignSyncTransport(
     if ((offered || receiptMode) && !failed && !closed) drain();
     if (
       !receiptMode &&
-      message.kind === 'CampaignEvent' &&
+      (message.kind === 'CampaignEvent' ||
+        message.kind === 'CampaignSnapshot') &&
       isCampaignWireEvent(message.event)
     ) {
-      // Temporary legacy observation, never durable application proof.
+      // Temporary legacy observation, never durable application proof. A
+      // committed snapshot - the live host adopting a record save - rides
+      // CampaignSnapshot at its log sequence (campaignEventWireFrame) and is
+      // applied like any event; a -1 baseline on that kind acks nothing.
       const ackRevision =
         message.event.sequence >= 0
           ? message.event.sequence
-          : snapshotAckRevision(message.event);
+          : message.kind === 'CampaignEvent'
+            ? snapshotAckRevision(message.event)
+            : null;
       if (ackRevision !== null) {
         sendEnvelope({
           kind: 'CampaignAck',
