@@ -317,6 +317,7 @@ export function MultiUnitTabs({
 
       <SavedHistoryDialog
         isOpen={historyDialog.isOpen}
+        tabId={historyDialog.tabId}
         libraryId={historyDialog.libraryId}
         unitName={historyDialog.unitName}
         currentVersion={historyDialog.currentVersion}
