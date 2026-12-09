@@ -9,6 +9,7 @@ import { createNewUnitStore } from '@/stores/useUnitStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -289,12 +290,13 @@ describe('useDialogHandlers library save', () => {
         'Carrier',
         'C',
       );
-      act(() => store.getState().setCrewSize(9));
+      // Crew is derived (3.2-vd 4a-1); the concurrent edit is a Front-armor edit.
+      act(() => store.getState().setLocationArmor(VehicleLocation.FRONT, 9));
       await act(async () => {
         resolveSave({ success: true, id: 'custom-carrier', version: 1 });
         await pending;
       });
-      expect(store.getState().crewSize).toBe(9);
+      expect(store.getState().armorAllocation[VehicleLocation.FRONT]).toBe(9);
       expect(store.getState().isModified).toBe(true);
       mockCreate.mockResolvedValue({
         success: true,

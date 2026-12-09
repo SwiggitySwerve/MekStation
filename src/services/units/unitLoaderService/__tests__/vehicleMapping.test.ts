@@ -596,3 +596,58 @@ describe('pinned Dune Buggy source equipment identity', () => {
     });
   });
 });
+
+const catalogVehicle = (file: string): unknown =>
+  JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'public/data/units/vehicles', file),
+      'utf8',
+    ),
+  );
+
+// 3.2-vd 4a: crew is derived from the design on load (M01). Expected integers are
+// the pinned oracle's Compute.getFullCrewSize (MegaMek 48fcb2f64, crew-oracle.jsonl
+// a454ee6e): the six hand checks, AC-2 Primitive and a four-non-gunner trailer.
+describe('derived crew on load (4a-1)', () => {
+  beforeAll(async () => {
+    await getEquipmentLookupService().initialize();
+    await getEquipmentRegistry().initialize();
+  });
+
+  it.each([
+    ['Scorpion Light Tank.json', 2],
+    ['Goblin Medium Tank X.json', 3],
+    ['Ferret Light Scout VTOL.json', 1],
+    ['Air Car.json', 2],
+    ['Buffalo BFFL Drone Bomb.json', 0],
+    ['J-27 Ordnance Transport (Trailer).json', 0],
+    ['AC-2 Carrier (Primitive).json', 10],
+    ['Mobile Long Tom Artillery LT-MOB-25 (Support Carriage).json', 5],
+  ])('derives the required crew of %s on load (%i)', (file, crew) => {
+    expect(mapToVehicleState(catalogVehicle(file)).crewSize).toBe(crew);
+  });
+
+  // 4a-1 review: an unresolved mount leaves crew unknown (null). The save omits it
+  // (the saved form keeps no invented count) and the reopened design reads unknown.
+  it('saves unknown crew by omitting it, and the save reopens as unknown', () => {
+    const state = mapToVehicleState({
+      ...(catalogVehicle('Scorpion Light Tank.json') as object),
+      equipment: [
+        { id: 'unavailable-source-weapon:size:1.0', location: 'FRONT' },
+      ],
+    });
+    expect(state.crewSize).toBeNull();
+    const saved = JSON.parse(
+      JSON.stringify(
+        serializeCustomVehicleState(state, {
+          id: 'unknown-crew-roundtrip',
+          chassis: state.chassis,
+          variant: state.model,
+          era: getEraForYear(state.year),
+        }),
+      ),
+    ) as { vehicleEditor: Record<string, unknown> };
+    expect(Object.keys(saved.vehicleEditor)).not.toContain('crewSize');
+    expect(mapToVehicleState(saved).crewSize).toBeNull();
+  });
+});

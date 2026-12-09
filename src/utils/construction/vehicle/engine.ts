@@ -22,6 +22,7 @@ import {
 } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import {
   ceilToHalfTon,
   roundWeightToGrams,
@@ -240,16 +241,41 @@ const SUPPORT_MEDIUM_MAX_TONS: Readonly<
   [GroundMotionType.MAGLEV]: 300,
 };
 
+/**
+ * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
+ * the support handler and the crew rule read it too). MegaMek 48fcb2f64
+ * EntityWeightClass.java: small is under 5 t (LESS_THAN_5, :76) and the medium
+ * ceiling is per movement mode (:79-99), selected in getWeightClass(double,
+ * Entity) for SupportTank / SupportVTOL (:333-391).
+ */
+export function isSmallSupportVehicle(tonnage: number): boolean {
+  return tonnage < 5;
+}
+
 /** EntityWeightClass.java:80-97; shared chassis/engine weight-class selection. */
 export function getSupportVehicleSizeIndex(
   tonnage: number,
   motionType: GroundMotionType,
 ): number {
-  return tonnage < 5
+  return isSmallSupportVehicle(tonnage)
     ? 0
     : tonnage > (SUPPORT_MEDIUM_MAX_TONS[motionType] ?? 300)
       ? 2
       : 1;
+}
+
+const SUPPORT_SIZE_CLASSES = [
+  SupportVehicleSizeClass.SMALL,
+  SupportVehicleSizeClass.MEDIUM,
+  SupportVehicleSizeClass.LARGE,
+] as const;
+
+/** The size class itself, from the same selection. */
+export function getSupportVehicleSizeClass(
+  tonnage: number,
+  motionType: GroundMotionType,
+): SupportVehicleSizeClass {
+  return SUPPORT_SIZE_CLASSES[getSupportVehicleSizeIndex(tonnage, motionType)];
 }
 
 /** Shared large-support chassis classification for layout and editor projection. */
@@ -305,7 +331,7 @@ export function computeSupportVehicleEngineWeight(
   const { tonnage, motionType } = context;
   const techRating =
     context.engineTechRating ?? DEFAULT_SUPPORT_ENGINE_TECH_RATING;
-  const small = tonnage < 5;
+  const small = isSmallSupportVehicle(tonnage);
   const train =
     motionType === GroundMotionType.RAIL ||
     motionType === GroundMotionType.MAGLEV;
