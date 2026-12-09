@@ -4,7 +4,7 @@
  *
  * Live totals for the composed volley — weapon heat over banked movement
  * heat, net heat after dissipation, expected damage, volley hit
- * probability — plus the ALWAYS-VISIBLE threshold chips (ADR 0002 D10):
+ * probability — plus the ALWAYS-VISIBLE threshold chips (`attack-phase-intent-composer` design D10):
  * the Shutdown and Ammo chips are permanent fixtures whose STATE changes
  * (safe / risk / auto), never their presence, so the player always knows
  * where the thresholds sit. Legal-but-hot compositions are NEVER blocked

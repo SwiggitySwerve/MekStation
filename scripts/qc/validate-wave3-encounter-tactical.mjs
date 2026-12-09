@@ -85,7 +85,7 @@ const requiredSurfaces = [
     claimId: 'ui.tactical.topdown-legibility',
     allowedCoverageStatuses: ['ready-with-scope'],
     commandIncludes: [
-      'HexMapDisplay.terrainLabels.01.test.tsx',
+      'HexMapDisplay.terrainLabels.test.tsx',
       'tactical-map-visual-smoke.spec.ts',
     ],
   },
