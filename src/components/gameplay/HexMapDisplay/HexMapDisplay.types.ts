@@ -27,6 +27,12 @@ export interface MapMovementPointLegendState {
   readonly jumpMP?: number;
 }
 
+/** Opt-in "3D View" toggle shown in the map controls when provided. */
+export interface MapView3dToggleState {
+  readonly pressed: boolean;
+  readonly onToggle: () => void;
+}
+
 export interface HexMapDisplayProps {
   mapId?: string;
   radius: number;
@@ -55,6 +61,13 @@ export interface HexMapDisplayProps {
   onInteractionReady?: (state: MapInteractionState) => void;
   svgOverlayChildren?: ReactNode;
   overlayChildren?: ReactNode;
+  /**
+   * Replaces the SVG board on screen (the opt-in 3D view). The SVG stays
+   * mounted but hidden so camera, layer and interaction state survive a
+   * toggle back; map controls and overlays still render on top.
+   */
+  boardOverride?: ReactNode;
+  view3dToggle?: MapView3dToggleState;
   projectionMode?: MapProjectionMode;
   showCoordinates?: boolean;
   className?: string;

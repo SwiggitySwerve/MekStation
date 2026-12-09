@@ -1,0 +1,50 @@
+import type {
+  IHexCoordinate,
+  IHexTerrain,
+  IUnitToken,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
+
+/**
+ * Board inputs shared with `HexMapDisplay`: the same radius, terrain, tokens
+ * and handlers the SVG board receives from `GameplayMapPanel`.
+ */
+export interface BattleView3DBoardProps {
+  readonly radius: number;
+  readonly hexTerrain: readonly IHexTerrain[];
+  readonly tokens: readonly IUnitToken[];
+  readonly onHexClick?: (hex: IHexCoordinate) => void;
+  readonly onHexHover?: (hex: IHexCoordinate | null) => void;
+  readonly onTokenClick?: (unitId: string) => void;
+  readonly onTokenDoubleClick?: (unitId: string) => void;
+}
+
+/** Props of the lazily loaded WebGL scene (the only module importing three). */
+export interface BattleView3DSceneProps extends BattleView3DBoardProps {
+  readonly headingStep: MapIsometricRotationStep;
+  readonly reducedMotion: boolean;
+  readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
+  /** Called after each rendered frame with the running frame count. */
+  readonly onFrame: (frameCount: number) => void;
+  readonly onContextLost: () => void;
+}
+
+/** Screen-space probe exposed only in E2E mode for canvas picking tests. */
+export interface IBattleView3DE2EProbe {
+  readonly frameCount: () => number;
+  readonly renderer: string;
+  readonly stats: () => { readonly calls: number; readonly triangles: number };
+  readonly projectUnit: (
+    unitId: string,
+  ) => { readonly x: number; readonly y: number } | null;
+  readonly projectHex: (
+    q: number,
+    r: number,
+  ) => { readonly x: number; readonly y: number } | null;
+}
+
+declare global {
+  interface Window {
+    __MEKSTATION_BATTLE_VIEW_3D__?: IBattleView3DE2EProbe;
+  }
+}

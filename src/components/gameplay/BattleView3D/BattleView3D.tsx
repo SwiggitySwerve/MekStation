@@ -1,0 +1,144 @@
+/**
+ * Opt-in 3D battle view (owner decision D-3d, 2026-12-09: 3D is a second view
+ * behind the "3D View" toggle; the 2.5D board stays the default).
+ *
+ * This wrapper holds no three.js code: the WebGL scene is loaded with
+ * `next/dynamic({ ssr: false })`, so three and @react-three/fiber only ship
+ * in a lazy chunk fetched when a player turns 3D on. It renders the same
+ * view-model `HexMapDisplay` renders and routes picks to the same handlers.
+ */
+
+import dynamic from 'next/dynamic';
+import React, { useCallback, useRef, useState } from 'react';
+
+import type { MapIsometricRotationStep } from '@/types/gameplay';
+
+import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
+
+import type { BattleView3DBoardProps } from './BattleView3D.types';
+
+import {
+  RotateLeftIcon,
+  RotateRightIcon,
+} from '../HexMapDisplay/HexMapDisplay.controlIcons';
+import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
+import { normaliseHeading } from './battleView3d.model';
+
+const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="text-text-theme-secondary flex h-full w-full items-center justify-center text-sm"
+      data-testid="battle-view-3d-loading"
+    >
+      Loading 3D View…
+    </div>
+  ),
+});
+
+export interface BattleView3DProps extends BattleView3DBoardProps {
+  readonly onContextLost: () => void;
+}
+
+const HEADING_BUTTON_CLASS =
+  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-2 shadow';
+
+export function BattleView3D({
+  onContextLost,
+  ...board
+}: BattleView3DProps): React.ReactElement {
+  const systemReducedMotion = usePrefersReducedMotion();
+  const settingReducedMotion = useTacticalSettingsStore(
+    (state) => state.reducedMotion,
+  );
+  const reducedMotion = systemReducedMotion || settingReducedMotion;
+  const [headingStep, setHeadingStep] = useState<MapIsometricRotationStep>(0);
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  // Written straight to the DOM so a rendered frame never re-renders React.
+  const handleFrame = useCallback((frameCount: number) => {
+    const host = hostRef.current;
+    if (!host) return;
+    host.dataset.frameRendered = 'true';
+    host.dataset.frameCount = String(frameCount);
+  }, []);
+
+  const rotate = useCallback((delta: -1 | 1) => {
+    setHeadingStep((step) => normaliseHeading(step + delta));
+  }, []);
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'q' || event.key === 'Q') {
+        event.preventDefault();
+        event.stopPropagation();
+        rotate(-1);
+      } else if (event.key === 'e' || event.key === 'E') {
+        event.preventDefault();
+        event.stopPropagation();
+        rotate(1);
+      }
+    },
+    [rotate],
+  );
+
+  const degrees = formatIsometricRotationDegrees(headingStep);
+
+  return (
+    <div
+      ref={hostRef}
+      className="absolute inset-0 bg-slate-900"
+      tabIndex={0}
+      role="application"
+      aria-label={`3D tactical map battlefield, camera heading ${degrees} degrees. Press Q or E to rotate the camera.`}
+      aria-roledescription="3D battle view"
+      onKeyDown={handleKeyDown}
+      data-testid="battle-view-3d"
+      data-frame-rendered="false"
+      data-frame-count="0"
+      data-heading-step={headingStep}
+      data-reduced-motion={reducedMotion ? 'true' : 'false'}
+    >
+      <BattleView3DScene
+        {...board}
+        headingStep={headingStep}
+        reducedMotion={reducedMotion}
+        onHeadingChange={setHeadingStep}
+        onFrame={handleFrame}
+        onContextLost={onContextLost}
+      />
+      <div
+        className="absolute top-2 left-2 z-10 flex items-center gap-1"
+        data-testid="battle-view-3d-heading-controls"
+      >
+        <button
+          type="button"
+          onClick={() => rotate(-1)}
+          className={HEADING_BUTTON_CLASS}
+          title="Rotate 3D Camera Left (Q)"
+          aria-label="Rotate 3D Camera Left"
+          data-testid="battle-view-3d-rotate-left"
+        >
+          <RotateLeftIcon />
+        </button>
+        <button
+          type="button"
+          onClick={() => rotate(1)}
+          className={HEADING_BUTTON_CLASS}
+          title="Rotate 3D Camera Right (E)"
+          aria-label="Rotate 3D Camera Right"
+          data-testid="battle-view-3d-rotate-right"
+        >
+          <RotateRightIcon />
+        </button>
+        <div
+          className="bg-surface-deep/85 text-text-theme-primary pointer-events-none rounded px-2 py-1 text-[10px] font-semibold shadow"
+          data-testid="battle-view-3d-heading"
+          data-heading-degrees={degrees}
+        >
+          View {degrees} deg
+        </div>
+      </div>
+    </div>
+  );
+}

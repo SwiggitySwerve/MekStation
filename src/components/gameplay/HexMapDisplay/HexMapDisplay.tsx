@@ -33,7 +33,10 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     objectives,
     overlayChildren,
     svgOverlayChildren,
+    boardOverride,
+    view3dToggle,
   } = props;
+  const boardOverridden = boardOverride != null;
   const {
     mapId,
     tokens,
@@ -97,6 +100,8 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         ref={interaction.svgRef}
         viewBox={interaction.transformedViewBox}
         className="h-full w-full touch-manipulation"
+        style={boardOverridden ? { visibility: 'hidden' } : undefined}
+        aria-hidden={boardOverridden ? true : undefined}
         // Wheel + touchmove are intentionally NOT bound as React props:
         // React attaches those listeners passively at the root, so
         // `preventDefault()` could never cancel page scrolling. The
@@ -230,6 +235,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           />
         </g>
       </svg>
+      {boardOverride}
 
       <div className="sr-only" aria-live="polite">
         {screenShake.liveMessage}
@@ -245,7 +251,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         mpLegend={mpLegend}
         onMovementModeSelect={onMovementModeSelect}
       />
-      <MapControls interaction={interaction} />
+      <MapControls interaction={interaction} view3dToggle={view3dToggle} />
       {overlayChildren}
     </div>
   );

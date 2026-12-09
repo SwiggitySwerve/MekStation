@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
@@ -22,8 +22,10 @@ import type {
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
+import { BattleView3D, useBattleView3dMode } from './BattleView3D';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
+import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { WaypointLayer } from './overlays/WaypointLayer';
@@ -86,6 +88,16 @@ export function GameplayMapPanel({
 }): React.ReactElement {
   const composerActive = Boolean(intentComposer?.composerActive);
   const composedLegs = intentComposer?.composedLegs ?? [];
+  const view3d = useBattleView3dMode();
+  // The 3D board reads the same effective terrain HexMapDisplay derives.
+  const boardTerrain = useMemo(
+    () =>
+      buildEffectiveHexTerrainFromProjectionFrame(
+        hexTerrain,
+        tacticalProjectionFrame,
+      ),
+    [hexTerrain, tacticalProjectionFrame],
+  );
   return (
     <ShellSlot id="map-center" ownerId="HexMapDisplay">
       <div
@@ -124,6 +136,21 @@ export function GameplayMapPanel({
           onTokenClick={controls.handleTokenClick}
           onTokenDoubleClick={controls.handleTokenDoubleClick}
           onInteractionReady={onInteractionReady}
+          view3dToggle={{ pressed: view3d.enabled, onToggle: view3d.toggle }}
+          boardOverride={
+            view3d.active ? (
+              <BattleView3D
+                radius={session.config.mapRadius}
+                hexTerrain={boardTerrain}
+                tokens={tokens}
+                onHexClick={controls.handleHexClick}
+                onHexHover={onHexHover}
+                onTokenClick={controls.handleTokenClick}
+                onTokenDoubleClick={controls.handleTokenDoubleClick}
+                onContextLost={view3d.markContextLost}
+              />
+            ) : undefined
+          }
           svgOverlayChildren={
             <>
               {physicalAttackIntent ? (
@@ -167,6 +194,16 @@ export function GameplayMapPanel({
           }
           className="h-full"
         />
+        {view3d.notice && (
+          <div
+            className="bg-surface-deep/90 text-text-theme-primary absolute top-2 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+            role="status"
+            data-testid="battle-view-3d-notice"
+            data-battle-view-3d-status={view3d.status}
+          >
+            {view3d.notice}
+          </div>
+        )}
         {interactivePhase && <HitChancePanel hitChance={hitChance} />}
       </div>
     </ShellSlot>

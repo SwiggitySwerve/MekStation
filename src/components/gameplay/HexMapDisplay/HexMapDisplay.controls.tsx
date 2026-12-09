@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { MapLayerId, MapProjectionMode } from '@/types/gameplay';
 
+import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
 import {
@@ -29,6 +30,7 @@ import { isIsometricProjection } from './projection';
 
 interface MapControlsProps {
   readonly interaction: MapInteractionState;
+  readonly view3dToggle?: MapView3dToggleState;
 }
 
 type OverlayToggleProjectionChannel =
@@ -87,6 +89,7 @@ function formatLayerToggleLabel(
 
 export function MapControls({
   interaction,
+  view3dToggle,
 }: MapControlsProps): React.ReactElement {
   const isIsometric = isIsometricProjection(interaction.projectionMode);
   const isometricRotationDegrees = formatIsometricRotationDegrees(
@@ -142,6 +145,22 @@ export function MapControls({
             <TopDownIcon />
           )}
         </button>
+        {view3dToggle && (
+          <button
+            type="button"
+            onClick={view3dToggle.onToggle}
+            className={`flex min-h-[44px] min-w-[44px] flex-shrink-0 items-center justify-center rounded px-2 text-xs font-semibold shadow transition-colors ${
+              view3dToggle.pressed
+                ? 'bg-accent text-on-accent hover:bg-accent-hover'
+                : 'bg-surface-base text-text-theme-primary hover:bg-surface-raised'
+            }`}
+            title="Toggle 3D View"
+            aria-pressed={view3dToggle.pressed}
+            data-testid="battle-view-3d-toggle"
+          >
+            <span data-testid="battle-view-3d-toggle-label">3D View</span>
+          </button>
+        )}
         {isIsometric && (
           <div
             className="flex flex-shrink-0 items-center gap-1"

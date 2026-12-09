@@ -1,0 +1,280 @@
+/**
+ * Pure view-model derivations for the opt-in 3D battle view.
+ *
+ * Everything here is renderer-agnostic (no three.js import) so it can be unit
+ * tested and so the lazily loaded scene only does geometry upload. The inputs
+ * are the same props `HexMapDisplay` renders: board radius, `IHexTerrain[]`
+ * and `IUnitToken[]`.
+ */
+
+import type {
+  IHexCoordinate,
+  IHexTerrain,
+  IUnitToken,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
+
+import { HEX_COLORS } from '@/constants/hexMap';
+import { TERRAIN_COLORS, WATER_DEPTH_COLORS } from '@/constants/terrain';
+import { WeightClass } from '@/types/enums/WeightClass';
+import { GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+
+import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
+
+/** World units per elevation level (a hex is 1 unit centre-to-vertex). */
+export const LEVEL_HEIGHT = 0.4;
+/** Prism depth below the lowest hex top so every hex has a visible side. */
+const PRISM_FLOOR_LEVELS = 2;
+
+export interface IWorldPoint {
+  readonly x: number;
+  readonly z: number;
+}
+
+/**
+ * Flat-top axial layout with size 1; the same maths as `hexToPixel`, with
+ * pixel y mapped to world z so north (screen up) is world -z.
+ */
+export function hexToWorld({ q, r }: IHexCoordinate): IWorldPoint {
+  return { x: 1.5 * q, z: (Math.sqrt(3) / 2) * q + Math.sqrt(3) * r };
+}
+
+export interface IBoardHex3D {
+  readonly coordinate: IHexCoordinate;
+  readonly key: string;
+  readonly world: IWorldPoint;
+  /** Height of the hex top surface (the ground units stand on). */
+  readonly topY: number;
+  readonly colour: string;
+  readonly terrainType: TerrainType;
+  /** Water surface height when the hex holds water, else null. */
+  readonly waterSurfaceY: number | null;
+  /** Number of tree cones to scatter (woods only). */
+  readonly treeCount: number;
+}
+
+export interface IBoard3D {
+  readonly hexes: readonly IBoardHex3D[];
+  readonly byKey: ReadonlyMap<string, IBoardHex3D>;
+  /** Bottom of every hex prism. */
+  readonly floorY: number;
+  /** Distance from the board centre to the furthest hex centre. */
+  readonly extent: number;
+}
+
+function shadeHex(hex: string, amount: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number): number => {
+    const c = (n >> shift) & 0xff;
+    const shaded = amount < 0 ? c * (1 + amount) : c + (255 - c) * amount;
+    return Math.max(0, Math.min(255, Math.round(shaded)));
+  };
+  return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0))
+    .toString(16)
+    .padStart(6, '0')}`;
+}
+
+/**
+ * Ground colour for a hex. Uses the SVG board's terrain palette
+ * (`TERRAIN_COLORS` / `WATER_DEPTH_COLORS`), then darkens by elevation so
+ * height reads at a glance. Pattern fills are SVG-only, so their base colour
+ * is used.
+ */
+export function terrainColour(terrain: IHexTerrain | undefined): string {
+  const feature = getPrimaryTerrainFeature(terrain);
+  const elevation = terrain?.elevation ?? 0;
+  if (!feature) return shadeHex(HEX_COLORS.hexFill, -0.06 * elevation);
+  if (feature.type === TerrainType.Water) {
+    return (
+      WATER_DEPTH_COLORS[Math.min(feature.level, 3)] ?? WATER_DEPTH_COLORS[1]
+    );
+  }
+  const base = TERRAIN_COLORS[feature.type] ?? HEX_COLORS.hexFill;
+  return shadeHex(base, -0.06 * elevation);
+}
+
+function treeCountFor(type: TerrainType): number {
+  if (type === TerrainType.HeavyWoods) return 6;
+  if (type === TerrainType.LightWoods) return 3;
+  return 0;
+}
+
+/**
+ * Every hex inside the board radius, plus any terrain hex outside it, with
+ * world position, heights and colour. Missing terrain is clear level 0, as on
+ * the SVG board.
+ */
+export function buildBoard3D(
+  radius: number,
+  hexTerrain: readonly IHexTerrain[],
+): IBoard3D {
+  const terrainByKey = new Map<string, IHexTerrain>();
+  for (const terrain of hexTerrain) {
+    terrainByKey.set(coordToKey(terrain.coordinate), terrain);
+  }
+  const coords = new Map<string, IHexCoordinate>();
+  for (const coord of generateHexesInRadius(radius)) {
+    coords.set(coordToKey(coord), coord);
+  }
+  terrainByKey.forEach((terrain, key) => {
+    if (!coords.has(key)) coords.set(key, terrain.coordinate);
+  });
+
+  const hexes: IBoardHex3D[] = [];
+  let minTop = 0;
+  let extent = 0;
+  coords.forEach((coordinate, key) => {
+    const terrain = terrainByKey.get(key);
+    const feature = getPrimaryTerrainFeature(terrain);
+    const elevation = terrain?.elevation ?? 0;
+    const terrainType = feature?.type ?? TerrainType.Clear;
+    const isWater = terrainType === TerrainType.Water;
+    const depth = isWater ? (feature?.level ?? 0) : 0;
+    const topY = (elevation - depth) * LEVEL_HEIGHT;
+    const world = hexToWorld(coordinate);
+    minTop = Math.min(minTop, topY);
+    extent = Math.max(extent, Math.hypot(world.x, world.z));
+    hexes.push({
+      coordinate,
+      key,
+      world,
+      topY,
+      colour: terrainColour(terrain),
+      terrainType,
+      waterSurfaceY: isWater ? elevation * LEVEL_HEIGHT : null,
+      treeCount: treeCountFor(terrainType),
+    });
+  });
+
+  const byKey = new Map(hexes.map((hex) => [hex.key, hex]));
+  return {
+    hexes,
+    byKey,
+    floorY: minTop - PRISM_FLOOR_LEVELS * LEVEL_HEIGHT,
+    extent,
+  };
+}
+
+/** Side colours: the SVG token palette (`HEX_COLORS.playerToken` etc.). */
+export function tokenBodyColour(token: IUnitToken): string {
+  if (token.isDestroyed) return HEX_COLORS.destroyedToken;
+  return token.side === GameSide.Player
+    ? HEX_COLORS.playerToken
+    : HEX_COLORS.opponentToken;
+}
+
+/** Ring under each token: selection wins, then valid target, then side. */
+export function tokenRingColour(token: IUnitToken): string {
+  if (token.isSelected) return '#fbbf24';
+  if (token.isActiveTarget || token.isValidTarget) return '#f87171';
+  return token.side === GameSide.Player
+    ? HEX_COLORS.playerToken
+    : HEX_COLORS.opponentToken;
+}
+
+export type TokenShape3D = 'mech' | 'vehicle' | 'small';
+
+const WEIGHT_SCALE: Partial<Record<WeightClass, number>> = {
+  [WeightClass.LIGHT]: 0.72,
+  [WeightClass.MEDIUM]: 0.86,
+  [WeightClass.HEAVY]: 1,
+  [WeightClass.ASSAULT]: 1.16,
+  [WeightClass.SUPERHEAVY]: 1.26,
+};
+
+export interface IToken3D {
+  readonly unitId: string;
+  readonly name: string;
+  readonly hex: IHexCoordinate;
+  readonly world: IWorldPoint;
+  readonly baseY: number;
+  /** Rotation about the vertical axis; facing 0 (north) looks toward -z. */
+  readonly rotationY: number;
+  readonly scale: number;
+  readonly shape: TokenShape3D;
+  readonly hasShoulderPods: boolean;
+  readonly bodyColour: string;
+  readonly ringColour: string;
+  readonly isSelected: boolean;
+  /** Fog-limited contacts (hidden / last known) are drawn dimmed. */
+  readonly dimmed: boolean;
+}
+
+function shapeFor(token: IUnitToken): TokenShape3D {
+  if (token.unitType === TokenUnitType.Mech) return 'mech';
+  if (token.unitType === TokenUnitType.Vehicle) return 'vehicle';
+  return 'small';
+}
+
+/**
+ * Project tokens to 3D placements. Last-known contacts render at their last
+ * known position, as the SVG board's fog projection does.
+ */
+export function buildTokens3D(
+  tokens: readonly IUnitToken[],
+  board: IBoard3D,
+): readonly IToken3D[] {
+  return tokens.map((token) => {
+    const hex =
+      token.fogStatus === 'lastKnown' && token.lastKnownPosition
+        ? token.lastKnownPosition
+        : token.position;
+    const boardHex = board.byKey.get(coordToKey(hex));
+    const weightClass =
+      token.unitType === TokenUnitType.Mech ? token.weightClass : undefined;
+    return {
+      unitId: token.unitId,
+      name: token.name,
+      hex,
+      world: hexToWorld(hex),
+      baseY: boardHex ? boardHex.topY : 0,
+      rotationY: (-token.facing * Math.PI) / 3,
+      scale: WEIGHT_SCALE[weightClass ?? WeightClass.MEDIUM] ?? 0.86,
+      shape: shapeFor(token),
+      hasShoulderPods:
+        weightClass === WeightClass.HEAVY ||
+        weightClass === WeightClass.ASSAULT ||
+        weightClass === WeightClass.SUPERHEAVY,
+      bodyColour: tokenBodyColour(token),
+      ringColour: tokenRingColour(token),
+      isSelected: token.isSelected,
+      dimmed: token.fogStatus === 'hidden' || token.fogStatus === 'lastKnown',
+    };
+  });
+}
+
+// ---------------------------------------------------------------- camera
+
+export const HEADING_COUNT = 6;
+const HEADING_STEP_RADIANS = Math.PI / 3;
+
+/** Camera azimuth for a heading step; step k matches isometric step k. */
+export function headingToAzimuth(step: number): number {
+  return step * HEADING_STEP_RADIANS;
+}
+
+export function normaliseHeading(step: number): MapIsometricRotationStep {
+  return (((Math.round(step) % HEADING_COUNT) + HEADING_COUNT) %
+    HEADING_COUNT) as MapIsometricRotationStep;
+}
+
+/** Nearest heading step to a free azimuth (after a drag orbit). */
+export function nearestHeading(azimuth: number): MapIsometricRotationStep {
+  return normaliseHeading(azimuth / HEADING_STEP_RADIANS);
+}
+
+/** Signed shortest turn from one angle to another, in (-PI, PI]. */
+export function shortestTurn(from: number, to: number): number {
+  const full = Math.PI * 2;
+  let delta = (to - from) % full;
+  if (delta > Math.PI) delta -= full;
+  if (delta <= -Math.PI) delta += full;
+  return delta;
+}
+
+/** Initial orbit distance that fits a board of the given extent. */
+export function fitCameraDistance(extent: number): number {
+  return Math.min(90, Math.max(10, extent * 2 + 4));
+}
