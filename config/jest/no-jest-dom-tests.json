@@ -1198,6 +1198,7 @@
   "src/lib/multiplayer/server/__tests__/matchRecoveryJournalArmDoor.sqlite.test.ts",
   "src/lib/multiplayer/server/__tests__/matchRecoveryJournalHead.sqlite.test.ts",
   "src/lib/multiplayer/server/__tests__/matchRecoveryStartedFromJournalHead.sqlite.test.ts",
+  "src/lib/multiplayer/server/__tests__/matchRecoveryTailFold.test.ts",
   "src/lib/multiplayer/server/__tests__/matchRollbackReaderSelection.test.ts",
   "src/lib/multiplayer/server/__tests__/matchRoomCodeCreation.test.ts",
   "src/lib/multiplayer/server/__tests__/matchSeatCas.test.ts",
