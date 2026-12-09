@@ -279,73 +279,21 @@ The system SHALL have comprehensive test coverage for all ACAR functions.
 - **WHEN** tests are run
 - **THEN** deterministic behavior is verified with fixed seeds
 
-### Requirement: Contract Morale Tracking
-
-The system SHALL track morale levels per contract and update based on scenario outcomes.
-
-#### Scenario: Initial morale level
-
-- **GIVEN** a new contract is created
-- **WHEN** checking the morale level
-- **THEN** morale defaults to STALEMATE (value 0)
-
-#### Scenario: Morale levels
-
-- **GIVEN** the morale system
-- **WHEN** listing available morale levels
-- **THEN** levels SHALL be: ROUTED (-3), CRITICAL (-2), WEAKENED (-1), STALEMATE (0), ADVANCING (+1), DOMINATING (+2), OVERWHELMING (+3)
-
-#### Scenario: Victory increases morale
-
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** a scenario is completed with outcome "victory"
-- **THEN** morale increases to ADVANCING (+1)
-
-#### Scenario: Defeat decreases morale
-
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** a scenario is completed with outcome "defeat"
-- **THEN** morale decreases to WEAKENED (-1)
-
-#### Scenario: Draw maintains morale
-
-- **GIVEN** a contract with morale ADVANCING
-- **WHEN** a scenario is completed with outcome "draw"
-- **THEN** morale remains ADVANCING
-
-#### Scenario: Morale clamping at maximum
-
-- **GIVEN** a contract with morale OVERWHELMING (+3)
-- **WHEN** a scenario is completed with outcome "victory"
-- **THEN** morale remains OVERWHELMING (cannot exceed +3)
-
-#### Scenario: Morale clamping at minimum
-
-- **GIVEN** a contract with morale ROUTED (-3)
-- **WHEN** a scenario is completed with outcome "defeat"
-- **THEN** morale remains ROUTED (cannot go below -3)
-
 ### Requirement: Battle Type Modifier
 
-The system SHALL calculate battle type modifiers based on morale level.
+The system SHALL NOT vary the scenario-type roll with contract morale. The roll that selects a scenario type from a combat role's table SHALL receive a fixed offset of 1, the same at every morale level. The pinned MekHQ has no morale modifier on a scenario-type roll: the weekly AtB generator that had one is retired.
 
-#### Scenario: Battle type modifier at STALEMATE
+#### Scenario: The offset is the same at every morale level
 
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 3) × 5 = 1
+- **GIVEN** contracts at STALEMATE, WEAKENED, ADVANCING and OVERWHELMING
+- **WHEN** the same base roll is made for the same combat role
+- **THEN** each SHALL select the scenario type found at that base roll plus 1 in the role's table
 
-#### Scenario: Battle type modifier at ROUTED
+#### Scenario: There is no morale-dependent formula
 
-- **GIVEN** a contract with morale ROUTED (ordinal 0)
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 0) × 5 = 16
-
-#### Scenario: Battle type modifier at OVERWHELMING
-
-- **GIVEN** a contract with morale OVERWHELMING (ordinal 6)
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 6) × 5 = -14
+- **GIVEN** the scenario-type selection code
+- **WHEN** it is inspected
+- **THEN** it SHALL NOT compute a modifier from a morale level
 
 ### Requirement: Real Weapon Data in Attack Resolution
 
@@ -3415,7 +3363,7 @@ Movement PSR validation SHALL apply MegaMek's Terrain Master: Mountaineer relief
 
 ### Requirement: Source-Backed Swamp Bog-Down Stuck State
 
-Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a stuck-state PSR when a BattleMech-like unit enters swamp by ground movement. The catalog SHALL NOT model swamp bog-down as a normal failed-PSR fall. A failed swamp bog-down PSR SHALL emit `UnitStuck`, set `isStuck`, clear pending PSRs, and SHALL NOT emit `UnitFell` or pilot fall damage. Jumping into swamp SHALL mark BattleMech-like units stuck immediately without queueing a fall PSR. Terrain Master: Swamp Beast bog-down relief SHALL apply as `-1` to swamp bog-down PSRs. MegaMek mud bog-down SHALL remain excluded from BattleMech swamp bog-down coverage because biped and quad movement modes do not bog down in mud.
+Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a stuck-state PSR when a BattleMech-like unit enters swamp by ground movement. The catalog SHALL NOT model swamp bog-down as a normal failed-PSR fall. A failed swamp bog-down PSR SHALL emit `UnitStuck`, set `isStuck`, clear pending PSRs, and SHALL NOT emit `UnitFell` or pilot fall damage. Jumping into swamp SHALL mark BattleMech-like units stuck immediately without queueing a fall PSR. Terrain Master: Swamp Beast bog-down relief SHALL apply as `-1` to swamp bog-down PSRs. MegaMek mud bog-down SHALL remain excluded from BattleMech swamp bog-down coverage because biped and quad movement modes do not bog down in mud. Only a failed bog-down PSR from a ground-movement step SHALL grant jump eligibility (`canUnstickByJumping`), recorded on the unit and the `UnitStuck` payload; jumping into swamp and displacement bog-down SHALL NOT grant it. The eligibility field SHALL be written only when true. Stuck state and eligibility SHALL persist across the per-turn movement reset. At the start of each runner movement phase, before any unit moves, every stuck unit that can act SHALL roll a swamp recovery PSR (`swamp_unstuck`) against base piloting plus `+1` swamp terrain and `+3` for quicksand (swamp level above 1); a pass SHALL clear `isStuck` and eligibility, and a failure SHALL leave the unit stuck without `UnitFell` or pilot damage. A stuck unit SHALL NOT move except by jumping while eligible, and that jump SHALL clear `isStuck` and eligibility. The reducer SHALL apply the same transitions from replayed `UnitStuck`, `PSRResolved`, and `MovementDeclared` events, so legacy journals without the new code or field replay unchanged.
 
 #### Scenario: Swamp bog-down queues stuck-state PSR
 
@@ -3444,6 +3392,43 @@ Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a
 - **GIVEN** the terrain PSR support catalog is generated
 - **WHEN** mud terrain support is inspected
 - **THEN** mud SHALL remain integrated for the existing BattleMech movement-cost and terrain-modifier coverage
+
+#### Scenario: Failed ground-movement bog-down grants jump eligibility
+
+- **GIVEN** a BattleMech-like unit fails a swamp bog-down PSR queued by a ground-movement step
+- **WHEN** the failure is applied
+- **THEN** the unit SHALL be stuck with `canUnstickByJumping`
+- **AND** the `UnitStuck` payload SHALL carry `canUnstickByJumping: true`
+- **AND** a jump-in or displacement bog-down SHALL leave no eligibility key
+
+#### Scenario: Movement-start recovery roll
+
+- **GIVEN** a stuck unit that can act at the start of a runner movement phase
+- **WHEN** the recovery PSR passes
+- **THEN** `PSRTriggered` and `PSRResolved` SHALL carry reason code `swamp_unstuck`
+- **AND** the unit SHALL no longer be stuck or eligible before it moves
+- **AND** a failed roll SHALL leave it stuck with no `UnitFell` or `PilotHit`
+
+#### Scenario: Eligible stuck unit jumps free
+
+- **GIVEN** a stuck unit with `canUnstickByJumping`
+- **WHEN** it jumps
+- **THEN** the jump SHALL be legal and SHALL clear `isStuck` and eligibility
+- **AND** a stuck unit without eligibility SHALL still be refused any movement
+
+#### Scenario: Replay matches the runner
+
+- **GIVEN** the events a runner emitted across bog-down, recovery, and jump
+- **WHEN** the reducer replays them
+- **THEN** it SHALL reach the same `isStuck` and eligibility state at each step
+
+#### Scenario: Interactive commit and projection agree on stuck units
+
+- **GIVEN** a stuck unit in an interactive, engine, multiplayer, or P2P session
+- **WHEN** a movement is committed or its reachability is projected
+- **THEN** commit readiness SHALL refuse it with `UnitImmobile` before the projection runs, unless it is a jump by an eligible unit
+- **AND** the projection SHALL show no reachable destination except eligible jumps
+- **AND** a GM unit reload SHALL preserve `isStuck` and `canUnstickByJumping`
 
 ### Requirement: Source-Backed Cross-Country Scope Split
 
@@ -4148,3 +4133,48 @@ When a player unit's pilot ejected and the player did not win, post-battle proce
 - **GIVEN** an outcome the player won with a player unit whose pilot ejected
 - **WHEN** the outcome is applied
 - **THEN** that unit's `combatReady` SHALL stay true
+
+### Requirement: Attack Relationships End at Combat Exit
+
+The combat state SHALL release represented grapple, swarm and displacement
+relationships when either participant is destroyed, retreats or ejects. The
+same owner SHALL enforce release in event reducers and standalone runner unit
+commits, before subsequent actions inspect the state.
+
+#### Scenario: Either grapple participant exits
+
+- **GIVEN** two units in a grapple
+- **WHEN** either unit is destroyed, retreats or ejects
+- **THEN** both units SHALL lose their grapple partner and grapple status
+- **AND** unrelated unit relationships SHALL remain unchanged
+
+#### Scenario: Swarm host or squad exits
+
+- **GIVEN** a squad's combat state identifies its swarm host
+- **WHEN** either the host or squad is destroyed, retreats or ejects
+- **THEN** the squad SHALL lose its swarm target and swarming flag
+- **AND** surviving squad combat data SHALL remain unchanged
+
+#### Scenario: Displacement participant exits
+
+- **GIVEN** a displacement attacker or target holds an opposing unit reference
+- **WHEN** either participant exits combat
+- **THEN** references to that participant and the associated attack flags SHALL
+  be cleared without clearing unrelated active relationships
+
+#### Scenario: Non-exit and repeated events
+
+- **GIVEN** linked units still on the field
+- **WHEN** a unit shuts down, becomes unconscious or declares retreat
+- **THEN** its relationships SHALL remain intact
+- **AND WHEN** an exit is accepted and subsequently repeated or superseded by
+  a rejected exit
+- **THEN** cleanup SHALL remain idempotent and existing exit precedence SHALL
+  remain unchanged
+
+#### Scenario: Replay and runner parity
+
+- **GIVEN** equivalent relationships and an exit in a session or runner
+- **WHEN** the exit state is committed, including lethal pilot damage
+- **THEN** live state and the event fold SHALL agree on released relationships
+- **AND** event payloads, persisted formats and RNG consumption SHALL not change
