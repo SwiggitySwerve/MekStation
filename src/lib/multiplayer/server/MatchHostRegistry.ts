@@ -393,11 +393,16 @@ export async function bootstrapMultiplayerServer(
   };
 }
 
+/** The error's string `code`, if it carries one. */
+function errorCode(error: unknown): string | undefined {
+  const code = (error as { readonly code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
 /** The error's code (or name) and message, for the drain's failure log. */
 function checkpointWriteFailureReason(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  const code = (error as { readonly code?: unknown }).code;
-  return `${typeof code === 'string' ? code : error.name}: ${error.message}`;
+  return `${errorCode(error) ?? error.name}: ${error.message}`;
 }
 
 /**
@@ -409,6 +414,14 @@ function checkpointWriteFailureReason(error: unknown): string {
  * Each write is the same row recovery used to write inline. A failure is
  * logged and the next write still runs: a checkpoint is a cache, and a
  * missing row only means the next boot replays from an earlier base.
+ * SQLite I/O failures (full, read-only, busy, I/O) log at warn; anything
+ * else (invalid metadata, a session canonical JSON refuses) is a defect
+ * in what recovery produced and logs at error.
+ *
+ * `written` counts every write that completed without throwing: a new
+ * row, an identical row already in the slot (`already-recorded`, a
+ * restart with no moves), and a recovery that recorded no row because
+ * its events ended past the head it read.
  */
 export async function writeDeferredRecoveryCheckpoints(): Promise<{
   readonly written: number;
@@ -428,10 +441,9 @@ export async function writeDeferredRecoveryCheckpoints(): Promise<{
       written += 1;
     } catch (error) {
       failed += 1;
-      logger.warn(
-        `[mp-boot] checkpoint write after listen failed for ${entry.matchId} (${checkpointWriteFailureReason(error)})`,
-        error,
-      );
+      const message = `[mp-boot] checkpoint write after listen failed for ${entry.matchId} (${checkpointWriteFailureReason(error)})`;
+      if (errorCode(error)?.startsWith('SQLITE_')) logger.warn(message, error);
+      else logger.error(message, error);
     }
   }
   return { written, failed };

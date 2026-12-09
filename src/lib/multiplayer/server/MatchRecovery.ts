@@ -138,6 +138,13 @@ export interface IDeferredCheckpointWrite {
  * host adopts. That is enough because nothing updates a session in place
  * (every engine path replaces it), so the row records what recovery
  * produced.
+ *
+ * A row is recorded only when the captured events end exactly at
+ * `headRevision`. On the legacy arm the head comes from one read and the
+ * fold from a later one, so an append landing in between puts events past
+ * the head into the session; a row at the head holding them would fold
+ * those events twice when a later recovery offers it. Such a recovery
+ * makes no claim and writes no row; the next recovery records one.
  */
 function recoveredCheckpoint(
   cache: BranchCheckpointCache,
@@ -149,21 +156,27 @@ function recoveredCheckpoint(
   readonly write: () => Promise<void>;
 } {
   const recovered: IGameSession = { ...state, events: [...state.events] };
+  const last = recovered.events[recovered.events.length - 1];
+  const endsAtHead =
+    last !== undefined &&
+    revisionForMatchSequence(last.sequence) === headRevision;
   const ownHistory = matchStoreHistoryReader(
     { getEvents: async () => recovered.events },
     recovered.matchId ?? recovered.id,
     { buildOnce: true },
   );
+  const ownDigest = async (): Promise<string | null> =>
+    endsAtHead ? ownHistory.chainDigestAt(headRevision) : null;
   return {
     assertSlotAccepts: () =>
       cache.assertSlotAccepts(pipeline, headRevision, async () => {
-        const digest = await ownHistory.chainDigestAt(headRevision);
+        const digest = await ownDigest();
         return digest === null
           ? null
           : { sourceTailDigest: digest, state: recovered };
       }),
     write: async () => {
-      const digest = await ownHistory.chainDigestAt(headRevision);
+      const digest = await ownDigest();
       if (digest !== null) {
         cache.record(
           pipeline,

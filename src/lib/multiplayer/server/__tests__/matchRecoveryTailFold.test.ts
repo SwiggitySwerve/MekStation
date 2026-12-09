@@ -18,7 +18,6 @@
  */
 
 import Database from 'better-sqlite3';
-import fs from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,7 +28,6 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import {
   BranchCheckpointCache,
   checkpointRecoveryPort,
@@ -82,11 +80,6 @@ import {
   foldMatchSession,
   matchAuthoritativePipeline,
 } from '../MatchSessionProjector';
-import {
-  buildDefaultMatchUnitBootstrap,
-  buildMatchHostBootstrapFromMeta,
-} from '../matchUnitBootstrap';
-import { ServerMatchHost } from '../ServerMatchHost';
 
 // Pass-through, so the chain-once row can count links. The bundler's
 // export getters refuse jest.spyOn.
@@ -181,26 +174,6 @@ function meta(matchId: string): IMatchMeta {
     updatedAt: RECORDED_AT,
     config: { mapRadius: 6, turnLimit: 5, fogOfWar: true },
   };
-}
-
-/** Serves public/ the way the listening server does (catalog over HTTP). */
-function servePublicFetch(): typeof fetch {
-  return (async (input: string | URL | Request) => {
-    const raw = typeof input === 'string' ? input : input.toString();
-    const pathname = raw.startsWith('http') ? new URL(raw).pathname : raw;
-    const file = path.join(
-      process.cwd(),
-      'public',
-      decodeURIComponent(pathname),
-    );
-    const found = fs.existsSync(file);
-    const body = found ? fs.readFileSync(file, 'utf8') : '';
-    return {
-      ok: found,
-      status: found ? 200 : 404,
-      json: async () => JSON.parse(body) as unknown,
-    } as Response;
-  }) as typeof fetch;
 }
 
 const MATCH_ID = 'match-tail-fold';
@@ -656,6 +629,49 @@ describe('match recovery folds once and matches the frozen reference', () => {
     });
     expect(links).toHaveBeenCalledTimes(EVENTS.length);
   });
+
+  /**
+   * C4 N3: on the legacy arm the head comes from one read and the fold from
+   * a later one. An append landing between them puts an event past the head
+   * into the recovered session; a row at the head holding it would fold that
+   * event twice when a later recovery offers it. Recovery serves the full
+   * fold of the live log and records no row (the next recovery records one).
+   * If the append landed before the head read instead, a row at the new head
+   * would be written and this row would fail, so it checks its own timing.
+   */
+  it('records no row when an append lands between the head read and the fold', async () => {
+    const late = EVENTS[EVENTS.length - 1]!;
+    const raced: IGameEvent = {
+      ...late,
+      id: `${late.id}-raced`,
+      sequence: late.sequence + 1,
+    };
+    let reads = 0;
+    const racing = new Proxy(store, {
+      get(target, property) {
+        if (property === 'getEvents') {
+          return async (matchId: string, fromSeq?: number) => {
+            const events = await target.getEvents(matchId, fromSeq);
+            // The first read of this match is recovery's legacy head read.
+            if (matchId === MATCH_ID && reads++ === 0) {
+              await target.appendEvent(MATCH_ID, raced);
+            }
+            return events;
+          };
+        }
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const result = await recoverActiveMatches(racing);
+    expect(result.failed).toStrictEqual([]);
+    const live = await store.getEvents(MATCH_ID, 0);
+    expect(live).toHaveLength(EVENTS.length + 1);
+    expect(
+      canonicalizeJsonV1(result.hosts.get(MATCH_ID)!.getSessionForTests()),
+    ).toBe(canonicalizeJsonV1(foldMatchSession(MATCH_ID, live)));
+    expect(rowCount(getSQLiteService().getDatabase(), MATCH_ID)).toBe(0);
+  });
 });
 
 describe('boot writes checkpoints after listen', () => {
@@ -916,87 +932,70 @@ describe('boot writes checkpoints after listen', () => {
   });
 
   /**
-   * C4 residual: a lone UTF-16 surrogate (rejected by canonical JSON) in a
-   * unit name. Built through the REAL create path: the create schema
-   * accepts it (an open input gap, a C4 OPEN) and the bootstrap puts it in
-   * GameCreated. ServerMatchHost.create returns a host, but its
-   * fire-and-forget initial persist (`void this.persistInitialEvents`)
-   * runs prepareEventForSerialization over the events before any append,
-   * outside its per-event try: the match-broadcast arm logs and throws, so
-   * that promise rejects and nothing reaches the store. Nothing awaits the
-   * promise; the row captures it so the rejection is handled here.
-   * When C4 closes the schema gap this row fails at the parse; switch it
-   * to the stored-row fixture below, which pins the recovery side.
+   * A failed write does not stop the drain: the next match's row is still
+   * written. SQLite I/O (full, read-only, busy, I/O) logs at warn; any other
+   * failure (invalid metadata, a session canonical JSON refuses) is a defect
+   * in what recovery produced and logs at error.
    */
-  it('a lone surrogate from the create path never reaches the store', async () => {
-    const LONE_MATCH = 'match-lone-create';
-    const parsed = CreateMultiplayerMatchBodySchema.safeParse({
-      config: { mapRadius: 6, turnLimit: 5 },
-      playerIds: ['p1', 'p2'],
-      unitBootstrap: buildDefaultMatchUnitBootstrap('1v1', 6).map(
-        (entry, index) =>
-          index === 0 ? { ...entry, name: 'Atlas \ud800' } : entry,
-      ),
-    });
-    expect(parsed.success).toBe(true);
-    const createMeta: IMatchMeta = {
-      ...meta(LONE_MATCH),
-      unitBootstrap: parsed.success ? parsed.data.unitBootstrap : [],
-    };
-    const realFetch = global.fetch;
-    global.fetch = servePublicFetch();
-    const warn = jest.spyOn(logger, 'warn');
-    try {
-      await store.createMatch(createMeta);
-      const bootstrap = await buildMatchHostBootstrapFromMeta(createMeta);
-      const created = bootstrap.gameUnits.find(
-        (unit) => unit.name === 'Atlas \ud800',
-      );
-      expect(created).toBeDefined();
-      const persists: Promise<void>[] = [];
-      const proto = ServerMatchHost.prototype as unknown as {
-        persistInitialEvents: (events: readonly IGameEvent[]) => Promise<void>;
-      };
-      const original = proto.persistInitialEvents;
-      const persist = jest
-        .spyOn(proto, 'persistInitialEvents')
-        .mockImplementation(function (
-          this: unknown,
-          events: readonly IGameEvent[],
-        ) {
-          const pending = original.call(this, events);
-          persists.push(pending);
-          pending.catch(() => undefined);
-          return pending;
+  it.each([
+    ['SQLITE_FULL', 'database or disk is full', 'warn'],
+    ['invalid-checkpoint-metadata', 'Checkpoint metadata is invalid', 'error'],
+  ] as const)(
+    'after a first write fails with %s, the drain logs it and still writes the next match',
+    async (code, message, level) => {
+      const OTHER = 'match-drain-second';
+      await writeLog(store, OTHER, buildLog(OTHER));
+      _setDefaultMatchStoreForTests(store);
+      const boot = await bootstrapMultiplayerServer({
+        deferCheckpointWrites: true,
+      });
+      expect([boot.recovered, boot.failed]).toStrictEqual([2, 0]);
+      const insert = jest
+        .spyOn(SQLiteReplayCheckpointRepository.prototype, 'record')
+        .mockImplementationOnce(() => {
+          throw Object.assign(new Error(message), { code });
         });
+      const warn = jest.spyOn(logger, 'warn');
+      const error = jest.spyOn(logger, 'error');
+      const drainLogs = (spy: { mock: { calls: unknown[][] } }): unknown[][] =>
+        spy.mock.calls.filter(
+          ([line]) =>
+            typeof line === 'string' &&
+            line.startsWith('[mp-boot] checkpoint write after listen failed'),
+        );
       try {
-        expect(
-          ServerMatchHost.create(LONE_MATCH, store, bootstrap),
-        ).toBeInstanceOf(ServerMatchHost);
+        expect(await boot.writeDeferredCheckpoints!()).toStrictEqual({
+          written: 1,
+          failed: 1,
+        });
+        const db = getSQLiteService().getDatabase();
+        const counts = [MATCH_ID, OTHER].map((id) => rowCount(db, id));
+        // The first queued write failed; the second still wrote its row.
+        expect([...counts].sort()).toStrictEqual([0, 1]);
+        const failedId = counts[0] === 0 ? MATCH_ID : OTHER;
+        expect(drainLogs(level === 'warn' ? warn : error)).toStrictEqual([
+          [
+            `[mp-boot] checkpoint write after listen failed for ${failedId} (${code}: ${message})`,
+            expect.objectContaining({ code }),
+          ],
+        ]);
+        expect(drainLogs(level === 'warn' ? error : warn)).toStrictEqual([]);
       } finally {
-        persist.mockRestore();
+        insert.mockRestore();
+        warn.mockRestore();
+        error.mockRestore();
       }
-      expect(persists).toHaveLength(1);
-      await expect(persists[0]).rejects.toThrow(UnreadableStoredEventError);
-      const stored = await store.getEvents(LONE_MATCH, 0);
-      expect(stored.some((event) => event.type === 'game_created')).toBe(false);
-      expect(warn).toHaveBeenCalledWith(
-        '[multiplayer] unreadable stored event',
-        expect.objectContaining({ formatId: 'match-broadcast' }),
-      );
-    } finally {
-      warn.mockRestore();
-      global.fetch = realFetch;
-    }
-  });
+    },
+  );
 
   /**
-   * The same value in a row already in the store. The store's own append
-   * refuses it now (appendEvent -> prepareEventForSerialization), so only a
-   * row written before that guard can hold it: the fixture writes the log
-   * with a raw INSERT, as a legacy row. Recovery's readability gate refuses
-   * it before any checkpoint work, inline and at boot, boot after boot -
-   * failed and blocked (replay-failed), no host, no row.
+   * A lone UTF-16 surrogate (rejected by canonical JSON) never reaches a
+   * checkpoint write. The store's append refuses it (appendEvent ->
+   * prepareEventForSerialization), so only a row written before that guard
+   * can hold it: the fixture writes the log with a raw INSERT, as a legacy
+   * row. Recovery's readability gate refuses it before any checkpoint
+   * work, inline and at boot, boot after boot - failed and blocked
+   * (replay-failed), no host, no row.
    */
   it('a lone surrogate already in the store fails closed before listen, boot after boot', async () => {
     const LONE_MATCH = 'match-lone-row';
