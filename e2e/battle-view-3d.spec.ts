@@ -252,9 +252,10 @@ async function selectRailUnitForMovement(page: Page): Promise<string> {
 
 /**
  * Reachable hexes (from the board's reachability flags) whose 3D screen
- * point is at least one hex pitch from every unit and which the scene's own
- * pick resolves to that same hex (not a taller neighbour in front, not a
- * unit); most isolated first. Also returns the screen hex pitch.
+ * point is at least one hex pitch from every unit, where the 3D canvas is the
+ * top element (no HTML overlay above it), and which the scene's own pick
+ * resolves to that same hex (not a taller neighbour in front, not a unit);
+ * most isolated first. Also returns the screen hex pitch.
  */
 async function clearReachableHexes(
   page: Page,
@@ -302,7 +303,15 @@ async function clearReachableHexes(
           ),
         );
         const picked = probe.pickHex(point.x, point.y);
-        const unoccluded = picked?.q === hex.q && picked.r === hex.r;
+        // The canvas must be the top element there too: HTML overlays (the
+        // hotkey hint badge, MP legend, phase banner, 3D controls) sit above
+        // it and would take the click.
+        const top = document.elementFromPoint(point.x, point.y);
+        const unoccluded =
+          picked?.q === hex.q &&
+          picked.r === hex.r &&
+          top?.tagName === 'CANVAS' &&
+          top.closest('[data-testid="battle-view-3d"]') !== null;
         return { hex, point, distance, clearance, unoccluded };
       })
       .filter(
@@ -711,6 +720,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       timeout: 30_000,
     });
     await expect(page.getByTestId('battle-view-3d-overlay-hint')).toBeVisible();
+    // Until the composer is active a hex click falls through to selection.
+    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.
@@ -829,26 +840,52 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
 
     // Compose a waypoint on the SVG board: the facing picker opens beside the
     // control cluster without covering it.
+    // A reachable hex no unit stands on (the composer ignores occupied hexes
+    // and the click would fall through to unit selection), nearest first.
     const destination = await page.evaluate((id) => {
-      const origin =
+      const units =
         window.__ZUSTAND_STORES__?.gameplay.getState().session?.currentState
-          .units[id]?.position;
+          .units ?? {};
+      const origin = units[id]?.position;
+      if (!origin) return null;
+      const occupied = new Set(
+        Object.values(units).flatMap((unit) =>
+          unit.position ? [`${unit.position.q},${unit.position.r}`] : [],
+        ),
+      );
       return (
         Array.from(
           document.querySelectorAll<SVGGElement>(
             '[data-testid^="hex-"][data-reachable="true"]',
           ),
         )
-          .map((element) => element.dataset.testid ?? '')
-          .find(
-            (testId) =>
-              /^hex-(-?\d+)-(-?\d+)$/.test(testId) &&
-              testId !== `hex-${origin?.q}-${origin?.r}`,
-          ) ?? null
+          .flatMap((element) => {
+            const match = /^hex-(-?\d+)-(-?\d+)$/.exec(
+              element.dataset.testid ?? '',
+            );
+            if (!match) return [];
+            const hex = { q: Number(match[1]), r: Number(match[2]) };
+            if (occupied.has(`${hex.q},${hex.r}`)) return [];
+            const distance =
+              (Math.abs(hex.q - origin.q) +
+                Math.abs(hex.r - origin.r) +
+                Math.abs(hex.q + hex.r - origin.q - origin.r)) /
+              2;
+            return [{ hex, distance }];
+          })
+          .sort((a, b) => a.distance - b.distance)[0]?.hex ?? null
       );
     }, unitId);
-    if (!destination) throw new Error('No reachable destination hex');
-    await page.getByTestId(destination).dispatchEvent('click');
+    if (!destination) throw new Error('No unoccupied reachable hex');
+    expect(await selectedUnitId(page)).toBe(unitId);
+    // Until the composer is active a hex click falls through to selection.
+    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    await page
+      .getByTestId(`hex-${destination.q}-${destination.r}`)
+      .dispatchEvent('click');
+    await expect
+      .poll(() => composedWaypoint(page), { timeout: 5_000 })
+      .toEqual(destination);
     await expect(page.getByTestId('facing-picker-overlay')).toBeVisible();
     expect(await mapControlsOverlapping(page, 'facing-picker-overlay')).toEqual(
       [],
