@@ -6,11 +6,18 @@ name: Lint and Test Guard
 # can never look mergeable, even to an admin merge. Cancelled and skipped
 # runs are ignored: they were superseded or never started.
 # scripts/ci/lint-and-test-guard.mjs holds the decision.
+#
+# `requested` lets the publisher hold `Lint and Test` pending on the head as
+# soon as a pull-request run starts. Marking a draft ready keeps its head, so
+# without the hold the draft run's green (E2E, Sim and Build Test skipped)
+# would stand as the required result until the ready run reports. Cost: one
+# short ubuntu job per pull-request PR Checks run; push and scheduled runs
+# start no job on `requested`.
 
 on:
   workflow_run:
     workflows: [PR Checks]
-    types: [completed]
+    types: [requested, completed]
 
 permissions:
   actions: read
@@ -27,6 +34,7 @@ concurrency:
 jobs:
   guard:
     name: Require a Lint and Test conclusion
+    if: github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -47,6 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Report a failed Lint and Test when the run never created it
+        if: github.event.action == 'completed'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -65,14 +74,15 @@ jobs:
             // Statuses go only to the head this run evaluated. `Lint and Test`
             // is the required context; `CI Budget Raise Approval` is a signal,
             // and the gate for budget policy is the check inside the required
-            // aggregator job. A superseded head does not fail this job.
+            // aggregator job. A superseded head does not fail this job. On
+            // `requested` the source run is unfinished, so this writes pending.
             const { checkBudgetPolicy, guardOutcome } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/budget-approval.mjs`);
             const source = context.payload.workflow_run;
             const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
               ...context.repo, commit_sha: source.head_sha, per_page: 100,
             });
             for (const pull of pulls.filter(pr => pr.state === 'open' && pr.head.sha === source.head_sha && pr.base.repo.full_name === context.payload.repository.full_name)) {
-              const result = await checkBudgetPolicy({ github, ...context.repo, number: pull.number, expectedHead: source.head_sha });
+              const result = await checkBudgetPolicy({ github, ...context.repo, number: pull.number, sourceRunId: source.id, expectedHead: source.head_sha });
               const outcome = guardOutcome(pull.number, result);
               core.info(outcome.line);
               core.info(JSON.stringify(result));

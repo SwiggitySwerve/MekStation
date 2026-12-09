@@ -325,7 +325,7 @@ test('a draft-held job without its ready condition fails the contract', () => {
   }
 });
 
-test('completed source runs still drive head-bound Guard, approval and budget publishing', () => {
+test('requested runs hold the head pending; completed runs drive Guard, approval and budget publishing', () => {
   const guard = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/lint-and-test-guard.yml'),
@@ -333,9 +333,39 @@ test('completed source runs still drive head-bound Guard, approval and budget pu
     ),
   );
   assert.deepEqual(guard.on, {
-    workflow_run: { workflows: ['PR Checks'], types: ['completed'] },
+    workflow_run: {
+      workflows: ['PR Checks'],
+      types: ['requested', 'completed'],
+    },
   });
+  // A requested push or scheduled run starts no job, so the report steps
+  // never read an unfinished run; a requested PR run reaches the publisher.
+  assert.equal(
+    guard.jobs.guard.if,
+    "github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request'",
+  );
   const steps = guard.jobs.guard.steps;
+  // A missing aggregator means something only for a finished run.
+  assert.equal(
+    steps.find((step) => step.run?.includes('lint-and-test-guard.mjs')).if,
+    "github.event.action == 'completed'",
+  );
+  // The publisher runs on both actions: on `requested` it writes the hold.
+  const publisher = steps.find((step) =>
+    step.with?.script?.includes('checkBudgetPolicy'),
+  );
+  assert.equal(
+    publisher.if,
+    "github.event.workflow_run.event == 'pull_request'",
+  );
+  for (const step of steps.filter(
+    (step) => step !== publisher && !step.uses?.startsWith('actions/checkout@'),
+  ))
+    assert.match(
+      `${guard.jobs.guard.if} && ${step.if}`,
+      /github\.event\.action == 'completed'|github\.event\.workflow_run\.event != 'pull_request'/,
+      step.name,
+    );
   assert.equal(
     steps.find((step) => step.run?.includes('lint-and-test-guard.mjs')).env
       .HEAD_SHA,
