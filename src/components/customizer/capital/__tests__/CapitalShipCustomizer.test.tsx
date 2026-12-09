@@ -362,3 +362,25 @@ it('opens the capital Preview and exports the same scoped payload', async () => 
     pdf.mockRestore();
   }
 });
+
+it('opens the next capital ship on its first sub-tab, not the previous one', async () => {
+  const first = await openCapital('union-2708');
+  const second = await openCapital('achilles-2582');
+  const { rerender } = mount(first);
+  await userEvent.click(screen.getByRole('tab', { name: /Structure/ }));
+  expect(
+    screen.getByRole('tab', { selected: true, name: /Structure/ }),
+  ).toBeInTheDocument();
+
+  rerender(
+    <UnitTypeRouter
+      activeTab={second}
+      activeTabId="overview"
+      onTabChange={jest.fn()}
+    />,
+  );
+
+  expect(
+    screen.getAllByRole('tab', { selected: true }).map((el) => el.textContent),
+  ).toEqual([expect.stringContaining('Overview')]);
+});

@@ -138,8 +138,13 @@ Provenance and resource facts live here, never on a row: `repoSha`, `node` (`pro
 (`process.versions.modules`; better-sqlite3 must run on the ABI that `node_modules` was built for), `platform`, `reference.sha256`
 (`config/reference/reference-full.jsonl.gz`), `sources.sha256` and `manifest.sha256` (the S0b join inputs as read),
 `rows {count, sha256}` (the rows file this receipt describes), `durationSeconds` (whole invocation), `runs[]` (one entry per
-fresh capture process: `rowsSha256`, `durationSeconds`, and that process's `resources` from `process.resourceUsage()`;
-recorded, never a gate), `captureMode` (`concurrent`, the default when `CI` is set or with `--concurrent`, or `sequential`, the local default or with `--sequential`), `captureOffsetMs` (how much later each concurrent run after the first started than the one before it; 0 for a sequential run) and `captureTimeZones` (each run's `TZ`, in `runs` order: concurrent runs after the first get a different zone from the first, so a row carrying a clock- or zone-derived value still differs between runs; all three optional, so receipts that predate them still validate), `deterministic` (every run's rows were byte-identical: the determinism gate) and `scope`
+capture: `rowsSha256`, `durationSeconds`, and the capture process's `resources` from `process.resourceUsage()`; recorded,
+never a gate. A sharded capture (`--shards N`, N > 1) is N fresh processes, each over one part of the plan; its `resources` is
+each field summed over them, so `maxRSS` is an upper bound on their combined peak, and it also records `shardLayout`
+(`contiguous`, consecutive parts, for run 1; `strided`, unit i to process i mod N, for run 2; later runs alternate) and
+`shards[]` (one `{units, durationSeconds, resources}` per process, in shard order)), `captureShards` (N, present only when
+captures are sharded; `validateReceipt` requires every run to list exactly that many shards whose `units` sum to `rows.count`,
+and a `shardLayout` exactly when it has shards; absent, receipts are unchanged), `captureMode` (`concurrent`, the default when `CI` is set or with `--concurrent`, or `sequential`, the local default or with `--sequential`), `captureOffsetMs` (how much later each concurrent run after the first started than the one before it; 0 for a sequential run) and `captureTimeZones` (each run's `TZ`, in `runs` order: concurrent runs after the first get a different zone from the first, so a row carrying a clock- or zone-derived value still differs between runs; all three optional, so receipts that predate them still validate), `deterministic` (every run's rows were byte-identical: the determinism gate) and `scope`
 (`families`; `populationCount`, the plan length after the family filter and before `--units`; and `unitIds`: `null` is the whole
 joined population, a sorted duplicate-free list is a deliberately narrowed local run). The population is proved, not inferred:
 `validateReceipt` and the summaries require `rows.count === populationCount` for a null scope and `rows.count === unitIds.length`

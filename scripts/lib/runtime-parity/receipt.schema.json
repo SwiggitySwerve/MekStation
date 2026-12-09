@@ -97,11 +97,48 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "shardLayout": {
+            "type": "string",
+            "enum": ["contiguous", "strided"]
+          },
+          "shards": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "units": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "durationSeconds": {
+                  "type": "number"
+                },
+                "resources": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": ["units", "durationSeconds", "resources"],
+              "additionalProperties": false
+            }
           }
         },
         "required": ["rowsSha256", "durationSeconds", "resources"],
         "additionalProperties": false
       }
+    },
+    "captureShards": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 9007199254740991
     },
     "captureMode": {
       "type": "string",
