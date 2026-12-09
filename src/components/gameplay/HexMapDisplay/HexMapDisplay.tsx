@@ -25,9 +25,11 @@ import { TerrainPatternDefs } from './Overlays';
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 // The board svg sits over the in-flow sizer svg; with overscan it is
-// `margin` px larger than the measured viewport on every side. The
-// negative outline offset draws the 2 px keyboard focus ring just
-// inside the visible viewport edge instead of in the clipped overscan.
+// `margin` px larger than the measured viewport on every side, so its
+// focus outline would sit in the clipped overscan. `--map-overscan`
+// feeds BOARD_FOCUS_RING_CLASS: the outline stays clipped (unseen, as
+// before overscan) on mouse focus, and keyboard focus (:focus-visible)
+// draws the 2 px ring just inside the visible viewport edge.
 function boardSvgStyle(
   margin: number,
   size: { readonly width: number; readonly height: number } | null,
@@ -41,9 +43,12 @@ function boardSvgStyle(
     top: -margin,
     width: size.width + 2 * margin,
     height: size.height + 2 * margin,
-    outlineOffset: -(margin + 2),
-  };
+    '--map-overscan': `${margin}px`,
+  } as React.CSSProperties;
 }
+
+const BOARD_FOCUS_RING_CLASS =
+  'outline-offset-[calc(-1*var(--map-overscan,0px))] focus-visible:outline-offset-[calc(-2px_-_var(--map-overscan,0px))]';
 
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
@@ -135,7 +140,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         <svg
           ref={interaction.svgRef}
           viewBox={interaction.renderedViewBox}
-          className="h-full w-full touch-manipulation"
+          className={`h-full w-full touch-manipulation ${BOARD_FOCUS_RING_CLASS}`}
           style={boardSvgStyle(interaction.overscan, interaction.viewportSize)}
           // Wheel + touchmove are intentionally NOT bound as React props:
           // React attaches those listeners passively at the root, so
