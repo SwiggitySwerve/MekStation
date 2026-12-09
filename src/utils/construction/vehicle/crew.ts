@@ -26,6 +26,7 @@ import {
   type VehicleMountFigure,
   type VehicleMountedWeightState,
 } from './mountedWeight';
+import { getMountSourceSize } from './variableEquipmentMass';
 
 export interface VehicleCrewState extends VehicleMountedWeightState {
   readonly tonnage: number;
@@ -52,10 +53,6 @@ const NAVAL: ReadonlySet<GroundMotionType> = new Set([
   GroundMotionType.SUBMARINE,
 ]);
 
-const sizeOf = (mount: VehicleMountFigure): number | null => {
-  const match = /:size:([0-9.]+)/i.exec(mount.sourceId);
-  return match ? Number(match[1]) : null;
-};
 const isMisc = (mount: VehicleMountFigure) =>
   !mount.weapon && !mount.isAmmunition;
 const hasMisc = (mounts: readonly VehicleMountFigure[], id: string) =>
@@ -66,6 +63,10 @@ const hasMisc = (mounts: readonly VehicleMountFigure[], id: string) =>
  * (int tonnage each, :7682-7694), MASH doctors and medics (size and 4 x size,
  * :7696-7722), mobile field base combat tech and astechs (1 + 4 each,
  * :7724-7747) and field kitchens (3 each). Null when a mass it needs is unknown.
+ * MASH size is Mounted.getSize(), 1 when the source names none (the same reader
+ * the mass owner uses). Tank extra crew seats (:7664-7666, BLK `extra_seats`) are
+ * omitted: the converter carries no such fact and no pinned mm-data 50f7efef unit
+ * uses the tag.
  */
 function additionalNonGunner(
   mounts: readonly VehicleMountFigure[],
@@ -76,9 +77,7 @@ function additionalNonGunner(
       if (mount.weight === null) return null;
       crew += Math.trunc(mount.weight);
     } else if (mount.id.startsWith('mash-equipment')) {
-      const size = sizeOf(mount);
-      if (size === null) return null;
-      crew += 5 * Math.trunc(size);
+      crew += 5 * Math.trunc(getMountSourceSize(mount.sourceId));
     } else if (/mobilefieldbase$/.test(mount.id)) {
       crew += 5;
     } else if (/fieldkitchen$/.test(mount.id)) {

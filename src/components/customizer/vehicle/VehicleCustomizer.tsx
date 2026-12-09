@@ -9,13 +9,15 @@
  * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StoreApi } from 'zustand';
 
 import { VEHICLE_TABS } from '@/components/customizer/shared/tabRegistry';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { VehicleStoreContext, VehicleStore } from '@/stores/useVehicleStore';
+import { rederiveVehicleCrew } from '@/stores/vehicleCrewDerivation';
 
 import { VehicleDiagram } from './VehicleDiagram';
 import { VehicleStatusBar } from './VehicleStatusBar';
@@ -71,6 +73,13 @@ export function VehicleCustomizer({
     initialTab,
     onTabChange,
   });
+
+  // A draft restored before the catalog was ready reads unknown crew; derive it
+  // once the catalog is ready (crew-only, never an edit).
+  const { isReady: catalogReady } = useEquipmentRegistry();
+  useEffect(() => {
+    if (catalogReady) rederiveVehicleCrew(store);
+  }, [catalogReady, store]);
 
   return (
     <VehicleStoreContext.Provider value={store}>

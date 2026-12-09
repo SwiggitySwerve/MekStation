@@ -626,4 +626,28 @@ describe('derived crew on load (4a-1)', () => {
   ])('derives the required crew of %s on load (%i)', (file, crew) => {
     expect(mapToVehicleState(catalogVehicle(file)).crewSize).toBe(crew);
   });
+
+  // 4a-1 review: an unresolved mount leaves crew unknown (null). The save omits it
+  // (the saved form keeps no invented count) and the reopened design reads unknown.
+  it('saves unknown crew by omitting it, and the save reopens as unknown', () => {
+    const state = mapToVehicleState({
+      ...(catalogVehicle('Scorpion Light Tank.json') as object),
+      equipment: [
+        { id: 'unavailable-source-weapon:size:1.0', location: 'FRONT' },
+      ],
+    });
+    expect(state.crewSize).toBeNull();
+    const saved = JSON.parse(
+      JSON.stringify(
+        serializeCustomVehicleState(state, {
+          id: 'unknown-crew-roundtrip',
+          chassis: state.chassis,
+          variant: state.model,
+          era: getEraForYear(state.year),
+        }),
+      ),
+    ) as { vehicleEditor: Record<string, unknown> };
+    expect(Object.keys(saved.vehicleEditor)).not.toContain('crewSize');
+    expect(mapToVehicleState(saved).crewSize).toBeNull();
+  });
 });

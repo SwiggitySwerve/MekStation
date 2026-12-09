@@ -1,13 +1,15 @@
 /**
  * Derived vehicle crew at the editor's boundaries (STEP-4-ACCEPTANCE A): load,
  * restore and every store update write the one owner's result
- * (utils/construction/vehicle/crew.ts). It reads the catalog the same way the
- * status bar weighs mounts. While the crew cannot be derived (catalog not ready,
- * an unresolved mount) the state is left unchanged; nothing is invented.
+ * (utils/construction/vehicle/crew.ts), and the customizer re-derives once the
+ * catalog is ready. It reads the catalog the same way the status bar weighs
+ * mounts. While the crew cannot be derived (catalog not ready, an unresolved
+ * mount) the state reads unknown (null); a stored count is never kept.
  */
-import type { StateCreator, StoreMutatorIdentifier } from 'zustand';
+import type { StateCreator, StoreApi, StoreMutatorIdentifier } from 'zustand';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { IEquipmentItem } from '@/types/equipment';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 
@@ -18,7 +20,7 @@ export function resolveVehicleCrewEquipment(
   isAmmo?: boolean,
 ): IEquipmentItem | undefined {
   const lookup = getEquipmentLookupService();
-  return lookup.isInitialized()
+  return lookup.isInitialized() || getEquipmentRegistry().isReady()
     ? lookup.getMountedById(equipmentId, isAmmo === true)
     : undefined;
 }
@@ -27,9 +29,20 @@ export function withDerivedVehicleCrew<TState extends VehicleState>(
   state: TState,
 ): TState {
   const crew = deriveVehicleCrew(state, resolveVehicleCrewEquipment);
-  return crew === null || crew === state.crewSize
-    ? state
-    : { ...state, crewSize: crew };
+  return crew === state.crewSize ? state : { ...state, crewSize: crew };
+}
+
+/**
+ * Re-derive a store's crew from its current facts (for example once the catalog
+ * is ready). Writes `crewSize` alone; modification flags are untouched.
+ */
+export function rederiveVehicleCrew<TState extends VehicleState>(
+  store: StoreApi<TState>,
+): void {
+  const state = store.getState();
+  const derived = withDerivedVehicleCrew(state);
+  if (derived !== state)
+    store.setState({ crewSize: derived.crewSize } as Partial<TState>);
 }
 
 /**

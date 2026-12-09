@@ -244,12 +244,19 @@ export function VehicleStructureTab({
             </select>
           </div>
 
-          {/* Crew: derived from the design (Compute.getFullCrewSize), display only */}
+          {/* Crew: derived from the design (Compute.getFullCrewSize), display
+              only; unknown (null) until the catalog and every mount resolve */}
           <div className="mb-4">
             <span className={cs.text.label}>Crew</span>
             <div className="mt-1 flex items-center gap-2">
-              <span data-testid="vehicle-crew-size">{crewSize}</span>
-              <span className={cs.text.secondary}>required by the design</span>
+              <span data-testid="vehicle-crew-size">
+                {crewSize === null ? 'Unknown' : crewSize}
+              </span>
+              {crewSize !== null && (
+                <span className={cs.text.secondary}>
+                  required by the design
+                </span>
+              )}
             </div>
           </div>
 

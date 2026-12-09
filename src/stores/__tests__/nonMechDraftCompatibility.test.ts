@@ -17,7 +17,10 @@ import {
   getEditorLibraryFingerprint,
   getEditorSaveState,
 } from '../unitSaveStateAdapters';
-import { withDerivedVehicleCrew } from '../vehicleCrewDerivation';
+import {
+  rederiveVehicleCrew,
+  withDerivedVehicleCrew,
+} from '../vehicleCrewDerivation';
 import {
   clearAllVehicleStores,
   hydrateOrCreateVehicle,
@@ -177,6 +180,44 @@ const CLEAN_LIBRARY_STATE: Readonly<Record<string, string>> = {
   'tank80-clean-crew0': 'matched', // only crew differs
 };
 
+// 3.2-vd 4a-1 review: a hard refresh restores the draft before the catalog is ready.
+// The legacy count (12 here) is never kept or shown as required: crew reads unknown
+// (null) until the catalog is ready, then the crew-only re-derivation writes the
+// pinned count without an edit. Runs before any test in this file loads the catalog.
+describe('crew is unknown until the catalog is ready (4a-1 review)', () => {
+  afterEach(() => clearAllVehicleStores(true));
+
+  it('a legacy 12-crew draft restores as unknown, then derives 7 once the catalog is ready and stays clean', async () => {
+    expect(getEquipmentLookupService().isInitialized()).toBe(false);
+    expect(getEquipmentRegistry().isReady()).toBe(false);
+    const sample = draftCase('C2-aithon');
+    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
+    localStorage.setItem(
+      sample.storageKey,
+      JSON.stringify({
+        ...envelope,
+        state: { ...envelope.state, crewSize: 12 },
+      }),
+    );
+    const store = hydrateOrCreateVehicle(envelope.state.id, {
+      name: 'fallback',
+      tonnage: envelope.state.tonnage,
+      techBase: envelope.state.techBase,
+    });
+    expect(store.getState().crewSize).toBeNull();
+
+    await getEquipmentLookupService().initialize();
+    await getEquipmentRegistry().initialize();
+    rederiveVehicleCrew(store);
+    expect(store.getState().crewSize).toBe(7);
+    expect(store.getState().isModified).toBe(false);
+    expect(saveState(store.getState())).toMatchObject({
+      modification: 'clean',
+      library: { state: 'matched' },
+    });
+  });
+});
+
 // 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A, F1 crew half, F13 condition 1): crew is derived on
 // restore, and the derived count never dirties an old draft. Every draft here was written
 // by main-before (00cbe6479) and stores crew 0 in its state and both receipts; the
@@ -267,9 +308,9 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
     },
   );
 
-  // M16: while the crew cannot be derived (an unresolved mount), the state keeps
-  // its count; nothing is invented.
-  it('keeps the stored crew while a mount is unresolved (M16)', () => {
+  // M16: while the crew cannot be derived (an unresolved mount), the state reads
+  // unknown (null); a stored count is never kept or shown as required.
+  it('reads unknown crew while a mount is unresolved (M16)', () => {
     const { state } = restoreVehicleDraft(draftCase('tank80-clean-crew0'));
     const pending = {
       ...state,
@@ -287,7 +328,10 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
         },
       ],
     } as VehicleState;
-    expect(withDerivedVehicleCrew(pending)).toBe(pending);
+    expect(withDerivedVehicleCrew(pending)).toEqual({
+      ...pending,
+      crewSize: null,
+    });
   });
 
   // M19: a real design edit re-derives crew at the store and the persisted draft.

@@ -194,3 +194,27 @@ it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
   expect(result.isValid).toBe(false);
   expect(result.errors.map((e) => [e.ruleId, e.message])).toEqual(reasons);
 });
+
+// Pinned interim: Java rejects PathTrak (support fuel), but the bar reads it VALID
+// until 4a-2 carries support fuel mass. 4a-2 flips this to INVALID with Java's reason.
+it('Hi-Scout Drone (PathTrak).json is the accepted interim false VALID until 4a-2', () => {
+  const state = mapToVehicleState(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(
+          process.cwd(),
+          'public/data/units/vehicles',
+          'Hi-Scout Drone (PathTrak).json',
+        ),
+        'utf8',
+      ),
+    ),
+  );
+  const result = validateStatusBarState(
+    state,
+    calculateWeightBreakdown(state, true),
+  );
+  expect(result.isComplete).toBe(true);
+  expect(result.isValid).toBe(true);
+  expect(result.errors).toEqual([]);
+});

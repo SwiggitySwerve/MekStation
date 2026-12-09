@@ -1,4 +1,5 @@
 import { EngineType } from '@/types/construction/EngineType';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
@@ -118,6 +119,49 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
     expect(computeVehicleCrewFigures(state, () => undefined).requiredCrew).toBe(
       null,
     );
+  });
+
+  // Compute.getDoctorCrew / getMedicCrew (:7696-7722) read Mounted.getSize(), 1 when
+  // the source names no size. One size reader (getMountSourceSize) serves mass and
+  // crew: an editor-added MASH (no `:size:`) is size 1, 1 doctor + 4 medics.
+  it.each([
+    ['an editor-added MASH (no size qualifier)', undefined, 4 + 5],
+    ['a native MASH:SIZE:2', 'ISMASHEquipment:SIZE:2', 4 + 10],
+  ])('counts %s', (_label, sourceId, crew) => {
+    const mash = {
+      id: 'mash-equipment',
+      name: 'MASH Equipment',
+      category: EquipmentCategory.MISC_EQUIPMENT,
+      weight: 3.5,
+    } as IEquipmentItem;
+    const state: VehicleCrewState = {
+      unitType: UnitType.VEHICLE,
+      tonnage: 50,
+      motionType: GroundMotionType.TRACKED,
+      engineType: EngineType.STANDARD,
+      equipment: [
+        {
+          id: 'mount-0',
+          equipmentId: 'mash-equipment',
+          name: 'MASH Equipment',
+          location: 'Body' as never,
+          isRearMounted: false,
+          isTurretMounted: false,
+          isSponsonMounted: false,
+          ...(sourceId === undefined
+            ? {}
+            : { sourceIdentity: { sourceId, resolvedId: 'mash-equipment' } }),
+        },
+      ],
+      turret: null,
+      secondaryTurret: null,
+      isOmni: false,
+    };
+    expect(
+      computeVehicleCrewFigures(state, (id) =>
+        id === 'mash-equipment' ? mash : undefined,
+      ).requiredCrew,
+    ).toBe(crew);
   });
 });
 

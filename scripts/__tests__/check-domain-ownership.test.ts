@@ -44,6 +44,14 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     file: 'src/engine/InteractiveSession.commands.ts',
     line: 'const roll = defaultD6Roller();',
   },
+  'small-support-vehicle-threshold': {
+    file: 'src/utils/construction/vehicle/supportWeight.ts',
+    line: 'const small = unit.tonnage < 5;',
+  },
+  'vehicle-crew-formula': {
+    file: 'src/stores/vehicleCrewDerivation.ts',
+    line: 'const crew = Math.ceil(state.tonnage / 15);',
+  },
 };
 
 function plant(files: Record<string, string>): string {

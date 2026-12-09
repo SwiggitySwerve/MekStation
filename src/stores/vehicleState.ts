@@ -269,8 +269,11 @@ export interface VehicleState
   /** Internal structure type */
   structureType: VehicleStructureType;
 
-  /** Required crew, derived from the design (Compute.getFullCrewSize); never an input. */
-  crewSize: number;
+  /**
+   * Required crew, derived from the design (Compute.getFullCrewSize); never an
+   * input. Null is unknown: the catalog is not ready or a mount is unresolved.
+   */
+  crewSize: number | null;
 
   /** Passenger slots (beyond minimum crew) */
   passengerSlots: number;
