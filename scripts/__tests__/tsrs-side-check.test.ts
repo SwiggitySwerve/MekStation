@@ -297,6 +297,9 @@ describe('advisory tsrs side-check', () => {
       expect(step['continue-on-error']).toBe(true);
       expect(step['timeout-minutes']).toBeGreaterThan(0);
       expect(step.name).toContain('(advisory)');
+      expect(step.if).toBe(
+        "${{ !cancelled() && github.event_name != 'pull_request' }}",
+      );
     }
     const reporter = job.steps.find(
       (step: { run?: string }) =>
@@ -304,7 +307,7 @@ describe('advisory tsrs side-check', () => {
     );
     expect(reporter).toMatchObject({
       name: 'Prepare source-head graphs and prove advisory reporting read-only',
-      if: '${{ !cancelled() }}',
+      if: "${{ !cancelled() && github.event_name != 'pull_request' }}",
       'continue-on-error': true,
       env: { GH_TOKEN: '${{ github.token }}' },
     });

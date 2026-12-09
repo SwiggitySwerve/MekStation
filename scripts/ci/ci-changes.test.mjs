@@ -328,12 +328,44 @@ test('catalog and converter changes run the corpus suites', () => {
   );
 });
 
-test('roadmap tooling and openspec changes run the roadmap suites, even without code', () => {
-  assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, true);
+test('roadmap tooling and planning ledger changes run the roadmap suites, not unrelated openspec/src changes', () => {
+  assert.equal(
+    decide(root, ['openspec/planning/2026-09-12-roadmap-completion/units.json'])
+      .gates.roadmap,
+    true,
+  );
   assert.equal(
     decide(root, ['scripts/qc/roadmap-loop-proof.mjs']).gates.roadmap,
     true,
   );
+  assert.equal(
+    decide(root, ['scripts/qc/review-identity/contract.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/preserve-run-logs.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/gm-two-player-campaign-core.cjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/validate-qc-registry.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, false);
+  assert.equal(
+    decide(root, [
+      'openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md',
+    ]).gates.roadmap,
+    false,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/audit-combat-determinism.mjs']).gates.roadmap,
+    false,
+  );
+  assert.equal(decide(root, ['src/utils/uuid.ts']).gates.roadmap, false);
   assert.equal(decide(root, ['docs/readme.md']).gates.roadmap, false);
 });
 

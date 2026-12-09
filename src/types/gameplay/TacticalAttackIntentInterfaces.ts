@@ -1,13 +1,13 @@
 /**
  * Attack Intent Composer state shapes (change `attack-phase-intent-composer`,
- * ADR 0002 design D2/D6/D7).
+ * design D2/D6/D7).
  *
  * Only the composed intent is STORED — everything the composer displays
  * (per-weapon legality under the composed twist, forecast rows, ledger
  * totals, primary/secondary designation) is DERIVED via selectors from
  * `assignments` + `composedTwist` + live unit state, mirroring the
- * movement-intent slice's single-source-of-truth rule (ADR 0001 / design
- * D5 precedent).
+ * movement-intent slice's single-source-of-truth rule
+ * (`tactical-movement-intent-composer` design D5 precedent).
  *
  * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */

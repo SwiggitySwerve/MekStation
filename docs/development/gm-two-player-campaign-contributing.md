@@ -4,7 +4,7 @@ How to change the GM plus two-player campaign authority path without inventing a
 
 ## Store boundaries and ports
 
-Match persistence is `IMatchStore`. Production is `DurableMatchStore` (SQLite). `InMemoryMatchStore` is for tests and must stay loud about non-durability (`src/lib/multiplayer/server/AGENTS.md`; `src/lib/multiplayer/server/IMatchStore.ts`).
+Match persistence is `IMatchStore`. Production is `DurableMatchStore` (SQLite). `InMemoryMatchStore` is for tests and must stay loud about non-durability (`src/lib/multiplayer/server/IMatchStore.ts`).
 
 Optional capabilities are structural flags — the methods exist or they do not:
 
