@@ -7,9 +7,10 @@ on:
     # Drafts run the cheap checks only (Detect Changes, Static Checks, the
     # unit shards, Lint and Test); E2E, Simulation/Linux Pack and win/mac
     # Build Test skip on the `ready` gate below, so a draft takes 7 runners
-    # where a full run takes 12 (14 with win/mac Build Test). Marking the
-    # PR ready runs the full set on the same head, and so does every later
-    # push. That ready run is no repeat: the draft never ran those jobs.
+    # where a full run takes 12 (14 with win/mac Build Test, 15 when the mac
+    # leg is retried). Marking the PR ready runs the full set on the same
+    # head, and so does every later push. That ready run is no repeat: the
+    # draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
   # Pushes to main, the nightly schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
@@ -1324,8 +1325,8 @@ jobs:
   # (actions/runner-images#15291). This job packs the macOS leg once more in
   # the same run, on the same arm64 image, only when Build Test was cancelled
   # (GitHub reports an unacquired leg's matrix job as `abandoned`, run
-  # 48351185634) and its first step proves through the jobs API that Build Test / win
-  # passed and Build Test / mac never got a runner. A real failure, a
+  # 48351185634) and its first step proves through the jobs API that Build
+  # Test / win passed and Build Test / mac never got a runner. A real failure, a
   # timeout or a superseded run never retries. Lint and Test accepts a
   # cancelled or abandoned build-test only with this job's success, so every
   # merge is still arm64-tested. Its 4 minutes follow the budget rule

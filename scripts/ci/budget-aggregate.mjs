@@ -46,7 +46,8 @@ export function assertJobResults(expected, gates, needs, retries = {}) {
     const retry = retryOf[id];
     if (retry) {
       const retried = needs[retry]?.result;
-      // Only a cancelled job may be made good, and only by its retry passing.
+      // Only a cancelled or abandoned job may be made good, and only by its
+      // retry passing.
       if (STOPPED_RESULTS.has(result) && retried === 'success') continue;
       if (retried !== 'skipped')
         throw new Error(
