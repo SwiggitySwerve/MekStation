@@ -2719,7 +2719,7 @@ session MAY use the raw advance.
 - **piloting-skill-rolls**: `resolveAllPSRs`, `checkPhaseDamagePSR`, `isLegLocation`, `isGyroDestroyed` for PSR handling
 - **fall-mechanics**: `resolveFall` for fall damage, facing change, and pilot damage
 - **weapon-resolution-system**: Cluster/special weapon mechanics (referenced via weapon attack data)
-- **combat-resolution**: ACAR system for non-tactical resolution (separate flow)
+- **combat-resolution**: attack-resolution rules (weapon data from `IWeaponData`, firing arcs, injectable dice)
 
 ## Used By
 

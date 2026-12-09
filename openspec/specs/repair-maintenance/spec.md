@@ -232,6 +232,64 @@ pipeline is re-run. There SHALL be exactly one completion authority — the
   to that budget
 - **AND** the remaining unfunded ticket SHALL stay short of completion until a later day.
 
+### Requirement: Repair Ticket Queue Priority
+
+The campaign repair queue (`ICampaign.repairQueue`) SHALL let the player set the work order of repair tickets, and the daily repair-progress processor SHALL fund tickets in that order. Reordering SHALL write ascending `priority` ordinals (0, 1, 2, ...) onto the named tickets and SHALL leave every other ticket field unchanged. The processor SHALL fund tickets by ascending `priority`, then by `createdAt`; a ticket with no `priority` SHALL be funded after every ticket that has one. The stored queue order SHALL NOT change when the processor runs.
+
+#### Scenario: Reorder writes priority ordinals
+
+- **GIVEN** a campaign repair queue with tickets A, B and C
+- **WHEN** the player reorders the tickets to C, A, B
+- **THEN** C SHALL carry `priority` 0, A `priority` 1 and B `priority` 2
+- **AND** no other ticket field SHALL change
+
+#### Scenario: Tickets not named keep their priority
+
+- **GIVEN** a repair queue where only some tickets are named in a reorder
+- **WHEN** the reorder is applied
+- **THEN** the tickets not named SHALL keep their existing `priority`
+
+#### Scenario: Higher-priority tickets are funded first
+
+- **GIVEN** two queued tickets whose required parts are both in the campaign parts inventory and whose combined required hours exceed the day's tech-hours
+- **AND** the ticket that is second in queue order, and created later, has the lower `priority` ordinal
+- **WHEN** the repair-progress processor runs for one day
+- **THEN** the ticket with the lower `priority` ordinal SHALL receive tech-hours first and complete
+- **AND** the other ticket SHALL stay in progress with its remaining hours
+- **AND** the campaign's stored `repairQueue` order SHALL be unchanged
+
+### Requirement: Campaign Repair Ticket Completion
+Campaign repair tickets SHALL restore their unit through the shared repair application rules and consume available required parts once when completed normally or by the GM. GM completion SHALL bypass work hours while blocking missing required parts or missing unit state. Existing matched-part semantics SHALL remain unchanged.
+
+#### Scenario: GM completes a repair
+- **GIVEN** an active ticket, its unit and sufficient parts
+- **WHEN** the GM completes the ticket
+- **THEN** the unit SHALL be repaired within its maximum caps and required stock consumed once
+- **AND** the ticket SHALL have zero remaining hours
+
+#### Scenario: Missing parts prevent completion
+- **GIVEN** a ticket requiring unavailable parts
+- **WHEN** the GM previews completion
+- **THEN** the preview SHALL be blocked without changing the campaign
+
+### Requirement: Safe Terminal Repair Ticket Pruning
+Repair processing SHALL prune previously completed or cancelled tickets only when no pending or recently applied outcome references their source match. It SHALL NOT reapply repairs or consume parts during pruning and SHALL preserve the existing processed battle ledger.
+
+#### Scenario: Old save cleanup
+- **GIVEN** an old saved campaign containing many unreferenced terminal tickets
+- **WHEN** it is loaded, repair processing runs and the result is saved
+- **THEN** the saved queue SHALL omit those tickets without changing unit damage or parts
+
+#### Scenario: References protect terminal tickets
+- **GIVEN** terminal tickets referenced by pending or recently applied outcomes
+- **WHEN** repair processing prunes the queue
+- **THEN** every referenced ticket SHALL remain
+
+#### Scenario: Reprocessing after pruning
+- **GIVEN** an outcome whose repairs completed and terminal tickets were pruned
+- **WHEN** that outcome is processed again
+- **THEN** it SHALL NOT create duplicate tickets, repeat repairs or consume parts again
+
 ### Requirement: GM Repair Ticket Correction Proof
 
 Repair maintenance SHALL remain covered by the Wave 8 campaign ledger QC proof for GM repair ticket corrections.
