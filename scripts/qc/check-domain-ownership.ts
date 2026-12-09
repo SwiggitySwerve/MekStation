@@ -9,12 +9,30 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import {
+  GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
+  type IImportBoundaryExceptionGroup,
+} from './gameplay-view-boundary.exceptions';
+
 interface IOwnershipRule {
   readonly id: string;
   readonly why: string;
   readonly scope: readonly string[];
   readonly pattern: RegExp;
   readonly allow: readonly string[];
+}
+
+/**
+ * Files in `scope` may not import a module whose repo path starts with a
+ * `forbidden` root. A root ending in `/` is a directory; any other root is a
+ * module-name prefix (so `gameSession` covers `gameSessionCore.attack`).
+ */
+interface IImportBoundaryRule {
+  readonly id: string;
+  readonly why: string;
+  readonly scope: readonly string[];
+  readonly forbidden: readonly string[];
+  readonly exceptions: readonly IImportBoundaryExceptionGroup[];
 }
 
 export interface IOwnershipViolation {
@@ -93,6 +111,27 @@ export const RULES: readonly IOwnershipRule[] = [
   },
 ];
 
+export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
+  {
+    id: 'gameplay-view-model-boundary',
+    why: 'Gameplay views render the view-model (src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
+    scope: ['src/components/gameplay/'],
+    forbidden: [
+      'src/engine/',
+      'src/simulation/',
+      'src/utils/gameplay/gameSession',
+      'src/utils/gameplay/gameState',
+      'src/utils/gameplay/gameEvents',
+      'src/utils/gameplay/gamePhaseTransitions',
+      'src/lib/combat/combatResolution',
+      'src/lib/combat/acar',
+      'src/lib/combat/baCombat',
+      'src/lib/combat/outcome/combatOutcome',
+    ],
+    exceptions: GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
+  },
+];
+
 /** Blank out comments while keeping line numbers and string contents. */
 export function stripComments(source: string): string {
   let out = '';
@@ -155,6 +194,29 @@ function listCodeFiles(root: string, rel: string): string[] {
   return files;
 }
 
+const IMPORT_SPECIFIER =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
+
+/** Repo path of a `@/` or relative import, or null for a package import. */
+export function resolveImportTarget(
+  importer: string,
+  specifier: string,
+): string | null {
+  if (specifier.startsWith('@/')) return `src/${specifier.slice(2)}`;
+  if (specifier.startsWith('.')) {
+    return path.posix.normalize(
+      path.posix.join(path.posix.dirname(importer), specifier),
+    );
+  }
+  return null;
+}
+
+function matchesRoot(target: string, root: string): boolean {
+  return root.endsWith('/')
+    ? target === root.slice(0, -1) || target.startsWith(root)
+    : target.startsWith(root);
+}
+
 export function auditDomainOwnership({
   root,
 }: {
@@ -189,6 +251,34 @@ export function auditDomainOwnership({
       });
     }
   }
+  for (const rule of IMPORT_BOUNDARY_RULES) {
+    const excepted = new Set(
+      rule.exceptions.flatMap((group) =>
+        Object.entries(group.imports).flatMap(([file, targets]) =>
+          targets.map((target) => `${file} -> ${target}`),
+        ),
+      ),
+    );
+    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    for (const rel of files) {
+      if (isTestFile(rel)) continue;
+      read(rel).forEach((line, index) => {
+        for (const match of line.matchAll(IMPORT_SPECIFIER)) {
+          const target = resolveImportTarget(rel, match[1]);
+          if (!target || !rule.forbidden.some((r) => matchesRoot(target, r))) {
+            continue;
+          }
+          if (excepted.has(`${rel} -> ${target}`)) continue;
+          violations.push({
+            rule: rule.id,
+            file: rel,
+            line: index + 1,
+            why: `imports ${target}. ${rule.why}`,
+          });
+        }
+      });
+    }
+  }
   return violations;
 }
 
@@ -206,5 +296,7 @@ if (require.main === module) {
     console.error(`domain ownership: ${violations.length} violation(s)`);
     process.exit(1);
   }
-  console.log(`domain ownership: ${RULES.length} rules, 0 violations`);
+  console.log(
+    `domain ownership: ${RULES.length + IMPORT_BOUNDARY_RULES.length} rules, 0 violations`,
+  );
 }
