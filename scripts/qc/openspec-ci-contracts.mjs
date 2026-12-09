@@ -109,10 +109,8 @@ export const requiredWorkflowTokens = [
   {
     id: 'browser-smoke-runs-playwright',
     tokens: [
-      'name: Run tactical-map visual smoke',
-      'node scripts/playwright/run-ci-e2e.mjs test e2e/tactical-map-visual-smoke.spec.ts --project=chromium',
-      'name: Run customizer library suite',
-      'node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts --project=chromium',
+      'name: Run customizer library and tactical-map visual smoke',
+      'node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium',
     ],
   },
   {
@@ -165,19 +163,18 @@ export const requiredWorkflowJobContracts = [
     // cancelled() too: a job cut off at its timeout after a failed step must still upload the
     // trace and screenshot (failure() is false under cancellation; main-push 44249913235).
     uploadFailureIf: `(failure() || cancelled()) && (${E2E_CHANGE_GATE_IF})`,
-    // The gate writes its own report folder (the smoke suites write theirs
-    // after it), and the failure upload must carry it.
+    // The gate writes its own report folder (the library-smoke suite writes
+    // its own after it), and the failure upload must carry both.
     uploadPaths: [
       'test-results',
       'playwright-report',
       'playwright-report-gates',
-      'playwright-report-smoke',
+      'playwright-report-library-smoke',
       'playwright-report-data',
     ],
     extraStepIfs: {
       'Upload E2E durations and test census': `always() && (${E2E_CHANGE_GATE_IF})`,
-      'Run customizer library suite': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
-      'Run tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
+      'Run customizer library and tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
       'Run data-keyed unit regression specs':
         "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,

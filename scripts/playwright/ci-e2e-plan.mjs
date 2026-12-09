@@ -26,18 +26,16 @@ export const CI_SUITES = [
     ],
   },
   {
-    name: 'library',
+    // One 4-worker run for both suites: one server boot and census instead of
+    // two, and the short smoke tests fill workers the long library flows idle.
+    name: 'library-smoke',
     workers: 4,
     options: [],
     split: 'test',
-    files: ['customizer-library-open.spec.ts'],
-  },
-  {
-    name: 'smoke',
-    workers: 4,
-    options: [],
-    split: 'test',
-    files: ['tactical-map-visual-smoke.spec.ts'],
+    files: [
+      'customizer-library-open.spec.ts',
+      'tactical-map-visual-smoke.spec.ts',
+    ],
   },
 ];
 

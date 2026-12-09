@@ -347,10 +347,9 @@ test('retry and trace contracts are unchanged', () => {
     '--trace=retain-on-failure',
   ]);
   assert.deepEqual(
-    CI_SUITES.find(({ name }) => name === 'library').options,
+    CI_SUITES.find(({ name }) => name === 'library-smoke').options,
     [],
   );
-  assert.deepEqual(CI_SUITES.find(({ name }) => name === 'smoke').options, []);
 });
 
 test('the workflow command cannot drop a spec, shard, retry contract or worker limit', () => {
@@ -470,16 +469,21 @@ function rows(files, count = 2) {
   );
 }
 
-test('suite fields pin gates, library and smoke per-test splitting, workers, and data per-file weights', () => {
+test('suite fields pin gates and library-smoke per-test splitting, workers, and data per-file weights', () => {
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   assert.equal(gates.split, 'test');
   assert.equal(gates.workers, 1);
-  const library = CI_SUITES.find(({ name }) => name === 'library');
-  assert.equal(library.split, 'test');
-  assert.equal(library.workers, 4);
-  const smoke = CI_SUITES.find(({ name }) => name === 'smoke');
-  assert.equal(smoke.split, 'test');
-  assert.equal(smoke.workers, 4);
+  const librarySmoke = CI_SUITES.find(({ name }) => name === 'library-smoke');
+  assert.equal(librarySmoke.split, 'test');
+  assert.equal(librarySmoke.workers, 4);
+  assert.deepEqual(librarySmoke.files, [
+    'customizer-library-open.spec.ts',
+    'tactical-map-visual-smoke.spec.ts',
+  ]);
+  assert.deepEqual(
+    CI_SUITES.map(({ name }) => name),
+    ['gates', 'library-smoke'],
+  );
   const data = suitesForDataSpecs(['e2e/zz-data.spec.ts']).find(
     ({ name }) => name === 'data',
   );
@@ -490,28 +494,17 @@ test('suite fields pin gates, library and smoke per-test splitting, workers, and
   // tests land on different shards, and a data file weighs its measured file duration.
   const tests = [...census(), ...rows(['zz-data.spec.ts'])];
   const timing = seed(tests);
-  for (const row of tests) {
-    timing.milliseconds[row.key] =
-      row.file === gates.files[0] ||
-      row.file === library.files[0] ||
-      row.file === smoke.files[0]
-        ? 1_000_000
-        : 1;
-  }
+  const heavy = [gates.files[0], ...librarySmoke.files];
+  for (const row of tests)
+    timing.milliseconds[row.key] = heavy.includes(row.file) ? 1_000_000 : 1;
   timing.fileMilliseconds = { 'zz-data.spec.ts': 60_000 };
   const plan = planShards(tests, timing, 2, ['e2e/zz-data.spec.ts']);
-  const gatesShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'gates'),
-  );
-  assert.equal(gatesShards.length, 2);
-  const libraryShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'library'),
-  );
-  assert.equal(libraryShards.length, 2);
-  const smokeShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'smoke'),
-  );
-  assert.equal(smokeShards.length, 2);
+  for (const file of heavy) {
+    const shards = plan.shards.filter(({ tasks }) =>
+      tasks.some(({ tests: list }) => list.some((row) => row.file === file)),
+    );
+    assert.equal(shards.length, 2, file);
+  }
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
@@ -574,16 +567,17 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     );
   assert.deepEqual(
     prTaskArgs(
-      suites.find(({ name }) => name === 'library'),
+      suites.find(({ name }) => name === 'library-smoke'),
       'l.txt',
     ),
     [
       'e2e/customizer-library-open.spec.ts',
+      'e2e/tactical-map-visual-smoke.spec.ts',
       '--test-list=l.txt',
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
-      '--output=test-results/library',
+      '--output=test-results/library-smoke',
     ],
   );
   assert.deepEqual(
@@ -623,11 +617,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with gates at 1 worker, library/smoke at 4 workers,
-  // per-test split on gates/library/smoke, and worker-adjusted effective wall-clock weights.
+  // Pinned from the planner with gates at 1 worker, library-smoke at 4 workers,
+  // per-test split on both, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '1dfe05ab90a3faf892fb03217ecb3fa62a08f156abfe5a89d063d549a64938ee',
+    'efc622e65c689727569f7bd39cc1a4ae3b9d42a7ba06f0fc6ab877f2a1211b50',
   );
 });
 

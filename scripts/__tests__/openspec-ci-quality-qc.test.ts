@@ -760,7 +760,7 @@ describe('OpenSpec CI quality QC validator', () => {
           block.replace("HOSTNAME: '127.0.0.1'", "HOSTNAME: 'localhost'"),
       ],
       [
-        // The smoke suites run next and write the default report folder.
+        // The library-smoke suite runs next and writes its own report folder.
         'gate report written to the shared report folder',
         GATE_JOB,
         (block: string) =>
@@ -775,10 +775,10 @@ describe('OpenSpec CI quality QC validator', () => {
         (block: string) => block.replace('            playwright-report\n', ''),
       ],
       [
-        'smoke report dropped from the failure upload',
+        'library-smoke report dropped from the failure upload',
         GATE_JOB,
         (block: string) =>
-          block.replace('            playwright-report-smoke\n', ''),
+          block.replace('            playwright-report-library-smoke\n', ''),
       ],
       [
         'gate report dropped from the failure upload',

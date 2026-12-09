@@ -927,10 +927,11 @@ jobs:
   #     avoid CPU/server contention timeouts under --retries=0 (observed on
   #     main runs 47783922390 and 47785466093) while eliminating file-level
   #     gate shard skew.
-  #   - smoke specs keep the config's CI retries. Both the customizer library
+  #   - smoke specs keep the config's CI retries. The customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
-  #     and the tactical-map visual smoke use all 4 vCPUs of the runner and
-  #     split at test boundaries across all 4 shards.
+  #     and the tactical-map visual smoke run as one Playwright invocation on
+  #     all 4 vCPUs of the runner and split at test boundaries across all 4
+  #     shards.
   # run-ci-e2e allocates the live census across ALL 4 shards by effective
   # worker-adjusted durations (config/playwright/ci-durations.json), across
   # suite boundaries. A timing miss changes only a weight. Native --test-list
@@ -1014,29 +1015,23 @@ jobs:
         env:
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
-          # The smoke steps write their own report folders.
+          # The library-smoke step writes its own report folder.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/gates
 
       # Each library test saves under a unique per-worker/UUID chassis/model
-      # and cleans up its own savedId, so all 4 workers run hermetically.
-      - name: Run customizer library suite
+      # and cleans up its own savedId, so all 4 workers run hermetically. The
+      # tactical-map smoke shares the run: one server boot and census, and its
+      # short tests fill the workers the long library flows leave idle.
+      - name: Run customizer library and tactical-map visual smoke
         if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
         env:
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/4 --output=test-results/library
-
-      - name: Run tactical-map visual smoke
-        if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
-        env:
-          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
-          HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/smoke.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/4 --output=test-results/smoke
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library-smoke
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/4 --output=test-results/library-smoke
 
       - name: Run data-keyed unit regression specs
         if: ${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}
@@ -1061,7 +1056,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: library-open-screenshots-${{ matrix.shard }}
-          path: test-results/library/**/*.png
+          path: test-results/library-smoke/customizer-library-open-*/**/*.png
           if-no-files-found: ignore
           retention-days: 7
 
@@ -1075,8 +1070,7 @@ jobs:
           path: |
             playwright-report
             playwright-report-gates
-            playwright-report-library
-            playwright-report-smoke
+            playwright-report-library-smoke
             playwright-report-data
             test-results
           retention-days: 7
