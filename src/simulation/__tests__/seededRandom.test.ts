@@ -154,7 +154,7 @@ describe('SeededRandom', () => {
       const rng = new SeededRandom(42);
       const randomFn = () => rng.next();
 
-      // Simulate usage like in acar.ts:distributeDamage
+      // Simulate a severity-scaled damage roll
       const severity = 0.8;
       const damage = Math.min(severity * (0.5 + randomFn() * 0.5) * 100, 100);
 

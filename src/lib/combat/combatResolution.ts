@@ -2,8 +2,7 @@
  * Combat Resolution — Finalize Hook
  *
  * Per `add-victory-and-post-battle-summary` design D5 + spec delta
- * `combat-resolution`: single converge point for both tactical
- * (interactive) and ACAR (auto-resolve) end-of-match flows.
+ * `combat-resolution`: single converge point for end-of-match flows.
  *
  *  - Tactical: `InteractiveSession.onCompleted(report → ...)` calls
  *    `finalize(session)` which derives the report and POSTs to

@@ -206,4 +206,55 @@ describe('repairProgressProcessor', () => {
     expect(updated.repairQueue?.[0].status).toBe('completed');
     expect(updated.partsInventory).toEqual([]);
   });
+
+  it('funds the lower priority ordinal first and keeps the stored queue order', () => {
+    // Both tickets have their parts, so only priority decides who is funded:
+    // 6 + 6 hours exceed the 8-hour day. The later-created ticket carries the
+    // lower ordinal, so neither stored order nor createdAt would pick it.
+    const plate = {
+      partId: 'standard-armor-plate',
+      quantity: 1,
+      matched: false,
+    };
+    const earlier = makeTicket({
+      ticketId: 'earlier-priority-1',
+      pointsToRestore: 3,
+      expectedHours: 6,
+      partsRequired: [plate],
+      createdAt: '3025-02-27T00:00:00.000Z',
+      priority: 1,
+    });
+    const later = makeTicket({
+      ticketId: 'later-priority-0',
+      pointsToRestore: 3,
+      expectedHours: 6,
+      partsRequired: [plate],
+      createdAt: '3025-02-28T00:00:00.000Z',
+      priority: 0,
+    });
+    const campaign = makeCampaign({
+      repairQueue: [earlier, later],
+      partsInventory: [
+        {
+          inventoryId: 'part-bin-1',
+          partId: 'standard-armor-plate',
+          partName: 'Standard armor plate',
+          quantity: 2,
+          source: 'salvage',
+          acquiredAt: '3025-02-25T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = repairProgressProcessor.process(campaign, TEST_DATE);
+    const queue = (result.campaign as ICampaignWithRepairProgress).repairQueue;
+
+    expect(queue?.map((ticket) => ticket.ticketId)).toEqual([
+      'earlier-priority-1',
+      'later-priority-0',
+    ]);
+    expect(queue?.[1].status).toBe('completed');
+    expect(queue?.[0].status).toBe('in-progress');
+    expect(queue?.[0].remainingHours).toBe(4);
+  });
 });
