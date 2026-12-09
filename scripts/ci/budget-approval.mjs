@@ -434,6 +434,8 @@ export async function checkBudgetPolicy({
   };
 }
 
+// Matches pr-checks.yml's `e2e` job name (pinned by a test). Renaming that job
+// needs this prefix changed on main first, or every PR run stays pending.
 export const E2E_JOB_PREFIX = 'E2E (';
 export const DRAFT_SCOPE_DESCRIPTION =
   'Draft run: E2E/Sim/Build Test not run; mark ready for the full run';

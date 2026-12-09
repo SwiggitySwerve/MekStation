@@ -279,6 +279,8 @@ test('a completed draft-scope run publishes pending, never success, whatever the
       f.pull.draft = draftNow;
       const { data: runs } = await f.github.rest.actions.listWorkflowRuns();
       runs.workflow_runs[0].run_attempt = 3;
+      // Newer than the triggering run 7: the scope is read from the listed run.
+      runs.workflow_runs[0].id = 9;
       f.github.rest.actions.listWorkflowRuns = async () => ({ data: runs });
       const requests = [];
       f.github.rest.actions.listJobsForWorkflowRunAttempt = async (args) => {
@@ -303,7 +305,7 @@ test('a completed draft-scope run publishes pending, never success, whatever the
       assert.equal(required.at(-1).description, DRAFT_SCOPE_DESCRIPTION, at);
       // The scope is read from the source run's own attempt.
       assert.deepEqual(requests, [
-        { owner: 'o', repo: 'r', run_id: 7, attempt_number: 3, per_page: 100 },
+        { owner: 'o', repo: 'r', run_id: 9, attempt_number: 3, per_page: 100 },
       ]);
     }
   }
