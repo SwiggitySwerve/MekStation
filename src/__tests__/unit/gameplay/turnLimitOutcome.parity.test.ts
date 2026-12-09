@@ -254,6 +254,46 @@ describe('results the turn-limit rule does not change', () => {
     expect(outcome).toMatchObject({ winner: 'player', reason: 'elimination' });
   });
 
+  it('a side eliminated on the final turn loses: the survivor wins, not a draw (D-turnlimit a)', () => {
+    const atLimit = lopsidedSessionAtTurnLimit();
+    const engine = new GameEngine({ seed: 1, turnLimit: TURN_LIMIT });
+    const engineWinner = (state: IGameState) =>
+      (
+        engine as unknown as {
+          determineWinnerFromState(state: IGameState): GameSide | 'draw';
+        }
+      ).determineWinnerFromState(state);
+    const destroy = (ids: readonly string[]): IGameState => {
+      const units = { ...atLimit.currentState.units };
+      for (const id of ids) units[id] = { ...units[id], destroyed: true };
+      return { ...atLimit.currentState, units };
+    };
+    const cases = [
+      { destroyed: ['o1'], winner: 'player', side: GameSide.Player },
+      { destroyed: ['p1', 'p2'], winner: 'opponent', side: GameSide.Opponent },
+    ] as const;
+
+    expect(atLimit.currentState.turn).toBe(TURN_LIMIT);
+    for (const { destroyed, winner, side } of cases) {
+      const state = destroy(destroyed);
+      const outcome = calculateGameOutcome({
+        state,
+        events: atLimit.events,
+        config,
+        startedAt: atLimit.createdAt,
+        endedAt: atLimit.createdAt,
+      });
+
+      expect(outcome).toMatchObject({ winner, reason: 'elimination' });
+      expect(determineCalculatorWinner(state, config)).toBe(winner);
+      expect(engineWinner(state)).toBe(side);
+      // The reducer applies the limit once the final turn has ended.
+      expect(
+        checkVictoryConditions({ ...state, turn: TURN_LIMIT + 1 }, config),
+      ).toBe(side);
+    }
+  });
+
   it('a session already recorded with a turn-limit winner keeps that winner', () => {
     const recorded = endGame(
       lopsidedSessionAtTurnLimit(),
