@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { evaluateBudgetRaiseApproval } from './garden-approval.mjs';
+import { budgetRaises, loadBudgets } from './budget-config.mjs';
+import {
+  evaluateBudgetRaiseApproval,
+  validateApprovalRecord,
+} from './garden-approval.mjs';
 
 const owner = { id: 42, login: 'live-owner', type: 'User' };
 const head = 'a'.repeat(40);
@@ -240,7 +244,10 @@ test('validateApprovalRecord accepts the committed record', async () => {
       to,
       section,
     ]),
-    [[3418, 'limits.repoWideKeys', 93, 94, 'PARITY-PLAN §185']],
+    [
+      [3418, 'limits.repoWideKeys', 93, 94, 'PARITY-PLAN §185'],
+      [3496, 'timeouts.web-build.minutes', null, 4, 'D-prb-producer'],
+    ],
   );
 });
 
@@ -327,4 +334,186 @@ test('a mixed raise needs approval for its non-count keys only, and still report
     input.pullRequest.labels = [];
     assert.equal(evaluateBudgetRaiseApproval(input).code, 'missing-label', id);
   }
+});
+
+// New budget keys (before: null, after: positive number) can be approved with
+// from: null in the base record; real raises and removals stay fail-closed.
+const newBudgetEntry = (change = {}) => ({
+  pr: 3490,
+  key: 'timeouts.web-build.minutes',
+  from: null,
+  to: 4,
+  ruling: {
+    section: 'D-prb-producer',
+    quote: 'Add desktop-gated web-build producer with a 4-minute timeout.',
+  },
+  ...change,
+});
+const newBudgetContext = () => ({
+  raises: [{ id: 'timeouts.web-build.minutes', before: null, after: 4 }],
+  repositoryOwner: owner,
+  pullRequest: {
+    number: 3490,
+    user: { id: 42, login: 'live-owner', type: 'User' },
+    head: { sha: head },
+    labels: [{ name: 'ci-budget-raise' }],
+  },
+  reviews: [],
+  approvalRecord: recordOf(newBudgetEntry()),
+});
+
+test('a new budget key (before: null) passes with a matching from: null base record and D- decision ruling', () => {
+  const result = evaluateBudgetRaiseApproval(newBudgetContext());
+  assert.equal(result.allowed, true, result.message);
+  assert.equal(result.code, 'owner-ruling-record');
+  assert.match(result.message, /D-prb-producer/);
+  assert.match(
+    result.message,
+    /timeouts\.web-build\.minutes null->4 \(new budget\)/,
+  );
+
+  // Also passes with a PARITY-PLAN §N ruling section and real budgetRaises output.
+  // The base must not have the key yet, even once the producer job lands.
+  const base = loadBudgets();
+  delete base.timeouts['web-build'];
+  const next = structuredClone(base);
+  next.timeouts['web-build'] = {
+    minutes: 4,
+    medianSeconds: 96,
+    samples: [{ runId: 1, job: 'Web Build', seconds: 96 }],
+  };
+  const raises = budgetRaises(base, next);
+  assert.deepEqual(raises, [
+    { id: 'timeouts.web-build.minutes', before: null, after: 4 },
+  ]);
+  const fromG1 = evaluateBudgetRaiseApproval({
+    ...newBudgetContext(),
+    raises,
+    approvalRecord: recordOf(newBudgetEntry({ ruling })),
+  });
+  assert.equal(fromG1.allowed, true, fromG1.message);
+  assert.equal(fromG1.code, 'owner-ruling-record');
+});
+
+test('from: null never approves a real raise, and a numeric from never approves a new budget', () => {
+  // Real raise cannot match a from: null entry (even if before is 0 or matches to).
+  for (const before of [0, 3, 15]) {
+    const input = newBudgetContext();
+    input.raises = [{ id: 'timeouts.web-build.minutes', before, after: 4 }];
+    const result = evaluateBudgetRaiseApproval(input);
+    assert.equal(result.allowed, false, `before=${before}`);
+    assert.equal(result.code, 'approval-record-mismatch', `before=${before}`);
+  }
+  // Numeric from (including 0) cannot match a before: null new budget.
+  for (const from of [0, 1, 4]) {
+    const input = newBudgetContext();
+    input.approvalRecord = recordOf(newBudgetEntry({ from }));
+    const result = evaluateBudgetRaiseApproval(input);
+    assert.equal(result.allowed, false, `from=${from}`);
+    assert.equal(result.code, 'approval-record-mismatch', `from=${from}`);
+  }
+  // Mismatched `to` on a new budget still fails closed.
+  const higher = newBudgetContext();
+  higher.raises = [
+    { id: 'timeouts.web-build.minutes', before: null, after: 5 },
+  ];
+  assert.equal(
+    evaluateBudgetRaiseApproval(higher).code,
+    'approval-record-mismatch',
+  );
+  // Malformed raise with missing `before` (undefined) cannot match `from: null`.
+  const undefBefore = newBudgetContext();
+  undefBefore.raises = [{ id: 'timeouts.web-build.minutes', after: 4 }];
+  assert.equal(
+    evaluateBudgetRaiseApproval(undefBefore).code,
+    'approval-record-mismatch',
+  );
+});
+
+test('removed keys (to: null), non-positive new budgets, and malformed from/ruling fields fail closed', () => {
+  const malformed = [
+    recordOf(newBudgetEntry({ to: null })),
+    recordOf(entry({ to: null })),
+    recordOf(newBudgetEntry({ to: 0 })),
+    recordOf(newBudgetEntry({ to: -1 })),
+    recordOf(newBudgetEntry({ from: undefined })),
+    recordOf(newBudgetEntry({ from: 'null' })),
+    recordOf(newBudgetEntry({ from: NaN })),
+    recordOf(newBudgetEntry({ from: Infinity })),
+    recordOf(newBudgetEntry({ from: false })),
+    recordOf(newBudgetEntry({ from: {} })),
+    recordOf(newBudgetEntry({ ruling: { ...ruling, section: 'D-' } })),
+    recordOf(newBudgetEntry({ ruling: { ...ruling, section: 'D-foo-' } })),
+    recordOf(newBudgetEntry({ ruling: { ...ruling, section: 'D-FOO' } })),
+    recordOf(newBudgetEntry({ ruling: { ...ruling, section: 'D-foo bar' } })),
+    recordOf(newBudgetEntry({ ruling: { ...ruling, section: 'D-foo_bar' } })),
+    recordOf(
+      newBudgetEntry({ ruling: { ...ruling, section: 'prb-producer' } }),
+    ),
+  ];
+  for (const approvalRecord of malformed) {
+    assert.notEqual(
+      validateApprovalRecord(approvalRecord),
+      null,
+      JSON.stringify(approvalRecord),
+    );
+    const result = evaluateBudgetRaiseApproval({
+      ...newBudgetContext(),
+      approvalRecord,
+    });
+    assert.equal(result.allowed, false, JSON.stringify(approvalRecord));
+    assert.equal(
+      result.code,
+      'invalid-approval-record',
+      JSON.stringify(approvalRecord),
+    );
+  }
+  // A dropped typical profile (after: null) cannot match a numeric `to`.
+  const dropped = newBudgetContext();
+  dropped.raises = [{ id: 'profiles.docs', before: 1, after: null }];
+  dropped.approvalRecord = recordOf(
+    newBudgetEntry({ key: 'profiles.docs', from: 1, to: 1 }),
+  );
+  assert.equal(
+    evaluateBudgetRaiseApproval(dropped).code,
+    'approval-record-mismatch',
+  );
+});
+
+test('a new budget key still requires ci-budget-raise, exact mixed entries, and owner review for non-owners', () => {
+  const unlabelled = newBudgetContext();
+  unlabelled.pullRequest.labels = [];
+  assert.equal(evaluateBudgetRaiseApproval(unlabelled).code, 'missing-label');
+
+  // Mixed PR: new budget + real raise. Both exact entries are required.
+  const mixed = newBudgetContext();
+  mixed.raises.push({ id: 'timeouts.e2e.minutes', before: 15, after: 16 });
+  assert.equal(
+    evaluateBudgetRaiseApproval(mixed).code,
+    'missing-approval-record',
+  );
+  mixed.approvalRecord.approvals.push(
+    newBudgetEntry({ key: 'timeouts.e2e.minutes', from: null, to: 16 }),
+  );
+  assert.equal(
+    evaluateBudgetRaiseApproval(mixed).code,
+    'approval-record-mismatch',
+  );
+  mixed.approvalRecord.approvals[1] = entry({ pr: 3490 });
+  const mixedOk = evaluateBudgetRaiseApproval(mixed);
+  assert.equal(mixedOk.allowed, true, mixedOk.message);
+  assert.equal(mixedOk.code, 'owner-ruling-record');
+
+  // Non-owner author cannot use the record path for a new budget.
+  const contrib = context();
+  contrib.pullRequest.number = 3490;
+  contrib.raises = [
+    { id: 'timeouts.web-build.minutes', before: null, after: 4 },
+  ];
+  contrib.approvalRecord = recordOf(newBudgetEntry());
+  contrib.reviews = [];
+  assert.equal(
+    evaluateBudgetRaiseApproval(contrib).code,
+    'owner-approval-required',
+  );
 });

@@ -753,7 +753,7 @@ const vehicleObserved = (overrides = {}) => ({
   bv: 1353,
   validity: 'invalid',
   complete: true,
-  reasons: ['VAL-VEHICLE-CREW', 'VAL-VEHICLE-WEIGHT'],
+  reasons: ['VAL-VEHICLE-SOURCE', 'VAL-VEHICLE-WEIGHT'],
   weight: 95.5,
   mp: { cruise: 4, flank: 6, jump: 0 },
   crew: 7,
@@ -767,7 +767,7 @@ const vehicleLoadRow = (unitId, observedOverrides = {}) => ({
     observed: vehicleObserved(observedOverrides),
     terms: { armorBV: 460, structureBV: 95 },
     issues: [
-      { ruleId: 'VAL-VEHICLE-CREW', channel: 'errors', message: 'crew' },
+      { ruleId: 'VAL-VEHICLE-SOURCE', channel: 'errors', message: 'source' },
       { ruleId: null, channel: 'warnings', message: 'a warning' },
     ],
     preview: { bv: 1353, cost: 4000000 },

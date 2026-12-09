@@ -166,6 +166,32 @@
       "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path. ux-deep-play-audit stays mapped."
     },
     {
+      "id": "battle-view-3d",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/BattleView3D/**",
+        "src/components/gameplay/**/BattleView3D*",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.view3dControls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
+        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.view3dToggle.test.tsx",
+        "src/components/gameplay/GameplayLayout.controls.ts",
+        "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/gameplay/UnitToken/MechToken.tsx",
+        "src/components/gameplay/UnitToken/tokenVisuals.tsx",
+        "src/components/gameplay/terrain/TerrainSymbolBodies.tsx",
+        "src/hooks/useGameplayHotkeys.ts",
+        "src/stores/useTacticalSettingsStore.ts",
+        "src/stores/utils/persistedStoreSchemas.ts",
+        "src/utils/terrain/terrainVisualMap.ts",
+        "e2e/battle-view-3d.spec.ts"
+      ],
+      "specs": ["e2e/battle-view-3d.spec.ts"],
+      "tier": "pr",
+      "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
+    },
+    {
       "id": "multiplayer-session",
       "owner": "C4",
       "paths": ["server.js", "src/lib/multiplayer/server/**"],
