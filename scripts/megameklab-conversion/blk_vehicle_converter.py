@@ -85,18 +85,30 @@ def map_motion_type(raw: Optional[str]) -> str:
     return MOTION_TYPE_MAP.get(raw.strip(), raw.strip())
 
 
-def get_weight_class(tonnage: float, motion_type: str) -> str:
-    """Derive a BattleTech weight class label from tonnage."""
-    if tonnage <= 20:
-        return "LIGHT"
-    elif tonnage <= 40:
-        return "MEDIUM"
-    elif tonnage <= 60:
-        return "HEAVY"
-    elif tonnage <= 100:
-        return "ASSAULT"
-    else:
-        return "SUPERHEAVY"
+# EntityWeightClass.java (MegaMek 48fcb2f64): vehicleWeightLimits and the support-vehicle
+# Medium ceilings per movement mode. Small support is under 5 t (LESS_THAN_5).
+VEHICLE_WEIGHT_LIMITS = ((39, "LIGHT"), (59, "MEDIUM"), (79, "HEAVY"), (100, "ASSAULT"))
+SUPPORT_MEDIUM_MAX_TONS = {
+    "Wheeled": 80, "Tracked": 100, "Hover": 50, "VTOL": 30, "WiGE": 80,
+    "Naval": 300, "Hydrofoil": 300, "Submarine": 300, "Rail": 300, "Maglev": 300,
+}
+SUPPORT_UNIT_TYPES = ("SupportTank", "LargeSupportTank", "SupportVTOL")
+
+
+def get_weight_class(tonnage: float, unit_type_raw: str, motion_type: str) -> str:
+    """EntityWeightClass.getWeightClass(double, Entity): support size by mode, else tank bands.
+
+    Decided by unit type and tonnage only, never by the superheavy flag. An unknown support
+    movement mode raises KeyError: Java returns class 0 there, and the converter must not guess.
+    """
+    if unit_type_raw in SUPPORT_UNIT_TYPES:
+        if tonnage < 5:
+            return "SMALL_SUPPORT"
+        return "LARGE_SUPPORT" if tonnage > SUPPORT_MEDIUM_MAX_TONS[motion_type] else "MEDIUM_SUPPORT"
+    for limit, label in VEHICLE_WEIGHT_LIMITS:
+        if tonnage <= limit:
+            return label
+    return "SUPERHEAVY"
 
 
 # ---------------------------------------------------------------------------
@@ -220,7 +232,7 @@ def convert_vehicle_blk(blk_path: Path, logger: logging.Logger) -> Optional[Dict
     role = get_string(tags, "role")
     source = get_string(tags, "source")
 
-    weight_class = get_weight_class(float(tonnage), motion_type)
+    weight_class = get_weight_class(float(tonnage), unit_type_raw, motion_type)
 
     # --- Fluff ---
     fluff = parse_fluff(tags, include_system_manufacturers=True)
