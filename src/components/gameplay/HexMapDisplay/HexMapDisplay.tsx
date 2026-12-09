@@ -27,9 +27,10 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 // The board svg sits over the in-flow sizer svg; with overscan it is
 // `margin` px larger than the measured viewport on every side, so its
 // focus outline would sit in the clipped overscan. `--map-overscan`
-// feeds BOARD_FOCUS_RING_CLASS: the outline stays clipped (unseen, as
-// before overscan) on mouse focus, and keyboard focus (:focus-visible)
-// draws the 2 px ring just inside the visible viewport edge.
+// feeds BOARD_FOCUS_RING_CLASS: on mouse focus the outline stays in the
+// clipped overscan (unseen, as before overscan; 4 px clear of the edge,
+// or Chrome's antialiased auto ring leaks a 1 px line), and keyboard
+// focus (:focus-visible) draws the ring just inside the visible edge.
 function boardSvgStyle(
   margin: number,
   size: { readonly width: number; readonly height: number } | null,
@@ -48,7 +49,7 @@ function boardSvgStyle(
 }
 
 const BOARD_FOCUS_RING_CLASS =
-  'outline-offset-[calc(-1*var(--map-overscan,0px))] focus-visible:outline-offset-[calc(-2px_-_var(--map-overscan,0px))]';
+  'outline-offset-[calc(4px_-_var(--map-overscan,0px))] focus-visible:outline-offset-[calc(-2px_-_var(--map-overscan,0px))]';
 
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
