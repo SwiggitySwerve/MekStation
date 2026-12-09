@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import React, { useLayoutEffect } from 'react';
@@ -9,6 +15,7 @@ import {
   resetCanonicalUnitService,
   getCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
+import { unitNameValidator } from '@/services/units/UnitNameValidator';
 import {
   getBattleArmorStore,
   clearAllBattleArmorStores,
@@ -281,6 +288,23 @@ it.each([
       showToast: jest.fn(),
     });
     const [tab] = useTabManagerStore.getState().tabs;
+    // Stubbed name check: only the chassis typed below is taken.
+    const validate = jest
+      .spyOn(unitNameValidator, 'validateUnitName')
+      .mockImplementation(async (typedChassis) =>
+        typedChassis === 'Typed Before Effect'
+          ? {
+              isValid: false,
+              isCanonicalConflict: false,
+              isCustomConflict: true,
+              conflictingUnitId: 'other-unit',
+            }
+          : {
+              isValid: true,
+              isCanonicalConflict: false,
+              isCustomConflict: false,
+            },
+      );
     // Values the Chassis Name field holds in each committed render of the
     // parent, before any effect of that commit runs (a fill lands here).
     const painted: string[] = [];
@@ -302,7 +326,7 @@ it.each([
           isOpen={open}
           currentUnitId={open ? tab.id : undefined}
           initialChassis={open ? chassis : ''}
-          initialVariant=""
+          initialVariant={open ? 'Prime' : ''}
           onSave={jest.fn()}
           onCancel={jest.fn()}
         />
@@ -324,10 +348,22 @@ it.each([
     // effect never replaces the user's text with the initial name.
     view.rerender(<Host open={false} />);
     typeBeforeEffects = 'Typed Before Effect';
+    validate.mockClear();
     view.rerender(<Host open />);
     expect(
       (screen.getByLabelText('Chassis Name') as HTMLInputElement).value,
     ).toBe('Typed Before Effect');
+    // The open check and its status describe the typed name, never the
+    // initial one the typing replaced.
+    await act(async () => undefined);
+    expect(validate.mock.calls).toEqual([
+      ['Typed Before Effect', 'Prime', tab.id],
+    ]);
+    expect(screen.queryByText('Name is available')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Conflicts with existing custom unit'),
+    ).toBeInTheDocument();
+    validate.mockRestore();
   },
   180000,
 );

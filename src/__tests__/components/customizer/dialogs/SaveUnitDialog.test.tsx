@@ -516,4 +516,73 @@ describe('SaveUnitDialog', () => {
       'Checking the design… the save will continue when the check finishes.',
     );
   });
+  it.each(['first open', 'reopen'] as const)(
+    'checks the name typed before the %s effects, never the initial one',
+    async (mode) => {
+      // AS7-D is free; the typed variant belongs to another library unit.
+      jest
+        .mocked(unitNameValidator.validateUnitName)
+        .mockImplementation(async (_chassis, variant) =>
+          variant === 'Typed'
+            ? {
+                isValid: false,
+                isCanonicalConflict: false,
+                isCustomConflict: true,
+                conflictingUnitId: 'other-unit',
+              }
+            : {
+                isValid: true,
+                isCanonicalConflict: false,
+                isCustomConflict: false,
+              },
+        );
+      let typeOnOpen = mode === 'first open';
+      function TypeProbe({ open }: { open: boolean }) {
+        // Types into the opening commit, before that commit's effects run.
+        React.useLayoutEffect(() => {
+          if (!open || !typeOnOpen) return;
+          typeOnOpen = false;
+          fireEvent.change(screen.getByLabelText('Variant Designation'), {
+            target: { value: 'Typed' },
+          });
+        });
+        return <SaveUnitDialog {...defaultProps} isOpen={open} />;
+      }
+      // A first open is a fresh mount that is already open, as each keyed
+      // TargetedSaveUnitDialog session is; a reopen reuses the instance.
+      const { rerender } = render(<TypeProbe open />);
+      if (mode === 'reopen') {
+        await act(async () => undefined);
+        rerender(<TypeProbe open={false} />);
+        jest.mocked(unitNameValidator.validateUnitName).mockClear();
+        typeOnOpen = true;
+        rerender(<TypeProbe open />);
+      }
+      // Two microtasks: the initial name's check would have settled by now.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: /^(Save|Overwrite)$/ }),
+      );
+      await act(async () => undefined);
+      expect(unitNameValidator.validateUnitName).not.toHaveBeenCalledWith(
+        'Atlas',
+        'AS7-D',
+        undefined,
+      );
+      expect(unitNameValidator.validateUnitName).toHaveBeenCalledWith(
+        'Atlas',
+        'Typed',
+        undefined,
+      );
+      expect(screen.queryByText('Name is available')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Conflicts with existing custom unit'),
+      ).toBeInTheDocument();
+      // Never a plain save of a name nobody checked: an overwrite names its unit.
+      expect(defaultProps.onSave).not.toHaveBeenCalledWith('Atlas', 'Typed');
+    },
+  );
 });

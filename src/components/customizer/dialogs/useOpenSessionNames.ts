@@ -1,13 +1,21 @@
 /**
- * The save dialog's chassis and variant fields for one open session. A fresh
- * open mount already starts from the initial names, so text typed before the
- * open effect runs is kept; reopening this instance, or new initial names,
- * reset the fields.
+ * The save dialog's chassis and variant fields for one open session. Opening,
+ * reopening or new initial names reset the fields while rendering, so the first
+ * paint already shows the initial names and no later effect replaces text the
+ * user typed into that paint.
  */
-import { useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
-const namesKey = (chassis: string, variant: string): string =>
-  JSON.stringify([chassis, variant]);
+export interface ShownNames {
+  readonly chassis: string;
+  readonly variant: string;
+}
 
 export function useOpenSessionNames(
   isOpen: boolean,
@@ -18,24 +26,43 @@ export function useOpenSessionNames(
   readonly setChassis: (chassis: string) => void;
   readonly variant: string;
   readonly setVariant: (variant: string) => void;
+  /**
+   * The names the fields show now: the committed ones, or text typed after
+   * that commit. An effect of the commit reads these, never stale render values.
+   */
+  readonly shownNames: RefObject<ShownNames>;
 } {
-  const [chassis, setChassis] = useState(initialChassis);
-  const [variant, setVariant] = useState(initialVariant);
-  // The names this instance last opened with; null while closed.
-  const openedWith = useRef(
-    isOpen ? namesKey(initialChassis, initialVariant) : null,
-  );
-  useEffect(() => {
-    if (!isOpen) {
-      openedWith.current = null;
-      return;
+  const [chassis, setChassisState] = useState(initialChassis);
+  const [variant, setVariantState] = useState(initialVariant);
+  // The same reset-while-rendering as useDeferredSave's scope. A fresh mount
+  // that is already open starts from the initial names, so it needs none.
+  const [scope, setScope] = useState({
+    isOpen,
+    initialChassis,
+    initialVariant,
+  });
+  if (
+    scope.isOpen !== isOpen ||
+    scope.initialChassis !== initialChassis ||
+    scope.initialVariant !== initialVariant
+  ) {
+    setScope({ isOpen, initialChassis, initialVariant });
+    if (isOpen) {
+      setChassisState(initialChassis);
+      setVariantState(initialVariant);
     }
-    const names = namesKey(initialChassis, initialVariant);
-    if (openedWith.current !== names) {
-      setChassis(initialChassis);
-      setVariant(initialVariant);
-    }
-    openedWith.current = names;
-  }, [isOpen, initialChassis, initialVariant]);
-  return { chassis, setChassis, variant, setVariant };
+  }
+  const shownNames = useRef<ShownNames>({ chassis, variant });
+  useLayoutEffect(() => {
+    shownNames.current = { chassis, variant };
+  }, [chassis, variant]);
+  const setChassis = useCallback((value: string) => {
+    shownNames.current = { ...shownNames.current, chassis: value };
+    setChassisState(value);
+  }, []);
+  const setVariant = useCallback((value: string) => {
+    shownNames.current = { ...shownNames.current, variant: value };
+    setVariantState(value);
+  }, []);
+  return { chassis, setChassis, variant, setVariant, shownNames };
 }

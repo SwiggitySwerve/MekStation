@@ -181,11 +181,8 @@ export function SaveUnitDialog({
   onCancel,
 }: SaveUnitDialogProps): React.ReactElement {
   // Form state
-  const { chassis, setChassis, variant, setVariant } = useOpenSessionNames(
-    isOpen,
-    initialChassis,
-    initialVariant,
-  );
+  const { chassis, setChassis, variant, setVariant, shownNames } =
+    useOpenSessionNames(isOpen, initialChassis, initialVariant);
   const [isConfirmingLoss, setIsConfirmingLoss] = useState(false);
   const lossCancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -245,13 +242,23 @@ export function SaveUnitDialog({
     setIsConfirmingLoss(false);
     if (isOpen) {
       setValidationResult(null);
-      void validateName(initialChassis, initialVariant);
+      // Check the names shown now: typing may land before this effect. Its
+      // queued check is covered by this one.
+      cancelValidation();
+      void validateName(shownNames.current.chassis, shownNames.current.variant);
     } else {
       setStatus('idle');
       setValidationResult(null);
     }
     return cancelValidation;
-  }, [isOpen, initialChassis, initialVariant, validateName, cancelValidation]);
+  }, [
+    isOpen,
+    initialChassis,
+    initialVariant,
+    shownNames,
+    validateName,
+    cancelValidation,
+  ]);
 
   const queueValidation = (nextChassis: string, nextVariant: string): void => {
     validationRequest.current++;
