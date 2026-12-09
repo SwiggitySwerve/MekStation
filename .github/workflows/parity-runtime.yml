@@ -113,112 +113,12 @@ jobs:
             exit 1
           fi
           mkdir -p "$PARITY_RUNTIME_OUTPUT"
-          sampler_pid=""
-          if [ -r /proc/meminfo ] && command -v python3 >/dev/null 2>&1; then
-            python3 - "$$" "$PARITY_RUNTIME_OUTPUT/mem-profile.json" <<'PY' &
-          import json, os, signal, sys, time
-          root_pid, out_path = int(sys.argv[1]), sys.argv[2]
-          self_pid = os.getpid()
-          stop = False
-          def handle(_sig, _frame):
-              global stop
-              stop = True
-          signal.signal(signal.SIGTERM, handle)
-          signal.signal(signal.SIGINT, handle)
-          def read_meminfo():
-              info = {}
-              with open('/proc/meminfo') as f:
-                  for line in f:
-                      parts = line.split()
-                      if len(parts) >= 2 and parts[1].isdigit():
-                          info[parts[0].rstrip(':')] = int(parts[1])
-              total = info.get('MemTotal', 0)
-              avail = info.get('MemAvailable', 0)
-              return total, max(0, total - avail)
-          def read_cgroup():
-              for p in ('/sys/fs/cgroup/memory.current', '/sys/fs/cgroup/memory/memory.usage_in_bytes'):
-                  try:
-                      return int(open(p).read().strip())
-                  except OSError:
-                      pass
-              return None
-          def read_tree_rss():
-              children = {}
-              rss_map = {}
-              for entry in os.listdir('/proc'):
-                  if not entry.isdigit():
-                      continue
-                  pid = int(entry)
-                  if pid == self_pid:
-                      continue
-                  try:
-                      stat = open(f'/proc/{pid}/stat').read()
-                      rp = stat.rfind(')')
-                      ppid = int(stat[rp + 2:].split()[1])
-                      children.setdefault(ppid, []).append(pid)
-                      for line in open(f'/proc/{pid}/status'):
-                          if line.startswith('VmRSS:'):
-                              rss_map[pid] = int(line.split()[1])
-                              break
-                  except OSError:
-                      pass
-              stack = list(children.get(root_pid, []))
-              seen = set()
-              total_rss = 0
-              while stack:
-                  p = stack.pop()
-                  if p in seen or p == self_pid:
-                      continue
-                  seen.add(p)
-                  total_rss += rss_map.get(p, 0)
-                  stack.extend(children.get(p, []))
-              return total_rss, len(seen)
-          mem_total, base_used = read_meminfo()
-          peak_used = base_used
-          peak_rss = 0
-          peak_procs = 0
-          peak_cgroup = read_cgroup()
-          samples = 0
-          while not stop:
-              _, used = read_meminfo()
-              if used > peak_used:
-                  peak_used = used
-              rss, procs = read_tree_rss()
-              if rss > peak_rss:
-                  peak_rss = rss
-              if procs > peak_procs:
-                  peak_procs = procs
-              cg = read_cgroup()
-              if cg is not None and (peak_cgroup is None or cg > peak_cgroup):
-                  peak_cgroup = cg
-              samples += 1
-              time.sleep(0.5)
-          res = {
-              'memTotalKiB': mem_total,
-              'baselineUsedKiB': base_used,
-              'peakUsedKiB': peak_used,
-              'peakUsedDeltaKiB': max(0, peak_used - base_used),
-              'peakProcTreeRssKiB': peak_rss,
-              'peakProcCount': peak_procs,
-              'peakCgroupBytes': peak_cgroup,
-              'samples': samples,
-          }
-          with open(out_path, 'w') as f:
-              json.dump(res, f, indent=2)
-              f.write('\n')
-          print(f"[mem-sampler] samples={samples} peakProcTreeRss={peak_rss/1048576:.2f}GiB peakUsed={peak_used/1048576:.2f}/{mem_total/1048576:.2f}GiB deltaUsed={(peak_used-base_used)/1048576:.2f}GiB peakProcs={peak_procs}", flush=True)
-          PY
-            sampler_pid=$!
-          fi
           start=$(date -u +%s)
           status=0
           # A run measures exactly one family; the gate below gets the same --family.
+          # --shards 2 splits each concurrent capture across 2 Jest processes (4 total on the 4-vCPU runner).
           node "$entry" --out "$PARITY_RUNTIME_OUTPUT" --family "$FAMILY" --shards 2 || status=$?
           end=$(date -u +%s)
-          if [ -n "$sampler_pid" ]; then
-            kill -TERM "$sampler_pid" 2>/dev/null || true
-            wait "$sampler_pid" 2>/dev/null || true
-          fi
           # What the ports' acceptance compares against the local run: the
           # checked-out SHA, Node version and runner image, written even when
           # the census fails.

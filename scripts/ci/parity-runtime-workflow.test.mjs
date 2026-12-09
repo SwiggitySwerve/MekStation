@@ -131,7 +131,7 @@ test('each measure maps to its port entry, which gets --family, and a missing en
     /node "\$entry" --out "\$PARITY_RUNTIME_OUTPUT" --family "\$FAMILY" --shards 2 \|\| status=\$\?/,
   );
   assert.match(run, /exit "\$status"$/m);
-  // Run the step with a fake node: the entry gets exactly --out and --family.
+  // Run the step with a fake node: the entry gets exactly --out, --family and --shards 2.
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-census-step-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'bin'));
