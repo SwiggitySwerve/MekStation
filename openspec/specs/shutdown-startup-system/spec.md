@@ -202,8 +202,8 @@ startup below the shutdown-check threshold SHALL remain permitted.
 
 Heat resolution SHALL select startup or shutdown checking from the unit's
 pre-startup state. An already-shut-down unit, including one that just restarted,
-SHALL NOT make a shutdown check in the same heat resolution. Recorded journals
-SHALL continue to apply recorded StartupAttempt.success values without
+SHALL NOT make a shutdown check in the same heat resolution. Replays of recorded
+match events SHALL continue to apply recorded StartupAttempt.success values without
 recalculating startup eligibility.
 
 #### Scenario: Restart does not trigger another shutdown check

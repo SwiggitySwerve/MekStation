@@ -1450,7 +1450,7 @@ The server SHALL send an intent refusal only to the connection that submitted th
 
 #### Scenario: Refused spectator or lobby command
 - **GIVEN** attached players and a spectator
-- **WHEN** a spectator intent, lobby mutation, branch admission or journal-authority command is refused
+- **WHEN** a spectator intent, lobby mutation, branch admission or commit-path (`commitJournalAuthorityCommand`) command is refused
 - **THEN** the refusal SHALL be addressed only to the submitting connection
 - **AND** successful lobby transitions SHALL still publish LobbyUpdated
 

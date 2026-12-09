@@ -1019,7 +1019,7 @@ The system SHALL decrement a positive vehicle crewStunnedPhases counter by one a
 #### Scenario: Existing critical effects
 
 - **WHEN** crew stun is applied repeatedly
-- **THEN** this change SHALL preserve the existing increment behavior pending a separate rule correction
+- **THEN** each repeated stun SHALL follow `Requirement: Repeated vehicle crew stun increment`
 
 ### Requirement: Repeated vehicle crew stun increment
 

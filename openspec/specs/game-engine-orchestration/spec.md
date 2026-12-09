@@ -601,7 +601,7 @@ When rehydrating an interactive session from persisted state, the recovery facto
 
 The GameEngine auto-resolve adapter SHALL explicitly handle every member of the existing outcome-reason union and SHALL fail TypeScript checking when a new member is not handled. It SHALL preserve the current mappings exactly: `concede` to `concede`, `turn_limit` to `turn_limit`, `objective` to `objective`, and `elimination`, `mutual_destruction`, `aborted`, and `timeout` to `destruction`.
 
-The legacy `aborted` and `timeout` mappings SHALL be documented as follow-ups rather than changed in this work. Seeded `runToCompletion`, QuickResolve, and campaign fast-forward outcomes, event streams, and digests SHALL remain unchanged.
+The legacy `aborted` and `timeout` mappings SHALL stay as listed; changing them is separate work. Seeded `runToCompletion`, QuickResolve, and campaign fast-forward outcomes, event streams, and digests SHALL remain unchanged.
 
 #### Scenario: Every existing reason retains its mapping
 

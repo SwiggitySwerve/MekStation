@@ -37,10 +37,10 @@ logic. Journal status SHALL remain authoritative when that mode is journal.
 
 #### Scenario: Older response remains compatible
 - **WHEN** a launch-head response omits readiness authority data
-- **THEN** the reader falls back to snapshot authority without inventing journal unit statuses
+- **THEN** the reader falls back to snapshot authority without inventing campaign-journal unit statuses
 
-#### Scenario: Journal destruction overrides healthy combat state
-- **GIVEN** journal authority and a journal-destroyed unit
+#### Scenario: Campaign-journal destruction overrides healthy combat state
+- **GIVEN** campaign journal authority and a unit the campaign journal records as destroyed
 - **WHEN** the local combat state appears healthy
 - **THEN** the unit remains blocked
 
