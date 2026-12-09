@@ -28,20 +28,29 @@ const config = {
   },
 };
 
-function createFixture(presentFiles: string[]): string {
+const allTemplates = [
+  'templates_us/mek_biped_default.svg',
+  'templates_us/smallcraft_aerodyne_default.svg',
+  'templates_us/smallcraft_spheroid_default.svg',
+];
+
+function createFixture(
+  presentFiles: string[],
+  { stampVersion = 'v0.3.1', configText = JSON.stringify(config) } = {},
+): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-data-check-assets-'));
   temporaryRoots.push(root);
   fs.mkdirSync(path.join(root, 'config'), { recursive: true });
   fs.writeFileSync(
     path.join(root, 'config', 'mm-data-assets.json'),
-    JSON.stringify(config),
+    configText,
   );
   const sheets = path.join(root, 'public', 'record-sheets');
   fs.mkdirSync(path.join(sheets, 'templates_us'), { recursive: true });
   // The stamp an install from before the config grew still carries.
   fs.writeFileSync(
     path.join(sheets, 'mm-data-version.json'),
-    JSON.stringify({ version: 'v0.3.1', assetCount: 1 }),
+    JSON.stringify({ version: stampVersion, assetCount: 1 }),
   );
   for (const file of presentFiles) {
     fs.writeFileSync(path.join(sheets, file), '<svg/>');
@@ -88,19 +97,44 @@ describe('scripts/mm-data/check-assets.mjs', () => {
   });
 
   it('reports present when every required file exists', () => {
-    const result = runCheck(
-      createFixture([
-        'templates_us/mek_biped_default.svg',
-        'templates_us/smallcraft_aerodyne_default.svg',
-        'templates_us/smallcraft_spheroid_default.svg',
-      ]),
-    );
+    const result = runCheck(createFixture(allTemplates));
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(
       '✓ mm-data assets present (v0.3.1, 3 files)',
     );
     expect(result.stderr).toBe('');
+  });
+
+  it('warns when the stamp names a different mm-data version than the config', () => {
+    const result = runCheck(
+      createFixture(allTemplates, { stampVersion: 'v0.3.0' }),
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      '✓ mm-data assets present (v0.3.1, 3 files)',
+    );
+    expect(result.stderr).toContain(
+      'Version mismatch between config and manifest',
+    );
+    expect(result.stderr).toContain(
+      'Config expects v0.3.1, manifest has v0.3.0',
+    );
+  });
+
+  // npm runs postinstall through cmd.exe on Windows, where `|| true` is not a
+  // command, so a throw here would fail `npm ci` (scripts/AGENTS.md: the check
+  // must return success).
+  it.each([
+    ['malformed JSON', '{ "version": "v0.3.1", '],
+    ['no patterns', JSON.stringify({ version: 'v0.3.1' })],
+  ])('exits 0 with a warning when the config has %s', (_label, configText) => {
+    const result = runCheck(createFixture(allTemplates, { configText }));
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('⚠ mm-data config could not be read');
+    expect(result.stderr).toContain('Skipping asset check.');
   });
 });
 

@@ -19,7 +19,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { findMissingAssets, getExpectedAssets } from './asset-list.mjs';
+import {
+  findMissingAssets,
+  getExpectedAssets,
+  readManifestVersion,
+  versionMismatchWarning,
+} from './asset-list.mjs';
 
 const QUIET = process.argv.includes('--quiet');
 const OUTPUT_DIR = path.join(process.cwd(), 'public/record-sheets');
@@ -42,14 +47,34 @@ function main() {
     return 0;
   }
 
-  const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
-  const expected = getExpectedAssets(config);
+  // npm runs postinstall through cmd.exe on Windows, where `|| true` is not
+  // a command: a throw here would fail `npm ci`.
+  let config;
+  let expected;
+  try {
+    config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
+    expected = getExpectedAssets(config);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    warn(
+      `⚠ mm-data config could not be read (${reason}). Skipping asset check.`,
+    );
+    return 0;
+  }
   const missing = findMissingAssets(expected, OUTPUT_DIR);
 
   if (missing.length === 0) {
     log(
       `✓ mm-data assets present (${config.version}, ${expected.length} files)`,
     );
+    const mismatch = versionMismatchWarning(
+      config.version,
+      readManifestVersion(OUTPUT_DIR),
+    );
+    if (mismatch.length > 0) {
+      warn('');
+      mismatch.forEach(warn);
+    }
     return 0;
   }
 

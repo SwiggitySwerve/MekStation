@@ -20,7 +20,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { findMissingAssets, getExpectedAssets } from './asset-list.mjs';
+import {
+  findMissingAssets,
+  getExpectedAssets,
+  readManifestVersion,
+  versionMismatchWarning,
+} from './asset-list.mjs';
 
 interface AssetConfig {
   version: string;
@@ -46,7 +51,6 @@ const QUIET = args.includes('--quiet');
 
 const CONFIG_PATH = path.join(process.cwd(), 'config/mm-data-assets.json');
 const OUTPUT_DIR = path.join(process.cwd(), 'public/record-sheets');
-const MANIFEST_PATH = path.join(OUTPUT_DIR, 'mm-data-version.json');
 
 function log(msg: string): void {
   if (!QUIET) {
@@ -64,17 +68,7 @@ function validateAssets(): ValidationResult {
   const config: AssetConfig = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
   const expectedAssets = getExpectedAssets(config);
 
-  // Check manifest
-  let manifestVersion: string | null = null;
-  if (fs.existsSync(MANIFEST_PATH)) {
-    try {
-      const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf-8'));
-      manifestVersion = manifest.version || null;
-    } catch {
-      // Invalid manifest
-    }
-  }
-
+  const manifestVersion = readManifestVersion(OUTPUT_DIR);
   const missing = findMissingAssets(expectedAssets, OUTPUT_DIR);
 
   return {
@@ -99,16 +93,13 @@ function main(): void {
   console.log(`Assets present:   ${result.present}`);
   console.log(`Assets missing:   ${result.missing.length}`);
 
-  if (
-    result.manifestVersion &&
-    result.manifestVersion !== result.configVersion
-  ) {
+  const mismatch = versionMismatchWarning(
+    result.configVersion,
+    result.manifestVersion,
+  );
+  if (mismatch.length > 0) {
     console.log('');
-    console.warn('⚠ Warning: Version mismatch between config and manifest');
-    console.warn(
-      `  Config expects ${result.configVersion}, manifest has ${result.manifestVersion}`,
-    );
-    console.warn('  Run "npm run fetch:assets --force" to update assets');
+    mismatch.forEach((line) => console.warn(line));
   }
 
   if (result.missing.length > 0) {

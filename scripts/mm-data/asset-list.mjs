@@ -67,3 +67,35 @@ export function findMissingAssets(expectedAssets, outputDir) {
     (assetPath) => !fs.existsSync(path.join(outputDir, assetPath)),
   );
 }
+
+/**
+ * The mm-data version fetch-assets stamped into public/record-sheets, or null
+ * when the stamp is absent or unreadable.
+ * @param {string} outputDir
+ * @returns {string | null}
+ */
+export function readManifestVersion(outputDir) {
+  const manifestPath = path.join(outputDir, 'mm-data-version.json');
+  if (!fs.existsSync(manifestPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(manifestPath, 'utf-8')).version || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Warning lines when the on-disk stamp names a different mm-data version than
+ * the config requires; empty when they agree or there is no stamp.
+ * @param {string} configVersion
+ * @param {string | null} manifestVersion
+ * @returns {string[]}
+ */
+export function versionMismatchWarning(configVersion, manifestVersion) {
+  if (!manifestVersion || manifestVersion === configVersion) return [];
+  return [
+    '⚠ Warning: Version mismatch between config and manifest',
+    `  Config expects ${configVersion}, manifest has ${manifestVersion}`,
+    '  Run "npm run fetch:assets:force" to update assets',
+  ];
+}
