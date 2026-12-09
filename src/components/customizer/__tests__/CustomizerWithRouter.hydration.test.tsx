@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { useRouter } from 'next/router';
 import React from 'react';
 
@@ -37,9 +43,12 @@ jest.mock('@/hooks/useAutoSaveIndicator', () => ({
 }));
 
 jest.mock('@/components/customizer/UnitTypeRouter', () => ({
-  UnitTypeRouter: ({ activeTab }: { activeTab: TabInfo | null }) => (
-    <div>{activeTab ? `Editing ${activeTab.name}` : 'No unit selected'}</div>
-  ),
+  UnitTypeRouter: ({ activeTab }: { activeTab: TabInfo | null }) => {
+    if (activeTab?.name === 'Crashing Unit') throw new Error('editor failed');
+    return (
+      <div>{activeTab ? `Editing ${activeTab.name}` : 'No unit selected'}</div>
+    );
+  },
 }));
 
 describe('CustomizerWithRouter hydration recovery', () => {
@@ -127,5 +136,49 @@ describe('CustomizerWithRouter hydration recovery', () => {
     expect(
       screen.queryByRole('status', { name: 'Loading customizer' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('drops the router error fallback when another unit is selected', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const crashing = '00000000-0000-4000-8000-0000000000e1';
+    const healthy = '00000000-0000-4000-8000-0000000000e2';
+    const unitTab = (id: string, name: string) => ({
+      id,
+      name,
+      tonnage: 50,
+      techBase: 'Inner Sphere',
+      unitType: 'BattleMech',
+    });
+    localStorage.setItem(
+      'megamek-tab-manager',
+      JSON.stringify({
+        state: {
+          tabs: [
+            unitTab(crashing, 'Crashing Unit'),
+            unitTab(healthy, 'Healthy Unit'),
+          ],
+          activeTabId: crashing,
+        },
+        version: 0,
+      }),
+    );
+
+    try {
+      render(<CustomizerWithRouter />);
+      expect(
+        await screen.findByText('Something went wrong'),
+      ).toBeInTheDocument();
+
+      act(() => useTabManagerStore.getState().selectTab(healthy));
+
+      expect(
+        await screen.findByText('Editing Healthy Unit'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Something went wrong'),
+      ).not.toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

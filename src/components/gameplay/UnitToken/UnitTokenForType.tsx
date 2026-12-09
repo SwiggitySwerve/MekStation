@@ -112,9 +112,11 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
   isometricVisibilityRuleReason,
   combatProjectionValidTarget,
 }: UnitTokenForTypeProps): React.ReactElement | null {
+  const revealHitLocations =
+    token.fogStatus !== 'hidden' && token.fogStatus !== 'lastKnown';
   const eventState = useMemo(
-    () => projectEvents(token.unitId, events),
-    [token.unitId, events],
+    () => projectEvents(token.unitId, events, { revealHitLocations }),
+    [token.unitId, events, revealHitLocations],
   );
   const thermalVisualState = useMemo(
     () => projectThermalVisualState(token.unitId, events),
