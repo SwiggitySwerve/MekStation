@@ -49,6 +49,8 @@ interface BuildGameplayTokenProjectionParams {
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
   readonly hasInteractiveSession: boolean;
+  /** Unit whose activation it is (phase queue projection). */
+  readonly activeUnitId?: string | null;
 }
 
 export function buildGameplayVisibilityState(
@@ -100,6 +102,7 @@ export function buildGameplayTokenProjection({
   unitWeapons,
   selectedWeaponIds,
   hasInteractiveSession,
+  activeUnitId,
 }: BuildGameplayTokenProjectionParams): readonly IUnitToken[] {
   const baseTokens = buildGameplayTokens({
     currentState,
@@ -149,6 +152,7 @@ export function buildGameplayTokenProjection({
     localFogPlayerId,
     visibilityState,
     fogContactMemory,
+    activeUnitId,
   });
 }
 

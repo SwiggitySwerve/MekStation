@@ -25,14 +25,15 @@ dependency, keep its whole group together before introducing that dependency.
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
 against the same plan. The original gate retries remain zero with retained
-failure traces; library and smoke retain their existing configured retries.
-The three suites still run sequentially in this slice.
+failure traces; the library-smoke suite (the customizer library and the
+tactical-map smoke in one 4-worker run) retains its configured retries. The
+gate suite runs before it.
 
 CI uploads each shard's plan and JSON reports for three days. Refresh weights
 from downloaded reports, then review and format the generated JSON:
 
 ```sh
-node scripts/playwright/record-ci-e2e-durations.mjs RUN_ID path/to/gates.json path/to/library.json path/to/smoke.json > config/playwright/ci-durations.json
+node scripts/playwright/record-ci-e2e-durations.mjs RUN_ID path/to/gates.json path/to/library-smoke.json > config/playwright/ci-durations.json
 ```
 
 Include all suite reports from every shard; multiple runs use comma-separated
@@ -41,7 +42,7 @@ checks its complete native selection without starting a server or browser.
 
 The wrapper overrides step-level `PLAYWRIGHT_HTML_OUTPUT_DIR` and
 `PLAYWRIGHT_JSON_OUTPUT_FILE`: each suite owns `playwright-report-SUITE` and
-`e2e-timings/SUITE.json`. The failure upload includes the smoke HTML folder.
+`e2e-timings/SUITE.json`. The failure upload includes the library-smoke HTML folder.
 `e2e-timings/listing-SUITE.json` records each census/selection collection and its
 total wall time, so after-run samples count the listing overhead (up to six
 collections per shard) as well as browser/server time and job setup.
