@@ -177,3 +177,50 @@ describe('useTacticalSettingsStore — localStorage persistence', () => {
     expect(parsed.state.minimapSize).toBe('small');
   });
 });
+
+// =============================================================================
+// battleView3d persistence (opt-in 3D battle view)
+// =============================================================================
+
+describe('useTacticalSettingsStore — battleView3d persistence', () => {
+  const KEY = 'tactical-settings:v1';
+  const writePayload = (state: Record<string, unknown>): void => {
+    localStorage.setItem(KEY, JSON.stringify({ state, version: 0 }));
+  };
+  const rehydrate = async (): Promise<void> => {
+    await act(async () => {
+      await useTacticalSettingsStore.persist.rehydrate();
+    });
+  };
+
+  it('loads a payload written before the field existed with 3D off', async () => {
+    writePayload({ minimapSize: 'large', panelDensity: 'compact' });
+    await rehydrate();
+    const state = useTacticalSettingsStore.getState();
+    expect(state.battleView3d).toBe(false);
+    expect(state.minimapSize).toBe('large');
+    expect(state.panelDensity).toBe('compact');
+  });
+
+  it('round-trips battleView3d true through localStorage', async () => {
+    act(() => useTacticalSettingsStore.getState().setBattleView3d(true));
+    const raw = localStorage.getItem(KEY);
+    expect(JSON.parse(raw!).state.battleView3d).toBe(true);
+
+    act(() => useTacticalSettingsStore.getState().resetToDefaults());
+    expect(useTacticalSettingsStore.getState().battleView3d).toBe(false);
+    localStorage.setItem(KEY, raw!);
+    await rehydrate();
+    expect(useTacticalSettingsStore.getState().battleView3d).toBe(true);
+  });
+
+  it('does not throw on a bad value and keeps 3D off', async () => {
+    writePayload({ battleView3d: 'yes', minimapSize: 'large' });
+    await expect(rehydrate()).resolves.toBeUndefined();
+    const state = useTacticalSettingsStore.getState();
+    expect(state.battleView3d).toBe(false);
+    // The Zod persist merge discards the whole payload on any invalid field
+    // (zodPersistMerge), so the other settings fall back to defaults too.
+    expect(state.minimapSize).toBe('medium');
+  });
+});
