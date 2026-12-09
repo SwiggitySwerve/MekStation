@@ -4,7 +4,7 @@
 **Version**: 1.0
 **Last Updated**: 2026-05-02
 **Dependencies**: campaign-management, unit-entity-model
-**Affects**: repair, after-combat-report, campaign-roster, post-battle-processor
+**Affects**: repair-maintenance, after-combat-report, campaign-roster, post-battle-processor
 
 ---
 
@@ -31,10 +31,10 @@ This spec is the source-of-truth for `IUnitCombatState` and `ICampaign.unitComba
 **Out of Scope:**
 
 - Damage application math (owned by `combat-resolution`).
-- Repair cost / time / queue construction (owned by `repair`).
+- Repair ticket construction, queue and completion (owned by `repair-maintenance`).
 - Pilot status (`WOUNDED` / `MIA` / `KIA`) — lives on `ICampaignRosterEntry`, not on combat state.
 - Unit display name / chassis / variant (cached on `ICampaignRosterEntry`, not duplicated here).
-- Salvage inventory (owned by `repair`).
+- Salvage inventory (owned by the campaign salvage engine, `src/lib/campaign/salvage/`).
 - Persistence mechanism (Zustand / localStorage / IndexedDB details belong to store specs).
 - Per-Part hit-count escalation (engine 1 / 2 / 3, gyro 1 / 2). See "Deferred extensions" below.
 
@@ -44,7 +44,7 @@ This spec is the source-of-truth for `IUnitCombatState` and `ICampaign.unitComba
 - **Current remaining values, not deltas** — combat state stores positive-space "what's left" values, never damage-taken deltas (mirrors MegaMek `Entity.armor[loc]`).
 - **Idempotent post-battle merge** — keyed by `matchId` via `lastCombatOutcomeId`; re-applying the same outcome SHALL NOT double-decrement.
 - **Deploy gate** — `combatReady && CT > 0` is the canonical predicate (`isUnitCombatReady`).
-- **Max-state diff** — `IUnitMaxState` baseline lets `repair` compute diff-driven tickets without inspecting construction state.
+- **Max-state diff** — `IUnitMaxState` baseline lets the repair queue builder (`repair-maintenance`) compute diff-driven tickets without inspecting construction state.
 
 ---
 
@@ -172,7 +172,7 @@ This spec is the source-of-truth for `IUnitCombatState` and `ICampaign.unitComba
 #### Scenario: No repair cost field
 
 - **WHEN** searching `IUnitCombatState` for `repairCost` or `repairTime`
-- **THEN** both fields are absent (computed on demand by `repair` spec).
+- **THEN** both fields are absent (repair tickets carry their own hours; see `repair-maintenance`).
 
 #### Scenario: No pilot id field
 
@@ -205,16 +205,16 @@ This spec is the source-of-truth for `IUnitCombatState` and `ICampaign.unitComba
 #### Scenario: Projection name does not collide
 
 - **WHEN** the projection type is named
-- **THEN** it SHALL NOT be `IUnitDamageState` (collides with three existing definitions in `lib/combat/acar.ts`, `utils/gameplay/damage/types.ts`, and the prior `useCampaignRosterStore`).
+- **THEN** it SHALL NOT be `IUnitDamageState` (collides with the existing definition in `utils/gameplay/damage/types.ts` and the prior `useCampaignRosterStore`).
 
 ### Requirement: Cross-spec consumption boundaries
 
 Other specs that reference unit-state data SHALL consume `IUnitCombatState`, `IUnitMaxState`, or `IRosterUnitProjection` per their audience and SHALL NOT reference the deleted `ICampaignUnitState` interface or `CampaignUnitStatus` enum.
 
-#### Scenario: Repair spec consumption
+#### Scenario: Repair queue consumption
 
-- **WHEN** `repair/spec.md` describes damage assessment input
-- **THEN** it consumes `IUnitCombatState` + `IUnitMaxState` to drive `IDamageAssessment` and `IRepairJob`.
+- **WHEN** the repair queue builder (`repair-maintenance`) derives repair tickets for a unit
+- **THEN** it consumes `IUnitCombatState` + `IUnitMaxState` to build `IRepairTicket` entries.
 
 #### Scenario: After-combat report production
 
