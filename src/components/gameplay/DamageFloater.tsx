@@ -24,6 +24,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
+import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
+
 export interface DamageFloaterEntry {
   /** Unique id for React key reconciliation */
   readonly id: string;
@@ -35,6 +37,8 @@ export interface DamageFloaterEntry {
    * of damage just landed.
    */
   readonly variant?: 'armor' | 'structure';
+  /** Record-sheet location code (`CT`, `LA`, ...) shown after the number. */
+  readonly location?: string;
 }
 
 export interface DamageFloaterProps {
@@ -69,12 +73,16 @@ interface ActiveFloater {
   readonly id: string;
   readonly amount: number;
   readonly variant: 'armor' | 'structure';
+  readonly location?: string;
   readonly startedAt: number;
 }
 
 export function DamageFloater({
   entries,
 }: DamageFloaterProps): React.ReactElement | null {
+  // SMIL ignores prefers-reduced-motion, so the rise/fade is gated here; the
+  // number still shows, static, for the same dwell.
+  const reducedMotion = usePrefersReducedMotion();
   const [active, setActive] = useState<readonly ActiveFloater[]>([]);
   const seenRef = useRef<Set<string>>(new Set());
   const queueRef = useRef<DamageFloaterEntry[]>([]);
@@ -109,6 +117,7 @@ export function DamageFloater({
           id: entry.id,
           amount: entry.amount,
           variant: entry.variant ?? 'armor',
+          location: entry.location,
           startedAt,
         };
         setActive((prev) => [...prev, floater]);
@@ -154,6 +163,8 @@ export function DamageFloater({
             key={floater.id}
             data-testid="damage-floater-entry"
             data-variant={floater.variant}
+            data-location={floater.location}
+            data-reduced-motion={reducedMotion ? 'true' : undefined}
             pointerEvents="none"
           >
             <text
@@ -177,21 +188,27 @@ export function DamageFloater({
                 } as React.CSSProperties
               }
             >
-              -{floater.amount}
-              <animate
-                attributeName="y"
-                from={-30}
-                to={-30 - RISE_PX}
-                dur={`${FLOAT_MS}ms`}
-                fill="freeze"
-              />
-              <animate
-                attributeName="opacity"
-                from={1}
-                to={0}
-                dur={`${FLOAT_MS}ms`}
-                fill="freeze"
-              />
+              {floater.location
+                ? `-${floater.amount} ${floater.location}`
+                : `-${floater.amount}`}
+              {!reducedMotion && (
+                <>
+                  <animate
+                    attributeName="y"
+                    from={-30}
+                    to={-30 - RISE_PX}
+                    dur={`${FLOAT_MS}ms`}
+                    fill="freeze"
+                  />
+                  <animate
+                    attributeName="opacity"
+                    from={1}
+                    to={0}
+                    dur={`${FLOAT_MS}ms`}
+                    fill="freeze"
+                  />
+                </>
+              )}
             </text>
           </g>
         );
