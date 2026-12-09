@@ -583,9 +583,10 @@ describe('GM and two-player campaign QC runner', () => {
   });
 
   it('pins the armed/unarmed split to the nightly workflow, so the two cannot drift', () => {
-    // Nightly Validation's e2e-full job is the reference: step A runs the
-    // suite unarmed with `--grep-invert "<rows>"`; step B runs the privacy
-    // spec with `--grep "<rows>"` under
+    // Nightly Validation's e2e-full-shard matrix (3 shards) is the reference:
+    // step A runs the suite unarmed through `run-ci-e2e.mjs --suite-set
+    // nightly`, whose census excludes NIGHTLY_GREP_INVERT; step B (shard 1
+    // only) runs the privacy spec with `--grep "<rows>"` under
     // MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE. A change to either side
     // without the other reds here.
     // A text read, not a YAML parse: under jest the `yaml` package resolves
@@ -603,7 +604,15 @@ describe('GM and two-player campaign QC runner', () => {
     };
     const stepA = stepBlock('Run full Playwright e2e suite');
     const stepB = stepBlock('Run journal-armed privacy rows (E2E-19, E2E-25)');
-    const invert = /--grep-invert "([^"]+)"/.exec(stepA)?.[1];
+    // Step A runs a shard of the Nightly suite set, whose census exclusion
+    // is NIGHTLY_GREP_INVERT in ci-e2e-plan.mjs (read as text, like the YAML).
+    expect(stepA).toContain('run-ci-e2e.mjs --suite-set nightly');
+    const invert = /export const NIGHTLY_GREP_INVERT = '([^']+)';/.exec(
+      readFileSync(
+        path.join(repoRoot, 'scripts/playwright/ci-e2e-plan.mjs'),
+        'utf8',
+      ),
+    )?.[1];
     const armed = /--grep "([^"]+)"/.exec(stepB)?.[1];
     expect(invert).toBe(core.JOURNAL_ARMED_ROWS);
     expect(armed).toBe(core.JOURNAL_ARMED_ROWS);
