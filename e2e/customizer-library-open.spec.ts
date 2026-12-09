@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -10,9 +11,10 @@ import {
 } from './helpers/recordSheetPrintHarness';
 
 /**
- * L-E2E: open one real catalog unit per family through the library dialog,
- * at a phone and a desktop width. Figures come from the committed catalog
- * files and the existing family BV owners.
+ * L-E2E: open real catalog units per family through the library dialog,
+ * covering all variants at desktop width and every distinct customizer shell
+ * (plus cold-equipment Omni loading) at phone width. Figures come from the
+ * committed catalog files and the existing family BV owners.
  */
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
@@ -32,6 +34,11 @@ const VIEWPORTS = [
 const COMMON_TABS = ['Overview', 'Structure', 'Armor', 'Equipment'];
 const TAIL_TABS = ['Preview', 'Fluff'];
 
+/** Per-test unique suffix so parallel workers never collide in the shared server DB. */
+function uniqueTag(info: { parallelIndex: number }): string {
+  return `w${info.parallelIndex}-${randomUUID().slice(0, 8)}`;
+}
+
 interface OpenCase {
   label: string;
   chassis: string;
@@ -46,6 +53,7 @@ interface OpenCase {
     | 'infantry-customizer';
   bv?: string;
   panel?: 'six-side' | 'dual-turret' | 'fixed-wing-support' | 'omni';
+  narrow?: true;
   tabs: string[];
   tonnage: string;
   armor: string;
@@ -64,6 +72,7 @@ const OPEN_CASES: OpenCase[] = [
     armor: '83',
     movement: '3/5',
     panel: 'six-side',
+    narrow: true,
   },
   {
     label: 'Omni vehicle',
@@ -88,6 +97,7 @@ const OPEN_CASES: OpenCase[] = [
     armor: '0',
     movement: '4/6',
     panel: 'fixed-wing-support',
+    narrow: true,
   },
   {
     label: 'SuperHeavy vehicle',
@@ -133,6 +143,7 @@ const OPEN_CASES: OpenCase[] = [
     armor: '1',
     movement: '1/2J/0U',
     bv: '98',
+    narrow: true,
   },
   {
     label: 'ProtoMech',
@@ -153,6 +164,7 @@ const OPEN_CASES: OpenCase[] = [
     armor: '20',
     movement: '6/9',
     bv: '190',
+    narrow: true,
   },
   {
     label: 'battle armor',
@@ -176,6 +188,7 @@ const OPEN_CASES: OpenCase[] = [
     movement: '1/3J/0U',
     // UL-16b oracle (MegaMek 48fcb2f64): (16 + 2 sensors/ECM) * 1.6 * 5.2.
     bv: '150',
+    narrow: true,
   },
   {
     label: 'BattleMech',
@@ -188,6 +201,7 @@ const OPEN_CASES: OpenCase[] = [
     tonnage: '100',
     armor: '304',
     movement: 'Movement: walk 3, run 5, jump 0 MP',
+    narrow: true,
   },
   {
     label: 'combat vehicle',
@@ -318,51 +332,53 @@ for (const viewport of VIEWPORTS) {
   test.describe(`library open, ${viewport.name} layout`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test('edits Ajax armor above the former location limit @customizer', async ({
-      page,
-    }, testInfo) => {
-      const { dialog, row } = await findRow(page, {
-        chassis: 'Ajax Assault Tank',
-        model: 'Prime',
+    if (viewport.name === 'wide') {
+      test('edits Ajax armor above the former location limit @customizer', async ({
+        page,
+      }, testInfo) => {
+        const { dialog, row } = await findRow(page, {
+          chassis: 'Ajax Assault Tank',
+          model: 'Prime',
+        });
+        await row.dblclick();
+        await expect(dialog).toBeHidden();
+        const shell = page.getByTestId('vehicle-customizer');
+        await expect(shell).toBeVisible();
+        await section(page, 'Armor');
+        const front = shell.getByRole('spinbutton', {
+          name: 'Front armor allocation',
+          exact: true,
+        });
+        const diagramFront = shell
+          .getByTestId('vehicle-armor-allocation-section')
+          .getByTestId('vehicle-armor-input-Front');
+        await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
+          '355',
+        );
+        await expect(front).toHaveValue('76');
+        await expect(diagramFront).toHaveValue('76');
+        await expect(front).not.toHaveAttribute('max');
+        await expect(diagramFront).not.toHaveAttribute('max');
+        await fill(page, front, '80', false, '76');
+        await expect(front).toHaveValue('80');
+        await expect(diagramFront).toHaveValue('80');
+        await fill(page, diagramFront, '82', false, '80');
+        await expect(front).toHaveValue('82');
+        await expect(diagramFront).toHaveValue('82');
+        await expect(statusItem(shell, 'Armor')).toContainText('310');
+        await expect(statusItem(shell, 'Armor')).toContainText('-6 unalloc');
+        await page.reload();
+        await expect(shell).toBeVisible();
+        await section(page, 'Armor');
+        await expect(front).toHaveValue('82');
+        await expect(diagramFront).toHaveValue('82');
+        await page.screenshot({
+          path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
       });
-      await row.dblclick();
-      await expect(dialog).toBeHidden();
-      const shell = page.getByTestId('vehicle-customizer');
-      await expect(shell).toBeVisible();
-      await section(page, 'Armor');
-      const front = shell.getByRole('spinbutton', {
-        name: 'Front armor allocation',
-        exact: true,
-      });
-      const diagramFront = shell
-        .getByTestId('vehicle-armor-allocation-section')
-        .getByTestId('vehicle-armor-input-Front');
-      await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
-        '355',
-      );
-      await expect(front).toHaveValue('76');
-      await expect(diagramFront).toHaveValue('76');
-      await expect(front).not.toHaveAttribute('max');
-      await expect(diagramFront).not.toHaveAttribute('max');
-      await fill(page, front, '80', viewport.name === 'narrow', '76');
-      await expect(front).toHaveValue('80');
-      await expect(diagramFront).toHaveValue('80');
-      await fill(page, diagramFront, '82', viewport.name === 'narrow', '80');
-      await expect(front).toHaveValue('82');
-      await expect(diagramFront).toHaveValue('82');
-      await expect(statusItem(shell, 'Armor')).toContainText('310');
-      await expect(statusItem(shell, 'Armor')).toContainText('-6 unalloc');
-      await page.reload();
-      await expect(shell).toBeVisible();
-      await section(page, 'Armor');
-      await expect(front).toHaveValue('82');
-      await expect(diagramFront).toHaveValue('82');
-      await page.screenshot({
-        path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
-        fullPage: true,
-        animations: 'disabled',
-      });
-    });
+    }
 
     test('waits for cold equipment before opening an Omni vehicle @customizer', async ({
       page,
@@ -420,7 +436,12 @@ for (const viewport of VIEWPORTS) {
       }
     });
 
-    for (const unit of OPEN_CASES) {
+    const openCases =
+      viewport.name === 'wide'
+        ? OPEN_CASES
+        : OPEN_CASES.filter((unit) => unit.narrow);
+
+    for (const unit of openCases) {
       test(`opens a ${unit.label} with its own shell and figures @customizer`, async ({
         page,
       }, testInfo) => {
@@ -723,96 +744,100 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    for (const unit of CAPITAL_CASES) {
-      test(`opens ${unit.chassis} ${unit.scope} read-only @customizer`, async ({
-        page,
-      }, testInfo) => {
-        if ('unsupportedHull' in unit) {
-          await page.route('**/data/units/capital/Gaajian*', async (route) => {
-            const response = await route.fetch();
-            const definition = await response.json();
-            definition.equipment.push({
-              id: 'unsupported-hull-fixture',
-              location: 'HULL',
-            });
-            await route.fulfill({ response, json: definition });
-          });
-        }
-        const { dialog, row } = await findRow(page, unit);
-        await expect(row).toContainText('Capital Ships');
-        await row.dblclick();
-        await expect(dialog).toBeHidden();
-        await expect(page).toHaveURL(/customizer\/[a-f0-9-]+\//);
-        const shell = page.getByTestId('capital-ship-customizer');
-        await expect(shell).toBeVisible();
-        for (const other of [
-          'customizer-workbench',
-          'vehicle-customizer',
-          'aerospace-customizer',
-        ])
-          await expect(page.getByTestId(other)).toHaveCount(0);
-        await expect(shell.getByText(/^Read-Only$/)).toBeVisible();
-        const tabs = shell.getByRole('tab', { includeHidden: true });
-        await expect(tabs).toHaveCount(3);
-        const panel = shell.getByRole('tabpanel');
-        const label =
-          unit.scope === 'complete' ? 'Battle Value' : 'Defensive BV';
-        const term = panel
-          .getByRole('term')
-          .filter({ hasText: new RegExp(`^${label}$`) });
-        await expect(term).toHaveCount(1);
-        await expect
-          .poll(() => term.evaluate((el) => el.nextElementSibling?.textContent))
-          .toBe(unit.bv);
-        const note = panel.getByText(
-          'Full battle value is not available yet. Only the defensive value is calculated for this ship.',
-          { exact: true },
-        );
-        if (unit.scope === 'complete') {
-          await expect(note).toHaveCount(0);
-          await expect(
-            panel.getByRole('term').filter({ hasText: /^Defensive BV$/ }),
-          ).toHaveCount(0);
-        } else {
-          await expect(note).toBeVisible();
-          await expect(
-            panel
-              .getByRole('term')
-              .filter({ hasText: /^(Battle Value|Total|Offensive)$/ }),
-          ).toHaveCount(0);
-          // The section heading remains Battle Value; no total label in the status bar.
-          await expect(
-            shell.getByText('Battle Value', { exact: true }),
-          ).toHaveCount(1);
-        }
-        for (const section of ['Overview', 'Structure'] as const) {
-          if (section === 'Structure') {
-            if (viewport.name === 'narrow')
-              await shell
-                .getByRole('button', { name: /^Section: Overview,/ })
-                .click();
-            await expect(tabs.nth(0)).toHaveAccessibleName('Overview');
-            await expect(tabs.nth(1)).toHaveAccessibleName('Structure');
-            await shell
-              .getByRole('tab', { name: section, exact: true })
-              .click();
-            await expect(
-              panel.getByRole('heading', {
-                name: 'Hull',
-                level: 3,
-                exact: true,
-              }),
-            ).toBeVisible();
+    // Capital ships are also exercised at 390px in `library flows 390` below.
+    if (viewport.name === 'wide') {
+      for (const unit of CAPITAL_CASES) {
+        test(`opens ${unit.chassis} ${unit.scope} read-only @customizer`, async ({
+          page,
+        }, testInfo) => {
+          if ('unsupportedHull' in unit) {
+            await page.route(
+              '**/data/units/capital/Gaajian*',
+              async (route) => {
+                const response = await route.fetch();
+                const definition = await response.json();
+                definition.equipment.push({
+                  id: 'unsupported-hull-fixture',
+                  location: 'HULL',
+                });
+                await route.fulfill({ response, json: definition });
+              },
+            );
           }
-          await expectNoCapitalEdits(shell);
-          await page.screenshot({
-            path: testInfo.outputPath(
-              `capital-${unit.scope}-${section}-${viewport.name}.png`,
-            ),
-            animations: 'disabled',
-          });
-        }
-      });
+          const { dialog, row } = await findRow(page, unit);
+          await expect(row).toContainText('Capital Ships');
+          await row.dblclick();
+          await expect(dialog).toBeHidden();
+          await expect(page).toHaveURL(/customizer\/[a-f0-9-]+\//);
+          const shell = page.getByTestId('capital-ship-customizer');
+          await expect(shell).toBeVisible();
+          for (const other of [
+            'customizer-workbench',
+            'vehicle-customizer',
+            'aerospace-customizer',
+          ])
+            await expect(page.getByTestId(other)).toHaveCount(0);
+          await expect(shell.getByText(/^Read-Only$/)).toBeVisible();
+          const tabs = shell.getByRole('tab', { includeHidden: true });
+          await expect(tabs).toHaveCount(3);
+          const panel = shell.getByRole('tabpanel');
+          const label =
+            unit.scope === 'complete' ? 'Battle Value' : 'Defensive BV';
+          const term = panel
+            .getByRole('term')
+            .filter({ hasText: new RegExp(`^${label}$`) });
+          await expect(term).toHaveCount(1);
+          await expect
+            .poll(() =>
+              term.evaluate((el) => el.nextElementSibling?.textContent),
+            )
+            .toBe(unit.bv);
+          const note = panel.getByText(
+            'Full battle value is not available yet. Only the defensive value is calculated for this ship.',
+            { exact: true },
+          );
+          if (unit.scope === 'complete') {
+            await expect(note).toHaveCount(0);
+            await expect(
+              panel.getByRole('term').filter({ hasText: /^Defensive BV$/ }),
+            ).toHaveCount(0);
+          } else {
+            await expect(note).toBeVisible();
+            await expect(
+              panel
+                .getByRole('term')
+                .filter({ hasText: /^(Battle Value|Total|Offensive)$/ }),
+            ).toHaveCount(0);
+            // The section heading remains Battle Value; no total label in the status bar.
+            await expect(
+              shell.getByText('Battle Value', { exact: true }),
+            ).toHaveCount(1);
+          }
+          for (const section of ['Overview', 'Structure'] as const) {
+            if (section === 'Structure') {
+              await expect(tabs.nth(0)).toHaveAccessibleName('Overview');
+              await expect(tabs.nth(1)).toHaveAccessibleName('Structure');
+              await shell
+                .getByRole('tab', { name: section, exact: true })
+                .click();
+              await expect(
+                panel.getByRole('heading', {
+                  name: 'Hull',
+                  level: 3,
+                  exact: true,
+                }),
+              ).toBeVisible();
+            }
+            await expectNoCapitalEdits(shell);
+            await page.screenshot({
+              path: testInfo.outputPath(
+                `capital-${unit.scope}-${section}-${viewport.name}.png`,
+              ),
+              animations: 'disabled',
+            });
+          }
+        });
+      }
     }
   });
 }
@@ -1319,7 +1344,7 @@ test.describe('library persistence and printing', () => {
               exact: true,
             });
             // A deliberately long saved name exercises long-label layout.
-            const chassis = `Flow ${unit.chassis} Long Label Layout Check ${Date.now()}-${info.workerIndex}`;
+            const chassis = `Flow ${unit.chassis} Long Label Layout Check ${uniqueTag(info)}`;
             const model = `Saved ${viewport.width}`;
             await fill(
               page,
@@ -1535,7 +1560,7 @@ test.describe('library persistence and printing', () => {
             exact: true,
           });
           await expect(button).toBeDisabled();
-          const model = `Clone ${Date.now()}-${info.workerIndex}`;
+          const model = `Clone ${uniqueTag(info)}`;
           await save.getByLabel('Variant Designation').fill(model);
           await expect(button).toBeEnabled();
           const posted = page.waitForResponse(
@@ -1668,7 +1693,7 @@ test.describe('library persistence and printing', () => {
     test(`ProtoMech EDP armor: ${variant.model || 'base'} edit, save, reload and reopen @customizer`, async ({
       page,
       request,
-    }) => {
+    }, info) => {
       let savedId: string | undefined;
       try {
         await page.goto('/customizer');
@@ -1694,7 +1719,7 @@ test.describe('library persistence and printing', () => {
           name: 'Save Unit',
           exact: true,
         });
-        const chassis = `Flow EDP ${variant.model || 'base'} ${Date.now()}`;
+        const chassis = `Flow EDP ${variant.model || 'base'} ${uniqueTag(info)}`;
         await save.getByLabel('Chassis Name').fill(chassis);
         await save.getByLabel('Variant Designation').fill('Saved Armor');
         const posted = page.waitForResponse(
@@ -1741,7 +1766,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Main Gun: remove the weapon, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item a-2: the Main Gun tab reads the real mount, edits it, and the
     // edit survives the browser draft and the saved library copy.
     let savedId: string | undefined;
@@ -1765,7 +1790,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Centaur Main Gun ${Date.now()}`;
+      const chassis = `Flow Centaur Main Gun ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Gun');
       const posted = page.waitForResponse(
@@ -1811,7 +1836,7 @@ test.describe('library persistence and printing', () => {
   test('ProtoMech Equipment: add a weapon, place it, save, reload and reopen @customizer', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     // Row 4.1 item b: the Equipment tab offers only what MegaMekLab's
     // ProtoMekUtil.isProtoMekEquipment accepts, places a mount in an arm, and the
     // placement survives the browser draft and the saved library copy. There is no
@@ -1844,7 +1869,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('button', { name: 'Save active unit to library' })
         .click();
       const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
-      const chassis = `Flow Centaur Equipment ${Date.now()}`;
+      const chassis = `Flow Centaur Equipment ${uniqueTag(info)}`;
       await save.getByLabel('Chassis Name').fill(chassis);
       await save.getByLabel('Variant Designation').fill('Saved Arm');
       const posted = page.waitForResponse(
@@ -1887,6 +1912,155 @@ test.describe('library persistence and printing', () => {
           .getByTestId('protomech-equipment-mounted')
           .getByLabel('Location of Heavy Flamer'),
       ).toHaveValue('Right Arm');
+      await noOverflow(page);
+    } finally {
+      if (savedId) await request.delete(`/api/units/custom/${savedId}`);
+    }
+  });
+
+  test('ProtoMech Structure: an ultraheavy keeps its jump through edit, save, reload and reopen @customizer', async ({
+    page,
+    request,
+  }, info) => {
+    // Row 4.1 item b3b: MegaMekLab locks only a glider's jump spinner
+    // (MovementView.java:265-268), and its walk and jump limits are the motive minimum,
+    // the engine and TestProtoMek.maxJumpMP, not weight-class caps. Sprite Ultraheavy 3
+    // (walk 3, five Extended Jump Jets) jumps 5; the editor must show it, accept an edit
+    // up to its limit, and keep it through the saved library copy.
+    let savedId: string | undefined;
+    try {
+      await page.goto('/customizer');
+      await library(page, 'Sprite Ultraheavy ProtoMech', '3');
+      await section(page, 'Structure');
+      const jump = page.getByLabel('Jump MP', { exact: true });
+      await expect(jump).toBeEnabled();
+      await expect(jump).toHaveValue('5');
+      await expect(page.getByText('Light / Medium only')).toHaveCount(0);
+      await expect(page.getByText('Light Only')).toHaveCount(0);
+      await jump.fill('3');
+      await expect(jump).toHaveValue('3');
+
+      await page
+        .getByRole('button', { name: 'Save active unit to library' })
+        .click();
+      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
+      const chassis = `Flow Sprite UH ${uniqueTag(info)}`;
+      await save.getByLabel('Chassis Name').fill(chassis);
+      await save.getByLabel('Variant Designation').fill('Saved Jump');
+      const posted = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/units/custom') &&
+          r.request().method() === 'POST',
+      );
+      await save.getByRole('button', { name: 'Save', exact: true }).click();
+      const response = await posted;
+      expect(response.ok()).toBe(true);
+      savedId = (await response.json()).data.id;
+      expect(savedId).toBeTruthy();
+
+      await page.reload();
+      await section(page, 'Structure');
+      await expect(page.getByLabel('Jump MP', { exact: true })).toHaveValue(
+        '3',
+      );
+
+      // Close the draft so the library must fetch the saved server copy.
+      await page
+        .getByRole('button', {
+          name: `Close ${chassis} Saved Jump`,
+          exact: true,
+        })
+        .click();
+      const fetched = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/api/units/custom/${savedId}`) &&
+          r.request().method() === 'GET',
+        { timeout: 60_000 },
+      );
+      await library(page, chassis, 'Saved Jump', true);
+      expect((await fetched).ok()).toBe(true);
+      await section(page, 'Structure');
+      const reopened = page.getByLabel('Jump MP', { exact: true });
+      await expect(reopened).toBeEnabled();
+      await expect(reopened).toHaveValue('3');
+      await noOverflow(page);
+    } finally {
+      if (savedId) await request.delete(`/api/units/custom/${savedId}`);
+    }
+  });
+
+  test('ProtoMech Structure: a 13 t quad keeps its motive and tonnage through re-select, edit, save, reload and reopen @customizer', async ({
+    page,
+    request,
+  }, info) => {
+    // Row 4.1 item b3d: ultraheavy is a mass above 9 t, not a chassis
+    // (PMChassisView.java:205-207), and the tonnage spinner is 2-15 t for every motive
+    // (PMChassisView.java:79). Boggart Ultraheavy 2 is a 13 t quad: re-selecting Quad
+    // must not clamp it to 9 t, and the saved library copy must reopen as a quad.
+    let savedId: string | undefined;
+    const tonnage = (page: Page) =>
+      page.locator('div:has(> label:text-is("Tonnage")) select');
+    try {
+      await page.goto('/customizer');
+      await library(page, 'Boggart Ultraheavy ProtoMech', '2');
+      await section(page, 'Structure');
+      await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
+      await expect(
+        page
+          .locator('div:has(> h3:text-is("Chassis Type"))')
+          .getByRole('radio'),
+      ).toHaveCount(3);
+      await expect(tonnage(page)).toHaveValue('13');
+      await expect(
+        page.locator('div:has(> label:text-is("Weight Class"))'),
+      ).toContainText('Ultraheavy');
+
+      await page.getByRole('radio', { name: 'Quad' }).click();
+      await expect(tonnage(page)).toHaveValue('13');
+      await tonnage(page).selectOption('12');
+      await expect(tonnage(page)).toHaveValue('12');
+
+      await page
+        .getByRole('button', { name: 'Save active unit to library' })
+        .click();
+      const save = page.getByRole('dialog', { name: 'Save Unit', exact: true });
+      const chassis = `Flow Boggart UH ${uniqueTag(info)}`;
+      await save.getByLabel('Chassis Name').fill(chassis);
+      await save.getByLabel('Variant Designation').fill('Saved Mass');
+      const posted = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/units/custom') &&
+          r.request().method() === 'POST',
+      );
+      await save.getByRole('button', { name: 'Save', exact: true }).click();
+      const response = await posted;
+      expect(response.ok()).toBe(true);
+      savedId = (await response.json()).data.id;
+      expect(savedId).toBeTruthy();
+
+      await page.reload();
+      await section(page, 'Structure');
+      await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
+      await expect(tonnage(page)).toHaveValue('12');
+
+      // Close the draft so the library must fetch the saved server copy.
+      await page
+        .getByRole('button', {
+          name: `Close ${chassis} Saved Mass`,
+          exact: true,
+        })
+        .click();
+      const fetched = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/api/units/custom/${savedId}`) &&
+          r.request().method() === 'GET',
+        { timeout: 60_000 },
+      );
+      await library(page, chassis, 'Saved Mass', true);
+      expect((await fetched).ok()).toBe(true);
+      await section(page, 'Structure');
+      await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
+      await expect(tonnage(page)).toHaveValue('12');
       await noOverflow(page);
     } finally {
       if (savedId) await request.delete(`/api/units/custom/${savedId}`);

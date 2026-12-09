@@ -22,6 +22,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   IUnitValidationContext,
   UnitCategory,
+  UnitValidationSeverity,
   IValidatableUnit,
 } from '@/types/validation/UnitValidationInterfaces';
 
@@ -123,6 +124,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ weight: 5 })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-001',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'weight',
+        expected: '10-200',
+        actual: '5',
+      });
       expect(result.errors[0].message).toContain('10 and 200');
     });
 
@@ -131,6 +139,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ weight: 205 })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-001',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'weight',
+        expected: '10-200',
+        actual: '205',
+      });
       expect(result.errors[0].message).toContain('10 and 200');
     });
 
@@ -139,6 +154,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ weight: 52 })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-001',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'weight',
+        expected: 'divisible by 5',
+        actual: '52',
+      });
       expect(result.errors[0].message).toContain('divisible by');
     });
 
@@ -182,6 +204,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ engineType: 'Standard 5' })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-002',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'engineType',
+        expected: '10-500',
+        actual: '5',
+      });
       expect(result.errors[0].message).toContain('10 and 500');
     });
 
@@ -190,6 +219,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ engineType: 'Standard 600' })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-002',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'engineType',
+        expected: '10-500',
+        actual: '600',
+      });
       expect(result.errors[0].message).toContain('10 and 500');
     });
 
@@ -198,6 +234,13 @@ describe('BattleMechRules', () => {
         createContext(createBaseUnit({ engineType: 'Standard 252' })),
       );
       expect(result.passed).toBe(false);
+      expect(result.errors[0]).toMatchObject({
+        ruleId: 'VAL-BM-002',
+        severity: UnitValidationSeverity.CRITICAL_ERROR,
+        field: 'engineType',
+        expected: 'multiple of 5',
+        actual: '252',
+      });
       expect(result.errors[0].message).toContain('multiple of');
     });
 

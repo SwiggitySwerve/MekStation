@@ -128,6 +128,9 @@ export function leaveSeat(
   playerId: string,
 ): IMatchSeat[] {
   const seat = requireSeat(seats, slotId);
+  if (seat.kind !== 'human') {
+    throw new LobbyStateError(`Slot ${slotId} is not a human slot`);
+  }
   if (!seat.occupant || seat.occupant.playerId !== playerId) {
     throw new LobbyStateError(
       `Player ${playerId} does not occupy slot ${slotId}`,
@@ -157,6 +160,9 @@ export function reassignSeat(
   toSeat: number,
 ): IMatchSeat[] {
   const source = requireSeat(seats, slotId);
+  if (source.kind !== 'human') {
+    throw new LobbyStateError(`Source slot ${slotId} is not a human slot`);
+  }
   if (!source.occupant) {
     throw new LobbyStateError(`Source slot ${slotId} has no occupant`);
   }
@@ -231,8 +237,19 @@ export function setHumanSlot(
   slotId: string,
 ): IMatchSeat[] {
   const seat = requireSeat(seats, slotId);
-  if (seat.kind !== 'ai') {
-    throw new LobbyStateError(`Slot ${slotId} is already a human slot`);
+  switch (seat.kind) {
+    case 'ai':
+      break;
+    case 'human':
+      throw new LobbyStateError(`Slot ${slotId} is already a human slot`);
+    case 'spectator':
+      throw new LobbyStateError(
+        `Slot ${slotId} is a spectator slot — not an AI slot`,
+      );
+    default: {
+      const unreachable: never = seat.kind;
+      throw new LobbyStateError(`Unknown seat kind: ${String(unreachable)}`);
+    }
   }
   // Strip aiProfile by spreading without it.
   return replaceSeat(seats, {
@@ -260,8 +277,19 @@ export function setReady(
   ready: boolean,
 ): IMatchSeat[] {
   const seat = requireSeat(seats, slotId);
-  if (seat.kind !== 'human') {
-    throw new LobbyStateError(`Slot ${slotId} is an AI slot — always ready`);
+  switch (seat.kind) {
+    case 'human':
+      break;
+    case 'ai':
+      throw new LobbyStateError(`Slot ${slotId} is an AI slot — always ready`);
+    case 'spectator':
+      throw new LobbyStateError(
+        `Slot ${slotId} is a spectator slot — cannot set ready`,
+      );
+    default: {
+      const unreachable: never = seat.kind;
+      throw new LobbyStateError(`Unknown seat kind: ${String(unreachable)}`);
+    }
   }
   if (!seat.occupant) {
     throw new LobbyStateError(`Slot ${slotId} is empty — cannot set ready`);
@@ -287,7 +315,17 @@ export function canLaunch(seats: readonly IMatchSeat[]): boolean {
   const playing = seats.filter((s) => s.kind !== 'spectator');
   if (playing.length === 0) return false;
   return playing.every((s) => {
-    if (s.kind === 'ai') return true;
-    return s.occupant !== null && s.ready;
+    switch (s.kind) {
+      case 'ai':
+        return true;
+      case 'human':
+        return s.occupant !== null && s.ready;
+      case 'spectator':
+        return true;
+      default: {
+        const unreachable: never = s.kind;
+        throw new LobbyStateError(`Unknown seat kind: ${String(unreachable)}`);
+      }
+    }
   });
 }

@@ -203,4 +203,26 @@ export interface IBABreakdown {
   readonly ammoAvailableBVByPool?: Readonly<Record<string, number>>;
   /** Native `ammoType:rackSize` -> launcher BV in that pool (Java weaponsForExcessiveAmmo). */
   readonly ammoCapBVByPool?: Readonly<Record<string, number>>;
+  /**
+   * Per trooper (index 0 = trooper 1): each counted native weapon or claw mount
+   * and its summed pass value (Java `weapon.<n>.<loc>.<name>`).
+   */
+  readonly nativeWeaponBVByTrooper?: readonly (readonly IBANativeWeaponValue[])[];
+  /**
+   * Per trooper (index 0 = trooper 1): the offensive value each Java weapon pass
+   * adds, keyed by the Java label (`Weapons:`, `Squad Support:`, and `Anti-Mek:`
+   * only for squads that may make anti-Mek attacks).
+   */
+  readonly nativeSectionBVByTrooper?: readonly Readonly<
+    Record<string, number>
+  >[];
+}
+
+export interface IBANativeWeaponValue {
+  /** Mount order among the unit's native weapon facts (unique per unit). */
+  readonly index: number;
+  readonly id: string;
+  /** Native entity location: Squad, Point or `Trooper N`. */
+  readonly location: string;
+  readonly battleValue: number;
 }

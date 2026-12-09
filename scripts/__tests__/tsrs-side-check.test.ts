@@ -253,16 +253,17 @@ describe('advisory tsrs side-check', () => {
     }
   });
 
-  it('keeps the isolated, exact-pinned check advisory inside the read-only Static Checks job', () => {
+  it('keeps the isolated, exact-pinned check advisory inside the read-only Simulation Checks and Linux Pack job', () => {
     const workflow = invoke('parseWorkflow', [
       fs.readFileSync(
         path.join(root, '.github/workflows/pr-checks.yml'),
         'utf8',
       ),
     ]);
-    // The side-check runs as two steps of Static Checks: a read-only,
-    // non-persisted token, and each step advisory with its own timeout.
-    const job = workflow.jobs['static-checks'];
+    // The side-check runs as two late steps of Simulation Checks and Linux
+    // Pack: a read-only, non-persisted token, and each step advisory with its
+    // own timeout (placement: scripts/ci/budget-workflow.test.mjs).
+    const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
     expect(job.permissions).toEqual({
       contents: 'read',
@@ -296,6 +297,9 @@ describe('advisory tsrs side-check', () => {
       expect(step['continue-on-error']).toBe(true);
       expect(step['timeout-minutes']).toBeGreaterThan(0);
       expect(step.name).toContain('(advisory)');
+      expect(step.if).toBe(
+        "${{ !cancelled() && github.event_name != 'pull_request' }}",
+      );
     }
     const reporter = job.steps.find(
       (step: { run?: string }) =>
@@ -303,7 +307,7 @@ describe('advisory tsrs side-check', () => {
     );
     expect(reporter).toMatchObject({
       name: 'Prepare source-head graphs and prove advisory reporting read-only',
-      if: '${{ !cancelled() }}',
+      if: "${{ !cancelled() && github.event_name != 'pull_request' }}",
       'continue-on-error': true,
       env: { GH_TOKEN: '${{ github.token }}' },
     });

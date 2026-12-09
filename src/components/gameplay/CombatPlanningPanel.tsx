@@ -12,7 +12,7 @@
  *   - Physical-attack phase: PhysicalAttackPlanningSection.
  *
  * WEAPON-ATTACK CONTENT REMOVED (change `attack-phase-intent-composer`,
- * ADR 0002 D9 full replacement): the Attack Intent Composer hosted in the
+ * design D9 full replacement): the Attack Intent Composer hosted in the
  * TacticalActionDock is the SOLE weapon-attack declaration surface
  * (Single Attack Authority). The panel renders nothing during the
  * weapon-attack phase — the legacy WeaponSelector / Preview-Forecast /

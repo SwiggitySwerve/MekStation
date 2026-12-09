@@ -147,6 +147,9 @@ export async function buildReport({
     limits,
     tests: envelope.tests,
     testBaselines: validProducers.map((entry) => entry.tests).filter(Boolean),
+    packages: envelope.packages,
+    packageBaselines: validProducers,
+    workflowProfiles: envelope.repositoryMetrics?.workflow?.profiles ?? [],
   });
   if (diagnostics.length) {
     report.missing.push(...diagnostics);

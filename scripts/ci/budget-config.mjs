@@ -11,14 +11,50 @@ export const LIMIT_UNITS = Object.freeze({
   typicalPrJobs: 'jobs',
   unkeyableTests: 'files',
   repoWideKeys: 'files',
-  standaloneStaticBytes: 'bytes',
-  installerBytes: 'bytes',
-  webZipBytes: 'bytes',
 });
+export const PACKAGE_METRIC_IDS = Object.freeze({
+  web: ['standaloneStaticBytes', 'webZipBytes'],
+  installers: ['installerBytes'],
+});
+
+/** Measurement validity only; package magnitude never controls acceptance. */
+export function packageMetricValues(metrics) {
+  if (metrics?.schema !== PACKAGE_METRICS_SCHEMA || metrics.unit !== 'bytes')
+    throw new Error('Unknown package projection');
+  const ids = PACKAGE_METRIC_IDS[metrics.kind ?? 'web'];
+  if (!ids) throw new Error('Unknown package kind');
+  return Object.fromEntries(
+    ids.map((id) => {
+      integer(metrics[id], `package ${id}`, 1);
+      return [id, metrics[id]];
+    }),
+  );
+}
 export const REPORTING_UNITS = Object.freeze({
   jobMinutes: 'minutes',
   criticalPathMs: 'ms',
 });
+
+/**
+ * Count budgets are report-only (PARITY-PLAN §193.2): the job, cache-census
+ * and dependency counts, their targets and the job-time reporting caps. Over
+ * one is reported, never red, and raising one needs no approval. Timeouts,
+ * profiles and any unknown ID are not counts.
+ */
+export function isReportOnlyBudgetId(id) {
+  const parts = String(id).split('.');
+  const [group, name, field] = parts;
+  if (parts.length === 2 && (group === 'limits' || group === 'targets'))
+    return Object.hasOwn(LIMIT_UNITS, name);
+  if (parts.length === 2 && group === 'reporting')
+    return Object.hasOwn(REPORTING_UNITS, name);
+  return (
+    parts.length === 3 &&
+    group === 'dependencies' &&
+    ['root', 'desktop'].includes(name) &&
+    ['lockEntries', 'directDependencies'].includes(field)
+  );
+}
 
 export function exactKeys(value, keys, context) {
   if (
@@ -60,8 +96,17 @@ export function validateBudgets(config) {
     for (const [id, value] of Object.entries(config.reporting))
       positive(value, `reporting.${id}`);
   }
-  exactKeys(config.limits, Object.keys(LIMIT_UNITS), 'limits');
-  for (const [id, value] of Object.entries(config.limits)) integer(value, id);
+  // Legacy size limits are ignored on both sides (PARITY-PLAN §24).
+  const legacyIds = Object.values(PACKAGE_METRIC_IDS).flat();
+  exactKeys(
+    config.limits,
+    [
+      ...Object.keys(LIMIT_UNITS),
+      ...legacyIds.filter((id) => Object.hasOwn(config.limits ?? {}, id)),
+    ],
+    'limits',
+  );
+  for (const id of Object.keys(LIMIT_UNITS)) integer(config.limits[id], id);
   exactKeys(
     config.targets,
     ['typicalPrJobs', 'unkeyableTests', 'repoWideKeys'],
@@ -142,6 +187,16 @@ export function loadBudgets(file = 'config/ci/budgets.json') {
   );
 }
 
+/** PR Checks validates the merge tree; stale PR heads remain readable above. */
+export function loadBudgetTree(file = 'config/ci/budgets.json') {
+  const config = loadBudgets(file);
+  if (Object.keys(config.limits).some((id) => id.endsWith('Bytes')))
+    throw new Error(
+      'Byte limits are forbidden in the budget tree (PARITY-PLAN §24)',
+    );
+  return config;
+}
+
 export function budgetConfigHash(file = 'config/ci/budgets.json') {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
@@ -196,9 +251,9 @@ export function budgetTargetGaps(config, observedValues = null) {
 export function budgetValues(config) {
   validateBudgets(config);
   return Object.fromEntries([
-    ...Object.entries(config.limits).map(([id, value]) => [
+    ...Object.keys(LIMIT_UNITS).map((id) => [
       `limits.${id}`,
-      value,
+      config.limits[id],
     ]),
     ...Object.entries(config.dependencies).flatMap(([scope, values]) =>
       Object.entries(values).map(([id, value]) => [

@@ -6,8 +6,6 @@
  * @spec openspec/specs/unit-services/spec.md
  */
 
-import { v4 as uuidv4 } from 'uuid';
-
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -19,10 +17,13 @@ import { logger } from '@/utils/logger';
 import { mapMechLocation } from './componentMappers';
 import {
   getCriticalSlotsForLocation,
-  restoreCriticalSlotEquipment,
+  restoreCriticalSlotEquipmentWithDiagnostics,
+  type ICriticalSlotEquipmentResult,
+  type CriticalSlotSystemContext,
 } from './criticalSlotEquipment';
 import { resolveEquipmentId } from './equipmentResolution';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
+import { sourceMountInstanceId } from './mountInstanceId';
 
 type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
 
@@ -31,17 +32,24 @@ type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
  * Looks up equipment from the equipment database to get full properties.
  * Uses multiple resolution strategies including ID normalization and aliasing.
  */
-export function mapEquipment(
+export function mapEquipmentWithDiagnostics(
   equipment: readonly ISerializedEquipmentInput[] | undefined,
   unitTechBase: TechBase,
   unitTechBaseMode: TechBaseMode,
   unitCriticalSlots: UnitCriticalSlots | undefined,
   tonnage?: number,
-): IMountedEquipmentInstance[] {
+  isOmni = false,
+  systems?: CriticalSlotSystemContext,
+): ICriticalSlotEquipmentResult {
   const serialized = equipment ?? [];
 
+  const ordinals = new Map<string, number>();
   const mapped = serialized.map((item) => {
     const location = mapMechLocation(item.location);
+    const ordinalKey = `${location}\0${item.id}`;
+    const ordinal = ordinals.get(ordinalKey) ?? 0;
+    ordinals.set(ordinalKey, ordinal + 1);
+    const instanceId = sourceMountInstanceId(location, item.id, ordinal);
     const locationCriticalSlots = getCriticalSlotsForLocation(
       unitCriticalSlots,
       location,
@@ -53,6 +61,8 @@ export function mapEquipment(
       unitTechBase,
       unitTechBaseMode,
       locationCriticalSlots,
+      undefined,
+      item.slots,
     );
 
     if (equipmentDef) {
@@ -62,7 +72,7 @@ export function mapEquipment(
       }
 
       return {
-        instanceId: uuidv4(),
+        instanceId,
         ...mountedDefinitionFields(equipmentDef),
         location,
         slots: item.slots ? [...item.slots] : undefined,
@@ -77,7 +87,7 @@ export function mapEquipment(
         `Equipment not found in database: ${item.id} (tried: ${resolvedId})`,
       );
       return {
-        instanceId: uuidv4(),
+        instanceId,
         equipmentId: item.id,
         name: item.id, // Use ID as name fallback
         category: EquipmentCategory.MISC_EQUIPMENT, // Default to misc
@@ -95,7 +105,7 @@ export function mapEquipment(
     }
   });
 
-  return restoreCriticalSlotEquipment(
+  return restoreCriticalSlotEquipmentWithDiagnostics(
     serialized,
     mapped,
     unitTechBase,
@@ -103,5 +113,13 @@ export function mapEquipment(
     unitCriticalSlots,
     tonnage,
     serialized.length === 0,
+    isOmni,
+    systems,
   );
+}
+
+export function mapEquipment(
+  ...args: Parameters<typeof mapEquipmentWithDiagnostics>
+): IMountedEquipmentInstance[] {
+  return mapEquipmentWithDiagnostics(...args).equipment;
 }
