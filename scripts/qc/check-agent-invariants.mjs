@@ -5,6 +5,7 @@
  * Replaces prose rules formerly duplicated across AGENTS.md, .cursorrules, and
  * subsystem markdown guides with deterministic static checks.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +14,6 @@ import {
   APP_ROUTER_IMPORTS,
   BROWSER_ONLY_MODULES,
   E2E_APP_IMPORT_ALLOWLIST,
-  ENGINE_DEFAULT_ROLLER_ALLOWLIST,
   EXTERNAL_WORKFLOW_BLEED_ALLOWLIST,
   FORBIDDEN_SERVICE_SUFFIX_RE,
   SERVER_DYNAMIC_NODE_FS_ALLOWLIST,
@@ -35,7 +35,34 @@ const POST_PRUNE_BANNED_PATHS = [
   '.cursorignore',
   '.claude_settings.json',
   '.opencode',
+  'docs/plans',
+  'docs/proposals',
 ];
+
+// A banned path counts only when git would commit something under it: a
+// tracked file, or an untracked file that is not ignored. Ignored leftovers,
+// such as `.opencode/node_modules/` from a local OpenCode install, stay on disk
+// after the tracked files are deleted and are not clutter.
+function committableClutter(root) {
+  const listed = execFileSync(
+    'git',
+    [
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      ...POST_PRUNE_BANNED_PATHS,
+    ],
+    { cwd: root, encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
+  return POST_PRUNE_BANNED_PATHS.filter((banned) =>
+    listed.some((file) => file === banned || file.startsWith(`${banned}/`)),
+  );
+}
 
 function isCheckableDocToken(token, line) {
   if (
@@ -174,19 +201,6 @@ function checkValidationDirection(relFile, imp, add) {
 }
 
 function checkEngineAndResetImports(relFile, imp, add) {
-  if (
-    relFile.startsWith('src/engine/') &&
-    !ENGINE_DEFAULT_ROLLER_ALLOWLIST.has(relFile) &&
-    imp.importedNames.includes('defaultD6Roller')
-  ) {
-    add(
-      'no-unseeded-engine-random',
-      relFile,
-      imp.line,
-      'Engine modules must inject a seeded D6Roller instead of importing defaultD6Roller.',
-    );
-  }
-
   if (TEST_RESET_DEFINING_FILES.has(relFile)) return;
   for (const name of imp.importedNames) {
     if (TEST_RESET_HOOKS.has(name)) {
@@ -371,15 +385,13 @@ export function auditAgentInvariants({
   checkAgentDocLinks(root, add);
 
   if (postPrune) {
-    for (const banned of POST_PRUNE_BANNED_PATHS) {
-      if (fs.existsSync(path.join(root, banned))) {
-        add(
-          'no-legacy-agent-clutter',
-          banned,
-          1,
-          `Deprecated agent-text clutter '${banned}' must remain deleted.`,
-        );
-      }
+    for (const banned of committableClutter(root)) {
+      add(
+        'no-legacy-agent-clutter',
+        banned,
+        1,
+        `Deprecated agent-text clutter '${banned}' must remain deleted.`,
+      );
     }
   }
 

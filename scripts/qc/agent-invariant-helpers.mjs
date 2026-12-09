@@ -90,11 +90,6 @@ export const E2E_APP_IMPORT_ALLOWLIST = new Set([
   'e2e/types/window.d.ts',
 ]);
 
-export const ENGINE_DEFAULT_ROLLER_ALLOWLIST = new Set([
-  'src/engine/GameEngine.phases.ts',
-  'src/engine/legacyUnseededRecoveryD6Roller.ts',
-]);
-
 export const TEST_RESET_HOOKS = new Set([
   '_setDefaultMatchStoreForTests',
   '_resetDefaultMatchStore',

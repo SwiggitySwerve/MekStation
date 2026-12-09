@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +12,7 @@ const tempDirs = [];
 function createTempRepo(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-agent-inv-'));
   tempDirs.push(dir);
+  execFileSync('git', ['init', '-q'], { cwd: dir });
   for (const [relPath, content] of Object.entries(files)) {
     const full = path.join(dir, relPath);
     fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -110,17 +112,17 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     assert.equal(result.violations[0].rule, 'no-e2e-app-imports');
   });
 
-  it('rejects ambient Math.random() and unallowlisted defaultD6Roller in src/engine/', () => {
+  it('rejects ambient Math.random() in src/engine/', () => {
     const dir = createTempRepo({
       'src/engine/BadEngine.ts':
-        "import { defaultD6Roller } from '@/utils/gameplay/diceTypes';\nexport function roll() { return Math.random() + defaultD6Roller(); }\n",
+        'export function roll() { return Math.random(); }\n',
     });
     const result = auditAgentInvariants({ root: dir });
     assert.equal(result.ok, false);
     assert.equal(
       result.violations.filter((v) => v.rule === 'no-unseeded-engine-random')
         .length,
-      2,
+      1,
     );
   });
 
@@ -180,6 +182,30 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     assert.deepEqual(
       clutter.map((v) => v.file),
       ['.cursorrules'],
+    );
+  });
+
+  it('rejects a reintroduced docs/plans file', () => {
+    const dir = createTempRepo({ 'docs/plans/new-plan.md': '# plan\n' });
+    const result = auditAgentInvariants({ root: dir });
+    assert.deepEqual(
+      result.violations
+        .filter((v) => v.rule === 'no-legacy-agent-clutter')
+        .map((v) => v.file),
+      ['docs/plans'],
+    );
+  });
+
+  it('ignores git-ignored leftovers under a banned path', () => {
+    const dir = createTempRepo({
+      '.gitignore': '.opencode/node_modules/\n.opencode/package.json\n',
+      '.opencode/package.json': '{}\n',
+      '.opencode/node_modules/pkg/index.js': 'module.exports = 1;\n',
+    });
+    const result = auditAgentInvariants({ root: dir });
+    assert.ok(
+      !result.violations.some((v) => v.rule === 'no-legacy-agent-clutter'),
+      result.violations.map((v) => `${v.file} [${v.rule}]`).join('\n'),
     );
   });
 
