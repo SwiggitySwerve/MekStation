@@ -77,12 +77,21 @@ export interface MapGesturePreview {
    * their height). Its box is the viewport the camera maths uses.
    */
   readonly viewportSizerRef: RefObject<SVGSVGElement | null>;
-  /** Draw the live camera (after a handler moved `panRef`/`zoomRef`). */
-  readonly show: () => void;
-  /** Write the live camera to React state (gesture end). */
+  /**
+   * Draw the live camera (after a handler moved `panRef`/`zoomRef`).
+   * Returns true when the move passed the overscan and was committed.
+   */
+  readonly show: () => boolean;
+  /**
+   * Write the live camera to React state (gesture end, or any camera
+   * action): cancels a pending `commitSoon` and redraws the preview
+   * first, so the board is right even when the state doesn't change.
+   */
   readonly commit: () => void;
   /** `commit()` once no further call arrives for WHEEL_COMMIT_DELAY_MS. */
   readonly commitSoon: () => void;
+  /** Drop a pending `commitSoon` (the next commit takes the camera along). */
+  readonly cancelPendingCommit: () => void;
   /** The viewport's client rect as laid out, without the preview transform. */
   readonly viewportRect: () => ViewportRect | null;
   /** Laid-out viewport size; null until measured (and always in jsdom). */
@@ -136,20 +145,25 @@ export function useMapGesturePreview({
     };
   }, []);
 
-  const commit = useCallback(() => {
+  const cancelPendingCommit = useCallback(() => {
     if (commitTimerRef.current !== null) {
       clearTimeout(commitTimerRef.current);
       commitTimerRef.current = null;
     }
+  }, []);
+
+  const writeState = useCallback(() => {
+    cancelPendingCommit();
     setPan(panRef.current);
     setZoom(zoomRef.current);
-  }, [panRef, setPan, setZoom, zoomRef]);
+  }, [cancelPendingCommit, panRef, setPan, setZoom, zoomRef]);
 
+  // Draws the live camera; returns true when it committed instead.
   const apply = useCallback(
-    (rebaseIfUncovered: boolean) => {
+    (rebaseIfUncovered: boolean): boolean => {
       const layer = cameraLayerRef.current;
       const rect = viewportRect();
-      if (!layer || !rect) return;
+      if (!layer || !rect) return false;
       const live: CameraState = {
         pan: panRef.current,
         zoom: zoomRef.current,
@@ -175,25 +189,43 @@ export function useMapGesturePreview({
         margin > 0 &&
         !overscanCoversViewport(next, rect, margin)
       ) {
-        commit();
+        writeState();
+        return true;
       }
+      return false;
     },
-    [commit, panRef, viewBoxRef, viewportRect, zoomRef],
+    [panRef, viewBoxRef, viewportRect, writeState, zoomRef],
   );
 
   const show = useCallback(() => apply(true), [apply]);
 
+  const commit = useCallback(() => {
+    // If the state write changes nothing React skips the render and the
+    // layout effect below, so draw the live camera here first.
+    apply(false);
+    writeState();
+  }, [apply, writeState]);
+
   const commitSoon = useCallback(() => {
-    if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current);
+    cancelPendingCommit();
     commitTimerRef.current = setTimeout(commit, WHEEL_COMMIT_DELAY_MS);
-  }, [commit]);
+  }, [cancelPendingCommit, commit]);
 
   // Runs before paint, so a committed viewBox and the cleared transform
-  // reach the screen in the same frame (no jump back and forth).
+  // reach the screen in the same frame (no jump back and forth). With no
+  // transform drawn and the live camera already committed there is
+  // nothing to redraw (mount, and most commits), so skip the layout read.
   useLayoutEffect(() => {
     renderedRef.current = { pan, zoom, viewBox };
+    if (
+      appliedRef.current === IDENTITY_SCREEN_TRANSFORM &&
+      panRef.current === pan &&
+      zoomRef.current === zoom
+    ) {
+      return;
+    }
     apply(false);
-  }, [pan, zoom, viewBox, apply]);
+  }, [pan, zoom, viewBox, apply, panRef, zoomRef]);
 
   useLayoutEffect(() => {
     const sizer = viewportSizerRef.current;
@@ -221,12 +253,7 @@ export function useMapGesturePreview({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(
-    () => () => {
-      if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => cancelPendingCommit, [cancelPendingCommit]);
 
   return useMemo(
     () => ({
@@ -235,10 +262,19 @@ export function useMapGesturePreview({
       show,
       commit,
       commitSoon,
+      cancelPendingCommit,
       viewportRect,
       viewportSize,
       overscan,
     }),
-    [show, commit, commitSoon, viewportRect, viewportSize, overscan],
+    [
+      show,
+      commit,
+      commitSoon,
+      cancelPendingCommit,
+      viewportRect,
+      viewportSize,
+      overscan,
+    ],
   );
 }

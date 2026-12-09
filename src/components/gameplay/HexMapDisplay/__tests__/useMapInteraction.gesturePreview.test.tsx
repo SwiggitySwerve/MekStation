@@ -1,5 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import React from 'react';
+
+import { useCameraControls } from '@/hooks/useCameraControls';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -11,10 +19,18 @@ import {
   type ViewBox,
 } from '../useMapInteraction.camera';
 import {
+  FOCUS_BUMP_ZOOM,
+  FOCUS_MIN_ZOOM,
+} from '../useMapInteraction.constants';
+import {
   MAP_OVERSCAN_PX,
   WHEEL_COMMIT_DELAY_MS,
 } from '../useMapInteraction.gesturePreview';
-import { DRAG_CAPTURE_THRESHOLD_PX } from '../useMapInteraction.handlers';
+import { DRAG_CAPTURE_THRESHOLD_PX } from '../useMapInteraction.pointer';
+import {
+  parseLayerTransform,
+  stubMapViewport,
+} from './mapViewport.test-helpers';
 
 // Screen position of a world point for an svg box of `size` with the
 // default preserveAspectRatio (xMidYMid meet).
@@ -127,6 +143,7 @@ describe('map camera gesture preview', () => {
   function renderMap(extraClass = ''): {
     readonly interaction: () => MapInteractionState;
     readonly rerender: (extraClass: string) => void;
+    readonly unmount: () => void;
   } {
     let latest: MapInteractionState | null = null;
     const element = (cls: string): React.ReactElement => (
@@ -142,20 +159,32 @@ describe('map camera gesture preview', () => {
       />
     );
     const view = render(element(extraClass));
-    jest
-      .spyOn(screen.getByTestId('map-viewport-sizer'), 'getBoundingClientRect')
-      .mockReturnValue({ left: 0, top: 0, width: 400, height: 300 } as DOMRect);
+    stubMapViewport(400, 300);
     return {
       interaction: () => {
         if (!latest) throw new Error('no interaction yet');
         return latest;
       },
       rerender: (cls) => view.rerender(element(cls)),
+      unmount: () => view.unmount(),
     };
   }
 
   const layer = (): HTMLElement => screen.getByTestId('map-camera-layer');
   const grid = (): HTMLElement => screen.getByTestId('hex-grid');
+  const wheelAt = (clientX: number, clientY: number, deltaY = -100): void => {
+    act(() => {
+      grid().dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY,
+          clientX,
+          clientY,
+        }),
+      );
+    });
+  };
 
   it('moves the board layer during a drag and commits the viewBox once on release', () => {
     const { interaction } = renderMap();
@@ -211,21 +240,43 @@ describe('map camera gesture preview', () => {
 
   describe('pointer capture', () => {
     // jsdom has neither PointerEvent nor pointer capture.
-    function pointerDown(pointerType: string): void {
-      const ev = new MouseEvent('pointerdown', { bubbles: true });
+    function pointerEvent(
+      type: string,
+      pointerType = 'mouse',
+      { pointerId = 7, isPrimary = true, button = 0 } = {},
+    ): void {
+      const ev = new MouseEvent(type, { bubbles: true, button });
       Object.defineProperties(ev, {
-        pointerId: { value: 7 },
+        pointerId: { value: pointerId },
         pointerType: { value: pointerType },
+        isPrimary: { value: isPrimary },
       });
       fireEvent(grid(), ev);
     }
+    const pointerDown = (pointerType: string): void =>
+      pointerEvent('pointerdown', pointerType);
+    // Pointer capture as the browser keeps it: set, queried, released.
     function withCaptureSpy(): jest.Mock {
-      const spy = jest.fn();
-      Object.defineProperty(grid(), 'setPointerCapture', {
-        value: spy,
-        configurable: true,
+      const captured = new Set<number>();
+      const spy = jest.fn((id: number) => captured.add(id));
+      const release = jest.fn((id: number) => captured.delete(id));
+      Object.defineProperties(grid(), {
+        setPointerCapture: { value: spy, configurable: true },
+        hasPointerCapture: {
+          value: (id: number) => captured.has(id),
+          configurable: true,
+        },
+        releasePointerCapture: { value: release, configurable: true },
       });
+      releaseSpy = release;
       return spy;
+    }
+    let releaseSpy: jest.Mock = jest.fn();
+    // Press, then drag past the capture threshold: the pointer is captured.
+    function capturedDrag(): void {
+      pointerDown('mouse');
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
     }
 
     it('captures the mouse once a drag passes the threshold, once', () => {
@@ -267,6 +318,176 @@ describe('map camera gesture preview', () => {
       fireEvent.mouseUp(grid());
 
       expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('keeps a captured drag when the pointer leaves the map; pointerup outside ends it', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      withCaptureSpy();
+
+      capturedDrag();
+      // Off the map: a captured pointer still reports here; a leave
+      // event (if one arrives) must not end the drag.
+      fireEvent.mouseLeave(grid());
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 140, clientY: 120 });
+      expect(interaction().pan).toEqual({ x: 0, y: 0 });
+      expect(layer().style.transform).not.toBe('');
+
+      fireEvent.mouseUp(grid());
+      expect(interaction().pan).toEqual({ x: 40, y: 20 });
+      expect(layer().style.transform).toBe('');
+      expect(releaseSpy).toHaveBeenCalledWith(7);
+    });
+
+    it('an uncaptured drag still ends when the pointer leaves the map', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 102, clientY: 100 });
+      fireEvent.mouseLeave(grid());
+      expect(interaction().pan).toEqual({ x: 2, y: 0 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 150, clientY: 100 });
+      expect(interaction().pan).toEqual({ x: 2, y: 0 });
+    });
+
+    it.each(['pointercancel', 'lostpointercapture'])(
+      '%s ends the drag, commits the camera and releases capture',
+      (type) => {
+        const { interaction } = renderMap();
+        act(() => interaction().zoomTo(2));
+        withCaptureSpy();
+
+        capturedDrag();
+        pointerEvent(type);
+
+        expect(interaction().pan).toEqual({ x: 30, y: 10 });
+        expect(layer().style.transform).toBe('');
+        expect(grid().hasPointerCapture(7)).toBe(false);
+        // No stuck drag: later moves (button state aside) do not pan.
+        fireEvent.mouseMove(grid(), { buttons: 1, clientX: 200, clientY: 150 });
+        expect(interaction().pan).toEqual({ x: 30, y: 10 });
+        expect(layer().style.transform).toBe('');
+        // The mouseup that may still follow is a no-op.
+        fireEvent.mouseUp(grid());
+        expect(interaction().pan).toEqual({ x: 30, y: 10 });
+      },
+    );
+
+    it('a touch pointercancel leaves the touch gesture to the touch handlers', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      fireEvent.touchStart(grid(), {
+        touches: [{ clientX: 100, clientY: 100 }],
+      });
+      fireEvent.touchMove(grid(), {
+        touches: [{ clientX: 120, clientY: 110 }],
+      });
+      pointerEvent('pointercancel', 'touch');
+      expect(interaction().pan).toEqual({ x: 0, y: 0 });
+      fireEvent.touchEnd(grid(), { touches: [] });
+      expect(interaction().pan).toEqual({ x: 20, y: 10 });
+    });
+
+    it('a window blur ends the drag and commits it', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      withCaptureSpy();
+
+      capturedDrag();
+      act(() => {
+        window.dispatchEvent(new Event('blur'));
+      });
+
+      expect(interaction().pan).toEqual({ x: 30, y: 10 });
+      expect(layer().style.transform).toBe('');
+      expect(grid().hasPointerCapture(7)).toBe(false);
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 200, clientY: 150 });
+      expect(interaction().pan).toEqual({ x: 30, y: 10 });
+    });
+
+    it('a move with no button held ends the drag (release missed)', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+
+      fireEvent.mouseMove(grid(), { buttons: 0, clientX: 180, clientY: 140 });
+
+      expect(interaction().pan).toEqual({ x: 30, y: 10 });
+      expect(layer().style.transform).toBe('');
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 200, clientY: 150 });
+      expect(interaction().pan).toEqual({ x: 30, y: 10 });
+    });
+
+    it('a failed pointer capture (NotFoundError) leaves the drag working', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      const capture = withCaptureSpy();
+      capture.mockImplementation(() => {
+        throw new DOMException('No active pointer', 'NotFoundError');
+      });
+
+      capturedDrag();
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 140, clientY: 120 });
+      expect(layer().style.transform).not.toBe('');
+      fireEvent.mouseUp(grid());
+
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(interaction().pan).toEqual({ x: 40, y: 20 });
+      expect(releaseSpy).not.toHaveBeenCalled();
+    });
+
+    it('ignores a non-primary pointer and a non-pan button pressed mid-drag', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      const capture = withCaptureSpy();
+
+      pointerDown('mouse');
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      pointerEvent('pointerdown', 'pen', { pointerId: 9, isPrimary: false });
+      pointerEvent('pointerdown', 'mouse', { pointerId: 11, button: 2 });
+      fireEvent.mouseDown(grid(), { button: 1, clientX: 120, clientY: 120 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+      fireEvent.mouseUp(grid());
+
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledWith(7);
+      // The second press did not re-anchor the drag.
+      expect(interaction().pan).toEqual({ x: 30, y: 10 });
+    });
+  });
+
+  describe('unmount', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('mid-drag with a wheel commit pending leaves no timer, frame or listener', () => {
+      const add = jest.spyOn(window, 'addEventListener');
+      const remove = jest.spyOn(window, 'removeEventListener');
+      try {
+        const { interaction, unmount } = renderMap();
+        act(() => interaction().zoomTo(2));
+        fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+        fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+        // A centring ease (rAF) and a wheel tick (150 ms commit timer).
+        act(() => interaction().centerOn({ q: 2, r: -1 }));
+        wheelAt(200, 150);
+        expect(jest.getTimerCount()).toBeGreaterThan(0);
+
+        unmount();
+
+        // Nothing left that could set state on the unmounted map.
+        expect(jest.getTimerCount()).toBe(0);
+        const blurAdds = add.mock.calls.filter(([t]) => t === 'blur');
+        const blurRemoves = remove.mock.calls.filter(([t]) => t === 'blur');
+        expect(blurAdds.length).toBeGreaterThan(0);
+        expect(blurRemoves.map(([, l]) => l)).toEqual(
+          blurAdds.map(([, l]) => l),
+        );
+      } finally {
+        add.mockRestore();
+        remove.mockRestore();
+      }
     });
   });
 
@@ -375,5 +596,177 @@ describe('map camera gesture preview', () => {
       expect(interaction().pan.x).toBeLessThan(0);
       expect(interaction().pan.y).toBeGreaterThan(0);
     });
+
+    it('keeps the board point under the cursor fixed across a burst', () => {
+      const { interaction } = renderMap();
+      const cursor = { x: 300, y: 100 };
+      const before = worldAt(interaction().transformedViewBox, cursor);
+
+      for (let tick = 0; tick < 4; tick += 1) {
+        wheelAt(cursor.x, cursor.y);
+        // The layer is drawn untransformed at the viewport's top-left, so
+        // the board point at the cursor stays there iff cursor maps to itself.
+        const t = parseLayerTransform(layer().style.transform);
+        expect(cursor.x * t.scale + t.x).toBeCloseTo(cursor.x, 6);
+        expect(cursor.y * t.scale + t.y).toBeCloseTo(cursor.y, 6);
+      }
+      act(() => jest.advanceTimersByTime(WHEEL_COMMIT_DELAY_MS));
+
+      expect(interaction().zoom).toBeCloseTo(1.1 ** 4, 6);
+      const after = worldAt(interaction().transformedViewBox, cursor);
+      expect(after.x).toBeCloseTo(before.x, 6);
+      expect(after.y).toBeCloseTo(before.y, 6);
+    });
+  });
+
+  // Imperative camera actions (zoomTo, centerOn, the map buttons, the
+  // keyboard) while a wheel burst or a drag is still in flight.
+  describe('camera actions during a gesture', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const settle = (): void => {
+      act(() => jest.advanceTimersByTime(WHEEL_COMMIT_DELAY_MS));
+    };
+
+    it('zoomTo back to the committed camera mid-gesture clears the preview', () => {
+      const { interaction } = renderMap();
+      // A pinch moves only the live zoom; pan state is untouched.
+      fireEvent.touchStart(grid(), {
+        touches: [
+          { clientX: 100, clientY: 100 },
+          { clientX: 200, clientY: 100 },
+        ],
+      });
+      fireEvent.touchMove(grid(), {
+        touches: [
+          { clientX: 100, clientY: 100 },
+          { clientX: 250, clientY: 100 },
+        ],
+      });
+      expect(layer().style.transform).not.toBe('');
+
+      act(() => interaction().zoomTo(1));
+
+      expect(layer().style.transform).toBe('');
+      fireEvent.touchEnd(grid(), { touches: [] });
+      expect(interaction().zoom).toBe(1);
+      expect(layer().style.transform).toBe('');
+    });
+
+    it('Reset View right after a wheel tick stays reset', () => {
+      const { interaction } = renderMap();
+      wheelAt(300, 100);
+
+      fireEvent.click(screen.getByTestId('reset-view-btn'));
+
+      expect(interaction().zoom).toBe(1);
+      expect(interaction().pan).toEqual({ x: 0, y: 0 });
+      expect(layer().style.transform).toBe('');
+      settle();
+      expect(interaction().zoom).toBe(1);
+      expect(interaction().pan).toEqual({ x: 0, y: 0 });
+      expect(layer().style.transform).toBe('');
+    });
+
+    it("centerOn's low-zoom bump survives a pending wheel commit", () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(FOCUS_BUMP_ZOOM));
+      for (let tick = 0; tick < 3; tick += 1) wheelAt(200, 150, 100);
+      // Live zoom 0.8 * 0.9^3 = 0.58: below the focus minimum.
+      expect(FOCUS_BUMP_ZOOM * 0.9 ** 3).toBeLessThan(FOCUS_MIN_ZOOM);
+
+      act(() => interaction().centerOn({ q: 1, r: 0 }, { animate: false }));
+      settle();
+
+      expect(interaction().zoom).toBe(FOCUS_BUMP_ZOOM);
+      expect(layer().style.transform).toBe('');
+    });
+
+    it('zoom in (keyboard and button) steps from the live zoom mid-burst', () => {
+      const { interaction } = renderMap();
+      wheelAt(200, 150);
+      const { result } = renderHook(() => useCameraControls(interaction()));
+
+      act(() => result.current.zoomIn());
+      settle();
+      expect(interaction().zoom).toBeCloseTo(1.1 * 1.1, 6);
+
+      wheelAt(200, 150);
+      fireEvent.click(screen.getByTestId('zoom-in-btn'));
+      settle();
+      expect(interaction().zoom).toBeCloseTo(1.1 * 1.1 * 1.1 * 1.2, 6);
+      expect(layer().style.transform).toBe('');
+    });
+
+    it('a keyboard pan mid-drag moves the camera without a snap back', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(1.5));
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+
+      act(() => interaction().panBy(20, 0));
+      expect(interaction().pan).toEqual({ x: 50, y: 10 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 140, clientY: 110 });
+      fireEvent.mouseUp(grid());
+
+      expect(interaction().pan).toEqual({ x: 60, y: 10 });
+    });
+
+    it('a drag holds a pending wheel commit until the drag ends', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(1.5));
+      wheelAt(200, 150);
+
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+      settle();
+      // No commit (full board repaint) in the middle of the drag.
+      expect(interaction().zoom).toBe(1.5);
+      expect(layer().style.transform).not.toBe('');
+
+      fireEvent.mouseUp(grid());
+      expect(interaction().zoom).toBeCloseTo(1.65, 6);
+      expect(layer().style.transform).toBe('');
+    });
+
+    it('a wheel tick mid-drag zooms about the cursor and the drag carries on from there', () => {
+      // Reference: the same camera, committed, then the same wheel tick.
+      const reference = renderMap();
+      act(() => reference.interaction().zoomTo(1.5));
+      act(() => reference.interaction().panBy(30, 10));
+      wheelAt(130, 110);
+      settle();
+      const wheeled = reference.interaction().pan;
+      reference.unmount();
+
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(1.5));
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 130, clientY: 110 });
+      wheelAt(130, 110);
+      settle();
+      expect(interaction().zoom).toBe(1.5);
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 140, clientY: 110 });
+      fireEvent.mouseUp(grid());
+
+      expect(interaction().zoom).toBeCloseTo(1.65, 6);
+      expect(interaction().pan.x).toBeCloseTo(wheeled.x + 10, 6);
+      expect(interaction().pan.y).toBeCloseTo(wheeled.y, 6);
+    });
   });
 });
+
+// The world point drawn at viewport point `p` for a 400x300 viewport
+// showing `viewBox` (xMidYMid meet), as in toScreen above.
+function worldAt(
+  viewBox: string,
+  p: { x: number; y: number },
+): { x: number; y: number } {
+  const [x, y, width, height] = viewBox.split(' ').map(Number);
+  const k = Math.min(400 / width, 300 / height);
+  return {
+    x: (p.x - (400 - width * k) / 2) / k + x,
+    y: (p.y - (300 - height * k) / 2) / k + y,
+  };
+}

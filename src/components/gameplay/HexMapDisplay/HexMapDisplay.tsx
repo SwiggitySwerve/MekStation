@@ -26,8 +26,8 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 // The board svg sits over the in-flow sizer svg; with overscan it is
 // `margin` px larger than the measured viewport on every side. The
-// negative outline offset keeps the keyboard focus ring inside the
-// visible viewport instead of in the clipped overscan.
+// negative outline offset draws the 2 px keyboard focus ring just
+// inside the visible viewport edge instead of in the clipped overscan.
 function boardSvgStyle(
   margin: number,
   size: { readonly width: number; readonly height: number } | null,
@@ -41,7 +41,7 @@ function boardSvgStyle(
     top: -margin,
     width: size.width + 2 * margin,
     height: size.height + 2 * margin,
-    outlineOffset: -margin,
+    outlineOffset: -(margin + 2),
   };
 }
 
@@ -146,7 +146,9 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           onMouseDown={interaction.handleMouseDown}
           onMouseMove={interaction.handleMouseMove}
           onMouseUp={interaction.handleMouseUp}
-          onMouseLeave={interaction.handleMouseUp}
+          onMouseLeave={interaction.handleMouseLeave}
+          onPointerCancel={interaction.handlePointerEnd}
+          onLostPointerCapture={interaction.handlePointerEnd}
           onKeyDown={interaction.handleKeyDown}
           onTouchStart={interaction.handleTouchStart}
           onTouchEnd={interaction.handleTouchEnd}

@@ -182,8 +182,17 @@ export function cursorAnchoredPan({
   readonly svgBounds: { readonly width: number; readonly height: number };
   readonly viewBox: ViewBox;
 }): CameraPoint {
-  const cfx = cursorPoint.x / svgBounds.width;
-  const cfy = cursorPoint.y / svgBounds.height;
+  // The cursor's fraction across the drawn viewBox. With the default
+  // preserveAspectRatio (xMidYMid meet) the viewBox is letterboxed on one
+  // axis, so that fraction is not the cursor's fraction of the svg box.
+  const fit = Math.min(
+    svgBounds.width / viewBox.width,
+    svgBounds.height / viewBox.height,
+  );
+  const cfx =
+    0.5 + (cursorPoint.x - svgBounds.width / 2) / (viewBox.width * fit);
+  const cfy =
+    0.5 + (cursorPoint.y - svgBounds.height / 2) / (viewBox.height * fit);
   const ratio = clampedZoom / currentZoom;
   const nextX =
     ratio * currentPan.x + viewBox.width * (ratio - 1) * (0.5 - cfx);

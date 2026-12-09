@@ -8,6 +8,7 @@ import type { MapInteractionState } from '../useMapInteraction';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { isometricRotationStepForTouchGesture } from '../mapTouchGestures';
+import { stubMapViewport } from './mapViewport.test-helpers';
 
 type MockTouch = Pick<Touch, 'clientX' | 'clientY'>;
 
@@ -34,9 +35,7 @@ function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
 // jsdom lays nothing out; give the map viewport a 400x400 box so the
 // gesture preview can compute the on-screen transform it draws.
 function layOutGrid(): HTMLElement {
-  jest
-    .spyOn(screen.getByTestId('map-viewport-sizer'), 'getBoundingClientRect')
-    .mockReturnValue({ left: 0, top: 0, width: 400, height: 400 } as DOMRect);
+  stubMapViewport(400, 400);
   return screen.getByTestId('hex-grid');
 }
 
@@ -156,7 +155,7 @@ describe('HexMapDisplay camera interactions', () => {
     );
 
     fireEvent.mouseDown(grid, { button: 0, clientX: 100, clientY: 100 });
-    fireEvent.mouseMove(grid, { clientX: 138, clientY: 126 });
+    fireEvent.mouseMove(grid, { buttons: 1, clientX: 138, clientY: 126 });
     fireEvent.mouseUp(grid);
 
     expect(getInteraction().pan).toEqual({ x: 38, y: 26 });

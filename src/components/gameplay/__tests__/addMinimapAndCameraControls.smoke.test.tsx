@@ -141,22 +141,27 @@ describe('zoomTo cursor anchor (task 10.1)', () => {
     // rendered viewBox (see `transformedViewBox`) is:
     //   x = vb.x - pan.x*scale + (vb.width - vb.width*scale)/2
     //   width = vb.width * scale   where scale = 1/zoom
-    // so worldAtCursor = x + (cursor.x/rectW) * width.
+    // and the svg draws it xMidYMid meet: k = min(rectW/width,
+    // rectH/height) screen px per world unit, letterboxed on one axis,
+    // so worldAtCursor = x + (cursor.x - (rectW - width*k)/2) / k.
     const vb = result.current.viewBox;
     const cursorX = 600;
     const rectW = 800;
+    const rectH = 800;
+    const fit = (zoom: number): number =>
+      Math.min((rectW * zoom) / vb.width, (rectH * zoom) / vb.height);
     const worldAt = (zoom: number, panX: number): number => {
       const scale = 1 / zoom;
       const width = vb.width * scale;
       const x = vb.x - panX * scale + (vb.width - width) / 2;
-      return x + (cursorX / rectW) * width;
+      const k = fit(zoom);
+      return x + (cursorX - (rectW - width * k) / 2) / k;
     };
     const worldBefore = worldAt(before.zoom, before.pan.x);
     const worldAfter = worldAt(after.zoom, after.pan.x);
-    // Convert world delta → screen pixels at the final zoom. One
-    // screen pixel = vb.width/(rectW*zoom) world units. Spec
+    // Convert world delta → screen pixels at the final zoom. Spec
     // "within 1px" refers to screen-space, which is what users see.
-    const worldPerPx = vb.width / (rectW * after.zoom);
+    const worldPerPx = 1 / fit(after.zoom);
     const screenDelta = Math.abs(worldAfter - worldBefore) / worldPerPx;
     expect(screenDelta).toBeLessThan(1);
     // Zoom actually changed.

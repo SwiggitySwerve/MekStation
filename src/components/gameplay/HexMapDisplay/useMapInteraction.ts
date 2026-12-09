@@ -174,6 +174,11 @@ export interface MapInteractionState extends IMapLayerInteractionState {
   viewBox: ViewBox;
   zoom: number;
   pan: CameraPoint;
+  /**
+   * Set the camera directly (map buttons). An updater receives the live
+   * value, which a gesture in flight may have moved ahead of `zoom`/`pan`;
+   * the change commits at once and cancels a pending wheel commit.
+   */
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   setPan: React.Dispatch<React.SetStateAction<CameraPoint>>;
   /**
@@ -190,6 +195,8 @@ export interface MapInteractionState extends IMapLayerInteractionState {
    * cursorPoint is provided, zoom in place (center anchoring).
    */
   zoomTo: (nextZoom: number, cursorPoint?: { x: number; y: number }) => void;
+  /** Zoom by a factor of the live zoom (keyboard `+`/`-`). */
+  zoomBy: (factor: number) => void;
   /**
    * Center the camera on a hex coordinate. Eases over 200ms unless
    * the user requests reduced motion (or `animate: false` is passed).
@@ -206,6 +213,10 @@ export interface MapInteractionState extends IMapLayerInteractionState {
   handleMouseDown: (e: React.MouseEvent) => void;
   handleMouseMove: (e: React.MouseEvent) => void;
   handleMouseUp: () => void;
+  /** Ends an uncaptured drag; a captured one continues off the map. */
+  handleMouseLeave: () => void;
+  /** pointercancel / lostpointercapture: end the mouse or pen gesture. */
+  handlePointerEnd: (e: React.PointerEvent) => void;
   handleKeyDown: (e: React.KeyboardEvent) => void;
   handleTouchStart: (e: ITouchEventLike) => void;
   handleTouchMove: (e: ITouchEventLike) => void;
@@ -220,14 +231,11 @@ export function useMapInteraction(
   radius: number,
   initialProjectionMode: MapProjectionMode = 'topDown',
 ): MapInteractionState {
-  const [viewBox, setViewBox] = useState<ViewBox>({
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  });
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
+  // Derived, not state: the first render already has the board's
+  // viewBox (an effect used to set it, costing a second full render).
+  const viewBox = useMemo<ViewBox>(() => buildMapViewBox(radius), [radius]);
+  const [pan, setPanState] = useState<CameraPoint>({ x: 0, y: 0 });
+  const [zoom, setZoomState] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
   const layerInteraction = useMapLayerState(initialProjectionMode);
   const refs = useLatestMapInteractionRefs({
@@ -254,10 +262,6 @@ export function useMapInteraction(
   // Track mid-flight ease animations so a new centerOn call can
   // cancel the previous one cleanly.
 
-  useEffect(() => {
-    setViewBox(buildMapViewBox(radius));
-  }, [radius]);
-
   const preview = useMapGesturePreview({
     pan,
     zoom,
@@ -265,25 +269,35 @@ export function useMapInteraction(
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     viewBoxRef: refs.viewBoxRef,
-    setPan,
-    setZoom,
+    setPan: setPanState,
+    setZoom: setZoomState,
   });
   const { cameraLayerRef, viewportSizerRef } = preview;
 
-  const { clampPan, panBy, zoomTo, zoomedCamera, centerOn } =
-    useMapCameraActions({
-      viewportRect: preview.viewportRect,
-      setPan,
-      setZoom,
-      ...refs,
-      easeRafRef,
-    });
+  const {
+    clampPan,
+    moveLiveCamera,
+    setPan,
+    setZoom,
+    panBy,
+    zoomTo,
+    zoomBy,
+    zoomedCamera,
+    centerOn,
+  } = useMapCameraActions({
+    preview,
+    dragRefs,
+    ...refs,
+    easeRafRef,
+  });
   const {
     handleWheel,
     handlePointerDown,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
     handleKeyDown,
     handleTouchStart,
     handleTouchMove,
@@ -296,6 +310,7 @@ export function useMapInteraction(
     dragRefs,
     clampPan,
     zoomedCamera,
+    moveLiveCamera,
   });
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
@@ -374,12 +389,15 @@ export function useMapInteraction(
       ...layerInteraction,
       panBy,
       zoomTo,
+      zoomBy,
       centerOn,
       handleWheel,
       handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
       handleKeyDown,
       handleTouchStart,
       handleTouchMove,
@@ -395,15 +413,20 @@ export function useMapInteraction(
       viewBox,
       zoom,
       pan,
+      setZoom,
+      setPan,
       layerInteraction,
       panBy,
       zoomTo,
+      zoomBy,
       centerOn,
       handleWheel,
       handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,
+      handleMouseLeave,
+      handlePointerEnd,
       handleKeyDown,
       handleTouchStart,
       handleTouchMove,

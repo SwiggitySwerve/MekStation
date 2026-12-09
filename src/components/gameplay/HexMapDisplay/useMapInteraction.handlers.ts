@@ -1,12 +1,12 @@
 import {
   useCallback,
-  useRef,
   type MutableRefObject,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
+import type { CameraTarget } from './useMapInteraction.actions';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type {
   ITouchEventLike,
@@ -23,6 +23,7 @@ import {
 } from './mapTouchGestures';
 import { clamp } from './useMapInteraction.camera';
 import { ZOOM_MAX, ZOOM_MIN } from './useMapInteraction.constants';
+import { usePointerHandlers } from './useMapInteraction.pointer';
 
 type ZoomedCamera = (
   nextZoom: number,
@@ -35,6 +36,10 @@ export interface MapInteractionHandlers {
   readonly handleMouseDown: (e: ReactMouseEvent) => void;
   readonly handleMouseMove: (e: ReactMouseEvent) => void;
   readonly handleMouseUp: () => void;
+  /** Ends an uncaptured drag; a captured one continues off the map. */
+  readonly handleMouseLeave: () => void;
+  /** pointercancel / lostpointercapture: end the mouse or pen gesture. */
+  readonly handlePointerEnd: (e: ReactPointerEvent) => void;
   readonly handleKeyDown: (e: ReactKeyboardEvent) => void;
   readonly handleTouchStart: (e: ITouchEventLike) => void;
   readonly handleTouchMove: (e: ITouchEventLike) => void;
@@ -51,6 +56,7 @@ export function useMapInteractionHandlers({
   dragRefs,
   clampPan,
   zoomedCamera,
+  moveLiveCamera,
 }: {
   readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
@@ -59,22 +65,30 @@ export function useMapInteractionHandlers({
   readonly dragRefs: MapDragRefs;
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
   readonly zoomedCamera: ZoomedCamera;
+  readonly moveLiveCamera: (next: CameraTarget) => void;
 }): MapInteractionHandlers {
   const handleWheel = useWheelHandler({
     preview,
+    zoomRef,
+    isPanningRef: dragRefs.isPanningRef,
+    zoomedCamera,
+    moveLiveCamera,
+  });
+  const {
+    handlePointerDown,
+    handleMouseDown,
+    handleMouseMove,
+    handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
+  } = usePointerHandlers({
+    preview,
     panRef,
     zoomRef,
-    zoomedCamera,
+    isPanningRef: dragRefs.isPanningRef,
+    panStartRef: dragRefs.panStartRef,
+    clampPan,
   });
-  const { handlePointerDown, handleMouseDown, handleMouseMove, handleMouseUp } =
-    usePointerHandlers({
-      preview,
-      panRef,
-      zoomRef,
-      isPanningRef: dragRefs.isPanningRef,
-      panStartRef: dragRefs.panStartRef,
-      clampPan,
-    });
   const handleKeyDown = useKeyboardHandler(layerInteractionRef);
   const { handleTouchStart, handleTouchMove, handleTouchEnd } =
     useTouchHandlers({
@@ -94,6 +108,8 @@ export function useMapInteractionHandlers({
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
     handleKeyDown,
     handleTouchStart,
     handleTouchMove,
@@ -103,14 +119,16 @@ export function useMapInteractionHandlers({
 
 function useWheelHandler({
   preview,
-  panRef,
   zoomRef,
+  isPanningRef,
   zoomedCamera,
+  moveLiveCamera,
 }: {
   readonly preview: MapGesturePreview;
-  readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
+  readonly isPanningRef: MutableRefObject<boolean>;
   readonly zoomedCamera: ZoomedCamera;
+  readonly moveLiveCamera: (next: CameraTarget) => void;
 }): (e: IWheelEventLike) => void {
   return useCallback(
     (e: IWheelEventLike) => {
@@ -120,114 +138,15 @@ function useWheelHandler({
         ? { x: e.clientX - rect.left, y: e.clientY - rect.top }
         : undefined;
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      const next = zoomedCamera(zoomRef.current * delta, cursor);
-      panRef.current = next.pan;
-      zoomRef.current = next.zoom;
-      preview.show();
-      // A wheel burst has no end event: commit once the ticks stop.
-      preview.commitSoon();
+      moveLiveCamera(zoomedCamera(zoomRef.current * delta, cursor));
+      const committed = preview.show();
+      // A wheel burst has no end event: commit once the ticks stop. A
+      // tick that already committed (overscan rebase) needs no second
+      // commit, and a drag in progress commits when it ends.
+      if (!committed && !isPanningRef.current) preview.commitSoon();
     },
-    [panRef, preview, zoomRef, zoomedCamera],
+    [isPanningRef, moveLiveCamera, preview, zoomRef, zoomedCamera],
   );
-}
-
-function usePointerHandlers({
-  preview,
-  panRef,
-  zoomRef,
-  isPanningRef,
-  panStartRef,
-  clampPan,
-}: {
-  readonly preview: MapGesturePreview;
-  readonly panRef: MutableRefObject<CameraPoint>;
-  readonly zoomRef: MutableRefObject<number>;
-  readonly isPanningRef: MutableRefObject<boolean>;
-  readonly panStartRef: MutableRefObject<CameraPoint>;
-  readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
-}): Pick<
-  MapInteractionHandlers,
-  'handlePointerDown' | 'handleMouseDown' | 'handleMouseMove' | 'handleMouseUp'
-> {
-  const pointerIdRef = useRef<number | null>(null);
-  const downPointRef = useRef<CameraPoint | null>(null);
-
-  const handlePointerDown = useCallback((e: ReactPointerEvent) => {
-    pointerIdRef.current = e.pointerType === 'touch' ? null : e.pointerId;
-  }, []);
-
-  const handleMouseDown = useCallback(
-    (e: ReactMouseEvent) => {
-      if (e.button === 1 || (e.button === 0 && e.altKey) || e.button === 0) {
-        isPanningRef.current = true;
-        downPointRef.current = { x: e.clientX, y: e.clientY };
-        panStartRef.current = {
-          x: e.clientX - panRef.current.x,
-          y: e.clientY - panRef.current.y,
-        };
-      }
-    },
-    [isPanningRef, panRef, panStartRef],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: ReactMouseEvent) => {
-      if (isPanningRef.current) {
-        captureOnceDragging(e, downPointRef, pointerIdRef);
-        const next = {
-          x: e.clientX - panStartRef.current.x,
-          y: e.clientY - panStartRef.current.y,
-        };
-        panRef.current = clampPan(next, zoomRef.current);
-        preview.show();
-      }
-    },
-    [clampPan, isPanningRef, panRef, panStartRef, preview, zoomRef],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    pointerIdRef.current = null;
-    downPointRef.current = null;
-    if (!isPanningRef.current) return;
-    isPanningRef.current = false;
-    preview.commit();
-  }, [isPanningRef, preview]);
-
-  return { handlePointerDown, handleMouseDown, handleMouseMove, handleMouseUp };
-}
-
-/** Pointer travel (px) before a mouse press counts as a camera drag. */
-export const DRAG_CAPTURE_THRESHOLD_PX = 4;
-
-/**
- * Once a press has moved DRAG_CAPTURE_THRESHOLD_PX, capture the pointer on
- * the board svg. Without capture every mouse move hit-tests the ~12.9k
- * board elements and each hex the cursor crosses fires mouseover/out and
- * a hover re-render plus repaint (real-mouse drag ~90 ms a frame; with
- * capture ~17 ms). Shorter presses stay uncaptured so a click still
- * reaches the hex under the cursor. The browser releases the capture on
- * pointerup.
- */
-function captureOnceDragging(
-  e: ReactMouseEvent,
-  downPointRef: MutableRefObject<CameraPoint | null>,
-  pointerIdRef: MutableRefObject<number | null>,
-): void {
-  const down = downPointRef.current;
-  const pointerId = pointerIdRef.current;
-  if (!down || pointerId === null) return;
-  if (
-    Math.hypot(e.clientX - down.x, e.clientY - down.y) <
-    DRAG_CAPTURE_THRESHOLD_PX
-  ) {
-    return;
-  }
-  pointerIdRef.current = null;
-  const target = e.currentTarget as Element;
-  // jsdom has no pointer capture.
-  if (typeof target.setPointerCapture === 'function') {
-    target.setPointerCapture(pointerId);
-  }
 }
 
 function useKeyboardHandler(
