@@ -20,6 +20,7 @@ import {
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
 } from '@/stores/unit/unitEditSnapshot';
+import { normalizeUnitSaveEquipmentIds } from '@/stores/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import { createUnitStore } from '@/stores/useUnitStore';
@@ -278,6 +279,33 @@ describe('fixed cells on reopen', () => {
       'Upper Arm Actuator',
     );
   });
+});
+
+describe('library fingerprint cells', () => {
+  // getUnitLibraryFingerprint renames every live instanceId, so the source
+  // mount must be found by what it is and where it sits, as the BV projection
+  // finds it.
+  it.each([
+    ['5-civil-war/standard/Beowulf BEO-X-7a.json', ' (ARMORED)'],
+    ['5-civil-war/standard/Great Turtle GTR-2.json', ' (ARMORED)'],
+    [ATLAS, ' (R)'],
+  ])(
+    'renamed instance ids keep the real save cells of %s,%s included',
+    (path, marker) => {
+      const state = load(path);
+      const real = save(state).criticalSlots;
+      expect(
+        Object.values(real ?? {})
+          .flat()
+          .filter((cell) => cell?.endsWith(marker)).length,
+      ).toBeGreaterThan(0);
+      const renamed = save({
+        ...state,
+        equipment: normalizeUnitSaveEquipmentIds(state.equipment),
+      }).criticalSlots;
+      expect(renamed).toEqual(real);
+    },
+  );
 });
 
 describe('library receipts from before the complete-grid writer', () => {

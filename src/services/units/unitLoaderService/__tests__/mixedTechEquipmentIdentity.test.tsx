@@ -801,14 +801,15 @@ describe('source ammo identity round trips', () => {
       // The BV projection stopped matching mounts by instanceId, so the library
       // fingerprint keeps the native ammo tokens the real save writes; only
       // those cells differ from the S1 hashes (c67a3ddc…, e28b814b…).
-      // S2 adds only the fixed-system cells and keeps the native arm actuator
-      // tokens; without them the projection hashes (68b9fe22…, cb444b7c…)
-      // reproduce.
+      // S2 adds only the fixed-system cells with the native arm actuator
+      // tokens, and (through the one source-mount match) Archer's rear CT 10-11
+      // marker the real save writes; without them the projection hashes
+      // (68b9fe22…, cb444b7c…) reproduce.
       const writerFingerprints = {
         'sentinel-stn-3l':
           '151815cfc94b4fa65adfd616383c5206b87da80b6f0ca5aae9f16529a9fa18b9',
         'archer-c':
-          '1ad147f3311b0dc41f13e0fe6e7e5d682ed9b7300525b20da0a1098fa03135ba',
+          '211bfe035276532891afcc19000a0b9cec135f6b34d4ca9b982a3abd5fdb4227',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],

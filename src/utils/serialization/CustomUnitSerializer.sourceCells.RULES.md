@@ -15,7 +15,11 @@ MTFVocabulary owns exact native system identities. equipmentResolution owns
 token decorations and mounted identity resolution; its existing ammunition
 source-token path uses the same identity check. The writer keeps existing mount
 spelling, ammo tokens and positions, adding only the retained armored qualifier
-and the current mount's rear marker. It does not copy unrelated raw grid cells.
+and the current mount's rear marker. editableMechProjection's matchSourceMounts
+alone decides which live mount is a source mount (equipment id, rear flag and
+exact cells, never instanceId), so the library fingerprint, which renames every
+instanceId, writes the same cells as the real save. It does not copy unrelated
+raw grid cells.
 It emits every current fixed cell from topology, spelled by MTFVocabulary.
 
 This is transport, not engine placement or BV calculation. The topology owner

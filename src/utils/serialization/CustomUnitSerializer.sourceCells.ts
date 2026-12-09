@@ -1,6 +1,7 @@
 import type { UnitState } from '@/stores/unitState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { matchSourceMounts } from '@/services/construction/editableMechProjection';
 import { getMTFCriticalSlotSystemIdentity } from '@/services/conversion/MTFVocabulary';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import {
@@ -106,9 +107,11 @@ function getMountedSourceCellToken(
   sourceToken: string | null | undefined,
 ): string | undefined {
   if (!sourceToken) return undefined;
-  const original = state.bvContext?.equipment.find(
-    (item) => item.instanceId === mount.instanceId,
-  );
+  const originals = state.bvContext?.equipment ?? [];
+  const original =
+    originals[
+      matchSourceMounts(originals, state.equipment, getSlotParts).indexOf(mount)
+    ];
   if (
     !original ||
     !getSlotParts(original).some(
