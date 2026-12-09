@@ -1,39 +1,9 @@
 import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
-import { STANDARD_STRUCTURE_TABLE } from '@/utils/gameplay/damage';
 
 function toLowerLocation(upperKey: string): string {
   return (
     CATALOG_TO_RUNNER_LOC[upperKey] ?? upperKey.toLowerCase().replace(/ /g, '_')
   );
-}
-
-export function getStructureForTonnage(
-  tonnage: number,
-): Record<string, number> {
-  const entry = STANDARD_STRUCTURE_TABLE[tonnage];
-  if (!entry) {
-    const fallback = STANDARD_STRUCTURE_TABLE[50];
-    return {
-      head: fallback.head,
-      center_torso: fallback.centerTorso,
-      left_torso: fallback.sideTorso,
-      right_torso: fallback.sideTorso,
-      left_arm: fallback.arm,
-      right_arm: fallback.arm,
-      left_leg: fallback.leg,
-      right_leg: fallback.leg,
-    };
-  }
-  return {
-    head: entry.head,
-    center_torso: entry.centerTorso,
-    left_torso: entry.sideTorso,
-    right_torso: entry.sideTorso,
-    left_arm: entry.arm,
-    right_arm: entry.arm,
-    left_leg: entry.leg,
-    right_leg: entry.leg,
-  };
 }
 
 export function extractArmor(
