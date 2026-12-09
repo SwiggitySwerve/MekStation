@@ -11,7 +11,8 @@
  * (1.4.2) recommends. They are set for this file only, so no other spec's
  * browser changes. Screenshots of the SVG and 3D boards (and the 3D board
  * with a locked target) are written when BATTLE_VIEW_3D_SHOT_DIR is set
- * (evidence runs only).
+ * (evidence runs only). A third test plays a real move in an interactive
+ * skirmish from a 3D hex click, since movement overlays draw only in 2.5D.
  *
  * @tags @game @battle-view
  */
@@ -148,6 +149,179 @@ async function waitForNextFrame(page: Page, after: number): Promise<number> {
     })
     .toBeGreaterThan(after);
   return Number(await host.getAttribute('data-frame-count'));
+}
+
+type HexCoord = { readonly q: number; readonly r: number };
+
+/**
+ * Interactive quick skirmish in its player Movement phase, as
+ * tactical-command-journey sets it up (the demo battle is not interactive).
+ */
+async function startPlayerMovementSkirmish(page: Page): Promise<void> {
+  await page.goto('/gameplay/quick', { waitUntil: 'domcontentloaded' });
+  const startQuickGame = page.getByRole('button', {
+    name: /start quick game/i,
+  });
+  if (await startQuickGame.isVisible().catch(() => false)) {
+    await startQuickGame.click();
+  }
+  await expect(
+    page.getByRole('heading', { name: /select your units/i }),
+  ).toBeVisible();
+  for (const name of [/Atlas AS7-D/i, /Marauder MAD-3R/i]) {
+    await page.getByRole('button', { name }).click();
+  }
+  await page.getByTestId('next-step-btn').click();
+  await page.getByTestId('generate-scenario-btn').click();
+  await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
+    timeout: 20_000,
+  });
+  await page.getByTestId('interactive-skirmish-btn').click();
+  await page.waitForURL(/\/gameplay\/games\/[^/?]+$/, { timeout: 30_000 });
+  await expect(page.getByTestId('tactical-action-dock')).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.evaluate(() => {
+    const gameplay = window.__ZUSTAND_STORES__?.gameplay;
+    const interactive = gameplay?.getState().interactiveSession;
+    if (!gameplay || !interactive) throw new Error('No interactive session');
+    for (let i = 0; i < 8; i += 1) {
+      if (String(interactive.getSession().currentState.phase) === 'movement') {
+        break;
+      }
+      interactive.advancePhase();
+    }
+    const session = interactive.getSession();
+    if (String(session.currentState.phase) !== 'movement') {
+      throw new Error(`Expected movement, got ${session.currentState.phase}`);
+    }
+    const normalized = {
+      ...session,
+      currentState: {
+        ...session.currentState,
+        firstMover: 'player',
+        activationIndex: 0,
+      },
+    };
+    (interactive as unknown as { session: unknown }).session = normalized;
+    const ui = gameplay.getState().ui;
+    gameplay.setState({
+      session: normalized,
+      interactivePhase: 'select_unit',
+      plannedMovement: null,
+      validMovementHexes: [],
+      ui: { ...ui, selectedUnitId: null, targetUnitId: null },
+    } as never);
+  });
+}
+
+/** The active rail unit, selected for movement through the turn rail. */
+async function selectRailUnitForMovement(page: Page): Promise<string> {
+  const rail = page
+    .locator('[data-testid^="rail-unit-"][aria-current="true"]')
+    .first();
+  await expect(rail).toBeVisible({ timeout: 20_000 });
+  const unitId = (await rail.getAttribute('data-testid'))?.replace(
+    /^rail-unit-/,
+    '',
+  );
+  if (!unitId) throw new Error('Active rail unit has no id');
+  await rail.click({ force: true });
+  const reachable = page.locator(
+    '[data-testid^="hex-"][data-reachable="true"]',
+  );
+  if (
+    !(await reachable
+      .first()
+      .isVisible()
+      .catch(() => false))
+  ) {
+    await page.evaluate((id) => {
+      window.__ZUSTAND_STORES__?.gameplay.getState().selectUnitForMovement(id);
+    }, unitId);
+  }
+  await expect
+    .poll(() => selectedUnitId(page), { timeout: 20_000 })
+    .toBe(unitId);
+  await expect(reachable.first()).toBeAttached({ timeout: 20_000 });
+  return unitId;
+}
+
+/**
+ * Reachable hexes (from the board's reachability flags) whose 3D screen
+ * point is at least one hex pitch from every unit, so the click lands on the
+ * ground rather than a unit's pick volume; most isolated first.
+ */
+async function clearReachableHexes(
+  page: Page,
+  unitId: string,
+): Promise<readonly { readonly hex: HexCoord; readonly point: Point }[]> {
+  const found = await page.evaluate((selected) => {
+    const probe = window.__MEKSTATION_BATTLE_VIEW_3D__;
+    const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+    const origin = state?.session?.currentState.units[selected]?.position;
+    if (!probe || !state?.session || !origin) return null;
+    const here = probe.projectHex(origin.q, origin.r);
+    const next = probe.projectHex(origin.q + 1, origin.r);
+    if (!here || !next) return null;
+    const pitch = Math.hypot(next.x - here.x, next.y - here.y);
+    const unitPoints = Object.keys(state.session.currentState.units)
+      .map((id) => probe.projectUnit(id))
+      .filter((point): point is Point => point !== null);
+    const candidates = Array.from(
+      document.querySelectorAll<SVGGElement>(
+        '[data-testid^="hex-"][data-reachable="true"]',
+      ),
+    )
+      .map((element) => {
+        const match = /^hex-(-?\d+)-(-?\d+)$/.exec(
+          element.dataset.testid ?? '',
+        );
+        if (!match) return null;
+        const hex = { q: Number(match[1]), r: Number(match[2]) };
+        const point = probe.projectHex(hex.q, hex.r);
+        if (!point) return null;
+        const distance =
+          (Math.abs(hex.q - origin.q) +
+            Math.abs(hex.r - origin.r) +
+            Math.abs(hex.q + hex.r - origin.q - origin.r)) /
+          2;
+        const clearance = Math.min(
+          ...unitPoints.map((unit) =>
+            Math.hypot(unit.x - point.x, unit.y - point.y),
+          ),
+        );
+        return { hex, point, distance, clearance };
+      })
+      .filter(
+        (candidate): candidate is NonNullable<typeof candidate> =>
+          candidate !== null &&
+          candidate.distance >= 1 &&
+          candidate.clearance >= pitch &&
+          candidate.point.x > 0 &&
+          candidate.point.y > 0 &&
+          candidate.point.x < window.innerWidth &&
+          candidate.point.y < window.innerHeight,
+      )
+      .sort((a, b) => b.clearance - a.clearance);
+    return candidates.map(({ hex, point }) => ({ hex, point }));
+  }, unitId);
+  if (!found?.length) throw new Error('No clear reachable hex on the 3D board');
+  return found;
+}
+
+async function composedWaypoint(page: Page): Promise<HexCoord | null> {
+  return page.evaluate(() => {
+    const items =
+      window.__ZUSTAND_STORES__?.gameplay.getState().movementIntent?.items ??
+      [];
+    const locomotion = items.find((item) => item.kind === 'locomotion') as
+      | { legs?: readonly { to?: { hex?: HexCoord } }[] }
+      | undefined;
+    const legs = locomotion?.legs ?? [];
+    return legs[legs.length - 1]?.to?.hex ?? null;
+  });
 }
 
 test.describe('opt-in 3D battle view @game @battle-view', () => {
@@ -435,5 +609,109 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
     await page.getByTestId('battle-view-3d-toggle').click();
     await expect(notice).toHaveCount(0);
+  });
+
+  test('completes a move started by a 3D hex click; every control it needs stays reachable', async ({
+    page,
+  }) => {
+    // Movement overlays (waypoints, path preview) draw only on the hidden SVG
+    // board, so prove a move started from the canvas can still be finished:
+    // the waypoint composes, the facing picker is on top of the canvas, and
+    // the composer's budget and Lock In controls commit it.
+    // At 1280x720 the game page's map-control column is taller than the map
+    // area and its top row (3D View, isometric) sits under the morale panel,
+    // an existing layout limit of the control stack; use a taller window so
+    // the toggle can be clicked.
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await startPlayerMovementSkirmish(page);
+    await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
+    const unitId = await selectRailUnitForMovement(page);
+    const eventsBefore = await page.evaluate(
+      () =>
+        window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length ??
+        0,
+    );
+
+    await page.getByTestId('battle-view-3d-toggle').click();
+    const host = page.getByTestId('battle-view-3d');
+    await expect(host).toHaveAttribute('data-frame-rendered', 'true', {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId('battle-view-3d-overlay-hint')).toBeVisible();
+
+    // Click clear reachable hexes until one composes (a click near a hex
+    // edge can land on its neighbour; the board's own pick decides).
+    let hex: HexCoord | null = null;
+    for (const candidate of (await clearReachableHexes(page, unitId)).slice(
+      0,
+      4,
+    )) {
+      await page.mouse.click(candidate.point.x, candidate.point.y);
+      const composed = await expect
+        .poll(() => composedWaypoint(page), { timeout: 3_000 })
+        .toEqual(candidate.hex)
+        .then(
+          () => true,
+          () => false,
+        );
+      if (composed) {
+        hex = candidate.hex;
+        break;
+      }
+    }
+    expect(hex, 'a 3D hex click composed a waypoint').not.toBeNull();
+    if (!hex) return;
+    expect(await selectedUnitId(page)).toBe(unitId);
+
+    // The facing picker is an HTML panel outside the hidden SVG, drawn over
+    // the canvas: visible, and the topmost element at its centre.
+    const picker = page.getByTestId('facing-picker-overlay');
+    await expect(picker).toBeVisible();
+    const pickerOnTop = await picker.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return top !== null && element.contains(top);
+    });
+    expect(pickerOnTop, 'facing picker above the 3D canvas').toBe(true);
+
+    // The composer panel commits the move, as on the 2.5D board.
+    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    const walkOption = page.getByTestId('budget-option-walk');
+    const budgetOption = (await walkOption.count())
+      ? walkOption
+      : page.locator('[data-testid^="budget-option-"]').first();
+    await budgetOption.click();
+    const lockIn = page.getByTestId('movement-lock-in-btn');
+    await expect(lockIn).toBeEnabled();
+    await lockIn.click();
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            ({ id, before }) => {
+              const session =
+                window.__ZUSTAND_STORES__?.gameplay.getState().session;
+              const position = session?.currentState.units[id]?.position;
+              const types = (session?.events ?? [])
+                .slice(before)
+                .map((event) => String(event.type));
+              return {
+                position: position ? { q: position.q, r: position.r } : null,
+                locked: types.includes('movement_locked'),
+              };
+            },
+            { id: unitId, before: eventsBefore },
+          ),
+        { timeout: 20_000 },
+      )
+      .toEqual({ position: hex, locked: true });
+    // The 3D view is still up and the token moved there in it.
+    await expect(host).toBeVisible();
+    const moved = await projectUnit(page, unitId);
+    expect(moved).not.toBeNull();
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Orbit camera for the 3D battle view. Demand-driven: it only requests frames
  * while the user drags, zooms or a heading tween is running. Releasing a drag
- * snaps to the nearest of the six hex headings; under reduced motion every
- * snap is instant.
+ * (or a cancelled pointer) snaps to the nearest of the six hex headings;
+ * under reduced motion every snap is instant.
  */
 
 import { useFrame, useThree } from '@react-three/fiber';
@@ -15,8 +15,8 @@ import {
   nearestHeading,
   shortestTurn,
 } from './battleView3d.model';
+import { attachOrbitPointer } from './BattleView3D.orbitPointer';
 
-const DRAG_THRESHOLD_PX = 3;
 const MIN_POLAR = 0.25;
 const MAX_POLAR = 1.35;
 const SETTLE_EPSILON = 1e-3;
@@ -71,37 +71,18 @@ export function CameraRig({
 
   useEffect(() => {
     const el = gl.domElement;
-    let start: { x: number; y: number } | null = null;
-    let last: { x: number; y: number } | null = null;
-    let dragging = false;
-    const down = (e: PointerEvent): void => {
-      if (e.button !== 0 && e.button !== 2) return;
-      start = { x: e.clientX, y: e.clientY };
-      last = start;
-      dragging = false;
-    };
-    const move = (e: PointerEvent): void => {
-      if (!start || !last) return;
-      if (
-        !dragging &&
-        Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_THRESHOLD_PX
-      ) {
-        return;
-      }
-      dragging = true;
-      const dx = e.clientX - last.x;
-      const dy = e.clientY - last.y;
-      last = { x: e.clientX, y: e.clientY };
-      azimuth.current -= dx * 0.006;
-      targetAzimuth.current = azimuth.current;
-      polar.current = Math.min(
-        MAX_POLAR,
-        Math.max(MIN_POLAR, polar.current - dy * 0.005),
-      );
-      invalidate();
-    };
-    const up = (): void => {
-      if (dragging) {
+    const detachPointer = attachOrbitPointer(el, window, {
+      onDrag: (dx, dy) => {
+        azimuth.current -= dx * 0.006;
+        targetAzimuth.current = azimuth.current;
+        polar.current = Math.min(
+          MAX_POLAR,
+          Math.max(MIN_POLAR, polar.current - dy * 0.005),
+        );
+        invalidate();
+      },
+      onRelease: (dragged) => {
+        if (!dragged) return;
         const snapped = nearestHeading(azimuth.current);
         targetAzimuth.current =
           azimuth.current +
@@ -109,11 +90,8 @@ export function CameraRig({
         if (reducedMotionRef.current) azimuth.current = targetAzimuth.current;
         onHeadingChangeRef.current(snapped);
         invalidate();
-      }
-      start = null;
-      last = null;
-      dragging = false;
-    };
+      },
+    });
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
       distance.current = Math.min(
@@ -124,15 +102,10 @@ export function CameraRig({
     };
     // Right-drag orbits, so the browser menu must not open on release.
     const contextMenu = (e: MouseEvent): void => e.preventDefault();
-    el.addEventListener('pointerdown', down);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('contextmenu', contextMenu);
     return () => {
-      el.removeEventListener('pointerdown', down);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+      detachPointer();
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };

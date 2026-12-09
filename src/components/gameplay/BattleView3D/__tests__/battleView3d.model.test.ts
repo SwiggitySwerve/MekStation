@@ -17,9 +17,12 @@ import {
   headingToAzimuth,
   hexToWorld,
   LEVEL_HEIGHT,
+  lockedTargetPulse,
   nearestHeading,
+  PULSE_PERIOD_S,
   normaliseHeading,
   shortestTurn,
+  STATIC_RING_PULSE,
   TARGET_MARK_COLOURS,
   terrainColour,
 } from '../battleView3d.model';
@@ -232,6 +235,49 @@ describe('buildTokens3D', () => {
     expect(destroyed.targetMark).toBeNull();
   });
 
+  it('keeps the flat valid ring and no lock marker on locked non-mech units, as the SVG does', () => {
+    // Only MechToken draws the lock pulse and the dashed secondary ring; the
+    // other token types ring a locked or secondary target like any valid one.
+    const nonMechTypes = [
+      TokenUnitType.Vehicle,
+      TokenUnitType.Infantry,
+      TokenUnitType.BattleArmor,
+      TokenUnitType.ProtoMech,
+      TokenUnitType.Aerospace,
+    ];
+    for (const unitType of nonMechTypes) {
+      const [active, secondary] = buildTokens3D(
+        [
+          token({
+            unitId: 'a',
+            unitType,
+            side: GameSide.Opponent,
+            isValidTarget: true,
+            isActiveTarget: true,
+          }),
+          token({
+            unitId: 's',
+            unitType,
+            side: GameSide.Opponent,
+            isValidTarget: true,
+            isSecondaryTarget: true,
+          }),
+        ],
+        board,
+      );
+      expect([unitType, active.targetMark]).toEqual([unitType, null]);
+      expect([unitType, active.selectionRingColour]).toEqual([
+        unitType,
+        '#f87171',
+      ]);
+      expect([unitType, secondary.targetMark]).toEqual([unitType, null]);
+      expect([unitType, secondary.selectionRingColour]).toEqual([
+        unitType,
+        '#f87171',
+      ]);
+    }
+  });
+
   it('uses the board projection target set over the token flag when given', () => {
     const tokens = [
       token({
@@ -300,6 +346,46 @@ describe('buildTokens3D', () => {
     );
     expect(vehicle.shape).toBe('vehicle');
     expect(infantry.shape).toBe('small');
+  });
+});
+
+describe('lockedTargetPulse', () => {
+  const periodMs = PULSE_PERIOD_S * 1000;
+  const samples = [0, 0.25, 0.5, 0.75].map((f) => f * periodMs);
+
+  it('animates the locked ring when motion is allowed: it grows and fades, then returns', () => {
+    const frames = samples.map((now) =>
+      lockedTargetPulse(now, { reducedMotion: false, lockedTargets: 1 }),
+    );
+    expect(frames.every((frame) => frame !== null)).toBe(true);
+    const [rest, , peak] = frames;
+    expect(rest).toEqual(STATIC_RING_PULSE);
+    expect(peak?.grow).toBeGreaterThan(1);
+    expect(peak?.opacity).toBeLessThan(1);
+    expect(new Set(frames.map((frame) => frame?.grow)).size).toBeGreaterThan(2);
+    // Periodic: one period later it is back where it started.
+    expect(
+      lockedTargetPulse(periodMs * 3, {
+        reducedMotion: false,
+        lockedTargets: 1,
+      })?.grow,
+    ).toBeCloseTo(1);
+  });
+
+  it('stays static under reduced motion (no pulse, no frame requests)', () => {
+    for (const now of samples) {
+      expect(
+        lockedTargetPulse(now, { reducedMotion: true, lockedTargets: 1 }),
+      ).toBeNull();
+    }
+    // The ring the scene keeps drawing instead is the full-size, opaque one.
+    expect(STATIC_RING_PULSE).toEqual({ grow: 1, opacity: 1 });
+  });
+
+  it('requests no frames while no target is locked', () => {
+    expect(
+      lockedTargetPulse(samples[2], { reducedMotion: false, lockedTargets: 0 }),
+    ).toBeNull();
   });
 });
 

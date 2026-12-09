@@ -13,7 +13,11 @@ import * as THREE from 'three';
 
 import type { IToken3D } from './battleView3d.model';
 
-import { TARGET_MARK_COLOURS } from './battleView3d.model';
+import {
+  lockedTargetPulse,
+  STATIC_RING_PULSE,
+  TARGET_MARK_COLOURS,
+} from './battleView3d.model';
 
 const selectionGeometry = new THREE.RingGeometry(0.66, 0.82, 6, 1, 0);
 const activeGeometry = new THREE.RingGeometry(0.86, 1.08, 40);
@@ -27,11 +31,6 @@ const dashGeometry = new THREE.RingGeometry(
   0,
   DASH_STEP * 0.6,
 );
-
-/** MechToken's pulse: 1.1 s period, ring grows and fades, then returns. */
-const PULSE_PERIOD_S = 1.1;
-const PULSE_GROW = 0.14;
-const PULSE_FADE = 0.7;
 
 const FLAT = new THREE.Quaternion().setFromAxisAngle(
   new THREE.Vector3(1, 0, 0),
@@ -113,7 +112,7 @@ export function Rings({
       ring.instanceMatrix.needsUpdate = true;
       if (ring.instanceColor) ring.instanceColor.needsUpdate = true;
     }
-    placeActiveRef.current(1, 1);
+    placeActiveRef.current(STATIC_RING_PULSE.grow, STATIC_RING_PULSE.opacity);
     const dashes = dashMesh.current;
     if (dashes) {
       secondary.forEach((token, i) => {
@@ -132,10 +131,12 @@ export function Rings({
   // Pulse the locked-target ring. Only runs (and only keeps requesting
   // frames) while a target is locked and motion is allowed.
   useFrame(() => {
-    if (reducedMotion || active.length === 0) return;
-    const phase = (performance.now() / 1000 / PULSE_PERIOD_S) % 1; // 0..1 per period
-    const wave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-    placeActiveRef.current(1 + PULSE_GROW * wave, 1 - PULSE_FADE * wave);
+    const pulse = lockedTargetPulse(performance.now(), {
+      reducedMotion,
+      lockedTargets: active.length,
+    });
+    if (!pulse) return;
+    placeActiveRef.current(pulse.grow, pulse.opacity);
     invalidate();
   });
 

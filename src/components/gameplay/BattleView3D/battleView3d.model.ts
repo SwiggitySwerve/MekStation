@@ -172,10 +172,18 @@ export function tokenBodyColour(token: IUnitToken): string {
 }
 
 /**
+ * Only MechToken draws target-lock markers; every other SVG token type rings
+ * a locked or secondary target like any valid target.
+ */
+function drawsLockMarkers(token: IUnitToken): boolean {
+  return token.unitType === TokenUnitType.Mech;
+}
+
+/**
  * Flat ring under the token, as on the SVG board: yellow when selected, flat
- * red for a valid target that is not the locked target, otherwise none. Side
- * is carried by the body colour, so untargeted units get no ring.
- * `isValidTarget` is the board's projected flag (see `buildTokens3D`).
+ * red for a valid target (for a 'Mech, one that is not the locked target),
+ * otherwise none. Side is carried by the body colour, so untargeted units get
+ * no ring. `isValidTarget` is the board's projected flag (see `buildTokens3D`).
  */
 export function tokenSelectionRingColour(
   token: IUnitToken,
@@ -183,7 +191,8 @@ export function tokenSelectionRingColour(
 ): string | null {
   const colour = selectionTargetRingColor({
     isSelected: token.isSelected,
-    isValidTarget: isValidTarget && !token.isActiveTarget,
+    isValidTarget:
+      isValidTarget && !(drawsLockMarkers(token) && token.isActiveTarget),
   });
   return colour === 'transparent' ? null : colour;
 }
@@ -191,7 +200,7 @@ export function tokenSelectionRingColour(
 /**
  * Target lock marker, as MechToken draws it: the locked target gets a larger,
  * thicker ring that pulses (static under reduced motion); a secondary target
- * gets a dashed ring. Destroyed units carry neither.
+ * gets a dashed ring. Destroyed units and non-'Mech units carry neither.
  */
 export type TargetMark3D = 'active' | 'secondary';
 
@@ -201,10 +210,41 @@ export const TARGET_MARK_COLOURS: Readonly<Record<TargetMark3D, string>> = {
 };
 
 export function tokenTargetMark(token: IUnitToken): TargetMark3D | null {
-  if (token.isDestroyed) return null;
+  if (token.isDestroyed || !drawsLockMarkers(token)) return null;
   if (token.isActiveTarget) return 'active';
   if (token.isSecondaryTarget) return 'secondary';
   return null;
+}
+
+/** MechToken's pulse: 1.1 s period, the ring grows and fades, then returns. */
+export const PULSE_PERIOD_S = 1.1;
+const PULSE_GROW = 0.14;
+const PULSE_FADE = 0.7;
+
+export interface RingPulse {
+  readonly grow: number;
+  readonly opacity: number;
+}
+
+/** The locked-target ring at rest: full size, opaque. */
+export const STATIC_RING_PULSE: RingPulse = { grow: 1, opacity: 1 };
+
+/**
+ * Locked-target ring pulse at time `nowMs`, or null when it must not animate
+ * (reduced motion, or no locked target). Null means: draw the ring at
+ * `STATIC_RING_PULSE` and request no frames, so an idle board stays idle.
+ */
+export function lockedTargetPulse(
+  nowMs: number,
+  {
+    reducedMotion,
+    lockedTargets,
+  }: { readonly reducedMotion: boolean; readonly lockedTargets: number },
+): RingPulse | null {
+  if (reducedMotion || lockedTargets === 0) return null;
+  const phase = (nowMs / 1000 / PULSE_PERIOD_S) % 1; // 0..1 per period
+  const wave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+  return { grow: 1 + PULSE_GROW * wave, opacity: 1 - PULSE_FADE * wave };
 }
 
 export type TokenShape3D = 'mech' | 'vehicle' | 'small';

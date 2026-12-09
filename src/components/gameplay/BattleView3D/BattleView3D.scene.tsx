@@ -1,8 +1,18 @@
 /**
- * WebGL scene for the opt-in 3D battle view. This is the only module that
- * imports three / @react-three/fiber, and it is loaded exclusively through
+ * WebGL scene for the opt-in 3D battle view. This module and its `.terrain`,
+ * `.units`, `.rings` and `.camera` siblings are the only ones that import
+ * three / @react-three/fiber, and the scene is loaded exclusively through
  * `next/dynamic({ ssr: false })` from `BattleView3D.tsx`, so neither library
  * reaches any first-load bundle.
+ *
+ * Version pins (exact in package.json):
+ * - @react-three/fiber 9.8.2 declares peer `react` / `react-dom` `>=19 <19.4`,
+ *   so it blocks a React 19.4 bump (package.json's `^19.1.0` would otherwise
+ *   allow it). Lift the ceiling by moving to R3F 10 once it is stable.
+ * - three stays at 0.182.0: three r183 deprecated `THREE.Clock`, which R3F 9
+ *   constructs in every Canvas store, so newer three warns on every mount
+ *   (pmndrs/react-three-fiber#3741, fixed only in R3F 10). Move three >= 0.183
+ *   and R3F 10 together.
  *
  * Rendering is demand-driven (`frameloop="demand"`): an idle board renders no
  * frames. Repeated geometry is instanced (hex prisms, trees, water, every
