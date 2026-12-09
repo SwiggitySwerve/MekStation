@@ -1,7 +1,7 @@
 # Phase 5 Execution Plan — Pilot SPA UI
 
 **Branch:** `feat/phase-5-pilot-spa-ui`
-**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](../../docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 5 (lines 206-220)
+**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md](https://github.com/SwiggitySwerve/MekStation/blob/aa7d36239b92a0afd00ce4a372d3678e533fc029/docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md) §Phase 5 (lines 206-220)
 **Phase 1-4 status:** ✅ COMPLETE (PRs #301-#323)
 
 ---
