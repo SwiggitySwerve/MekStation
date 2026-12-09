@@ -41,7 +41,7 @@ import type {
 import { ForceGroup } from './TacticalTurnRail.forceGroup';
 import { deriveUnitStatus, railStatusLabel } from './TacticalTurnRail.status';
 
-function getPhaseBgClass(phase: GamePhase): string {
+export function getPhaseBgClass(phase: GamePhase): string {
   switch (phase) {
     case GamePhase.Initiative:
       return 'bg-blue-700';

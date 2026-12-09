@@ -21,6 +21,8 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   (the record sheet and the status bar disagreed; measurement in
   `_scratch/sm-audit-reports/parity-preview-bv/RESULT.md`). `chassisSource`
   remains only as an explicit override for a caller that has no `bvContext`.
+- The projection carries FrankenMek donor tonnage (`frankenStructure.locationTonnage`) into the BV
+  input's `structure.locationTonnage`, only when the unit has that map.
 - Enforcement: `projectEditableMech` accepts only the owner's branded
   `EditableMechProjectionInput`, so no caller can hand-build an input, however it
   imports. `editableMechProjection.callers.test.ts` pins every caller and the

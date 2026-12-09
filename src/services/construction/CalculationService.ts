@@ -47,6 +47,18 @@ import { buildEditableMechBVInput } from './editableMechProjection';
 import { IEditableMech } from './MechBuilderService';
 
 /**
+ * Thrown when a heat read runs before the equipment registry hydrates.
+ * Weapon heat comes from the registry, so an answer then would be a
+ * silent 0; callers gate on readiness and show "unavailable" instead.
+ */
+export class EquipmentRegistryNotReadyError extends Error {
+  constructor(operation: string) {
+    super(`Equipment registry is not ready: ${operation} needs weapon data`);
+    this.name = 'EquipmentRegistryNotReadyError';
+  }
+}
+
+/**
  * Mech totals summary
  */
 export interface IMechTotals {
@@ -202,14 +214,7 @@ export class CalculationService implements ICalculationService {
       registry.initialize().catch((error) => {
         logger.error('Failed to initialize equipment registry', error);
       });
-      return {
-        heatGenerated: 0,
-        heatDissipated,
-        netHeat: -heatDissipated,
-        alphaStrikeHeat: 0,
-        movementHeat: 0,
-        movementMode: 'running',
-      };
+      throw new EquipmentRegistryNotReadyError('calculateHeatProfile');
     }
 
     let weaponHeat = 0;

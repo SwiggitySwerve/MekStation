@@ -3,44 +3,7 @@
 ## Purpose
 
 Provides Progressive Web App (PWA) capabilities including offline detection, service worker lifecycle management, caching strategies, install prompts, and manifest configuration. Enables the application to function offline, cache assets intelligently, and be installed as a standalone app on user devices.
-
 ## Requirements
-
-### Requirement: Offline Status Detection
-
-The system SHALL detect and track online/offline network status using browser APIs and optional network verification.
-
-#### Scenario: Basic offline detection
-
-- **WHEN** browser goes offline
-- **THEN** navigator.onLine returns false
-- **AND** window 'offline' event fires
-- **AND** isOffline state updates to true
-- **AND** lastChanged timestamp is recorded
-
-#### Scenario: Online restoration
-
-- **WHEN** browser comes back online
-- **THEN** navigator.onLine returns true
-- **AND** window 'online' event fires
-- **AND** isOnline state updates to true
-- **AND** onOnline callback is triggered (if provided)
-
-#### Scenario: Optional network verification
-
-- **WHEN** performNetworkCheck option is enabled
-- **THEN** system performs HEAD request to pingUrl (default: /api/health)
-- **AND** uses no-cors mode for cross-origin compatibility
-- **AND** verifies actual connectivity beyond navigator.onLine
-- **AND** updates status based on fetch success/failure
-
-#### Scenario: SSR safety
-
-- **WHEN** running in server-side rendering environment
-- **THEN** system assumes online status (navigator undefined)
-- **AND** no event listeners are attached
-- **AND** no errors are thrown
-
 ### Requirement: Offline Indicator UI
 
 The system SHALL display persistent toast notifications for offline/online status transitions.
@@ -95,28 +58,28 @@ The system SHALL register and manage service worker lifecycle.
 ### Requirement: Service Worker Lifecycle Management
 
 The system SHALL handle service worker state transitions and updates.
+A page running an older build SHALL reload at most once when an existing
+worker controller is replaced, and SHALL NOT reload automatically while campaign persistence is
+dirty. It SHALL wait at most 10 seconds for the existing ordinary save to clear
+dirty. A save error, conflict, timeout or unmount SHALL cancel that automatic
+reload and remove its subscription and timer without clearing pending edits.
 
 #### Scenario: Update detection
 
-- **WHEN** new service worker version is available
-- **THEN** 'updatefound' event fires on registration
-- **AND** registration.installing contains new worker
-- **AND** system listens for statechange events
+- **WHEN** a new service worker version is available
+- **THEN** updatefound fires on the registration
+- **AND** the system listens for statechange on registration.installing
 
 #### Scenario: Waiting state
 
-- **WHEN** new service worker reaches 'installed' state
-- **AND** existing service worker is controlling page
-- **THEN** isWaiting state updates to true
-- **AND** new worker waits for activation
+- **WHEN** a new worker reaches installed state while an existing controller is present
+- **THEN** isWaiting becomes true
 
 #### Scenario: Skip waiting
 
-- **WHEN** skipWaiting() is called
-- **AND** registration.waiting exists
-- **THEN** system posts SKIP_WAITING message to waiting worker
-- **AND** worker calls self.skipWaiting()
-- **AND** worker activates immediately
+- **WHEN** skipWaiting is called and registration.waiting exists
+- **THEN** the page posts SKIP_WAITING to the waiting worker
+- **AND** the worker requests activation through self.skipWaiting
 
 #### Scenario: Automatic activation from a current-build page
 
@@ -125,14 +88,42 @@ The system SHALL handle service worker state transitions and updates.
 - **AND** a page still running an older build leaves the update waiting until it reloads or calls skipWaiting()
 - **AND** no message is posted after the hook unmounts
 
-#### Scenario: Controller change and reload
+#### Scenario: Controller change reports the loaded build
 
 - **WHEN** an existing controller is replaced
 - **THEN** the page reports its loaded build to the new controller with a BUILD_READY message
-- **AND** a page whose registered script URL equals the new controller's script URL stays open
-- **AND** any other page reloads once, after the campaign store has no unsaved edits
-- **AND** the reload is abandoned, keeping the edits, on a save error or conflict or after 10 seconds
-- **AND** the first claim of an uncontrolled page never reloads it
+- **AND** a page whose registered script URL equals the new controller's script URL stays open without reloading
+
+#### Scenario: Clean controller replacement
+
+- **WHEN** an existing controller is replaced while campaign persistence is clean
+- **AND** the page registered a different script URL from the new controller's
+- **THEN** the page reloads once under the new controller
+
+#### Scenario: First installation claims the page
+
+- **WHEN** no controller existed before the first controller change
+- **THEN** the page does not reload
+
+#### Scenario: Pending ordinary save succeeds
+
+- **GIVEN** an existing controller is replaced while a campaign is dirty
+- **WHEN** the ordinary save acknowledges all pending edits within 10 seconds
+- **THEN** the page reloads once after dirty becomes false
+- **AND** an acknowledgement that leaves newer edits dirty does not reload
+
+#### Scenario: Pending save cannot complete safely
+
+- **GIVEN** an update reload is waiting for a dirty campaign
+- **WHEN** a save errors, conflicts, or remains pending for 10 seconds
+- **THEN** the automatic reload is cancelled and the document stays open
+- **AND** pending edits remain available through the existing persistence UI
+- **AND** a later acknowledgement does not restart that cancelled reload
+
+#### Scenario: Waiting page unmounts
+
+- **WHEN** the hook unmounts during a pending update reload
+- **THEN** its subscription and timeout are removed and no reload follows
 
 ### Requirement: Caching Strategies
 
@@ -352,6 +343,36 @@ The application SHALL provide a web app manifest with metadata and icons.
 
 - **WHEN** manifest categories are loaded
 - **THEN** categories include "games" and "entertainment"
+
+### Requirement: API Writes Bypass Worker Fetch Dispatch
+
+The service worker SHALL register static network routing during installation,
+when `event.addRoutes` is supported, for PUT, POST, PATCH and DELETE requests
+matching `/api/*`. GET handling and offline caches SHALL retain their existing
+behavior. Browsers without this API SHALL retain their existing behavior.
+
+#### Scenario: Supported browser installs a worker
+
+- **WHEN** the install event provides `addRoutes`
+- **THEN** exactly those four API write methods use the network source
+- **AND** the existing static assets are cached and the worker waits for SKIP_WAITING
+
+#### Scenario: Static routing is unavailable
+
+- **WHEN** the install event has no `addRoutes` function
+- **THEN** installation completes with the existing asset caching and the worker waits for SKIP_WAITING
+- **AND** no static route registration is attempted
+
+#### Scenario: Warm controlled document reloads during debounce
+
+- **GIVEN** a campaign is saved and the service worker controls the page after several reloads
+- **WHEN** the user advances one day and reloads before the ordinary save
+- **THEN** the server record reaches the advanced date without another edit
+
+#### Scenario: Clean reload has no pending write
+
+- **WHEN** a saved campaign is reloaded with no pending mutations
+- **THEN** no campaign PUT is sent
 
 ## Non-Goals
 

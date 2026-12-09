@@ -19,9 +19,7 @@ dashboard.
 
 ### Requirement: Mech Bay Page
 
-The system SHALL provide a Mech Bay page showing a roster-wide unit-status grid
-with damage state, repair-ticket count, and combat-readiness, and drill-down to
-each unit's repair detail.
+The system SHALL provide a Mech Bay page showing a roster-wide unit-status grid with damage state, repair-ticket count, combat-readiness, and drill-down to each unit's repair detail. Unit metadata SHALL resolve by the roster entry's persisted `unitSource` and stable `unitRef` from the canonical index or saved-custom metadata. A missing or deleted source record SHALL remain visible through cached campaign identity and SHALL NOT be replaced with stock metadata.
 
 #### Scenario: Mech Bay lists every roster unit
 
@@ -29,6 +27,22 @@ each unit's repair detail.
 - **WHEN** the Mech Bay page renders
 - **THEN** each roster unit SHALL appear as a row showing its damage state and repair-ticket count
 - **AND** each row SHALL provide a drill-down link to that unit's Repair Bay detail
+
+#### Scenario: Saved custom unit resolves after cold reload
+
+- **GIVEN** a campaign roster entry whose `unitSource` is `custom` and whose `unitRef` is a saved custom-unit API id
+- **WHEN** the player cold reloads and opens the Mech Bay
+- **THEN** the row SHALL resolve that saved design's name and tonnage from custom metadata
+- **AND** Battle Value SHALL be shown when supplied by that source or marked unavailable without borrowing a canonical value
+- **AND** the roster-instance `unitId` and source-design `unitRef` SHALL remain unchanged
+
+#### Scenario: Deleted custom source remains honest
+
+- **GIVEN** a campaign roster entry marked `custom` whose saved source can no longer be loaded
+- **WHEN** the Mech Bay renders
+- **THEN** the roster row SHALL remain visible using its cached campaign name
+- **AND** source metadata SHALL be marked unavailable
+- **AND** no canonical design SHALL be substituted
 
 #### Scenario: Mech Bay empty state
 
@@ -191,4 +205,51 @@ After a cold reload, campaign Mech Bay SHALL resolve a custom roster entry throu
 - **THEN** the controller SHALL resolve the immutable row by `commandId=camp-01g`
 - **AND** the trusted reporter's closed Mech Bay authority artifact SHALL bind the exact passed browser test to resolved and unresolved observations
 - **AND** caller-authored booleans, alternate commands, or screenshots alone SHALL NOT satisfy identity or readiness authority
+
+### Requirement: Whole-unit salvage acceptance follows enrollment
+
+The system SHALL distinguish a mercenary salvage award from whole-unit
+enrollment using one shared enrollment predicate. It SHALL display an awarded,
+unenrolled whole unit as pending review, enable Accept, and exclude that unit
+from the accepted-value total. Recorded force membership is enrollment evidence;
+the decision boundary SHALL also recognize the loaded campaign's bound roster.
+
+#### Scenario: Player accepts an allocated unit
+
+- **GIVEN** an awarded mercenary unit that is not enrolled
+- **WHEN** the player accepts it
+- **THEN** the existing acknowledged enrollment boundary SHALL persist its roster entry, force membership and recovered damage exactly once
+- **AND** a refused save SHALL leave it available for retry without partial holdings
+
+#### Scenario: Enrolled salvage cannot be declined
+
+- **GIVEN** a whole-unit candidate already recorded in campaign holdings
+- **WHEN** the player or a direct store caller attempts decline
+- **THEN** the decision SHALL refuse without mutation, dirty marking or persistence
+- **AND** the panel SHALL disable both decisions for the accepted unit
+
+#### Scenario: Concurrent decline cannot masquerade as acceptance
+
+- **GIVEN** acceptance is in flight for a whole-unit candidate
+- **WHEN** a decline is requested for that candidate
+- **THEN** decline SHALL refuse with a short sentence while acceptance retains its existing result
+
+#### Scenario: Cached projections cannot override enrollment
+
+- **GIVEN** a saved campaign has allocation records and a stale cached bay projection
+- **WHEN** its salvage bay is selected after reload
+- **THEN** status and accepted value SHALL reflect current enrollment evidence
+- **AND** a previously declined but enrolled unit SHALL remain displayed as accepted
+
+#### Scenario: Declined salvage remains reviewable before enrollment
+
+- **GIVEN** a declined whole-unit candidate that is not enrolled
+- **WHEN** the player accepts it
+- **THEN** the existing enrollment path SHALL remain available
+
+#### Scenario: Co-op authority remains host owned
+
+- **WHEN** a co-op guest attempts either decision
+- **THEN** the action SHALL refuse without mutation
+- **AND** host acceptance SHALL retain the existing PUT, journal and live-host persistence path
 

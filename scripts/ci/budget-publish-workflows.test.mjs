@@ -6,6 +6,16 @@ import { parse } from 'yaml';
 const read = (file) =>
   parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8'));
 
+// Pull-request runs, requested and completed, share the per-branch group, so
+// a requested hold cannot overtake that branch's completed guard. A requested
+// non-PR run starts no job and gets a run-unique group, so it cannot replace a
+// pending completed guard for main.
+const GUARD_NOOP =
+  "github.event.action == 'requested' && github.event.workflow_run.event != 'pull_request' && format('ci-report-noop-{0}', github.run_id)";
+const GUARD_BRANCH =
+  "format('ci-report-{0}-{1}', github.repository, github.event.workflow_run.head_branch)";
+const GUARD_GROUP = `\${{ ${GUARD_NOOP} || ${GUARD_BRANCH} }}`;
+
 test('no event budget publisher queues evaluations; only the Guard and serialized reconciliation have concurrency', () => {
   const publishers = [];
   for (const file of fs
@@ -40,8 +50,7 @@ test('no event budget publisher queues evaluations; only the Guard and serialize
       );
       if (file === 'lint-and-test-guard.yml')
         assert.deepEqual(workflow.concurrency, {
-          group:
-            'ci-report-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}',
+          group: GUARD_GROUP,
           'cancel-in-progress': false,
         });
       else if (file === 'ci-budget-reconcile.yml')
@@ -64,9 +73,11 @@ test('no event budget publisher queues evaluations; only the Guard and serialize
     'lint-and-test-guard.yml/guard',
   ]);
   assert.equal(read('ci-budget-approval.yml').concurrency, undefined);
+  assert.equal(read('lint-and-test-guard.yml').concurrency.group, GUARD_GROUP);
+  // The noop group is exactly the runs whose guard job starts nothing.
   assert.equal(
-    read('lint-and-test-guard.yml').concurrency.group,
-    'ci-report-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}',
+    read('lint-and-test-guard.yml').jobs.guard.if,
+    "github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request'",
   );
 });
 
