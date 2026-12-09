@@ -214,6 +214,37 @@ test('fetchAttemptJobs follows full pages and stops on a short one', async () =>
   ]);
 });
 
+test('fetchAttemptJobs refuses incomplete inputs without calling the API', async () => {
+  const good = {
+    repo: 'SwiggitySwerve/MekStation',
+    runId: '48351185634',
+    attempt: '1',
+    token: 'token',
+  };
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return { ok: true, json: async () => ({ jobs: [] }) };
+  };
+  for (const bad of [
+    { repo: 'no-slash' },
+    { runId: '0' },
+    { attempt: 'x' },
+    { token: '' },
+  ])
+    assert.equal(
+      await aggregate.fetchAttemptJobs({ ...good, ...bad, fetchImpl }),
+      null,
+      JSON.stringify(bad),
+    );
+  assert.equal(calls, 0);
+  assert.deepEqual(
+    await aggregate.fetchAttemptJobs({ ...good, fetchImpl }),
+    [],
+  );
+  assert.equal(calls, 1);
+});
+
 test('formatDiagnosis adds the annotation only inside GitHub Actions', () => {
   const diagnosis = {
     message: aggregate.MAC_UNACQUIRED_MESSAGE,
@@ -305,6 +336,11 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     assert.match(
       unacquired.stderr,
       /macOS runner never acquired \(GitHub arm64 capacity\); re-run failed jobs/,
+    );
+    // The real failure prints before the diagnosis.
+    assert.ok(
+      unacquired.stderr.indexOf('build-test=cancelled') <
+        unacquired.stderr.indexOf('macOS runner never acquired'),
     );
     assert.match(
       unacquired.stderr,
