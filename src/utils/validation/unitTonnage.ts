@@ -1,3 +1,8 @@
+/** A unit must have positive tonnage (the handlers' common rule). */
+export function nonPositiveTonnageErrors(tonnage: number): string[] {
+  return tonnage <= 0 ? ['Tonnage must be greater than 0'] : [];
+}
+
 interface TonnageRangeOptions {
   readonly label: string;
   readonly min?: number;

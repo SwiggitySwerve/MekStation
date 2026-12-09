@@ -574,9 +574,9 @@ describe('vehicle save and reopen', () => {
           fs.readFileSync(path.join(directory, index.units[0].path), 'utf8'),
         ),
       );
+      // Crew is derived from the design (3.2-vd 4a-1), not an edited field.
       const edited = {
         ...state,
-        crewSize: 12,
         passengerSlots: 7,
         armorTonnage: 9.75,
         hasEnvironmentalSealing: true,
@@ -622,6 +622,7 @@ describe('vehicle save and reopen', () => {
       if (loaded.familyState?.store !== 'vehicle')
         throw new Error(JSON.stringify(loaded));
       expect(semantic(loaded.familyState.state)).toEqual(semantic(edited));
+      expect(loaded.familyState.state.crewSize).toBe(state.crewSize);
       expect(loaded.familyState.state.equipment[0].linkedAmmoId).toBe(
         loaded.familyState.state.equipment[1].id,
       );
