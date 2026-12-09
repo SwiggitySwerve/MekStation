@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 test.use({ serviceWorkers: 'block' });
+// Unlock, two library loads, a signed export and a history navigation in one flow.
+test.setTimeout(120_000);
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
@@ -87,7 +89,9 @@ test('customizer export captures post-activation edits and resets dialog state a
     );
 
     await page.getByRole('button', { name: 'Tools', exact: true }).hover();
-    await page.getByRole('link', { name: 'Customizer', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: 'Customizer', exact: true })
+      .click();
     await page.waitForURL(/\/customizer/);
 
     // Load Atlas AS7-D, then edit its model after the tab is already active.
