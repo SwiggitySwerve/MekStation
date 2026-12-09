@@ -196,7 +196,7 @@ The system SHALL provide validation rules that apply to ALL unit types.
 #### Scenario: VAL-UNIV-013 Armor Allocation Validation
 
 - **WHEN** validating armor allocation per location
-- **THEN** armor below 20% of expected max SHALL produce CRITICAL_ERROR
+- **THEN** armor below 20% of expected max, including zero armor, SHALL produce WARNING without invalidating construction
 - **AND** armor between 20-40% of expected max SHALL produce WARNING
 - **AND** armor at or above 40% SHALL pass validation
 - **AND** front torso expected max SHALL be 75% of total location max
@@ -560,4 +560,20 @@ Construction validation SHALL emit one WARNING per distinct mounted weapon defin
 
 - **WHEN** ammunition explicitly lists compatible IS or Clan weapon definitions
 - **THEN** only listed definitions satisfy the warning rule
+
+### Requirement: Source CASE placement legality
+
+Native combat-vehicle, VTOL and support-vehicle construction validation SHALL reject explicitly mounted CASE outside the body, independently of equipment catalog availability, matching pinned TestTank.java:979-981,1079-1089.
+
+#### Scenario: Retain an invalid source and report the mount
+
+- **GIVEN** the pinned Bellona Hover Tank (Laser) source mounts CLCASE in Rear Equipment
+- **WHEN** the source is loaded and validated
+- **THEN** loading SHALL succeed and construction SHALL be invalid with a body-placement diagnostic
+
+#### Scenario: Move CASE into the body
+
+- **GIVEN** the same source with CASE moved into Body Equipment
+- **WHEN** validating construction
+- **THEN** the CASE placement error SHALL clear
 

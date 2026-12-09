@@ -62,9 +62,7 @@ Items track sync state through lifecycle:
 ### Bidirectional Store Sync
 
 Zustand `useSyncedVaultStore` observes Yjs Y.Map changes and updates local state. Local mutations trigger Y.Map updates wrapped in transactions. This keeps React UI and CRDT document synchronized.
-
 ## Requirements
-
 ### Requirement: Room Code Generation
 
 The system SHALL generate unique, memorable room codes for P2P sync sessions.
@@ -126,16 +124,27 @@ The system SHALL manage P2P sync room lifecycle including creation, joining, and
 - **AND** the Yjs document is destroyed
 - **AND** connection state transitions to "disconnected"
 - **AND** a "disconnected" event is emitted
+- **AND** no reconnection attempt is scheduled or left pending for that room
+- **AND** the room is not recreated by a later timer
+
+#### Scenario: Switching rooms
+
+- **GIVEN** a user holds an active room
+- **WHEN** they create or join a different room
+- **THEN** any reconnection pending for the previous room is cancelled
+- **AND** the new room remains the active room
 
 #### Scenario: Automatic reconnection
 
 - **GIVEN** a user is connected to a room
-- **WHEN** the connection is lost unexpectedly
+- **WHEN** the provider reports the connection as lost
 - **THEN** reconnection attempts begin with exponential backoff
 - **AND** retry delays are: 1s, 2s, 4s, 8s, 16s (capped at 30s)
 - **AND** jitter (0-20%) is added to prevent thundering herd
-- **AND** after 5 failed attempts, reconnection stops
-- **AND** error events are emitted with retry progress
+- **AND** each attempt emits a "reconnecting" event with attempt, maxAttempts and delayMs
+- **AND** each attempt re-arms the same provider, keeping the same Yjs document and room options
+- **AND** no "disconnected" event is emitted and the active room is not replaced
+- **AND** after 5 failed attempts, reconnection stops and an "error" event is emitted
 
 ### Requirement: CRDT Vault Synchronization
 
@@ -215,8 +224,10 @@ The system SHALL track and expose connection state for UI display.
 - **GIVEN** a sync room lifecycle
 - **WHEN** state changes occur
 - **THEN** state transitions follow: disconnected → connecting → connected
-- **OR** disconnected → connecting → error → connecting (retry)
+- **OR** connected → connecting (reconnecting, room retained) → connected
+- **OR** connecting → error (retries exhausted)
 - **AND** state changes emit events to listeners
+- **AND** the state is "connected" only while an active room is held
 
 #### Scenario: Peer tracking
 
@@ -234,6 +245,7 @@ The system SHALL track and expose connection state for UI display.
 - **THEN** isRetrying flag indicates active retry
 - **AND** attempts shows current retry count
 - **AND** maxAttempts shows retry limit (5)
+- **AND** the connection quality indicator reads "Reconnecting" while connecting with attempts above 0
 
 ### Requirement: UI Components
 
