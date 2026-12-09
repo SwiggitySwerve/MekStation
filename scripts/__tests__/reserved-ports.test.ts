@@ -3,13 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { resolveDevPort } from '../next/dev-port.cjs';
-
-const {
+import {
   T3_MCP_PORT,
   assertPortNotReserved,
   avoidReservedPort,
-} = require('../../src/lib/server/reservedPorts.js');
+} from '../../src/lib/server/reservedPorts.js';
+import { resolveDevPort } from '../next/dev-port.cjs';
 
 const root = path.resolve(__dirname, '../..');
 const REFUSAL = /port 3773 is reserved for T3 Code's MCP server; pick another/;

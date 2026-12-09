@@ -420,8 +420,8 @@ const dev =
   process.env.npm_lifecycle_event !== 'start';
 const port = parseInt(process.env.PORT ?? '3600', 10);
 try {
-  // Required here, not at the top: validate-multiplayer-packaged-socket runs
-  // the host checks above with server.js alone, without src/.
+  // Required here, not at the top: validate-multiplayer-packaged-socket's Jest
+  // test runs the host checks above with server.js copied alone, without src/.
   require('./src/lib/server/reservedPorts.js').assertPortNotReserved(
     port,
     'PORT',
