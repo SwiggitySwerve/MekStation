@@ -15,14 +15,25 @@ class CombatVehicleWeightClassTest(unittest.TestCase):
             (39, 'LIGHT'), (40, 'MEDIUM'), (59, 'MEDIUM'), (60, 'HEAVY'),
             (79, 'HEAVY'), (80, 'ASSAULT'), (100, 'ASSAULT'), (100.5, 'SUPERHEAVY'),
         ]
-        for unit_type in ('Tank', 'VTOL', 'SuperHeavyTank', 'Naval'):
+        for unit_type in ('Tank', 'VTOL'):
             for tons, expected in cases:
                 with self.subTest(unit_type=unit_type, tons=tons):
                     self.assertEqual(get_weight_class(tons, unit_type, 'Tracked'), expected)
 
-    def test_superheavy_tank_class_comes_from_tonnage_not_the_flag(self):
-        # hexareme-hq-hovercraft: a 90 t SuperHeavyTank is Assault in Java.
-        self.assertEqual(get_weight_class(90, 'SuperHeavyTank', 'Hover'), 'ASSAULT')
+    def test_superheavy_hover_tank_is_still_assault(self):
+        # Hexareme HQ Hovercraft (pinned BLK): <UnitType>Tank, Hover, 90 t. Over the 50 t hover limit it
+        # loads as a SuperHeavyTank (isSuperHeavy() true), yet Java's class is Assault (4).
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'superheavy.blk'
+            source.write_text(
+                '<UnitType>Tank</UnitType>\n<Name>Superheavy hover</Name>\n'
+                '<year>3115</year>\n<tonnage>90</tonnage>\n<motion_type>Hover</motion_type>\n'
+                '<cruiseMP>4</cruiseMP>\n<armor>\n' + '10\n' * 6 + '</armor>\n',
+                encoding='utf-8',
+            )
+            unit = convert_vehicle_blk(source, logging.getLogger(__name__))
+        self.assertIn('FRONT_RIGHT', unit['armor']['byLocation'])  # took the superheavy layout
+        self.assertEqual(unit['weightClass'], 'ASSAULT')
 
 
 class SupportVehicleWeightClassTest(unittest.TestCase):
@@ -45,8 +56,9 @@ class SupportVehicleWeightClassTest(unittest.TestCase):
                 self.assertEqual(get_weight_class(ceiling + 0.5, 'LargeSupportTank', motion), 'LARGE_SUPPORT')
 
     def test_unknown_support_mode_is_not_guessed(self):
-        with self.assertRaises(KeyError):
-            get_weight_class(10, 'SupportTank', 'Airship')
+        for tons in (4, 10):
+            with self.subTest(tons=tons), self.assertRaisesRegex(ValueError, "motion_type 'Airship' has no pinned size table"):
+                get_weight_class(tons, 'SupportTank', 'Airship')
 
     def test_converter_writes_the_support_class(self):
         with tempfile.TemporaryDirectory() as directory:

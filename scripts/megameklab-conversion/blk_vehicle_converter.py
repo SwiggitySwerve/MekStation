@@ -98,10 +98,13 @@ SUPPORT_UNIT_TYPES = ("SupportTank", "LargeSupportTank", "SupportVTOL")
 def get_weight_class(tonnage: float, unit_type_raw: str, motion_type: str) -> str:
     """EntityWeightClass.getWeightClass(double, Entity): support size by mode, else tank bands.
 
-    Decided by unit type and tonnage only, never by the superheavy flag. An unknown support
-    movement mode raises KeyError: Java returns class 0 there, and the converter must not guess.
+    Decided by unit type and tonnage only, never by superheavy-ness. An unknown support movement
+    mode raises ValueError (one failed file, not an aborted run): Java returns class 0 there, and
+    the converter must not guess.
     """
     if unit_type_raw in SUPPORT_UNIT_TYPES:
+        if motion_type not in SUPPORT_MEDIUM_MAX_TONS:
+            raise ValueError(f"support vehicle motion_type {motion_type!r} has no pinned size table")
         if tonnage < 5:
             return "SMALL_SUPPORT"
         return "LARGE_SUPPORT" if tonnage > SUPPORT_MEDIUM_MAX_TONS[motion_type] else "MEDIUM_SUPPORT"
