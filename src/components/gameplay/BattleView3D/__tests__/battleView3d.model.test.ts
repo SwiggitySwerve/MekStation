@@ -1,10 +1,15 @@
 import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
-import { TERRAIN_COLORS, WATER_DEPTH_COLORS } from '@/constants/terrain';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
+import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
+import {
+  ACTIVE_TARGET_RING_COLOR,
+  SECONDARY_TARGET_RING_COLOR,
+} from '../../UnitToken/tokenVisuals';
 import {
   buildBoard3D,
   buildTokens3D,
@@ -15,6 +20,7 @@ import {
   nearestHeading,
   normaliseHeading,
   shortestTurn,
+  TARGET_MARK_COLOURS,
   terrainColour,
 } from '../battleView3d.model';
 
@@ -98,14 +104,44 @@ describe('buildBoard3D', () => {
 });
 
 describe('terrainColour', () => {
-  it('uses the SVG terrain palette and water depth colours', () => {
+  it('uses the background fill of the terrain art the SVG board draws', () => {
+    expect(terrainColour(undefined)).toBe(TERRAIN_ART_BASE_FILLS.clear);
+    expect(
+      terrainColour({
+        coordinate: { q: 0, r: 0 },
+        elevation: 0,
+        features: [{ type: TerrainType.Clear, level: 0 }],
+      } as IHexTerrain),
+    ).toBe(TERRAIN_ART_BASE_FILLS.clear);
+    // Woods paint over a clear base, so the woods fill shows.
+    expect(terrainColour(terrain(0, 0, 0, TerrainType.LightWoods, 1))).toBe(
+      TERRAIN_ART_BASE_FILLS['light-woods'],
+    );
+    expect(terrainColour(terrain(0, 0, 0, TerrainType.HeavyWoods, 1))).toBe(
+      TERRAIN_ART_BASE_FILLS['heavy-woods'],
+    );
+    expect(terrainColour(terrain(0, 0, 0, TerrainType.Water, 1))).toBe(
+      TERRAIN_ART_BASE_FILLS['shallow-water'],
+    );
+    expect(terrainColour(terrain(0, 0, 0, TerrainType.Water, 2))).toBe(
+      TERRAIN_ART_BASE_FILLS['deep-water'],
+    );
+  });
+
+  it('falls back to the flat SVG colour for terrain without art', () => {
     expect(terrainColour(terrain(0, 0, 0, TerrainType.Sand, 1))).toBe(
       TERRAIN_COLORS[TerrainType.Sand],
     );
-    expect(terrainColour(terrain(0, 0, 0, TerrainType.Water, 2))).toBe(
-      WATER_DEPTH_COLORS[2],
-    );
-    expect(terrainColour(undefined)).toBe(HEX_COLORS.hexFill);
+  });
+
+  it('keeps clear, woods and water distinguishable (colour coding)', () => {
+    const colours = new Set([
+      terrainColour(undefined),
+      terrainColour(terrain(0, 0, 0, TerrainType.LightWoods, 1)),
+      terrainColour(terrain(0, 0, 0, TerrainType.HeavyWoods, 1)),
+      terrainColour(terrain(0, 0, 0, TerrainType.Water, 1)),
+    ]);
+    expect(colours.size).toBe(4);
   });
 
   it('darkens higher ground', () => {
@@ -132,24 +168,86 @@ describe('buildTokens3D', () => {
     expect(player.bodyColour).toBe(HEX_COLORS.playerToken);
     expect(player.baseY).toBeCloseTo(2 * LEVEL_HEIGHT);
     expect(opponent.bodyColour).toBe(HEX_COLORS.opponentToken);
-    expect(opponent.ringColour).toBe(HEX_COLORS.opponentToken);
   });
 
-  it('marks selection and targets on the ring like the SVG token ring', () => {
-    const [selected, target] = buildTokens3D(
+  it('gives untargeted units no ring; side is carried by the body', () => {
+    const [player, opponent] = buildTokens3D(
+      [token({ unitId: 'p' }), token({ unitId: 'o', side: GameSide.Opponent })],
+      board,
+    );
+    expect(player.selectionRingColour).toBeNull();
+    expect(player.targetMark).toBeNull();
+    expect(opponent.selectionRingColour).toBeNull();
+    expect(opponent.targetMark).toBeNull();
+  });
+
+  it('rings selection yellow and a valid target flat red, as the SVG does', () => {
+    const [selected, valid] = buildTokens3D(
       [
         token({ unitId: 's', isSelected: true }),
+        token({ unitId: 't', side: GameSide.Opponent, isValidTarget: true }),
+      ],
+      board,
+    );
+    expect(selected.selectionRingColour).toBe('#fbbf24');
+    expect(valid.selectionRingColour).toBe('#f87171');
+    expect(valid.targetMark).toBeNull();
+  });
+
+  it('locking a target swaps its flat ring for the locked-target marker', () => {
+    const enemy = { unitId: 't', side: GameSide.Opponent, isValidTarget: true };
+    const [before] = buildTokens3D([token(enemy)], board);
+    const [after] = buildTokens3D(
+      [token({ ...enemy, isActiveTarget: true })],
+      board,
+    );
+    expect(before.selectionRingColour).toBe('#f87171');
+    expect(before.targetMark).toBeNull();
+    // The flat valid-target ring gives way to the larger pulsing red ring.
+    expect(after.selectionRingColour).toBeNull();
+    expect(after.targetMark).toBe('active');
+    expect(TARGET_MARK_COLOURS.active).toBe(ACTIVE_TARGET_RING_COLOR);
+    expect(TARGET_MARK_COLOURS.active).not.toBe(before.selectionRingColour);
+  });
+
+  it('marks a secondary target with the dashed amber ring', () => {
+    const [secondary, destroyed] = buildTokens3D(
+      [
         token({
-          unitId: 't',
+          unitId: 'a',
           side: GameSide.Opponent,
-          isValidTarget: true,
+          isSecondaryTarget: true,
+        }),
+        token({
+          unitId: 'd',
+          side: GameSide.Opponent,
+          isActiveTarget: true,
+          isDestroyed: true,
         }),
       ],
       board,
     );
-    expect(selected.isSelected).toBe(true);
-    expect(selected.ringColour).toBe('#fbbf24');
-    expect(target.ringColour).toBe('#f87171');
+    expect(secondary.targetMark).toBe('secondary');
+    expect(TARGET_MARK_COLOURS.secondary).toBe(SECONDARY_TARGET_RING_COLOR);
+    expect(destroyed.targetMark).toBeNull();
+  });
+
+  it('uses the board projection target set over the token flag when given', () => {
+    const tokens = [
+      token({
+        unitId: 'flagged',
+        side: GameSide.Opponent,
+        isValidTarget: true,
+      }),
+      token({ unitId: 'projected', side: GameSide.Opponent }),
+    ];
+    const [flagged, projected] = buildTokens3D(
+      tokens,
+      board,
+      new Set(['projected']),
+    );
+    expect(flagged.selectionRingColour).toBeNull();
+    expect(projected.selectionRingColour).toBe('#f87171');
   });
 
   it('places last-known contacts at their last known position, dimmed', () => {

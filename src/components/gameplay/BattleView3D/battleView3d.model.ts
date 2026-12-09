@@ -15,13 +15,21 @@ import type {
 } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
-import { TERRAIN_COLORS, WATER_DEPTH_COLORS } from '@/constants/terrain';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
+import { TerrainType, TokenUnitType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
+import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
+import {
+  ACTIVE_TARGET_RING_COLOR,
+  SECONDARY_TARGET_RING_COLOR,
+  selectionTargetRingColor,
+  tokenSideBodyColor,
+} from '../UnitToken/tokenVisuals';
 
 /** World units per elevation level (a hex is 1 unit centre-to-vertex). */
 export const LEVEL_HEIGHT = 0.4;
@@ -77,22 +85,23 @@ function shadeHex(hex: string, amount: number): string {
 }
 
 /**
- * Ground colour for a hex. Uses the SVG board's terrain palette
- * (`TERRAIN_COLORS` / `WATER_DEPTH_COLORS`), then darkens by elevation so
- * height reads at a glance. Pattern fills are SVG-only, so their base colour
- * is used.
+ * Ground colour for a hex: the background fill of the terrain art the SVG
+ * board draws for it (the woods symbol over a clear base wins, as it paints
+ * on top), or the flat `TERRAIN_COLORS` fallback the SVG uses for terrain
+ * without art. Hexes with no terrain read as clear. Land is darkened by
+ * elevation so height reads at a glance.
  */
 export function terrainColour(terrain: IHexTerrain | undefined): string {
   const feature = getPrimaryTerrainFeature(terrain);
-  const elevation = terrain?.elevation ?? 0;
-  if (!feature) return shadeHex(HEX_COLORS.hexFill, -0.06 * elevation);
-  if (feature.type === TerrainType.Water) {
-    return (
-      WATER_DEPTH_COLORS[Math.min(feature.level, 3)] ?? WATER_DEPTH_COLORS[1]
-    );
-  }
-  const base = TERRAIN_COLORS[feature.type] ?? HEX_COLORS.hexFill;
-  return shadeHex(base, -0.06 * elevation);
+  const stack = resolveTerrainStack(terrain?.features);
+  const artKey = stack.secondary ?? stack.base;
+  const base = artKey
+    ? TERRAIN_ART_BASE_FILLS[artKey]
+    : feature
+      ? (TERRAIN_COLORS[feature.type] ?? HEX_COLORS.hexFill)
+      : TERRAIN_ART_BASE_FILLS.clear;
+  if (feature?.type === TerrainType.Water) return base;
+  return shadeHex(base, -0.06 * (terrain?.elevation ?? 0));
 }
 
 function treeCountFor(type: TerrainType): number {
@@ -157,21 +166,45 @@ export function buildBoard3D(
   };
 }
 
-/** Side colours: the SVG token palette (`HEX_COLORS.playerToken` etc.). */
+/** Side colours: the SVG token palette (`tokenSideBodyColor`). */
 export function tokenBodyColour(token: IUnitToken): string {
-  if (token.isDestroyed) return HEX_COLORS.destroyedToken;
-  return token.side === GameSide.Player
-    ? HEX_COLORS.playerToken
-    : HEX_COLORS.opponentToken;
+  return tokenSideBodyColor(token.side, token.isDestroyed);
 }
 
-/** Ring under each token: selection wins, then valid target, then side. */
-export function tokenRingColour(token: IUnitToken): string {
-  if (token.isSelected) return '#fbbf24';
-  if (token.isActiveTarget || token.isValidTarget) return '#f87171';
-  return token.side === GameSide.Player
-    ? HEX_COLORS.playerToken
-    : HEX_COLORS.opponentToken;
+/**
+ * Flat ring under the token, as on the SVG board: yellow when selected, flat
+ * red for a valid target that is not the locked target, otherwise none. Side
+ * is carried by the body colour, so untargeted units get no ring.
+ * `isValidTarget` is the board's projected flag (see `buildTokens3D`).
+ */
+export function tokenSelectionRingColour(
+  token: IUnitToken,
+  isValidTarget: boolean,
+): string | null {
+  const colour = selectionTargetRingColor({
+    isSelected: token.isSelected,
+    isValidTarget: isValidTarget && !token.isActiveTarget,
+  });
+  return colour === 'transparent' ? null : colour;
+}
+
+/**
+ * Target lock marker, as MechToken draws it: the locked target gets a larger,
+ * thicker ring that pulses (static under reduced motion); a secondary target
+ * gets a dashed ring. Destroyed units carry neither.
+ */
+export type TargetMark3D = 'active' | 'secondary';
+
+export const TARGET_MARK_COLOURS: Readonly<Record<TargetMark3D, string>> = {
+  active: ACTIVE_TARGET_RING_COLOR,
+  secondary: SECONDARY_TARGET_RING_COLOR,
+};
+
+export function tokenTargetMark(token: IUnitToken): TargetMark3D | null {
+  if (token.isDestroyed) return null;
+  if (token.isActiveTarget) return 'active';
+  if (token.isSecondaryTarget) return 'secondary';
+  return null;
 }
 
 export type TokenShape3D = 'mech' | 'vehicle' | 'small';
@@ -196,7 +229,9 @@ export interface IToken3D {
   readonly shape: TokenShape3D;
   readonly hasShoulderPods: boolean;
   readonly bodyColour: string;
-  readonly ringColour: string;
+  /** Selection / valid-target ring colour, or null for no ring. */
+  readonly selectionRingColour: string | null;
+  readonly targetMark: TargetMark3D | null;
   readonly isSelected: boolean;
   /** Fog-limited contacts (hidden / last known) are drawn dimmed. */
   readonly dimmed: boolean;
@@ -211,10 +246,13 @@ function shapeFor(token: IUnitToken): TokenShape3D {
 /**
  * Project tokens to 3D placements. Last-known contacts render at their last
  * known position, as the SVG board's fog projection does.
+ * `validTargetUnitIds` is the SVG board's combat-projection target set; when
+ * it is absent each token's own `isValidTarget` applies, as on the SVG board.
  */
 export function buildTokens3D(
   tokens: readonly IUnitToken[],
   board: IBoard3D,
+  validTargetUnitIds?: ReadonlySet<string>,
 ): readonly IToken3D[] {
   return tokens.map((token) => {
     const hex =
@@ -238,7 +276,11 @@ export function buildTokens3D(
         weightClass === WeightClass.ASSAULT ||
         weightClass === WeightClass.SUPERHEAVY,
       bodyColour: tokenBodyColour(token),
-      ringColour: tokenRingColour(token),
+      selectionRingColour: tokenSelectionRingColour(
+        token,
+        validTargetUnitIds?.has(token.unitId) ?? token.isValidTarget,
+      ),
+      targetMark: tokenTargetMark(token),
       isSelected: token.isSelected,
       dimmed: token.fogStatus === 'hidden' || token.fogStatus === 'lastKnown',
     };

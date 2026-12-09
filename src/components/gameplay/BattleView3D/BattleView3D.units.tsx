@@ -1,7 +1,9 @@
 /**
  * Instanced procedural tokens for the 3D battle view (lazy scene chunk only).
  * Every part of every token shares one box geometry; one instanced mesh per
- * tone plus one for the base rings, so draw calls do not grow with units.
+ * tone, so draw calls do not grow with units. Pointer events go to an
+ * invisible pick cylinder per unit, wider than the model, so a click near a
+ * unit selects it as on the SVG board. Rings live in `BattleView3D.rings`.
  */
 
 import type { ThreeEvent } from '@react-three/fiber';
@@ -17,19 +19,27 @@ import type { BattleView3DSceneProps } from './BattleView3D.types';
 
 import { CLICK_DRAG_TOLERANCE_PX } from './BattleView3D.hover';
 import { partsFor } from './BattleView3D.parts';
+import { Rings } from './BattleView3D.rings';
 
 const DARK_TONE = 0.45;
 const DIMMED_TONE = 0.5;
 const GLASS_COLOUR = '#e0f2fe';
 
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
-const ringGeometry = new THREE.RingGeometry(0.66, 0.82, 6, 1, 0);
+/** Pick volume: radius in hex units (a hex is 1 centre-to-vertex). */
+export const PICK_RADIUS = 0.8;
+/** Pick volume height per unit of token scale (models top out near 1.25). */
+const PICK_HEIGHT = 1.6;
+const pickGeometry = new THREE.CylinderGeometry(
+  PICK_RADIUS,
+  PICK_RADIUS,
+  1,
+  12,
+);
 
 interface IPartInstances {
   readonly matrices: THREE.Matrix4[];
   readonly colours: THREE.Color[];
-  /** Token index per instance, for picking. */
-  readonly owners: number[];
 }
 
 const TONES: readonly PartTone[] = ['body', 'dark', 'glass'];
@@ -47,15 +57,15 @@ function buildPartInstances(
   tokens: readonly IToken3D[],
 ): Record<PartTone, IPartInstances> {
   const result: Record<PartTone, IPartInstances> = {
-    body: { matrices: [], colours: [], owners: [] },
-    dark: { matrices: [], colours: [], owners: [] },
-    glass: { matrices: [], colours: [], owners: [] },
+    body: { matrices: [], colours: [] },
+    dark: { matrices: [], colours: [] },
+    glass: { matrices: [], colours: [] },
   };
   const unitMatrix = new THREE.Matrix4();
   const partMatrix = new THREE.Matrix4();
   const quaternion = new THREE.Quaternion();
   const yAxis = new THREE.Vector3(0, 1, 0);
-  tokens.forEach((token, index) => {
+  tokens.forEach((token) => {
     quaternion.setFromAxisAngle(yAxis, token.rotationY);
     unitMatrix.compose(
       new THREE.Vector3(token.world.x, token.baseY, token.world.z),
@@ -73,7 +83,6 @@ function buildPartInstances(
         new THREE.Matrix4().multiplyMatrices(unitMatrix, partMatrix),
       );
       bucket.colours.push(partColour(token, part.tone));
-      bucket.owners.push(index);
     }
   });
   return result;
@@ -81,11 +90,13 @@ function buildPartInstances(
 
 export function Units({
   tokens,
+  reducedMotion,
   hover,
   onTokenClick,
   onTokenDoubleClick,
 }: {
   readonly tokens: readonly IToken3D[];
+  readonly reducedMotion: boolean;
   readonly hover: HoverDispatch;
   readonly onTokenClick: BattleView3DSceneProps['onTokenClick'];
   readonly onTokenDoubleClick: BattleView3DSceneProps['onTokenDoubleClick'];
@@ -96,7 +107,7 @@ export function Units({
   const meshes = useRef<Partial<Record<PartTone, THREE.InstancedMesh | null>>>(
     {},
   );
-  const rings = useRef<THREE.InstancedMesh>(null);
+  const pick = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
     for (const tone of TONES) {
@@ -109,38 +120,33 @@ export function Units({
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-    const ringMesh = rings.current;
-    if (ringMesh) {
+    const pickMesh = pick.current;
+    if (pickMesh) {
       const matrix = new THREE.Matrix4();
-      const flat = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(1, 0, 0),
-        -Math.PI / 2,
-      );
+      const still = new THREE.Quaternion();
       tokens.forEach((token, i) => {
-        const lift = token.isSelected ? 0.05 : 0.02;
-        const grow = token.isSelected ? 1.08 : 1;
+        const height = PICK_HEIGHT * token.scale;
         matrix.compose(
-          new THREE.Vector3(token.world.x, token.baseY + lift, token.world.z),
-          flat,
-          new THREE.Vector3(grow, grow, grow),
+          new THREE.Vector3(
+            token.world.x,
+            token.baseY + height / 2,
+            token.world.z,
+          ),
+          still,
+          new THREE.Vector3(1, height, 1),
         );
-        ringMesh.setMatrixAt(i, matrix);
-        ringMesh.setColorAt(i, new THREE.Color(token.ringColour));
+        pickMesh.setMatrixAt(i, matrix);
       });
-      ringMesh.instanceMatrix.needsUpdate = true;
-      if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
+      pickMesh.instanceMatrix.needsUpdate = true;
+      pickMesh.computeBoundingSphere();
     }
     invalidate();
   }, [parts, tokens, invalidate]);
 
   const tokenAt = (
-    tone: PartTone,
     event: ThreeEvent<PointerEvent | MouseEvent>,
-  ): IToken3D | undefined => {
-    if (event.instanceId === undefined) return undefined;
-    const owner = parts[tone].owners[event.instanceId];
-    return owner === undefined ? undefined : tokens[owner];
-  };
+  ): IToken3D | undefined =>
+    event.instanceId === undefined ? undefined : tokens[event.instanceId];
 
   return (
     <group>
@@ -152,27 +158,7 @@ export function Units({
               meshes.current[tone] = mesh;
             }}
             args={[boxGeometry, undefined, parts[tone].matrices.length]}
-            onPointerMove={(event) => {
-              event.stopPropagation();
-              const token = tokenAt(tone, event);
-              if (!token) return;
-              gl.domElement.style.cursor = 'pointer';
-              hover(token.hex);
-            }}
-            onPointerOut={() => {
-              gl.domElement.style.cursor = '';
-            }}
-            onClick={(event) => {
-              if (event.delta > CLICK_DRAG_TOLERANCE_PX) return;
-              event.stopPropagation();
-              const token = tokenAt(tone, event);
-              if (token) onTokenClick?.(token.unitId);
-            }}
-            onDoubleClick={(event) => {
-              event.stopPropagation();
-              const token = tokenAt(tone, event);
-              if (token) onTokenDoubleClick?.(token.unitId);
-            }}
+            raycast={() => null}
           >
             {tone === 'glass' ? (
               <meshStandardMaterial
@@ -191,14 +177,38 @@ export function Units({
       )}
       {tokens.length > 0 && (
         <instancedMesh
-          key={`rings-${tokens.length}`}
-          ref={rings}
-          args={[ringGeometry, undefined, tokens.length]}
-          raycast={() => null}
+          key={`pick-${tokens.length}`}
+          ref={pick}
+          args={[pickGeometry, undefined, tokens.length]}
+          // Never drawn; three's raycaster does not skip invisible objects.
+          visible={false}
+          onPointerMove={(event) => {
+            event.stopPropagation();
+            const token = tokenAt(event);
+            if (!token) return;
+            gl.domElement.style.cursor = 'pointer';
+            hover(token.hex);
+          }}
+          onPointerOut={() => {
+            gl.domElement.style.cursor = '';
+            hover(null);
+          }}
+          onClick={(event) => {
+            if (event.delta > CLICK_DRAG_TOLERANCE_PX) return;
+            event.stopPropagation();
+            const token = tokenAt(event);
+            if (token) onTokenClick?.(token.unitId);
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            const token = tokenAt(event);
+            if (token) onTokenDoubleClick?.(token.unitId);
+          }}
         >
-          <meshBasicMaterial side={THREE.DoubleSide} />
+          <meshBasicMaterial />
         </instancedMesh>
       )}
+      <Rings tokens={tokens} reducedMotion={reducedMotion} />
     </group>
   );
 }

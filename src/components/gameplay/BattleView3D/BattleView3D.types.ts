@@ -17,6 +17,12 @@ export interface BattleView3DBoardProps {
   readonly onHexHover?: (hex: IHexCoordinate | null) => void;
   readonly onTokenClick?: (unitId: string) => void;
   readonly onTokenDoubleClick?: (unitId: string) => void;
+  /**
+   * The SVG board's combat-projection target set (HexMapDisplay's
+   * `combatProjectionValidTargetUnitIds`); absent means each token's own
+   * `isValidTarget` applies, as on the SVG board.
+   */
+  readonly validTargetUnitIds?: ReadonlySet<string>;
 }
 
 /** Props of the lazily loaded WebGL scene (the only module importing three). */
@@ -41,6 +47,14 @@ export interface IBattleView3DE2EProbe {
     q: number,
     r: number,
   ) => { readonly x: number; readonly y: number } | null;
+  /** A ground point beside the unit, inside its pick volume. */
+  readonly projectNearUnit: (
+    unitId: string,
+  ) => { readonly x: number; readonly y: number } | null;
+  readonly rings: (unitId: string) => {
+    readonly selection: string | null;
+    readonly target: 'active' | 'secondary' | null;
+  } | null;
 }
 
 declare global {

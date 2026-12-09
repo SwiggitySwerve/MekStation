@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import type {
   IGameEvent,
@@ -31,6 +31,18 @@ export interface MapMovementPointLegendState {
 export interface MapView3dToggleState {
   readonly pressed: boolean;
   readonly onToggle: () => void;
+  /** The toggle button, so the host can move focus to it. */
+  readonly buttonRef?: Ref<HTMLButtonElement>;
+}
+
+/** What the board knows that an override board needs to match it. */
+export interface MapBoardOverrideContext {
+  /**
+   * Units the SVG board rings as valid targets from the combat projection
+   * (`combatProjectionValidTargetUnitIds`); undefined when the projection is
+   * off and each token's own flag applies.
+   */
+  readonly validTargetUnitIds: ReadonlySet<string> | undefined;
 }
 
 export interface HexMapDisplayProps {
@@ -64,9 +76,11 @@ export interface HexMapDisplayProps {
   /**
    * Replaces the SVG board on screen (the opt-in 3D view). The SVG stays
    * mounted but hidden so camera, layer and interaction state survive a
-   * toggle back; map controls and overlays still render on top.
+   * toggle back. While it is set, the map controls that act only on the
+   * hidden SVG board (zoom, reset, projection, layer toggles) are hidden and
+   * the SVG's SMIL animations are paused.
    */
-  boardOverride?: ReactNode;
+  boardOverride?: (context: MapBoardOverrideContext) => ReactNode;
   view3dToggle?: MapView3dToggleState;
   projectionMode?: MapProjectionMode;
   showCoordinates?: boolean;

@@ -30,8 +30,9 @@ function renderView(
     onTokenClick: jest.fn(),
     onTokenDoubleClick: jest.fn(),
     onContextLost: jest.fn(),
+    onUnmountWithFocus: jest.fn(),
   };
-  render(
+  const { unmount } = render(
     <BattleView3D
       radius={3}
       hexTerrain={[]}
@@ -40,7 +41,7 @@ function renderView(
       {...overrides}
     />,
   );
-  return handlers;
+  return { ...handlers, unmount };
 }
 
 beforeEach(() => {
@@ -61,6 +62,38 @@ describe('BattleView3D', () => {
     expect(props?.onTokenClick).toBe(handlers.onTokenClick);
     expect(props?.onTokenDoubleClick).toBe(handlers.onTokenDoubleClick);
     expect(props?.onContextLost).toBe(handlers.onContextLost);
+  });
+
+  it('passes the board projection target set to the scene', async () => {
+    const validTargetUnitIds = new Set(['enemy-1']);
+    renderView({ validTargetUnitIds });
+    await screen.findByTestId('scene-stub');
+    expect(sceneProps.current?.validTargetUnitIds).toBe(validTargetUnitIds);
+  });
+
+  it('is a labelled region that points screen-reader users to the 2.5D board', async () => {
+    renderView();
+    await screen.findByTestId('scene-stub');
+    const region = screen.getByRole('region');
+    expect(region).toBe(screen.getByTestId('battle-view-3d'));
+    expect(region).toHaveAccessibleName(
+      expect.stringContaining('turn off 3D View for the accessible 2.5D board'),
+    );
+  });
+
+  it('hands focus back to the host when it unmounts with focus inside', async () => {
+    const view = renderView();
+    await screen.findByTestId('scene-stub');
+    screen.getByRole('button', { name: 'Rotate 3D Camera Left' }).focus();
+    view.unmount();
+    expect(view.onUnmountWithFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves focus alone when it unmounts without focus inside', async () => {
+    const view = renderView();
+    await screen.findByTestId('scene-stub');
+    view.unmount();
+    expect(view.onUnmountWithFocus).not.toHaveBeenCalled();
   });
 
   it('exposes a rendered-frame signal on the host without re-rendering', async () => {

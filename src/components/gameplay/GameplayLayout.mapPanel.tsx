@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
@@ -22,7 +22,7 @@ import type {
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
-import { BattleView3D, useBattleView3dMode } from './BattleView3D';
+import { BattleView3D } from './BattleView3D';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
@@ -88,7 +88,14 @@ export function GameplayMapPanel({
 }): React.ReactElement {
   const composerActive = Boolean(intentComposer?.composerActive);
   const composedLegs = intentComposer?.composedLegs ?? [];
-  const view3d = useBattleView3dMode();
+  const view3d = controls.view3d;
+  const view3dToggleRef = useRef<HTMLButtonElement>(null);
+  // A lost context unmounts the 3D view; keep keyboard focus on the toggle
+  // rather than letting it fall to the page body. The map controls swap
+  // layout (and remount the toggle) in the same commit, so focus after it.
+  const focusView3dToggle = useCallback(() => {
+    queueMicrotask(() => view3dToggleRef.current?.focus());
+  }, []);
   // The 3D board reads the same effective terrain HexMapDisplay derives.
   const boardTerrain = useMemo(
     () =>
@@ -136,20 +143,28 @@ export function GameplayMapPanel({
           onTokenClick={controls.handleTokenClick}
           onTokenDoubleClick={controls.handleTokenDoubleClick}
           onInteractionReady={onInteractionReady}
-          view3dToggle={{ pressed: view3d.enabled, onToggle: view3d.toggle }}
+          view3dToggle={{
+            pressed: view3d.enabled,
+            onToggle: view3d.toggle,
+            buttonRef: view3dToggleRef,
+          }}
           boardOverride={
-            view3d.active ? (
-              <BattleView3D
-                radius={session.config.mapRadius}
-                hexTerrain={boardTerrain}
-                tokens={tokens}
-                onHexClick={controls.handleHexClick}
-                onHexHover={onHexHover}
-                onTokenClick={controls.handleTokenClick}
-                onTokenDoubleClick={controls.handleTokenDoubleClick}
-                onContextLost={view3d.markContextLost}
-              />
-            ) : undefined
+            view3d.active
+              ? ({ validTargetUnitIds }) => (
+                  <BattleView3D
+                    radius={session.config.mapRadius}
+                    hexTerrain={boardTerrain}
+                    tokens={tokens}
+                    validTargetUnitIds={validTargetUnitIds}
+                    onHexClick={controls.handleHexClick}
+                    onHexHover={onHexHover}
+                    onTokenClick={controls.handleTokenClick}
+                    onTokenDoubleClick={controls.handleTokenDoubleClick}
+                    onContextLost={view3d.markContextLost}
+                    onUnmountWithFocus={focusView3dToggle}
+                  />
+                )
+              : undefined
           }
           svgOverlayChildren={
             <>
@@ -180,7 +195,8 @@ export function GameplayMapPanel({
                 }}
                 onCenterAt={controls.handleMinimapCenterAt}
                 onDragPan={controls.handleMinimapDragPan}
-                minimapVisible={controls.minimapVisible}
+                // The minimap drives the hidden SVG camera, so it hides in 3D.
+                minimapVisible={controls.minimapVisible && !view3d.active}
                 helpOpen={controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />

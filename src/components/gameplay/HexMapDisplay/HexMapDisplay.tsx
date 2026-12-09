@@ -24,6 +24,22 @@ import { TerrainPatternDefs } from './Overlays';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+/**
+ * Pause the board's SMIL animations (target pulse, effects) while another
+ * board replaces it on screen. jsdom has no SMIL, hence the feature check.
+ */
+function usePausedSvgAnimations(
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  paused: boolean,
+): void {
+  React.useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof svg.pauseAnimations !== 'function') return;
+    if (paused) svg.pauseAnimations();
+    else svg.unpauseAnimations();
+  }, [svgRef, paused]);
+}
+
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
     className = '',
@@ -77,6 +93,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = useHexMapDisplayState(props);
+  usePausedSvgAnimations(interaction.svgRef, boardOverridden);
 
   return (
     <div
@@ -235,7 +252,9 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           />
         </g>
       </svg>
-      {boardOverride}
+      {boardOverride?.({
+        validTargetUnitIds: combatProjectionValidTargetUnitIds,
+      })}
 
       <div className="sr-only" aria-live="polite">
         {screenShake.liveMessage}
@@ -251,7 +270,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         mpLegend={mpLegend}
         onMovementModeSelect={onMovementModeSelect}
       />
-      <MapControls interaction={interaction} view3dToggle={view3dToggle} />
+      <MapControls
+        interaction={interaction}
+        view3dToggle={view3dToggle}
+        boardOverridden={boardOverridden}
+      />
       {overlayChildren}
     </div>
   );

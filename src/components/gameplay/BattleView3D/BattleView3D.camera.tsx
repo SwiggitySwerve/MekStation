@@ -122,15 +122,19 @@ export function CameraRig({
       );
       invalidate();
     };
+    // Right-drag orbits, so the browser menu must not open on release.
+    const contextMenu = (e: MouseEvent): void => e.preventDefault();
     el.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('contextmenu', contextMenu);
     return () => {
       el.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       el.removeEventListener('wheel', wheel);
+      el.removeEventListener('contextmenu', contextMenu);
     };
   }, [gl, invalidate]);
 

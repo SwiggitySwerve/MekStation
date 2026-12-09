@@ -9,7 +9,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
@@ -39,6 +39,12 @@ const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
 
 export interface BattleView3DProps extends BattleView3DBoardProps {
   readonly onContextLost: () => void;
+  /**
+   * Called as the view unmounts with keyboard focus inside it (a lost WebGL
+   * context falls back to 2.5D), so the host can move focus somewhere real
+   * instead of letting it drop to the page body.
+   */
+  readonly onUnmountWithFocus?: () => void;
 }
 
 const HEADING_BUTTON_CLASS =
@@ -46,6 +52,7 @@ const HEADING_BUTTON_CLASS =
 
 export function BattleView3D({
   onContextLost,
+  onUnmountWithFocus,
   ...board
 }: BattleView3DProps): React.ReactElement {
   const systemReducedMotion = usePrefersReducedMotion();
@@ -55,6 +62,19 @@ export function BattleView3D({
   const reducedMotion = systemReducedMotion || settingReducedMotion;
   const [headingStep, setHeadingStep] = useState<MapIsometricRotationStep>(0);
   const hostRef = useRef<HTMLDivElement>(null);
+  const onUnmountWithFocusRef = useRef(onUnmountWithFocus);
+  onUnmountWithFocusRef.current = onUnmountWithFocus;
+
+  // Layout cleanup runs before React removes the host, while the focused
+  // element is still inside it.
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    return () => {
+      if (host?.contains(document.activeElement)) {
+        onUnmountWithFocusRef.current?.();
+      }
+    };
+  }, []);
 
   // Written straight to the DOM so a rendered frame never re-renders React.
   const handleFrame = useCallback((frameCount: number) => {
@@ -89,8 +109,8 @@ export function BattleView3D({
       ref={hostRef}
       className="absolute inset-0 bg-slate-900"
       tabIndex={0}
-      role="application"
-      aria-label={`3D tactical map battlefield, camera heading ${degrees} degrees. Press Q or E to rotate the camera.`}
+      role="region"
+      aria-label={`3D tactical map, camera heading ${degrees} degrees. Press Q or E to rotate the camera. The 3D map is visual only; turn off 3D View for the accessible 2.5D board.`}
       aria-roledescription="3D battle view"
       onKeyDown={handleKeyDown}
       data-testid="battle-view-3d"

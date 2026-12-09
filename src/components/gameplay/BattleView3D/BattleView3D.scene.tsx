@@ -8,12 +8,22 @@
  * frames. Repeated geometry is instanced (hex prisms, trees, water, every
  * token part and ring), so draw calls stay flat as unit count grows. No
  * shadows in v0, which also keeps three's removed-PCFSoftShadowMap path off.
+ *
+ * Colour: the Canvas is `flat` (no tone mapping) and the lights are set so a
+ * hex top reflects about its own colour, so terrain and side colours read as
+ * on the SVG board instead of washing out to white.
  */
 
 import type { RootState } from '@react-three/fiber';
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import * as THREE from 'three';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -33,6 +43,14 @@ import { Terrain } from './BattleView3D.terrain';
 import { Units } from './BattleView3D.units';
 
 const BACKGROUND = '#0f172a';
+/**
+ * Lights for an untone-mapped scene. three's Lambert term divides both lights
+ * by PI, so a hex top (hemisphere sky 1.5 plus the sun at 0.81 of 1.8) comes
+ * out at about 0.94 of its own colour, leaving room for the small specular
+ * term; sides facing away from the sun get about a third.
+ */
+const HEMISPHERE_INTENSITY = 1.5;
+const SUN_INTENSITY = 1.8;
 
 // ---------------------------------------------------------------- signals
 
@@ -93,6 +111,28 @@ function E2EProbe({
           ),
         );
       },
+      projectNearUnit: (unitId) => {
+        const token = tokens.find((t) => t.unitId === unitId);
+        if (!token) return null;
+        // Beside the model, inside the pick volume: the ground just off the
+        // unit, half a hex out, clear of the body and arms.
+        return toScreen(
+          new THREE.Vector3(
+            token.world.x + 0.62,
+            token.baseY + 0.1,
+            token.world.z,
+          ),
+        );
+      },
+      rings: (unitId) => {
+        const token = tokens.find((t) => t.unitId === unitId);
+        return token
+          ? {
+              selection: token.selectionRingColour,
+              target: token.targetMark,
+            }
+          : null;
+      },
       projectHex: (q, r) => {
         const hex = board.byKey.get(coordToKey({ q, r }));
         const world = hexToWorld({ q, r });
@@ -116,6 +156,7 @@ export default function BattleView3DScene({
   radius,
   hexTerrain,
   tokens,
+  validTargetUnitIds,
   headingStep,
   reducedMotion,
   onHeadingChange,
@@ -130,7 +171,10 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
-  const tokens3d = useMemo(() => buildTokens3D(tokens, board), [tokens, board]);
+  const tokens3d = useMemo(
+    () => buildTokens3D(tokens, board, validTargetUnitIds),
+    [tokens, board, validTargetUnitIds],
+  );
   const hover = useHoverDispatch(onHexHover);
   const initialDistance = useMemo(
     () => fitCameraDistance(board.extent),
@@ -138,16 +182,28 @@ export default function BattleView3DScene({
   );
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
+  // R3F forces a context loss on its own canvas some time after unmount; the
+  // listener goes with the scene so that loss never reports a lost context
+  // to a 3D view that has since been turned on again.
+  const removeContextLostListener = useRef<(() => void) | null>(null);
   const handleCreated = useCallback((state: RootState) => {
-    state.gl.domElement.addEventListener(
-      'webglcontextlost',
-      () => onContextLostRef.current(),
-      { once: true },
-    );
+    const canvas = state.gl.domElement;
+    const listener = (): void => onContextLostRef.current();
+    canvas.addEventListener('webglcontextlost', listener, { once: true });
+    removeContextLostListener.current = () =>
+      canvas.removeEventListener('webglcontextlost', listener);
   }, []);
+  useEffect(
+    () => () => {
+      removeContextLostListener.current?.();
+      removeContextLostListener.current = null;
+    },
+    [],
+  );
 
   return (
     <Canvas
+      flat
       frameloop="demand"
       dpr={[1, 1.5]}
       camera={{ fov: 40, near: 0.5, far: 600 }}
@@ -157,11 +213,12 @@ export default function BattleView3DScene({
       data-testid="battle-view-3d-canvas"
     >
       <color attach="background" args={[BACKGROUND]} />
-      <hemisphereLight args={['#f1f5f9', '#4b4636', 2.2]} />
-      <directionalLight position={[18, 30, 12]} intensity={1.8} />
+      <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
+      <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
       <Terrain board={board} hover={hover} onHexClick={onHexClick} />
       <Units
         tokens={tokens3d}
+        reducedMotion={reducedMotion}
         hover={hover}
         onTokenClick={onTokenClick}
         onTokenDoubleClick={onTokenDoubleClick}
