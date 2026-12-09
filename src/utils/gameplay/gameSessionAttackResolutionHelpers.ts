@@ -5,6 +5,7 @@ import type {
 
 import {
   CombatLocation,
+  type CombatLocationValues,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -251,8 +252,8 @@ const DEFAULT_REAR_ARMOR: Record<
 export function buildDamageStateFromUnit(
   unit: IUnitGameState,
 ): IUnitDamageState {
-  const armorRecord = unit.armor as Record<CombatLocation, number>;
-  const structureRecord = unit.structure as Record<CombatLocation, number>;
+  const armorRecord = unit.armor as CombatLocationValues;
+  const structureRecord = unit.structure as CombatLocationValues;
 
   return {
     armor: armorRecord,

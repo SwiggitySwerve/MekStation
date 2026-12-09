@@ -1,7 +1,8 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { STANDARD_STRUCTURE_TABLE } from '@/utils/gameplay/damage/constants';
+import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { buildMechStructureForTonnage } from '@/utils/gameplay/damage/structure';
 
 import { CATALOG_TO_RUNNER_LOC } from './UnitHydrationLocations';
 
@@ -67,23 +68,16 @@ export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
   readonly totalStructure: number;
 } {
   const tonnage = typeof fullUnit.tonnage === 'number' ? fullUnit.tonnage : 50;
-  const bracketed = Math.max(20, Math.min(100, Math.round(tonnage / 5) * 5));
-  const row =
-    STANDARD_STRUCTURE_TABLE[bracketed] ?? STANDARD_STRUCTURE_TABLE[50];
+  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
+  const structure = buildMechStructureForTonnage(tonnage, {
+    isTripod,
+    bracketToStandardTable: true,
+  });
 
-  const structure: Record<string, number> = {
-    head: row.head,
-    center_torso: row.centerTorso,
-    left_torso: row.sideTorso,
-    right_torso: row.sideTorso,
-    left_arm: row.arm,
-    right_arm: row.arm,
-    left_leg: row.leg,
-    right_leg: row.leg,
-  };
-
-  const totalStructure =
-    row.head + row.centerTorso + row.sideTorso * 2 + row.arm * 2 + row.leg * 2;
+  const totalStructure = Object.values(structure).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
 
   return { structure, totalStructure };
 }

@@ -130,6 +130,9 @@ function adaptedCombatSeedPatch(
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
   }
+  if (unit.isTripod === undefined && adapted.isTripod === true) {
+    patch.isTripod = true;
+  }
 
   if (adapted.vehicleInit !== undefined) {
     patch.unitType =

@@ -44,6 +44,7 @@ import {
   type AdaptedMovementState,
   calculateMovement,
 } from './CompendiumAdapter.movement';
+import { isTripodUnitData } from './CompendiumAdapter.unitIdentity';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -117,6 +118,7 @@ export function adaptUnitFromData(
     : undefined;
 
   const unitData = fullUnit as Record<string, unknown>;
+  const isTripod = !vehicle && isTripodUnitData(unitData);
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const armorAllocation = recordField(unitData.armor)?.allocation as
@@ -125,7 +127,8 @@ export function adaptUnitFromData(
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
 
-  const structure = vehicle?.structure ?? getStructureForTonnage(tonnage);
+  const structure =
+    vehicle?.structure ?? getStructureForTonnage(tonnage, { isTripod });
   const rawEquipment =
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
@@ -158,6 +161,7 @@ export function adaptUnitFromData(
     ...nativeHardware,
     id: fullUnit.id,
     unitType: vehicle?.unitType ?? fullUnit.unitType,
+    ...(isTripod ? { isTripod: true } : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
     side,
     position,

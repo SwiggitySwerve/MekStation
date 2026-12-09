@@ -1,5 +1,6 @@
 import {
   CombatLocation,
+  type CombatLocationValues,
   getFrontCombatLocation,
   getTransferCombatLocation,
   isRearCombatLocation,
@@ -25,9 +26,9 @@ interface DamageLocationContext {
 }
 
 interface DamageWorkingState {
-  readonly armor: Record<CombatLocation, number>;
+  readonly armor: CombatLocationValues;
   readonly rearArmor: Record<RearArmorLocation, number>;
-  readonly structure: Record<CombatLocation, number>;
+  readonly structure: CombatLocationValues;
   readonly destroyedLocations: readonly CombatLocation[];
 }
 
@@ -84,7 +85,7 @@ export function applyDamageToLocationCore(
         context,
       ),
       structureRemaining:
-        structureApplication.workingState.structure[context.structureKey],
+        structureApplication.workingState.structure[context.structureKey] ?? 0,
       destroyed: structureApplication.destroyed,
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
@@ -266,7 +267,7 @@ function applyStructureDamage(
     },
   };
 
-  if (damagedState.structure[context.structureKey] > 0) {
+  if ((damagedState.structure[context.structureKey] ?? 0) > 0) {
     return {
       workingState: damagedState,
       structureDamage,
@@ -309,5 +310,5 @@ function getArmorRemaining(
     return workingState.rearArmor[context.rearArmorLocation];
   }
 
-  return workingState.armor[context.location];
+  return workingState.armor[context.location] ?? 0;
 }

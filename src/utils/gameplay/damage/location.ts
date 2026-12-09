@@ -124,7 +124,7 @@ export function applyInternalDamageToLocation(
       [structureKey]: currentStructure - structureDamage,
     };
 
-    if (newStructure[structureKey] <= 0) {
+    if ((newStructure[structureKey] ?? 0) <= 0) {
       destroyed = true;
       newDestroyedLocations = addDestroyedLocation(
         newDestroyedLocations,
@@ -157,7 +157,7 @@ export function applyInternalDamageToLocation(
     }
   }
 
-  const structureRemaining = newStructure[structureKey];
+  const structureRemaining = newStructure[structureKey] ?? 0;
 
   return {
     state: {

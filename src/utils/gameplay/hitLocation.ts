@@ -141,6 +141,25 @@ export function createDiceRoll(die1: number, die2: number): IDiceRoll {
 // =============================================================================
 
 /**
+ * Resolve which leg a tripod BattleMech takes a leg hit on from a 1d6 roll
+ * and incoming firing arc.
+ *
+ * MegaMek 48fcb2f64 `TripodMek.java:432-440` (front), `461-468` (left: d6+1),
+ * `497-504` (right: d6-1), `567-574` (rear), `685-718` (kick).
+ */
+export function resolveTripodLegHitFromRoll(
+  arc: FiringArc,
+  d6Roll: number,
+): 'right_leg' | 'center_leg' | 'left_leg' {
+  const modifier =
+    arc === FiringArc.Left ? 1 : arc === FiringArc.Right ? -1 : 0;
+  const legRoll = d6Roll + modifier;
+  if (legRoll <= 2) return 'right_leg';
+  if (legRoll <= 4) return 'center_leg';
+  return 'left_leg';
+}
+
+/**
  * Determine hit location from a firing arc.
  * Uses 2d6 on the appropriate hit location table.
  */
@@ -150,17 +169,21 @@ export function determineHitLocation(
   options: IHitLocationOptions = {},
 ): IHitLocationResult {
   const roll = roll2d6(diceRoller);
-  const optionsWithReroll =
-    options.edge && !options.edge.reroll
+  const optionsWithDice: IHitLocationOptions = {
+    ...options,
+    ...(options.isTripod && options.tripodLegRoll === undefined
+      ? { tripodLegRoll: diceRoller }
+      : {}),
+    ...(options.edge && !options.edge.reroll
       ? {
-          ...options,
           edge: {
             ...options.edge,
             reroll: () => roll2d6(diceRoller),
           },
         }
-      : options;
-  return determineHitLocationFromRoll(arc, roll, optionsWithReroll);
+      : {}),
+  };
+  return determineHitLocationFromRoll(arc, roll, optionsWithDice);
 }
 
 /**
@@ -169,6 +192,10 @@ export function determineHitLocation(
 export interface IHitLocationOptions {
   readonly hullDown?: boolean;
   readonly edge?: IHitLocationEdgeOptions;
+  /** Target is a Tripod BattleMech (MegaMek 48fcb2f64 `TripodMek.java:396-591`). */
+  readonly isTripod?: boolean;
+  /** Optional deterministic 1d6 value or roller for the tripod leg-selection roll. */
+  readonly tripodLegRoll?: number | D6Roller;
 }
 
 export interface IHitLocationEdgeOptions {
@@ -202,6 +229,12 @@ function buildHitLocationResult(
 
   if (options.hullDown && arc === FiringArc.Front && isLegLocation(location)) {
     location = 'center_torso';
+  } else if (options.isTripod && isLegLocation(location)) {
+    const legDie =
+      typeof options.tripodLegRoll === 'number'
+        ? options.tripodLegRoll
+        : rollD6(options.tripodLegRoll ?? defaultD6Roller);
+    location = resolveTripodLegHitFromRoll(arc, legDie);
   }
 
   return {
@@ -270,9 +303,14 @@ function applyHitLocationEdgeReroll(
 
 /**
  * Check if a combat location is a leg.
+ * MegaMek 48fcb2f64 `TripodMek.java:101-103` includes `LOC_CENTER_LEG`.
  */
 export function isLegLocation(location: CombatLocation): boolean {
-  return location === 'left_leg' || location === 'right_leg';
+  return (
+    location === 'left_leg' ||
+    location === 'right_leg' ||
+    location === 'center_leg'
+  );
 }
 
 /**
@@ -353,15 +391,22 @@ export function determinePunchLocation(
 
 /**
  * Determine kick hit location.
+ * For Tripod targets, delegates to `resolveTripodLegHitFromRoll`
+ * (MegaMek 48fcb2f64 `TripodMek.java:673-722`).
  */
-export function determineKickLocation(diceRoller: D6Roller = defaultD6Roller): {
+export function determineKickLocation(
+  diceRoller: D6Roller = defaultD6Roller,
+  options?: { readonly arc?: FiringArc; readonly isTripod?: boolean },
+): {
   roll: number;
   location: CombatLocation;
 } {
   const roll = rollD6(diceRoller);
   return {
     roll,
-    location: KICK_HIT_LOCATION_TABLE[roll],
+    location: options?.isTripod
+      ? resolveTripodLegHitFromRoll(options.arc ?? FiringArc.Front, roll)
+      : KICK_HIT_LOCATION_TABLE[roll],
   };
 }
 
@@ -378,6 +423,7 @@ export function distributeClusterHits(
   numberOfHits: number,
   damagePerHit: number,
   diceRoller: D6Roller = defaultD6Roller,
+  options?: IHitLocationOptions,
 ): { location: CombatLocation; damage: number; roll: IDiceRoll }[] {
   const results: {
     location: CombatLocation;
@@ -386,7 +432,7 @@ export function distributeClusterHits(
   }[] = [];
 
   for (let i = 0; i < numberOfHits; i++) {
-    const hitResult = determineHitLocation(arc, diceRoller);
+    const hitResult = determineHitLocation(arc, diceRoller, options);
     results.push({
       location: hitResult.location,
       damage: damagePerHit,
@@ -433,6 +479,7 @@ export function getLocationDisplayName(location: CombatLocation): string {
     right_arm: 'Right Arm',
     left_leg: 'Left Leg',
     right_leg: 'Right Leg',
+    center_leg: 'Center Leg',
   };
   return names[location];
 }

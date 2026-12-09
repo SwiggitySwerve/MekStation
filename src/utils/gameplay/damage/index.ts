@@ -14,6 +14,11 @@ export { checkUnitDestruction } from './destruction';
 export { resolveDamage, resolveInternalDamage } from './resolve';
 export { applyDamageWithTerrainEffects } from './terrain';
 export {
+  buildCombatDamageStructureForTonnage,
+  buildMechStructureForTonnage,
+  type IMechStructureOptions,
+} from './structure';
+export {
   createDamageState,
   getLocationDamageCapacity,
   getLocationHealthPercent,

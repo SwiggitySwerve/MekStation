@@ -141,6 +141,7 @@ export function resolveWeaponHit(options: {
     d6Roller,
     {
       hullDown: hullDown ?? false,
+      isTripod: currentState.units[targetId]?.isTripod,
       edge: {
         edgePointsRemaining: currentState.units[targetId]?.edgePointsRemaining,
         pilotAbilities: currentState.units[targetId]?.abilities ?? [],

@@ -676,6 +676,7 @@ export const gameUnitSchema = z
     unitType: z.nativeEnum(UnitType).optional(),
     motionType: z.string().optional(),
     isQuad: z.boolean().optional(),
+    isTripod: z.boolean().optional(),
     armsFlipped: z.boolean().optional(),
     isPassenger: z.boolean().optional(),
     isSwarming: z.boolean().optional(),

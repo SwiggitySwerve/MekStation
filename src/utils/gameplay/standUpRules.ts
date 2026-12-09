@@ -234,6 +234,8 @@ export function destroyedLegAndArmsStandBlock(
   unitType?: UnitType,
 ): string | undefined {
   if (!MEK_STAND_UNIT_TYPES.has(unitType)) return undefined;
+  // MegaMek 48fcb2f64 `Entity.java:9083-9089`: this block applies only to `BipedMek`.
+  if (unitState.isTripod === true) return undefined;
 
   const destroyed = new Set(unitState.destroyedLocations);
   const hasDestroyedLeg =

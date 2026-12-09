@@ -1,34 +1,26 @@
 import {
   CombatLocation,
+  type CombatLocationValues,
   getFrontCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
 
-import { STANDARD_STRUCTURE_TABLE } from './constants';
 import { getRearArmorLocation } from './helpers';
+import {
+  buildCombatDamageStructureForTonnage,
+  type IMechStructureOptions,
+} from './structure';
 import { IUnitDamageState, RearArmorLocation } from './types';
 
 export function createDamageState(
   tonnage: number,
-  armorValues: Record<CombatLocation, number>,
+  armorValues: CombatLocationValues,
   rearArmorValues: Record<RearArmorLocation, number>,
+  options?: Pick<IMechStructureOptions, 'isTripod'>,
 ): IUnitDamageState {
-  const structureTable =
-    STANDARD_STRUCTURE_TABLE[tonnage] ?? STANDARD_STRUCTURE_TABLE[50];
-
-  const structure: Record<CombatLocation, number> = {
-    head: structureTable.head,
-    center_torso: structureTable.centerTorso,
-    center_torso_rear: structureTable.centerTorso,
-    left_torso: structureTable.sideTorso,
-    left_torso_rear: structureTable.sideTorso,
-    right_torso: structureTable.sideTorso,
-    right_torso_rear: structureTable.sideTorso,
-    left_arm: structureTable.arm,
-    right_arm: structureTable.arm,
-    left_leg: structureTable.leg,
-    right_leg: structureTable.leg,
-  };
+  const structure = buildCombatDamageStructureForTonnage(tonnage, {
+    isTripod: options?.isTripod ?? armorValues.center_leg !== undefined,
+  });
 
   return {
     armor: { ...armorValues },

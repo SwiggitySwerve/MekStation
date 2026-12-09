@@ -5,7 +5,11 @@
  * Tests all exported functions with high coverage.
  */
 
-import type { CombatLocation, IHexTerrain } from '@/types/gameplay';
+import type {
+  CombatLocation,
+  CombatLocationValues,
+  IHexTerrain,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 
@@ -112,7 +116,7 @@ function createTestState(
 /**
  * Create minimal armor values for testing.
  */
-function createZeroArmor(): Record<CombatLocation, number> {
+function createZeroArmor(): CombatLocationValues {
   return {
     head: 0,
     center_torso: 0,
@@ -131,7 +135,7 @@ function createZeroArmor(): Record<CombatLocation, number> {
 /**
  * Create minimal structure values for testing.
  */
-function createMinimalStructure(): Record<CombatLocation, number> {
+function createMinimalStructure(): CombatLocationValues {
   return {
     head: 1,
     center_torso: 1,
@@ -152,7 +156,7 @@ function createMinimalStructure(): Record<CombatLocation, number> {
 // =============================================================================
 
 describe('createDamageState', () => {
-  const testArmorValues: Record<CombatLocation, number> = {
+  const testArmorValues: CombatLocationValues = {
     head: 9,
     center_torso: 20,
     left_torso: 15,

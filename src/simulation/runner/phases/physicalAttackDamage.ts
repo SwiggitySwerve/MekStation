@@ -46,7 +46,9 @@ export function applyPhysicalDamageClusters(options: {
     const hitLocation =
       i === 0 && options.firstHitLocation
         ? options.firstHitLocation
-        : determinePhysicalHitLocation(options.hitTable, options.d6Roller);
+        : determinePhysicalHitLocation(options.hitTable, options.d6Roller, {
+            isTripod: currentState.units[options.unitId]?.isTripod,
+          });
     currentState = applyPhysicalDamage({
       state: currentState,
       events: options.events,

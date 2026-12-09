@@ -82,6 +82,7 @@ function appendTargetPhysicalDamageEvents(
         : determinePhysicalHitLocation(
             payload.attackType === 'kick' ? 'kick' : 'punch',
             options.d6Roller,
+            { isTripod: targetState.isTripod },
           );
 
     currentSession = appendDamageAppliedEvents({

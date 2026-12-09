@@ -1,6 +1,6 @@
-import { CombatLocation } from '@/types/gameplay';
+import { CombatLocation, FiringArc } from '@/types/gameplay';
 
-import { D6Roller } from '../hitLocation';
+import { D6Roller, resolveTripodLegHitFromRoll } from '../hitLocation';
 import { KICK_HIT_TABLE, PUNCH_HIT_TABLE } from './constants';
 import { calculatePhysicalDamage, getPhysicalMissConsequences } from './damage';
 import { calculatePhysicalToHit } from './toHit';
@@ -9,12 +9,15 @@ import { IPhysicalAttackInput, IPhysicalAttackResult } from './types';
 export function determinePhysicalHitLocation(
   hitTable: 'punch' | 'kick',
   diceRoller: D6Roller,
+  options?: { readonly arc?: FiringArc; readonly isTripod?: boolean },
 ): CombatLocation {
   const roll = diceRoller();
   const clamped = Math.max(1, Math.min(6, roll));
 
   if (hitTable === 'kick') {
-    return KICK_HIT_TABLE[clamped];
+    return options?.isTripod
+      ? resolveTripodLegHitFromRoll(options.arc ?? FiringArc.Front, clamped)
+      : KICK_HIT_TABLE[clamped];
   }
 
   return PUNCH_HIT_TABLE[clamped];
@@ -53,7 +56,9 @@ export function resolvePhysicalAttack(
     const damageResult = calculatePhysicalDamage(input);
     const hitLocation =
       damageResult.targetDamage > 0
-        ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller)
+        ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller, {
+            isTripod: input.targetIsTripod,
+          })
         : undefined;
 
     return {
