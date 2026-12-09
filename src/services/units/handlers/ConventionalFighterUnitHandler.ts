@@ -23,6 +23,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -40,7 +41,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
-  getAerospaceWeightClass,
   pushSafeThrustAndStructureErrors,
   pushTonnageRangeErrors,
   serializeConfigurationWithRulesLevel,
@@ -137,7 +137,10 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IConventionalFighter>,
   ): IConventionalFighter {
-    const weightClass = getAerospaceWeightClass(commonFields.tonnage);
+    const weightClass = getAerospaceWeightClass(commonFields.tonnage, {
+      unitType: UnitType.CONVENTIONAL_FIGHTER,
+      isFixedWingSupport: typeSpecificFields.isFixedWingSupport,
+    });
 
     return combineCommonUnitFields<IConventionalFighter>({
       commonFields,

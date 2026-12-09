@@ -55,13 +55,22 @@ export function weightClassToBucket(
   switch (weightClass) {
     case WeightClass.ULTRALIGHT:
     case WeightClass.LIGHT:
+    case WeightClass.SMALL_SUPPORT:
       return 'light';
     case WeightClass.MEDIUM:
+    case WeightClass.MEDIUM_SUPPORT:
+    case WeightClass.SMALL_CRAFT:
       return 'medium';
     case WeightClass.HEAVY:
+    case WeightClass.LARGE_SUPPORT:
       return 'heavy';
     case WeightClass.ASSAULT:
     case WeightClass.SUPERHEAVY:
+    case WeightClass.SMALL_DROPSHIP:
+    case WeightClass.MEDIUM_DROPSHIP:
+    case WeightClass.LARGE_DROPSHIP:
+    case WeightClass.SMALL_CAPITAL:
+    case WeightClass.LARGE_CAPITAL:
       return 'assault';
     default:
       // Missing weightClass → default to medium (Scenario: Missing archetype

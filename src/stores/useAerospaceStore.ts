@@ -12,7 +12,6 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
-import { getThresholdWeightClass } from '@/services/units/unitWeightClass';
 import {
   addGeneratedMountedEquipment,
   clearMountedEquipment,
@@ -28,12 +27,12 @@ import {
 } from '@/stores/unitStoreIdentityActions';
 import { getArmorDefinition } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { WeightClass } from '@/types/enums/WeightClass';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { calculateFuelPoints } from '@/utils/construction/aerospace/fuelCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AerospaceState,
@@ -56,21 +55,6 @@ export type { AerospaceStore } from './aerospaceState';
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-/**
- * Determine weight class from tonnage for aerospace
- */
-function getAerospaceWeightClass(tonnage: number): WeightClass {
-  return getThresholdWeightClass(
-    tonnage,
-    [
-      { maxTonnage: 19, weightClass: WeightClass.LIGHT },
-      { maxTonnage: 39, weightClass: WeightClass.MEDIUM },
-      { maxTonnage: 69, weightClass: WeightClass.HEAVY },
-    ],
-    WeightClass.ASSAULT,
-  );
-}
 
 function allocateAerospaceArmorPoints(totalPoints: number) {
   const noseShare = 0.35;
@@ -211,7 +195,11 @@ const createAerospaceChassisActions = (
     set((state) =>
       modifiedPatch({
         tonnage,
-        weightClass: getAerospaceWeightClass(tonnage),
+        weightClass: getAerospaceWeightClass(tonnage, {
+          unitType: state.unitType,
+          subType: state.aerospaceSubType,
+          isFixedWingSupport: state.isFixedWingSupport,
+        }),
         engineRating: Math.max(10, Math.min(400, tonnage * state.safeThrust)),
         structuralIntegrity: aerospaceStructuralIntegrity({
           ...state,
@@ -224,16 +212,22 @@ const createAerospaceChassisActions = (
   // MegaMekLab rebuilds the entity when the fighter type changes
   // (ASStructureTab.fighterTypeChanged), so the unit type follows the Sub-Type.
   setAerospaceSubType: (aerospaceSubType) =>
-    set((state) =>
-      modifiedPatch({
+    set((state) => {
+      const unitType = unitTypeForAerospaceSubType(aerospaceSubType);
+      return modifiedPatch({
         aerospaceSubType,
-        unitType: unitTypeForAerospaceSubType(aerospaceSubType),
+        unitType,
+        weightClass: getAerospaceWeightClass(state.tonnage, {
+          unitType,
+          subType: aerospaceSubType,
+          isFixedWingSupport: state.isFixedWingSupport,
+        }),
         smallCraftArmorType:
           aerospaceSubType === AerospaceSubType.SMALL_CRAFT
             ? state.smallCraftArmorType
             : undefined,
-      }),
-    ),
+      });
+    }),
 });
 
 const createAerospaceEngineActions = (
@@ -308,8 +302,13 @@ function createAerospaceStoreState(
 ): AerospaceStore {
   return {
     ...initialState,
-    // Registry duplication and reopened drafts supply safe thrust; max is derived.
+    // Registry duplication and reopened drafts supply safe thrust/tonnage; maxThrust and weightClass are derived.
     maxThrust: calculateMaxThrust(initialState.safeThrust),
+    weightClass: getAerospaceWeightClass(initialState.tonnage, {
+      unitType: initialState.unitType,
+      subType: initialState.aerospaceSubType,
+      isFixedWingSupport: initialState.isFixedWingSupport,
+    }),
     ...createUnitIdentityActions<AerospaceStore>(set),
     ...createAerospaceChassisActions(set),
     ...createAerospaceEngineActions(set),

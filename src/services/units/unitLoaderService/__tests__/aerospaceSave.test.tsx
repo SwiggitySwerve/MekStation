@@ -35,7 +35,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 import { Era } from '@/types/temporal/Era';
 import {
   AerospaceCockpitType,
@@ -180,7 +179,6 @@ it.each([...groups])(
         armorTonnage: 17.25,
         engineRating: 1300,
         fuelTons: 9.125,
-        weightClass: WeightClass.LIGHT,
         engineType: EngineType.XL_CLAN,
         aerospaceEngineType: AerospaceEngineType.XL,
         motionType: AerospaceMotionType.SPHEROID,

@@ -51,6 +51,7 @@ import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
@@ -388,6 +389,13 @@ export function serializeCustomAerospaceState(
     aerospaceContractArc(location, smallCraft);
   const aerospaceEditor = aerospaceEditorSchema.parse({
     ...state,
+    weightClass:
+      state.weightClass ??
+      getAerospaceWeightClass(state.tonnage, {
+        unitType: state.unitType,
+        subType: state.aerospaceSubType,
+        isFixedWingSupport: state.isFixedWingSupport,
+      }),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
     bays: state.bays?.map((bay) => ({
       ...bay,

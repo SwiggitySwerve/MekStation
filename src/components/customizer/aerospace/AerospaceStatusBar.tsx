@@ -17,6 +17,7 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { formatTons } from '@/utils/formatting';
@@ -65,6 +66,12 @@ export function AerospaceStatusBar({
   const barRating = useAerospaceStore((s) => s.barRating);
   const techBase = useAerospaceStore((s) => s.techBase);
   const year = useAerospaceStore((s) => s.year);
+
+  const weightClass = getAerospaceWeightClass(tonnage, {
+    unitType,
+    subType: aerospaceSubType,
+    isFixedWingSupport,
+  });
 
   // Calculate weight breakdown
   const weightBreakdown = useMemo(() => {
@@ -215,7 +222,7 @@ export function AerospaceStatusBar({
         className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
       >
         <span className="text-text-theme-primary font-medium">
-          {formatTons(tonnage)} ASF
+          {formatTons(tonnage)} · {weightClass}
         </span>
         <span className="text-text-theme-secondary">
           {safeThrust}/{maxThrust} Thrust
@@ -250,8 +257,12 @@ export function AerospaceStatusBar({
     <div
       className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
     >
-      {/* Tonnage */}
-      <StatusItem label="Tonnage" value={formatTons(tonnage)} subValue="ASF" />
+      {/* Tonnage & Weight Class */}
+      <StatusItem
+        label="Tonnage"
+        value={formatTons(tonnage)}
+        subValue={weightClass}
+      />
 
       {/* Weight Available */}
       <StatusItem
