@@ -214,6 +214,15 @@ export function validateJobTokens(workflowJobs, contract, errors) {
       if (step.env?.[key] !== expected)
         invalidSteps.push(requiredRun.id + ' must set ' + key + '=' + expected);
     }
+    if (
+      requiredRun.timeoutMinutes !== undefined &&
+      step['timeout-minutes'] !== requiredRun.timeoutMinutes
+    )
+      invalidSteps.push(
+        requiredRun.id +
+          ' must set timeout-minutes: ' +
+          requiredRun.timeoutMinutes,
+      );
     validateExecutionSafety(step, requiredRun.id, invalidSteps);
   }
 
