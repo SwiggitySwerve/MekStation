@@ -2,12 +2,12 @@
 // Run a CI check in the background of its job and report it later, as its
 // own step, with its own log and exit code (CI-SPEED round 2, lever 4).
 //
-//   node scripts/ci/background-step.mjs start <name> [--after <name>[,<name>...]] -- <command>
+//   node scripts/ci/background-step.mjs start <name> [--after <name>] -- <command>
 //   node scripts/ci/background-step.mjs wait <name> [--timeout-seconds N]
 //
 // `start` launches `bash -c <command>` detached, so it survives its step, and
-// returns at once. With --after, the command waits for every named check to
-// finish first (all run, whatever their results). `wait` blocks until the
+// returns at once. With --after, the command waits for that check to finish
+// first (both run, whatever the first one's result). `wait` blocks until the
 // check has finished, prints its output and exits with its exit code. A check
 // that was never started, or does not finish in time, fails its wait.
 // State lives in $BACKGROUND_STEP_DIR (default $RUNNER_TEMP/background-steps).
@@ -46,12 +46,9 @@ export function start(name, command, { after, dir = stateDir() } = {}) {
   const own = files(dir, name);
   if (fs.existsSync(own.started))
     throw new Error(`Background step already started: ${name}`);
-  const waitFor = (after ? after.split(',') : [])
-    .map(
-      (first) =>
-        `while [ ! -f ${quote(files(dir, first).rc)} ]; do sleep 1; done; `,
-    )
-    .join('');
+  const waitFor = after
+    ? `while [ ! -f ${quote(files(dir, after).rc)} ]; do sleep 1; done; `
+    : '';
   // The rc file is written last, after the log is complete.
   const script =
     `${waitFor}( ${command} ) > ${quote(own.log)} 2>&1; ` +

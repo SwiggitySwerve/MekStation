@@ -150,21 +150,15 @@ jobs:
       # Parallelize independent read-only checks into 3 background lanes on the
       # 4-vCPU runner while the foreground steps run on the remaining core.
       # Each check still reports as its own step, with its own output and exit
-      # code (scripts/ci/background-step.mjs). Lane 2 is done early, so it
-      # also runs the budget census, the jest-dom skip-list check and the
-      # ledger validator tests, off the foreground path. `corpus-validation`
-      # starts after both repository file-index readers (`budget-check` and
-      # `jest-dom-skip-list`) so its `validation-output/` write cannot race
-      # with the index.
+      # code (scripts/ci/background-step.mjs). `corpus-validation` starts right
+      # after `budget-check.mjs` so its `validation-output/` write cannot race
+      # with the repository file index.
       - name: Start parallel background checks
         if: ${{ !cancelled() }}
         env:
           CODE: ${{ needs.detect-changes.outputs.code }}
           EQUIPMENT: ${{ needs.detect-changes.outputs.equipment }}
           STORYBOOK: ${{ needs.detect-changes.outputs.storybook }}
-          PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          BUDGET_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$CODE" = true ]; then
             node scripts/ci/background-step.mjs start python-conversion -- npm run test:conversion:python
@@ -188,9 +182,6 @@ jobs:
           else
             node scripts/ci/background-step.mjs start desktop-tests -- npm --prefix desktop test -- --runInBand
           fi
-          node scripts/ci/background-step.mjs start budget-check --after desktop-tests -- node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"
-          node scripts/ci/background-step.mjs start jest-dom-skip-list --after budget-check -- node scripts/jest/jest-dom-usage.js --check
-          node scripts/ci/background-step.mjs start ledger-tests --after jest-dom-skip-list -- node --test openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.test.mjs
 
           lane3=""
           if [ "$STORYBOOK" = true ]; then
@@ -202,19 +193,33 @@ jobs:
           else
             node scripts/ci/background-step.mjs start bv-provenance -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
           fi
+          node scripts/ci/background-step.mjs start ledger-tests --after bv-provenance -- node --test openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.test.mjs
 
-      # The census itself (budget-check.mjs) runs in lane 2 and is enforced by
-      # "Enforce deterministic CI budgets" below.
-      - name: Test the CI budget and workflow scripts and their red paths
+      - name: Enforce deterministic CI budgets and their red paths
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci/*.test.mjs
+        env:
+          PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BUDGET_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/ci/*.test.mjs
+          node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"
+
+      - name: Upload deterministic budget census
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-budget-repository
+          path: ${{ runner.temp }}/budget-output/repository.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Start corpus schema validation in the background
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
         run: |
           # Drift in any of weapon / ammunition / electronics /
           # misc_equipment / physical_weapon / unit fails the build.
-          node scripts/ci/background-step.mjs start corpus-validation --after python-conversion,jest-dom-skip-list -- python scripts/megameklab-conversion/run_schema_validation_only.py --shape all --strict
+          node scripts/ci/background-step.mjs start corpus-validation --after python-conversion -- python scripts/megameklab-conversion/run_schema_validation_only.py --shape all --strict
 
       - name: Lint
         if: ${{ !cancelled() }}
@@ -231,6 +236,10 @@ jobs:
       - name: Check generated work list after formatting
         if: ${{ !cancelled() }}
         run: node --test scripts/__tests__/v220-format.test.mjs
+
+      - name: Check jest-dom skip list safety
+        if: ${{ !cancelled() }}
+        run: node scripts/jest/jest-dom-usage.js --check
 
       - name: Validate roadmap ledger
         if: ${{ !cancelled() }}
@@ -321,25 +330,6 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: node scripts/ci/background-step.mjs wait desktop-tests
-
-      - name: Enforce deterministic CI budgets
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait budget-check
-
-      - name: Upload deterministic budget census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-repository
-          path: ${{ runner.temp }}/budget-output/repository.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Check jest-dom skip list safety
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait jest-dom-skip-list
 
       # Gates accessibility regressions for in-scope components. Runs the
       # dedicated `a11y` Jest project — see jest.config.js for the

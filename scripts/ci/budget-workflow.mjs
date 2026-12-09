@@ -277,35 +277,16 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     JSON.stringify([...aggregator.needs].sort()) !== JSON.stringify(expected)
   )
     throw new Error('Every job must be accounted for by Lint and Test');
-  // The census runs in a Static Checks background lane, started by an
-  // unconditional line of its start step, and fails the job through its own
-  // wait step; the budget script tests run in the foreground.
-  const steps = jobs['static-checks']?.steps ?? [];
-  const gated = (step) =>
-    step?.if === '${{ !cancelled() }}' && !step['continue-on-error'];
-  const suite = steps.find(
-    (s) => s.run?.trim() === 'node --test scripts/ci/*.test.mjs',
-  );
-  const started = steps.findIndex((s) =>
+  const check = jobs['static-checks']?.steps?.find((s) =>
     s.run?.includes('node scripts/ci/budget-check.mjs'),
   );
-  const waited = steps.findIndex(
-    (s) =>
-      s.run?.trim() === 'node scripts/ci/background-step.mjs wait budget-check',
-  );
-  const start = steps[started];
   if (
-    !gated(suite) ||
-    !gated(start) ||
-    !gated(steps[waited]) ||
-    waited < started ||
-    !start.run
-      .split('\n')
-      .includes(
-        'node scripts/ci/background-step.mjs start budget-check --after desktop-tests -- node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"',
-      ) ||
+    check?.run?.trim() !==
+      'node --test scripts/ci/*.test.mjs\nnode scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"' ||
+    check.if !== '${{ !cancelled() }}' ||
+    check['continue-on-error'] ||
     jobs['static-checks']['continue-on-error'] ||
-    start.env?.PR_LABELS_JSON !==
+    check.env?.PR_LABELS_JSON !==
       '${{ toJSON(github.event.pull_request.labels.*.name) }}'
   )
     throw new Error('Deterministic budget gate disabled or bypassed');
