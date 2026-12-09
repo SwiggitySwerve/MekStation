@@ -75,11 +75,19 @@ export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
 
 /** The `MATCH_PAUSED` refusal text for the active cause. */
 export function pauseRefusalReason(reason: MatchPauseReason | null): string {
-  if (reason === 'gm-absent')
-    return 'Match is paused until the campaign GM returns';
-  if (reason === 'opponent-fault')
-    return 'Match is paused after a server opponent fault';
-  return 'Match is paused waiting for a peer to reconnect';
+  switch (reason) {
+    case 'gm-absent':
+      return 'Match is paused until the campaign GM returns';
+    case 'opponent-fault':
+      return 'Match is paused after a server opponent fault';
+    case 'peer-pending':
+    case null:
+      return 'Match is paused waiting for a peer to reconnect';
+    default: {
+      const unreachable: never = reason;
+      throw new Error(`Unhandled pause reason: ${String(unreachable)}`);
+    }
+  }
 }
 
 export async function maybeMarkPlayerPending(
@@ -114,6 +122,7 @@ export function handleGraceTimeout(
   ctx: IServerMatchHostReconnectContext,
   entry: IPendingPeerEntry,
 ): void {
+  if (ctx.closed) return;
   const msg: IServerMessage = {
     kind: 'SeatTimedOut',
     matchId: ctx.matchId,

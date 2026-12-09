@@ -77,8 +77,6 @@ megamek-web/
 └── docs/                   # Documentation
 ```
 
-See `docs/architecture/project-structure.md` for the complete tree.
-
 ## OpenSpec System
 
 This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
@@ -194,8 +192,7 @@ Useful scripts:
 
 ```bash
 npm run convert:mtf       # Convert MTF files to JSON
-npm run extract:equipment # Extract equipment data
-npm run generate:index    # Generate unit index with metrics
+npm run convert:blk       # Convert BLK files (vehicles, aerospace, infantry, ...)
 ```
 
 ## Roadmap (snapshot)

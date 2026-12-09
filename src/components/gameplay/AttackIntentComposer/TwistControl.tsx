@@ -1,6 +1,6 @@
 /**
  * TwistControl (change `attack-phase-intent-composer`, phase 2/3,
- * ADR 0002 D7).
+ * design D7).
  *
  * Torso twist as a composer intent item: three explicit states (Twist
  * Left / Straight / Twist Right) whose facings come from the canonical

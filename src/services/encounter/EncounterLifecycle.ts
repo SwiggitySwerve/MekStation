@@ -13,17 +13,31 @@ export interface IEncounterSessionLinkOptions {
   readonly restart?: boolean;
 }
 
-const TRANSITIONS: Readonly<
+export const ENCOUNTER_STATUS_TRANSITIONS: Readonly<
   Record<EncounterStatus, readonly EncounterStatus[]>
-> = {
-  [EncounterStatus.Draft]: [EncounterStatus.Ready, EncounterStatus.Launched],
-  [EncounterStatus.Ready]: [EncounterStatus.Draft, EncounterStatus.Launched],
-  [EncounterStatus.Launched]: [
+> = Object.freeze({
+  [EncounterStatus.Draft]: Object.freeze([
+    EncounterStatus.Ready,
+    EncounterStatus.Launched,
+  ]),
+  [EncounterStatus.Ready]: Object.freeze([
+    EncounterStatus.Draft,
+    EncounterStatus.Launched,
+  ]),
+  [EncounterStatus.Launched]: Object.freeze([
     EncounterStatus.Completed,
     EncounterStatus.Draft,
-  ],
-  [EncounterStatus.Completed]: [],
-};
+  ]),
+  [EncounterStatus.Completed]: Object.freeze([]),
+});
+
+export function canTransitionEncounterStatus(
+  from: EncounterStatus,
+  to: EncounterStatus,
+): boolean {
+  if (!Object.hasOwn(ENCOUNTER_STATUS_TRANSITIONS, from)) return false;
+  return ENCOUNTER_STATUS_TRANSITIONS[from].includes(to);
+}
 
 /** Domain policy only; same-session acknowledgements are handled by the writer. */
 export function encounterTransitionError(
@@ -33,36 +47,67 @@ export function encounterTransitionError(
   forceDeletion = false,
   restart = false,
 ): string | null {
-  if (!Object.hasOwn(TRANSITIONS, current.status))
+  if (!Object.hasOwn(ENCOUNTER_STATUS_TRANSITIONS, current.status))
     return 'Unknown encounter status';
   if (current.status === next) {
-    if (sessionId === current.gameSessionId) return null;
-    return restart &&
-      current.status === EncounterStatus.Launched &&
-      !!current.gameSessionId?.trim() &&
-      !!sessionId?.trim()
-      ? null
-      : 'Cannot reassign encounter session';
+    switch (current.status) {
+      case EncounterStatus.Draft:
+      case EncounterStatus.Ready:
+        if (current.gameSessionId || sessionId) {
+          return 'Encounter has stale session linkage';
+        }
+        return null;
+      case EncounterStatus.Launched:
+        if (!current.gameSessionId?.trim()) {
+          return 'Launched encounter is missing linked game session';
+        }
+        if (sessionId === current.gameSessionId) return null;
+        return restart && !!sessionId?.trim()
+          ? null
+          : 'Cannot reassign encounter session';
+      case EncounterStatus.Completed:
+        if (!current.gameSessionId?.trim()) {
+          return 'Completed encounter is missing linked game session';
+        }
+        return sessionId === current.gameSessionId
+          ? null
+          : 'Cannot reassign encounter session';
+      default: {
+        const unreachable: never = current.status;
+        return `Unknown encounter status: ${String(unreachable)}`;
+      }
+    }
   }
-  if (!TRANSITIONS[current.status].includes(next)) {
+  if (!canTransitionEncounterStatus(current.status, next)) {
     return `Cannot transition encounter from ${current.status} to ${next}`;
   }
-  if (next === EncounterStatus.Launched) {
-    return !sessionId?.trim() || current.gameSessionId
-      ? 'Launch requires a new session and an encounter without stale linkage'
-      : null;
+  switch (next) {
+    case EncounterStatus.Launched:
+      return !sessionId?.trim() || current.gameSessionId
+        ? 'Launch requires a new session and an encounter without stale linkage'
+        : null;
+    case EncounterStatus.Completed:
+      return sessionId?.trim() && sessionId === current.gameSessionId
+        ? null
+        : 'Completion requires the linked game session';
+    case EncounterStatus.Draft:
+      if (current.status === EncounterStatus.Launched) {
+        return forceDeletion && !current.playerForce && !current.opponentForce
+          ? null
+          : 'Only force deletion clearing both slots may demote a launched encounter';
+      }
+      return current.gameSessionId || sessionId
+        ? 'Encounter has stale session linkage'
+        : null;
+    case EncounterStatus.Ready:
+      return current.gameSessionId || sessionId
+        ? 'Encounter has stale session linkage'
+        : null;
+    default: {
+      const unreachable: never = next;
+      return `Unknown encounter status: ${String(unreachable)}`;
+    }
   }
-  if (next === EncounterStatus.Completed) {
-    return sessionId && sessionId === current.gameSessionId
-      ? null
-      : 'Completion requires the linked game session';
-  }
-  if (current.status === EncounterStatus.Launched) {
-    return forceDeletion && !current.playerForce && !current.opponentForce
-      ? null
-      : 'Only force deletion clearing both slots may demote a launched encounter';
-  }
-  return current.gameSessionId ? 'Encounter has stale session linkage' : null;
 }
 
 /** Validate supplied history before any link, replay write or completion. */
@@ -116,18 +161,26 @@ export function encounterSessionEvidenceError(
 export function recalculateEncounterLifecycleStatus(
   encounter: IEncounter,
 ): EncounterStatus {
-  if (encounter.status === EncounterStatus.Completed) return encounter.status;
-  if (encounter.status === EncounterStatus.Launched) {
-    return !encounter.playerForce && !encounter.opponentForce
-      ? EncounterStatus.Draft
-      : encounter.status;
+  switch (encounter.status) {
+    case EncounterStatus.Completed:
+      return EncounterStatus.Completed;
+    case EncounterStatus.Launched:
+      return !encounter.playerForce && !encounter.opponentForce
+        ? EncounterStatus.Draft
+        : EncounterStatus.Launched;
+    case EncounterStatus.Draft:
+    case EncounterStatus.Ready:
+      return encounter.playerForce &&
+        (encounter.opponentForce || encounter.opForConfig) &&
+        encounter.victoryConditions &&
+        encounter.victoryConditions.length > 0
+        ? EncounterStatus.Ready
+        : EncounterStatus.Draft;
+    default: {
+      const unreachable: never = encounter.status;
+      return unreachable;
+    }
   }
-  return encounter.playerForce &&
-    (encounter.opponentForce || encounter.opForConfig) &&
-    encounter.victoryConditions &&
-    encounter.victoryConditions.length > 0
-    ? EncounterStatus.Ready
-    : EncounterStatus.Draft;
 }
 
 function hasLaunchId(value: string | null | undefined): value is string {
