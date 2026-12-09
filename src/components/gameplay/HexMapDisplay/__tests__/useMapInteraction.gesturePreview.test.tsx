@@ -14,6 +14,7 @@ import {
   MAP_OVERSCAN_PX,
   WHEEL_COMMIT_DELAY_MS,
 } from '../useMapInteraction.gesturePreview';
+import { DRAG_CAPTURE_THRESHOLD_PX } from '../useMapInteraction.handlers';
 
 // Screen position of a world point for an svg box of `size` with the
 // default preserveAspectRatio (xMidYMid meet).
@@ -206,6 +207,81 @@ describe('map camera gesture preview', () => {
     fireEvent.mouseUp(grid());
     expect(interaction()).toBe(before);
     expect(layer().style.transform).toBe('');
+  });
+
+  describe('pointer capture', () => {
+    // jsdom has neither PointerEvent nor pointer capture.
+    function pointerDown(pointerType: string): void {
+      const ev = new MouseEvent('pointerdown', { bubbles: true });
+      Object.defineProperties(ev, {
+        pointerId: { value: 7 },
+        pointerType: { value: pointerType },
+      });
+      fireEvent(grid(), ev);
+    }
+    function withCaptureSpy(): jest.Mock {
+      const spy = jest.fn();
+      Object.defineProperty(grid(), 'setPointerCapture', {
+        value: spy,
+        configurable: true,
+      });
+      return spy;
+    }
+
+    it('captures the mouse once a drag passes the threshold, once', () => {
+      renderMap();
+      const capture = withCaptureSpy();
+
+      pointerDown('mouse');
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 102, clientY: 101 });
+      expect(capture).not.toHaveBeenCalled();
+
+      fireEvent.mouseMove(grid(), {
+        buttons: 1,
+        clientX: 100 + DRAG_CAPTURE_THRESHOLD_PX,
+        clientY: 100,
+      });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 140, clientY: 100 });
+      fireEvent.mouseUp(grid());
+
+      expect(capture).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledWith(7);
+    });
+
+    it('leaves a click and a touch pointer uncaptured', () => {
+      renderMap();
+      const capture = withCaptureSpy();
+
+      pointerDown('mouse');
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseUp(grid());
+      // A later mouse drag without a fresh pointerdown (stale id) and a
+      // touch-sourced press must not capture either.
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 160, clientY: 100 });
+      fireEvent.mouseUp(grid());
+      pointerDown('touch');
+      fireEvent.mouseDown(grid(), { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(grid(), { buttons: 1, clientX: 160, clientY: 100 });
+      fireEvent.mouseUp(grid());
+
+      expect(capture).not.toHaveBeenCalled();
+    });
+  });
+
+  it('measures the viewport on mount, before the resize observer reports', () => {
+    // The jest ResizeObserver mock never calls back.
+    const rect = jest
+      .spyOn(SVGElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ left: 0, top: 0, width: 400, height: 300 } as DOMRect);
+    try {
+      const { interaction } = renderMap();
+      expect(interaction().overscan).toBe(MAP_OVERSCAN_PX);
+      expect(interaction().viewportSize).toEqual({ width: 400, height: 300 });
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   describe('with a laid-out viewport (overscan on)', () => {

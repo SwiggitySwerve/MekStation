@@ -164,6 +164,7 @@ describe('camera handler identity stability (audit G: interaction churn)', () =>
       zoomTo: result.current.zoomTo,
       centerOn: result.current.centerOn,
       handleWheel: result.current.handleWheel,
+      handlePointerDown: result.current.handlePointerDown,
       handleMouseDown: result.current.handleMouseDown,
       handleMouseMove: result.current.handleMouseMove,
       handleTouchStart: result.current.handleTouchStart,
@@ -188,6 +189,7 @@ describe('camera handler identity stability (audit G: interaction churn)', () =>
     expect(result.current.zoomTo).toBe(first.zoomTo);
     expect(result.current.centerOn).toBe(first.centerOn);
     expect(result.current.handleWheel).toBe(first.handleWheel);
+    expect(result.current.handlePointerDown).toBe(first.handlePointerDown);
     expect(result.current.handleMouseDown).toBe(first.handleMouseDown);
     expect(result.current.handleMouseMove).toBe(first.handleMouseMove);
     expect(result.current.handleTouchStart).toBe(first.handleTouchStart);

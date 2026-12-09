@@ -142,6 +142,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           // `preventDefault()` could never cancel page scrolling. The
           // hook binds non-passive native listeners on this SVG instead
           // (audit 2026-06-09 G, W5.1a — see useMapInteraction).
+          onPointerDown={interaction.handlePointerDown}
           onMouseDown={interaction.handleMouseDown}
           onMouseMove={interaction.handleMouseMove}
           onMouseUp={interaction.handleMouseUp}

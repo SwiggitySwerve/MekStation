@@ -201,6 +201,8 @@ export interface MapInteractionState extends IMapLayerInteractionState {
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
   ) => void;
   handleWheel: (e: IWheelEventLike) => void;
+  /** Records the mouse/pen pointer id so a drag can capture it. */
+  handlePointerDown: (e: React.PointerEvent) => void;
   handleMouseDown: (e: React.MouseEvent) => void;
   handleMouseMove: (e: React.MouseEvent) => void;
   handleMouseUp: () => void;
@@ -278,6 +280,7 @@ export function useMapInteraction(
     });
   const {
     handleWheel,
+    handlePointerDown,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
@@ -373,6 +376,7 @@ export function useMapInteraction(
       zoomTo,
       centerOn,
       handleWheel,
+      handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,
@@ -396,6 +400,7 @@ export function useMapInteraction(
       zoomTo,
       centerOn,
       handleWheel,
+      handlePointerDown,
       handleMouseDown,
       handleMouseMove,
       handleMouseUp,

@@ -1,8 +1,10 @@
 import {
   useCallback,
+  useRef,
   type MutableRefObject,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 
 import type { CameraPoint } from './useMapInteraction.camera';
@@ -29,6 +31,7 @@ type ZoomedCamera = (
 
 export interface MapInteractionHandlers {
   readonly handleWheel: (e: IWheelEventLike) => void;
+  readonly handlePointerDown: (e: ReactPointerEvent) => void;
   readonly handleMouseDown: (e: ReactMouseEvent) => void;
   readonly handleMouseMove: (e: ReactMouseEvent) => void;
   readonly handleMouseUp: () => void;
@@ -63,7 +66,7 @@ export function useMapInteractionHandlers({
     zoomRef,
     zoomedCamera,
   });
-  const { handleMouseDown, handleMouseMove, handleMouseUp } =
+  const { handlePointerDown, handleMouseDown, handleMouseMove, handleMouseUp } =
     usePointerHandlers({
       preview,
       panRef,
@@ -87,6 +90,7 @@ export function useMapInteractionHandlers({
 
   return {
     handleWheel,
+    handlePointerDown,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
@@ -143,12 +147,20 @@ function usePointerHandlers({
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
 }): Pick<
   MapInteractionHandlers,
-  'handleMouseDown' | 'handleMouseMove' | 'handleMouseUp'
+  'handlePointerDown' | 'handleMouseDown' | 'handleMouseMove' | 'handleMouseUp'
 > {
+  const pointerIdRef = useRef<number | null>(null);
+  const downPointRef = useRef<CameraPoint | null>(null);
+
+  const handlePointerDown = useCallback((e: ReactPointerEvent) => {
+    pointerIdRef.current = e.pointerType === 'touch' ? null : e.pointerId;
+  }, []);
+
   const handleMouseDown = useCallback(
     (e: ReactMouseEvent) => {
       if (e.button === 1 || (e.button === 0 && e.altKey) || e.button === 0) {
         isPanningRef.current = true;
+        downPointRef.current = { x: e.clientX, y: e.clientY };
         panStartRef.current = {
           x: e.clientX - panRef.current.x,
           y: e.clientY - panRef.current.y,
@@ -161,6 +173,7 @@ function usePointerHandlers({
   const handleMouseMove = useCallback(
     (e: ReactMouseEvent) => {
       if (isPanningRef.current) {
+        captureOnceDragging(e, downPointRef, pointerIdRef);
         const next = {
           x: e.clientX - panStartRef.current.x,
           y: e.clientY - panStartRef.current.y,
@@ -173,12 +186,48 @@ function usePointerHandlers({
   );
 
   const handleMouseUp = useCallback(() => {
+    pointerIdRef.current = null;
+    downPointRef.current = null;
     if (!isPanningRef.current) return;
     isPanningRef.current = false;
     preview.commit();
   }, [isPanningRef, preview]);
 
-  return { handleMouseDown, handleMouseMove, handleMouseUp };
+  return { handlePointerDown, handleMouseDown, handleMouseMove, handleMouseUp };
+}
+
+/** Pointer travel (px) before a mouse press counts as a camera drag. */
+export const DRAG_CAPTURE_THRESHOLD_PX = 4;
+
+/**
+ * Once a press has moved DRAG_CAPTURE_THRESHOLD_PX, capture the pointer on
+ * the board svg. Without capture every mouse move hit-tests the ~12.9k
+ * board elements and each hex the cursor crosses fires mouseover/out and
+ * a hover re-render plus repaint (real-mouse drag ~90 ms a frame; with
+ * capture ~17 ms). Shorter presses stay uncaptured so a click still
+ * reaches the hex under the cursor. The browser releases the capture on
+ * pointerup.
+ */
+function captureOnceDragging(
+  e: ReactMouseEvent,
+  downPointRef: MutableRefObject<CameraPoint | null>,
+  pointerIdRef: MutableRefObject<number | null>,
+): void {
+  const down = downPointRef.current;
+  const pointerId = pointerIdRef.current;
+  if (!down || pointerId === null) return;
+  if (
+    Math.hypot(e.clientX - down.x, e.clientY - down.y) <
+    DRAG_CAPTURE_THRESHOLD_PX
+  ) {
+    return;
+  }
+  pointerIdRef.current = null;
+  const target = e.currentTarget as Element;
+  // jsdom has no pointer capture.
+  if (typeof target.setPointerCapture === 'function') {
+    target.setPointerCapture(pointerId);
+  }
 }
 
 function useKeyboardHandler(

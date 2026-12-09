@@ -198,9 +198,7 @@ export function useMapGesturePreview({
   useLayoutEffect(() => {
     const sizer = viewportSizerRef.current;
     if (!sizer || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const box = entries[entries.length - 1]?.contentRect;
-      if (!box) return;
+    const measure = (box: ViewportSize) => {
       const next =
         box.width > 0 && box.height > 0
           ? { width: box.width, height: box.height }
@@ -210,6 +208,14 @@ export function useMapGesturePreview({
           ? prev
           : next,
       );
+    };
+    // Measure now so the first paint already has the overscanned board;
+    // the observer's first callback comes after paint and would repaint
+    // the whole board once more on mount.
+    measure(sizer.getBoundingClientRect());
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.contentRect;
+      if (box) measure(box);
     });
     observer.observe(sizer);
     return () => observer.disconnect();
