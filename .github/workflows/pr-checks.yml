@@ -377,15 +377,16 @@ jobs:
           key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
 
   # ---------------------------------------------------------------
-  # simulation-checks runs the simulation wall-clock, coverage and
-  # statistical-proof lanes one after another on one runner (never
-  # alongside other work, so the perf budgets measure an idle runner),
-  # then builds the production app and packs the Linux Electron app from
-  # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
-  # runs after the budgets, so they still measure an idle runner). It
-  # uploads `web-build` only when win/mac pack too. Code-only; the
-  # 100-game proof runs only outside pull requests. Last, the advisory
-  # budget reporter and tsrs side-check run here, off Static's path.
+  # simulation-checks builds the production app first and uploads
+  # `web-build` (only when win/mac pack too) as soon as the build ends, so
+  # Build Test can start packing while this job is still running. Then it
+  # runs the simulation wall-clock, coverage and statistical-proof lanes
+  # one after another (never alongside other work: the build has finished,
+  # so the perf budgets still measure an idle runner), and packs the Linux
+  # Electron app from that build (folded in from Build and Linux Pack,
+  # CI-SPEED round 2). Code-only; the 100-game proof runs only outside
+  # pull requests. Last, the advisory budget reporter and tsrs side-check
+  # run here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
@@ -431,7 +432,49 @@ jobs:
           node-version: '22'
           fetch-assets: 'true'
 
+      - name: Validate assets
+        if: ${{ !cancelled() }}
+        run: npm run validate:assets:strict
+
+      - name: Build Next.js application
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+      - name: Build Electron TypeScript
+        if: ${{ !cancelled() }}
+        working-directory: desktop
+        run: npm run build
+
+      - name: Upload web build artifacts
+        if: ${{ !cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-build
+          path: |
+            .next/standalone
+            .next/static
+            desktop/dist
+            public/record-sheets
+          retention-days: 1
+          # The standalone server lives in .next/standalone/.next; without
+          # this the artifact silently drops it (Lane C, run 41790472413).
+          include-hidden-files: true
+
+      - name: Census complete web artifact bytes (advisory)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"
+
+      - name: Upload complete package census
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-budget-web
+          path: ${{ runner.temp }}/budget-output/web.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run CI-sized perf-sensitive simulation tests
+        if: ${{ !cancelled() }}
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
           src/simulation/__tests__/integration.test.ts
@@ -501,47 +544,6 @@ jobs:
           SIMULATION_PROFILE_GAME_COUNT: '10'
           SIMULATION_PROFILE_RUNNER_BUDGET_MS: '4000'
           SIMULATION_PROFILE_TIME_BUDGET_MS: '60000'
-
-      - name: Validate assets
-        if: ${{ !cancelled() }}
-        run: npm run validate:assets:strict
-
-      - name: Build Next.js application
-        if: ${{ !cancelled() }}
-        run: npm run build
-
-      - name: Build Electron TypeScript
-        if: ${{ !cancelled() }}
-        working-directory: desktop
-        run: npm run build
-
-      - name: Census complete web artifact bytes (advisory)
-        if: ${{ !cancelled() }}
-        run: node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"
-
-      - name: Upload complete package census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-web
-          path: ${{ runner.temp }}/budget-output/web.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload web build artifacts
-        if: ${{ !cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-build
-          path: |
-            .next/standalone
-            .next/static
-            desktop/dist
-            public/record-sheets
-          retention-days: 1
-          # The standalone server lives in .next/standalone/.next; without
-          # this the artifact silently drops it (Lane C, run 41790472413).
-          include-hidden-files: true
 
       # The rebuild script keeps its own content-keyed cache in
       # desktop/.electron-native-cache (Electron and Node versions, runner
@@ -1168,9 +1170,12 @@ jobs:
   # Desktop Packs (desktop-packs.yml) instead: a macOS leg waiting for a
   # runner held this workflow's main group, so every later main run queued
   # behind it and was replaced (run 41923023147, 2026-11-04).
+  # It does not `need` simulation-checks: that would wait for the whole job,
+  # timing budgets and Linux pack included. It sets up alongside it and waits
+  # only for the `web-build` upload, which comes right after its build.
   build-test:
     name: Build Test / ${{ matrix.platform }}
-    needs: [detect-changes, simulation-checks]
+    needs: detect-changes
     if: needs.detect-changes.outputs.pr-desktop == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
@@ -1185,6 +1190,10 @@ jobs:
           - os: macos-15
             platform: mac
     timeout-minutes: 5
+    # The artifact wait reads this run's jobs and artifacts.
+    permissions:
+      contents: read
+      actions: read
     env:
       electron_config_cache: ${{ github.workspace }}/.cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
@@ -1212,6 +1221,12 @@ jobs:
         with:
           node-version: '22'
           skip-nextjs-cache: 'true'
+
+      - name: Wait for web build artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/wait-for-artifact.mjs web-build 'Simulation Checks and Linux Pack'
 
       - name: Download build artifacts
         uses: actions/download-artifact@v8

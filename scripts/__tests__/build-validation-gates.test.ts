@@ -162,6 +162,52 @@ describe('artifact validation boundaries', () => {
   });
 });
 
+describe('web-build hand-off from Simulation Checks to Build Test', () => {
+  const pr = workflow('pr-checks.yml');
+  const sim = pr.jobs['simulation-checks'];
+  const buildTest = pr.jobs['build-test'];
+  const at = (job: Job, name: string) => {
+    const index = job.steps.findIndex((step) => step.name === name);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return index;
+  };
+  const TIMED = [
+    'Run CI-sized perf-sensitive simulation tests',
+    'Run simulation wall-clock budgets',
+    'Generate combat/simulation coverage summary',
+    'Enforce combat/simulation coverage floors',
+    'Run 100-game statistical combat proofs',
+  ];
+
+  it('uploads web-build right after the build, before every timing and coverage step', () => {
+    const upload = at(sim, 'Upload web build artifacts');
+    expect(sim.steps[upload].with?.name).toBe('web-build');
+    expect(at(sim, 'Build Next.js application')).toBeLessThan(upload);
+    expect(at(sim, 'Build Electron TypeScript')).toBeLessThan(upload);
+    for (const name of TIMED) {
+      expect(at(sim, name)).toBeGreaterThan(upload);
+      // A failed build must not skip the simulation proofs.
+      expect({ name, if: sim.steps[at(sim, name)].if }).toEqual({
+        name,
+        if: expect.stringMatching(/^\$\{\{ !cancelled\(\)/),
+      });
+    }
+  });
+
+  it('Build Test waits for the upload, not for the whole Simulation Checks job', () => {
+    expect(dependencies(buildTest)).toEqual(['detect-changes']);
+    const wait = at(buildTest, 'Wait for web build artifacts');
+    expect(buildTest.steps[wait].run).toBe(
+      `node scripts/ci/wait-for-artifact.mjs web-build '${sim.name}'`,
+    );
+    expect(buildTest.steps[wait].if).toBeUndefined();
+    expect(buildTest.steps[wait].env?.GH_TOKEN).toBe('${{ github.token }}');
+    const download = at(buildTest, 'Download build artifacts');
+    expect(buildTest.steps[download].with?.name).toBe('web-build');
+    expect(wait).toBe(download - 1);
+  });
+});
+
 describe('Electron download caches', () => {
   const pr = workflow('pr-checks.yml');
 
