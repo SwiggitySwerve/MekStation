@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
@@ -23,9 +23,11 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
+import { BattleView3D } from './BattleView3D';
 import { withholdUnmarkedFogTokens } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
+import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { WaypointLayer } from './overlays/WaypointLayer';
@@ -101,6 +103,23 @@ export function GameplayMapPanel({
   });
   const composerActive = Boolean(intentComposer?.composerActive);
   const composedLegs = intentComposer?.composedLegs ?? [];
+  const view3d = controls.view3d;
+  const view3dToggleRef = useRef<HTMLButtonElement>(null);
+  // A lost context unmounts the 3D view; keep keyboard focus on the toggle
+  // rather than letting it fall to the page body. The map controls swap
+  // layout (and remount the toggle) in the same commit, so focus after it.
+  const focusView3dToggle = useCallback(() => {
+    queueMicrotask(() => view3dToggleRef.current?.focus());
+  }, []);
+  // The 3D board reads the same effective terrain HexMapDisplay derives.
+  const boardTerrain = useMemo(
+    () =>
+      buildEffectiveHexTerrainFromProjectionFrame(
+        hexTerrain,
+        tacticalProjectionFrame,
+      ),
+    [hexTerrain, tacticalProjectionFrame],
+  );
   return (
     <ShellSlot id="map-center" ownerId="HexMapDisplay">
       <div
@@ -140,6 +159,29 @@ export function GameplayMapPanel({
           onTokenClick={controls.handleTokenClick}
           onTokenDoubleClick={controls.handleTokenDoubleClick}
           onInteractionReady={onInteractionReady}
+          view3dToggle={{
+            pressed: view3d.enabled,
+            onToggle: view3d.toggle,
+            buttonRef: view3dToggleRef,
+          }}
+          boardOverride={
+            view3d.active
+              ? ({ validTargetUnitIds }) => (
+                  <BattleView3D
+                    radius={session.config.mapRadius}
+                    hexTerrain={boardTerrain}
+                    tokens={tokens}
+                    validTargetUnitIds={validTargetUnitIds}
+                    onHexClick={controls.handleHexClick}
+                    onHexHover={onHexHover}
+                    onTokenClick={controls.handleTokenClick}
+                    onTokenDoubleClick={controls.handleTokenDoubleClick}
+                    onContextLost={view3d.markContextLost}
+                    onUnmountWithFocus={focusView3dToggle}
+                  />
+                )
+              : undefined
+          }
           svgOverlayChildren={
             <>
               {physicalAttackIntent ? (
@@ -169,7 +211,8 @@ export function GameplayMapPanel({
                 }}
                 onCenterAt={controls.handleMinimapCenterAt}
                 onDragPan={controls.handleMinimapDragPan}
-                minimapVisible={controls.minimapVisible}
+                // The minimap drives the hidden SVG camera, so it hides in 3D.
+                minimapVisible={controls.minimapVisible && !view3d.active}
                 helpOpen={controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />
@@ -183,6 +226,16 @@ export function GameplayMapPanel({
           }
           className="h-full"
         />
+        {view3d.notice && (
+          <div
+            className="bg-surface-deep/90 text-text-theme-primary absolute top-2 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+            role="status"
+            data-testid="battle-view-3d-notice"
+            data-battle-view-3d-status={view3d.status}
+          >
+            {view3d.notice}
+          </div>
+        )}
         <PhaseChangeAnnouncer
           phase={session.currentState.phase}
           turn={session.currentState.turn}
