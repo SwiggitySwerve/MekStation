@@ -29,6 +29,7 @@ import {
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import { unitLoaderService } from '@/services/units/unitLoaderService';
 import {
   getCapitalShipView,
   mapCapitalDefinitionToView,
@@ -551,5 +552,37 @@ describe('capital custom-record read-only lifecycle', () => {
     const tab = useTabManagerStore.getState().tabs.at(-1)!;
     expect(getCapitalShipView(tab.id)?.sourceDefinition?.id).toBe(id);
     expect(getUnitStore(tab.id)).toBeUndefined();
+  });
+
+  it('opens no tab and does not navigate when the page is left mid-open', async () => {
+    mockDetailId = seed({ ...readCapital(capitalFiles[0]), family: 'capital' });
+    const { unmount } = render(<CustomUnitDetailPage />);
+    const open = await screen.findByRole('button', { name: 'Open read-only' });
+    const realList = customUnitApiService.list.bind(customUnitApiService);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const list = jest
+      .spyOn(customUnitApiService, 'list')
+      .mockImplementation(async () => {
+        const entries = await realList();
+        await held;
+        return entries;
+      });
+    const loadUnit = jest.spyOn(unitLoaderService, 'loadUnit');
+    try {
+      await userEvent.click(open);
+      await waitFor(() => expect(list).toHaveBeenCalled());
+      unmount();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(loadUnit).not.toHaveBeenCalled();
+      expect(useTabManagerStore.getState().tabs).toHaveLength(0);
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+      loadUnit.mockRestore();
+    }
   });
 });

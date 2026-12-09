@@ -14,6 +14,11 @@ const sources = {
   mech: 'battlemechs/2-star-league/standard/Atlas AS7-D.json',
   capital: 'capital/Achilles (2582).json',
 };
+// Relies on Turbopack keeping export names as quoted strings. The match is not
+// unique to the loader chunk: the customizer route chunk contains it too, so a
+// matching request after the click does not by itself prove deferral. The
+// Opening… toBeDisabled check below is what separates deferred from eager
+// loading (an eager base build fails there).
 const loaderChunkSource = /"loadUnitIntoTab"|async function loadUnitIntoTab\(/;
 
 for (const family of ['mech', 'capital'] as const) {
@@ -127,7 +132,6 @@ for (const failure of [false, true]) {
       if (!armed || !route.request().url().endsWith('.js'))
         return route.continue();
       const response = await route.fetch();
-      // Production chunks keep the export name only as a quoted string.
       if (!loaderChunkSource.test(await response.text()))
         return route.fulfill({ response });
       intercepted = true;
@@ -159,9 +163,10 @@ for (const failure of [false, true]) {
       release();
       if (failure) {
         await expect(
-          page
-            .getByRole('alert')
-            .filter({ hasText: 'Could not open this unit from the library' }),
+          page.getByRole('alert').filter({
+            hasText:
+              'Could not open this unit from the library. Reload the page and try again.',
+          }),
         ).toBeVisible();
         await expect(heading).toBeVisible();
         await expect(

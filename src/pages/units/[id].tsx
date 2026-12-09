@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { UnitData } from '@/pages-modules/units/detail.types';
 
@@ -44,6 +44,14 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
+  // Leaving the page while the loader chunk downloads must not open a tab.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const readOnly = isReadOnlyUnitDefinition({
     family: unit.parsedData.family,
     unitType: unit.unitType,
@@ -72,6 +80,7 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
           },
           setIsLoadDialogOpen: () => undefined,
           setIsLoadingUnit: setOpening,
+          isCurrent: () => mounted.current,
           showToast: (config) => {
             if (config.variant === 'error') setOpenError(config.message);
           },
@@ -79,7 +88,7 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
       })
       .catch(() => {
         setOpenError(
-          'Could not open this unit from the library. Please try again.',
+          'Could not open this unit from the library. Reload the page and try again.',
         );
         setOpening(false);
       });
