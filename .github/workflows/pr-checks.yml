@@ -738,13 +738,6 @@ jobs:
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
   #   - shard 4 runs the roadmap project when the roadmap gate is on (moved
   #     from Static Checks, its critical path, in P1b lever 2).
-  # The combat suite and the roadmap closure-proof file are each one long
-  # single-worker file (46-84 s and 93-162 s on hosted runs), so they run in
-  # the background on one core while the unit shard runs on the other three
-  # (scripts/ci/background-step.mjs), and report in their own step. Neither
-  # writes into the tree outside .next/, which the result cache's file index
-  # and the unit tests never read. The other roadmap files write a temporary
-  # ledger under openspec/planning/, so they run after the unit shard.
   # The shard planner gives each shard less Jest work for that extra work
   # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
@@ -762,10 +755,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    env:
-      ROADMAP_BACKGROUND_SUITE: scripts/__tests__/roadmap-loop-closure-proof.test.ts
-      # A background suite runs on shard 3 or 4 when its gate is on.
-      BACKGROUND_SUITE: ${{ (matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true') || (matrix.shard == 4 && needs.detect-changes.outputs.roadmap == 'true') }}
 
     steps:
       - name: Checkout code
@@ -824,25 +813,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-pr-
 
-      - name: Start the shard's single-worker suite in the background
-        if: ${{ env.BACKGROUND_SUITE == 'true' }}
-        run: |
-          if [ "${{ matrix.shard }}" = 3 ]; then
-            node scripts/ci/background-step.mjs start combat-suite -- npm run validate:combat -- --maxWorkers=1
-          else
-            node scripts/ci/background-step.mjs start roadmap-closure -- npx jest --selectProjects roadmap --ci --maxWorkers=1 --runTestsByPath "$ROADMAP_BACKGROUND_SUITE"
-          fi
-        env:
-          JEST_SPLIT_CORPUS: 'true'
-
       - name: Run unit test shard
         run: >-
           node scripts/jest/cached-tests.js --project unit
           --shard ${{ matrix.shard }}/4 --verify-hits 3
           ${{ github.event_name != 'pull_request' && '--uncached' || '' }}
           --report jest-results-unit-${{ matrix.shard }}.json
-          -- --ci --cacheDirectory=.jest-cache
-          --maxWorkers=${{ env.BACKGROUND_SUITE == 'true' && 3 || 4 }}
+          -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
           JEST_SPLIT_CORPUS: 'true'
@@ -907,23 +884,17 @@ jobs:
           key: ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
       # Shard 3: combat catalog/test/spec consistency
-      # (scripts/validate-combat-suite.mjs) when combat inputs changed,
-      # started in the background before the unit shard.
+      # (scripts/validate-combat-suite.mjs) when combat inputs changed.
       - name: Validate Combat Suite
         if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
-        run: node scripts/ci/background-step.mjs wait combat-suite
+        run: npm run validate:combat
 
       # Shard 4: the roadmap Jest project (config/jest/corpus-suites.js),
       # tooling tests that spawn the scripts/qc roadmap tools and read
-      # openspec/ files, when the roadmap gate is on. The closure-proof file
-      # ran in the background; this step runs the rest, then reports it.
+      # openspec/ files, when the roadmap gate is on.
       - name: Roadmap tooling tests
         if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.roadmap == 'true' }}
-        run: |
-          rc=0
-          npx jest --selectProjects roadmap --ci --testPathIgnorePatterns "$ROADMAP_BACKGROUND_SUITE" || rc=$?
-          node scripts/ci/background-step.mjs wait roadmap-closure || rc=$?
-          exit "$rc"
+        run: npx jest --selectProjects roadmap --ci
         env:
           JEST_SPLIT_CORPUS: 'true'
 

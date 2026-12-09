@@ -146,12 +146,11 @@ describe('shard preload (work a CI job does besides its Jest shard)', () => {
     expect([...loaded.shardOf.keys()].sort()).toEqual([...files].sort());
     const jest = (plan: typeof even) =>
       plan.loads.map((load, i) => load - (plan === loaded ? preload[i] : 0));
-    // shard 3, whose background combat suite costs its unit shard one worker,
-    // takes about 77,000 committed ms more than an even plan (about 19 s of Jest
-    // wall time at 4,157 committed ms per second), and shard 2, with the longer
-    // corpus half, about 31,000 less
-    expect(jest(loaded)[2] - jest(even)[2]).toBeGreaterThan(60000);
-    expect(jest(even)[1] - jest(loaded)[1]).toBeGreaterThan(20000);
+    // shard 4, which carries the roadmap tooling tests, takes about 186,000
+    // committed ms less (about 45 s of Jest wall time at 4,157 committed ms per
+    // second), and shard 1, with the lightest extra work, about 122,000 more
+    expect(jest(even)[3] - jest(loaded)[3]).toBeGreaterThan(150000);
+    expect(jest(loaded)[0] - jest(even)[0]).toBeGreaterThan(100000);
     // and the totals, preload included, end up level
     const spread = Math.max(...loaded.loads) - Math.min(...loaded.loads);
     expect(spread).toBeLessThan(0.02 * Math.max(...loaded.loads));

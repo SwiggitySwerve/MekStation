@@ -42,19 +42,17 @@ function loadDurations(
  * (committed ms), so the Jest share of the busiest job is smaller. Keyed
  * `<project>/<shardCount>`; a project and count with no entry get an even plan.
  *
- * `unit/4` follows the pr-checks.yml job layout. Shards 1 and 2 also run a corpus
- * shard after the unit shard: 50 s and 53 s (median Jest time 43 s and 46 s plus
- * about 7 s of listing and keying, 8 uncached runs each, 2026-12-07/09). Shards 3
- * and 4 run one long single-worker suite in the background (the Validate Combat
- * Suite, median 80 s; the roadmap closure-proof file, most of the roadmap step's
- * median 127 s), so their unit shard runs on 3 workers instead of 4: about 15%
- * slower (Lane B measured 4 workers 10-20% faster), 27 s of a 205 s shard. Shard 4
- * then runs the other roadmap files, 25 s. Seconds become weight at 4,157
- * committed ms per second (the 2026-12-07/09 uncached runs measured 4,100-4,500 on
- * shards 1-3). Each preload is weighed whether or not its gate is on. Re-measure
- * these when the job layout changes.
+ * `unit/4` follows the pr-checks.yml job layout: shards 1 and 2 also run a corpus
+ * shard (medians 46 s and 60 s), shard 3 the Validate Combat Suite (median 75 s),
+ * measured on main pushes 44380502881, 44382241623, 44384341452, 44387833172 and
+ * 44389999021 (2026-11-18), and shard 4 the roadmap tooling tests (median 120 s
+ * over the 33 Static Checks runs that ran them, 2026-11-18/19). Seconds become
+ * weight at 4,157 committed ms per second, the rate measured for the earlier
+ * 3-shard layout (its unit steps ran 231 s for a planned 960,000 each). Each
+ * preload is weighed whether or not its gate is on. Re-measure these when the job
+ * layout changes.
  */
-const SHARD_PRELOAD_MS = { 'unit/4': [208000, 220000, 112000, 216000] };
+const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 499000] };
 
 /**
  * The preload for a shard plan over tests of the given projects (their display
