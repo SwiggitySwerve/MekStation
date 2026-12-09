@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines the vault synchronization and sharing system for MekStation, including peer-to-peer real-time sync, bundle export/import, and selective content sharing. This specification covers both live P2P synchronization via WebRTC and asynchronous bundle-based sharing via signed files.
-
 ## Requirements
-
 ### Requirement: Peer Connection Management
 
 The system SHALL provide peer-to-peer connection capabilities for real-time vault synchronization.
@@ -274,6 +272,98 @@ The `useVaultImport` hook SHALL manage import state including file selection, pr
 - **THEN** all state is cleared: `file`, `fileContent`, `preview`, `conflicts`, `result`, `error`
 - **AND** `step` is set to `'idle'`
 - **AND** `importing` is set to `false`
+
+### Requirement: Failed Bundle Import Recovery
+
+The `useVaultImport` hook SHALL preserve returned `success: false` results and
+expose their error message, using "Import failed" when the message is empty.
+The hook SHALL clear `importing` and return to the
+entry path's existing recovery step rather than `complete`.
+
+#### Scenario: Failed file import retains its preview
+
+- **GIVEN** a bundle file has a populated preview
+- **WHEN** `importFile` receives an unsuccessful import result
+- **THEN** `step` is `preview` and the selected file and preview are retained
+- **AND** the error is exposed and `importing` is `false`
+- **AND** the dialog displays the preview and its recovery controls
+
+#### Scenario: Failed conflict-resolution import returns to preview
+
+- **GIVEN** a selected file has a preview and unresolved conflicts
+- **WHEN** `resolveConflicts` receives an unsuccessful import result
+- **THEN** `step` is `preview` with the existing preview retained
+- **AND** the error is exposed and `importing` is `false`
+
+#### Scenario: Failed string import returns to idle
+
+- **GIVEN** no file or preview has been selected
+- **WHEN** `importString` receives an unsuccessful import result
+- **THEN** `step` is `idle` and the preview remains `null`
+- **AND** the returned failure and its message are preserved
+- **AND** `importing` is `false`
+
+#### Scenario: Failed import has an empty message
+
+- **WHEN** the import service returns a failure with an empty message
+- **THEN** the hook exposes "Import failed" and uses the recovery step
+
+#### Scenario: Retrying a failed file import succeeds
+
+- **GIVEN** a failed file import has returned to its retained preview
+- **WHEN** the user retries and the import service returns success without conflicts
+- **THEN** `step` is `complete` and the previous error is cleared
+- **AND** `importing` is `false`
+
+### Requirement: Version View Request Isolation
+
+Version history and diff views SHALL accept data, errors, and loading completion
+only from the current request run. History refreshes after rollback SHALL obey
+the same rule. Changing item identity or unmounting SHALL invalidate pending
+work, including rollback callbacks associated with the previous item.
+
+#### Scenario: An older request completes after a newer request
+
+- **GIVEN** a version view starts a request and then starts a newer request
+- **WHEN** the older request succeeds or fails
+- **THEN** its data and error SHALL NOT replace the newer request's state
+- **AND** its completion SHALL NOT clear the newer request's loading indicator
+
+#### Scenario: The item changes during rollback
+
+- **GIVEN** a rollback POST or its history refresh is pending
+- **WHEN** the view changes to another item
+- **THEN** the old operation SHALL NOT alter the new item's history or errors
+- **AND** a stale POST completion SHALL NOT invoke the new view's rollback callback
+
+#### Scenario: A diff selection becomes invalid
+
+- **GIVEN** a diff request is pending or has failed
+- **WHEN** either version is zero or the source version is not older than the target
+- **THEN** the view SHALL clear diff data, loading, and error state
+- **AND** the invalidated request SHALL NOT restore any of those states
+
+### Requirement: Version Operation Error Reporting
+
+The version history panel SHALL distinguish history load failures from rollback
+failures. Rollback failure SHALL preserve loaded history and appear in the
+confirmation dialog. A successful rollback followed by a failed refresh SHALL
+report mutation success and refresh failure separately.
+
+#### Scenario: Rollback fails
+
+- **GIVEN** history is loaded and the rollback dialog is open
+- **WHEN** the rollback POST fails
+- **THEN** the dialog SHALL show the rollback error and permit retry
+- **AND** loaded history SHALL remain available
+- **AND** the successful rollback callback SHALL NOT run
+
+#### Scenario: Rollback succeeds but history refresh fails
+
+- **GIVEN** a rollback POST succeeds
+- **WHEN** its history refresh returns an HTTP error or rejects
+- **THEN** the rollback callback SHALL run exactly once and the dialog SHALL close
+- **AND** the view SHALL retain loaded history and report that rollback succeeded but refresh failed
 
 ## Data Model Requirements
 

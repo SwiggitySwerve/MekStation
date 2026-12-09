@@ -207,7 +207,7 @@ The system SHALL support data export and integrity verification.
 - **AND** result shows "Verified" or identifies broken links
 
 ### Requirement: Action Lifecycle Provenance Is Idempotent and Separate
-The authority SHALL preserve append-once provenance for accepted, rejected, vetoed, timed-out, and published command lifecycles. Accepted records SHALL link to committed batches and publication receipts. Rejected, vetoed, and timed-out records SHALL remain access-controlled audit facts and SHALL create no gameplay event, outbox row, projection mutation, or player delivery-sequence entry. Repeating the same terminal command identity SHALL return the existing audit record.
+The authority SHALL preserve append-once provenance for accepted, rejected, vetoed, timed-out, and published command lifecycles. Accepted records SHALL link to committed batches and publication receipts. Rejected, vetoed, and timed-out records SHALL remain access-controlled audit facts and SHALL create no gameplay event, outbox row, projection mutation, or player delivery-sequence entry. Repeating the same terminal command identity SHALL return the existing audit record. A rejected row SHALL appear in the action timeline and match-history export only when its server-derived actor principal equals the requesting viewer principal, including GM viewers. Other viewers SHALL receive no rejected command identity, class, timestamp, actor, or row. Committed-event projection SHALL retain its existing authorization rules. Timeline digests SHALL describe the requesting viewer's returned rows and MAY differ across viewers.
 
 #### Scenario: Invalid command is retried
 - **WHEN** the same invalid command identity and digest is delivered repeatedly
@@ -223,6 +223,18 @@ The authority SHALL preserve append-once provenance for accepted, rejected, veto
 - **WHEN** policy vetoes a pending action or its authoritative deadline expires
 - **THEN** one terminal lifecycle record SHALL preserve the safe reason and causal identity
 - **AND** no uncommitted requested mutation SHALL appear as gameplay fact
+
+#### Scenario: Sender reads a retained refusal
+- **GIVEN** an authorized player or GM submitted a refused command
+- **WHEN** that principal reads the action timeline or full match-history export
+- **THEN** both surfaces SHALL include that principal's own rejected row
+- **AND** the rejection SHALL remain durably available to server operators
+
+#### Scenario: Other viewers read after a refusal
+- **GIVEN** another principal's refused command is durably audited
+- **WHEN** a player, spectator, or GM requests history, a reconnect baseline, timeline, or full export
+- **THEN** the returned surfaces SHALL contain nothing about that refusal
+- **AND** previously committed events SHALL retain each viewer's existing projection
 
 ### Requirement: Private Audit Access Is Itself Auditable
 Every lookup, export attempt, retention action, or erasure/redaction of a GM-private record SHALL require current authorization and SHALL append a safe access-audit record without copying the private payload.
