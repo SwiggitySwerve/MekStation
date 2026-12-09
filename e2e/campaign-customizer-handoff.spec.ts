@@ -305,7 +305,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.evaluate(
       (unit) => {
         return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation', 4);
+          const request = indexedDB.open('mekstation');
           request.onerror = () => reject(request.error ?? new Error('idb'));
           request.onsuccess = () => {
             const tx = request.result.transaction('custom-units', 'readwrite');
@@ -407,7 +407,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.evaluate(
       (unit) => {
         return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation', 4);
+          const request = indexedDB.open('mekstation');
           request.onerror = () => reject(request.error ?? new Error('idb'));
           request.onsuccess = () => {
             const tx = request.result.transaction('custom-units', 'readwrite');
@@ -480,7 +480,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.evaluate(
       (unit) => {
         return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation', 4);
+          const request = indexedDB.open('mekstation');
           request.onerror = () => reject(request.error ?? new Error('idb'));
           request.onsuccess = () => {
             const tx = request.result.transaction('custom-units', 'readwrite');
@@ -535,7 +535,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     ).toHaveCount(0);
     await page.evaluate((id) => {
       return new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('mekstation', 4);
+        const request = indexedDB.open('mekstation');
         request.onerror = () => reject(request.error ?? new Error('idb'));
         request.onsuccess = () => {
           const tx = request.result.transaction('custom-units', 'readwrite');
