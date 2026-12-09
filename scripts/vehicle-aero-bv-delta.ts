@@ -33,6 +33,7 @@ import {
 } from '../src/utils/construction/contractBVUnitAdapter';
 import { mechBVTerms } from '../src/utils/construction/mechBV/bvTrace';
 import { protoMechBVTerms } from '../src/utils/construction/protomech';
+import { withProtoMechNativeIndices } from '../src/utils/construction/protomech/nativeTraceEnrichment';
 import {
   buildDeltaReport,
   JavaReference,
@@ -63,7 +64,7 @@ import { calculateUnitBV as gateBV } from './validate-bv-calculator';
 const Mech = UnitContract.options[0];
 const Contract = UnitContract.options[1];
 const personnel = new UnitTypeRegistry();
-const numericTerms = (value: object): NonNullable<IFigure['terms']> => {
+export const numericTerms = (value: object): NonNullable<IFigure['terms']> => {
   const terms = Object.fromEntries(
     Object.entries(value).filter(
       (entry): entry is [string, number] => typeof entry[1] === 'number',
@@ -169,7 +170,10 @@ export function calculateRow(
       const handler = new ProtoMechUnitHandler();
       const parsed = handler.parse(document.data.document);
       if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-      const b = handler.calculateBVBreakdown(parsed.data.unit);
+      const b = withProtoMechNativeIndices(
+        handler.calculateBVBreakdown(parsed.data.unit),
+        parsed.data.unit.equipment,
+      );
       return {
         path: input.path,
         sha256: input.sha256,

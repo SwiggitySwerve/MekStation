@@ -494,3 +494,165 @@ diagnostics. Tech filtering remains deferred under owner ruling O3.
 - **WHEN** calculating the 86 pinned canonical ProtoMechs
 - **THEN** handler and shared-dispatch BV SHALL each equal the actual pinned Java total
 - **AND** no construction-validity result SHALL move away from the pinned Java verdict
+
+### Requirement: ProtoMech Glider And Partial Wing Jump
+
+The editor SHALL show jump MP as pinned MegaMek `48fcb2f64` `ProtoMek.getJumpMP` (ProtoMek.java:452-492) gives it: the stored jump MP plus the Partial Wing bonus. A glider SHALL have no jump bonus of its own, because it is a WiGE unit that flies on its walk MP; the "gliding wings, +2 jump" rule SHALL NOT exist.
+
+#### Scenario: Partial Wing is the only jump bonus
+
+- **WHEN** a ProtoMech has a mounted Partial Wing
+- **THEN** the effective jump the editor shows SHALL be the stored jump MP plus 2, the standard-atmosphere bonus of ProtoMek.java:470-487, as MML 62bf193 `MovementView.java:456-465` shows
+- **AND** the bonus table (+3 very high or high, +2 standard or thin, +1 trace, otherwise 0, and 0 when the wing is not working or weather is ignored) SHALL be implemented once, by the pure `partialWingJumpBonus` owner that gameplay movement also uses
+- **AND** a unit without a Partial Wing SHALL show no effective-jump bonus, glider or not
+- **AND** BV and validation SHALL keep reading the stored jump MP, since the bonus applies only when weather is not ignored and BV ignores it
+
+#### Scenario: Glider jump control
+
+- **WHEN** a ProtoMech is a glider
+- **THEN** the editor's jump control SHALL be fixed at 0, as MML `MovementView.java:265-268` fixes it
+- **AND** changing a unit to a glider SHALL set its stored jump MP to 0
+- **AND** no validation rule SHALL be added, because the pinned verifier does not reject a glider's jump MP above 0 (TestProtoMek.java:454-457)
+
+#### Scenario: Legacy gliding wings field
+
+- **THEN** the `glidingWings` field SHALL remain in state, saved units and BV cache keys as an inert legacy field with no editor control and no rule
+- **AND** no saved format SHALL change
+
+#### Scenario: Recorded residuals
+
+- **THEN** the in-game Partial Wing bonus by atmosphere (+3 high or very high, +2 standard or thin, +1 trace, 0 otherwise) SHALL remain unimplemented in gameplay movement, to be routed to its owner
+- **AND** the jump cap, the glider weight rule and the ultraheavy jump rule SHALL be those of the ProtoMech Movement Construction Rules requirement (`TestProtoMek.maxJumpMP` and `correctMovement`), so that this requirement's editor jump lock is an editor input rule only and SHALL NOT be read as a validity rule
+
+### Requirement: ProtoMech Movement Construction Rules
+
+ProtoMech movement validity SHALL be the rules of pinned MegaMek `48fcb2f64` `TestProtoMek.correctMovement` (TestProtoMek.java:445-464) and `maxJumpMP` (TestProtoMek.java:84-92), implemented once in a pure owner that source validation and the editor validation rules both call. The owner SHALL NOT apply the weight-class walk and jump caps, a glider weight limit, a ban on an ultraheavy jumping, or a Myomer Booster weight class, none of which the pinned verifier has.
+
+#### Scenario: Jump and UMU cap
+
+- **WHEN** a ProtoMech's jump MP or UMU count is validated
+- **THEN** each SHALL be at most its original walk MP, or at most 1.5 times that rounded up when an Extended Jump Jet System (`S_IMPROVED`, MiscType.java:2054-2060) is mounted
+- **AND** a violation SHALL read "Exceeds maximum jump MP." or "Exceeds maximum UMU MP."
+- **AND** the Extended Jump Jet System SHALL be recognized by one predicate in the owner, because the equipment catalog has no entry or flag for it
+
+#### Scenario: Glider and quad minimums
+
+- **WHEN** a glider's running MP is below 4, or a quad's is below 3
+- **THEN** validation SHALL report "Glider ProtoMeks have a minimum flanking MP of 4." or "Quad ProtoMeks have a minimum running MP of 3."
+- **AND** the glider and quad checks SHALL be exclusive, as in the verifier
+
+#### Scenario: Agreement with the pinned verifier
+
+- **WHEN** the production handler validates the 86 canonical ProtoMechs and the 20 pinned synthetic variants of `fixtures/movement-java-verdicts.json`
+- **THEN** its movement findings SHALL equal Java's `correctMovement` verdict and message for every one
+- **AND** no validity result of a canonical unit SHALL move, since the 86 already agree with Java
+- **AND** a change that adds a finding SHALL only add one Java also reports
+
+#### Scenario: Scope boundary
+
+- **THEN** the editor's input clamps, jump lock and Myomer Booster control SHALL be governed by the ProtoMech Editor Movement Limits requirement, and not by this validity requirement
+
+### Requirement: ProtoMech Editor Movement Limits
+
+The editor's walk and jump inputs SHALL accept what MegaMekLab 62bf193 accepts for a ProtoMech, and SHALL NOT apply a weight-class walk or jump cap, a ban on an ultraheavy jumping, or a Myomer Booster weight class, none of which MML or the pinned verifier has. The limits SHALL be implemented once in a pure owner that reuses the movement rules owner's `protoMaxJumpMP`.
+
+#### Scenario: Walk limits
+
+- **WHEN** a walk MP is entered
+- **THEN** it SHALL be raised to the motive's minimum: biped 1, quad `floor(3 / 1.5)` = 2, glider `ceil(4 / 1.5)` = 3 (`MovementView.java:267,270,272`)
+- **AND** it SHALL be capped at the largest walk whose engine rating is a valid engine, rating at most 500, as MML refuses a walk whose engine is invalid (`PMStructureTab.recalculateEngineRating`, `:264-276`)
+- **AND** there SHALL be no weight-class walk cap
+
+#### Scenario: Jump limits
+
+- **WHEN** a jump MP is entered
+- **THEN** it SHALL be at most `TestProtoMek.maxJumpMP` for the unit: the walk MP, or 1.5 times it rounded up when an Extended Jump Jet System is mounted (`MovementView.java:233`)
+- **AND** a glider's jump SHALL be fixed at 0 and its control disabled (`MovementView.java:265-268,354`), while an ultraheavy's SHALL NOT be locked
+- **AND** lowering the walk MP below the jump MP, or choosing a motive with a lower limit, SHALL lower the jump MP to the new limit, as MML does (`MovementView.java:370-371`)
+
+#### Scenario: Pinned units are unchanged by re-applying their own values
+
+- **WHEN** each of the 86 canonical ProtoMechs re-applies its own walk MP, jump MP and chassis through the store
+- **THEN** its walk MP, jump MP, run MP and engine rating SHALL NOT change
+
+#### Scenario: Controls and defaults
+
+- **THEN** the Myomer Booster control SHALL carry no weight-class qualifier and SHALL be disabled only for a glider, keeping its stored value (`PMChassisView.java:230-231`)
+- **AND** the glider chassis label SHALL carry no weight qualifier
+- **AND** a new ProtoMech SHALL start at its motive's minimum walk, from `PMMainUI.createNewUnit` (`PMMainUI.java:140-147`)
+- **AND** the tonnage range and the ultraheavy label SHALL follow the ProtoMech Ultraheavy As Mass requirement
+
+### Requirement: ProtoMech Ultraheavy As Mass
+
+Ultraheavy SHALL be a mass above `TestProtoMek.MAX_STD_TONNAGE` (9 t), not a chassis. The editor SHALL offer the three motives Biped, Quad and Glider and one tonnage range, 2 to 15 t, for all of them, as MegaMekLab 62bf193 does (`PMChassisView.java:75-79,135-139,205-207`). A tonnage edit SHALL keep the walk MP and SHALL be refused, with its reason shown and nothing changed, when the resulting engine rating is not a valid engine (`PMStructureTab.java:446-456`, `recalculateEngineRating :264-276`).
+
+#### Scenario: One tonnage range for every motive
+
+- **WHEN** a ProtoMech of any motive is edited
+- **THEN** its tonnage SHALL be accepted from 2 to 15 t and clamped outside that range
+- **AND** selecting a motive SHALL NOT change the tonnage
+- **AND** the weight class and the status bar SHALL show Ultraheavy for any tonnage above 9 t
+
+#### Scenario: Canonical units above 9 t are unchanged by re-applying themselves
+
+- **WHEN** each of the 10 pinned ProtoMechs above 9 t (five bipeds, two quads, three gliders) re-applies its own chassis and tonnage through the store
+- **THEN** its chassis, tonnage, walk MP, jump MP, run MP, engine rating, structure and armor SHALL NOT change
+- **AND** a heavy biped SHALL load as a Biped, not as the deprecated `Ultraheavy` chassis value
+
+#### Scenario: A tonnage edit keeps the walk or is refused
+
+- **WHEN** the tonnage is edited
+- **THEN** the walk MP SHALL stay as it was, with the engine rating recomputed for it
+- **AND** when that engine rating is over 500 the edit SHALL be refused with the tonnage, the walk and the rating in the message, and the tonnage, walk and engine SHALL be unchanged
+- **AND** the walk MP SHALL NOT be reset to a function of the tonnage or silently clamped
+
+#### Scenario: Units saved with the Ultraheavy chassis
+
+- **WHEN** a draft or library record saved with `chassisType: "Ultraheavy"` is opened
+- **THEN** it SHALL read as a Biped with the tonnage it was saved with
+- **AND** its stored draft and library fingerprints SHALL still match, by a reviewed loader shim that projects a Biped above 9 t back to the legacy label, so no stored fingerprint is rewritten
+- **AND** the `Ultraheavy` value SHALL remain a deprecated member of the chassis enumeration so the replay schema and source model still parse
+
+### Requirement: Native ProtoMech complete construction mass
+
+SHALL compute native ProtoMech construction mass in one weight owner from engine,
+structure, controls, allocated armor, admitted equipment, per-shot ammunition and
+heat-neutral sinks, matching MegaMek 48fcb2f64 to the kilogram.
+
+SHALL resolve ProtoMech launcher mass through one native-family/rack multiplier
+table and mounted JJ, UMU, Myomer Booster, magnetic-clamp and partial-wing mass
+with their unit-dependent formulas rather than context-free catalog zeros.
+
+SHALL reuse the existing heat-neutral weapon and linked-load owners, excluding
+ammunition-fed chemical-laser heat while retaining native plasma heat.
+
+#### Scenario: Synthetic propulsion and launcher weight
+
+- **WHEN** loading the 20 pinned-Hydra synthetic designs through the production handler
+- **THEN** every component and total mass SHALL match the pinned original Java verifier
+- **AND** all 13 previously omitted weight failures SHALL be reported
+- **AND** the seven weight-valid designs SHALL retain their weight verdicts
+- **AND** propulsion mass SHALL follow mounts independently of movement fields
+
+#### Scenario: Canonical ProtoMech mass and validity
+
+- **WHEN** loading all 86 pinned canonical ProtoMechs
+- **THEN** every complete mass SHALL match the original Java verifier
+- **AND** Svartalfa 3 SHALL remain the only invalid canonical design
+- **AND** the valid SvartAlfa Ultra SHALL weigh 13,950 kg without chemical-laser sinks
+- **AND** existing ProtoMech BV inputs and results SHALL remain unchanged
+
+#### Scenario: Unavailable construction mass
+
+- **WHEN** a mount, engine, armor or heat requirement cannot be resolved
+- **THEN** a complete mass SHALL be unavailable with the missing input identified
+- **AND** a known subtotal SHALL remain available only when the core mass is known
+- **AND** validation SHALL use the known subtotal without inventing a zero mass
+
+#### Scenario: Formula boundaries and final rounding
+
+- **WHEN** resolving propulsion and clamp mounts at 5, 6, 9, 10 or 15 tons
+- **THEN** their masses SHALL match the corresponding original Java tiers
+- **AND** extended jump jets SHALL double only their own mass
+- **AND** ammunition SHALL retain per-bin kilogram ceiling
+- **AND** the complete component sum SHALL round to the nearest kilogram

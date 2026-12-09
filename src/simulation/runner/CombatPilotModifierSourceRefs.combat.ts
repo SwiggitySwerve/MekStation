@@ -180,7 +180,7 @@ export const MEGAMEK_COMM_IMPLANT_INDIRECT_FIRE_SOURCE_REFS = [
   ),
   mekstationDeviationRef(
     'MekStation runner indirect-fire coverage proves comm_implant reduces AttackDeclared indirect-fire modifiers and the selected-spotter event to-hit penalty.',
-    'src/simulation/runner/__tests__/weaponAttackIndirectFire.02.test.ts#L170-L202',
+    'src/simulation/runner/__tests__/weaponAttackIndirectFire.02.fragment.ts#L170-L202',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

@@ -1,5 +1,5 @@
 /**
- * Attack Intent slice (change `attack-phase-intent-composer`, ADR 0002
+ * Attack Intent slice (change `attack-phase-intent-composer`, design
  * D2/D6/D7).
  *
  * Pure reducers over the stored `IAttackIntentState` (`focusedTargetId` +

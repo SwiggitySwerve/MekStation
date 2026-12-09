@@ -45,6 +45,22 @@ export function battleArmorBVTerms(
     'squad.strength': b.squadSize,
   };
   replicateTroopers(terms, b.squadSize, { ...trooper, ...ammo });
+  // Native weapon values differ per trooper; squad-level terms are trooper 1's.
+  (b.nativeWeaponBVByTrooper ?? []).forEach((values, offset) => {
+    for (const { index, location, id, battleValue } of values) {
+      const key = `weapon.${index}.${location}.${id}`;
+      if (offset === 0) terms[key] = battleValue;
+      terms[`trooper.${offset + 1}.${key}`] = battleValue;
+    }
+  });
+  // Section totals follow the same rule: trooper 1 at squad level.
+  (b.nativeSectionBVByTrooper ?? []).forEach((sections, offset) => {
+    for (const [label, value] of Object.entries(sections)) {
+      const key = `section.${label}`;
+      if (offset === 0) terms[key] = value;
+      terms[`trooper.${offset + 1}.${key}`] = value;
+    }
+  });
   return terms;
 }
 

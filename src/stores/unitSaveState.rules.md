@@ -12,9 +12,33 @@ not import a store, browser storage, serializers, routing, or UI.
 - A browser draft is `pending`, `saved`, or `failed`. Only storage evidence
   establishes a completed write. A failed write can coexist with a successful
   library save.
-- The library state is `none`, `matched`, or `changed`. Matched and changed
+- The library state is `none`, `matched`, `saved-older-writer`, `changed`, or `unknown`. All states except none
   carry the last confirmed receipt. Original source provenance is not a receipt
   and a receipt does not assert that its version is the latest server version.
+
+The library comparison has one owner, `libraryState`. It decides in this order:
+
+1. No receipt: none.
+2. A receipt without a draft fingerprint: unknown, even when its library bytes
+   match. Because this check runs first, an unknown receipt is deliberately not
+   upgraded to saved-older-writer by rule 4.
+3. Equal library bytes: matched.
+4. Different library bytes on a receipt from an older writer (`writerVersion`
+   below `LIBRARY_WRITER_VERSION`) with an unedited draft
+   (`isModified === false`): saved-older-writer.
+5. Different library bytes with equal draft content: saved-older-writer.
+6. Anything else: the design changed.
+
+Rule 4 relies on every path that changes editor state going through actions
+that set `isModified`. A new path that changes state without setting it would
+let a version-0 receipt read as saved-older-writer and hide the user's change.
+
+No stored receipt, fingerprint algorithm or schema version is rewritten. The adapters pass
+both current fingerprints to this owner. Renderers share the wording and Save
+affordance from UnitSaveStatus; older-writer and unknown states never fall through
+to Changed Since. The pinned canonical editable snapshot guards the mechanism's
+limit: a future editor state-model change can move both fingerprints and classify
+the old receipt as changed.
 
 | Event                                   | Effect                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -31,9 +55,23 @@ and presented as a confirmed saved baseline.
 
 ## Compatibility boundary
 
-The persisted receipt remains `{ id, version, fingerprint, draftFingerprint? }`.
-`isModified`, existing storage keys, and Zustand envelopes remain readable.
-`SaveState` is an aggregate over those facts, not a new persisted field.
+The persisted receipt is
+`{ id, version, fingerprint, draftFingerprint?, writerVersion? }`.
+`createUnitLibrarySaveReceipt`, the one receipt constructor (library saves and
+versioned custom loads both use it), writes `writerVersion` from
+`LIBRARY_WRITER_VERSION`. A receipt without it was written before versioning
+and counts as 0; it is read as is and never rewritten. `isModified`, existing
+storage keys, and Zustand envelopes remain readable. `SaveState` is an
+aggregate over those facts, not a new persisted field.
+
+### Writer version bump policy
+
+Any change that makes the loader or the library writer recover or keep more
+facts moves library fingerprints for units the user never edited. Such a
+change bumps `LIBRARY_WRITER_VERSION` in the same PR, so those receipts read
+as saved-older-writer, not changed. Version 1 (S1) keeps the loaded BattleMech
+quirks, weapon quirks and publication source. Version 2 (PR-D1) keeps the
+crit-only CASE and electronics mounts the loader now recovers.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted
@@ -64,6 +102,28 @@ projection once, following the undefined/absence rule in
 `unitSaveFingerprints.ts`. In particular, a missing ProtoMech numeric armor type
 stays undefined in the projection; the adapter supplies no Standard armor
 default. Existing registry hydration/default behavior is retained.
+
+### Reviewed loader shim: the legacy ProtoMech `Ultraheavy` chassis (4.1-b3d)
+
+Ultraheavy is a mass above 9 t, not a chassis (MegaMekLab 62bf193
+`PMChassisView.java:205-207`), so the editor no longer stores
+`chassisType: "Ultraheavy"`; a biped of any tonnage is `Biped`. Drafts and
+library records saved before then still say `Ultraheavy`. The compatibility
+rule is, by C3's ruling for 4.1-b3d (D-b3d-1):
+
+- **Reading** maps the legacy value to `Biped` with the tonnage as saved
+  (`readSavedProtoChassis`, used by draft hydration in
+  `protoMechStoreRegistry.ts` and the library read in
+  `smallUnitDefinitionMapper.ts`). The save schema still accepts the value.
+- **Fingerprinting** projects a `Biped` above 9 t back to the label it was
+  fingerprinted with (`legacyProtoChassisLabel`, in `normalizedEditor`'s
+  ProtoMech case), so every stored draft and library fingerprint stays
+  byte-identical. Quads and gliders were never relabelled.
+- Stored fingerprints are never rewritten. The literals in
+  `__tests__/fixtures/protomech-ultraheavy-legacy.json` were captured from the
+  code at `901bbf314`, before the change, and must not be regenerated. A
+  `Biped` above 9 t created by the old editor was impossible (its tonnage clamp
+  was 2–9 t), so the projection cannot misread an old unit.
 
 The library loader attaches receipts only after validated, versioned custom
 loads. Canonical designs and read-only capital views acquire no receipt. UI

@@ -30,7 +30,15 @@ import { fileURLToPath } from 'node:url';
 
 import { expandSourceProvenanceVariants } from './expand-source-provenance-variants.mjs';
 import { expandUnitTypeRequirements } from './expand-unit-type-requirements.mjs';
-import { hoistUnionBranches } from './hoist-union-branches.js';
+import {
+  hoistUnionBranches,
+  ONCE_DECLARATION,
+} from './hoist-union-branches.js';
+import { createClauseRefiner } from './refine-conditional-clauses.mjs';
+import {
+  routeSafeParseIssues,
+  SAFE_PARSE_ISSUES_IMPORT,
+} from './route-safe-parse-issues.mjs';
 import { prepareSchemaDefinitions } from './schema-local-definitions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -44,6 +52,11 @@ const OUTPUT_DIR = join(REPO_ROOT, 'src', 'types', 'contracts', 'generated');
 // shapes still get generated so PR-A2 can wire them with a single edit
 // to the contracts barrel.
 const SHAPES = [
+  {
+    file: 'technology-advancements-schema.json',
+    stem: 'technology-advancements',
+    exportName: 'TechnologyAdvancementsContract',
+  },
   {
     file: 'source-provenance-schema.json',
     stem: 'source-provenance',
@@ -94,6 +107,10 @@ function generateOne(shape) {
   const sourceRel = `public/data/equipment/_schema/${shape.file}`;
   const prepared = prepareSchemaDefinitions(
     JSON.parse(readFileSync(sourcePath, 'utf-8')),
+    SHAPES.filter((registered) => registered.file !== shape.file).map(
+      (registered) =>
+        JSON.parse(readFileSync(join(SCHEMA_DIR, registered.file), 'utf-8')),
+    ),
   );
   const json = prepared.schema;
   // Unit versions share one schema fact across union branches and writers.
@@ -121,20 +138,37 @@ export const unitSchemaVersionOf = (unit: { readonly schemaVersion?: string }) =
       : shape.stem === 'source-provenance'
         ? expandSourceProvenanceVariants(json)
         : json;
+  // An object carrying a conjunction of conditional clauses renders them as one
+  // superRefine, not as a chain of unions in the type (see refine-conditional-clauses).
+  const refiner = createClauseRefiner((clause) =>
+    jsonSchemaToZod(clause, { parserOverride }),
+  );
+  function parserOverride(candidate) {
+    return version && JSON.stringify(candidate) === JSON.stringify(version)
+      ? 'UnitSchemaVersion'
+      : (refiner.override(candidate) ?? prepared.parserOverride(candidate));
+  }
   let body = jsonSchemaToZod(schema, {
     module: 'esm',
     name: shape.exportName,
     type: true,
-    parserOverride: (candidate) =>
-      version && JSON.stringify(candidate) === JSON.stringify(version)
-        ? 'UnitSchemaVersion'
-        : prepared.parserOverride(candidate),
+    parserOverride,
   });
   // A oneOf is rendered as a superRefine that rebuilds its branch schemas on
   // every validated value; build them once instead (see hoist-union-branches).
   const hoisted = hoistUnionBranches(body);
   body = hoisted.body;
-  if (prepared.declarations || versionDeclaration || hoisted.declarations)
+  const refined = refiner.declarations();
+  // The clause declarations call `once`; hoisted.declarations already declares it.
+  const clauseDeclarations = refined
+    ? (hoisted.declarations ? '' : ONCE_DECLARATION) + refined
+    : '';
+  if (
+    prepared.declarations ||
+    versionDeclaration ||
+    hoisted.declarations ||
+    clauseDeclarations
+  )
     body = body.replace(
       /(import[^\n]+\n)/,
       (importLine) =>
@@ -142,8 +176,17 @@ export const unitSchemaVersionOf = (unit: { readonly schemaVersion?: string }) =
         versionDeclaration +
         prepared.declarations +
         hoisted.declarations +
+        clauseDeclarations +
         '\n',
     );
+  // Inner parses collect issues without building an Error (see route-safe-parse-issues).
+  const routed = routeSafeParseIssues(body);
+  body = routed.count
+    ? routed.source.replace(
+        /(import[^\n]+\n)/,
+        (importLine) => importLine + SAFE_PARSE_ISSUES_IMPORT,
+      )
+    : routed.source;
   return HEADER(sourceRel) + '\n' + body;
 }
 

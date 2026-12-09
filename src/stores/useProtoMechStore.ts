@@ -23,12 +23,12 @@ import {
   computeRunMP,
   computeProtoStructure,
   computeProtoWalkMPForRating,
-  getProtoMPCaps,
+  clampProtoMovement,
   getProtoWeightClass,
-  PROTO_MAX_STANDARD_TONNAGE,
   PROTO_MAX_TONNAGE,
   PROTO_MIN_TONNAGE,
-  PROTO_MIN_ULTRAHEAVY_TONNAGE,
+  protoJumpLimit,
+  protoTonnageChangeError,
 } from '@/utils/construction/protomech';
 
 import { BV_AFFECTING_KEYS } from './protoMechBvKeys';
@@ -60,20 +60,13 @@ export type { ProtoMechStore } from './protoMechState';
  *       — Requirement: ProtoMech BV Breakdown on Unit State
  */
 /**
- * Tonnage range per chassis, as the Structure tab offers it (getTonnageOptions):
- * Ultraheavy 10–15 t, others 2–9 t. Java treats tonnage above
- * TestProtoMek.MAX_STD_TONNAGE (9) as Ultraheavy, up to MAX_TONNAGE (15), and
- * MegaMekLab clamps into the range on a chassis change (PMChassisView.refreshTonnage).
+ * One tonnage range, 2–15 t, for every motive: MegaMekLab's spinner is
+ * `SpinnerNumberModel(2, 2, 15, 1)` (PMChassisView.java:79). Ultraheavy is a mass above
+ * TestProtoMek.MAX_STD_TONNAGE (9), not a chassis (PMChassisView.java:205-207), so the
+ * range does not depend on the motive.
  */
-function clampProtoTonnage(tonnage: number, chassisType: ProtoChassis): number {
-  const ultraheavy = chassisType === ProtoChassis.ULTRAHEAVY;
-  return Math.max(
-    ultraheavy ? PROTO_MIN_ULTRAHEAVY_TONNAGE : PROTO_MIN_TONNAGE,
-    Math.min(
-      ultraheavy ? PROTO_MAX_TONNAGE : PROTO_MAX_STANDARD_TONNAGE,
-      tonnage,
-    ),
-  );
+function clampProtoTonnage(tonnage: number): number {
+  return Math.max(PROTO_MIN_TONNAGE, Math.min(PROTO_MAX_TONNAGE, tonnage));
 }
 
 export function createProtoMechStore(
@@ -135,26 +128,30 @@ export function createProtoMechStore(
           // Classification Actions
           // =================================================================
 
+          // MML keeps the walk on a tonnage edit and refuses the edit when the engine
+          // rating would be invalid (PMStructureTab.java:446-456); like setEngineRating,
+          // a refusal throws with the reason and leaves the store untouched.
           setTonnage: (tonnage) =>
             set((state) => {
-              const clampedTonnage = clampProtoTonnage(
-                tonnage,
+              const clampedTonnage = clampProtoTonnage(tonnage);
+              const refusal = protoTonnageChangeError(
+                clampedTonnage,
+                state.walkMP,
                 state.chassisType,
               );
-              const newCruiseMP = Math.max(1, 10 - clampedTonnage);
+              if (refusal !== undefined) throw new RangeError(refusal);
               return {
                 tonnage: clampedTonnage,
+                // The stored class is persisted and written into the saved record.
+                weightClass: getProtoWeightClass(clampedTonnage),
                 structureByLocation: computeProtoStructure(
                   clampedTonnage,
                   state.chassisType,
                   state.hasMainGun,
                 ),
-                cruiseMP: newCruiseMP,
-                walkMP: newCruiseMP,
-                flankMP: computeRunMP(newCruiseMP, state.hasMyomerBooster),
                 engineRating: computeProtoEngineRating(
                   clampedTonnage,
-                  newCruiseMP,
+                  state.walkMP,
                   state.chassisType,
                 ),
                 isModified: true,
@@ -171,15 +168,17 @@ export function createProtoMechStore(
 
           setChassisType: (chassisType) =>
             set((state) => {
-              const tonnage = clampProtoTonnage(state.tonnage, chassisType);
-              const weightClass = getProtoWeightClass(tonnage);
-              const caps = getProtoMPCaps(weightClass);
-              // Clamp walk MP to new caps
-              const walkMP = Math.min(state.walkMP, caps.walkMax);
-              // Ultraheavy cannot jump; Glider gains +2 via effectiveJumpMP at display time
-              const jumpMP =
-                chassisType === ProtoChassis.ULTRAHEAVY ? 0 : state.jumpMP;
-              // Gliding wings only valid on Glider chassis
+              // The tonnage range is the same for every motive, so it is kept.
+              const tonnage = state.tonnage;
+              // MML refreshes the movement spinners on a motive change: walk to the
+              // motive's minimum, jump to its limit (a glider's is 0).
+              const { walk: walkMP, jump } = clampProtoMovement({
+                walk: state.walkMP,
+                jump: state.jumpMP,
+                tonnage,
+                chassis: chassisType,
+                equipment: state.equipment,
+              });
               const glidingWings =
                 chassisType === ProtoChassis.GLIDER
                   ? state.glidingWings
@@ -200,7 +199,7 @@ export function createProtoMechStore(
                   walkMP,
                   chassisType,
                 ),
-                jumpMP,
+                jumpMP: jump,
                 glidingWings,
                 isModified: true,
                 lastModifiedAt: Date.now(),
@@ -248,12 +247,18 @@ export function createProtoMechStore(
 
           setWalkMP: (mp) =>
             set((state) => {
-              const weightClass = getProtoWeightClass(state.tonnage);
-              const caps = getProtoMPCaps(weightClass);
-              // Clamp to [1, cap]
-              const walkMP = Math.max(1, Math.min(mp, caps.walkMax));
+              // MML limits walk to the motive minimum and the engine, and snaps jump
+              // down when walk drops below it (MovementView.java:370-371).
+              const { walk: walkMP, jump: jumpMP } = clampProtoMovement({
+                walk: mp,
+                jump: state.jumpMP,
+                tonnage: state.tonnage,
+                chassis: state.chassisType,
+                equipment: state.equipment,
+              });
               return {
                 walkMP,
+                jumpMP,
                 cruiseMP: walkMP,
                 flankMP: computeRunMP(walkMP, state.hasMyomerBooster),
                 engineRating: computeProtoEngineRating(
@@ -267,11 +272,21 @@ export function createProtoMechStore(
             }),
 
           setJumpMP: (jumpMP) =>
-            set({
-              jumpMP: Math.max(0, jumpMP),
+            set((state) => ({
+              jumpMP: Math.max(
+                0,
+                Math.min(
+                  jumpMP,
+                  protoJumpLimit(
+                    state.walkMP,
+                    state.chassisType,
+                    state.equipment,
+                  ),
+                ),
+              ),
               isModified: true,
               lastModifiedAt: Date.now(),
-            }),
+            })),
 
           // =================================================================
           // Structure & Armor Actions

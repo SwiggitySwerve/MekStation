@@ -48,10 +48,8 @@ export function mapTechBase(source: string): TechBase {
   return TECH_BASE_MAP[normalized] ?? TechBase.INNER_SPHERE;
 }
 
-/** Native chassis technology, independent of mixed equipment (BLKFile.java:691-734). */
-export function isClanSourceChassis(type: string): boolean {
-  return /^clan\b/i.test(type) || /mixed\s*\(clan chassis\)/i.test(type);
-}
+// Compatibility facade; native BLK header rules belong to the common boundary.
+export { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 
 // ============================================================================
 // RULES LEVEL MAPPINGS
@@ -625,45 +623,19 @@ export function mapCockpitType(source: string): CockpitType {
 // ============================================================================
 
 /**
- * Map source config string to MechConfiguration enum
+ * Map a source config string to MechConfiguration the way the pinned loader
+ * does (MegaMek 48fcb2f64 MtfFile.java:283-310): case-sensitive `contains`
+ * tested in the order QuadVee, Quad, LAM, Tripod, and Biped for everything
+ * else, including an unmatched value. The OmniMek and FrankenMek suffixes never
+ * change the geometry.
  */
-const MECH_CONFIG_MAP: Record<string, MechConfiguration> = {
-  Biped: MechConfiguration.BIPED,
-  'Biped Omnimech': MechConfiguration.BIPED,
-  Quad: MechConfiguration.QUAD,
-  'Quad Omnimech': MechConfiguration.QUAD,
-  Tripod: MechConfiguration.TRIPOD,
-  'Tripod Omnimech': MechConfiguration.TRIPOD,
-  LAM: MechConfiguration.LAM,
-  QuadVee: MechConfiguration.QUADVEE,
-};
-
 export function mapMechConfiguration(source: string): MechConfiguration {
-  const normalized = source.trim();
+  const config = source.trim();
 
-  // Direct match
-  if (MECH_CONFIG_MAP[normalized]) {
-    return MECH_CONFIG_MAP[normalized];
-  }
-
-  // Fuzzy matching
-  const lowerSource = normalized.toLowerCase();
-
-  if (lowerSource.includes('quad') && lowerSource.includes('vee')) {
-    return MechConfiguration.QUADVEE;
-  }
-
-  if (lowerSource.includes('quad')) {
-    return MechConfiguration.QUAD;
-  }
-
-  if (lowerSource.includes('tripod')) {
-    return MechConfiguration.TRIPOD;
-  }
-
-  if (lowerSource.includes('lam')) {
-    return MechConfiguration.LAM;
-  }
+  if (config.includes('QuadVee')) return MechConfiguration.QUADVEE;
+  if (config.includes('Quad')) return MechConfiguration.QUAD;
+  if (config.includes('LAM')) return MechConfiguration.LAM;
+  if (config.includes('Tripod')) return MechConfiguration.TRIPOD;
 
   return MechConfiguration.BIPED;
 }
@@ -672,6 +644,6 @@ export function mapMechConfiguration(source: string): MechConfiguration {
  * Detect if config indicates an OmniMech
  */
 export function isOmniMechConfig(source: string): boolean {
-  const lowerSource = source.toLowerCase();
-  return lowerSource.includes('omni') || lowerSource.includes('omnimech');
+  // MegaMek 48fcb2f64 MtfFile.java:358: chassisConfig.contains("Omni").
+  return source.includes('Omni');
 }

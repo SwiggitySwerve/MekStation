@@ -2,7 +2,7 @@
  * Declarative CI-quality contracts consumed by
  * `scripts/qc/validate-openspec-ci-quality.mjs`.
  *
- * Two kinds of workflow contract live here:
+ * Workflow contracts live here:
  *
  * - `requiredWorkflowTokens` — tokens that must appear ANYWHERE in the
  *   pull-request workflow. Cheap, but satisfied by a substring in any
@@ -11,6 +11,8 @@
  *   named parsed YAML job. A gate that names the job it belongs to cannot be
  *   satisfied by the same command existing in a different lane (or in a
  *   comment), which is the failure mode the loose form allows.
+ * - `requiredOpenSpecStaticChecks` — named, unconditional OpenSpec steps in
+ *   static-checks, including strict validation and its regression tests.
  */
 import { loadBudgets } from '../ci/budget-config.mjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
@@ -38,6 +40,22 @@ export const requiredAggregatorNeeds = [
   'e2e',
 ];
 
+export const requiredOpenSpecStaticChecks = {
+  id: 'openspec-static-checks',
+  jobId: 'static-checks',
+  steps: [
+    {
+      name: 'Validate OpenSpec specs (strict)',
+      run: 'npm run openspec:validate',
+    },
+    {
+      name: 'Validate OpenSpec delta headers and regression tests',
+      run: 'node --test scripts/qc/openspec-delta-headers.test.mjs\nnpm run qc:openspec-ci:validate',
+    },
+  ],
+  stepIf: '${{ !cancelled() }}',
+};
+
 export const requiredWorkflowTokens = [
   {
     id: 'openspec-targets-main-prs',
@@ -54,6 +72,13 @@ export const requiredWorkflowTokens = [
   {
     id: 'typecheck-runs-typescript',
     tokens: ['name: Type Check', 'run: npm run typecheck'],
+  },
+  {
+    id: 'jest-dom-skip-list-is-safe',
+    tokens: [
+      'name: Check jest-dom skip list safety',
+      'run: node scripts/jest/jest-dom-usage.js --check',
+    ],
   },
   {
     id: 'schema-bridge-is-strict',
@@ -96,8 +121,12 @@ export const requiredWorkflowTokens = [
       'name: Build Test / ${{ matrix.platform }}',
       'platform: win',
       'platform: mac',
+      'name: Build unpacked Linux application',
+      'npx electron-builder --linux dir --publish never',
       'name: Build complete Linux installer and unpacked application',
       'npx electron-builder --linux tar.gz --publish never',
+      'name: Restore native module cache',
+      'path: desktop/.electron-native-cache',
     ],
   },
 ];
@@ -105,7 +134,7 @@ export const requiredWorkflowTokens = [
 /**
  * The per-PR browser gates (add-customizer-pr-regression-gate, and the seam
  * trust anchors of add-seam-trust-anchor-journeys) run in the `e2e` job, a
- * fixed two-shard matrix. Every token is scoped to that job block, so the
+ * fixed four-shard matrix. Every token is scoped to that job block, so the
  * contract pins the gate itself, not the workflow's vocabulary:
  *
  * - each shard fetches the record-sheet assets in ITS OWN checkout and
@@ -126,14 +155,16 @@ export const requiredWorkflowJobContracts = [
   {
     id: 'customizer-regressions-gate',
     jobId: 'e2e',
-    jobName: 'E2E (${{ matrix.shard }}/2)',
+    jobName: 'E2E (${{ matrix.shard }}/4)',
     requiredNeeds: ['detect-changes'],
     timeoutMinutes: budgets.timeouts.e2e.minutes,
-    matrixShards: [1, 2],
+    matrixShards: [1, 2, 3, 4],
     skipIf:
       "needs.detect-changes.outputs.code != 'true' && needs.detect-changes.outputs.e2e != 'true'",
     changeGateIf: E2E_CHANGE_GATE_IF,
-    uploadFailureIf: `failure() && (${E2E_CHANGE_GATE_IF})`,
+    // cancelled() too: a job cut off at its timeout after a failed step must still upload the
+    // trace and screenshot (failure() is false under cancellation; main-push 44249913235).
+    uploadFailureIf: `(failure() || cancelled()) && (${E2E_CHANGE_GATE_IF})`,
     // The gate writes its own report folder (the smoke suites write theirs
     // after it), and the failure upload must carry it.
     uploadPaths: [
@@ -141,11 +172,14 @@ export const requiredWorkflowJobContracts = [
       'playwright-report',
       'playwright-report-gates',
       'playwright-report-smoke',
+      'playwright-report-data',
     ],
     extraStepIfs: {
       'Upload E2E durations and test census': `always() && (${E2E_CHANGE_GATE_IF})`,
       'Run customizer library suite': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
       'Run tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
+      'Run data-keyed unit regression specs':
+        "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
     },
     setupAction: {
@@ -173,7 +207,7 @@ export const requiredWorkflowJobContracts = [
           '--project=chromium',
           ...gates.options,
           `--workers=${gates.workers}`,
-          '--shard=${{ matrix.shard }}/2',
+          '--shard=${{ matrix.shard }}/4',
           '--output=test-results/gates',
         ].join(' '),
         env: {
@@ -204,7 +238,7 @@ export const requiredPackageScripts = [
     tokens: [
       'validate:combat:gaps',
       '--expect-total=0',
-      '--expect-total=151',
+      '--expect-total=155',
       'npm run openspec:validate',
     ],
   },

@@ -113,6 +113,8 @@ export class ServerMatchSocketLifecycle {
 
   attach = (socket: IMatchSocket, playerId: string): void => {
     const existing = this.sockets.get(socket);
+    const previousPlayerId =
+      existing && existing.playerId !== playerId ? existing.playerId : null;
     if (existing) {
       // Defensive: caller re-attached the same socket. Kill the old
       // timer so we don't leak it. Real callers (the upgrade handler)
@@ -167,9 +169,16 @@ export class ServerMatchSocketLifecycle {
       socket,
       playerId,
       lastInboundAt: nowMs,
-      connectedAt: nowMs,
+      connectedAt:
+        existing && existing.playerId === playerId
+          ? existing.connectedAt
+          : nowMs,
       heartbeatTimer,
     });
+
+    if (previousPlayerId !== null && !this.hasPlayer(previousPlayerId)) {
+      this.deps.onLastSocketDropped(previousPlayerId);
+    }
   };
 
   /**

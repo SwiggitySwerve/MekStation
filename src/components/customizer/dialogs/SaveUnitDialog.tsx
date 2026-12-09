@@ -12,6 +12,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 
+import type { IArmorSaveLoss } from '@/services/units/unitLoaderService/armorSaveLoss';
+import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
+import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+
+import { UnrecoveredCriticalSlotsNotice } from '@/components/customizer/shared/UnrecoveredCriticalSlotsNotice';
+import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import {
   unitNameValidator,
@@ -31,7 +37,18 @@ import {
   SaveUnitDialogConstructionStatus,
   type ConstructionValidationState,
 } from './SaveUnitDialogConstructionStatus';
+import { SaveDialogFields } from './SaveUnitDialogFields';
+import {
+  SaveDialogFooter,
+  type SaveDialogStatus as ValidationStatus,
+} from './SaveUnitDialogFooter';
 import { SaveUnitDialogPreview } from './SaveUnitDialogPreview';
+import {
+  getSaveBlockedReason,
+  SaveUnitDialogSaveProgress,
+} from './SaveUnitDialogSaveProgress';
+import { useDeferredSave } from './useDeferredSave';
+import { useSaveConsent } from './useSaveConsent';
 
 // =============================================================================
 // Types
@@ -50,19 +67,17 @@ export interface SaveUnitDialogProps {
   currentUnitId?: string;
   /** Construction validation for the exact unit store being saved */
   constructionValidation: ConstructionValidationState;
+  /** The target unit's loader-owned list; never inferred by the dialog. */
+  unrecoveredCriticalSlots?: readonly IUnrecoveredCriticalSlot[];
+  criticalSlotSource?: IRawSerializedUnit;
+  armorSaveLoss?: IArmorSaveLoss;
+  lossTrackingUnknown?: boolean;
+  isRefreshingLossDiagnostics?: boolean;
   /** Called when save is confirmed */
   onSave: (chassis: string, variant: string, overwriteId?: string) => void;
   /** Called when dialog is cancelled */
   onCancel: () => void;
 }
-
-type ValidationStatus =
-  | 'idle'
-  | 'validating'
-  | 'valid'
-  | 'canonical-conflict'
-  | 'custom-conflict'
-  | 'error';
 
 function statusFromValidationResult(
   result: INameValidationResult,
@@ -145,132 +160,6 @@ function scheduleValidation(
   return setTimeout(validate, 300);
 }
 
-function SaveDialogFooter({
-  canSave,
-  isSaving,
-  handleSave,
-  handleSaveAsNew,
-  onCancel,
-  saveButtonClass,
-  status,
-  validationResult,
-}: {
-  canSave: boolean;
-  isSaving: boolean;
-  handleSave: () => void;
-  handleSaveAsNew: () => void;
-  onCancel: () => void;
-  saveButtonClass: string;
-  status: ValidationStatus;
-  validationResult: INameValidationResult | null;
-}) {
-  return (
-    <>
-      <button
-        onClick={onCancel}
-        disabled={isSaving}
-        className={cs.dialog.btnGhost}
-      >
-        Cancel
-      </button>
-
-      {status === 'custom-conflict' && validationResult?.suggestedName && (
-        <button
-          onClick={handleSaveAsNew}
-          disabled={isSaving}
-          className={cs.dialog.btnSecondary}
-        >
-          Save As New
-        </button>
-      )}
-
-      <button
-        onClick={handleSave}
-        disabled={!canSave}
-        className={`min-w-[100px] ${saveButtonClass}`}
-      >
-        {isSaving
-          ? 'Saving...'
-          : status === 'custom-conflict'
-            ? 'Overwrite'
-            : 'Save'}
-      </button>
-    </>
-  );
-}
-
-function SaveDialogFields({
-  chassis,
-  isSaving,
-  handleAutoSuggest,
-  handleChassisChange,
-  handleVariantChange,
-  hasConflict,
-  inputConflictClass,
-  variant,
-}: {
-  chassis: string;
-  isSaving: boolean;
-  handleAutoSuggest: () => void;
-  handleChassisChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  handleVariantChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  hasConflict: boolean;
-  inputConflictClass: string;
-  variant: string;
-}) {
-  return (
-    <>
-      <div>
-        <label
-          htmlFor="chassis"
-          className="text-text-theme-secondary mb-1 block text-sm font-medium"
-        >
-          Chassis Name
-        </label>
-        <input
-          id="chassis"
-          type="text"
-          value={chassis}
-          disabled={isSaving}
-          onChange={handleChassisChange}
-          placeholder="e.g., Atlas, Timber Wolf"
-          className={`${cs.dialog.input} ${inputConflictClass}`}
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="variant"
-          className="text-text-theme-secondary mb-1 block text-sm font-medium"
-        >
-          Variant Designation
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="variant"
-            type="text"
-            value={variant}
-            disabled={isSaving}
-            onChange={handleVariantChange}
-            placeholder="e.g., AS7-D, Prime"
-            className={`flex-1 ${cs.dialog.input} ${inputConflictClass}`}
-          />
-          {hasConflict && (
-            <button
-              onClick={handleAutoSuggest}
-              disabled={isSaving}
-              className={cs.dialog.btnSecondary}
-              title="Suggest unique name"
-            >
-              Suggest
-            </button>
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -282,12 +171,22 @@ export function SaveUnitDialog({
   initialVariant,
   currentUnitId,
   constructionValidation,
+  unrecoveredCriticalSlots,
+  criticalSlotSource,
+  armorSaveLoss,
+  lossTrackingUnknown = false,
+  isRefreshingLossDiagnostics = false,
   onSave,
   onCancel,
 }: SaveUnitDialogProps): React.ReactElement {
   // Form state
   const [chassis, setChassis] = useState(initialChassis);
   const [variant, setVariant] = useState(initialVariant);
+  const [isConfirmingLoss, setIsConfirmingLoss] = useState(false);
+  const lossCancelButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isConfirmingLoss) lossCancelButton.current?.focus();
+  }, [isConfirmingLoss]);
 
   // Validation state
   const [status, setStatus] = useState<ValidationStatus>('idle');
@@ -339,6 +238,7 @@ export function SaveUnitDialog({
   }, []);
 
   useEffect(() => {
+    setIsConfirmingLoss(false);
     if (isOpen) {
       setChassis(initialChassis);
       setVariant(initialVariant);
@@ -373,18 +273,36 @@ export function SaveUnitDialog({
     queueValidation(chassis, value);
   };
 
-  // Handle save action
-  const handleSave = () => {
-    if (!canSave) return;
-    if (status === 'custom-conflict' && validationResult?.conflictingUnitId) {
-      onSave(
-        chassis.trim(),
-        variant.trim(),
-        validationResult.conflictingUnitId,
-      );
+  // Runs when every check has settled: at click time, or later from the queue
+  // with the values the dialog then shows.
+  const submitSave = () => {
+    if (!isOpen || isSaving) return;
+    if (blockedReason) {
+      deferredSave.refuse(blockedReason);
+      return;
+    }
+    const overwriteRefusal = consent.overwriteRefusal();
+    if (overwriteRefusal) return deferredSave.refuse(overwriteRefusal);
+    if (hasLoss && !isConfirmingLoss) return setIsConfirmingLoss(true);
+    const lossRefusal = consent.lossRefusal();
+    if (lossRefusal) return deferredSave.refuse(lossRefusal);
+    if (overwriteTargetId) {
+      onSave(chassis.trim(), variant.trim(), overwriteTargetId);
     } else {
       onSave(chassis.trim(), variant.trim());
     }
+  };
+
+  // A click while checks are pending is queued, never dropped. Saving... is
+  // the visible reason a click during a save does nothing.
+  const handleSave = () => {
+    if (isSaving) return;
+    consent.record();
+    deferredSave.request();
+  };
+  const cancelLossConfirmation = () => {
+    deferredSave.cancel();
+    setIsConfirmingLoss(false);
   };
 
   // Handle save as new (different name to avoid conflict)
@@ -416,59 +334,137 @@ export function SaveUnitDialog({
     }
   };
 
-  // Determine button states
-  const canSave =
+  // Determine button states. Transient checks never disable the button: a
+  // click then waits for them. Only a settled reason or a running save does.
+  const hasNames = Boolean(chassis.trim() && variant.trim());
+  const isPending =
+    isOpen &&
     !isSaving &&
-    (status === 'valid' || status === 'custom-conflict') &&
-    constructionValidation.isValid &&
-    !constructionValidation.isLoading &&
-    !constructionValidation.isValidating;
+    (isRefreshingLossDiagnostics ||
+      status === 'validating' ||
+      (status === 'idle' && hasNames) ||
+      constructionValidation.isLoading ||
+      constructionValidation.isValidating);
+  const blockedReason = getSaveBlockedReason(
+    status,
+    validationResult,
+    constructionValidation,
+    hasNames,
+  );
+  const canClickSave = !isSaving && (isPending || blockedReason === null);
+  const consent = useSaveConsent({
+    status,
+    validationResult,
+    unrecoveredCriticalSlots,
+    lossTrackingUnknown,
+    armorSaveLoss,
+    isConfirmingLoss,
+  });
+  const { overwriteTargetId, hasLoss, lossFingerprint } = consent;
+  const deferredSave = useDeferredSave({
+    isOpen,
+    targetId: currentUnitId,
+    isPending,
+    resetKey: JSON.stringify([
+      chassis,
+      variant,
+      status,
+      overwriteTargetId,
+      blockedReason,
+      lossFingerprint,
+    ]),
+    submit: submitSave,
+  });
   const hasConflict =
     status === 'custom-conflict' || status === 'canonical-conflict';
 
   const inputConflictClass = getInputConflictClass(status);
-  const saveButtonClass = getSaveButtonClass(status, canSave);
+  const saveButtonClass = getSaveButtonClass(status, canClickSave);
 
   return (
     <DialogTemplate
       isOpen={isOpen}
-      onClose={onCancel}
+      onClose={isConfirmingLoss ? cancelLossConfirmation : onCancel}
       preventClose={isSaving}
-      title="Save Unit"
+      title={
+        isConfirmingLoss
+          ? armorSaveLoss
+            ? 'Save with armor loss?'
+            : 'Save with missing critical-slot entries?'
+          : 'Save Unit'
+      }
       className="mx-4 w-full max-w-lg"
       footer={
-        <SaveDialogFooter
-          canSave={canSave}
-          isSaving={isSaving}
-          handleSave={handleSave}
-          handleSaveAsNew={handleSaveAsNew}
-          onCancel={onCancel}
-          saveButtonClass={saveButtonClass}
-          status={status}
-          validationResult={validationResult}
-        />
+        isConfirmingLoss ? (
+          <>
+            <button
+              ref={lossCancelButton}
+              type="button"
+              className={cs.dialog.btnSecondary}
+              disabled={isSaving}
+              onClick={cancelLossConfirmation}
+            >
+              Cancel
+            </button>
+            <Button disabled={!canClickSave} onClick={handleSave}>
+              {isSaving ? 'Saving...' : 'Save anyway'}
+            </Button>
+          </>
+        ) : (
+          <SaveDialogFooter
+            canSave={canClickSave}
+            isSaving={isSaving}
+            handleSave={handleSave}
+            handleSaveAsNew={handleSaveAsNew}
+            onCancel={onCancel}
+            saveButtonClass={saveButtonClass}
+            status={status}
+            validationResult={validationResult}
+          />
+        )
       }
     >
-      <SaveDialogFields
-        chassis={chassis}
-        isSaving={isSaving}
-        handleAutoSuggest={handleAutoSuggest}
-        handleChassisChange={handleChassisChange}
-        handleVariantChange={handleVariantChange}
-        hasConflict={hasConflict}
-        inputConflictClass={inputConflictClass}
-        variant={variant}
+      <UnrecoveredCriticalSlotsNotice
+        entries={unrecoveredCriticalSlots}
+        source={criticalSlotSource}
+        armorSaveLoss={armorSaveLoss}
+        unknown={lossTrackingUnknown}
+        checking={isRefreshingLossDiagnostics}
       />
+      <SaveUnitDialogSaveProgress
+        isQueued={deferredSave.isQueued}
+        refusal={deferredSave.refusal}
+        confirmationReason={
+          isConfirmingLoss && !isPending ? blockedReason : null
+        }
+      />
+      {!isConfirmingLoss && (
+        <>
+          <SaveDialogFields
+            chassis={chassis}
+            isSaving={isSaving}
+            handleAutoSuggest={handleAutoSuggest}
+            handleChassisChange={handleChassisChange}
+            handleVariantChange={handleVariantChange}
+            hasConflict={hasConflict}
+            inputConflictClass={inputConflictClass}
+            variant={variant}
+          />
 
-      {/* Validation status */}
-      <div className="min-h-[24px]">
-        <ValidationStatusIndicator result={validationResult} status={status} />
-      </div>
+          {/* Validation status */}
+          <div className="min-h-[24px]">
+            <ValidationStatusIndicator
+              result={validationResult}
+              status={status}
+            />
+          </div>
 
-      <SaveUnitDialogConstructionStatus {...constructionValidation} />
+          <SaveUnitDialogConstructionStatus {...constructionValidation} />
 
-      {/* Preview */}
-      <SaveUnitDialogPreview chassis={chassis} variant={variant} />
+          {/* Preview */}
+          <SaveUnitDialogPreview chassis={chassis} variant={variant} />
+        </>
+      )}
     </DialogTemplate>
   );
 }

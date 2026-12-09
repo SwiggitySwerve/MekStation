@@ -23,7 +23,6 @@ import {
 } from '@/types/unit/ProtoMechInterfaces';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import {
-  getProtoMPCaps,
   getProtoWeightClass,
   PROTO_VALIDATION_RULE_IDS,
   RULE_PROTO_CHASSIS,
@@ -179,11 +178,20 @@ describe('useProtoMechStore actions', () => {
     expect(s.glidingWings).toBe(false);
   });
 
-  it('setChassisType(ULTRAHEAVY) forces jumpMP to 0', () => {
+  // MML locks only a glider's jump spinner (MovementView.java:265-268); the pinned
+  // Sprite Ultraheavy units jump 3 to 5.
+  it('setChassisType(BIPED) keeps an allowed jumpMP on a 13 t (ultraheavy-mass) biped', () => {
     const initial = createDefaultProtoMechState({ tonnage: 13 });
-    const store = createProtoMechStore({ ...initial, jumpMP: 3 });
-    store.getState().setChassisType(ProtoChassis.ULTRAHEAVY);
-    expect(store.getState().jumpMP).toBe(0);
+    // Jump 3 is within maxJumpMP only at walk 3 or more (the default walk is 1).
+    const store = createProtoMechStore({
+      ...initial,
+      walkMP: 4,
+      cruiseMP: 4,
+      jumpMP: 3,
+    });
+    store.getState().setChassisType(ProtoChassis.BIPED);
+    expect(store.getState().jumpMP).toBe(3);
+    expect(store.getState().tonnage).toBe(13);
   });
 
   it('setChassisType(GLIDER) preserves glidingWings when already set', () => {
@@ -199,10 +207,13 @@ describe('useProtoMechStore actions', () => {
 
   // ---- setWalkMP ----
 
-  it('setWalkMP clamps to weight-class cap (Medium cap = 6)', () => {
-    const store = makeStore(5); // Medium
-    store.getState().setWalkMP(99);
-    expect(store.getState().walkMP).toBe(6); // Medium cap
+  // MML has no weight-class walk cap; only the engine bounds walk (rating <= 500),
+  // PMStructureTab.recalculateEngineRating. A 5 t biped's engine allows walk 66.
+  it('setWalkMP stops at the engine bound, not a weight-class cap', () => {
+    const store = makeStore(5);
+    store.getState().setWalkMP(999);
+    expect(store.getState().walkMP).toBe(66);
+    expect(store.getState().engineRating).toBeLessThanOrEqual(500);
   });
 
   it('setWalkMP clamps minimum to 1', () => {
@@ -280,6 +291,12 @@ describe('getProtoWeightClass', () => {
     expect(getProtoWeightClass(10)).toBe(ProtoWeightClass.ULTRAHEAVY);
     expect(getProtoWeightClass(15)).toBe(ProtoWeightClass.ULTRAHEAVY);
   });
+
+  // Ultraheavy is any mass above TestProtoMek.MAX_STD_TONNAGE (PMChassisView.java:205-207).
+  it('is Ultraheavy above 9 t, not from 10 t', () => {
+    expect(getProtoWeightClass(9)).toBe(ProtoWeightClass.HEAVY);
+    expect(getProtoWeightClass(9.5)).toBe(ProtoWeightClass.ULTRAHEAVY);
+  });
 });
 
 // =============================================================================
@@ -320,56 +337,65 @@ describe('VAL-PROTO-CHASSIS (VAL-PROTO-CHASSIS)', () => {
     expect(result.passed).toBe(true);
   });
 
-  it('Glider on Medium tonnage (5 t) fails', () => {
-    const result = validateProtoChassis({
-      tonnage: 5,
-      chassisType: ProtoChassis.GLIDER,
-      jumpMP: 0,
-      myomerBooster: false,
-    });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.ruleId).toBe(RULE_PROTO_CHASSIS);
-    expect(result.findings[0]?.message).toMatch(/Glider/);
-  });
+  // TestProtoMek (MegaMek 48fcb2f64) has no glider weight rule; the three pinned
+  // Svartalfa gliders are 14 t. MML's tonnage spinner only moves a glider's minimum
+  // to 10 t when ultra and glider tech are legal (tech filtering, deferred).
+  it.each([5, 9, 14])(
+    'a Glider at %s t passes (no pinned weight rule)',
+    (t) => {
+      const result = validateProtoChassis({
+        tonnage: t,
+        chassisType: ProtoChassis.GLIDER,
+        jumpMP: 0,
+        myomerBooster: false,
+      });
+      expect(result.passed).toBe(true);
+    },
+  );
 
-  it('Ultraheavy with tonnage < 10 fails', () => {
-    const result = validateProtoChassis({
-      tonnage: 8,
-      chassisType: ProtoChassis.ULTRAHEAVY,
-      jumpMP: 0,
-      myomerBooster: false,
-    });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.message).toMatch(/Ultraheavy/);
-  });
+  // Ultraheavy is a mass above 9 t, not a chassis (PMChassisView.java:205-207), so no
+  // motive and tonnage disagree: the deprecated Ultraheavy value, which the editor never
+  // produces, is no longer held to 10 t or more. The range is VAL-PROTO-TONNAGE.
+  it.each([ProtoChassis.BIPED, ProtoChassis.QUAD, ProtoChassis.ULTRAHEAVY])(
+    'a %s at 8 t has no chassis finding',
+    (chassisType) => {
+      const result = validateProtoChassis({
+        tonnage: 8,
+        chassisType,
+        jumpMP: 0,
+        myomerBooster: false,
+      });
+      expect(result.passed).toBe(true);
+      expect(result.findings).toEqual([]);
+    },
+  );
 
   it('Ultraheavy 10–15 t passes (Ares fixture)', () => {
     const result = validateProtoChassis(ARES_SNAPSHOT);
     expect(result.passed).toBe(true);
   });
 
-  it('Ultraheavy with jumpMP > 0 fails', () => {
+  // Pinned Sprite Ultraheavy ProtoMechs jump 3 to 5 and Java accepts them
+  // (fixtures/movement-java-verdicts.json); nothing in TestProtoMek forbids it.
+  it('Ultraheavy with jumpMP > 0 passes', () => {
     const result = validateProtoChassis({
       tonnage: 13,
       chassisType: ProtoChassis.ULTRAHEAVY,
       jumpMP: 2,
       myomerBooster: false,
     });
-    expect(result.passed).toBe(false);
-    expect(
-      result.findings.some((f) => f.message.includes('cannot have jump')),
-    ).toBe(true);
+    expect(result.passed).toBe(true);
   });
 
-  it('Myomer Booster on Heavy class fails', () => {
+  // Pinned Gorgon 6 (8 t) mounts a Myomer Booster and Java accepts it.
+  it('Myomer Booster on Heavy class passes', () => {
     const result = validateProtoChassis({
       tonnage: 9,
       chassisType: ProtoChassis.BIPED,
       jumpMP: 0,
       myomerBooster: true,
     });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.message).toMatch(/Myomer Booster/);
+    expect(result.passed).toBe(true);
   });
 });
 
@@ -383,38 +409,78 @@ describe('VAL-PROTO-MP', () => {
     expect(result.passed).toBe(true);
   });
 
-  it('Ultraheavy with jumpMP > 0 emits "Ultraheavy cannot jump"', () => {
+  it('Ultraheavy with jumpMP <= walk passes, as the pinned Sprite UH units do', () => {
     const result = validateProtoMP({
       tonnage: 13,
       chassisType: ProtoChassis.ULTRAHEAVY,
-      walkMP: 2,
-      jumpMP: 1,
-    });
-    expect(result.passed).toBe(false);
-    expect(
-      result.findings.some((f) => f.message.includes('Ultraheavy cannot jump')),
-    ).toBe(true);
-  });
-
-  it('Medium walk cap = 6 — walkMP 6 passes', () => {
-    const result = validateProtoMP({
-      tonnage: 5,
-      chassisType: ProtoChassis.BIPED,
-      walkMP: 6,
-      jumpMP: 0,
+      walkMP: 3,
+      jumpMP: 3,
     });
     expect(result.passed).toBe(true);
   });
 
-  it('Medium walk cap = 6 — walkMP 7 fails', () => {
-    const result = validateProtoMP({
-      tonnage: 5,
+  it('has no weight-class walk cap (pinned Siren: 3 t, walk 10)', () => {
+    expect(
+      validateProtoMP({
+        tonnage: 3,
+        chassisType: ProtoChassis.BIPED,
+        walkMP: 10,
+        jumpMP: 0,
+      }).passed,
+    ).toBe(true);
+    expect(
+      validateProtoMP({
+        tonnage: 5,
+        chassisType: ProtoChassis.BIPED,
+        walkMP: 7,
+        jumpMP: 0,
+      }).passed,
+    ).toBe(true);
+  });
+
+  it("reports Java's jump cap: walk MP, or 1.5 times it with an Extended Jump Jet", () => {
+    const base = {
+      tonnage: 6,
       chassisType: ProtoChassis.BIPED,
-      walkMP: 7,
-      jumpMP: 0,
+      walkMP: 4,
+    };
+    const over = validateProtoMP({ ...base, jumpMP: 5 });
+    expect(over.passed).toBe(false);
+    expect(over.findings[0]).toMatchObject({
+      ruleId: RULE_PROTO_MP,
+      message: 'Exceeds maximum jump MP.',
     });
-    expect(result.passed).toBe(false);
-    expect(result.findings[0]?.ruleId).toBe(RULE_PROTO_MP);
+    expect(
+      validateProtoMP({
+        ...base,
+        jumpMP: 6,
+        equipmentPlacements: [
+          {
+            equipmentId: 'ExtendedJumpJetSystem',
+            location: ProtoLocation.TORSO,
+          },
+        ],
+      }).passed,
+    ).toBe(true);
+  });
+
+  it('reports the quad running minimum and the glider flank minimum', () => {
+    expect(
+      validateProtoMP({
+        tonnage: 5,
+        chassisType: ProtoChassis.QUAD,
+        walkMP: 1,
+        jumpMP: 0,
+      }).findings.map((f) => f.message),
+    ).toEqual(['Quad ProtoMeks have a minimum running MP of 3.']);
+    expect(
+      validateProtoMP({
+        tonnage: 3,
+        chassisType: ProtoChassis.GLIDER,
+        walkMP: 2,
+        jumpMP: 0,
+      }).findings.map((f) => f.message),
+    ).toEqual(['Glider ProtoMeks have a minimum flanking MP of 4.']);
   });
 
   it('Nuthatch Light with max walk/jump (8/8) passes', () => {
@@ -580,32 +646,6 @@ describe('validateProtoMech (aggregate)', () => {
   });
 });
 
-// =============================================================================
-// MP cap helper
-// =============================================================================
-
-describe('getProtoMPCaps', () => {
-  it('Light: walkMax 8, jumpMax 8', () => {
-    const caps = getProtoMPCaps(ProtoWeightClass.LIGHT);
-    expect(caps.walkMax).toBe(8);
-    expect(caps.jumpMax).toBe(8);
-  });
-
-  it('Medium: walkMax 6, jumpMax 6', () => {
-    const caps = getProtoMPCaps(ProtoWeightClass.MEDIUM);
-    expect(caps.walkMax).toBe(6);
-    expect(caps.jumpMax).toBe(6);
-  });
-
-  it('Heavy: walkMax 4, jumpMax 4', () => {
-    const caps = getProtoMPCaps(ProtoWeightClass.HEAVY);
-    expect(caps.walkMax).toBe(4);
-    expect(caps.jumpMax).toBe(4);
-  });
-
-  it('Ultraheavy: walkMax 3, jumpMax 0', () => {
-    const caps = getProtoMPCaps(ProtoWeightClass.ULTRAHEAVY);
-    expect(caps.walkMax).toBe(3);
-    expect(caps.jumpMax).toBe(0);
-  });
-});
+// The weight-class walk and jump cap table that stood here has no counterpart in
+// MegaMekLab 62bf193 or the pinned verifier; the editor limits that replace it are
+// tested in utils/construction/protomech/__tests__/movementLimits.test.ts.

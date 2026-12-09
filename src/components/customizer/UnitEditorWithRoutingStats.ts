@@ -12,8 +12,10 @@ import type { InternalStructureType } from '@/types/construction/InternalStructu
 import type { IComponentTechBases } from '@/types/construction/TechBaseConfiguration';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
+import { useStableEditableMechProjectionInput } from '@/hooks/useEditableMechProjectionInput';
 import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
@@ -56,6 +58,7 @@ interface UnitEditorStatsInput {
   engineRating: number;
   gyroType: GyroType;
   internalStructureType: InternalStructureType;
+  frankenStructure?: ISerializedStructure;
   cockpitType: CockpitType;
   heatSinkType: HeatSinkType;
   heatSinkCount: number;
@@ -80,19 +83,16 @@ export function useUnitEditorRoutingStats(
   input: UnitEditorStatsInput,
 ): UnitEditorStatsResult {
   const {
-    bvContext,
     unitName,
-    chassis,
-    model,
     tonnage,
     configuration,
-    techBase,
     techBaseMode,
     componentTechBases,
     engineType,
     engineRating,
     gyroType,
     internalStructureType,
+    frankenStructure,
     cockpitType,
     heatSinkType,
     heatSinkCount,
@@ -124,6 +124,7 @@ export function useUnitEditorRoutingStats(
       engineRating,
       gyroType,
       internalStructureType,
+      frankenStructure,
       cockpitType,
       heatSinkType,
       heatSinkCount,
@@ -136,6 +137,7 @@ export function useUnitEditorRoutingStats(
       engineRating,
       gyroType,
       internalStructureType,
+      frankenStructure,
       cockpitType,
       heatSinkType,
       heatSinkCount,
@@ -152,53 +154,15 @@ export function useUnitEditorRoutingStats(
     configuration,
   );
 
+  // The BV projection input comes from the one owner (buildEditableMechProjectionInput); this hook
+  // only supplies its state (the parameters, with the unit name under `name`).
+  const projectionInput = useStableEditableMechProjectionInput({
+    ...input,
+    name: unitName,
+  });
   const editableMech = useMemo(
-    () =>
-      projectEditableMech(
-        {
-          name: unitName,
-          bvContext,
-          jumpMP,
-          chassis,
-          model,
-          tonnage,
-          configuration,
-          techBase,
-          engineType,
-          engineRating,
-          internalStructureType,
-          gyroType,
-          cockpitType,
-          armorType,
-          armorAllocation,
-          heatSinkType,
-          heatSinkCount,
-          equipment,
-        },
-        calculations.walkMP,
-        'editor',
-      ),
-    [
-      bvContext,
-      jumpMP,
-      unitName,
-      chassis,
-      model,
-      tonnage,
-      configuration,
-      techBase,
-      engineType,
-      engineRating,
-      internalStructureType,
-      gyroType,
-      cockpitType,
-      armorType,
-      armorAllocation,
-      heatSinkType,
-      heatSinkCount,
-      equipment,
-      calculations.walkMP,
-    ],
+    () => projectEditableMech(projectionInput, calculations.walkMP, 'editor'),
+    [projectionInput, calculations.walkMP],
   );
 
   const battleValue = useMemo(() => {

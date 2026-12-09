@@ -469,6 +469,21 @@ one owning module for grouped accumulation and cap arithmetic. Consolidation
 SHALL preserve each adapter's existing key policy, guards, operation order and
 numeric output before native identity, quantity or grouping corrections.
 
+Native offensive ammunition cap diagnostics SHALL exclude one-shot and infantry
+weapons according to MegaMek 48fcb2f64 `BVCalculator.java:1230-1231`. Ammunition
+presence SHALL NOT gate a normal launcher's cap. Diagnostic identity corrections
+SHALL preserve compatibility arithmetic and catalog resolution.
+
+#### Scenario: Native launcher exclusions are independent of ammunition
+
+- **GIVEN** normal, one-shot and infantry weapons with represented ammunition identities
+- **WHEN** the shared owner assembles native cap diagnostics
+- **THEN** normal launchers SHALL retain their listed-BV caps even without ammunition
+- **AND** one-shot and infantry weapons SHALL supply no offensive cap, even with matching ammunition
+- **AND** a primitive AC diagnostic group SHALL replace only that mount's compatibility contribution
+- **AND** ordinary AC mounts in the same compatibility group SHALL retain their caps
+- **AND** ammunition BV, totals, source data and catalog aliases SHALL remain unchanged
+
 #### Scenario: Preserving existing cap policies
 
 - **WHEN** offensive ammunition cap mechanics are consolidated
@@ -597,6 +612,46 @@ aggregates and totals SHALL remain unchanged.
 - **THEN** absent source facts and absent secondary weapons SHALL NOT acquire diagnostic keys
 - **AND** represented zero values SHALL remain present and finite
 - **AND** strict replay SHALL accept the optional finite keys and legacy payloads while rejecting nonfinite diagnostics
+
+### Requirement: Editor chassis BV transport preserves source provenance
+
+The shared editable-mech BV projection SHALL carry an explicit source chassis
+technology through the editor, status, and Preview to the existing BV owner.
+It SHALL use the shared chassis resolver and component encoder rather than a
+second decoder. A binary loader default SHALL NOT establish source evidence;
+missing chassis provenance SHALL remain absent in the BV input, preserving the
+owner's current legacy fallback. An explicit source chassis SHALL permit the
+live component selection to reach BV independently of structure material or
+other component technologies. The unit's Mixed technology mode SHALL remain
+distinct from its binary chassis technology.
+
+#### Scenario: Unlisted Mixed Clan construction reaches the BV owner
+
+- **GIVEN** an unlisted Mixed design with explicit Clan chassis evidence
+- **WHEN** its loaded editor state is projected for BV
+- **THEN** the input SHALL contain the Clan chassis fact and Mixed unit identity
+- **AND** native chassis-dependent BV SHALL match the existing owner's explicit Clan calculation
+
+#### Scenario: A legacy loader default is not chassis evidence
+
+- **GIVEN** a listed legacy Clan design whose source omits the chassis field
+- **WHEN** loading supplies an Inner Sphere binary component default
+- **THEN** the BV projection SHALL omit the chassis fact
+- **AND** the owner's existing legacy fallback and BV SHALL remain unchanged
+
+#### Scenario: Explicit IS source evidence overrides legacy identities
+
+- **GIVEN** any of the 43 legacy-listed designs whose pinned source declares IS chassis
+- **WHEN** the explicit IS fact is supplied through the loader and editor projection
+- **THEN** the BV input SHALL carry IS chassis rather than the legacy Clan classification
+
+#### Scenario: Live chassis changes refresh both mounted consumers
+
+- **GIVEN** a Mixed editor state with explicit source chassis evidence
+- **WHEN** only its chassis component selection changes
+- **THEN** status and Preview SHALL refresh their BV inputs with that live selection
+- **AND** Preview SHALL transport the chassis evidence without enabling unrelated full source-BV context
+- **AND** save and reopen SHALL preserve an explicit chassis and its BV
 
 ## MODIFIED Requirements
 
@@ -1475,12 +1530,43 @@ Unresolved fallback zeros and missing or unsupported facts SHALL remain absent.
 - **THEN** no absent or unsupported fact SHALL become an invented zero or native location
 - **AND** existing weapon, positive miscellaneous and ammunition projections SHALL remain unchanged
 
+### Requirement: Infantry native ammunition pool diagnostic projection
+
+The infantry BV owner SHALL retain native field-gun ammunition cap groups using
+the shared ammunition accumulator and expose the existing uncapped availability
+from one shared pool calculation on unchanged arithmetic inputs. The source
+trace SHALL format these retained facts as `ammo.cap.<type:rack>` and
+`ammo.available.<type:rack>` without recalculating ammunition rules or changing
+any prior breakdown value, source load, validity result, aggregate or total.
+
+#### Scenario: Repeated launchers and admitted bins
+
+- **GIVEN** repeated field guns and ammunition bins in one or more native type:rack pools
+- **WHEN** the infantry ammunition diagnostics are projected
+- **THEN** each cap SHALL sum resolved launcher BV and each availability SHALL sum admitted bin BV exactly once before excessive-ammo capping and speed
+- **AND** positive partial-shot bins SHALL retain the existing native bin value without new proration
+
+#### Scenario: Personal weapons, absent bins and represented zeros
+
+- **GIVEN** personal infantry weapons, a field-gun cap without bins, an explicit zero or an unknown identity
+- **WHEN** the source trace is projected
+- **THEN** personal weapons SHALL create no ammunition pools and absent bins SHALL create no availability key
+- **AND** represented zeros SHALL remain present while unknown or absent facts SHALL remain absent
+
+#### Scenario: Optional finite diagnostics retain strict replay validation
+
+- **GIVEN** legacy infantry payloads or payloads with native ammunition pool diagnostics
+- **WHEN** replay validates the raw breakdown before object cloning
+- **THEN** optional finite values at recognized ammunition diagnostic keys SHALL be accepted
+- **AND** malformed keys, nonfinite values, and own or enumerable inherited unknown keys SHALL be rejected
+- **AND** existing replay assertions, digests and golden results SHALL remain unchanged
 
 ### Requirement: ProtoMech native raw weapon indices
 
-The ProtoMech offensive owner SHALL retain local equipment indices and append
-an optional native weapon index where intrinsic one-shot ammo shifts subsequent
-mount positions. The independent generated insertion counts SHALL account for
+The ProtoMech offensive owner SHALL retain local equipment indices. The parity
+trace entry point SHALL append an optional native weapon index where intrinsic
+one-shot ammo shifts subsequent mount positions. The independent generated
+insertion counts SHALL account for
 two ammo mounts after each Fusillade. The trace SHALL format the supplied native
 index with a local-index fallback for legacy snapshots. Existing source data,
 equipment identities, ammunition, validity, persistence and BV SHALL remain
@@ -1489,7 +1575,73 @@ unchanged. Legacy weapon-flag tables SHALL remain unchanged.
 #### Scenario: Sprite 3 double one-shot launcher positions
 
 - **GIVEN** pinned Sprite 3 source weapon indices 7, 8, 9 and 10
-- **WHEN** its public breakdown and raw weapon terms are calculated
+- **WHEN** its public breakdown is enriched by the parity trace entry point and raw weapon terms are calculated
 - **THEN** local indices SHALL remain 7, 8, 9 and 10 while raw keys use native indices 7, 10, 13 and 14
 - **AND** only the latter three raw weapon keys SHALL change across the 86-source ProtoMech corpus
 - **AND** all mount values, other terms, source data and BV SHALL remain unchanged
+
+### Requirement: BA weapon diagnostics
+
+The BA mount owner SHALL retain each counted weapon or claw mount with its full
+catalog BV, native location and section memberships, and the BA calculation
+owner SHALL derive each trooper's per-mount values in the pinned section order
+(Weapons, Squad Support, Anti-Mek), summing the passes of one mount. The trace
+SHALL format those values as `weapon.<n>.<location>.<id>` for the squad (trooper
+1) and as `trooper.N.weapon.*` for every trooper, without recalculating BV.
+Existing scalar arithmetic, source inputs and totals SHALL remain unchanged.
+A mount without a native location, a legacy input and mounts no section counts
+SHALL create no term. The terms establish per-location value parity only, not
+native equipment numbers or names.
+
+#### Scenario: Trooper-located and support mounts
+
+- **GIVEN** a David Light Gauss Rifle carried by trooper 2 of an eligible four-trooper squad
+- **WHEN** its BA breakdown is projected
+- **THEN** `trooper.2.weapon.*.Trooper 2.*` SHALL equal 14 and no other trooper or squad-level term SHALL list that mount
+- **AND** the same rifle marked squad support at the squad SHALL report `7 / 4 + 7 / 4 = 3.5` for every trooper
+
+### Requirement: BA section diagnostics
+
+The BA calculation owner SHALL total, for each trooper, the value each pinned
+weapon pass adds, from the same per-mount pass values that feed the weapon
+diagnostics (`BattleArmorBVCalculator.java:133-160`). The trace SHALL format those
+totals as `section.Weapons:`, `section.Squad Support:` and, only when the squad
+may make anti-Mek attacks, `section.Anti-Mek:` for the squad (trooper 1) and as
+`trooper.N.section.*` for every trooper, without recalculating BV. A pass that
+adds nothing SHALL still report 0. Existing scalar arithmetic, source inputs and
+totals SHALL remain unchanged. A legacy input, or a unit with a counted weapon
+mount that has no native location, SHALL create no section term.
+
+#### Scenario: Zero-valued and trooper-located passes
+
+- **GIVEN** an eligible four-trooper squad with manipulators and a Light Gauss Rifle carried by trooper 2
+- **WHEN** its BA breakdown is projected
+- **THEN** `trooper.2.section.Squad Support:` and `trooper.2.section.Anti-Mek:` SHALL equal 7 and `trooper.2.section.Weapons:` SHALL equal 0
+- **AND** every other trooper and the squad level SHALL report all three sections as 0
+
+### Requirement: Canonical battle armor anti-Mek chassis projection
+
+Canonical MIXED battle armor SHALL project an explicit clanChassis fact into
+the existing shared anti-Mek eligibility owner. Pure definitions, absent-field
+fallbacks and authoritative saved editor state SHALL retain their behavior.
+
+#### Scenario: Gray Death Strike Suit HarJel squads
+
+- **GIVEN** the pinned Clan-chassis HarJel squads of four, five and six troopers
+- **WHEN** source and canonical editor BV inputs are built
+- **THEN** both SHALL be eligible for anti-Mek attacks and yield BV 285, 383 and 493
+- **AND** IS missile burden, manipulator, weight and movement guards SHALL remain enforced
+
+### Requirement: Aerospace patchwork BV projection consumers
+
+Source, contract and live editor aerospace BV SHALL share the existing armor
+projection and calculator owners. Status and both record-sheet paths SHALL
+transport per-arc armor types with current points. Unknown arcs SHALL fail.
+
+#### Scenario: Nanook patchwork armor reaches every BV display
+
+- **GIVEN** the pinned Nanook armor points and native per-arc armor codes
+- **WHEN** imported-source, contract, status-bar or record-sheet BV is calculated
+- **THEN** armor BV SHALL be 282.5, defensive BV 367.8 and final BV 1571
+- **AND** changes to current points or represented type codes SHALL update both displays
+- **AND** choosing a global armor type SHALL retain the existing clearing of per-arc codes

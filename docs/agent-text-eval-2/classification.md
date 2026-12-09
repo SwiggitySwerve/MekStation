@@ -1,0 +1,73 @@
+# Classification of the 66 held files
+
+## D: agent-facing (varied between B and C)
+
+- `.github/actions/setup-node-and-install/RULES.md`
+- `desktop/AGENTS.md`
+- `docs/FILE_MODULARITY_SPEC.md`
+- `docs/ICON_STYLE.md`
+- `docs/adr/0001-intent-first-tactical-movement.md`
+- `docs/adr/0002-intent-first-attack-declaration.md`
+- `docs/architecture/SERVICE_LAYER_PLAN.md`
+- `docs/architecture/aerospace-combat-2d.md`
+- `docs/architecture/campaign-combat-loop.md`
+- `docs/architecture/event-walkback-boundary.md`
+- `docs/architecture/gm-campaign-intervention-boundaries.md`
+- `docs/architecture/project-structure.md`
+- `docs/data/portable-unit-contract.md`
+- `e2e/AGENTS.md`
+- `openspec/AGENTS.md`
+- `scripts/AGENTS.md`
+- `src/VALIDATION.md`
+- `src/components/AGENTS.md`
+- `src/components/units/QUIRK-SUMMARY.md`
+- `src/engine/AGENTS.md`
+- `src/lib/campaign/coop/RULES.md`
+- `src/lib/interventions/RULES.md`
+- `src/lib/multiplayer/MODE_AVAILABILITY.md`
+- `src/lib/multiplayer/server/AGENTS.md`
+- `src/lib/multiplayer/server/TRANSPORT.md`
+- `src/pages-modules/AGENTS.md`
+- `src/pages/AGENTS.md`
+- `src/services/README.md`
+- `src/services/construction/editableMechProjection.RULES.md`
+- `src/services/encounter/EncounterLifecycle.RULES.md`
+- `src/services/forces/force-status.rules.md`
+- `src/services/units/IMPORT_RULES.md`
+- `src/services/validation/rules/battlemech/BattleMechRules.RULES.md`
+- `src/services/vault/vault-sharing.rules.md`
+- `src/simulation/AGENTS.md`
+- `src/simulation/README.md`
+- `src/stores/README.md`
+- `src/stores/campaign/campaignSaveState.RULES.md`
+- `src/types/unit/UNIT_REFERENCE_RULES.md`
+- `src/utils/gameplay/AGENTS.md`
+- `src/utils/gameplay/GAME_SESSION_EVENT_RULES.md`
+- `src/utils/gameplay/shutdownStartup.RULES.md`
+- `src/utils/serialization/CustomUnitSerializer.sourceCells.RULES.md`
+
+## H: written for people (identical in all conditions)
+
+- `.github/BRANCH_PROTECTION.md`
+- `campaign-save-loss/PR1-BODY.md`
+- `docs/CONTRIBUTING.md`
+- `docs/ci/gardening.md`
+- `docs/development/coding-standards.md`
+- `docs/development/eslint-patterns.md`
+- `docs/development/getting-started.md`
+- `docs/development/git-hooks.md`
+- `docs/development/gm-two-player-campaign-contributing.md`
+- `docs/development/troubleshooting.md`
+- `docs/features/p2p-vault-sync.md`
+- `docs/features/room-codes.md`
+- `docs/features/simulation-viewer.md`
+- `docs/features/sync-troubleshooting.md`
+- `docs/overview.md`
+- `docs/pwa-customizer-options.md`
+- `docs/pwa-implementation-tasks.md`
+- `docs/qc/mekstation-flow-audit-routines.md`
+- `docs/qc/mekstation-journey-qc.md`
+- `docs/releases/v2.2.0-local-seat-proof.md`
+- `e2e/TESTING_CHECKLIST.md`
+- `scripts/megameklab-conversion/README.md`
+- `scripts/swarm-configs/smoke/README.md`

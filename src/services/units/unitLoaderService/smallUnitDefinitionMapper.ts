@@ -16,6 +16,7 @@ import {
   type ProtoMechState,
   createDefaultProtoMechState,
 } from '@/stores/protoMechState';
+import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorLocation,
   ProtoMechLocation,
@@ -39,15 +40,18 @@ import {
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { parseBattleArmorManipulator } from '@/utils/construction/battlearmor/manipulators';
 import {
-  getProtoWeightClass,
-  ProtoWeightClass,
   computeProtoEngineRating,
   computeProtoStructure,
   computeRunMP,
+  readSavedProtoChassis,
 } from '@/utils/construction/protomech';
 import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 
-import { mapRulesLevel, mapTechBase } from './componentMappers';
+import {
+  mapRulesLevel,
+  mapTechBase,
+  mapUnitTechBaseIdentity,
+} from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
 export { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
@@ -101,7 +105,10 @@ export function mapProtoMechDefinitionToState(
     const state = { ...createDefaultProtoMechState(), ...editor };
     return {
       ...state,
+      // A record saved with the legacy Ultraheavy chassis reads as the biped it was.
+      chassisType: readSavedProtoChassis(editor.chassisType),
       equipment: renewSmallUnitMounts(editor.equipment, state.id),
+      ...mapUnitTechBaseIdentity('protomechs', definition),
     };
   }
   const source = z
@@ -119,13 +126,13 @@ export function mapProtoMechDefinitionToState(
       movement: z.object({ cruiseMP: z.number(), jumpMP: z.number() }),
     })
     .parse(definition);
+  // Ultraheavy is a mass above 9 t, not a chassis (PMChassisView.java:205-207): a
+  // heavy biped is a biped, as the quads and gliders above 9 t are theirs.
   const chassisType = source.isQuad
     ? ProtoChassis.QUAD
     : source.isGlider
       ? ProtoChassis.GLIDER
-      : getProtoWeightClass(source.tonnage) === ProtoWeightClass.ULTRAHEAVY
-        ? ProtoChassis.ULTRAHEAVY
-        : ProtoChassis.BIPED;
+      : ProtoChassis.BIPED;
   const fields = identity(definition);
   const state = createDefaultProtoMechState({
     ...fields,
@@ -190,6 +197,7 @@ export function mapProtoMechDefinitionToState(
     ),
     equipment,
     librarySource: definition,
+    ...mapUnitTechBaseIdentity('protomechs', definition),
   };
 }
 
@@ -203,6 +211,7 @@ export function mapBattleArmorDefinitionToState(
     return {
       ...state,
       equipment: renewSmallUnitMounts(editor.equipment, state.id),
+      ...mapUnitTechBaseIdentity('battlearmor', definition),
     };
   }
   const source = z
@@ -225,6 +234,10 @@ export function mapBattleArmorDefinitionToState(
     })
     .parse(definition);
   const fields = identity(definition);
+  // BattleArmor.java:953-987 (48fcb2f64): Clan chassis ignore missile burden.
+  if (definition.techBase === 'MIXED')
+    fields.techBase =
+      resolveUnitChassisTechBase('battlearmor', definition) ?? fields.techBase;
   const state = createDefaultBattleArmorState(fields);
   const weightClass = enumValue(
     BattleArmorWeightClass,
@@ -296,5 +309,6 @@ export function mapBattleArmorDefinitionToState(
     hasFireResistantArmor: baArmorType === BAArmorType.FIRE_RESISTANT,
     equipment,
     librarySource: definition,
+    ...mapUnitTechBaseIdentity('battlearmor', definition),
   };
 }

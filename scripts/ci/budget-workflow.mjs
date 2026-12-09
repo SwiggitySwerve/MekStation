@@ -77,6 +77,25 @@ function matchesPaths(trigger, paths) {
   return true;
 }
 
+// Draft-to-ready is part of the ordinary PR lifecycle in this repository.
+const TYPICAL_PR_TYPES = [
+  'opened',
+  'synchronize',
+  'reopened',
+  'ready_for_review',
+];
+
+function hasTypicalPrEvent(trigger) {
+  if (trigger?.types === undefined) return true;
+  if (
+    !Array.isArray(trigger.types) ||
+    !trigger.types.length ||
+    trigger.types.some((type) => typeof type !== 'string')
+  )
+    throw new Error('Unknown PR event types');
+  return trigger.types.some((type) => TYPICAL_PR_TYPES.includes(type));
+}
+
 /** Includes ALL induced workflow_run jobs. Unknown job conditions count active. */
 export function inducedWorkflowCensus(root, paths) {
   const workflows = readAllWorkflows(root),
@@ -112,7 +131,8 @@ export function inducedWorkflowCensus(root, paths) {
     for (const event of ['pull_request', 'pull_request_target']) {
       if (
         Object.hasOwn(workflow.on, event) &&
-        matchesPaths(workflow.on[event], paths)
+        matchesPaths(workflow.on[event], paths) &&
+        hasTypicalPrEvent(workflow.on[event])
       )
         include(workflow, []);
     }
@@ -122,7 +142,17 @@ export function inducedWorkflowCensus(root, paths) {
     files: [...included].sort(),
     otherEvents: workflows
       .filter((w) => !included.has(w.file))
-      .map((w) => ({ file: w.file, events: Object.keys(w.on) })),
+      .map((w) => ({
+        file: w.file,
+        name: w.name,
+        events: Object.keys(w.on),
+        types: Object.fromEntries(
+          Object.entries(w.on).map(([event, trigger]) => [
+            event,
+            trigger?.types ?? null,
+          ]),
+        ),
+      })),
   };
 }
 
@@ -260,19 +290,27 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
       '${{ toJSON(github.event.pull_request.labels.*.name) }}'
   )
     throw new Error('Deterministic budget gate disabled or bypassed');
-  for (const command of [
-    'node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"',
-    'node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"',
+  // The installer census runs where the full installer is built: pull
+  // requests that change packaging inputs, and every other event.
+  for (const [command, condition] of [
+    [
+      'node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"',
+      '${{ !cancelled() }}',
+    ],
+    [
+      'node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"',
+      "${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}",
+    ],
   ]) {
     const packageCheck = jobs['simulation-checks']?.steps?.find(
       (step) => step.run?.trim() === command,
     );
     if (
       !packageCheck ||
-      packageCheck.if !== '${{ !cancelled() }}' ||
+      packageCheck.if !== condition ||
       packageCheck['continue-on-error']
     )
-      throw new Error('Complete package budget gate disabled or bypassed');
+      throw new Error('Complete package census disabled or bypassed');
   }
   const step = aggregator.steps?.find(
     (s) => s.run === 'node scripts/ci/budget-aggregate.mjs',

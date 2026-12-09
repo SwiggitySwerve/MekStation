@@ -80,7 +80,7 @@ export function ProtoMechChassisTypeSection({
               className="accent-accent"
             />
             <span className="text-text-theme-primary text-sm">
-              {CHASSIS_LABELS[chassisType]}
+              {CHASSIS_LABELS[chassisType] ?? chassisType}
             </span>
           </label>
         ))}
@@ -121,6 +121,11 @@ export function ProtoMechTonnageSection({
           </div>
         </div>
       </div>
+      {controls.tonnageError && (
+        <p role="alert" className="mt-3 text-xs text-red-400">
+          {controls.tonnageError}
+        </p>
+      )}
     </div>
   );
 }
@@ -131,24 +136,23 @@ export function ProtoMechMovementSection({
 }: ReadOnlyProps & {
   controls: MovementControls;
 }): React.ReactElement {
+  // MML pins a glider's jump spinner at 0 (MovementView.java:265-268); a glider
+  // flies on its walk MP. Nothing else locks jump.
+  const noJump = !controls.canJump;
   return (
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Movement</h3>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div>
-          <label className={cs.text.label}>
-            Walk MP{' '}
-            <span className={cs.text.secondary}>
-              (cap: {controls.mpCaps.walkMax})
-            </span>
-          </label>
+          <label className={cs.text.label}>Walk MP</label>
           <input
             type="number"
+            aria-label="Walk MP"
             value={controls.walkMP}
             onChange={controls.handleWalkMPChange}
             disabled={readOnly}
-            min={1}
-            max={controls.mpCaps.walkMax}
+            min={controls.walkMin}
+            max={controls.walkMax}
             className={cs.input.full}
           />
         </div>
@@ -161,21 +165,20 @@ export function ProtoMechMovementSection({
         <div>
           <label className={cs.text.label}>
             Jump MP{' '}
-            {controls.isUltraheavy ? (
-              <span className="text-red-400">(Ultraheavy: 0)</span>
-            ) : (
-              <span className={cs.text.secondary}>
-                (cap: {controls.mpCaps.jumpMax})
-              </span>
-            )}
+            <span className={cs.text.secondary}>
+              {controls.isGliderChassis
+                ? '(Glider: 0)'
+                : `(max ${controls.jumpMax})`}
+            </span>
           </label>
           <input
             type="number"
+            aria-label="Jump MP"
             value={controls.jumpMP}
             onChange={controls.handleJumpMPChange}
-            disabled={readOnly || controls.isUltraheavy}
+            disabled={readOnly || noJump}
             min={0}
-            max={controls.isUltraheavy ? 0 : controls.mpCaps.jumpMax}
+            max={controls.jumpMax}
             className={cs.input.full}
           />
         </div>
@@ -188,13 +191,15 @@ export function ProtoMechMovementSection({
             {controls.effectiveWalk}
           </span>
         </span>
-        {controls.isGliderChassis && (
+        {controls.hasPartialWing && (
           <span className={cs.text.secondary}>
             Effective Jump:{' '}
             <span className="text-text-theme-primary">
               {controls.effectiveJump}
             </span>
-            <span className="ml-1 text-blue-400">(+2 glider wings)</span>
+            <span className="ml-1 text-blue-400">
+              (+{controls.effectiveJump - controls.jumpMP} Partial Wing)
+            </span>
           </span>
         )}
       </div>
@@ -205,30 +210,13 @@ export function ProtoMechMovementSection({
             type="checkbox"
             checked={controls.hasMyomerBooster}
             onChange={controls.handleMyomerBoosterChange}
-            disabled={readOnly}
+            disabled={readOnly || controls.isGliderChassis}
             className="border-border-theme bg-surface-raised rounded"
           />
           <span className="text-text-theme-primary text-sm">
-            Myomer Booster{' '}
-            <span className={cs.text.secondary}>(Light / Medium only)</span>
+            Myomer Booster
           </span>
         </label>
-
-        {controls.isGliderChassis && (
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={controls.glidingWings}
-              onChange={controls.handleGlidingWingsChange}
-              disabled={readOnly}
-              className="border-border-theme bg-surface-raised rounded"
-            />
-            <span className="text-text-theme-primary text-sm">
-              Gliding Wings{' '}
-              <span className={cs.text.secondary}>(+2 jump MP)</span>
-            </span>
-          </label>
-        )}
       </div>
     </div>
   );

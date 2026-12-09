@@ -91,6 +91,7 @@ import {
   setTargetLogic,
   toggleWeaponLogic,
 } from './useGameplayStore.interactions';
+import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
@@ -197,7 +198,7 @@ interface GameplayState {
    */
   movementIntent: IMovementIntentState;
   /**
-   * Per `attack-phase-intent-composer` (ADR 0002 D2/D6/D7): the intent-first
+   * Per `attack-phase-intent-composer` (design D2/D6/D7): the intent-first
    * attack composition — focused working target, weapon→target assignments
    * in order (first assignment's target = primary), and the composed
    * torso-twist intent. Derived values (volley groups, forecast rows,
@@ -323,7 +324,7 @@ interface GameplayActions {
     lockedMode: MovementType,
   ) => void;
   /**
-   * Per `attack-phase-intent-composer` (ADR 0002 D6/D7): Attack Intent
+   * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
    * Composer actions. Reducers mutate `attackIntent` only — no attack
    * math lives in the store, and nothing declares until the explicit
    * `commitComposedVolley` (Fire) or `holdFire` commit.
@@ -509,7 +510,16 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
       return;
     }
     const { session, ui, interactiveSession } = get();
-    handleActionLogic(actionId, session, ui, set, interactiveSession, payload);
+    withMirrorDiceNotice(() =>
+      handleActionLogic(
+        actionId,
+        session,
+        ui,
+        set,
+        interactiveSession,
+        payload,
+      ),
+    );
   },
   runAITurn: (unitId) => {
     const { interactiveSession } = get();
@@ -517,7 +527,9 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
   },
   advanceInteractivePhase: () => {
     const { interactiveSession } = get();
-    advanceInteractivePhaseLogic(interactiveSession, get, set);
+    withMirrorDiceNotice(() =>
+      advanceInteractivePhaseLogic(interactiveSession, get, set),
+    );
   },
   handleInteractiveTokenClick: (unitId) => {
     const { interactivePhase, interactiveSession, attackPlan, session } = get();
@@ -680,7 +692,7 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
   },
 
   // -------------------------------------------------------------------------
-  // Attack Intent Composer (attack-phase-intent-composer, ADR 0002 D6/D7)
+  // Attack Intent Composer (attack-phase-intent-composer design D6/D7)
   // -------------------------------------------------------------------------
   focusAttackTarget: (targetId) =>
     set((state) => ({

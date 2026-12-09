@@ -1,5 +1,3 @@
-/** Vault expiry rules; see vault-sharing.rules.md. */
-
 // SQLite returns NULL for an unparseable date, so only a parsed future
 // instant (or an explicitly unlimited NULL expiry) grants access.
 export const VALID_VAULT_EXPIRY_SQL =

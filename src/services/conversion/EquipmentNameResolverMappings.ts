@@ -1,3 +1,4 @@
+import { TechBase } from '@/types/enums/TechBase';
 /**
  * Equipment Name Resolver for Unit Conversion
  *
@@ -5,6 +6,8 @@
  *
  * @spec unit-json.plan.md
  */
+
+import { MTF_CRITICAL_SLOT_SYSTEM_NAMES } from './MTFVocabulary';
 
 // ============================================================================
 // MEGAMEKLAB ITEM TYPE MAPPINGS
@@ -420,15 +423,16 @@ export const MEGAMEKLAB_TYPE_MAP: Record<string, string> = {
   Talons: 'talons',
 };
 
-/**
- * Name normalization patterns for fuzzy matching
- */
+/** Lexical prefix shared by name normalization and its tech facts. */
+export const TECH_PREFIX_PATTERN = /^(IS|Clan|CL)/i;
+
+/** Name normalization patterns for fuzzy matching. */
 export const NAME_NORMALIZATION_PATTERNS: Array<{
   pattern: RegExp;
   replacement: string;
 }> = [
   // Remove tech base prefixes
-  { pattern: /^(IS|Clan|CL)/i, replacement: '' },
+  { pattern: TECH_PREFIX_PATTERN, replacement: '' },
   // Remove spaces and special characters
   { pattern: /[\s\-_\/]/g, replacement: '' },
   // Standardize abbreviations
@@ -436,24 +440,7 @@ export const NAME_NORMALIZATION_PATTERNS: Array<{
   { pattern: /MachinGun/i, replacement: 'MG' },
 ];
 
-export const SYSTEM_COMPONENTS = [
-  'Life Support',
-  'Sensors',
-  'Cockpit',
-  'Gyro',
-  'Shoulder',
-  'Upper Arm Actuator',
-  'Lower Arm Actuator',
-  'Hand Actuator',
-  'Hip',
-  'Upper Leg Actuator',
-  'Lower Leg Actuator',
-  'Foot Actuator',
-  'Fusion Engine',
-  'Engine',
-  '-Empty-',
-  'Empty',
-] as const;
+export const SYSTEM_COMPONENTS = MTF_CRITICAL_SLOT_SYSTEM_NAMES;
 
 /**
  * Strip numbered quantity prefixes from item types
@@ -489,10 +476,25 @@ export function stripQuantityPrefix(itemType: string): {
 /**
  * Normalize a name for fuzzy matching
  */
-export function normalizeName(name: string): string {
+export function normalizeNameWithTechBase(name: string): {
+  normalizedName: string;
+  techBase: TechBase | undefined;
+} {
+  const prefix = TECH_PREFIX_PATTERN.exec(name)?.[1];
   let result = name;
   for (const { pattern, replacement } of NAME_NORMALIZATION_PATTERNS) {
     result = result.replace(pattern, replacement);
   }
-  return result.toLowerCase();
+  return {
+    normalizedName: result.toLowerCase(),
+    techBase: prefix
+      ? prefix.toUpperCase() === 'IS'
+        ? TechBase.INNER_SPHERE
+        : TechBase.CLAN
+      : undefined,
+  };
+}
+
+export function normalizeName(name: string): string {
+  return normalizeNameWithTechBase(name).normalizedName;
 }
