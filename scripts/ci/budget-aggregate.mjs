@@ -148,8 +148,10 @@ export async function diagnoseUnacquiredMacFailure(
     const unacquired = findUnacquiredMacJobs(jobs);
     if (unacquired.length === 0) return null;
     // A superseded or manually cancelled run also leaves a queued mac leg
-    // with no runner; it cancels other jobs too, so name capacity only when
-    // every cancelled job is an unacquired mac leg.
+    // with no runner, and usually cancels other jobs too, so name capacity
+    // only when every cancelled job is an unacquired mac leg. A cancel that
+    // lands after every other job finished still looks like capacity; the
+    // job stays red either way.
     const cancelled = jobs.filter((job) => job?.conclusion === 'cancelled');
     if (cancelled.length !== unacquired.length) return null;
     return {
