@@ -25,11 +25,13 @@ import type { VehicleControlsLiftContext } from './controlsLift';
 import { getMountedBVLinkType } from '../equipmentBV/weaponLinks';
 import {
   computeVehicleInstalledEngineWeight,
+  isSmallSupportVehicle,
   type VehicleInstalledEngineState,
 } from './engine';
 import {
   computeTurretEquipmentWeight,
   getVehicleSourceIdentity,
+  isClanCaseSourceId,
 } from './equipmentMounts';
 import { isPowerAmplifierEnergyWeapon } from './powerAmplifier';
 import {
@@ -87,6 +89,21 @@ export interface VehicleMountedWeightState
   engineWeight?: number;
 }
 
+/** One mount as this owner resolved and weighed it (final mass, after variable rules). */
+export interface VehicleMountFigure {
+  readonly instanceId: string;
+  /** Resolved catalog id, or the stored id when the definition is unresolved. */
+  readonly id: string;
+  /** The source id (keeps any `:size:` suffix), or the stored id. */
+  readonly sourceId: string;
+  readonly item: IEquipmentItem | undefined;
+  readonly weapon: boolean;
+  readonly isAmmunition: boolean;
+  readonly weight: number | null;
+  readonly location: string;
+  readonly pintleMounted: boolean;
+}
+
 export interface VehicleMountedWeightBreakdown {
   equipment: number | null;
   /** Non-ammunition mechanism basis; armor-type mount facts remain unrepresented. */
@@ -115,7 +132,7 @@ function isClanCaseMount(
 ): boolean {
   return (
     item?.id === 'case' &&
-    /^cl(?:an)?[- ]?case(?::omni)?$/i.test(mount.sourceIdentity?.sourceId ?? '')
+    isClanCaseSourceId(mount.sourceIdentity?.sourceId ?? '')
   );
 }
 
@@ -127,6 +144,7 @@ export function computeVehicleMountedWeightFigures(
   rawWeaponHeat: number | null;
   primarySummary: ReturnType<typeof getVehicleTurretMechanismFigures>;
   secondarySummary: ReturnType<typeof getVehicleTurretMechanismFigures>;
+  mounts: readonly VehicleMountFigure[];
 } {
   const unresolvedMountIds: string[] = [];
   const issues: string[] = [];
@@ -301,7 +319,7 @@ export function computeVehicleMountedWeightFigures(
     kilograms:
       state.unitType === UnitType.SUPPORT_VEHICLE &&
       state.tonnage !== undefined &&
-      state.tonnage < 5,
+      isSmallSupportVehicle(state.tonnage),
   });
   for (const mount of mounted)
     if (isVehicleMechanismMountId(mount.id) && mount.weight === null)
@@ -373,6 +391,19 @@ export function computeVehicleMountedWeightFigures(
     secondaryAllowanceOverloaded: secondaryMechanism.allowanceOverloaded,
     unresolvedMountIds,
     issues,
+    mounts: mounted.map((mount) => ({
+      instanceId: mount.instanceId,
+      id: mount.id,
+      sourceId: mount.sourceId,
+      item: mount.item,
+      weapon: mount.weapon,
+      // An unresolved bin keeps the stored explicit ammunition kind.
+      isAmmunition:
+        mount.isAmmunition || state.equipment[mount.order].isAmmo === true,
+      weight: mount.weight,
+      location: String(mount.location),
+      pintleMounted: mount.pintleMounted,
+    })),
   };
 }
 
@@ -385,6 +416,7 @@ export function computeVehicleMountedWeightBreakdown(
     rawWeaponHeat: _heat,
     primarySummary: _primary,
     secondarySummary: _secondary,
+    mounts: _mounts,
     ...weights
   } = computeVehicleMountedWeightFigures(state, resolve);
   return weights;

@@ -4,7 +4,7 @@
 **Version**: 1.0
 **Last Updated**: 2026-05-02
 **Dependencies**: campaign-management, pilot-system, personnel-management
-**Affects**: personnel-progression, personnel-status-roles, repair, after-combat-report
+**Affects**: personnel-progression, personnel-status-roles, repair-maintenance, after-combat-report
 
 ---
 
