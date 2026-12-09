@@ -18,6 +18,7 @@ import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
 
 import {
   CalculationService,
+  EquipmentRegistryNotReadyError,
   getCalculationService,
   _resetCalculationService,
   IMechTotals,
@@ -748,18 +749,18 @@ describe('CalculationService', () => {
       );
     });
 
-    it('should return zeroed heat when registry not ready', () => {
+    it('refuses to report heat before the registry is ready', () => {
+      // A silent heatGenerated: 0 reads as a real (cold) profile; the
+      // caller gates on registry readiness and shows "unavailable" instead.
       mockRegistryReady = false;
       const mech = createTestMech({
         heatSinkCount: 10,
         equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
       });
-      const profile = service.calculateHeatProfile(mech);
 
-      expect(profile.heatGenerated).toBe(0);
-      expect(profile.alphaStrikeHeat).toBe(0);
-      expect(profile.movementHeat).toBe(0);
-      expect(profile.heatDissipated).toBe(10);
+      expect(() => service.calculateHeatProfile(mech)).toThrow(
+        EquipmentRegistryNotReadyError,
+      );
     });
 
     it('should handle improved jump jets', () => {
