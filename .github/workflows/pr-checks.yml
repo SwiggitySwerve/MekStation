@@ -1017,7 +1017,7 @@ jobs:
       - name: Wait for production build
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
         timeout-minutes: 10
-        run: while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"
+        run: for _ in $(seq 540); do [ -f "$RUNNER_TEMP/e2e-build.exit" ] && break; sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; if [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; then echo "::error::production build did not finish within 9 minutes"; pkill -f 'next build' || true; exit 1; fi; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"
 
       - name: Run seam anchor, customizer and GM ledger regression gates
         if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'

@@ -111,6 +111,10 @@ export const requiredWorkflowTokens = [
     tokens: [
       'name: Run customizer library and tactical-map visual smoke',
       'node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium',
+      // The screenshot upload ignores a missing match, so a renamed spec or
+      // output folder would empty the artifact silently.
+      'name: library-open-screenshots-${{ matrix.shard }}',
+      'path: test-results/library-smoke/customizer-library-open-*/**/*.png',
     ],
   },
   {
@@ -200,7 +204,7 @@ export const requiredWorkflowJobContracts = [
       },
       {
         id: 'production-build-wait',
-        run: 'while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"',
+        run: 'for _ in $(seq 540); do [ -f "$RUNNER_TEMP/e2e-build.exit" ] && break; sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; if [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; then echo "::error::production build did not finish within 9 minutes"; pkill -f \'next build\' || true; exit 1; fi; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"',
       },
       {
         id: 'browser-gates-playwright',

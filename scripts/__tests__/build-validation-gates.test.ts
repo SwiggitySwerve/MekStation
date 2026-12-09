@@ -83,11 +83,21 @@ describe('artifact validation boundaries', () => {
       'utf8',
     );
     // Imports are Node built-ins only; every file read is in the checkout.
-    for (const [, specifier] of source.matchAll(/from '([^']+)'/g))
+    for (const [, specifier] of source.matchAll(
+      /(?:\bfrom|\bimport\s*\(|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
+    ))
       expect(specifier).toMatch(/^node:/);
-    const reads = [...source.matchAll(/readFileSync\(\s*'([^']+)'/g)].map(
-      ([, file]) => file,
-    );
+    expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
+    // Every read takes a literal path, so the sparse list can be checked.
+    for (const [, argument] of source.matchAll(
+      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(\s*([^,)]*)/g,
+    ))
+      expect(argument.trim()).toMatch(/^['"][^'"]+['"]$/);
+    const reads = [
+      ...source.matchAll(
+        /\b(?:readFileSync|readFile|createReadStream)\(\s*['"]([^'"]+)['"]/g,
+      ),
+    ].map(([, file]) => file);
     expect(reads.length).toBeGreaterThan(0);
     expect(sparse).toEqual(
       expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
