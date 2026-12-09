@@ -15,6 +15,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { getExpectedAssets } from './asset-list.js';
+
 interface AssetConfig {
   version: string;
   repository: string;
@@ -46,49 +48,6 @@ const LOCAL_MM_DATA = path.join(
 function loadConfig(): AssetConfig {
   const content = fs.readFileSync(CONFIG_PATH, 'utf-8');
   return JSON.parse(content);
-}
-
-// Expand pattern like "Armor_CT_{1-51}_Humanoid.svg" to actual file names
-function expandPattern(pattern: string): string[] {
-  // Handle range patterns: {1-51}
-  const rangeMatch = pattern.match(/\{(\d+)-(\d+)\}/);
-  if (rangeMatch) {
-    const [full, startStr, endStr] = rangeMatch;
-    const start = parseInt(startStr, 10);
-    const end = parseInt(endStr, 10);
-    const results: string[] = [];
-    for (let i = start; i <= end; i++) {
-      results.push(pattern.replace(full, String(i)));
-    }
-    return results.flatMap(expandPattern);
-  }
-
-  // Handle list patterns: {CT,HD,LA}
-  const listMatch = pattern.match(/\{([^}]+)\}/);
-  if (listMatch) {
-    const [full, items] = listMatch;
-    return items
-      .split(',')
-      .flatMap((item) => expandPattern(pattern.replace(full, item.trim())));
-  }
-
-  return [pattern];
-}
-
-// Get all asset paths from config
-function getAssetPaths(config: AssetConfig): string[] {
-  const paths: string[] = [];
-
-  for (const [dir, patterns] of Object.entries(config.patterns)) {
-    for (const pattern of patterns) {
-      const expanded = expandPattern(pattern);
-      for (const file of expanded) {
-        paths.push(`${dir}/${file}`);
-      }
-    }
-  }
-
-  return paths;
 }
 
 // Download a single file with fallback
@@ -184,7 +143,7 @@ async function main() {
   console.log(`Dry run: ${DRY_RUN}`);
   console.log('');
 
-  const assetPaths = getAssetPaths(config);
+  const assetPaths = getExpectedAssets(config);
   console.log(`Found ${assetPaths.length} assets to fetch\n`);
 
   let downloaded = 0;

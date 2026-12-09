@@ -20,6 +20,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { findMissingAssets, getExpectedAssets } from './asset-list.js';
+
 interface AssetConfig {
   version: string;
   repository: string;
@@ -52,49 +54,6 @@ function log(msg: string): void {
   }
 }
 
-// Expand pattern like "Armor_CT_{1-51}_Humanoid.svg" to actual file names
-function expandPattern(pattern: string): string[] {
-  // Handle range patterns: {1-51}
-  const rangeMatch = pattern.match(/\{(\d+)-(\d+)\}/);
-  if (rangeMatch) {
-    const [full, startStr, endStr] = rangeMatch;
-    const start = parseInt(startStr, 10);
-    const end = parseInt(endStr, 10);
-    const results: string[] = [];
-    for (let i = start; i <= end; i++) {
-      results.push(pattern.replace(full, String(i)));
-    }
-    return results.flatMap(expandPattern);
-  }
-
-  // Handle list patterns: {CT,HD,LA}
-  const listMatch = pattern.match(/\{([^}]+)\}/);
-  if (listMatch) {
-    const [full, items] = listMatch;
-    return items
-      .split(',')
-      .flatMap((item) => expandPattern(pattern.replace(full, item.trim())));
-  }
-
-  return [pattern];
-}
-
-// Get all expected asset paths from config
-function getExpectedAssets(config: AssetConfig): string[] {
-  const paths: string[] = [];
-
-  for (const [dir, patterns] of Object.entries(config.patterns)) {
-    for (const pattern of patterns) {
-      const expanded = expandPattern(pattern);
-      for (const file of expanded) {
-        paths.push(`${dir}/${file}`);
-      }
-    }
-  }
-
-  return paths;
-}
-
 function validateAssets(): ValidationResult {
   // Load config
   if (!fs.existsSync(CONFIG_PATH)) {
@@ -116,22 +75,11 @@ function validateAssets(): ValidationResult {
     }
   }
 
-  // Check each asset
-  const missing: string[] = [];
-  let present = 0;
-
-  for (const assetPath of expectedAssets) {
-    const fullPath = path.join(OUTPUT_DIR, assetPath);
-    if (fs.existsSync(fullPath)) {
-      present++;
-    } else {
-      missing.push(assetPath);
-    }
-  }
+  const missing = findMissingAssets(expectedAssets, OUTPUT_DIR);
 
   return {
     total: expectedAssets.length,
-    present,
+    present: expectedAssets.length - missing.length,
     missing,
     manifestVersion,
     configVersion: config.version,
