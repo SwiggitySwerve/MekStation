@@ -1,9 +1,7 @@
-import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
-  GamePhase,
   GameSide,
   type IGameSession,
   type IHexTerrain,
@@ -15,56 +13,6 @@ import { unitStateToToken } from './SpectatorViewPanels';
 export type SpectatorSpeed = 1 | 2 | 4;
 
 type UnitInfoLookup = Record<string, { name: string; side: GameSide }>;
-
-function markGameOver(onGameOver: () => void): false {
-  onGameOver();
-  return false;
-}
-
-function advanceIfPhase(
-  interactiveSession: InteractiveSession,
-  phase: GamePhase,
-): void {
-  if (interactiveSession.getState().phase === phase) {
-    interactiveSession.advancePhase();
-  }
-}
-
-function runAiPhase(
-  interactiveSession: InteractiveSession,
-  phase: GamePhase,
-): void {
-  if (interactiveSession.getState().phase !== phase) return;
-  interactiveSession.runAITurn(GameSide.Player);
-  interactiveSession.runAITurn(GameSide.Opponent);
-  interactiveSession.advancePhase();
-}
-
-export function runOneSpectatorTurn(
-  interactiveSession: InteractiveSession,
-  onGameOver: () => void,
-): boolean {
-  if (interactiveSession.isGameOver()) {
-    return markGameOver(onGameOver);
-  }
-
-  advanceIfPhase(interactiveSession, GamePhase.Initiative);
-  runAiPhase(interactiveSession, GamePhase.Movement);
-  runAiPhase(interactiveSession, GamePhase.WeaponAttack);
-  runAiPhase(interactiveSession, GamePhase.PhysicalAttack);
-  advanceIfPhase(interactiveSession, GamePhase.Heat);
-  advanceIfPhase(interactiveSession, GamePhase.End);
-
-  if (interactiveSession.isGameOver()) {
-    return markGameOver(onGameOver);
-  }
-
-  useGameplayStore.setState({
-    session: interactiveSession.getSession(),
-  });
-
-  return true;
-}
 
 export function buildUnitInfoLookup(
   session: IGameSession | null,
@@ -94,7 +42,7 @@ export function buildSpectatorTokens(
 }
 
 export function terrainForInteractiveSession(
-  interactiveSession: InteractiveSession | null,
+  interactiveSession: IGameplaySessionPort | null,
 ): readonly IHexTerrain[] {
   return interactiveSession
     ? hexTerrainFromGrid(interactiveSession.getGrid())
