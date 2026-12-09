@@ -11,6 +11,7 @@ import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
   NIGHTLY_GREP_INVERT,
+  SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
   assertShardsCoverCensus,
@@ -210,12 +211,7 @@ test('the GM ledger runs exactly once in the one-worker, zero-retry PR gates', (
     tests.filter((row) => row.file === file),
     ledgerTests,
   );
-  assert.equal(
-    plan.shards.filter(({ tasks }) =>
-      tasks.some(({ tests }) => tests.some((row) => row.file === file)),
-    ).length,
-    1,
-  );
+  assert.equal(gates.split, 'test');
 });
 
 test('every live test appears exactly once, including a test absent from timings', () => {
@@ -230,29 +226,35 @@ test('every live test appears exactly once, including a test absent from timings
   assert.equal(plan.count, tests.length);
 });
 
-test('duration allocation is deterministic and keeps serial gate/smoke files intact', () => {
-  const tests = census();
-  const plan = planShards(tests, seed(tests));
-  assert.deepEqual(plan, planShards([...tests].reverse(), seed(tests)));
-  for (const file of CI_SUITES.filter(({ name }) => name !== 'library').flatMap(
-    ({ files }) => files,
-  )) {
+test('duration allocation is deterministic across input order and keeps file-split data specs whole', () => {
+  const dataFiles = ['alpha.spec.ts', 'beta.spec.ts'];
+  const dataSpecs = dataFiles.map((file) => `e2e/${file}`);
+  const tests = [...census(), ...rows(dataFiles, 4)];
+  const timing = seed(tests);
+  const plan = planShards(tests, timing, 2, dataSpecs);
+  assert.deepEqual(
+    plan,
+    planShards([...tests].reverse(), timing, 2, dataSpecs),
+  );
+  for (const file of dataFiles) {
     const owners = plan.shards.filter(({ tasks }) =>
-      tasks.some(({ tests }) => tests.some((t) => t.file === file)),
+      tasks.some(({ tests: taskTests }) =>
+        taskTests.some((t) => t.file === file),
+      ),
     );
     assert.equal(owners.length, 1, file);
   }
 });
 
-test('the slowest file is allocated first across suite boundaries', () => {
+test('the slowest test is allocated first across suite boundaries', () => {
   const tests = census();
   const timing = seed(tests);
-  const slow = tests.filter(
+  const slow = tests.find(
     ({ file }) => file === 'active-session-recovery.spec.ts',
   );
-  // Far above the summed seed of every other file, so no other group can
+  // Far above the summed seed of every other test, so no other group can
   // spill onto shard 1 however many PR specs the suites list.
-  for (const { key } of slow) timing.milliseconds[key] = 1_000_000;
+  timing.milliseconds[slow.key] = 2_000_000;
   const plan = planShards(tests, timing);
   assert.equal(plan.shards[0].milliseconds, 2_000_000);
   assert.equal(plan.shards[0].tasks.length, 1);
@@ -428,7 +430,21 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
-test('four PR shards partition the census, keep files whole and balance', () => {
+test('committed ci-durations.json preserves file-level data weights for audit-capture', () => {
+  const { timing } = seededPrCensus();
+  assert.ok(
+    Array.isArray(timing.fileDurationSourceRunIds) &&
+      timing.fileDurationSourceRunIds.length > 0,
+    'fileDurationSourceRunIds must be non-empty',
+  );
+  assert.ok(
+    typeof timing.fileMilliseconds?.['audit-capture.spec.ts'] === 'number' &&
+      timing.fileMilliseconds['audit-capture.spec.ts'] > 0,
+    'audit-capture.spec.ts file weight must be positive',
+  );
+});
+
+test('four PR shards partition the census and balance across per-test suites', () => {
   for (const { tests, timing } of [
     seededPrCensus(),
     { tests: census(), timing: seed(census()) },
@@ -437,15 +453,6 @@ test('four PR shards partition the census, keep files whole and balance', () => 
     assert.equal(plan.shards.length, 4);
     assertShardsCoverCensus(shardTestLists(plan), tests);
     for (const list of shardTestLists(plan)) assertShardNotEmpty(list, 'pr');
-    for (const file of CI_SUITES.filter(
-      ({ split }) => split !== 'test',
-    ).flatMap(({ files }) => files))
-      assert.equal(
-        shardTestLists(plan).filter((list) => list.some((t) => t.file === file))
-          .length,
-        1,
-        file,
-      );
     const ms = plan.shards.map(({ milliseconds }) => milliseconds);
     const mean = ms.reduce((a, b) => a + b) / ms.length;
     assert.ok(Math.max(...ms) <= 1.25 * mean, JSON.stringify(ms));
@@ -463,48 +470,100 @@ function rows(files, count = 2) {
   );
 }
 
-test('suite fields pin library per-test splitting and data per-file weights', () => {
+test('suite fields pin gates, library and smoke per-test splitting, workers, and data per-file weights', () => {
+  const gates = CI_SUITES.find(({ name }) => name === 'gates');
+  assert.equal(gates.split, 'test');
+  assert.equal(gates.workers, 1);
   const library = CI_SUITES.find(({ name }) => name === 'library');
   assert.equal(library.split, 'test');
+  assert.equal(library.workers, 4);
+  const smoke = CI_SUITES.find(({ name }) => name === 'smoke');
+  assert.equal(smoke.split, 'test');
+  assert.equal(smoke.workers, 4);
   const data = suitesForDataSpecs(['e2e/zz-data.spec.ts']).find(
     ({ name }) => name === 'data',
   );
   assert.equal(data.fileWeights, true);
-  for (const suite of CI_SUITES.filter(({ name }) => name !== 'library'))
-    assert.equal(suite.split ?? 'file', 'file', suite.name);
+  assert.equal(data.split ?? 'file', 'file');
 
-  // Behaviour, not just the fields: two equally heavy library tests land on
-  // different shards, and a data file weighs its measured file duration.
+  // Behaviour, not just the fields: two equally heavy gates, library, or smoke
+  // tests land on different shards, and a data file weighs its measured file duration.
   const tests = [...census(), ...rows(['zz-data.spec.ts'])];
   const timing = seed(tests);
   for (const row of tests) {
     timing.milliseconds[row.key] =
-      row.file === library.files[0] ? 1_000_000 : 1;
+      row.file === gates.files[0] ||
+      row.file === library.files[0] ||
+      row.file === smoke.files[0]
+        ? 1_000_000
+        : 1;
   }
   timing.fileMilliseconds = { 'zz-data.spec.ts': 60_000 };
   const plan = planShards(tests, timing, 2, ['e2e/zz-data.spec.ts']);
+  const gatesShards = plan.shards.filter(({ tasks }) =>
+    tasks.some(({ suite }) => suite === 'gates'),
+  );
+  assert.equal(gatesShards.length, 2);
   const libraryShards = plan.shards.filter(({ tasks }) =>
     tasks.some(({ suite }) => suite === 'library'),
   );
   assert.equal(libraryShards.length, 2);
+  const smokeShards = plan.shards.filter(({ tasks }) =>
+    tasks.some(({ suite }) => suite === 'smoke'),
+  );
+  assert.equal(smokeShards.length, 2);
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
   assert.equal(dataTask.milliseconds, 60_000);
 });
 
+// #3448: unit-spec-refs named audit-capture.spec.ts (84 toHaveScreenshot tests)
+// for a changed unit, and the PR data step ran it against baselines CI does not
+// hold (only win32 PNGs are committed). Nightly runs the same tests with
+// --ignore-snapshots; every PR suite now takes that rule from the same owner.
+test('every PR listing and run ignores snapshot baselines, through the Nightly owner', () => {
+  assert.deepEqual(SNAPSHOT_ARGS, ['--ignore-snapshots']);
+  // One owner: Nightly's census flags start with the same rule.
+  assert.deepEqual(
+    nightlyCensusArgs().slice(0, SNAPSHOT_ARGS.length),
+    SNAPSHOT_ARGS,
+  );
+  const auditOnly = suitesForDataSpecs(['e2e/audit-capture.spec.ts']);
+  const data = auditOnly.find(({ name }) => name === 'data');
+  assert.deepEqual(data.files, ['audit-capture.spec.ts']);
+  for (const suites of [CI_SUITES, auditOnly]) {
+    const census = prCensusArgs(suites);
+    assert.ok(census.includes('--ignore-snapshots'), 'census');
+    for (const suite of suites) {
+      const args = prTaskArgs(suite, 'list.txt');
+      assert.ok(args.includes('--ignore-snapshots'), suite.name);
+      // The flag precedes --output, so no positional file argument follows it.
+      assert.ok(
+        args.indexOf('--ignore-snapshots') <
+          args.indexOf(`--output=test-results/${suite.name}`),
+        suite.name,
+      );
+    }
+  }
+});
+
 test('PR invocations keep their exact Playwright argv and planner input', () => {
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
-  const legacyCensus = suites.flatMap(({ files }) =>
-    files.map((f) => `e2e/${f}`),
-  );
+  // Since the PR data path ran audit-capture against missing baselines (#3448),
+  // every PR listing and run also carries the snapshot rule Nightly uses.
+  const legacyCensus = [
+    ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
+    '--ignore-snapshots',
+  ];
   const legacyTask = (suite, list) => [
     ...suite.files.map((f) => `e2e/${f}`),
     `--test-list=${list}`,
     '--project=chromium',
     `--workers=${suite.workers}`,
     ...suite.options,
+    '--ignore-snapshots',
     `--output=test-results/${suite.name}`,
   ];
   assert.deepEqual(prCensusArgs(suites), legacyCensus);
@@ -522,7 +581,8 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       'e2e/customizer-library-open.spec.ts',
       '--test-list=l.txt',
       '--project=chromium',
-      '--workers=1',
+      '--workers=4',
+      '--ignore-snapshots',
       '--output=test-results/library',
     ],
   );
@@ -536,6 +596,7 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--test-list=d.txt',
       '--project=chromium',
       '--workers=1',
+      '--ignore-snapshots',
       '--output=test-results/data',
     ],
   );
@@ -562,10 +623,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner as it stood on origin/main before this refactor.
+  // Pinned from the planner with gates at 1 worker, library/smoke at 4 workers,
+  // per-test split on gates/library/smoke, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '14e9b2fe892e94edd9bc7882a9d027623a2a838d867c5fc467772a51134c6cbe',
+    '1dfe05ab90a3faf892fb03217ecb3fa62a08f156abfe5a89d063d549a64938ee',
   );
 });
 

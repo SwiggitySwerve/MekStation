@@ -596,7 +596,11 @@ function assertAdvisoryReports(jobs) {
     assert.ok(step?.run.includes(command), name);
     assert.ok(at(name) > lastCensus, `${name} runs after the last census`);
     assert.equal(step['continue-on-error'], true, name);
-    assert.equal(step.if, '${{ !cancelled() }}', name);
+    assert.equal(
+      step.if,
+      "${{ !cancelled() && github.event_name != 'pull_request' }}",
+      name,
+    );
   }
   // The side-check's compilers read the generated route types.
   assert.ok(
@@ -609,7 +613,11 @@ function assertAdvisoryReports(jobs) {
   ]) {
     const step = sim.steps[at(name)];
     assert.equal(step?.with.name, artifact, name);
-    assert.equal(step.if, '${{ always() }}', name);
+    assert.equal(
+      step.if,
+      "${{ always() && github.event_name != 'pull_request' }}",
+      name,
+    );
     assert.equal(step.with['if-no-files-found'], 'warn', name);
   }
   // Static Checks no longer carries them.

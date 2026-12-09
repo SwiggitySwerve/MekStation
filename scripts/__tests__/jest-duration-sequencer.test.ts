@@ -146,11 +146,11 @@ describe('shard preload (work a CI job does besides its Jest shard)', () => {
     expect([...loaded.shardOf.keys()].sort()).toEqual([...files].sort());
     const jest = (plan: typeof even) =>
       plan.loads.map((load, i) => load - (plan === loaded ? preload[i] : 0));
-    // the shard that carries the Combat suite takes about 124,000 committed ms less
-    // (about 30 s of Jest wall time at 4,157 committed ms per second), and shard 4,
-    // which runs nothing else, about 188,000 more
-    expect(jest(even)[2] - jest(loaded)[2]).toBeGreaterThan(100000);
-    expect(jest(loaded)[3] - jest(even)[3]).toBeGreaterThan(150000);
+    // shard 4, which carries the roadmap tooling tests, takes about 186,000
+    // committed ms less (about 45 s of Jest wall time at 4,157 committed ms per
+    // second), and shard 1, with the lightest extra work, about 122,000 more
+    expect(jest(even)[3] - jest(loaded)[3]).toBeGreaterThan(150000);
+    expect(jest(loaded)[0] - jest(even)[0]).toBeGreaterThan(100000);
     // and the totals, preload included, end up level
     const spread = Math.max(...loaded.loads) - Math.min(...loaded.loads);
     expect(spread).toBeLessThan(0.02 * Math.max(...loaded.loads));
@@ -328,6 +328,99 @@ describe('update-test-durations CLI', () => {
         { encoding: 'utf8' },
       );
       expect(run.status).not.toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts cached-tests timingFiles reports from CI artifacts', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-cli-'));
+    try {
+      const report1 = path.join(dir, 'shard-1.json');
+      const report2 = path.join(dir, 'shard-2.json');
+      const out = path.join(dir, 'out.json');
+      fs.writeFileSync(
+        report1,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 2412,
+            'src/fast.test.ts': 500,
+          },
+        }),
+      );
+      fs.writeFileSync(
+        report2,
+        JSON.stringify({
+          timingFiles: {
+            'src/b.test.ts': 3106,
+            'src/a.test.ts': 1495,
+          },
+        }),
+      );
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts/jest/update-test-durations.mjs'),
+          '--out',
+          out,
+          report1,
+          report2,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.status).toBe(0);
+      const written = JSON.parse(fs.readFileSync(out, 'utf8')) as Durations;
+      expect(written).toEqual({ 'src/a.test.ts': 1500, 'src/b.test.ts': 3110 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('normalizes paths and rejects invalid values and prototype-polluting keys in timingFiles', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'durations-cli-'));
+    try {
+      const report = path.join(dir, 'edge-cases.json');
+      const out = path.join(dir, 'out.json');
+      const absPath = path.join(dir, 'src', 'abs.test.ts');
+      const rawJson = `{
+        "timingFiles": {
+          ${JSON.stringify(absPath)}: 2500,
+          "././src\\\\win.test.ts": 1804,
+          "toString": 1200,
+          "__proto__": 9999,
+          "constructor": 9999,
+          "prototype": 9999,
+          "": 5000,
+          "./": 5000,
+          ".": 5000,
+          "src/neg.test.ts": -100,
+          "src/null.test.ts": null,
+          "src/str.test.ts": "3000"
+        }
+      }`;
+      fs.writeFileSync(report, rawJson);
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(repoRoot, 'scripts/jest/update-test-durations.mjs'),
+          '--out',
+          out,
+          '--root',
+          dir,
+          report,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.status).toBe(0);
+      const written = JSON.parse(fs.readFileSync(out, 'utf8')) as Durations;
+      expect(written).toEqual({
+        'src/abs.test.ts': 2500,
+        'src/win.test.ts': 1800,
+        toString: 1200,
+      });
+      expect(Object.hasOwn(written, '__proto__')).toBe(false);
+      expect(Object.hasOwn(written, 'constructor')).toBe(false);
+      expect(Object.hasOwn(written, 'prototype')).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

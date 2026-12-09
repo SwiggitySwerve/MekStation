@@ -1,11 +1,21 @@
 name: Nightly Validation
 
 # ---------------------------------------------------------------
-# Scheduled full-size enforcement lane (2026-06-09 audit, cluster E;
-# remediation tracker W4.4). The PR pipeline targets ~5 minutes, so
-# PR lanes run shrunken smoke counts and a single Playwright spec.
-# This workflow runs the proofs the PR pipeline legitimately cannot
-# afford, daily on main:
+# SCHEDULE SUSPENDED (Phase 1 CI overhaul):
+# The daily cron trigger is removed; this workflow remains runnable
+# manually via `workflow_dispatch`. Disposition of orphaned lanes:
+#   - Full E2E (`e2e-full`): manual/release + promote hermetic PR gates
+#   - Full statistical/perf proofs (`full-statistical-proofs`): manual/release
+#   - Coverage thresholds (`coverage`): manual/release
+#   - Docker image health (`docker-health`): manual/release
+#   - Runtime parity (`parity-runtime-plan`, `parity-runtime`): manual/release
+#   - Scenario-pack recapture & subsystem lanes: manual/release
+# ---------------------------------------------------------------
+# Full-size enforcement lane (2026-06-09 audit, cluster E;
+# remediation tracker W4.4). The PR pipeline targets <5 minutes, so
+# PR lanes run shrunken smoke counts and targeted Playwright gates.
+# This workflow runs the proofs the PR pipeline cannot afford when
+# dispatched manually or for release signoff:
 #   - E-2: perf budget assertions actually execute in CI
 #     (SIMULATION_PERF_ASSERTIONS=true overrides the shard exclusion)
 #   - E-4: statistical existence assertions engage at full batch sizes
@@ -14,18 +24,14 @@ name: Nightly Validation
 #   - E-6: swarm throughput at the spec'd 1,000-run / 60s scale
 #     (openspec/specs/quick-session/spec.md, "Throughput target met
 #     for 1,000 runs")
-#   - E-1 remainder: the FULL Playwright suite on chromium (the PR
-#     e2e-smoke lane runs only tactical-map-visual-smoke.spec.ts)
+#   - E-1 remainder: the FULL Playwright suite on chromium
 #   - E-9: jest.config.js coverageThreshold enforced via a coverage run
 #
-# No detect-changes/paths-filter gating here: scheduled runs have no
-# diff to filter on and must always validate everything.
+# No detect-changes/paths-filter gating here: manual/release runs have
+# no diff to filter on and must always validate everything.
 # ---------------------------------------------------------------
 
 on:
-  schedule:
-    # Daily at 09:00 UTC.
-    - cron: '0 9 * * *'
   workflow_dispatch:
 
 env:
@@ -421,18 +427,83 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------
-  # Per-unit runtime parity, independent measures so one failure cannot hide
-  # the other's report. Counts and the previous-nightly SHA range are
-  # informational. The called gate owns enforcement: the committed baseline,
-  # tightened by the last green main Nightly while that baseline is unchanged.
+  # Production Docker image (release gate row 8, 1.0.84): nothing else outside
+  # release.yml builds the image, which is how a broken build went unseen for
+  # two weeks. Builds the production Dockerfile, runs the image as
+  # `npm run docker:run` does (published on 127.0.0.1 only, the image's own
+  # container opt-in env), and requires /api/health 200 with a healthy body.
+  # scripts/ci/nightly-docker-health.sh always removes the container. No buildx
+  # GHA cache: the repository's Actions cache is at its 10 GB cap.
+  docker-health:
+    name: Docker Image Health
+    runs-on: ubuntu-latest
+    # Owner-held, approved in PARITY-PLAN §207. The first hosted run (Nightly
+    # 44456874376) took build 94 s, health 4 s, job 115 s. Re-propose from the
+    # p90 of 5 scheduled Nightlies.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build the production image and check /api/health
+        run: bash scripts/ci/nightly-docker-health.sh "$RUNNER_TEMP/docker-health"
+
+      - name: Upload Docker health report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-docker-health
+          # report.json (sizes and seconds), build.log, health.json, container.log
+          path: ${{ runner.temp }}/docker-health/
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------
+  # Per-unit runtime parity, one independent job per (family, measure) so one
+  # failure cannot hide another's report. Counts and the previous-nightly SHA
+  # range are informational. The called gate owns enforcement: the committed
+  # baseline, tightened by the last green main Nightly while that baseline is
+  # unchanged. The matrix is every enabled family in
+  # config/parity-runtime/families.json, both measures; enabling a family there
+  # adds it here.
+  parity-runtime-plan:
+    name: Parity Runtime Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Plan the census matrix
+        id: plan
+        run: node scripts/ci/parity-runtime-families.mjs plan --families all --measures both
+
   parity-runtime:
+    needs: parity-runtime-plan
     strategy:
       fail-fast: false
-      matrix:
-        measure: [load, reopen]
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.parity-runtime-plan.outputs.matrix) }}
     uses: ./.github/workflows/parity-runtime.yml
     with:
+      family: ${{ matrix.family }}
       measure: ${{ matrix.measure }}
+      timeout-minutes: ${{ matrix.timeout }}
     permissions:
       contents: read
       actions: read
@@ -456,7 +527,9 @@ jobs:
         coverage,
         scenario-pack-recapture,
         subsystem-lanes,
+        parity-runtime-plan,
         parity-runtime,
+        docker-health,
       ]
     if: failure() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -479,6 +552,6 @@ jobs:
             gh issue comment "$existing" --body "Nightly validation failed again: $RUN_URL"
             echo "Commented on existing issue #$existing"
           else
-            gh issue create --title "$title" --body "$(printf 'The scheduled nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, subsystem lanes, runtime parity (load and reopen). See docs/audits/2026-06-09-remediation-tracker.md (W4.4) for what each lane enforces.' "$RUN_URL")"
+            gh issue create --title "$title" --body "$(printf 'The scheduled nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, subsystem lanes, runtime parity (load and reopen), production Docker image health. See docs/audits/2026-06-09-remediation-tracker.md (W4.4) for what each lane enforces.' "$RUN_URL")"
             echo "Opened new failure issue"
           fi
