@@ -9,7 +9,7 @@
   "era": "DARK_AGE",
   "year": 3085,
   "tonnage": 95,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 5,

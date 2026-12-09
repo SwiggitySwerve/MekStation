@@ -100,16 +100,32 @@ def map_cockpit_code(code: Any) -> str:
         return "STANDARD"
 
 
-def get_weight_class(tonnage: float) -> str:
-    """Aerospace weight class thresholds."""
-    if tonnage <= 35:
-        return "LIGHT"
-    elif tonnage <= 55:
-        return "MEDIUM"
-    elif tonnage <= 70:
+# EntityWeightClass.java (MegaMek 48fcb2f64:79-103,305-321): ASFWeightLimits = {0, 45, 70, 100},
+# FixedWingSupport limits (<5, <=100, >100), SmallCraft single class.
+# Mirrors src/utils/construction/aerospace/weightClass.ts (single TypeScript owner).
+ASF_WEIGHT_LIMITS = ((45, "LIGHT"), (70, "MEDIUM"))
+FWS_SMALL_MAX_TONS_EXCLUSIVE = 5
+FWS_MEDIUM_MAX_TONS = 100
+
+
+def get_weight_class(tonnage: float, unit_type_raw: str) -> str:
+    """EntityWeightClass.getWeightClass(double, Entity) for aerospace units.
+
+    Mirrors src/utils/construction/aerospace/weightClass.ts (pinned MegaMek 48fcb2f64).
+    An unknown unit type raises KeyError instead of guessing.
+    """
+    if unit_type_raw == "FixedWingSupport":
+        if tonnage < FWS_SMALL_MAX_TONS_EXCLUSIVE:
+            return "SMALL_SUPPORT"
+        return "LARGE_SUPPORT" if tonnage > FWS_MEDIUM_MAX_TONS else "MEDIUM_SUPPORT"
+    if unit_type_raw in SC_TYPES:
+        return "SMALL_CRAFT"
+    if unit_type_raw in ASF_TYPES or unit_type_raw in CF_TYPES:
+        for limit, label in ASF_WEIGHT_LIMITS:
+            if tonnage <= limit:
+                return label
         return "HEAVY"
-    else:
-        return "ASSAULT"
+    raise KeyError(f"Unsupported aerospace unit type for weightClass: {unit_type_raw!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +294,7 @@ def convert_aerospace_blk(blk_path: Path, logger: logging.Logger) -> Optional[Di
     role = get_string(tags, "role")
     source = get_string(tags, "source")
 
-    weight_class = get_weight_class(float(tonnage))
+    weight_class = get_weight_class(float(tonnage), unit_type_raw)
 
     # --- Fluff ---
     fluff = parse_fluff(tags)
