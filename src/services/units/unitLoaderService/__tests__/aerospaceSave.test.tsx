@@ -188,7 +188,7 @@ it.each([...groups])(
         maxThrust: 21,
         fuelPoints: 777,
         heatSinks: 17,
-        heatSinkPool: 35,
+        heatSinkPool: 34,
         doubleHeatSinks: true,
         cockpitType: AerospaceCockpitType.COMMAND_CONSOLE,
         isOmni: true,

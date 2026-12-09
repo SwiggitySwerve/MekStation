@@ -406,15 +406,24 @@ test.describe('Event Log Display @combat', () => {
   });
 
   test('displays event rows when expanded', async ({ page }) => {
-    // Event log content should be visible (not collapsed by default)
+    // The log is windowed: rows outside the view are not mounted, so the
+    // full row count is each list item's aria-setsize, which must equal the
+    // header count (the play page passes no filter).
     const content = page.getByTestId('event-log-content');
-    const isContentVisible = await content.isVisible();
-
-    if (isContentVisible) {
-      // Should have event rows
-      const eventRows = await page.locator('[data-testid="event-row"]').count();
-      expect(eventRows).toBeGreaterThanOrEqual(0); // May be 0 if collapsed or empty
+    if (!(await content.isVisible())) {
+      await page.getByTestId('event-log-toggle').click();
     }
+    const countText = await page.getByTestId('event-log-count').textContent();
+    const total = Number(countText?.match(/\((\d+)\)/)?.[1]);
+    expect(total).toBeGreaterThanOrEqual(2); // demo session
+    const items = page
+      .getByRole('list', { name: 'Event Log' })
+      .getByRole('listitem');
+    await expect(items.first()).toHaveAttribute('aria-setsize', String(total));
+    await expect(items.first()).toHaveAttribute('aria-posinset', '1');
+    const mounted = await page.locator('[data-testid="event-row"]').count();
+    expect(mounted).toBeGreaterThan(0);
+    expect(mounted).toBeLessThanOrEqual(total);
   });
 });
 

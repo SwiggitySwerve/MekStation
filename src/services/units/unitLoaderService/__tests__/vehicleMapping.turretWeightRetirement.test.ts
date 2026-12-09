@@ -17,6 +17,9 @@ const base = () =>
     fixtures.rows.find((row) => row.kind === 'dual turret')!.definition,
   );
 const config = { type: TurretType.SINGLE, rotationArc: 360 };
+// Saved editor facts: live crew is null (unknown) without the catalog, and
+// saves omit unknown crew.
+const savedEditor = () => ({ ...base(), crewSize: undefined, mounts: [] });
 
 it('saves and reopens independent turret configuration without cached weight', () => {
   const state = {
@@ -42,10 +45,8 @@ it('saves and reopens independent turret configuration without cached weight', (
 });
 
 it('continues accepting valid saved legacy turret objects', () => {
-  const state = base();
   const editor = {
-    ...state,
-    mounts: [],
+    ...savedEditor(),
     turret: { ...config, currentWeight: 42 },
     secondaryTurret: null,
   };
@@ -58,8 +59,7 @@ it.each([
 ])('keeps invalid live configuration rejected', (turret) => {
   expect(
     vehicleEditorSchema.safeParse({
-      ...base(),
-      mounts: [],
+      ...savedEditor(),
       turret,
       secondaryTurret: null,
     }).success,

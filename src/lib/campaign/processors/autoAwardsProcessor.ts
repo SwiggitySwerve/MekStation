@@ -36,6 +36,10 @@ import {
  * Roster awards cache (per spec follow-up): NOT in scope. The vault is
  * canonical; ICampaignRosterEntry has no `awards` field today and adding
  * one would duplicate state.
+ *
+ * One entry per awardId: a repeat grant of a stackable award increments
+ * `timesEarned` on the existing entry and keeps its first `earnedAt` and
+ * context. The award UI keys awards by awardId.
  */
 function writeAwardGrants(
   campaign: ICampaign,
@@ -70,11 +74,19 @@ function writeAwardGrants(
     pilots: state.pilots.map((p) => {
       const newAwards = grantsByPilotId.get(p.id);
       if (!newAwards) return p;
-      return {
-        ...p,
-        awards: [...(p.awards ?? []), ...newAwards],
-        updatedAt: now,
-      };
+      const awards = [...(p.awards ?? [])];
+      for (const grant of newAwards) {
+        const index = awards.findIndex((a) => a.awardId === grant.awardId);
+        if (index === -1) {
+          awards.push(grant);
+        } else {
+          awards[index] = {
+            ...awards[index],
+            timesEarned: awards[index].timesEarned + 1,
+          };
+        }
+      }
+      return { ...p, awards, updatedAt: now };
     }),
   }));
 
