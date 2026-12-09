@@ -220,7 +220,12 @@ export function calculateWalkMP(
   tonnage: number,
   cockpitType = '',
 ): number {
-  if (tonnage <= 0 || rating <= 0) {
+  if (
+    !Number.isFinite(tonnage) ||
+    !Number.isFinite(rating) ||
+    tonnage <= 0 ||
+    rating <= 0
+  ) {
     return 0;
   }
   return calculateRatedWalkMP(rating, tonnage, cockpitType);
