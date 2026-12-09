@@ -1,5 +1,3 @@
-import type * as ts from 'typescript';
-
 /**
  * Domain ownership checks: each rule names the one place a domain operation
  * may happen, so a second writer or a revived retired API fails CI instead of
@@ -8,6 +6,9 @@ import type * as ts from 'typescript';
  *
  * usage: npx tsx scripts/qc/check-domain-ownership.ts [--root <dir>]
  */
+
+import type * as ts from 'typescript';
+
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -143,10 +144,16 @@ export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
 
 /**
  * The Engine launch facade imports the engine, so views importing it would
- * launder engine types unless its export surface stays engine-free. Known
- * limitation: named types declared outside the facade are not opened up, so
- * engine types are found only at the facade's own surface and in types
- * declared inside src/lib/battle/** (see battle-facade-surface.ts).
+ * launder engine types unless its export surface stays engine-free. Public and
+ * protected members count; facade files must be TypeScript modules (no .d.ts,
+ * JavaScript or global scripts) and may not contain `declare module` /
+ * `declare global`, `@ts-nocheck` / `@ts-ignore` / `@ts-expect-error`,
+ * side-effect imports or `/// <reference path|types>`. Known limitation: named
+ * types declared outside the facade are not opened up, so engine types are
+ * found only at the facade's own surface and in types declared inside
+ * src/lib/battle/** (see battle-facade-surface.ts); global scripts already
+ * inside the tsconfig include (`src/**`) are global whether or not anything
+ * imports them, a repo-wide gap outside this rule.
  */
 export const BATTLE_FACADE_RULE = {
   id: 'battle-facade-no-engine-leak',

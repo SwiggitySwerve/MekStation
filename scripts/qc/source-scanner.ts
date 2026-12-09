@@ -7,13 +7,23 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
-const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
+const CODE_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+]);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'out', 'coverage']);
 
 function scriptKind(file: string): ts.ScriptKind {
   const ext = path.extname(file);
   if (ext === '.tsx') return ts.ScriptKind.TSX;
-  if (ext === '.ts') return ts.ScriptKind.TS;
+  if (ext === '.ts' || ext === '.mts' || ext === '.cts')
+    return ts.ScriptKind.TS;
   return ext === '.jsx' ? ts.ScriptKind.JSX : ts.ScriptKind.JS;
 }
 

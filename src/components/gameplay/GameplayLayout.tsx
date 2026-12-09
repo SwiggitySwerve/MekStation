@@ -275,6 +275,7 @@ export function GameplayLayout({
         unitWeapons,
         selectedWeaponIds,
         hasInteractiveSession: Boolean(interactiveSession),
+        activeUnitId: phaseQueueProjection.activeUnitId,
       }),
     [
       activeTargetId,
@@ -288,6 +289,7 @@ export function GameplayLayout({
       fogContactMemory,
       interactiveSession,
       localFogPlayerId,
+      phaseQueueProjection.activeUnitId,
       physicalAttackPlan.targetUnitId,
       playerSide,
       selectedUnitId,

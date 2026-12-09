@@ -1587,6 +1587,76 @@ describe('test result cache key: generated outputs are not inputs', () => {
   });
 });
 
+describe('test result cache key: global inputs that cannot change a result', () => {
+  // A PR that edited one npm script, or refreshed the shard weights, re-ran all
+  // ~3,070 unit files on every push (10 of 23 PR runs, 2026-12-06/09).
+  const pkg = (scripts: Record<string, string>, extra = {}) =>
+    JSON.stringify({
+      name: 'x',
+      dependencies: { a: '1.0.0' },
+      ...extra,
+      scripts,
+    });
+  const files = {
+    'package.json': pkg({ lint: 'eslint .' }),
+    'config/jest/test-durations.json': '{"src/a.test.ts":1200}',
+    'config/jest/shard-planner.js': 'module.exports = {};\n',
+    'src/lib/b.ts': 'export const b = 1;\n',
+    'src/a.test.ts':
+      "import { b } from './lib/b';\ntest('x', () => expect(b).toBe(1));\n",
+    'src/pkg.test.ts':
+      "import * as fs from 'fs';\ntest('x', () => fs.readFileSync('package.json'));\n",
+  };
+
+  it('keeps every key when only package.json scripts change', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'package.json': pkg({ lint: 'eslint . --fix', qc: 'node q' }),
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).toBe(before);
+  });
+
+  it('changes every key when any other package.json field changes', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'package.json': pkg(
+        { lint: 'eslint .' },
+        { dependencies: { a: '1.0.1' } },
+      ),
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+
+  it('still keys a test that names package.json on its scripts', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/pkg.test.ts').key;
+    write(root, { 'package.json': pkg({ lint: 'eslint . --fix' }) });
+    expect(keyOf(root, 'src/pkg.test.ts').key).not.toBe(before);
+  });
+
+  it('keys the whole package.json when it does not parse', () => {
+    const root = makeRepo({ ...files, 'package.json': '{ not json' });
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, { 'package.json': '{ still not json' });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+
+  it('ignores the shard weights but not the rest of config/jest/', () => {
+    const root = makeRepo(files);
+    const before = keyOf(root, 'src/a.test.ts').key;
+    write(root, {
+      'config/jest/test-durations.json': '{"src/a.test.ts":9000}',
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).toBe(before);
+    write(root, {
+      'config/jest/shard-planner.js': 'module.exports = { x: 1 };\n',
+    });
+    expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+});
+
 describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
   const realRoot = path.resolve(__dirname, '../..');
   const rendererFiles = [
