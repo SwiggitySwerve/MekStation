@@ -6,7 +6,10 @@ import type {
   TechBaseComponent,
   TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
@@ -18,11 +21,13 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import type { UnitData } from '../../../scripts/validate-bv-types';
 import type {
   IEditableMech,
   IArmorAllocation as IEditableArmorAllocation,
+  IEquipmentSlot,
 } from './MechBuilderService';
 
 import { deriveEffectiveConfiguration } from '../../../scripts/validate-bv-calculator-setup';
@@ -196,6 +201,8 @@ export function projectEditableMech(
       name: item.name,
       category: item.category,
       slots: item.slots,
+      splitSlots: item.splitSlots,
+      spreadSlots: item.spreadSlots,
       criticalSlots: item.criticalSlots,
       isRearMounted: item.isRearMounted,
       equipmentId: item.equipmentId,
@@ -219,6 +226,14 @@ export interface IMechBVContext {
     | 'armorType'
     | 'heatSinkType'
   >;
+}
+
+/** Every part of a projected mount; its location is '' when unallocated. */
+function liveSlotParts(item: IEquipmentSlot): readonly ICriticalSlotPart[] {
+  return getSlotParts({
+    ...item,
+    location: (item.location || undefined) as MechLocation | undefined,
+  });
 }
 
 /** @spec openspec/specs/battle-value-system/spec.md */
@@ -246,21 +261,21 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   const equipment: UnitData['equipment'] = [];
-  const current = new Map(
-    mech.equipment.map((item, index) => [
-      item.instanceId ?? String(index),
-      item,
-    ]),
-  );
+  // Match by what a mount is and which cells it fills, never by instanceId:
+  // save fingerprints rename every live instanceId but keep bvContext's.
+  const mountKey = (
+    item: Pick<IEquipmentSlot, 'equipmentId' | 'isRearMounted'>,
+    parts: readonly ICriticalSlotPart[],
+  ) => JSON.stringify([item.equipmentId, item.isRearMounted, parts]);
+  const current = mech.equipment.map((item) => ({
+    item,
+    key: mountKey(item, liveSlotParts(item)),
+  }));
   context?.equipment.forEach((original, index) => {
-    const live = current.get(original.instanceId);
-    const unchanged =
-      live &&
-      live.equipmentId === original.equipmentId &&
-      live.location === (original.location ?? '') &&
-      live.isRearMounted === original.isRearMounted &&
-      JSON.stringify(live.slots) === JSON.stringify(original.slots);
-    if (unchanged) {
+    const key = mountKey(original, getSlotParts(original));
+    const match = current.findIndex((live) => live.key === key);
+    if (match >= 0) {
+      const [{ item: live }] = current.splice(match, 1);
       const raw = source?.equipment?.[index];
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
@@ -270,15 +285,15 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
           location: raw.location,
           category: live.category,
         });
-      current.delete(original.instanceId);
-    } else if (original.location) {
-      const loc = critLocation(original.location);
-      for (const slot of original.slots ?? []) {
-        if (criticalSlots[loc]) criticalSlots[loc][slot] = null;
+    } else {
+      // Split and spread mounts fill cells outside their primary location.
+      for (const part of getSlotParts(original)) {
+        const cells = criticalSlots[critLocation(part.location)];
+        for (const slot of part.slots) if (cells) cells[slot] = null;
       }
     }
   });
-  for (const item of current.values()) {
+  for (const { item } of current) {
     const loc = critLocation(item.location);
     equipment.push({
       id: item.equipmentId,
@@ -297,6 +312,10 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       const slot = item.slots?.[i];
       if (slot === undefined) slots.push(name);
       else slots[slot] = name;
+    }
+    for (const part of liveSlotParts(item).slice(1)) {
+      const cells = (criticalSlots[critLocation(part.location)] ??= []);
+      for (const slot of part.slots) cells[slot] = name;
     }
   }
   const a = mech.armorAllocation;

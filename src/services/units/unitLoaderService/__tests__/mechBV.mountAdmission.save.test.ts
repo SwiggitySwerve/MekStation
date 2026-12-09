@@ -9,6 +9,7 @@ import {
 } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
@@ -119,8 +120,12 @@ it('gives an editor-added catalog heavy MG array its linked-gun bonus', () => {
   expect(array).toBeDefined();
   if (!array) throw new Error('Carbine array missing');
   // A new instance has no source row; projection must use its editor catalog identity.
+  // It sits in another free arm slot: the same mount in the same cell is the source mount.
+  expect(array.slots).toEqual([7]);
   state.equipment = state.equipment.map((mount) =>
-    mount === array ? { ...mount, instanceId: 'editor-added-array' } : mount,
+    mount === array
+      ? { ...mount, instanceId: 'editor-added-array', slots: [9] }
+      : mount,
   );
   const input = buildEditableMechBVInput(editable(state));
   const result = calculateUnitBV(input, input.id);
@@ -135,11 +140,19 @@ it('gives an editor-added catalog heavy MG array its linked-gun bonus', () => {
 
 it('carries category for newly added ammunition through the BV consumer', () => {
   const state = load('4-clan-invasion/advanced/Loki C.json');
+  // Same location, free slots 6+: the same ammo in the same cells is the source mount.
+  let freeSlot = 6;
   state.equipment = state.equipment.map((mount) =>
-    mount.category === EquipmentCategory.AMMUNITION
-      ? { ...mount, instanceId: `new-${mount.instanceId}` }
+    mount.category === EquipmentCategory.AMMUNITION &&
+    mount.location === MechLocation.LEFT_TORSO
+      ? {
+          ...mount,
+          instanceId: `new-${mount.instanceId}`,
+          slots: (mount.slots ?? []).map(() => freeSlot++),
+        }
       : mount,
   );
+  expect(freeSlot).toBeGreaterThan(6);
   const input = buildEditableMechBVInput(editable(state));
   expect(
     input.equipment.some(
