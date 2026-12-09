@@ -128,8 +128,11 @@ function run(label, command, args, options = {}) {
   });
 }
 
+// Options after `npm run validate:combat --` go to this Jest run (CI passes
+// --maxWorkers=1 when the suite runs beside a unit shard).
 await run('Jest catalog and behavior coverage', process.execPath, [
   'node_modules/jest/bin/jest.js',
+  ...process.argv.slice(2),
   '--runTestsByPath',
   ...COMBAT_VALIDATION_TESTS,
 ]);

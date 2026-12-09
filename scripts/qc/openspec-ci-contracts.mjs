@@ -98,12 +98,15 @@ export const requiredWorkflowTokens = [
     ],
   },
   {
+    // The combat suite starts in the background beside unit shard 3 and its
+    // named step waits for it (scripts/ci/background-step.mjs).
     id: 'combat-and-bv-gates-run',
     tokens: [
       'name: Validate BV Parity',
       'run: npm run validate:bv',
       'name: Validate Combat Suite',
-      'run: npm run validate:combat',
+      'background-step.mjs start combat-suite -- npm run validate:combat',
+      'run: node scripts/ci/background-step.mjs wait combat-suite',
     ],
   },
   {
