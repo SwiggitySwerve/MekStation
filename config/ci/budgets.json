@@ -256,57 +256,32 @@
       "minutes": 4,
       "samples": [
         {
-          "runId": 48395487145,
+          "runId": 48401229727,
           "job": "Web Build",
-          "seconds": 92
+          "seconds": 71
         },
         {
-          "runId": 48391382253,
+          "runId": 48403802809,
           "job": "Web Build",
-          "seconds": 89
+          "seconds": 97
         },
         {
-          "runId": 48389763738,
+          "runId": 48403802809,
           "job": "Web Build",
-          "seconds": 91
+          "seconds": 93
         },
         {
-          "runId": 48383009963,
+          "runId": 48420271101,
           "job": "Web Build",
-          "seconds": 95
+          "seconds": 97
         },
         {
-          "runId": 48370990252,
+          "runId": 48420271101,
           "job": "Web Build",
-          "seconds": 99
-        },
-        {
-          "runId": 48365265866,
-          "job": "Web Build",
-          "seconds": 98
-        },
-        {
-          "runId": 48359577863,
-          "job": "Web Build",
-          "seconds": 75
-        },
-        {
-          "runId": 48356822931,
-          "job": "Web Build",
-          "seconds": 72
-        },
-        {
-          "runId": 48349778217,
-          "job": "Web Build",
-          "seconds": 96
-        },
-        {
-          "runId": 48346812282,
-          "job": "Web Build",
-          "seconds": 100
+          "seconds": 86
         }
       ],
-      "medianSeconds": 93.5
+      "medianSeconds": 93
     },
     "build-test": {
       "minutes": 5,
