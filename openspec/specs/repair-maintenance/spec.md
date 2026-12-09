@@ -251,9 +251,11 @@ The campaign repair queue (`ICampaign.repairQueue`) SHALL let the player set the
 
 #### Scenario: Higher-priority tickets are funded first
 
-- **GIVEN** two queued tickets whose combined required hours exceed the day's tech-hours, the second with a lower `priority` ordinal than the first
+- **GIVEN** two queued tickets whose required parts are both in the campaign parts inventory and whose combined required hours exceed the day's tech-hours
+- **AND** the ticket that is second in queue order, and created later, has the lower `priority` ordinal
 - **WHEN** the repair-progress processor runs for one day
-- **THEN** the ticket with the lower `priority` ordinal SHALL receive tech-hours first
+- **THEN** the ticket with the lower `priority` ordinal SHALL receive tech-hours first and complete
+- **AND** the other ticket SHALL stay in progress with its remaining hours
 - **AND** the campaign's stored `repairQueue` order SHALL be unchanged
 
 ### Requirement: Campaign Repair Ticket Completion

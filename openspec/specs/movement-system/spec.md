@@ -436,7 +436,7 @@ The hook SHALL memoize all computed values to prevent unnecessary recalculations
 
 ### Requirement: Aerospace 2D Simplified Movement
 
-Aerospace units SHALL move under a 2D-simplified flight model. No scenario flag selects a different aerospace flight model.
+Aerospace movement SHALL use a 2D-simplified flight model: a path on the hex map of up to `2 × safeThrust` hexes with no altitude change (`src/utils/gameplay/aerospace/movement.ts`). No scenario flag selects a different flight model. Altitude is not part of this movement rule; the unit's altitude band is kept in its combat state and read by combat rules such as the ground-to-air altitude modifier (`src/utils/gameplay/aerospace/groundToAir.ts`).
 
 #### Scenario: 2D-simplified mode — legacy flying unit range
 
@@ -444,13 +444,6 @@ Aerospace units SHALL move under a 2D-simplified flight model. No scenario flag 
 - **WHEN** computing legal movement for the turn
 - **THEN** the unit SHALL be allowed to move up to `2 × safeThrust = 12 hexes`
 - **AND** the path SHALL be a straight line from the current hex plus at most one ≤ 60° turn
-
-#### Scenario: 2D-simplified mode — no altitude tracking
-
-- **GIVEN** any flying unit
-- **WHEN** reading combat state
-- **THEN** the unit SHALL NOT have an altitude property in use
-- **AND** line-of-sight SHALL always treat flying units as "above the board"
 
 #### Scenario: 2D-simplified mode — reaching board edge exits unit
 
@@ -480,7 +473,7 @@ Flying units SHALL consume fuel equal to the thrust used each turn.
 
 ### Requirement: Fly-Over Strafe Movement
 
-The system SHALL allow a flying unit to declare a strafe path during movement, applying attacks to ground units in the path hexes. Each strafed shot SHALL add a +2 to-hit penalty.
+The system SHALL allow a flying unit to declare a strafe path during movement, applying attacks to ground units in the path hexes. Each strafed shot SHALL add a flat +2 to-hit penalty (`STRAFE_PER_HEX_TO_HIT_PENALTY` in `src/utils/gameplay/aerospace/flyOver.ts`). Until the two rules are reconciled, this flat +2 takes precedence for strafe: the altitude-tier modifier in `aerospace-deployment` → Air-to-Ground Combat is not applied to strafed shots.
 
 #### Scenario: 2D-simplified strafe — base +2 only
 
