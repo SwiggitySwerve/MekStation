@@ -27,13 +27,13 @@ import { BattleView3D } from './BattleView3D';
 import { withholdUnmarkedFogTokens } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
+import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { WaypointLayer } from './overlays/WaypointLayer';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
-import { tokenDisplayPosition } from './UnitToken/UnitTokenForType.state';
 
 export function GameplayMapPanel({
   isNarrow,
@@ -95,12 +95,8 @@ export function GameplayMapPanel({
     () => withholdUnmarkedFogTokens(tokens, fogOfWar),
     [tokens, fogOfWar],
   );
-  // The selected unit's hex is the one its token shows: a selected
-  // last-known contact highlights its ghost hex, never its live one.
-  const selectedHex = useMemo(() => {
-    const selectedToken = mapTokens.find((token) => token.isSelected);
-    return selectedToken ? tokenDisplayPosition(selectedToken) : null;
-  }, [mapTokens]);
+  // A selected last-known contact highlights its ghost hex, never its live one.
+  const { selectedUnitPosition: selectedHex } = useSelectedToken(mapTokens);
   // Tweens AI and remote moves from the full log (the map itself gets the
   // event list held back for running animations).
   useLiveMovementAnimations({
