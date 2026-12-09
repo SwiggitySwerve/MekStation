@@ -33,12 +33,12 @@ const unacquiredMac = {
   steps: [],
 };
 const passedWin = {
-  id: 148475114788,
+  id: 148475114622,
   run_attempt: 1,
   name: 'Build Test / win',
   conclusion: 'success',
-  runner_id: 10,
-  runner_name: 'GitHub Actions 10',
+  runner_id: 1000147604,
+  runner_name: 'GitHub Actions 1000147604',
   labels: ['windows-latest'],
   steps: [{ name: 'Set up job' }],
 };
@@ -112,7 +112,7 @@ test('a retry condition must need the job it retries', () => {
     () =>
       jobRetryOf({
         needs: ['detect-changes'],
-        if: "!cancelled() && needs.detect-changes.outputs.ready == 'true' && needs.build-test.result == 'cancelled'",
+        if: "!cancelled() && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')",
       }),
     /Retry does not need its job/,
   );
@@ -120,6 +120,8 @@ test('a retry condition must need the job it retries', () => {
 
 test('Lint and Test passes on the first mac leg or on the retry after a cancel', () => {
   assert.doesNotThrow(() => judge('success', 'skipped'));
+  // GitHub's needs result for the unacquired leg in run 48351185634 attempt 1.
+  assert.doesNotThrow(() => judge('abandoned', 'success'));
   assert.doesNotThrow(() => judge('cancelled', 'success'));
   // Gated off (a draft, or no desktop inputs): both skip.
   assert.doesNotThrow(() => judge('skipped', 'skipped', { ready: 'false' }));
@@ -130,7 +132,10 @@ test('Lint and Test passes on the first mac leg or on the retry after a cancel',
 
 test('Lint and Test fails when both legs fail, neither ran, or the pair is inconsistent', () => {
   for (const [buildTest, retry] of [
-    ['cancelled', 'failure'], // both legs failed
+    ['abandoned', 'failure'], // both legs failed
+    ['abandoned', 'skipped'], // the retry never ran
+    ['abandoned', 'abandoned'],
+    ['cancelled', 'failure'],
     ['cancelled', 'cancelled'], // the retry was not acquired either
     ['cancelled', 'skipped'], // neither leg ran to success
     ['skipped', 'skipped'], // neither ran, with every gate on
@@ -203,6 +208,25 @@ test('the gate retries only an unacquired mac leg next to a passing win leg', ()
     assert.equal(verdict.retry, false, label);
     assert.match(verdict.reason, /no retry/, label);
   }
+});
+
+test('within one attempt the gate reads the newest job id', () => {
+  assert.equal(
+    macRetryVerdict([
+      passedWin,
+      { ...unacquiredMac, id: 9, conclusion: 'failure' },
+      { ...unacquiredMac, id: 10 },
+    ]).retry,
+    true,
+  );
+  assert.equal(
+    macRetryVerdict([
+      passedWin,
+      { ...unacquiredMac, id: 10, conclusion: 'failure' },
+      { ...unacquiredMac, id: 9 },
+    ]).retry,
+    false,
+  );
 });
 
 test('the gate reads the latest attempt of each leg', () => {

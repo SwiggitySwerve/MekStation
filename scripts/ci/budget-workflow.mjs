@@ -221,12 +221,14 @@ export function projectTimingLimits(config, workflow) {
   return { jobsMs, ...reportingLimits(config) };
 }
 
+// GitHub reports a matrix job whose leg was never acquired as `abandoned`.
 const RETRY_IF =
-  /^!cancelled\(\) && (.+) && needs\.([\w-]+)\.result == 'cancelled'$/;
+  /^!cancelled\(\) && (.+) && \(needs\.([\w-]+)\.result == 'cancelled' \|\| needs\.\2\.result == 'abandoned'\)$/;
 
 /**
  * A retry job's `if:` is `!cancelled() && <detect-changes gates> &&
- * needs.<job>.result == 'cancelled'`; returns that job id, else null.
+ * (needs.<job>.result == 'cancelled' || needs.<job>.result == 'abandoned')`;
+ * returns that job id, else null.
  */
 export function jobRetryOf(job) {
   if (typeof job.if !== 'string') return null;
