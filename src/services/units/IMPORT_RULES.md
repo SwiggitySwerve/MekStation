@@ -43,10 +43,10 @@ or reverted definition, so changing or clearing discriminators cannot bypass it.
 Initial creation/import and library deletion remain available. This lifecycle
 does not yet admit capital BLK sources.
 
-Malformed current stored JSON refuses updates and history reverts with
+Malformed current stored or target-version JSON refuses updates and history reverts with
 `VALIDATION_ERROR` (HTTP 400), without changing the record or its history. Known
 capital records or proposed definitions retain `READ_ONLY` (HTTP 403), even when
-the current stored JSON is malformed. The shared repository access check owns
+the current stored or target-version JSON is malformed. The shared repository access check owns
 both outcomes; parse failure never grants write access.
 
 Saved capital records reopen in the existing frozen viewer without an editor
