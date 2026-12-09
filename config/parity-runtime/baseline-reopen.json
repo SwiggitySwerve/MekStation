@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
   "measure": "reopen",
-  "sha": "394bb9496e4cab0651363574616bc85eb603d019",
+  "sha": "cb9078940fc57543fdf69caec156b15430ec6c7b",
   "factsSchemaVersion": 2,
-  "factsDeriverBlob": "51fc7f4f702379bef35be0b591f25800cdf119a6",
+  "coreDeriverSha": "999984bda08e1ed1538733bf479e02a7e884b76f",
+  "familyDeriverSha": "e2a2c20b3fd622d5a9277fb5cbc98b2e91b68d6d",
   "referenceSha256": "bb1c1bf38eedf821ddd665a441c9c949a1ae255ceecfebc81d6fa2ed5cff0f77",
   "populationCount": 4263,
   "populationHash": "6c3540803d194e7f5e358d1bbb7d52ab5b9daec219cfba76c65b4bc1b3f792a8",
@@ -15,7 +16,8 @@
     {"sha":"4bf7e4d449bba3d6df32cf00dee35be234852c6b","pr":3422,"reason":"PR-D1 #3422 (electronics case): reopen rebaseline at 4bf7e4d44. reopen=load 2062 -> 3319 (+1257). Four reopen Java-distance regressions accepted by the owner as unmasking: lich-uabm-2r 33->92, raptor-ii-rpt-5x 75->156, avatar-av1-oh 34->41 (PARITY-PLAN §186.5); schwerer-gustav-unknown 12->18 (PARITY-PLAN §187; load-time ammo identity, owner C2, follow-up Celerity-b). Each remaining defect, bucket, owner and parked id is named in #3422 \"Accepted by the owner\". Written by C5.","units":[]},
     {"sha":"f43304c8d10ee887ce29c991eaed6d1720216458","pr":null,"reason":"PR-O: one owner for the projection input; record sheet BV = status bar for 4,263 (2,609 previewEqualsStatus gains locked)","units":[]},
     {"sha":"335bea6b25096debc882d2a28075f3cfbd48c00e","pr":3437,"reason":"V0 (#3437) header-only rebaseline on the merge of main fe2f535f7 (baselines from #3418): family axis (--family battlemechs); factsDeriverBlob c9e04dce -> 51fc7f4f","units":[]},
-    {"sha":"394bb9496e4cab0651363574616bc85eb603d019","pr":3452,"reason":"split 1a (#3452): FrankenMek donor tonnage through the projection owner, on the merge of main 8a94c3ac2. reopenJava false->true for hybrid-rifleman-rfl-3n-sneede, hybrid-rifleman-rfl-3n-sneede-ii, temax-cat-ninjabolt-tmc-nb, schwerer-gustav-unknown (distance 3/3/3/18 -> 0); 0 regressions; reopen=load 3,319/4,263, reopen=Java 3,319/4,263.","units":[]}
+    {"sha":"394bb9496e4cab0651363574616bc85eb603d019","pr":3452,"reason":"split 1a (#3452): FrankenMek donor tonnage through the projection owner, on the merge of main 8a94c3ac2. reopenJava false->true for hybrid-rifleman-rfl-3n-sneede, hybrid-rifleman-rfl-3n-sneede-ii, temax-cat-ninjabolt-tmc-nb, schwerer-gustav-unknown (distance 3/3/3/18 -> 0); 0 regressions; reopen=load 3,319/4,263, reopen=Java 3,319/4,263.","units":[]},
+    {"sha":"cb9078940fc57543fdf69caec156b15430ec6c7b","pr":3455,"reason":"V1.5 (#3455) header-only rebaseline on the merge of main 1935ae97b (after #3452): per-family deriver fingerprints (factsDeriverBlob 51fc7f4f removed; coreDeriverSha 999984bd, familyDeriverSha battlemechs e2a2c20b)","units":[]}
   ],
   "units": {
     "battlemechs/agrotera-agt-1a": {"reopenLoad":false,"reopenJava":false,"reopenJavaDistance":269,"reopenLoadDistance":269,"noLossConfirmationBefore":false,"noticeResidual":{"n":30,"h":"00f87bb665d18d84"},"noticeMismatch":{"n":0,"h":"e3b0c44298fc1c14"},"rawIdentityLosses":{"n":64,"h":"e24551990a80c0bc"},"loadedMountLosses":{"n":0,"h":"e3b0c44298fc1c14"},"reopenValid":true},
