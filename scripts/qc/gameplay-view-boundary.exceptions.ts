@@ -4,6 +4,9 @@
  * Campaign lead (ids match the battle-view 2.7.1 view-model CONTRACT.md); an
  * entry is removed when that request lands and the import moves to the
  * view-model home. Keys are importing files, values are resolved import targets.
+ * An entry covers every import of that target in that file, never another
+ * target or file. An entry whose file is gone or no longer imports the target
+ * fails the check as stale, so remove it in the PR that repoints the import.
  */
 export interface IImportBoundaryExceptionGroup {
   readonly request: string;

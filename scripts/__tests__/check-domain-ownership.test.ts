@@ -6,10 +6,19 @@ import * as path from 'node:path';
 import {
   auditDomainOwnership,
   IMPORT_BOUNDARY_RULES,
+  type IImportBoundaryRule,
   RULES,
+  stripComments,
 } from '../qc/check-domain-ownership';
 
 const repoRoot = path.resolve(__dirname, '../..');
+/** The import rules with no named exceptions, for planted trees. */
+const NO_EXCEPTIONS = IMPORT_BOUNDARY_RULES.map((rule) => ({
+  ...rule,
+  exceptions: [],
+}));
+const audit = (root: string) =>
+  auditDomainOwnership({ root, importBoundaryRules: NO_EXCEPTIONS });
 const checkerPath = path.join(repoRoot, 'scripts/qc/check-domain-ownership.ts');
 /** Runs the checker the way the npm script does (tsx). */
 const runCli = (args: string[], cwd?: string) =>
@@ -68,7 +77,7 @@ describe('check-domain-ownership', () => {
     '%s fires on a planted violation',
     (id, p) => {
       const root = plant({ [p.file]: `export {};\n${p.line}\n` });
-      const hits = auditDomainOwnership({ root });
+      const hits = audit(root);
       expect(hits).toEqual([
         expect.objectContaining({ rule: id, file: p.file, line: 2 }),
       ]);
@@ -83,7 +92,7 @@ describe('check-domain-ownership', () => {
         [p.file]: `// ${p.line}\n/*\n${p.line}\n*/\nexport const note = 1;\n`,
         [testFile]: `${p.line}\n`,
       });
-      expect(auditDomainOwnership({ root })).toEqual([]);
+      expect(audit(root)).toEqual([]);
     },
   );
 
@@ -91,7 +100,7 @@ describe('check-domain-ownership', () => {
     RULES.filter((r) => r.allow.length > 0).map((r) => [r.id, r.allow[0]]),
   )('%s accepts its owner file', (id, owner) => {
     const root = plant({ [owner]: `${PLANTED[id].line}\n` });
-    expect(auditDomainOwnership({ root })).toEqual([]);
+    expect(audit(root)).toEqual([]);
   });
 
   it('reports zero violations on the repository and exits 0', () => {
@@ -111,10 +120,15 @@ describe('check-domain-ownership', () => {
 
 describe('gameplay-view-model-boundary', () => {
   const view = 'src/components/gameplay/Board/BoardView.tsx';
-  const boundaryHits = (files: Record<string, string>) =>
-    auditDomainOwnership({ root: plant(files) }).filter(
-      (v) => v.rule === 'gameplay-view-model-boundary',
-    );
+  const RULE = IMPORT_BOUNDARY_RULES[0];
+  const boundaryHits = (
+    files: Record<string, string>,
+    exceptions: IImportBoundaryRule['exceptions'] = [],
+  ) =>
+    auditDomainOwnership({
+      root: plant(files),
+      importBoundaryRules: [{ ...RULE, exceptions }],
+    }).filter((v) => v.rule === 'gameplay-view-model-boundary');
 
   it.each([
     [
@@ -138,6 +152,30 @@ describe('gameplay-view-model-boundary', () => {
       'src/lib/combat/combatResolution',
     ],
     ["import { x } from '@/engine';", 'src/engine'],
+    ["const e = require('@/engine/GameEngine');", 'src/engine/GameEngine'],
+    ["import '@/simulation/runner';", 'src/simulation/runner'],
+    [
+      "export { GameEngine } from '@/engine/GameEngine';",
+      'src/engine/GameEngine',
+    ],
+    [
+      "export * from '@/utils/gameplay/gameState';",
+      'src/utils/gameplay/gameState',
+    ],
+    ['const m = await import(`@/engine/GameEngine`);', 'src/engine/GameEngine'],
+    [
+      "import engine = require('@/engine/GameEngine');",
+      'src/engine/GameEngine',
+    ],
+    [
+      "import { reduce } from '@/utils/gameplay/gameState/apply';",
+      'src/utils/gameplay/gameState/apply',
+    ],
+    ["import { acar } from '@/lib/combat/acar.ts';", 'src/lib/combat/acar.ts'],
+    [
+      "import { e } from '@/utils/gameplay/gameEvents/index';",
+      'src/utils/gameplay/gameEvents/index',
+    ],
   ])('rejects %s', (line, target) => {
     expect(boundaryHits({ [view]: `export {};\n${line}\n` })).toEqual([
       expect.objectContaining({
@@ -148,12 +186,19 @@ describe('gameplay-view-model-boundary', () => {
     ]);
   });
 
-  it('reports a multi-line import on its from line', () => {
-    const source = "import {\n  GameEngine,\n} from '@/engine/GameEngine';\n";
-    expect(boundaryHits({ [view]: source })).toEqual([
-      expect.objectContaining({ line: 3 }),
-    ]);
-  });
+  it.each([
+    ["import {\n  GameEngine,\n} from '@/engine/GameEngine';\n", 3],
+    ["const m = await import(\n  '@/engine/GameEngine'\n);\n", 2],
+    ["const m = require(\n  '@/engine/GameEngine',\n);\n", 2],
+    ['const m = await import(\n  `@/engine/GameEngine`,\n);\n', 2],
+  ])(
+    'reports multi-line specifiers on the specifier line: %s',
+    (source, line) => {
+      expect(boundaryHits({ [view]: source })).toEqual([
+        expect.objectContaining({ line }),
+      ]);
+    },
+  );
 
   it('accepts view-model, store, projection and package imports', () => {
     const source = [
@@ -165,6 +210,19 @@ describe('gameplay-view-model-boundary', () => {
       "import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';",
       "import { Sibling } from './Sibling';",
     ].join('\n');
+    expect(boundaryHits({ [view]: source })).toEqual([]);
+  });
+
+  it.each([
+    '@/utils/gameplay/gameStateProjection',
+    '@/utils/gameplay/gameEventsLog',
+    '@/lib/combat/outcome/combatOutcomeReader',
+    '@/lib/combat/acarDisplay',
+    '@/lib/combat/acar.display',
+    '@/engineering/notes',
+    '@/simulationDisplay',
+  ])('matches forbidden roots exactly, so %s is allowed', (specifier) => {
+    const source = `import { x } from '${specifier}';\n`;
     expect(boundaryHits({ [view]: source })).toEqual([]);
   });
 
@@ -180,12 +238,80 @@ describe('gameplay-view-model-boundary', () => {
     ).toEqual([]);
   });
 
-  it('allows a named exception only in its own file', () => {
-    const [group] = IMPORT_BOUNDARY_RULES[0].exceptions;
-    const [file, [target]] = Object.entries(group.imports)[0];
-    const line = `import type { T } from '@/${target.slice('src/'.length)}';\n`;
-    expect(boundaryHits({ [file]: line })).toEqual([]);
-    expect(boundaryHits({ [view]: line })).toHaveLength(1);
+  it('does not read an apostrophe in JSX text as a string', () => {
+    const source = [
+      'export const Note = () => (',
+      "  <p>Don&apos;t and don't worry</p>",
+      ');',
+      "// import { GameEngine } from '@/engine/GameEngine';",
+      "/* const m = require('@/engine/GameEngine'); */",
+      'export const label = `a ${"//"} b`;',
+      '',
+    ].join('\n');
+    expect(boundaryHits({ [view]: source })).toEqual([]);
+  });
+
+  describe('named exceptions', () => {
+    const file = 'src/components/gameplay/ConcedeButton.tsx';
+    const exceptions = [
+      {
+        request: 'VM-T',
+        why: 'test',
+        imports: { [file]: ['src/engine/InteractiveSession'] },
+      },
+    ];
+    const allowed =
+      "import type { InteractiveSession } from '@/engine/InteractiveSession';\n";
+
+    it('allow the named import only in its own file', () => {
+      expect(boundaryHits({ [file]: allowed }, exceptions)).toEqual([]);
+      expect(
+        boundaryHits({ [file]: allowed, [view]: allowed }, exceptions),
+      ).toEqual([expect.objectContaining({ file: view, line: 1 })]);
+    });
+
+    it('cover every import of that target in that file', () => {
+      const twice = `${allowed}export {};\n${allowed}`;
+      expect(boundaryHits({ [file]: twice }, exceptions)).toEqual([]);
+    });
+
+    it('still flag a different forbidden target in the excepted file', () => {
+      const source = `${allowed}import { GameEngine } from '@/engine/GameEngine';\n`;
+      expect(boundaryHits({ [file]: source }, exceptions)).toEqual([
+        expect.objectContaining({
+          file,
+          line: 2,
+          why: expect.stringContaining('imports src/engine/GameEngine.'),
+        }),
+      ]);
+    });
+
+    it('fail as stale when the file no longer imports the target', () => {
+      const source = "import type { IGameSession } from '@/types/gameplay';\n";
+      expect(boundaryHits({ [file]: source }, exceptions)).toEqual([
+        expect.objectContaining({
+          file,
+          why: expect.stringMatching(
+            /^stale exception \(VM-T\): .* no longer imports src\/engine\/InteractiveSession; remove/,
+          ),
+        }),
+      ]);
+    });
+
+    it('fail as stale when the file does not exist', () => {
+      expect(boundaryHits({ [view]: 'export {};\n' }, exceptions)).toEqual([
+        expect.objectContaining({
+          file,
+          why: expect.stringContaining(`${file} does not exist`),
+        }),
+      ]);
+    });
+
+    it('fail as stale when the only import is commented out', () => {
+      expect(boundaryHits({ [file]: `// ${allowed}` }, exceptions)).toEqual([
+        expect.objectContaining({ why: expect.stringContaining('stale') }),
+      ]);
+    });
   });
 
   it('exits 1 and names the rule and target on a planted tree', () => {
@@ -197,5 +323,163 @@ describe('gameplay-view-model-boundary', () => {
     expect(cli.stderr).toContain(
       `${view}:1 [gameplay-view-model-boundary] imports src/engine/GameEngine.`,
     );
+  });
+});
+
+describe('stripComments', () => {
+  it('keeps line numbers, strings, template literals and JSX text', () => {
+    const source = [
+      "const a = '// not a comment'; // gone",
+      'const b = `/* kept */ ${c /* gone */} kept`;',
+      "const d = <p>Don't // kept</p>;",
+      '/* gone',
+      '   gone */ const e = /\\/\\/x/;',
+    ].join('\n');
+    expect(stripComments(source, 'f.tsx').split('\n')).toEqual([
+      "const a = '// not a comment'; ",
+      'const b = `/* kept */ ${c } kept`;',
+      "const d = <p>Don't // kept</p>;",
+      '',
+      ' const e = /\\/\\/x/;',
+    ]);
+  });
+});
+
+describe('battle-facade-no-engine-leak', () => {
+  const ENGINE = {
+    'src/engine/InteractiveSession.ts':
+      'export class InteractiveSession { getId(): string { return "s"; } }\n',
+    'src/engine/types.ts':
+      'export interface IAdaptedUnit { id: string; heat: number }\n',
+    'src/engine/X.ts':
+      'export const engineValue = 1;\nexport class EngineThing {}\n',
+    'src/types/force.ts':
+      'export interface IForce { id: string; units: string[] }\n',
+    'src/types/unit.ts': 'export interface IAdaptedUnit { id: string }\n',
+  };
+  const facadeHits = (files: Record<string, string>) =>
+    auditDomainOwnership({
+      root: plant({ ...ENGINE, ...files }),
+      importBoundaryRules: [],
+    }).filter((v) => v.rule === 'battle-facade-no-engine-leak');
+  const launch = 'src/lib/battle/launch.ts';
+  const importSession =
+    "import { InteractiveSession } from '@/engine/InteractiveSession';\n";
+
+  it.each([
+    [
+      'returns InteractiveSession',
+      `${importSession}export function launchBattle(): InteractiveSession { return new InteractiveSession(); }\n`,
+      2,
+      'exports launchBattle, whose type reaches InteractiveSession (src/engine/InteractiveSession.ts)',
+    ],
+    [
+      'takes an IAdaptedUnit parameter',
+      "import type { IAdaptedUnit } from '@/engine/types';\nexport function launchBattle(unit: IAdaptedUnit): string { return unit.id; }\n",
+      2,
+      'whose type reaches IAdaptedUnit (src/engine/types.ts)',
+    ],
+    [
+      'takes IAdaptedUnit declared outside the forbidden roots',
+      "import type { IAdaptedUnit } from '@/types/unit';\nexport const launchBattle = (units: readonly IAdaptedUnit[]): number => units.length;\n",
+      2,
+      'whose type reaches IAdaptedUnit (src/types/unit.ts)',
+    ],
+    [
+      'star-re-exports an engine module',
+      "export * from '@/engine/X';\n",
+      1,
+      're-exports src/engine/X',
+    ],
+    [
+      'names an engine module in export … from',
+      "export { engineValue } from '../../engine/X';\n",
+      1,
+      're-exports src/engine/X',
+    ],
+    [
+      'leaks through a type alias',
+      `${importSession}export type BattleHandle = InteractiveSession;\n`,
+      2,
+      'exports BattleHandle, whose type reaches InteractiveSession',
+    ],
+    [
+      'leaks through Promise<…> and a union',
+      `${importSession}type R = { ok: true; session: InteractiveSession } | { ok: false };\nexport declare function launchBattle(): Promise<R>;\n`,
+      3,
+      'exports launchBattle, whose type reaches InteractiveSession',
+    ],
+    [
+      'leaks through an interface property',
+      `${importSession}export interface IBattle { session: Promise<InteractiveSession | null> }\n`,
+      2,
+      'exports IBattle, whose type reaches InteractiveSession',
+    ],
+    [
+      'leaks through a generic argument',
+      `${importSession}export const sessions: Map<string, InteractiveSession> = new Map();\n`,
+      2,
+      'exports sessions, whose type reaches InteractiveSession',
+    ],
+    [
+      're-exports an imported engine symbol',
+      "import { EngineThing } from '@/engine/X';\nexport { EngineThing };\n",
+      2,
+      'exports EngineThing, whose type reaches EngineThing (src/engine/X.ts)',
+    ],
+    [
+      'constrains a generic to an engine type',
+      `${importSession}export function track<T extends InteractiveSession>(s: T): string {\n  return s.getId();\n}\n`,
+      2,
+      'exports track, whose type reaches InteractiveSession',
+    ],
+    [
+      'extends an engine class',
+      `${importSession}export class Battle extends InteractiveSession {}\n`,
+      2,
+      'exports Battle, whose type reaches InteractiveSession',
+    ],
+  ])('fails when the facade %s', (_name, source, line, why) => {
+    expect(facadeHits({ [launch]: source })).toEqual([
+      expect.objectContaining({
+        file: launch,
+        line,
+        why: expect.stringContaining(why),
+      }),
+    ]);
+  });
+
+  it('fails at a facade re-export of a local leaking module', () => {
+    const hits = facadeHits({
+      [launch]: `${importSession}export const open = (): InteractiveSession => new InteractiveSession();\n`,
+      'src/lib/battle/index.ts': "export * from './launch';\n",
+    });
+    expect(hits.map((h) => `${h.file}:${h.line}`).sort()).toEqual([
+      'src/lib/battle/index.ts:1',
+      `${launch}:2`,
+    ]);
+  });
+
+  it('passes a clean facade that uses the engine internally', () => {
+    const source = [
+      importSession,
+      "import type { IForce } from '@/types/force';",
+      'type LaunchResult =',
+      '  | { ok: true; sessionId: string }',
+      "  | { ok: false; reason: 'no-units' };",
+      'export async function launchBattle(force: IForce): Promise<LaunchResult> {',
+      '  const session = new InteractiveSession();',
+      "  if (force.units.length === 0) return { ok: false, reason: 'no-units' };",
+      '  return { ok: true, sessionId: session.getId() };',
+      '}',
+      'class Internal { private session = new InteractiveSession(); count = 1; }',
+      'export const internal = new Internal();',
+      '',
+    ].join('\n');
+    expect(facadeHits({ [launch]: source })).toEqual([]);
+  });
+
+  it('passes vacuously when src/lib/battle does not exist', () => {
+    expect(facadeHits({})).toEqual([]);
   });
 });
