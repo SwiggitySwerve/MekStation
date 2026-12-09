@@ -57,13 +57,16 @@ export const FUEL_BURN_PER_THRUST_POINT = 1;
 
 /**
  * Compute total fuel points from fuel tonnage and engine type.
- * fuelPoints = fuelTons × pointsPerTon
+ * fuelPoints = floor(fuelTons × pointsPerTon + 0.001), the pinned MegaMek
+ * rule (Aero.setFuelTonnage). The 0.001 keeps a tonnage stored as
+ * fuelPoints / pointsPerTon from flooring one point low (123 / 60 * 60 is
+ * 122.99999999999999).
  */
 export function calculateFuelPoints(
   fuelTons: number,
   engineType: AerospaceEngineType,
 ): number {
-  return Math.floor(fuelTons * FUEL_POINTS_PER_TON[engineType]);
+  return Math.floor(fuelTons * FUEL_POINTS_PER_TON[engineType] + 0.001);
 }
 
 /**

@@ -24,6 +24,7 @@ export function HeatSection({
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const heatSinks = useAerospaceStore((s) => s.heatSinks);
   const doubleHeatSinks = useAerospaceStore((s) => s.doubleHeatSinks);
+  const heatSinkPool = useAerospaceStore((s) => s.heatSinkPool);
   const hasBombBay = useAerospaceStore((s) => s.hasBombBay);
   const bombCapacity = useAerospaceStore((s) => s.bombCapacity);
 
@@ -83,9 +84,7 @@ export function HeatSection({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid="aerospace-heat-dissipation"
         >
-          {doubleHeatSinks
-            ? `${heatSinks * 2} heat dissipation`
-            : `${heatSinks} heat dissipation`}
+          {`${heatSinkPool} heat dissipation`}
         </p>
       </div>
 
