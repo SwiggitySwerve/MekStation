@@ -166,3 +166,114 @@ Campaign GM interventions SHALL preview automatic cascades for accounting fixes,
 #### Scenario: GM takes manual control on conflict
 - **WHEN** automatic cascade projection detects conflicting or ambiguous state changes
 - **THEN** the intervention SHALL require manual takeover or explicit conflict resolution before commit
+
+### Requirement: Co-op GM Funds Corrections Reach the Campaign Record's Intervention History
+
+When a co-op host's GM funds correction commits through the live campaign host as the host-only `ApplyGmIntervention` command, the host SHALL append one entry for it to the saved campaign record's `gmInterventionEvents` through the record rewrite the host already runs inside that command's append transaction, with no second writer and no new campaign event type. The entry SHALL hold the correction's public summary, its signed C-bill delta, its intervention id and the commit sequence of the `FundsChanged` event that applied it, and SHALL hold no GM-private metadata. A resend of an already committed command and a refused command SHALL add no entry. The guest SHALL never receive the entry: the guest's frames and the campaign its mirror projects carry the committed `FundsChanged` only. A solo campaign's approval SHALL keep writing its entry through the owner's own campaign save.
+
+#### Scenario: A co-op funds approval is listed in the record's intervention history
+
+- **GIVEN** a journal-native co-op campaign with a live host
+- **WHEN** the GM's `ApplyGmIntervention` for a funds correction commits a `FundsChanged` at sequence N
+- **THEN** the saved record's `gmInterventionEvents` SHALL end with one `funds-transaction` entry whose `publicSummary` is the correction's summary, whose `after.transaction.amountCents` is the signed delta in cents, whose `interventionId` is the command's intervention id and whose `transactionId` is `campaign-event:<campaignId>:<N>`
+- **AND** the entry SHALL carry no GM rationale, hidden notes, default outcome or manual-takeover notes
+- **AND** the GM's own ledger SHALL list the entry after the page reloads the record
+
+#### Scenario: A resend or a refusal adds no entry
+
+- **GIVEN** a co-op funds correction already committed under one intent id
+- **WHEN** the same intent is resent, or a correction is refused by the host
+- **THEN** the saved record's `gmInterventionEvents` SHALL gain no entry
+
+#### Scenario: The guest mirror never receives the history
+
+- **GIVEN** a guest joined to the same co-op campaign
+- **WHEN** the GM's funds correction commits
+- **THEN** the guest's frame for it SHALL be the committed `FundsChanged` with only its delta, reason and resulting balance
+- **AND** no frame the guest receives and no campaign its mirror projects SHALL carry an intervention history entry or the intervention id
+
+#### Scenario: A solo approval's entry is unchanged
+
+- **GIVEN** a single-player campaign with no co-op session
+- **WHEN** the owner approves a funds correction
+- **THEN** the approval's projected effect SHALL be appended to `gmInterventionEvents` by the owner's own campaign save
+- **AND** no campaign command SHALL be sent
+
+### Requirement: GM Repair Completion Replay
+GM repair completion SHALL record the concrete repaired unit, consumed inventory and completed ticket using existing projected effect families. Preview SHALL NOT mutate state. Replaying the approved effects SHALL yield the same campaign state across save and reload.
+
+#### Scenario: Repair approval survives save and replay
+- **GIVEN** an approved GM repair completion and its starting campaign
+- **WHEN** the campaign and ledger record are saved, reloaded and replayed
+- **THEN** replay SHALL reproduce the approved unit, inventory, ticket and intervention state exactly
+
+#### Scenario: Canned action skips terminal work
+- **GIVEN** terminal tickets ahead of active tickets in a queue
+- **WHEN** the canned GM completion command is built
+- **THEN** it SHALL target the first active ticket
+
+### Requirement: GM Control Plane Approval State
+
+The campaign GM ledger control plane SHALL hold its preview, approval and manual-takeover state as one state with a token per generated preview. It SHALL refuse a control action that carries a stale token or that the current phase does not accept, and a refused action SHALL change nothing. While an approval is in flight the control plane SHALL accept neither a new preview nor a second approval. A refused approval MAY be retried. An approval whose apply threw SHALL be shown as failed, SHALL record nothing, and SHALL NOT be approvable again until a new preview is generated. A manual takeover SHALL be recorded at most once per preview.
+
+#### Scenario: Approve in flight locks the controls
+- **GIVEN** a ready preview whose approval is waiting for its apply answer
+- **WHEN** the GM clicks approve again or generates a new preview
+- **THEN** neither action SHALL be accepted
+- **AND** the update SHALL be applied once
+
+#### Scenario: Throwing apply is shown as failed
+- **GIVEN** a ready preview
+- **WHEN** the approval's apply throws
+- **THEN** the control plane SHALL show the apply as failed with its reason
+- **AND** no ledger row SHALL be recorded
+- **AND** approve SHALL stay disabled until a new preview is generated
+
+#### Scenario: Manual takeover records once
+- **GIVEN** a preview that requires manual takeover
+- **WHEN** the GM takes manual control twice
+- **THEN** one manual record SHALL be appended
+- **AND** the manual-takeover control SHALL be disabled
+
+### Requirement: GM Ledger Rows Keep Persisted History
+
+The campaign GM ledger SHALL show the campaign's persisted intervention rows together with the rows recorded in the current session. A persisted row and a session row of the same intervention id SHALL be shown once, as the session row. A persisted row without an intervention id SHALL always be shown. A co-op GM funds intent SHALL carry the approval's own intervention id, so the host's history entry and the session row name the same intervention.
+
+#### Scenario: Persisted rows survive the first action
+- **GIVEN** a campaign with persisted GM intervention rows
+- **WHEN** the GM approves a new correction
+- **THEN** the persisted rows and the new row SHALL all be shown
+
+#### Scenario: One intervention is one row
+- **GIVEN** an approved correction whose effect the campaign has written back
+- **WHEN** the ledger renders
+- **THEN** that correction SHALL appear as one row carrying its GM-private metadata
+
+### Requirement: Distinct Effects Survive Ledger Row Merging
+
+The campaign GM ledger SHALL retain distinct persisted effects of one intervention as distinct rows when merging them with session history. A session approval SHALL replace at most one persisted row of that intervention and its private metadata SHALL appear once. Rendered row identifiers SHALL be unique. Persisted rows without an intervention id SHALL remain visible. With no session history, all persisted effects SHALL remain visible through player-safe projection.
+
+#### Scenario: Repair completion has two saved effects
+- **GIVEN** a repair approval with persisted repair-ticket and base-unit-state effects sharing one intervention id and one session approval row
+- **WHEN** the ledger merges saved and session rows
+- **THEN** both effects SHALL remain distinct with unique row identifiers
+- **AND** the private approval metadata SHALL appear once and SHALL NOT enter the player projection
+
+#### Scenario: Reload and legacy saves
+- **GIVEN** persisted multi-effect interventions and legacy rows without intervention ids
+- **WHEN** the campaign reloads without session history
+- **THEN** all persisted rows SHALL remain visible with their distinct identities and player-safe summaries
+
+### Requirement: GM Ledger Browser Proof Runs on Pull Requests
+
+The existing pull-request Chromium regression gates SHALL execute the GM campaign ledger control-plane spec once across their two shards, on one worker with zero retries. The spec SHALL await the exposed campaign store before accessing it and SHALL assert repair completion's distinct ticket and unit-state effects. Campaign time assertions SHALL wait for a readable initial date. The CI planner and workflow invocation SHALL agree on the selected file inventory.
+
+#### Scenario: GM ledger test file enters the PR gate
+- **GIVEN** a code or E2E pull request
+- **WHEN** the two E2E shards allocate their live test census
+- **THEN** all seven GM ledger browser tests SHALL be selected once on one shard with zero retries
+
+#### Scenario: E2E store exposure follows page hydration
+- **GIVEN** the campaign page is visible before the E2E store hook is published
+- **WHEN** the spec reads campaign time or clears client state
+- **THEN** the spec SHALL wait for store exposure rather than reporting a campaign hydration failure
