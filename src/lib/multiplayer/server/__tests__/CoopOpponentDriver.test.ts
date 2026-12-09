@@ -48,6 +48,8 @@ import { addSpectatorSeat } from '../lobby/spectatorSeats';
 import {
   _resetProcessShadowStatsForTests,
   _setCombatJournalAuthorityModeForTests,
+  COMBAT_JOURNAL_AUTHORITY_MODE,
+  getCombatJournalAuthorityMode,
 } from '../matchJournalAuthority';
 import { foldMatchSession } from '../MatchSessionProjector';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
@@ -1262,5 +1264,71 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     );
     scratch.runAITurn(GameSide.Opponent, 'opponent');
     expect(scratch.getState().units.opponent.lockState).toBe(LockState.Locked);
+  });
+});
+
+// Roadmap 2.5.2: the process mode governs only the journal mirror and branch
+// index. Real host, real DurableMatchStore, real SQLiteService journal tables.
+describe('journal authority mode off', () => {
+  function journalRowCounts() {
+    const db = getSQLiteService().getDatabase();
+    const count = (table: string) =>
+      (
+        db
+          .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE stream_id = ?`)
+          .get(MATCH) as { n: number }
+      ).n;
+    return {
+      events: count('event_journal_events'),
+      batches: count('event_journal_batches'),
+      streamHeads: count('event_journal_stream_heads'),
+      branches: count('event_history_branches'),
+      effectiveHeads: count('event_history_effective_heads'),
+    };
+  }
+  const none = {
+    events: 0,
+    batches: 0,
+    streamHeads: 0,
+    branches: 0,
+    effectiveHeads: 0,
+  };
+
+  it('writes no journal rows for a player intent and a co-op opponent command, and recovers the same digest from match events alone', async () => {
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
+    await fixture(false);
+    expect(getCombatJournalAuthorityMode()).toBe('off');
+    await intent({ kind: 'AdvancePhase' }, 'start-movement');
+    const commit = jest.spyOn(
+      journalAuthority,
+      'commitJournalAuthorityCommand',
+    );
+    const frames = await playerMove();
+    expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
+    // The opponent command went through the per-host commit path.
+    expect(commit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ playerId: 'server:coop-opponent' }),
+      expect.any(Function),
+    );
+    const stored = await store.getEvents(MATCH);
+    expect(
+      stored
+        .filter((event) => event.type === GameEventType.MovementLocked)
+        .map((event) => event.actorId),
+    ).toEqual(['player-a', 'opponent']);
+    expect((await store.getLastCommandReceipt(MATCH))!.actorId).toBe(
+      'server:coop-opponent',
+    );
+    expect(journalRowCounts()).toEqual(none);
+
+    const liveDigest = digestCommandPostState(host!.getSessionForTests());
+    expect(digestCommandPostState(foldMatchSession(MATCH, stored))).toBe(
+      liveDigest,
+    );
+    await coldReopen();
+    expect(await store.getEvents(MATCH)).toEqual(stored);
+    expect(digestCommandPostState(host!.getSessionForTests())).toBe(liveDigest);
+    expect(journalRowCounts()).toEqual(none);
   });
 });
