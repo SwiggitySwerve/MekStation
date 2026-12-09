@@ -46,9 +46,18 @@ export function coopMarketActionRefusal(
 ): string | undefined {
   const session = campaign.coopSession;
   if (!session) return localMarketRefusal(campaign, dayAdvanceInFlight);
-  if (action === 'decline') return COOP_DECLINE_REFUSAL;
-  if (session.mode === 'guest') return COOP_GUEST_MARKET_REFUSAL;
-  return localMarketRefusal({}, dayAdvanceInFlight);
+  switch (action) {
+    case 'decline':
+      return COOP_DECLINE_REFUSAL;
+    case 'hire':
+    case 'accept':
+      if (session.mode === 'guest') return COOP_GUEST_MARKET_REFUSAL;
+      return localMarketRefusal({}, dayAdvanceInFlight);
+    default: {
+      const unreachable: never = action;
+      throw new Error(`Unhandled market action: ${String(unreachable)}`);
+    }
+  }
 }
 
 export function hiredPilotId(offerId: string): string {

@@ -134,13 +134,13 @@ test('no unit change returns empty without reading a repository and preserves th
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
-  // Captured from the unmodified planner at 3024c37b4, before adding this trigger.
+  // Pinned for the worker-adjusted planner (gates 1 worker, library/smoke 4 workers, smoke split=test).
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'e09366de9ea14efa9e5531e958c5948f1c82939337004809963a4c951700f824',
+    'cc1c86cc3cedca6864a03c354811d5beac65bfef5c66421e2f04cd0e384bc98f',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),

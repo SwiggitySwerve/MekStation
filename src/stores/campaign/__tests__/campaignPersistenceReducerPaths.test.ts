@@ -256,12 +256,8 @@ describe('external campaign persistence writer ordering', () => {
         conflictingFields: [],
         currentVersion: 9,
       },
-      errorMessage: 'Earlier issue',
-      saveRefusal: {
-        code: 'HOST_TOKEN_REQUIRED',
-        reason: 'missing-host-token',
-        message: 'Sign in',
-      },
+      errorMessage: null,
+      saveRefusal: null,
       launchConflict: {
         code: 'STALE_REVISION',
         reason: 'Moved',

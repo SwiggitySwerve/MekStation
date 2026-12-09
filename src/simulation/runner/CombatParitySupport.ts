@@ -25,7 +25,7 @@ const MOVEMENT_PARITY_SOURCE_REFS = [
   ),
   mekstationDeviationSourceRef(
     'MekStation movement phase behavior tests prove invalid movement rejection and authoritative movement heat/path emission.',
-    'src/simulation/runner/__tests__/movementPhase.behavior.test.ts',
+    'src/simulation/runner/__tests__/movementPhase.behavior.01.fragment.ts',
     'L145-L260',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
@@ -157,7 +157,7 @@ const HEAT_DISSIPATION_PARITY_SOURCE_REFS = [
   ),
   mekstationDeviationSourceRef(
     'MekStation heat environment parity tests assert runner and interactive dissipation payload parity.',
-    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.test.ts',
+    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.01.fragment.ts',
     'L124-L169',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
@@ -175,7 +175,7 @@ const HEAT_ENVIRONMENT_PARITY_SOURCE_REFS = [
   ),
   mekstationDeviationSourceRef(
     'MekStation heat environment parity tests prove water, fire, atmosphere, and temperature effects through both heat resolvers.',
-    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.02.test.ts',
+    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.02.fragment.ts',
     'L166-L243',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
@@ -193,12 +193,12 @@ const HEAT_PILOT_DAMAGE_PARITY_SOURCE_REFS = [
   ),
   mekstationDeviationSourceRef(
     'MekStation heat environment parity tests prove default heat pilot wounds in runner and interactive heat resolvers.',
-    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.04.test.ts',
+    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.04.fragment.ts',
     'L88-L161',
   ),
   mekstationDeviationSourceRef(
     'MekStation heat environment parity tests prove optional MaxTech heat pilot wounds and Hot Dog relief in runner and interactive heat resolvers.',
-    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.03.test.ts',
+    'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.03.fragment.ts',
     'L85-L177',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
