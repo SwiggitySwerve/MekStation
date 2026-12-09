@@ -60,7 +60,8 @@ const PLANTED: Record<string, { file: string; line: string }> = {
   },
   'small-support-vehicle-threshold': {
     file: 'src/utils/construction/vehicle/supportWeight.ts',
-    line: 'const small = unit.tonnage < 5;',
+    // The wrong-boundary copy this rule retired (the handler's determineSizeClass).
+    line: 'const small = unit.tonnage <= 5;',
   },
   'vehicle-crew-formula': {
     file: 'src/stores/vehicleCrewDerivation.ts',
@@ -104,6 +105,24 @@ describe('check-domain-ownership', () => {
       expect(audit(root)).toEqual([]);
     },
   );
+
+  it.each([
+    ['tonnage < 5', true],
+    ['tonnage <= 5', true],
+    ['tonnage > 5', true],
+    ['tonnage >= 5', true],
+    ['tonnage < 5.0', true],
+    ['tonnage < 50', false],
+    ['tonnage <= 5.5', false],
+  ])('small-support-vehicle-threshold: `%s` fires = %s', (expr, fires) => {
+    const file = 'src/utils/construction/vehicle/supportWeight.ts';
+    const root = plant({
+      [file]: `export const small = (unit) => unit.${expr};\n`,
+    });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(
+      fires ? ['small-support-vehicle-threshold'] : [],
+    );
+  });
 
   it.each(
     RULES.filter((r) => r.allow.length > 0).map((r) => [r.id, r.allow[0]]),

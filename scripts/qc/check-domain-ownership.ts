@@ -129,7 +129,7 @@ export const RULES: readonly IOwnershipRule[] = [
       'src/stores/',
       'src/components/customizer/vehicle/',
     ],
-    pattern: /\btonnage\s*(<|>=)\s*5(?![\d.])/,
+    pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
     allow: ['src/utils/construction/vehicle/engine.ts'],
   },
   {

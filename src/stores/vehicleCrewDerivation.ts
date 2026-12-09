@@ -2,14 +2,14 @@
  * Derived vehicle crew at the editor's boundaries (STEP-4-ACCEPTANCE A): load,
  * restore and every store update write the one owner's result
  * (utils/construction/vehicle/crew.ts), and the customizer re-derives once the
- * catalog is ready. It reads the catalog the same way the status bar weighs
- * mounts. While the crew cannot be derived (catalog not ready, an unresolved
- * mount) the state reads unknown (null); a stored count is never kept.
+ * catalog is ready. Mounts resolve through the status bar's own gate
+ * (services/equipment/catalogMountedEquipment.ts). While the crew cannot be
+ * derived (catalog not ready, an unresolved mount) the state reads unknown
+ * (null); a stored count is never kept.
  */
 import type { StateCreator, StoreApi, StoreMutatorIdentifier } from 'zustand';
 
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { IEquipmentItem } from '@/types/equipment';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 
@@ -19,10 +19,7 @@ export function resolveVehicleCrewEquipment(
   equipmentId: string,
   isAmmo?: boolean,
 ): IEquipmentItem | undefined {
-  const lookup = getEquipmentLookupService();
-  return lookup.isInitialized() || getEquipmentRegistry().isReady()
-    ? lookup.getMountedById(equipmentId, isAmmo === true)
-    : undefined;
+  return resolveCatalogMountedEquipment(equipmentId, isAmmo);
 }
 
 export function withDerivedVehicleCrew<TState extends VehicleState>(

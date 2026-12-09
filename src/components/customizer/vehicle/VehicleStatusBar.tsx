@@ -10,7 +10,7 @@
 import React, { useMemo, useState } from 'react';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
@@ -144,11 +144,8 @@ export function calculateWeightBreakdown(
   catalogReady: boolean,
 ): VehicleWeightBreakdown {
   // Before catalog readiness, mounted definitions remain unresolved.
-  const lookup = getEquipmentLookupService();
   return computeVehicleWeightBreakdown(state, (equipmentId, isAmmo) =>
-    catalogReady
-      ? lookup.getMountedById(equipmentId, isAmmo === true)
-      : undefined,
+    resolveCatalogMountedEquipment(equipmentId, isAmmo, catalogReady),
   );
 }
 
