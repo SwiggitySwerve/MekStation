@@ -95,6 +95,7 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   expect(result.current.unitStats.equipmentDataUnavailable).toBe(true);
   expect(result.current.mobileLoadoutStats.battleValue).toBeUndefined();
   expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.equipmentDataUnavailable).toBe(true);
   jest.mocked(useEquipmentRegistry).mockReturnValue({
     status: 'ready',
     isReady: true,

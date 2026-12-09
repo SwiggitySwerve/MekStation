@@ -18,8 +18,8 @@ export function CustomizerCatalogBoundary({
   readOnly?: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
-  const { isReady, status, error, retry } = useEquipmentRegistry();
-  if (isReady) return <>{children}</>;
+  const { status, error, retry } = useEquipmentRegistry();
+  if (status === 'ready') return <>{children}</>;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       {status === 'failed' && (

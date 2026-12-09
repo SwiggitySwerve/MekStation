@@ -23,6 +23,10 @@ import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleB
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 import { formatTons } from '@/utils/formatting';
 
+import {
+  getBattleValueReadout,
+  getEquipmentDataUnavailableReason,
+} from '../shared/unitStatStatus';
 import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
 import { VehicleBVBreakdownDialog } from './VehicleBVBreakdownDialog';
 import {
@@ -594,7 +598,9 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     validationHint: validationResult.isValid
       ? 'passes'
       : (validationResult.errors[0]?.ruleId ??
-        (massUnavailable ? "Can't load equipment data" : 'Mass unavailable')),
+        (massUnavailable
+          ? getEquipmentDataUnavailableReason(catalogError?.message)
+          : 'Mass unavailable')),
     weightText: formatVehicleWeight(
       weightBreakdown.remaining,
       massPending,
@@ -643,6 +649,11 @@ export function VehicleStatusBar({
     weightBreakdown,
     weightStatus,
   } = viewState;
+  const bvReadout = getBattleValueReadout(
+    bvBreakdown?.final,
+    catalogFailed,
+    catalogErrorMessage,
+  );
 
   // Run full VAL-VEHICLE-* validation — result surfaced in status bar
   if (compact) {
@@ -667,14 +678,14 @@ export function VehicleStatusBar({
             className="text-text-theme-primary font-medium"
             title="Battle Value"
           >
-            BV {bvBreakdown.final}
+            BV {bvReadout.text}
           </span>
-        ) : catalogFailed ? (
+        ) : bvReadout.unavailableReason ? (
           <span
             className="text-warning font-medium"
-            title={catalogErrorMessage ?? "Can't load equipment data"}
+            title={catalogErrorMessage ?? bvReadout.unavailableReason}
           >
-            BV unavailable
+            BV {bvReadout.text}
           </span>
         ) : null}
       </div>
@@ -741,16 +752,16 @@ export function VehicleStatusBar({
         >
           <StatusItem
             label="BV"
-            value={bvBreakdown.final}
+            value={bvReadout.text}
             subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
           />
         </button>
-      ) : catalogFailed ? (
+      ) : bvReadout.unavailableReason ? (
         <StatusItem
           label="BV"
-          value="Unavailable"
-          subValue="Can't load data"
-          status="warning"
+          value={bvReadout.text}
+          subValue={bvReadout.unavailableReason}
+          status={bvReadout.status}
         />
       ) : null}
 

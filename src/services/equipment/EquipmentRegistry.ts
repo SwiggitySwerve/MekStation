@@ -202,7 +202,7 @@ export class EquipmentRegistry {
           const loadErrors =
             result.errors?.length > 0
               ? result.errors
-              : (this.loader.getLoadErrors?.() ?? []);
+              : this.loader.getLoadErrors();
           return this.failInit(
             buildEquipmentLoadFailureError(loadErrors, result.itemsLoaded),
           );

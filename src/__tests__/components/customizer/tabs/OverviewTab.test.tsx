@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import {
+  getBattleValueReadout,
+  getEquipmentDataUnavailableReason,
+} from '@/components/customizer/shared/unitStatStatus';
+import {
   useOverviewBuildSummary,
   type OverviewBuildSummaryData,
 } from '@/components/customizer/tabs/overview/useOverviewBuildSummary';
@@ -280,6 +284,29 @@ describe('OverviewTab', () => {
     expect(within(bar).getByText('Over Limit')).toBeInTheDocument();
     expect(within(bar).getByRole('img')).toHaveAccessibleName(
       expect.stringContaining('Over Limit 3.0 t'),
+    );
+  });
+
+  it('captions heat and BV with the shared reason when equipment data failed to load', () => {
+    jest.mocked(useOverviewBuildSummary).mockReturnValue({
+      ...summaryFixture,
+      stats: {
+        ...summaryFixture.stats,
+        heatGenerated: undefined,
+        heatGeneration: undefined,
+        battleValue: undefined,
+        equipmentDataUnavailable: true,
+        equipmentDataError: 'boom',
+      },
+    });
+    render(<OverviewTab />);
+
+    const reason = getEquipmentDataUnavailableReason('boom');
+    const bv = getBattleValueReadout(undefined, true, 'boom');
+    expect(bv.unavailableReason).toBe(reason);
+    expect(screen.getByTestId('overview-stat-heat')).toHaveTextContent(reason);
+    expect(screen.getByTestId('overview-stat-bv')).toHaveTextContent(
+      `${bv.text}${reason}`,
     );
   });
 

@@ -18,6 +18,7 @@ import {
   SeverityIcon,
 } from '../shared/BuildStatusLabel';
 import {
+  getBattleValueReadout,
   getCapacityStatus,
   getHeatStatus,
   getWeightStatus,
@@ -44,6 +45,10 @@ export interface MobileLoadoutStats {
   heatDissipation: number;
   /** Battle Value (undefined when equipment data is unavailable) */
   battleValue?: number;
+  /** True when BV or heat can't be computed because equipment data is missing */
+  equipmentDataUnavailable?: boolean;
+  /** Registry load error message, when the equipment data failed to load */
+  equipmentDataError?: string;
   /** Total equipment count */
   equipmentCount: number;
   /** Unassigned equipment count */
@@ -119,6 +124,11 @@ export function MobileLoadoutHeader({
   const weightStatus = getWeightStatus(stats.weightUsed, stats.weightMax);
   const slotsStatus = getCapacityStatus(stats.slotsUsed, stats.slotsMax);
   const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
 
   return (
     <div
@@ -163,12 +173,8 @@ export function MobileLoadoutHeader({
 
             <StatDisplay
               label="BV"
-              value={
-                stats.battleValue !== undefined
-                  ? stats.battleValue.toLocaleString()
-                  : 'Unavailable'
-              }
-              status={stats.battleValue === undefined ? 'warning' : 'normal'}
+              value={battleValue.text}
+              status={battleValue.status}
             />
           </div>
         ) : (

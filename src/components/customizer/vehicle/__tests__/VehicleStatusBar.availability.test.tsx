@@ -22,17 +22,20 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { computeSupportStructureWeight } from '@/utils/construction/vehicle/supportWeight';
 
+import { getBattleValueReadout } from '../../shared/unitStatStatus';
 import { VehicleStatusBar } from '../VehicleStatusBar';
 
 let mockReady = true;
 let mockError: Error | null = null;
 const catalog = new Map<string, IEquipmentItem>();
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    status: mockReady ? 'ready' : mockError ? 'failed' : 'loading',
-    isReady: mockReady,
-    error: mockError,
-  }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/__tests__/helpers/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult(
+        mockReady ? 'ready' : mockError ? 'failed' : 'loading',
+        mockError,
+      ),
 }));
 const item = (id: string, weight: number): IEquipmentItem => ({
   id,
@@ -243,4 +246,22 @@ it('shows Unavailable for weight, validation, and BV when catalog load fails', (
   expect(value('Weight Free')).toBe('Unavailable');
   expect(value('Valid')).toBe('Unavailable');
   expect(value('BV')).toBe('Unavailable');
+});
+
+it('reads both BV readouts from the shared BV rule when the catalog fails', () => {
+  mockReady = false;
+  mockError = new Error('index.json: 500');
+  const expected = getBattleValueReadout(undefined, true, mockError.message);
+  const store = make({ equipment: [mount('source-instance')] });
+  const { unmount } = render(tree(store));
+  const bv = screen.getByText('BV').parentElement;
+  expect(bv?.children[1].textContent).toBe(expected.text);
+  expect(bv?.children[2].textContent).toBe(expected.unavailableReason);
+  expect(bv?.children[1]).toHaveClass('text-warning');
+  unmount();
+
+  render(tree(store, true));
+  const compact = screen.getByText(`BV ${expected.text}`);
+  expect(compact).toHaveAttribute('title', 'index.json: 500');
+  expect(compact).toHaveClass('text-warning');
 });

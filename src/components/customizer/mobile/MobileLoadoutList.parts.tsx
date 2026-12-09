@@ -5,6 +5,8 @@ import { formatTons } from '@/utils/formatting';
 
 import type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
+import { getBattleValueReadout } from '../shared/unitStatStatus';
+
 interface SectionHeaderProps {
   title: string;
   count: number;
@@ -54,6 +56,11 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
   const heatUnavailable = stats.heatGenerated === undefined;
   const heatNegative =
     !heatUnavailable && stats.heatGenerated! > stats.heatDissipation;
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
 
   return (
     <div className="bg-surface-deep border-border-theme flex items-center justify-around border-b px-3 py-2 text-center">
@@ -105,11 +112,9 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           BV
         </div>
         <div
-          className={`text-sm font-bold ${stats.battleValue === undefined ? 'text-amber-400' : 'text-cyan-400'}`}
+          className={`text-sm font-bold ${battleValue.status === 'normal' ? 'text-cyan-400' : 'text-amber-400'}`}
         >
-          {stats.battleValue !== undefined
-            ? stats.battleValue.toLocaleString()
-            : 'Unavailable'}
+          {battleValue.text}
         </div>
       </div>
     </div>

@@ -22,7 +22,11 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { TechBase } from '@/types/enums/TechBase';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
-import { resetEquipmentLoader } from '../EquipmentLoaderService';
+import { isMountedEquipmentCatalogReady } from '../catalogMountedEquipment';
+import {
+  getEquipmentLoader,
+  resetEquipmentLoader,
+} from '../EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
@@ -293,6 +297,57 @@ describe('EquipmentRegistry failed and partial load handling', () => {
       expect(requests).toHaveLength(1);
     },
   );
+
+  it('fails an index.json whose four categories are present but list no items', async () => {
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        const request = String(url);
+        if (request.endsWith('/index.json')) {
+          return okJson({
+            files: {
+              weapons: {},
+              ammunition: {},
+              electronics: {},
+              miscellaneous: {},
+            },
+          });
+        }
+        throw new Error(`Unexpected request: ${request}`);
+      },
+    ) as unknown as typeof fetch;
+
+    const registry = getEquipmentRegistry();
+    const outcome = await registry.initialize();
+
+    expect(outcome).toBe('failed');
+    expect(registry.isReady()).toBe(false);
+    expect(registry.getError()?.message).toContain(
+      'index.json lists no equipment items',
+    );
+    expect(getEquipmentLoader().getIsLoaded()).toBe(false);
+  });
+
+  it('stops being ready when the loader drops its catalog after a ready load', async () => {
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        const request = String(url);
+        if (request.endsWith('/index.json')) return okJson(twoFileIndex);
+        if (request.endsWith('/weapons/energy-laser.json')) {
+          return okJson({ items: [laserWeapon] });
+        }
+        return okJson({ items: [ppcWeapon] });
+      },
+    ) as unknown as typeof fetch;
+
+    const registry = getEquipmentRegistry();
+    expect(await registry.initialize()).toBe('ready');
+    expect(isMountedEquipmentCatalogReady()).toBe(true);
+
+    getEquipmentLoader().clear();
+
+    expect(registry.isReady()).toBe(false);
+    expect(isMountedEquipmentCatalogReady()).toBe(false);
+  });
 
   it('lets EquipmentLookupService retry after a failed initialize()', async () => {
     let failIndex = true;

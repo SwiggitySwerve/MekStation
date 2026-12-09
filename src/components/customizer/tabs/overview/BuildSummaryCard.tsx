@@ -6,6 +6,7 @@ import {
   getBattleValueReadout,
   getCapacityStatus,
   describeHeatSources,
+  getEquipmentDataUnavailableReason,
   getHeatStatus,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
@@ -134,9 +135,7 @@ export function BuildSummaryCard({
             testId="overview-stat-heat"
             caption={
               stats.heatGenerated === undefined
-                ? stats.equipmentDataError
-                  ? "Can't load equipment data"
-                  : 'Equipment data unavailable'
+                ? getEquipmentDataUnavailableReason(stats.equipmentDataError)
                 : stats.heatGeneration
                   ? describeHeatSources(stats.heatGeneration)
                   : 'At Full Fire'

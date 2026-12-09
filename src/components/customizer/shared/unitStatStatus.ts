@@ -120,10 +120,17 @@ export function getBattleValueReadout(
   return {
     text: 'Unavailable',
     status: 'warning',
-    unavailableReason: equipmentDataError
-      ? "Can't load equipment data"
-      : 'Equipment data unavailable',
+    unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
   };
+}
+
+/** Why a figure that needs equipment data is missing: a failed load or not loaded yet. */
+export function getEquipmentDataUnavailableReason(
+  equipmentDataError: string | undefined,
+): string {
+  return equipmentDataError
+    ? "Can't load equipment data"
+    : 'Equipment data unavailable';
 }
 
 /** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */

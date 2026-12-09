@@ -285,6 +285,8 @@ export function useUnitEditorRoutingStats(
       heatDissipation:
         heatProfile?.heatDissipated ?? calculations.totalHeatDissipation,
       battleValue,
+      equipmentDataUnavailable,
+      equipmentDataError,
       equipmentCount: equipment.length,
       unassignedCount,
     };
@@ -297,6 +299,8 @@ export function useUnitEditorRoutingStats(
     heatProfile,
     calculations.totalHeatDissipation,
     battleValue,
+    equipmentDataUnavailable,
+    equipmentDataError,
   ]);
 
   return {
