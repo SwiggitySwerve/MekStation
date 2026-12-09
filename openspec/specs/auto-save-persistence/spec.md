@@ -151,106 +151,6 @@ The system SHALL provide a `STORAGE_KEYS` constant object with predefined localS
 **WHEN** accessing `STORAGE_KEYS.LOADOUT_SHEET_EXPANDED`
 **THEN** the value SHALL be `'mekstation:loadout-sheet-expanded'`
 
-### Requirement: Game State Persistence Hook
-
-The system SHALL provide a `useGameStatePersistence` hook that autosaves game state to localStorage with configurable intervals, debouncing, conflict detection, and unsaved change warnings.
-
-**Source**: `src/hooks/useGameStatePersistence.ts:useGameStatePersistence`
-
-**Rationale**: Game sessions can be long and complex; autosave prevents data loss from browser crashes or accidental tab closures.
-
-**Priority**: Critical
-
-#### Scenario: Autosave after debounce period
-
-**GIVEN** the game state changes and `enableAutosave` is true
-**WHEN** 1000ms (default debounce) elapse without further changes
-**THEN** the state SHALL be saved to localStorage with metadata
-
-#### Scenario: Periodic autosave
-
-**GIVEN** the game state has unsaved changes and `enableAutosave` is true
-**WHEN** 30000ms (default interval) elapse
-**THEN** the state SHALL be saved to localStorage with metadata
-
-#### Scenario: Manual save
-
-**GIVEN** the game state is not null
-**WHEN** the `save()` function is called
-**THEN** the state SHALL be saved to localStorage with metadata
-**AND** `isSaving` SHALL be true during the save operation
-**AND** `hasUnsavedChanges` SHALL be set to false after save completes
-**AND** `lastSaved` SHALL be updated to the current timestamp
-
-#### Scenario: Load state on mount
-
-**GIVEN** the hook initializes
-**WHEN** the component mounts
-**THEN** the `load()` function SHALL be called automatically
-**AND** if stored data exists, the state SHALL be restored
-**AND** if no stored data exists, the state SHALL be null
-
-#### Scenario: Conflict detection on save
-
-**GIVEN** the hook has loaded state with timestamp T1
-**WHEN** the `save()` function is called
-**AND** localStorage contains data with timestamp T2 > T1
-**THEN** an error SHALL be thrown with message "Save conflict: Local storage has newer data than current state"
-**AND** `error` SHALL be set to the conflict error
-**AND** the save operation SHALL be aborted
-
-#### Scenario: Beforeunload warning for unsaved changes
-
-**GIVEN** the game state has unsaved changes (`hasUnsavedChanges` is true)
-**WHEN** the user attempts to close the tab or navigate away
-**THEN** a beforeunload event handler SHALL be registered
-**AND** the browser SHALL display a confirmation dialog with message "You have unsaved changes. Are you sure you want to leave?"
-
-#### Scenario: Clear saved data
-
-**GIVEN** saved data exists in localStorage
-**WHEN** the `clear()` function is called
-**THEN** the data SHALL be removed from localStorage
-**AND** the state SHALL be set to null
-**AND** `lastSaved` SHALL be set to null
-**AND** `hasUnsavedChanges` SHALL be set to false
-
-#### Scenario: Update state with autosave trigger
-
-**GIVEN** `enableAutosave` is true
-**WHEN** the `setState()` function is called with new state
-**THEN** the state SHALL be updated
-**AND** `hasUnsavedChanges` SHALL be set to true
-**AND** the debounce timer SHALL start
-
-### Requirement: Save Metadata
-
-The system SHALL store metadata alongside game state to enable versioning and conflict detection.
-
-**Source**: `src/hooks/useGameStatePersistence.ts:22-38`
-
-**Rationale**: Metadata enables conflict detection, schema migration, and debugging.
-
-**Priority**: High
-
-#### Scenario: Save with metadata
-
-**GIVEN** the `save()` function is called
-**WHEN** the state is serialized to localStorage
-**THEN** the stored data SHALL include a `metadata` object with:
-
-- `timestamp`: current timestamp (Date.now())
-- `version`: schema version string (default: '1.0.0')
-
-#### Scenario: Internal timestamp for conflict detection
-
-**GIVEN** the `save()` function is called
-**WHEN** the state is serialized to localStorage
-**THEN** the stored state SHALL include an internal `_lastSaved` timestamp
-**AND** this timestamp SHALL be used for conflict detection on subsequent saves
-
----
-
 ### Requirement: Server-Side Persistence Contract
 
 The auto-save persistence system SHALL define server-side persistence
@@ -446,6 +346,33 @@ Local match storage SHALL persist publication receipts separately from gameplay 
 
 - **WHEN** an old completed match is purged
 - **THEN** its publication sidecar records SHALL be removed in the same retention transaction
+
+### Requirement: Terminal Match Metadata Ordering
+
+Local single-player and P2P persistence SHALL mark a match completed only after its GameEnded event has persisted, using the event timestamp and the persisted match identifier.
+
+#### Scenario: Terminal append succeeds
+
+- **GIVEN** a local match with active metadata
+- **WHEN** persistence of its GameEnded event succeeds
+- **THEN** the completion operation SHALL receive the match identifier and recorded event timestamp
+
+#### Scenario: Terminal append remains pending or fails
+
+- **WHEN** the terminal append is pending or rejects
+- **THEN** persistence SHALL NOT mark the match completed
+- **AND** an append rejection SHALL remain observable through the caller's existing failure reporting
+
+#### Scenario: Completion metadata write fails
+
+- **WHEN** the event append succeeds but completion metadata persistence rejects
+- **THEN** the caller SHALL report that persistence failure
+- **AND** the persisted terminal event SHALL remain available
+
+#### Scenario: Ordinary event persists
+
+- **WHEN** an event other than GameEnded persists
+- **THEN** persistence SHALL NOT mark the match completed
 
 ## Data Model Requirements
 
