@@ -286,12 +286,25 @@
         "src/hooks/useServiceWorker.ts",
         "public/service-worker.js"
       ],
-      "specs": [
-        "e2e/campaign-pending-write-adoption.spec.ts",
-        "e2e/campaign-unload-adoption.spec.ts"
-      ],
+      "specs": ["e2e/campaign-pending-write-adoption.spec.ts"],
       "tier": "pr",
-      "notes": "C4 unload/adoption sweep must run nightly and for changes to any of these save/service-worker boundaries once selection is enabled, rather than in every PR gate. The guard requires promotion from pendingSpecs to specs when C4 adds the file. Old-tab/unvisited-route checks from #3315 are unit tests in src/hooks/__tests__, not E2E specs."
+      "notes": "C4 pending-write adoption runs on PRs that change these save/service-worker boundaries. The unload sweep is the nightly-tier campaign-persistence-sweep flow on the same paths. Old-tab/unvisited-route checks from #3315 are unit tests in src/hooks/__tests__, not E2E specs."
+    },
+    {
+      "id": "campaign-persistence-sweep",
+      "owner": "C4",
+      "paths": [
+        "src/stores/campaign/useCampaignPersistenceStore.ts",
+        "src/stores/campaign/campaignSaveState.ts",
+        "src/stores/campaign/campaignPersistenceWiring.ts",
+        "src/lib/campaign/persistence/**",
+        "src/pages/api/campaigns/**",
+        "src/hooks/useServiceWorker.ts",
+        "public/service-worker.js"
+      ],
+      "specs": ["e2e/campaign-unload-adoption.spec.ts"],
+      "tier": "nightly",
+      "notes": "The 100-trial unload sweep takes 968 s on one worker (Nightly 48273182190), more than a PR shard's 10-minute task limit, so like the full multiplayer set it stays out of PR selection: it runs in the Nightly, and changes to these paths run a branch Nightly dispatch before merge."
     }
   ],
   "nightly-only-by-design": [

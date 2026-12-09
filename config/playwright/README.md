@@ -58,13 +58,27 @@ node scripts/playwright/record-ci-e2e-durations.mjs --suite-set nightly RUN_ID p
 
 ## Shared-flow map schema
 
-`shared-flows.json` records the C3/C4-reviewed flow inventory. It does not feed
-`CI_SUITES`, Detect Changes or PR E2E selection yet. `tier` describes the
-intended selection policy when the folded suite is enabled in step 5.
-All mapped specs remain part of nightly coverage. `multiplayer-session` is
-nightly by default, with its full set intended for PRs changing its narrow
-server paths; `multiplayer-session-pr` is the five-spec subset for broader
-multiplayer changes.
+`shared-flows.json` records the C3/C4-reviewed flow inventory, and Detect
+Changes selects PR browser specs from it (`flowSpecsForChanges` in
+`scripts/playwright/shared-flows.mjs`):
+
+- A changed file hits a `pr`-tier flow when it matches one of the flow's
+  `paths`; the flow's `specs` join the data suite, which runs them on one worker,
+  whole files, spread over the 4 E2E shards by `ci-durations.json`
+  `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`), stories and
+  Markdown never hit a flow. An edited `pr`-tier spec selects itself.
+- `nightly`-tier flows, the by-design list and env-gated tooling never run on
+  PRs. Their paths name the changes that run a branch Nightly dispatch before
+  merge: `multiplayer-session` (the full set; `multiplayer-session-pr` is the
+  five-spec PR subset) and `campaign-persistence-sweep` (968 s, more than a PR
+  task's 10 minutes).
+- A PR that changes this file runs every `pr`-tier flow whose entry differs
+  between the base and head maps, with both versions' specs; a spec it takes
+  off PR selection altogether is printed in the Detect Changes log, not run.
+- Every PR-selectable spec outside the fixed suites needs a `fileMilliseconds`
+  weight under the PR task timeout (`shared-flows.test.mjs`).
+
+All mapped specs remain part of nightly coverage.
 
 The top-level object has two arrays: `flows` and `nightly-only-by-design`.
 
@@ -75,13 +89,13 @@ The top-level object has two arrays: `flows` and `nightly-only-by-design`.
 | `paths`        | Non-empty array of repository-relative picomatch globs, including shared components. Each must match a file from `git ls-files`; dotfiles are included.                                            |
 | `specs`        | Exact `e2e/**/*.spec.ts` paths; files must exist. A spec may serve multiple flows.                                                                                                                 |
 | `pendingSpecs` | Optional array of `{ spec, owner, reason }` for named specs not written yet. Owner is C1-C4 and reason is non-empty. Each path must be absent; when it lands, move it into `specs` in the same PR. |
-| `tier`         | `pr` or `nightly`. Future selection intent; no scheduling effect today.                                                                                                                            |
+| `tier`         | `pr`: selected on PRs that change `paths`. `nightly`: never selected on PRs.                                                                                                                       |
 | `notes`        | Non-empty rationale, review decisions and exceptions.                                                                                                                                              |
 
 A flow may have empty `specs` only while it has at least one `pendingSpecs`
-entry. The campaign-persistence entry reserves C4's unload/adoption sweep for
-its campaign save-loss fix PR 1/2. Its complete save and service-worker paths
-remain mapped while the spec is pending.
+entry. `campaign-persistence` keeps the PR-sized pending-write adoption spec;
+the unload sweep is the nightly-tier `campaign-persistence-sweep` on the same
+save and service-worker paths.
 
 Each by-design entry is `{ spec, reason }`, with an existing exact spec path
 and a non-empty reason. This list accounts for every spec outside the shared
@@ -94,21 +108,19 @@ Two env-gated tooling specs are excluded explicitly by the guard:
 `e2e/scenario-pack-minting.spec.ts` (`MEKSTATION_MINT_PACK_ID`). They require
 explicit tooling invocations and are outside default nightly/PR selection.
 
-`scripts/playwright/shared-flows.mjs` owns the guard. Its tests live in
-`ci-e2e-plan.test.mjs`, which the existing "Test E2E shard planning and coverage
-guards" CI step already runs. The guard reads tracked paths and discovers spec
+`scripts/playwright/shared-flows.mjs` owns the guard and the selection. The
+guard's tests live in `ci-e2e-plan.test.mjs` and the selection's in
+`shared-flows.test.mjs`; the "Test E2E shard planning and coverage guards" CI
+step runs both. The guard also proves the selector's matcher
+(`path.posix.matchesGlob`, as Detect Changes has no node_modules) matches the
+same tracked files as picomatch for every glob. The guard reads tracked paths and discovers spec
 files directly, including untracked specs, without a browser or census:
 
 ```sh
 node --test scripts/playwright/*.test.mjs
 ```
 
-<!-- Future rule (step 5): a PR changing this map or the by-design list must run
-every affected spec, using both the base and head maps so removals are covered.
-Documented here only; enforcement starts when folded selection is enabled. -->
-
-Step 5 must enforce that a PR changing the map or by-design list runs every
-affected spec, using both the base and head maps to cover removals. This is
-documented here and marked `TODO(step 5)` in the guard; it is not enforced yet.
-The C3 fail-open rule for shared customizer, stores and unit services also
-belongs to that selection step.
+The C3 fail-open rule for shared customizer, stores and unit services is the
+`unit-save-load`, `unit-open` and `editor-commit` globs: a change under
+`src/components/customizer/**`, `src/stores/unit*` or `src/services/units/**`
+selects all three.

@@ -1,9 +1,74 @@
-// Owns shared-flow map validation only; PR browser selection does not read it.
+// Owns the shared-flow map: its validation, and the flow-keyed PR selection
+// that Detect Changes runs. Detect Changes has no node_modules, so selection
+// uses only Node built-ins and picomatch loads inside the guard alone.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import picomatch from 'picomatch';
+
+export const SHARED_FLOWS = 'config/playwright/shared-flows.json';
+
+// Selection's matcher. The guard proves it matches exactly the tracked files
+// picomatch (the documented glob dialect) matches, for every glob in the map.
+const matchesGlob = (file, glob) => path.posix.matchesGlob(file, glob);
+
+const prFlows = (map) => map.flows.filter(({ tier }) => tier === 'pr');
+
+// Files the built app never loads, so they cannot change a browser flow.
+const NOT_IN_APP = [
+  /(^|\/)__tests__\//,
+  /\.test\.[cm]?[jt]sx?$/,
+  /\.stories\.[cm]?[jt]sx?$/,
+  /\.mdx?$/,
+];
+
+/**
+ * The PR-tier flows a change hits and the specs they select. A changed file
+ * the app can load hits a flow when it matches one of the flow's globs; an
+ * edited PR-tier spec selects itself. Only specs in a head-map PR-tier flow
+ * are ever selected: nightly-tier flows, the by-design list and env-gated
+ * tooling never run on PRs.
+ * When the map itself changed, every PR-tier flow whose entry differs between
+ * the base and head maps is hit, and the specs of both versions are selected,
+ * so a spec moved between flows still runs. A spec the change removes from PR
+ * selection altogether is returned in `dropped` for the log, not run.
+ */
+export function flowSpecsForChanges(head, changed, base = head) {
+  const selectable = new Set(prFlows(head).flatMap((flow) => flow.specs));
+  const specs = new Set(changed.filter((file) => selectable.has(file)));
+  const appFiles = changed.filter(
+    (file) => !NOT_IN_APP.some((pattern) => pattern.test(file)),
+  );
+  const hits = new Map();
+  for (const flow of prFlows(head)) {
+    const file = appFiles.find((appFile) =>
+      flow.paths.some((glob) => matchesGlob(appFile, glob)),
+    );
+    if (file === undefined) continue;
+    hits.set(flow.id, file);
+    for (const spec of flow.specs) specs.add(spec);
+  }
+  const dropped = new Set();
+  if (changed.includes(SHARED_FLOWS)) {
+    const before = new Map(prFlows(base).map((flow) => [flow.id, flow]));
+    const after = new Map(prFlows(head).map((flow) => [flow.id, flow]));
+    for (const id of new Set([...before.keys(), ...after.keys()])) {
+      const [old, next] = [before.get(id), after.get(id)];
+      if (JSON.stringify(old) === JSON.stringify(next)) continue;
+      if (!hits.has(id)) hits.set(id, SHARED_FLOWS);
+      for (const spec of [...(old?.specs ?? []), ...(next?.specs ?? [])])
+        (selectable.has(spec) ? specs : dropped).add(spec);
+    }
+  }
+  return {
+    flows: [...hits]
+      .map(([id, file]) => ({ id, file }))
+      .sort((a, b) => (a.id < b.id ? -1 : 1)),
+    specs: [...specs].sort(),
+    dropped: [...dropped].sort(),
+  };
+}
 
 // These tooling projects require explicit env selection and do not run nightly.
 const ENV_GATED_TOOLING = new Set([
@@ -21,11 +86,9 @@ const checkOwner = (owner) =>
   );
 
 export function checkSharedFlows(root) {
+  const picomatch = createRequire(import.meta.url)('picomatch');
   const map = JSON.parse(
-    fs.readFileSync(
-      path.join(root, 'config/playwright/shared-flows.json'),
-      'utf8',
-    ),
+    fs.readFileSync(path.join(root, SHARED_FLOWS), 'utf8'),
   );
   const tracked = execFileSync('git', ['-C', root, 'ls-files', '-z'], {
     encoding: 'utf8',
@@ -78,10 +141,20 @@ export function checkSharedFlows(root) {
         nonEmpty(glob) && !glob.startsWith('!'),
         `Invalid path glob: ${glob}`,
       );
+      // Neither dialect can match a file outside the glob's literal prefix.
+      const prefix = glob.slice(0, glob.search(/[*?[{}()!+@\\]|$/));
+      const candidates = tracked.filter((file) => file.startsWith(prefix));
       const matches = picomatch(glob, { dot: true });
+      const documented = candidates.filter((file) => matches(file));
       assert.ok(
-        tracked.some((file) => matches(file)),
+        documented.length > 0,
         `${flow.id}: glob matches no tracked file: ${glob}`,
+      );
+      const selected = candidates.filter((file) => matchesGlob(file, glob));
+      assert.deepEqual(
+        selected,
+        documented,
+        `${flow.id}: selection and the guard disagree on glob: ${glob}`,
       );
     }
     assert.ok(Array.isArray(flow.specs), `Missing specs array: ${flow.id}`);
@@ -149,8 +222,8 @@ export function checkSharedFlows(root) {
       `Unclassified E2E spec: ${spec}`,
     );
   }
-  // TODO(step 5): when folded selection is enabled, a map/by-design change must
-  // run every affected spec, considering both the base and head maps.
+  // A map change runs every affected flow's specs from both the base and head
+  // maps (flowSpecsForChanges); a by-design-only change selects nothing.
   return {
     flows: ids.size,
     mapped: mapped.size,

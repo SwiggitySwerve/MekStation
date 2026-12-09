@@ -26,6 +26,10 @@ import { fileURLToPath } from 'node:url';
 
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 import {
+  SHARED_FLOWS,
+  flowSpecsForChanges,
+} from '../playwright/shared-flows.mjs';
+import {
   LIMIT,
   changedUnitFiles,
   refsForFiles,
@@ -494,6 +498,23 @@ export function dataSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
   }).specs;
 }
 
+// The flow-keyed trigger: changed paths to PR-tier flows in the shared-flow
+// map, flows to specs. A map change reads the base map too (see the selector).
+export function flowSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  const map = (rev) => JSON.parse(git('show', `${rev}:${SHARED_FLOWS}`));
+  return flowSpecsForChanges(
+    map(head),
+    changedFiles(root, base, head),
+    map(base),
+  );
+}
+
 if (
   process.argv[1] === fileURLToPath(import.meta.url) &&
   process.argv[2] === '--write-packaging-server-inputs'
@@ -510,16 +531,29 @@ if (
   const { gates, reason } = detect(root, process.env, base, head);
   // Selection errors fail Detect Changes: a broken lookup must not report
   // a successful empty selection. Existing path-gate failure policy is unchanged.
-  const dataSpecs =
-    process.env.GITHUB_EVENT_NAME === 'pull_request'
-      ? dataSpecsForDiff(root, base, head)
-      : [];
+  // The data suite runs both triggers' specs; the fixed PR suites keep theirs.
+  const pr = process.env.GITHUB_EVENT_NAME === 'pull_request';
+  const flows = pr
+    ? flowSpecsForDiff(root, base, head)
+    : { flows: [], specs: [], dropped: [] };
+  const fixed = new Set(
+    CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+  );
+  const dataSpecs = pr
+    ? [...new Set([...dataSpecsForDiff(root, base, head), ...flows.specs])]
+        .filter((spec) => !fixed.has(spec))
+        .sort()
+    : [];
   const lines = GATES.map(
     (gate) => `${gate}=${gates[gate] ? 'true' : 'false'}`,
   );
   lines.push(`data-specs=${JSON.stringify(dataSpecs)}`);
   console.log(`ci-changes: ${reason}`);
   for (const line of lines) console.log(`  ${line}`);
+  for (const { id, file } of flows.flows)
+    console.log(`  flow ${id} selected by ${file}`);
+  for (const spec of flows.dropped)
+    console.log(`  ${spec}: this map change takes it off PR selection`);
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).
   if (process.env.GITHUB_EVENT_NAME === 'pull_request') console.log(LIMIT);

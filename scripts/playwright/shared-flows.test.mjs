@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { CI_SUITES, PR_TASK_TIMEOUT_MS } from './ci-e2e-plan.mjs';
+import { SHARED_FLOWS, flowSpecsForChanges } from './shared-flows.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const map = JSON.parse(fs.readFileSync(path.join(root, SHARED_FLOWS), 'utf8'));
+const flow = (id) => map.flows.find((entry) => entry.id === id);
+const specsOf = (...ids) =>
+  [...new Set(ids.flatMap((id) => flow(id).specs))].sort();
+const prSelectable = new Set(
+  map.flows.filter(({ tier }) => tier === 'pr').flatMap(({ specs }) => specs),
+);
+const tracked = execFileSync('git', ['-C', root, 'ls-files', '-z'], {
+  encoding: 'utf8',
+  maxBuffer: 32 * 1024 * 1024,
+})
+  .split('\0')
+  .filter(Boolean);
+// Every live spec no PR-tier flow lists: the by-design list, nightly-tier
+// flows and env-gated tooling.
+const nightlyOnly = tracked.filter(
+  (file) => /^e2e\/.*\.spec\.ts$/.test(file) && !prSelectable.has(file),
+);
+
+test('a save-dialog change selects the save, open and editor flows and nothing else', () => {
+  const { flows, specs, dropped } = flowSpecsForChanges(map, [
+    'src/components/customizer/dialogs/SaveUnitDialog.tsx',
+  ]);
+  assert.deepEqual(
+    flows.map(({ id }) => id),
+    ['editor-commit', 'unit-open', 'unit-save-load'],
+  );
+  assert.deepEqual(
+    specs,
+    specsOf('editor-commit', 'unit-open', 'unit-save-load'),
+  );
+  assert.ok(specs.includes('e2e/campaign-customizer-handoff.spec.ts'));
+  assert.deepEqual(dropped, []);
+});
+
+test('a critical-slot notice change selects both editor-commit and unit-save-load', () => {
+  const ids = flowSpecsForChanges(map, [
+    'src/services/units/unitLoaderService/criticalSlotEquipment.ts',
+  ]).flows.map(({ id }) => id);
+  assert.ok(ids.includes('editor-commit') && ids.includes('unit-save-load'));
+});
+
+test('unmapped, test-only and docs-only changes select nothing', () => {
+  for (const changed of [
+    ['docs/audits/README.md'],
+    ['openspec/specs/README.md', 'scripts/qc/machine-idle.mjs'],
+    ['src/components/customizer/__tests__/SaveUnitDialog.test.tsx'],
+    ['src/utils/construction/engineCalculations.test.ts'],
+    ['src/lib/multiplayer/MODE_AVAILABILITY.md'],
+    ['e2e/visual-regression.spec.ts'],
+  ])
+    assert.deepEqual(flowSpecsForChanges(map, changed), {
+      flows: [],
+      specs: [],
+      dropped: [],
+    });
+});
+
+test('an edited PR-tier spec selects itself, not its whole flow', () => {
+  assert.deepEqual(flowSpecsForChanges(map, ['e2e/customizer.spec.ts']), {
+    flows: [],
+    specs: ['e2e/customizer.spec.ts'],
+    dropped: [],
+  });
+});
+
+test('a change hitting every flow, nightly tier included, selects no nightly-only spec', () => {
+  assert.ok(nightlyOnly.includes('e2e/campaign-unload-adoption.spec.ts'));
+  assert.ok(
+    nightlyOnly.includes('e2e/coop-campaign-two-browser-journey.spec.ts'),
+  );
+  // Every live spec, plus one app file per glob of every flow (matching all of
+  // tracked against every glob would cost each E2E shard about ten seconds).
+  const appFile = (glob) => {
+    const prefix = glob.slice(0, glob.search(/[*?[{]|$/));
+    return tracked.find(
+      (file) =>
+        file.startsWith(prefix) &&
+        !/__tests__|\.test\.|\.md$/.test(file) &&
+        path.posix.matchesGlob(file, glob),
+    );
+  };
+  const changed = [
+    ...tracked.filter((file) => /^e2e\/.*\.spec\.ts$/.test(file)),
+    ...map.flows.flatMap(({ paths }) => paths.map(appFile)),
+  ];
+  const { flows, specs } = flowSpecsForChanges(map, changed);
+  assert.deepEqual(
+    flows.map(({ id }) => id),
+    map.flows
+      .filter(({ tier }) => tier === 'pr')
+      .map(({ id }) => id)
+      .sort(),
+  );
+  assert.deepEqual([...prSelectable].sort(), specs);
+  for (const spec of nightlyOnly) assert.ok(!specs.includes(spec), spec);
+});
+
+test('server and service-worker paths select only their PR-sized subsets', () => {
+  assert.deepEqual(
+    flowSpecsForChanges(map, ['src/lib/multiplayer/server/index.ts']).specs,
+    specsOf('multiplayer-session-pr'),
+  );
+  assert.deepEqual(
+    flowSpecsForChanges(map, ['public/service-worker.js']).specs,
+    ['e2e/campaign-pending-write-adoption.spec.ts'],
+  );
+});
+
+function mapWith(flows) {
+  return { flows, 'nightly-only-by-design': [] };
+}
+const entry = (id, specs, tier = 'pr', paths = [`src/${id}/**`]) => ({
+  id,
+  owner: 'C4',
+  tier,
+  paths,
+  specs,
+  notes: 'fixture',
+});
+
+test('a map change runs every changed flow from both maps and logs specs it takes off PRs', () => {
+  const base = mapWith([
+    entry('a', ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts']),
+    entry('b', ['e2e/d.spec.ts']),
+    entry('gone', ['e2e/e.spec.ts']),
+    entry('quiet', ['e2e/q.spec.ts']),
+  ]);
+  const head = mapWith([
+    entry('a', ['e2e/a.spec.ts']),
+    entry('b', ['e2e/b.spec.ts', 'e2e/d.spec.ts']),
+    entry('night', ['e2e/c.spec.ts', 'e2e/e.spec.ts'], 'nightly'),
+    entry('quiet', ['e2e/q.spec.ts']),
+  ]);
+  assert.deepEqual(flowSpecsForChanges(head, [SHARED_FLOWS], base), {
+    flows: [
+      { id: 'a', file: SHARED_FLOWS },
+      { id: 'b', file: SHARED_FLOWS },
+      { id: 'gone', file: SHARED_FLOWS },
+    ],
+    specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/d.spec.ts'],
+    dropped: ['e2e/c.spec.ts', 'e2e/e.spec.ts'],
+  });
+  // Without the map in the diff, the base map is not consulted.
+  assert.deepEqual(flowSpecsForChanges(head, ['docs/x.md'], base).specs, []);
+});
+
+test('every PR-selectable spec has a recorded file weight that fits one PR task', () => {
+  const { fileMilliseconds } = JSON.parse(
+    fs.readFileSync(
+      path.join(root, 'config/playwright/ci-durations.json'),
+      'utf8',
+    ),
+  );
+  const fixed = new Set(CI_SUITES.flatMap(({ files }) => files));
+  for (const spec of prSelectable) {
+    const file = spec.slice('e2e/'.length);
+    if (fixed.has(file)) continue;
+    const weight = fileMilliseconds[file];
+    assert.ok(Number.isFinite(weight) && weight > 0, `no file weight: ${file}`);
+    assert.ok(weight < PR_TASK_TIMEOUT_MS, `too long for a PR shard: ${file}`);
+  }
+});

@@ -136,6 +136,15 @@ for (const [name, mutate, expected] of [
     },
     /owner must be C1-C4/,
   ],
+  [
+    'glob the PR selector reads differently from the guard',
+    ({ root, write }) => {
+      // picomatch's dot:true matches a dot directory; path.matchesGlob does not.
+      write('src/shared/.cache/dialog.ts');
+      execFileSync('git', ['-C', root, 'add', '--all']);
+    },
+    /selection and the guard disagree/,
+  ],
 ]) {
   test(`shared-flow mutant rejected: ${name}`, (t) => {
     const fixture = sharedFlowFixture(t);

@@ -94,6 +94,9 @@ export function nightlySuites(tests) {
 // Nightly and every PR suite, the data-keyed one included (#3448), use this.
 export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 
+// A PR suite task that runs longer is killed and fails its shard.
+export const PR_TASK_TIMEOUT_MS = 600_000;
+
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
