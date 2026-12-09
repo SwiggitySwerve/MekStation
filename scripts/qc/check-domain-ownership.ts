@@ -145,8 +145,9 @@ export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
 /**
  * The Engine launch facade imports the engine, so views importing it would
  * launder engine types unless its export surface stays engine-free. Public and
- * protected members count; facade files must be TypeScript source (no .d.ts or
- * JavaScript) and may not contain `declare module` / `declare global`. Known
+ * protected members count; facade files must be TypeScript modules (no .d.ts,
+ * JavaScript or global scripts) and may not contain `declare module` /
+ * `declare global` or `@ts-nocheck` / `@ts-ignore` / `@ts-expect-error`. Known
  * limitation: named types declared outside the facade are not opened up, so
  * engine types are found only at the facade's own surface and in types
  * declared inside src/lib/battle/** (see battle-facade-surface.ts).

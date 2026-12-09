@@ -562,6 +562,48 @@ describe('battle-facade-no-engine-leak', () => {
       'exports f, whose type reaches InteractiveSession',
     ],
     [
+      'has a protected static engine-typed member',
+      `${importSession}export class Facade {\n  protected static current: InteractiveSession | null = null;\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'has a constructor overload signature taking an engine type',
+      `${importSession}export class Facade {\n  constructor(s: InteractiveSession);\n  constructor();\n  constructor(s?: InteractiveSession) {\n    void s;\n  }\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'is a global script adding an engine type to Window',
+      "interface Window {\n  battleSession?: import('@/engine/InteractiveSession').InteractiveSession;\n}\n",
+      1,
+      'facade files must be modules',
+    ],
+    [
+      'is a global script declaring an engine-typed global',
+      "declare var battleEngine: import('@/engine/InteractiveSession').InteractiveSession;\n",
+      1,
+      'facade files must be modules',
+    ],
+    [
+      'turns off checking with @ts-nocheck',
+      "// @ts-nocheck\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-nocheck',
+    ],
+    [
+      'hides an error with @ts-ignore',
+      "// @ts-ignore\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-ignore',
+    ],
+    [
+      'hides an error with @ts-expect-error',
+      "/* @ts-expect-error */\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-expect-error',
+    ],
+    [
       'exports typeof an engine module',
       "export type M = typeof import('@/engine/X');\n",
       1,
