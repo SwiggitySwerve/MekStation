@@ -71,6 +71,40 @@ describe('artifact validation boundaries', () => {
     expect(assertion['continue-on-error']).toBeUndefined();
   });
 
+  it('sparse-checks-out every file the aggregator assertion reads', () => {
+    const checkout = pr.jobs['lint-and-test'].steps.find(
+      (step) => step.name === 'Checkout aggregator contract',
+    );
+    const sparse = (checkout?.with?.['sparse-checkout'] ?? '')
+      .split('\n')
+      .filter(Boolean);
+    const source = fs.readFileSync(
+      path.join(root, 'scripts/ci/budget-aggregate.mjs'),
+      'utf8',
+    );
+    // Imports are Node built-ins only; every file read is in the checkout.
+    for (const [, specifier] of source.matchAll(
+      /(?:\bfrom|\bimport\s*\(|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
+    ))
+      expect(specifier).toMatch(/^node:/);
+    expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
+    // Every read takes a literal path, so the sparse list can be checked.
+    for (const [, argument] of source.matchAll(
+      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(\s*([^,)]*)/g,
+    ))
+      expect(argument.trim()).toMatch(/^['"][^'"]+['"]$/);
+    const reads = [
+      ...source.matchAll(
+        /\b(?:readFileSync|readFile|createReadStream)\(\s*['"]([^'"]+)['"]/g,
+      ),
+    ].map(([, file]) => file);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(sparse).toEqual(
+      expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
+    );
+    expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
+  });
+
   it('runs real PR validation commands and generates route types first', () => {
     const job = pr.jobs['static-checks'];
     command(job, 'npm run lint');
