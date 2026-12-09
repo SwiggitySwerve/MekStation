@@ -84,11 +84,11 @@ test('event-aware census preserves the deployed main profile counts and included
     source: 13,
     data: 13,
     browser: 12,
-    desktop: 15,
-    ci: 15,
+    desktop: 16,
+    ci: 16,
     budgets: 14,
-    bootstrap: 16,
-    dependency: 16,
+    bootstrap: 17,
+    dependency: 17,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
@@ -249,13 +249,15 @@ const repository = () => ({
 });
 
 // Draft PRs run Detect Changes, Static Checks, the unit shards and the
-// aggregator; E2E, Simulation/Linux Pack and win/mac Build Test wait for
-// ready. Detect Changes publishes the draft fact as the `ready` gate, so the
+// aggregator; E2E, Simulation/Linux Pack, Web Build and win/mac Build Test
+// wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
 // aggregator proves those skips the same way it proves path-gated ones.
 const DRAFT_HELD = {
   e2e: "needs.detect-changes.outputs.ready == 'true'",
   'simulation-checks':
     "needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'",
+  'web-build':
+    "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
 };
@@ -489,7 +491,7 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
   assert.equal(source.active, 13); // 12 PR Checks + the automatically induced guard
-  assert.equal(source.expanded, 15); // also exposes the 2 gated packaging legs
+  assert.equal(source.expanded, 16); // also exposes Web Build and the 2 gated packaging legs
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,

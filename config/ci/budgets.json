@@ -252,6 +252,62 @@
       ],
       "medianSeconds": 4
     },
+    "web-build": {
+      "minutes": 4,
+      "samples": [
+        {
+          "runId": 48395487145,
+          "job": "Web Build",
+          "seconds": 92
+        },
+        {
+          "runId": 48391382253,
+          "job": "Web Build",
+          "seconds": 89
+        },
+        {
+          "runId": 48389763738,
+          "job": "Web Build",
+          "seconds": 91
+        },
+        {
+          "runId": 48383009963,
+          "job": "Web Build",
+          "seconds": 95
+        },
+        {
+          "runId": 48370990252,
+          "job": "Web Build",
+          "seconds": 99
+        },
+        {
+          "runId": 48365265866,
+          "job": "Web Build",
+          "seconds": 98
+        },
+        {
+          "runId": 48359577863,
+          "job": "Web Build",
+          "seconds": 75
+        },
+        {
+          "runId": 48356822931,
+          "job": "Web Build",
+          "seconds": 72
+        },
+        {
+          "runId": 48349778217,
+          "job": "Web Build",
+          "seconds": 96
+        },
+        {
+          "runId": 48346812282,
+          "job": "Web Build",
+          "seconds": 100
+        }
+      ],
+      "medianSeconds": 93.5
+    },
     "build-test": {
       "minutes": 5,
       "samples": [
