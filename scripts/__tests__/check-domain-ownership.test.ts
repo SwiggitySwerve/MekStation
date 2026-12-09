@@ -604,6 +604,24 @@ describe('battle-facade-no-engine-leak', () => {
       'contains @ts-expect-error',
     ],
     [
+      'turns off checking with an upper-case @TS-NOCHECK',
+      "// @TS-NOCHECK\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @TS-NOCHECK',
+    ],
+    [
+      'hides an error with a suffixed @ts-ignorefoo',
+      "// @ts-ignorefoo\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-ignore',
+    ],
+    [
+      'hides an error with a suffixed @ts-expect-error_x',
+      "/* @ts-expect-error_x */\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-expect-error',
+    ],
+    [
       'exports typeof an engine module',
       "export type M = typeof import('@/engine/X');\n",
       1,
@@ -634,6 +652,49 @@ describe('battle-facade-no-engine-leak', () => {
       'src/lib/battle/index.ts:1',
       `${launch}:2`,
     ]);
+  });
+
+  describe('pulling a global script in from outside the facade', () => {
+    const globals = {
+      'scripts/_probe/globals.ts':
+        "interface Window {\n  probeSession?: import('@/engine/InteractiveSession').InteractiveSession;\n}\n",
+      'node_modules/@types/probe/index.d.ts':
+        "declare var probeEngine: import('../../../src/engine/InteractiveSession').InteractiveSession;\n",
+    };
+    it.each([
+      [
+        'a side-effect import',
+        "import '../../../scripts/_probe/globals';\nexport const VERSION = 1;\n",
+        1,
+        "has a side-effect import of '../../../scripts/_probe/globals'",
+      ],
+      [
+        'a /// <reference path> directive',
+        '/// <reference path="../../../scripts/_probe/globals.ts" />\nexport const VERSION = 1;\n',
+        1,
+        'has a /// <reference path="../../../scripts/_probe/globals.ts" />',
+      ],
+      [
+        'a /// <reference types> directive',
+        '/// <reference types="probe" />\nexport const VERSION = 1;\n',
+        1,
+        'has a /// <reference types="probe" />',
+      ],
+    ])('fails on %s', (_name, source, line, why) => {
+      expect(facadeHits({ ...globals, [launch]: source })).toEqual([
+        expect.objectContaining({
+          file: launch,
+          line,
+          why: expect.stringContaining(why),
+        }),
+      ]);
+    });
+
+    it('allows a /// <reference lib> directive', () => {
+      const source =
+        '/// <reference lib="es2020" />\nexport const VERSION = 1;\n';
+      expect(facadeHits({ [launch]: source })).toEqual([]);
+    });
   });
 
   it('names a leaked module by its repo path, not an absolute path', () => {

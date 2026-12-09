@@ -15,15 +15,20 @@
  * and so does one containing `@ts-nocheck`, `@ts-ignore` or `@ts-expect-error`.
  * Facade files must be TypeScript modules: `.d.ts` files (unchecked under
  * skipLibCheck), JavaScript files and global scripts (no import or export,
- * whose top-level declarations land in global scope) fail outright. `declare module '…'` and
- * `declare global` blocks fail outright too, because they change types every
- * view sees without passing through the export surface.
+ * whose top-level declarations land in global scope) fail outright, and so do
+ * side-effect imports and `/// <reference path|types>` directives, which can
+ * pull a global script from outside the facade into scope (`/// <reference
+ * lib>` is allowed: it loads only TypeScript's own lib files). `declare module
+ * '…'` and `declare global` blocks fail outright too, because they change
+ * types every view sees without passing through the export surface.
  *
  * Known limitation: named types declared outside the facade (e.g. a store
  * state type holding `InteractiveSession | null`, or a wrapper interface from
  * another directory) are checked by location and generic arguments only, not
  * opened up, so engine types and IAdaptedUnit are found only at the facade's
- * own surface and in types declared inside src/lib/battle/**.
+ * own surface and in types declared inside src/lib/battle/**. Global scripts
+ * already inside the tsconfig include (`src/**`) are global whether or not
+ * anything imports them; that is a repo-wide gap outside this rule.
  */
 import * as path from 'node:path';
 import * as ts from 'typescript';
@@ -89,10 +94,12 @@ const isCheckableSource = (rel: string): boolean =>
   /\.[cm]?tsx?$/.test(rel) && !/\.d\.[cm]?ts$/.test(rel);
 
 /**
- * Directives that hide diagnostics. Matched anywhere in the text, so the
- * phrase in a string literal also fails; a facade has no reason to contain it.
+ * Directives that hide diagnostics. TypeScript reads pragma names in any case
+ * and `@ts-ignore` / `@ts-expect-error` with any suffix, so neither is
+ * matched exactly. Matched anywhere in the text, so the phrase in a string
+ * literal also fails; a facade has no reason to contain it.
  */
-const CHECK_DIRECTIVE = /@ts-(?:nocheck|ignore|expect-error)\b/g;
+const CHECK_DIRECTIVE = /@ts-(?:nocheck|ignore|expect-error)/gi;
 
 /** `declare module '…'` or `declare global` blocks anywhere in `sf`. */
 function moduleAugmentations(sf: ts.SourceFile): ts.ModuleDeclaration[] {
@@ -361,6 +368,27 @@ export function auditBattleFacadeSurface(
         0,
         'is a global script (no import or export); facade files must be modules, because a script can add engine types to the global scope outside the checked export surface',
       );
+    }
+    const pulled =
+      'facade files may not pull other files into scope this way, because a global script outside the facade can add engine types to the global scope';
+    for (const stmt of sf.statements) {
+      if (ts.isImportDeclaration(stmt) && !stmt.importClause) {
+        report(
+          stmt,
+          `has a side-effect import of ${stmt.moduleSpecifier.getText(sf)}; ${pulled}`,
+        );
+      }
+    }
+    for (const [kind, refs] of [
+      ['path', sf.referencedFiles],
+      ['types', sf.typeReferenceDirectives],
+    ] as const) {
+      for (const ref of refs) {
+        fail(
+          ref.pos,
+          `has a /// <reference ${kind}="${ref.fileName}" />; ${pulled}`,
+        );
+      }
     }
     for (const m of sf.text.matchAll(CHECK_DIRECTIVE)) {
       fail(
