@@ -516,7 +516,7 @@ describe('SaveUnitDialog', () => {
       'Checking the design… the save will continue when the check finishes.',
     );
   });
-  it.each(['first open', 'reopen'] as const)(
+  it.each(['first open', 'reopen', 'StrictMode first open'] as const)(
     'checks the name typed before the %s effects, never the initial one',
     async (mode) => {
       // AS7-D is free; the typed variant belongs to another library unit.
@@ -536,7 +536,7 @@ describe('SaveUnitDialog', () => {
                 isCustomConflict: false,
               },
         );
-      let typeOnOpen = mode === 'first open';
+      let typeOnOpen = mode !== 'reopen';
       function TypeProbe({ open }: { open: boolean }) {
         // Types into the opening commit, before that commit's effects run.
         React.useLayoutEffect(() => {
@@ -549,8 +549,17 @@ describe('SaveUnitDialog', () => {
         return <SaveUnitDialog {...defaultProps} isOpen={open} />;
       }
       // A first open is a fresh mount that is already open, as each keyed
-      // TargetedSaveUnitDialog session is; a reopen reuses the instance.
-      const { rerender } = render(<TypeProbe open />);
+      // TargetedSaveUnitDialog session is; a reopen reuses the instance. The
+      // app runs under StrictMode, which re-runs a fresh mount's effects.
+      const { rerender } = render(
+        mode === 'StrictMode first open' ? (
+          <React.StrictMode>
+            <TypeProbe open />
+          </React.StrictMode>
+        ) : (
+          <TypeProbe open />
+        ),
+      );
       if (mode === 'reopen') {
         await act(async () => undefined);
         rerender(<TypeProbe open={false} />);

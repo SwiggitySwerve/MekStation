@@ -53,7 +53,14 @@ export function useOpenSessionNames(
     }
   }
   const shownNames = useRef<ShownNames>({ chassis, variant });
+  // Only a change of the committed names updates shownNames: StrictMode
+  // re-runs a fresh mount's effects with the mount's names, which must not
+  // replace text a setter wrote since.
+  const committed = useRef<ShownNames>({ chassis, variant });
   useLayoutEffect(() => {
+    const last = committed.current;
+    if (last.chassis === chassis && last.variant === variant) return;
+    committed.current = { chassis, variant };
     shownNames.current = { chassis, variant };
   }, [chassis, variant]);
   const setChassis = useCallback((value: string) => {
