@@ -1254,6 +1254,52 @@ describe('campaignSyncTransport', () => {
     });
   });
 
+  it('legacy compatibility: observes a committed snapshot frame at its log sequence', () => {
+    // The live host adopting a record save publishes the checkpoint as a
+    // CampaignSnapshot frame at its log sequence (campaignEventWireFrame).
+    // Acking only CampaignEvent frames left every guest behind the
+    // convergence gate after a host save, so the host's next AdvanceDay was
+    // refused (Nightly coop-campaign-two-browser-journey.spec.ts:260).
+    const sockets = makeSocketFactory();
+    connectCampaignSyncTransport({
+      matchId: 'match-1',
+      role: 'guest',
+      playerId: 'pid_guest',
+      wireToken: 'wire-token',
+      url: 'ws://example.test/api/multiplayer/socket',
+      socketFactory: sockets.factory,
+    });
+    const snapshot = (sequence: number) => ({
+      kind: 'CampaignSnapshot',
+      matchId: 'match-1',
+      ts: '2026-06-21T00:00:00.000Z',
+      event: {
+        type: 'CampaignSnapshotPublished',
+        sequence,
+        campaignId: 'campaign-1',
+        ts: '2026-06-21T00:00:00.000Z',
+        authorPlayerId: 'system',
+        scope: 'campaign',
+        payload: {
+          state: createEmptyCampaignState('campaign-1'),
+          matchId: 'match-1',
+          revision: 2,
+        },
+      },
+    });
+
+    sockets.lastSocket().inject(snapshot(-1));
+    sockets.lastSocket().inject(snapshot(4));
+
+    expect(sockets.lastSocket().sentRaw.map((raw) => JSON.parse(raw))).toEqual([
+      expect.objectContaining({
+        kind: 'CampaignAck',
+        campaignId: 'campaign-1',
+        revision: 4,
+      }),
+    ]);
+  });
+
   it('legacy compatibility: observes each CampaignEvent sequence without proving application', () => {
     const sockets = makeSocketFactory();
     const transport = connectCampaignSyncTransport({

@@ -24,82 +24,69 @@ Shared co-op campaign state SHALL be synchronized through a server-authoritative
 - **AND** campaign state SHALL NOT be added as a syncable Yjs vault type
 
 ### Requirement: Campaign Event Log
-
-The system SHALL maintain a campaign event log — an ordered, gap-free, typed record of every committed campaign mutation. Each `ICampaignEvent` SHALL carry `type`, an ascending host-assigned `sequence`, `campaignId`, `ts`, `authorPlayerId`, and a per-type `payload`. The log SHALL be persisted alongside the campaign save and SHALL be replayable to reconstruct campaign state exactly.
+The system SHALL maintain an ordered, gap-free, typed journal of every committed campaign mutation. Each domain payload SHALL retain its `ICampaignEvent` type and committed result while the shared journal envelope supplies the store-assigned root-branch revision, campaign and command identities, timestamps, actor/authority identities, integrity chain, and affected-entity links. Callers SHALL provide an expected branch/revision and SHALL NOT assign the final revision. The journal SHALL be replayable to reconstruct campaign state exactly.
 
 #### Scenario: Event log preserves order on read
-
 - **GIVEN** a shared campaign with 20 committed campaign events
-- **WHEN** the campaign event log is read
-- **THEN** the returned events SHALL be ordered by ascending `sequence`
-- **AND** there SHALL be no gaps in the sequence numbers
+- **WHEN** the campaign root branch is read
+- **THEN** events SHALL be ordered by ascending store-assigned stream revision
+- **AND** there SHALL be no gaps or duplicates in that branch
 
 #### Scenario: Concurrent append is transactional
-
-- **GIVEN** two concurrent appends to the campaign event log with the same `sequence`
-- **WHEN** the log handles both
-- **THEN** exactly one SHALL succeed
-- **AND** the other SHALL be rejected with a sequence-collision error
+- **GIVEN** two commands target the same expected campaign branch and revision
+- **WHEN** the journal handles both
+- **THEN** exactly one atomic command batch SHALL succeed
+- **AND** the other SHALL receive a typed revision conflict without partial mutation
 
 #### Scenario: Replaying the log reconstructs campaign state
-
-- **GIVEN** a campaign event log of committed events
-- **WHEN** the log is replayed from sequence 0 into a fresh campaign state
-- **THEN** the reconstructed state SHALL equal the host's authoritative campaign state
+- **GIVEN** a supported campaign journal and compatible imported baseline
+- **WHEN** the registered campaign projector replays it into a fresh state
+- **THEN** the reconstructed state and digest SHALL equal the host's authoritative campaign projection
 
 ### Requirement: Campaign Event Payload Set
-
-The system SHALL define typed campaign event payloads covering the ledger-mutating campaign decisions: `CampaignDayAdvanced`, `FundsChanged`, `PilotHired`, `ContractAccepted`, `RosterUnitChanged`, `SalvageAllocated`, and `CampaignSnapshotPublished`. Each event SHALL record the committed result, never a request. `FundsChanged` SHALL carry the resulting C-bill balance so a guest can detect a missed event. `CampaignSnapshotPublished` SHALL carry a whole-campaign state baseline.
+The system SHALL retain typed committed-result payloads for `CampaignDayAdvanced`, `FundsChanged`, `PilotHired`, `ContractAccepted`, `RosterUnitChanged`, `SalvageAllocated`, and legacy `CampaignSnapshotPublished`. `FundsChanged` SHALL carry the resulting C-bill balance. After journal cutover, whole-campaign snapshots SHALL be derived checkpoint/materialization records and SHALL NOT be appended as competing mutation authority; legacy snapshot events SHALL remain readable only for import and compatible legacy history.
 
 #### Scenario: FundsChanged carries the resulting balance
-
 - **GIVEN** a `FundsChanged` event committed by the host
 - **WHEN** the event payload is inspected
-- **THEN** it SHALL include the C-bill delta, a reason, and the resulting balance after the change
+- **THEN** it SHALL include the C-bill delta, reason, and resulting balance
 
-#### Scenario: Snapshot event carries a full baseline
-
-- **GIVEN** a `CampaignSnapshotPublished` event
-- **WHEN** the event payload is inspected
-- **THEN** it SHALL contain a whole-campaign state object sufficient to initialize a guest mirror without any prior events
+#### Scenario: Legacy snapshot becomes an honest baseline
+- **GIVEN** a snapshot-only campaign or legacy `CampaignSnapshotPublished` event
+- **WHEN** the campaign becomes eligible for journal shadowing
+- **THEN** migration SHALL record one imported baseline with source revision and digest
+- **AND** subsequent snapshots SHALL be derived materializations rather than domain mutations
 
 ### Requirement: CampaignMatchHost Validates Intents Against Authoritative State
+The system SHALL provide a `CampaignMatchHost` that owns one campaign's authoritative state and processes intents through closed, malformed, active-membership, validation, decision, atomic journal append, committed projection apply, and authorized broadcast stages. Validation SHALL test against the current authoritative projection. A rejected intent SHALL mutate no campaign state or gameplay journal and SHALL return a typed error; its separate private action-audit behavior is governed by the authority-audit/privacy change.
 
-The system SHALL provide a `CampaignMatchHost` that owns one campaign's authoritative state and processes campaign intents through a closed-check, malformed-check, validate, commit, broadcast sequence. Validation SHALL test the intent against the host's current authoritative campaign state — balance for spend-type intents, faction standing for contract intents, the salvage pool for allocation intents. A rejected intent SHALL mutate nothing and SHALL return a typed `Error {code: 'INVALID_CAMPAIGN_INTENT', reason}`.
-
-#### Scenario: Valid intent commits and broadcasts an event
-
-- **GIVEN** a guest sends a `SpendFunds` campaign intent for an amount within the campaign balance
-- **WHEN** the `CampaignMatchHost` processes it
-- **THEN** the host SHALL apply the mutation to authoritative state
-- **AND** the host SHALL append a `FundsChanged` event to the campaign event log
-- **AND** the host SHALL broadcast the event to all connected clients
+#### Scenario: Valid intent commits before apply and broadcast
+- **GIVEN** an authorized player submits a `SpendFunds` intent within the current campaign balance
+- **WHEN** the host processes it
+- **THEN** the host SHALL derive and atomically append the entire committed event batch and expected post-state digest at the expected revision
+- **AND** only after committed apply produces that digest SHALL it broadcast authorized projections
 
 #### Scenario: Over-balance spend is rejected and mutates nothing
-
 - **GIVEN** a campaign with a 600,000 C-bill balance
-- **WHEN** a guest sends a `SpendFunds` intent for 700,000 C-bills
-- **THEN** the host SHALL respond `Error {code: 'INVALID_CAMPAIGN_INTENT', reason: 'insufficient-funds'}`
-- **AND** no campaign event SHALL be appended
-- **AND** the campaign balance SHALL remain 600,000 C-bills
+- **WHEN** an authorized player submits a `SpendFunds` intent for 700,000 C-bills
+- **THEN** the host SHALL return `Error {code: 'INVALID_CAMPAIGN_INTENT', reason: 'insufficient-funds'}`
+- **AND** no campaign event, outbox row, or projection mutation SHALL occur
 
 #### Scenario: Rejected intent keeps the connection open
-
-- **GIVEN** a guest whose campaign intent was rejected by the host
+- **GIVEN** an authorized player whose campaign intent was rejected
 - **WHEN** the rejection is delivered
 - **THEN** the connection SHALL remain open
-- **AND** the guest SHALL be able to send a corrected campaign intent
+- **AND** the player SHALL be able to submit a corrected intent with a new or policy-approved retry identity
 
-#### Scenario: Stale-mirror intent is validated against host state
-
-- **GIVEN** a guest whose mirror shows a balance the host has since spent down
-- **WHEN** the guest sends a `SpendFunds` intent that fits the stale balance but not the current one
-- **THEN** the host SHALL validate against its current authoritative balance
-- **AND** the host SHALL reject the intent with `reason: 'insufficient-funds'`
+#### Scenario: Stale-mirror intent is validated against committed state
+- **GIVEN** a player's mirror shows a balance the host has since spent down
+- **WHEN** the player submits a spend that fits the stale mirror but not the current projection
+- **THEN** the host SHALL validate against the committed authoritative projection
+- **AND** it SHALL reject without appending or overwriting the intervening fact
 
 ### Requirement: Guest Runs a Read-Only Campaign Mirror
 
-In a shared co-op campaign, the guest's campaign store SHALL run as a read-only mirror, advanced solely by host-broadcast campaign events through a single `applyCampaignEvent` reducer. Any local campaign mutation path on the guest SHALL be hard-guarded and SHALL fail loudly. A solo campaign SHALL NOT be treated as a mirror.
+In a shared co-op campaign, the guest's campaign store SHALL run as a read-only mirror, advanced solely by host-broadcast campaign events through a single `applyCampaignEvent` reducer. Any local campaign mutation path on the guest SHALL be hard-guarded and SHALL fail loudly. A solo campaign SHALL NOT be treated as a mirror. The mirror SHALL be backed by a durable replica instance (per campaign-replication): it SHALL be persisted by the guest device's own server process keyed by the source campaign identity and grant, SHALL record replica authority metadata (source instance id, grant id, scope — a replica always knows it is not the source), and SHALL survive restart with offline read access to its already-received scoped history.
 
 #### Scenario: Host broadcast advances the guest mirror
 
@@ -121,6 +108,13 @@ In a shared co-op campaign, the guest's campaign store SHALL run as a read-only 
 - **WHEN** the mirror-identification check runs
 - **THEN** the campaign SHALL NOT be treated as a mirror
 - **AND** local campaign mutations SHALL proceed normally
+
+#### Scenario: Mirror survives guest restart as a durable replica
+
+- **GIVEN** a guest whose mirror has applied scoped history up to per-grant sequence N
+- **WHEN** the guest device restarts without connectivity to the host
+- **THEN** the mirror SHALL reload its stored scoped history read-only
+- **AND** it SHALL display its replica identity (shared campaign, not the source) and its disconnected status
 
 ### Requirement: Campaign Sync Session Lifecycle
 
@@ -505,7 +499,7 @@ Co-op campaign GM interventions SHALL project public net effects to guests while
 
 ### Requirement: Guest Join Hydrates From Host Snapshot Over Transport
 
-When a guest joins a shared co-op campaign by room code, the system SHALL hydrate the guest's campaign mirror from the host's authoritative state delivered over the campaign-sync transport, NOT create a fresh empty local campaign. The guest-join flow SHALL open a `CampaignSyncSession`, receive the `CampaignSnapshotPublished` baseline followed by the campaign event log via `joinGuest`, and initialize `useCampaignMirrorStore` from that snapshot so the guest dashboard shows the host's funds, roster, and forces.
+When a guest joins a shared co-op campaign by room code, the system SHALL hydrate the guest's campaign mirror from the host's authoritative state delivered over the campaign-sync transport, NOT create a fresh empty local campaign. The guest-join flow SHALL open a `CampaignSyncSession`, receive the `CampaignSnapshotPublished` baseline followed by the campaign event log via `joinGuest`, and initialize `useCampaignMirrorStore` from that snapshot so the guest dashboard shows the host's funds, roster, and forces. Hydration SHALL be scope-filtered at the host per the guest's grant (per campaign-access-projection): the snapshot and the event log delivered to a guest SHALL contain only in-scope material, and a rejoining guest SHALL resume from its per-grant cursor instead of re-transferring the full history.
 
 #### Scenario: Guest sees the host's campaign state, not an empty campaign
 
@@ -529,6 +523,20 @@ When a guest joins a shared co-op campaign by room code, the system SHALL hydrat
 - **WHEN** the join is attempted
 - **THEN** the join SHALL surface a typed not-found error to the guest
 - **AND** the guest SHALL NOT be dropped onto an empty mirror campaign as if the join succeeded
+
+#### Scenario: Snapshot and log are scoped to the guest's grant
+
+- **GIVEN** a host campaign containing GM-only events alongside campaign-wide events
+- **WHEN** a guest with a player-scope grant joins
+- **THEN** the snapshot baseline and event log delivered to that guest SHALL contain no GM-only material in any form
+- **AND** the host GM surfaces SHALL continue to show the full history
+
+#### Scenario: Rejoin resumes from the per-grant cursor
+
+- **GIVEN** a guest that previously hydrated and applied scoped history to per-grant sequence N
+- **WHEN** the guest rejoins the same campaign with the same grant
+- **THEN** the transport SHALL resume delivery from sequence N+1 rather than re-sending the full snapshot and log
+- **AND** applying the resumed stream SHALL be idempotent
 
 ### Requirement: Cross-Browser Participation Sync
 
@@ -636,4 +644,247 @@ The co-op campaign create surface SHALL disclose that one-click creation applies
 - **WHEN** the failure is a non-identity error (invite-code lookup or match creation POST)
 - **THEN** the error notice SHALL retain generic copy
 - **AND** it SHALL NOT include the vault-settings link
+
+### Requirement: Campaign Commands Commit as Durable Atomic Batches
+The campaign authority SHALL validate a stable command identity and expected campaign revision, derive the complete event batch plus expected post-state digest, and atomically append both. It SHALL update the process-local projection from the committed batch, verify the applied digest, and only then fan out authorized results.
+
+#### Scenario: Pilot hire changes funds and roster
+- **WHEN** a valid hire command derives both a funds event and a personnel event
+- **THEN** both events SHALL commit in one batch or neither SHALL commit
+- **AND** clients SHALL not observe an intermediate partial campaign state
+
+#### Scenario: Committed campaign batch produces an unexpected projection
+- **WHEN** the applied campaign digest differs from the expected digest retained by the commit receipt
+- **THEN** the host SHALL publish no success and SHALL quarantine the process-local projection
+- **AND** it SHALL rebuild from the durable journal without deleting or compensating the committed batch
+
+### Requirement: Customized Units Preserve Durable Instance Lineage
+A customized unit adopted into a campaign SHALL receive or retain a durable instance identity distinct from its canonical source design. Authorized customization, force, mission, readiness, combat-reference, and later-session events SHALL link to that instance.
+
+#### Scenario: Customized unit survives reload and mission handoff
+- **WHEN** a player customizes a canonical unit, saves and reloads it, adopts it into a force, and reaches mission readiness
+- **THEN** journal links and campaign projection SHALL identify the same durable unit instance
+- **AND** its accepted weight, tech base, engine, gyro, armor, equipment, critical slots, and temporal metadata SHALL remain consistent
+
+### Requirement: Campaign History Survives Authority Restart
+Campaign history, participant cursors, and projection head SHALL be durable across process restart.
+
+#### Scenario: Two players reconnect after restart
+- **WHEN** the campaign host restarts with both players behind
+- **THEN** each player SHALL resume from its durable authorized cursor
+- **AND** both SHALL converge without creating a fresh empty campaign log
+
+### Requirement: Co-op Entry Credential Choice and Recovery
+
+Each browser profile SHALL choose whether it joins co-op with the primary vault identity or one operator-managed local seat, persisting only that public choice and the ordinary bearer in the existing per-match session store. The chosen principal SHALL pass the existing membership and owner checks; the choice SHALL NOT grant membership, ownership or GM role and SHALL NOT occupy or change a match seat. Passwords and private keys SHALL NOT be persisted in the browser. Renewal and expired-token recovery SHALL prompt for the password of the credential the profile joined with and SHALL refuse to replace the stored bearer with a different principal. An explicit user action SHALL clear the stored credential choice and the stored bearer; a cleared profile re-joins as a fresh principal through ordinary admission, and a recovery refusal SHALL direct the user to that action rather than replacing the bearer.
+
+#### Scenario: Two players and a non-playing GM on one loopback authority
+
+- **GIVEN** a GM profile using the primary vault and two guest profiles using different local seats
+- **WHEN** each reloads and reconnects with an unexpired stored bearer
+- **THEN** all three SHALL keep their distinct playerIds and existing authorization
+
+#### Scenario: Expired bearer recovery
+
+- **GIVEN** a stored co-op bearer that has expired
+- **WHEN** the profile re-enters the password of its chosen credential
+- **THEN** a new bearer for the same playerId SHALL replace the expired one and the session SHALL reconnect
+- **AND** a credential that mints a different playerId SHALL be refused without replacing the stored bearer
+
+#### Scenario: Guest re-claims after re-provision
+
+- **GIVEN** a guest whose seat was re-provisioned, so recovery refuses the new playerId
+- **WHEN** the guest takes the explicit clear action and joins again with the new seat password
+- **THEN** the profile SHALL hold only the new principal, which SHALL need ordinary admission, and the old bearer SHALL be gone
+
+#### Scenario: Packaged proof uses shipped UI only
+
+- **GIVEN** an installed Electron instance serving 127.0.0.1:3001
+- **WHEN** three ordinary browser profiles provision, claim and join through shipped UI
+- **THEN** reload, reconnect, renewal, expiry recovery, revocation and re-provision SHALL be recorded without E2E identity seeding, active-row switching or manual token transfer
+
+### Requirement: Co-op mission launch is resumable and exclusive
+
+The host SHALL acquire a synchronous guard before the first asynchronous launch operation, scoped per campaign, session and mission. It SHALL retain created identities and resume the failed stage without duplicating successful work. The guard SHALL NOT block a different mission or single-player launch.
+
+#### Scenario: Overlapping launch calls
+
+- **GIVEN** a host with synchronized deploying participation and ready units
+- **WHEN** two calls launch the same mission before either can finish
+- **THEN** only one shared match and local encounter SHALL be created
+- **AND** the durable mission SHALL contain that encounter id exactly once
+
+#### Scenario: Remote response is lost after commit
+
+- **GIVEN** match creation committed but its response was lost
+- **WHEN** the host retries
+- **THEN** the identical prepared request SHALL recover the same shared match
+- **AND** only one local encounter id SHALL be checkpointed
+
+#### Scenario: Checkpoint fails or conflicts
+
+- **GIVEN** the encounter launched but its campaign checkpoint failed
+- **WHEN** the host retries, resynchronizing first after a conflict
+- **THEN** the existing encounter SHALL be checkpointed without relaunching
+- **AND** a conflicting campaign SHALL NOT be force-overwritten
+
+#### Scenario: Navigation fails
+
+- **GIVEN** the encounter and campaign checkpoint succeeded
+- **WHEN** navigation rejects or is cancelled
+- **THEN** retry SHALL navigate using the same encounter without another launch or checkpoint
+
+#### Scenario: Campaign day is advancing
+
+- **GIVEN** a day advance is in flight
+- **WHEN** the host attempts a new co-op mission launch
+- **THEN** launch SHALL be refused before side effects and the control SHALL be disabled
+
+### Requirement: Guests join the host-recorded encounter
+
+Guests SHALL retain participation choices and SHALL join the host-recorded encounter without creating encounters or saving campaign mutations. The guest surface SHALL explain that the host starts the mission. Button labels SHALL use Title Case.
+
+#### Scenario: Guest bypasses the launch UI
+
+- **GIVEN** an authenticated guest in a co-op campaign
+- **WHEN** the guest posts a mission-create request, including a retry for an existing match
+- **THEN** the server SHALL refuse it with `403 COOP_MISSION_HOST_REQUIRED` before durable writes
+- **AND** guest participation and tactical command permissions SHALL remain unchanged
+
+#### Scenario: Deploying guest joins
+
+- **GIVEN** the host has checkpointed the encounter id
+- **WHEN** a deploying guest joins the mission
+- **THEN** the guest SHALL refresh the authoritative record and navigate to that encounter
+- **AND** the guest SHALL NOT create a match, encounter or campaign checkpoint
+
+#### Scenario: Guest remains in HQ or host has not checkpointed
+
+- **GIVEN** a guest chooses command HQ or the host has not yet recorded an encounter
+- **WHEN** the guest attempts to join
+- **THEN** HQ participation SHALL route to the campaign and a deploying guest without an encounter SHALL receive a waiting explanation
+- **AND** neither path SHALL create an encounter or campaign checkpoint
+
+### Requirement: Unique proposal identity
+An arbiter and guest transport adapter SHALL reject proposal ID reuse within their lifetime with a mechanical rejection whose reason is malformed-intent. A duplicate SHALL NOT replace or resolve the first proposal, replace its timer or waiter, or commit a second action.
+
+#### Scenario: Duplicate pending or completed ID
+- **WHEN** a guest resubmits an ID while pending, committing, or already resolved
+- **THEN** the second submission is rejected and the first retains its original payload and outcome
+
+### Requirement: Terminal proposal closure
+Closing the arbiter, runtime, or proposal connection SHALL resolve every pending guest caller with a session-closed result exactly once and remove its listeners and timers.
+
+#### Scenario: Close during admission
+- **WHEN** closure occurs before the initial submit promise returns pending
+- **THEN** the registered caller still receives a terminal closure result
+
+#### Scenario: Multiple pending callers
+- **WHEN** explicit close, remote close, or runtime reset occurs
+- **THEN** all callers settle and no terminal callback runs twice
+
+#### Scenario: Reconnect replaces transport
+- **WHEN** a new transport replaces an old transport
+- **THEN** old callers settle without replaying their proposals and late callbacks cannot close the new transport
+
+### Requirement: Proposal submission failure feedback
+
+The guest proposal hook SHALL catch a transport throw or promise rejection, record a local submission failure with useful error text, and release that action's pending state. This local failure SHALL NOT be represented as a server veto or mechanical rejection.
+
+#### Scenario: Transport throws or rejects
+
+- **GIVEN** a guest submits a campaign proposal
+- **WHEN** its transport throws or rejects
+- **THEN** the submission promise SHALL settle without an unhandled rejection
+- **AND** the proposal feed and live announcement SHALL show the submission failure
+- **AND** the pending indicator SHALL clear and the action SHALL permit retry
+
+#### Scenario: Existing server outcomes
+
+- **GIVEN** a guest submits a campaign proposal
+- **WHEN** the transport returns an existing server outcome
+- **THEN** the existing pending, committed, vetoed, mechanically rejected, and stale-head behavior SHALL be preserved
+
+### Requirement: Activity refresh preserves same-viewer history
+
+The activity feed SHALL retain previously loaded authoritative entries on a network, HTTP, or malformed-body refresh error for the same campaign, session, and participant. Both activity surfaces SHALL display those entries beside a refresh warning explaining that they were previously loaded.
+
+#### Scenario: Refresh fails and later recovers
+
+- **GIVEN** a viewer has loaded authoritative activity entries
+- **WHEN** a refresh fails
+- **THEN** those entries and the server-resolved viewer seat SHALL remain available
+- **AND** both activity surfaces SHALL show the failure beside the retained entries
+- **WHEN** a later refresh succeeds
+- **THEN** its entries SHALL replace the retained history and the warning SHALL clear
+
+#### Scenario: No previous successful load
+
+- **GIVEN** a viewer has not loaded authoritative activity
+- **WHEN** its initial request fails
+- **THEN** the error SHALL be shown without local FIFO fallback
+
+#### Scenario: Access is forbidden or identity changes
+
+- **GIVEN** authoritative entries were loaded for one campaign/session/participant key
+- **WHEN** a refresh returns forbidden or the key changes
+- **THEN** the previous entries SHALL NOT be shown
+- **AND** a key change SHALL withhold previous entries from its first render
+
+### Requirement: Attempt-specific co-op creation cleanup
+
+When room creation fails before a room is acknowledged, co-op entry SHALL delete only the new campaign identified by that attempt's successful save acknowledgement. The id SHALL match the campaign created by that attempt and SHALL differ from the pre-existing campaign id. Cleanup SHALL NOT select records by name, recency, or the currently selected campaign.
+
+#### Scenario: Room request fails after campaign save
+
+- **GIVEN** a pre-existing campaign and a newly created campaign acknowledged by a successful save
+- **WHEN** the new campaign's room request fails
+- **THEN** cleanup SHALL delete only the newly saved campaign
+- **AND** the pre-existing campaign SHALL never be deleted
+- **AND** the previous local campaign and persistence state SHALL be restored if this attempt's campaign remains selected
+
+#### Scenario: Save fails or acknowledges a different campaign
+
+- **GIVEN** a co-op creation attempt
+- **WHEN** its save fails or acknowledges a different campaign
+- **THEN** entry SHALL show the failure and SHALL NOT request a room
+- **AND** cleanup SHALL NOT delete an unacknowledged or pre-existing campaign
+
+#### Scenario: Cleanup fails
+
+- **GIVEN** a failed room request whose cleanup also fails
+- **WHEN** the failure is displayed
+- **THEN** entry SHALL show the cleanup failure
+- **AND** the next attempt SHALL retry that cleanup before another campaign can be created
+
+#### Scenario: Another campaign is selected during creation
+
+- **GIVEN** a room request is in flight
+- **WHEN** another campaign is selected before the request fails
+- **THEN** cleanup MAY delete this attempt's acknowledged campaign
+- **AND** cleanup SHALL NOT replace the newly selected campaign or its persistence state
+
+#### Scenario: Acknowledged room cannot be opened
+
+- **GIVEN** a room was acknowledged for the newly created campaign
+- **WHEN** later setup or navigation fails
+- **THEN** entry SHALL retain that campaign and room and show the failure
+- **AND** entry SHALL offer the created campaign without allowing a second creation
+
+### Requirement: Co-op creation personnel market disclosure
+
+The co-op campaign creation surface SHALL resolve its preset options through the existing preset service. When the resolved `personnelMarketStyle` is `DISABLED`, it SHALL show the following hint beside the defaults notice: "This preset has no personnel market. Hiring recruits requires a preset with a personnel market enabled." It SHALL hide that hint when the resolved personnel market is enabled. This disclosure SHALL NOT change preset values, campaign creation behavior, initial market seeding, or failed-create cleanup.
+
+#### Scenario: Standard co-op preset has no personnel market
+
+- **GIVEN** co-op creation uses the Standard preset and Mercenary faction
+- **WHEN** the creation entry panel is displayed
+- **THEN** the resolved personnel market is disabled
+- **AND** the hiring hint is visible beside the defaults notice before creation
+
+#### Scenario: Resolved co-op preset enables a personnel market
+
+- **GIVEN** the preset service resolves co-op options with an enabled personnel market
+- **WHEN** the creation entry panel is displayed
+- **THEN** the disabled-market hiring hint is absent
 

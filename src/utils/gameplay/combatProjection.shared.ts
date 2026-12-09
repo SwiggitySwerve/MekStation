@@ -33,6 +33,7 @@ const TOKEN_INTERACTION_FLAGS: ReadonlySet<string> = new Set([
   'isActiveTarget',
   'isSecondaryTarget',
   'attackInfeasibleReason',
+  'isActiveUnit',
 ]);
 
 const MAX_ENTRIES_PER_STATE = 4;

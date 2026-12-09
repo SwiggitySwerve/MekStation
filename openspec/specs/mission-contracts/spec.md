@@ -420,3 +420,101 @@ The public materializer `catalog` parameter remains optional. Direct callers tha
 - **WHEN** fast-forward receives a selected custom source without a custom-capable catalog snapshot
 - **THEN** it SHALL reject that selection through the shared guard
 - **AND** canonical exact-reference behavior SHALL remain unchanged
+
+### Requirement: Contract Enemy Morale Check Rules
+
+The system SHALL provide the contract (enemy) morale check as pure functions
+that port MekHQ `e7adc2c` `MHQMorale`: the level table, the reliability
+modifier, the recent-performance modifier and the modified-roll comparison.
+The level is the ENEMY's morale on the contract, so a higher level is a
+stronger enemy. The functions SHALL take the roll, the date, the scenarios,
+the reliability inputs and the campaign modifiers as arguments and SHALL NOT
+read a clock, a random source or any store.
+
+#### Scenario: A low roll rallies the enemy and a high roll wavers it
+
+- **GIVEN** a contract at any morale level
+- **WHEN** the modified roll is 6 or lower
+- **THEN** the level SHALL rise one step (Overwhelming stays Overwhelming)
+- **AND WHEN** the modified roll is 8 or higher the level SHALL fall one step (Routed stays Routed, and Critical falls to Routed)
+- **AND WHEN** the modified roll is 7 the level SHALL hold
+
+#### Scenario: The modified roll adds reliability and recent performance
+
+- **GIVEN** a 2d6 roll, a reliability modifier and a set of contract scenarios
+- **WHEN** the check is evaluated
+- **THEN** the modified roll SHALL be the roll plus the reliability modifier plus the performance modifier
+- **AND** the performance modifier SHALL count only scenarios dated on or after one calendar month before the check date, with the day clamped to the length of that month
+- **AND** a scenario with no date SHALL be ignored
+
+#### Scenario: Victories are counted against defeats
+
+- **GIVEN** the scenarios in the window
+- **WHEN** the performance modifier is computed
+- **THEN** a decisive victory SHALL count as two victories, a decisive defeat or a refused engagement as two defeats, a Pyrrhic victory as one of each, and fleet-in-being as one defeat
+- **AND** the larger side SHALL give its decisive modifier when it has at least twice the other side and its plain modifier otherwise
+- **AND** a tie SHALL give zero
+- **AND** the default modifiers SHALL be decisive victory +2, victory +1, defeat -2, decisive defeat -3
+
+#### Scenario: Reliability follows the enemy's skill and faction
+
+- **GIVEN** an enemy skill level and faction traits
+- **WHEN** reliability is computed
+- **THEN** a Green or worse enemy SHALL give +1 and an Elite or better enemy -1
+- **AND** a Clan enemy SHALL count one skill level higher (capped at Legendary) and then take a further -1
+- **AND** a rebel, minor-power, mercenary or pirate enemy SHALL take +1 instead of the Clan penalty
+
+#### Scenario: The rules do not start a morale check
+
+- **GIVEN** this requirement alone
+- **WHEN** the day pipeline runs
+- **THEN** no contract's morale level SHALL change, because scheduling the monthly check is not part of this requirement
+
+### Requirement: Monthly Contract Enemy Morale Check
+
+The system SHALL, on the 1st of each month, run the enemy-morale check for every ACTIVE contract when the AtB scenarios option is on, and SHALL write the resulting level to the contract's `moraleLevel` only when it changed. This ports MekHQ e7adc2c: the check runs on the 1st for every active contract (CampaignNewDayManager.java:1264-1271), inside the AtB new-day processing that runs only when StratCon is enabled (CampaignNewDayManager.java:475-477); MekStation's analogue of that gate is the AtB scenarios option. The roll SHALL be 2d6 drawn from the campaign's seeded random stream, with a separate stream per contract, and SHALL NOT use an unseeded random source. The check SHALL run after the day's battle outcomes are applied and the contract expiry pass, and before scenario generation. Contracts without an AtB contract type SHALL be checked. Reaching ROUTED SHALL set only the level.
+
+#### Scenario: The check runs only on the 1st
+
+- **GIVEN** an ACTIVE contract and the AtB scenarios option on
+- **WHEN** the day pipeline processes any day that is not the 1st
+- **THEN** the contract SHALL be unchanged
+- **AND WHEN** it processes the 1st the level SHALL change exactly as the pinned rules give for that day's roll
+
+#### Scenario: The level changes by the pinned table
+
+- **GIVEN** a roll of 6 or less, 7, or 8 or more after modifiers
+- **WHEN** the check is evaluated
+- **THEN** the level SHALL rise one step, hold, or fall one step, with no field written when it holds
+
+#### Scenario: This contract's battles in the previous month move the roll
+
+- **GIVEN** battles applied to the contract in the previous calendar month
+- **WHEN** the check is evaluated
+- **THEN** a victory SHALL push the roll toward the enemy wavering and a defeat toward rallying, a draw SHALL not move it, and another contract's battle SHALL not count
+- **AND** a battle applied before the window SHALL not count, and one applied on the day of the check SHALL count
+
+#### Scenario: Only eligible contracts are checked
+
+- **GIVEN** a campaign with the AtB scenarios option off, or a contract that is PENDING, settled or past its end date
+- **WHEN** the 1st is processed
+- **THEN** no level SHALL change
+
+#### Scenario: Each contract has its own stream and a replay repeats
+
+- **GIVEN** two ACTIVE contracts and a saved state
+- **WHEN** the same day is processed twice from that state
+- **THEN** each contract SHALL get the same roll both times, independent of the other contract and of contract order
+
+#### Scenario: ROUTED sets only the level
+
+- **GIVEN** a contract that wavers to ROUTED
+- **WHEN** the check completes
+- **THEN** its status, end date, payment terms and the campaign's transactions SHALL be unchanged
+
+#### Scenario: The new level is the one scenario generation sees that day
+
+- **GIVEN** a contract that becomes ROUTED on the 1st
+- **WHEN** scenario generation runs the same day
+- **THEN** it SHALL generate no scenario for that contract
+- **AND** a contract that becomes OVERWHELMING SHALL generate the same scenario as one at STALEMATE would for the same rolls
