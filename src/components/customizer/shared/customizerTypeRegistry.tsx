@@ -208,7 +208,7 @@ function createNonMechShell<S>(config: {
     const descriptor = getCustomizerDescriptor(activeTab.unitType);
     const Diagram = descriptor.ArmorDiagramComponent;
     return (
-      <ErrorBoundary componentName={label}>
+      <ErrorBoundary key={activeTab.id} componentName={label}>
         <StoreContext.Provider value={store}>
           <CustomizerCatalogBoundary
             family={activeTab.unitType}
