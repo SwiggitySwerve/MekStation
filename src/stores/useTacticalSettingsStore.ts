@@ -3,7 +3,7 @@
  *
  * User-facing settings for the tactical HUD shell: minimap size, tooltip delay,
  * panel density, auto-cycle, quick movement/combat animation, reduced motion,
- * and high contrast.
+ * high contrast, and the opt-in 3D battle view.
  *
  * Persisted to localStorage under the key `tactical-settings:v1`. The store
  * follows the project's Zod-validated persist pattern (see
@@ -89,6 +89,11 @@ export interface TacticalSettingsState {
    * Auto-initialised from `prefers-contrast: more`.
    */
   highContrast: boolean;
+  /**
+   * Render the battle map with the opt-in WebGL 3D view instead of the SVG
+   * board. Defaults to false; the 2.5D board stays the default (D-3d).
+   */
+  battleView3d: boolean;
 
   // ---- Actions -------------------------------------------------------------
 
@@ -100,6 +105,7 @@ export interface TacticalSettingsState {
   setQuickCombat: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
   setHighContrast: (enabled: boolean) => void;
+  setBattleView3d: (enabled: boolean) => void;
 
   /** Reset all settings to their computed defaults. */
   resetToDefaults: () => void;
@@ -115,6 +121,7 @@ type ActionKeys =
   | 'setQuickCombat'
   | 'setReducedMotion'
   | 'setHighContrast'
+  | 'setBattleView3d'
   | 'resetToDefaults';
 
 // =============================================================================
@@ -162,6 +169,7 @@ function buildDefaults(): Omit<TacticalSettingsState, ActionKeys> {
     quickCombat: reducedMotion,
     reducedMotion,
     highContrast,
+    battleView3d: false,
   };
 }
 
@@ -203,6 +211,7 @@ export const useTacticalSettingsStore = create<TacticalSettingsState>()(
           ...(enabled ? { quickMovement: true, quickCombat: true } : {}),
         }),
       setHighContrast: (enabled) => set({ highContrast: enabled }),
+      setBattleView3d: (enabled) => set({ battleView3d: enabled }),
 
       resetToDefaults: () => set({ ...DEFAULT_TACTICAL_SETTINGS }),
     }),

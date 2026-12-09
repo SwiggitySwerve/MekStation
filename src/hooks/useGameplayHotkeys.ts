@@ -47,11 +47,17 @@ export interface UseGameplayHotkeysArgs {
    * document.
    */
   readonly enabled?: boolean;
+  /**
+   * False while another board (the opt-in 3D view) replaces the SVG board:
+   * camera pan/zoom, Space recentre and the overlay/minimap toggles all act
+   * on the hidden board, so they are ignored. Esc and `?` still dispatch.
+   */
+  readonly boardHotkeysEnabled?: boolean;
 }
 
 type GameplayHotkeyContext = Omit<
   UseGameplayHotkeysArgs,
-  'enabled' | 'modalOpen'
+  'enabled' | 'modalOpen' | 'boardHotkeysEnabled'
 >;
 
 type GameplayHotkeyHandler = (
@@ -214,6 +220,7 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
     onEscape,
     modalOpen,
     enabled = true,
+    boardHotkeysEnabled = true,
   } = args;
 
   useEffect(() => {
@@ -239,7 +246,7 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
       };
 
       if (handleAlwaysAvailableHotkey(event, context)) return;
-      if (modalOpen) return;
+      if (modalOpen || !boardHotkeysEnabled) return;
 
       handleGameplayHotkey(event, context);
     };
@@ -256,5 +263,6 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
     onToggleHelp,
     onEscape,
     modalOpen,
+    boardHotkeysEnabled,
   ]);
 }

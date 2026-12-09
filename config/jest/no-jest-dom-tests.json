@@ -944,7 +944,6 @@
   "src/lib/campaign/utils/__tests__/pilotLookup.test.ts",
   "src/lib/campaign/wizard/__tests__/legacyRosterUnitBackfill.test.ts",
   "src/lib/campaign/wizard/__tests__/representativeUnits.dataTest.test.ts",
-  "src/lib/combat/__tests__/acar.test.ts",
   "src/lib/combat/__tests__/baCombat.legAttack.test.ts",
   "src/lib/combat/__tests__/baCombat.state.test.ts",
   "src/lib/combat/__tests__/baCombat.swarmDamage.test.ts",
