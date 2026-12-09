@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 
 import { BattleArmorToken } from './BattleArmorToken';
@@ -75,13 +76,16 @@ function formatTokenHex(hex: IHexCoordinate): string {
 function passengerTokenMetadata(
   token: BattleArmorPassengerToken,
   displayPosition: IHexCoordinate,
+  visibleToViewer: boolean,
 ): Record<string, string | number | undefined> {
   const passengerHostId = battleArmorPassengerHostId(token);
   return {
     'data-unit-type': token.unitType,
     'data-token-map-position': formatTokenHex(displayPosition),
-    'data-token-source-position': formatTokenHex(token.position),
-    'data-token-facing': token.facing,
+    'data-token-source-position': visibleToViewer
+      ? formatTokenHex(token.position)
+      : undefined,
+    'data-token-facing': visibleToViewer ? token.facing : undefined,
     'data-mounted-on': token.mountedOn,
     'data-passenger-host': passengerHostId,
     'data-passenger-slot': passengerHostId
@@ -94,10 +98,12 @@ function formatPassengerAriaLabel({
   token,
   displayPosition,
   isSpotter,
+  visibleToViewer,
 }: {
   readonly token: BattleArmorPassengerToken;
   readonly displayPosition: IHexCoordinate;
   readonly isSpotter: boolean;
+  readonly visibleToViewer: boolean;
 }): string {
   const passengerHostId = battleArmorPassengerHostId(token);
   return [
@@ -106,8 +112,10 @@ function formatPassengerAriaLabel({
     `side ${token.side}`,
     `type ${token.unitType}`,
     `position ${formatTokenHex(displayPosition)}`,
-    `source position ${formatTokenHex(token.position)}`,
-    `facing ${token.facing}`,
+    visibleToViewer
+      ? `source position ${formatTokenHex(token.position)}`
+      : null,
+    visibleToViewer ? `facing ${token.facing}` : null,
     passengerHostId ? `mounted on ${passengerHostId}` : null,
     passengerHostId
       ? `passenger slot ${battleArmorPassengerSlot(token)}`
@@ -142,7 +150,13 @@ export function BattleArmorPassengerBadges({
       {battleArmorPassengersForHost(hostToken, allTokens).map((passenger) => {
         const slot = battleArmorPassengerSlot(passenger);
         const offset = BA_PASSENGER_SLOT_OFFSETS[slot];
-        const passengerEventState = projectEvents(passenger.unitId, events);
+        // A mounted passenger is visible only if it and its host both are.
+        const visibleToViewer =
+          isTokenVisibleToViewer(passenger) &&
+          isTokenVisibleToViewer(hostToken);
+        const passengerEventState = projectEvents(passenger.unitId, events, {
+          visibleToViewer,
+        });
         const passengerIsSpotter = electedSpotters.some(
           (spotter) => spotter.spotterId === passenger.unitId,
         );
@@ -150,6 +164,7 @@ export function BattleArmorPassengerBadges({
           token: passenger,
           displayPosition,
           isSpotter: passengerIsSpotter,
+          visibleToViewer,
         });
 
         return (
@@ -168,7 +183,11 @@ export function BattleArmorPassengerBadges({
             style={{ cursor: 'pointer' }}
             data-testid={`unit-token-${passenger.unitId}`}
             aria-label={passengerAriaLabel}
-            {...passengerTokenMetadata(passenger, displayPosition)}
+            {...passengerTokenMetadata(
+              passenger,
+              displayPosition,
+              visibleToViewer,
+            )}
           >
             <title>{passengerAriaLabel}</title>
             <BattleArmorToken

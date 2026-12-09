@@ -38,20 +38,33 @@ const EMPTY_THERMAL_VISUAL_STATE: UnitThermalVisualState = {
 };
 
 /**
+ * Whether the viewing side can currently see the unit
+ * (`isTokenVisibleToViewer`). Required, so no caller can fail open.
+ */
+export interface IViewerVisibility {
+  readonly visibleToViewer: boolean;
+}
+
+/**
  * Project the full event log down to the per-unit visual state needed by all
  * token renderers. Extracted as a pure function so `useMemo` can dedupe it
  * without capturing the full closure.
  *
- * `revealHitLocations: false` (a fog-hidden or last-known token) keeps the
- * damage numbers but drops where they landed, so a contact the viewer can't
- * see never reveals its hit locations.
+ * A unit the viewer can't see (`visibleToViewer: false`) projects only its
+ * destruction — the fog filter still delivers a reduced `UnitDestroyed` for
+ * it — and no damage number, hit location, crit or pilot state.
  */
 export function projectEvents(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
-  { revealHitLocations = true }: { revealHitLocations?: boolean } = {},
+  { visibleToViewer }: IViewerVisibility,
 ): IUnitEventState {
   if (!events || events.length === 0) return EMPTY_EVENT_STATE;
+  if (!visibleToViewer) {
+    return isUnitDestroyedIn(unitId, events)
+      ? { ...EMPTY_EVENT_STATE, destroyed: true }
+      : EMPTY_EVENT_STATE;
+  }
 
   let critCount = 0;
   let pilotHitCount = 0;
@@ -67,9 +80,7 @@ export function projectEvents(
         if (p.unitId !== unitId) break;
         const variant: DamageFloaterEntry['variant'] =
           p.armorRemaining === 0 ? 'structure' : 'armor';
-        const location = revealHitLocations
-          ? damageLocationShortLabel(p.location)
-          : null;
+        const location = damageLocationShortLabel(p.location);
         damageEntries.push({
           id: event.id,
           amount: p.damage,
@@ -116,11 +127,26 @@ export function projectEvents(
   };
 }
 
+function isUnitDestroyedIn(
+  unitId: string,
+  events: readonly IGameEvent[],
+): boolean {
+  return events.some(
+    (event) =>
+      event.type === GameEventType.UnitDestroyed &&
+      (event.payload as IUnitDestroyedPayload).unitId === unitId,
+  );
+}
+
+/** A unit the viewer can't see projects no heat, shutdown or ammo state. */
 export function projectThermalVisualState(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
+  { visibleToViewer }: IViewerVisibility,
 ): UnitThermalVisualState {
-  if (!events || events.length === 0) return EMPTY_THERMAL_VISUAL_STATE;
+  if (!visibleToViewer || !events || events.length === 0) {
+    return EMPTY_THERMAL_VISUAL_STATE;
+  }
 
   let heat = 0;
   let hasHeatEvent = false;

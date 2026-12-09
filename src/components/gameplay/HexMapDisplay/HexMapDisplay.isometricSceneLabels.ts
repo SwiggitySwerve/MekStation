@@ -1,6 +1,7 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 
 import type { IsometricTerrainOcclusionInfo } from './projection';
@@ -54,14 +55,15 @@ export function formatIsometricSceneTokenLabel({
 }): string {
   const occlusionLabel =
     formatIsometricSceneTokenOcclusionLabel(occlusionInfos);
-  const sourcePosition = token.position;
+  // An unseen contact's live hex and facing are not the viewer's to know.
+  const visibleToViewer = isTokenVisibleToViewer(token);
   const parts = [
     `Isometric token ${formatSceneTokenName(token)}`,
     `id ${token.unitId}`,
     `type ${token.unitType}`,
     `map position ${formatHexKey(displayPosition)}`,
-    `source position ${formatHexKey(sourcePosition)}`,
-    `facing ${token.facing}`,
+    visibleToViewer ? `source position ${formatHexKey(token.position)}` : '',
+    visibleToViewer ? `facing ${token.facing}` : '',
     ...formatIsometricSceneTokenTypeParts(token),
     token.fogStatus ? `visibility ${token.fogStatus}` : '',
     combatProjectionValidTarget === undefined

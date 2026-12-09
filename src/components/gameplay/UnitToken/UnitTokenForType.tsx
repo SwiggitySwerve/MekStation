@@ -15,12 +15,16 @@
  *        §Per-Type Token Rendering — dispatcher routes to correct renderer
  */
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
+import {
+  isTokenVisibleToViewer,
+  useWitnessedEvents,
+} from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
 import { MovementType } from '@/types/gameplay';
@@ -112,15 +116,24 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
   isometricVisibilityRuleReason,
   combatProjectionValidTarget,
 }: UnitTokenForTypeProps): React.ReactElement | null {
-  const revealHitLocations =
-    token.fogStatus !== 'hidden' && token.fogStatus !== 'lastKnown';
+  // Fog: effects read only events that arrived while the viewer could see
+  // this unit; an unseen unit projects nothing but its destruction.
+  const visibleToViewer = isTokenVisibleToViewer(token);
+  const isWitnessed = useCallback(() => visibleToViewer, [visibleToViewer]);
+  const witnessedEvents = useWitnessedEvents(events, isWitnessed);
   const eventState = useMemo(
-    () => projectEvents(token.unitId, events, { revealHitLocations }),
-    [token.unitId, events, revealHitLocations],
+    () =>
+      projectEvents(token.unitId, visibleToViewer ? witnessedEvents : events, {
+        visibleToViewer,
+      }),
+    [token.unitId, events, witnessedEvents, visibleToViewer],
   );
   const thermalVisualState = useMemo(
-    () => projectThermalVisualState(token.unitId, events),
-    [token.unitId, events],
+    () =>
+      projectThermalVisualState(token.unitId, witnessedEvents, {
+        visibleToViewer,
+      }),
+    [token.unitId, witnessedEvents, visibleToViewer],
   );
   const movementAnimationId = movementAnimation?.id;
   const animationPath = movementAnimation?.path;
@@ -232,7 +245,7 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
       tween={tween}
       wrapperProps={wrapperProps}
       tokenAriaLabel={tokenAriaLabel}
-      events={events}
+      events={witnessedEvents}
       thermalVisualState={thermalVisualState}
       allTokens={allTokens}
       electedSpotters={shellSpotters}
