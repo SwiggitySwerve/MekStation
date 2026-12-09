@@ -472,7 +472,10 @@ export default function CustomizerWithRouter(): React.ReactElement {
             <div className="bg-surface-deep flex h-full min-h-0 flex-col overflow-hidden">
               {campaignSaveIndicator}
               <MultiUnitTabs>
-                <ErrorBoundary componentName="UnitTypeRouter">
+                <ErrorBoundary
+                  key={activeTab?.id ?? 'none'}
+                  componentName="UnitTypeRouter"
+                >
                   <UnitTypeRouter
                     activeTab={activeTab}
                     activeTabId={effectiveTabId}

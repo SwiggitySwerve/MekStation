@@ -316,6 +316,52 @@ test('draft to ready retains successful required statuses on the same exact head
   assert.deepEqual(outcomes[0], outcomes[1]);
 });
 
+test('a requested ready run holds Lint and Test pending over the draft run green on the same head', async () => {
+  // Draft run 7 finished green with draft scope. Marking the PR ready starts
+  // run 9 on the same head; its `requested` publisher must not let run 7's
+  // green stand as the required result.
+  const f = fixture(),
+    draftRun = (await f.github.rest.actions.listWorkflowRuns()).data
+      .workflow_runs[0];
+  const readyRun = {
+    ...draftRun,
+    id: 9,
+    check_suite_id: 10,
+    status: 'queued',
+    conclusion: null,
+    run_started_at: '2026-11-01T00:01:00Z',
+  };
+  const args = { github: f.github, owner: 'o', repo: 'r', number: 1 };
+  for (const [label, listed] of [
+    ['the listing shows the requested run', [readyRun, draftRun]],
+    ['the listing still lags at the draft run', [draftRun]],
+  ]) {
+    f.github.rest.actions.listWorkflowRuns = async () => ({
+      data: { workflow_runs: listed },
+    });
+    f.statuses.length = 0;
+    assert.equal(
+      (await policy({ ...args, sourceRunId: readyRun.id })).allowed,
+      true,
+      label,
+    );
+    const required = f.statuses.filter((s) => s.context === 'Lint and Test');
+    assert.ok(required.length > 0, label);
+    assert.ok(
+      required.every((s) => s.state === 'pending'),
+      `${label}: ${JSON.stringify(required)}`,
+    );
+  }
+  // The completed draft run's own publisher still reports its green.
+  f.github.rest.actions.listWorkflowRuns = async () => ({
+    data: { workflow_runs: [draftRun] },
+  });
+  f.statuses.length = 0;
+  await policy({ ...args, sourceRunId: draftRun.id });
+  assert.equal(f.statuses.at(-1).context, 'Lint and Test');
+  assert.equal(f.statuses.at(-1).state, 'success');
+});
+
 test('dependency growth without its label is report-only and publishes success (PARITY-PLAN §193.2)', async () => {
   const fixture_ = fixture(),
     args = { github: fixture_.github, owner: 'o', repo: 'r', number: 1 };
@@ -2109,6 +2155,7 @@ test('every status publisher binds its run to the head it is for', () => {
     guard,
     /checkBudgetPolicy\(\{[^}]*expectedHead: source\.head_sha \}\)/,
   );
+  assert.match(guard, /checkBudgetPolicy\(\{[^}]*sourceRunId: source\.id,/);
   const approval = readFileSync(
     '.github/workflows/ci-budget-approval.yml',
     'utf8',

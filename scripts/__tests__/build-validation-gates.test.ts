@@ -71,6 +71,40 @@ describe('artifact validation boundaries', () => {
     expect(assertion['continue-on-error']).toBeUndefined();
   });
 
+  it('sparse-checks-out every file the aggregator assertion reads', () => {
+    const checkout = pr.jobs['lint-and-test'].steps.find(
+      (step) => step.name === 'Checkout aggregator contract',
+    );
+    const sparse = (checkout?.with?.['sparse-checkout'] ?? '')
+      .split('\n')
+      .filter(Boolean);
+    const source = fs.readFileSync(
+      path.join(root, 'scripts/ci/budget-aggregate.mjs'),
+      'utf8',
+    );
+    // Imports are Node built-ins only; every file read is in the checkout.
+    for (const [, specifier] of source.matchAll(
+      /(?:\bfrom|\bimport\s*\(|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
+    ))
+      expect(specifier).toMatch(/^node:/);
+    expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
+    // Every read takes a literal path, so the sparse list can be checked.
+    for (const [, argument] of source.matchAll(
+      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(\s*([^,)]*)/g,
+    ))
+      expect(argument.trim()).toMatch(/^['"][^'"]+['"]$/);
+    const reads = [
+      ...source.matchAll(
+        /\b(?:readFileSync|readFile|createReadStream)\(\s*['"]([^'"]+)['"]/g,
+      ),
+    ].map(([, file]) => file);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(sparse).toEqual(
+      expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
+    );
+    expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
+  });
+
   it('runs real PR validation commands and generates route types first', () => {
     const job = pr.jobs['static-checks'];
     command(job, 'npm run lint');
@@ -262,7 +296,7 @@ describe('Lint and Test aggregator', () => {
   const assertion = command(aggregator, 'node scripts/ci/budget-aggregate.mjs');
   const gates = JSON.parse(assertion.env?.GATES_JSON ?? 'null') as Record<
     string,
-    string
+    string[]
   >;
   const passedNeeds = () =>
     Object.fromEntries(
@@ -310,8 +344,12 @@ describe('Lint and Test aggregator', () => {
       // skip for, and every such gate is a detect-changes output.
       expect(gates[id]).toBeDefined();
       const gate = gates[id];
-      expect(outputs).toContain(gate);
-      expect(job.if).toBe(`needs.detect-changes.outputs.${gate} == 'true'`);
+      for (const name of gate) expect(outputs).toContain(name);
+      expect(job.if).toBe(
+        gate
+          .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
+          .join(' && '),
+      );
     }
   });
 
@@ -319,7 +357,7 @@ describe('Lint and Test aggregator', () => {
     expect(status(detect({ code: 'true', combat: 'true' }))).toBe(0);
   });
 
-  it('accepts a skip only when every gate the job names was off', () => {
+  it('accepts a skip only when a gate the job names was off', () => {
     // docs-only PR: the code gate is off, so the simulation/Linux-pack job
     // may skip.
     expect(
