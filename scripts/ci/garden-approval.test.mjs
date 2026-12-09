@@ -246,6 +246,7 @@ test('validateApprovalRecord accepts the committed record', async () => {
     ]),
     [
       [3418, 'limits.repoWideKeys', 93, 94, 'PARITY-PLAN §185'],
+      [3496, 'timeouts.web-build.minutes', null, 4, 'D-prb-producer'],
       [3502, 'timeouts.build-test-mac-retry.minutes', null, 4, 'D-macretry'],
     ],
   );

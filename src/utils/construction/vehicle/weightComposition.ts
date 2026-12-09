@@ -29,6 +29,7 @@ import {
   computeVehicleControlsLiftWeights,
   type VehicleControlsLiftContext,
 } from './controlsLift';
+import { isSmallSupportVehicle } from './engine';
 import {
   computeVehicleMountedWeightFigures,
   type EquipmentResolver,
@@ -83,6 +84,7 @@ export function computeVehicleWeightFigures(
     rawWeaponHeat,
     primarySummary: _primary,
     secondarySummary: _secondary,
+    mounts: _mounts,
     ...mounted
   } = computeVehicleMountedWeightFigures(
     { ...state, engineWeight: engine },
@@ -103,7 +105,7 @@ export function computeVehicleWeightFigures(
           ? 1
           : 0;
   const heatSinks =
-    isSupport && state.tonnage < 5
+    isSupport && isSmallSupportVehicle(state.tonnage)
       ? 0
       : rawWeaponHeat === null
         ? null

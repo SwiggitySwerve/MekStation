@@ -12,6 +12,16 @@
       }
     },
     {
+      "pr": 3496,
+      "key": "timeouts.web-build.minutes",
+      "from": null,
+      "to": 4,
+      "ruling": {
+        "section": "D-prb-producer",
+        "quote": "full send with neon, don't wait on me for things"
+      }
+    },
+    {
       "pr": 3502,
       "key": "timeouts.build-test-mac-retry.minutes",
       "from": null,
