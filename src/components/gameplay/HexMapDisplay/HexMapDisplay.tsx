@@ -24,6 +24,22 @@ import { TerrainPatternDefs } from './Overlays';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+/**
+ * Pause the board's SMIL animations (target pulse, effects) while another
+ * board replaces it on screen. jsdom has no SMIL, hence the feature check.
+ */
+function usePausedSvgAnimations(
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  paused: boolean,
+): void {
+  React.useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof svg.pauseAnimations !== 'function') return;
+    if (paused) svg.pauseAnimations();
+    else svg.unpauseAnimations();
+  }, [svgRef, paused]);
+}
+
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
     className = '',
@@ -33,7 +49,10 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     objectives,
     overlayChildren,
     svgOverlayChildren,
+    boardOverride,
+    view3dToggle,
   } = props;
+  const boardOverridden = boardOverride != null;
   const {
     mapId,
     tokens,
@@ -74,6 +93,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     handleTokenClick,
     handleTokenDoubleClick,
   } = useHexMapDisplayState(props);
+  usePausedSvgAnimations(interaction.svgRef, boardOverridden);
 
   return (
     <div
@@ -97,6 +117,8 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         ref={interaction.svgRef}
         viewBox={interaction.transformedViewBox}
         className="h-full w-full touch-manipulation"
+        style={boardOverridden ? { visibility: 'hidden' } : undefined}
+        aria-hidden={boardOverridden ? true : undefined}
         // Wheel + touchmove are intentionally NOT bound as React props:
         // React attaches those listeners passively at the root, so
         // `preventDefault()` could never cancel page scrolling. The
@@ -230,6 +252,9 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           />
         </g>
       </svg>
+      {boardOverride?.({
+        validTargetUnitIds: combatProjectionValidTargetUnitIds,
+      })}
 
       <div className="sr-only" aria-live="polite">
         {screenShake.liveMessage}
@@ -245,7 +270,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
         mpLegend={mpLegend}
         onMovementModeSelect={onMovementModeSelect}
       />
-      <MapControls interaction={interaction} />
+      <MapControls
+        interaction={interaction}
+        view3dToggle={view3dToggle}
+        boardOverridden={boardOverridden}
+      />
       {overlayChildren}
     </div>
   );

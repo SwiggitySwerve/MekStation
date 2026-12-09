@@ -10,11 +10,13 @@
  * transaction as its events and head. No global backfill is needed to
  * install a newly appended stream.
  *
- * `ServerMatchHost.create` persists its opening events asynchronously and
- * then asks the store to seed that batch. When mirroring is enabled and
- * the opening seed completes, the match has a head; a command that arrives
- * before that seed completes can still observe no head. A legacy log
- * without journal history does not gain a head merely by being read.
+ * `ServerMatchHost.create` persists its opening events and then asks the
+ * store to seed that batch; when mirroring is enabled the seed installs
+ * the head. On the registry path both are stored before the host is
+ * registered (`MatchHostRegistry` awaits `whenOpeningSaved`), so no
+ * command reaches a fresh match ahead of its seed, and a refused opening
+ * registers no host at all. A legacy log without journal history does not
+ * gain a head merely by being read.
  *
  * This consult reads persisted state, not the process mode. Changing the
  * mode does not change whether a stored effective head exists.
