@@ -9,16 +9,16 @@
  * session, event chain digests, and the checkpoint row it writes - for no
  * checkpoint, a checkpoint at every revision, a stale row, a corrupt row,
  * a row whose cached state no reducer of this log produces, the journal
- * arm, and a log carrying an automatic-fail PSR (targetNumber Infinity,
- * stored as null).
+ * arm, and a log carrying an automatic-fail PSR (the explicit
+ * automaticFailure arm, with no target number).
  *
  * The boot rows pin Root's two conditions for moving the checkpoint write
  * after listen: every recovered match still gets its row, and a process
  * that dies between listen and the write recovers identically next boot.
  */
 
-import type Database from 'better-sqlite3';
-
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,12 +29,14 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import {
   BranchCheckpointCache,
   checkpointRecoveryPort,
   referenceRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { SQLiteReplayCheckpointRepository } from '@/lib/events/journal/SQLiteReplayCheckpointRepository';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
   getSQLiteService,
@@ -45,6 +47,7 @@ import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
 } from '@/utils/gameplay/gameEvents';
+import { UnreadableStoredEventError } from '@/utils/gameplay/gameEvents/serialization';
 import {
   advancePhase,
   appendEvent,
@@ -79,6 +82,11 @@ import {
   foldMatchSession,
   matchAuthoritativePipeline,
 } from '../MatchSessionProjector';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '../matchUnitBootstrap';
+import { ServerMatchHost } from '../ServerMatchHost';
 
 // Pass-through, so the chain-once row can count links. The bundler's
 // export getters refuse jest.spyOn.
@@ -108,8 +116,10 @@ function unit(id: string, side: GameSide): IGameUnit {
 
 /**
  * A short played log with the F4 shape in it: the PSR resolution an
- * automatic fall writes (gameSessionPSRResolution: targetNumber Infinity),
- * which the store's JSON image turns into null.
+ * automatic fall writes. Since 9ed1e4e59 that is the explicit arm
+ * `{ automaticFailure: true, passed: false }` with no target number
+ * (buildPsrResolvedPayload); the old `targetNumber: Infinity` stored as
+ * null, and the store now refuses it at append.
  */
 function buildLog(matchId: string): readonly IGameEvent[] {
   let session = createGameSession(
@@ -145,7 +155,7 @@ function buildLog(matchId: string): readonly IGameEvent[] {
     createPSRResolvedEvent({
       ...context,
       sequence: session.events.length,
-      targetNumber: Infinity,
+      automaticFailure: true,
       roll: 0,
       modifiers: 0,
       passed: false,
@@ -153,7 +163,7 @@ function buildLog(matchId: string): readonly IGameEvent[] {
     }),
   );
   // The store hands back parsed JSON; the reader and the folds only ever
-  // see that image (Infinity -> null).
+  // see that image.
   return JSON.parse(JSON.stringify(session.events)) as IGameEvent[];
 }
 
@@ -171,6 +181,26 @@ function meta(matchId: string): IMatchMeta {
     updatedAt: RECORDED_AT,
     config: { mapRadius: 6, turnLimit: 5, fogOfWar: true },
   };
+}
+
+/** Serves public/ the way the listening server does (catalog over HTTP). */
+function servePublicFetch(): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const raw = typeof input === 'string' ? input : input.toString();
+    const pathname = raw.startsWith('http') ? new URL(raw).pathname : raw;
+    const file = path.join(
+      process.cwd(),
+      'public',
+      decodeURIComponent(pathname),
+    );
+    const found = fs.existsSync(file);
+    const body = found ? fs.readFileSync(file, 'utf8') : '';
+    return {
+      ok: found,
+      status: found ? 200 : 404,
+      json: async () => JSON.parse(body) as unknown,
+    } as Response;
+  }) as typeof fetch;
 }
 
 const MATCH_ID = 'match-tail-fold';
@@ -448,10 +478,14 @@ function corruptRowAt(revision: number): void {
 }
 
 describe('match recovery folds once and matches the frozen reference', () => {
-  it('stores the automatic-fail PSR as null, as production does', async () => {
+  it('stores the automatic-fail PSR in the explicit arm, as production does', async () => {
     const stored = await store.getEvents(MATCH_ID, 0);
     const resolved = stored.find((event) => event.type === 'psr_resolved');
-    expect(resolved?.payload).toMatchObject({ targetNumber: null });
+    expect(resolved?.payload).toMatchObject({
+      automaticFailure: true,
+      passed: false,
+    });
+    expect(resolved?.payload).not.toHaveProperty('targetNumber');
   });
 
   it('with no checkpoint', async () => {
@@ -787,6 +821,239 @@ describe('boot writes checkpoints after listen', () => {
       }
     },
   );
+
+  /** The next process: the registry slot of a dead one is dropped, not reset. */
+  async function nextProcess(): Promise<void> {
+    // _reset() would close the hosts, which marks the matches closed; a
+    // dead process closes nothing.
+    delete (globalThis as Record<symbol, unknown>)[
+      Symbol.for('mekstation.multiplayer.matchHostRegistry')
+    ];
+    abandoned.push(store);
+    _resetDefaultMatchStore();
+    resetSQLiteService();
+    await openStores();
+    _setDefaultMatchStoreForTests(store);
+  }
+
+  it('restart with no moves: the identical head occupant still recovers at boot', async () => {
+    _setDefaultMatchStoreForTests(store);
+    const first = await bootstrapMultiplayerServer({
+      deferCheckpointWrites: true,
+    });
+    expect([first.recovered, first.failed]).toStrictEqual([1, 0]);
+    expect(await first.writeDeferredCheckpoints!()).toStrictEqual({
+      written: 1,
+      failed: 0,
+    });
+    const before = rowAt(getSQLiteService().getDatabase(), MATCH_ID, HEAD);
+
+    await nextProcess();
+    const second = await bootstrapMultiplayerServer({
+      deferCheckpointWrites: true,
+    });
+    // The head slot holds the identical claim: record's rule calls it
+    // already-recorded, so the boot recovers and the write is a no-op.
+    expect([second.recovered, second.failed]).toStrictEqual([1, 0]);
+    expect(await second.writeDeferredCheckpoints!()).toStrictEqual({
+      written: 1,
+      failed: 0,
+    });
+    expect(
+      rowAt(getSQLiteService().getDatabase(), MATCH_ID, HEAD),
+    ).toStrictEqual(before);
+    expect(
+      canonicalizeJsonV1(
+        getMatchHostRegistry().get(MATCH_ID)!.getSessionForTests(),
+      ),
+    ).toBe(canonicalizeJsonV1(foldMatchSession(MATCH_ID, EVENTS)));
+  });
+
+  /**
+   * N4: a cache write that fails after listen (disk full, read-only, busy,
+   * I/O) only costs acceleration. Two boots with the failure in place: each
+   * recovers the exact fold, the write fails and is logged through the
+   * logger with the match id and the reason, and no row (whole or partial)
+   * exists afterwards.
+   */
+  it('a SQLite failure on the deferred write recovers to the fold, logs, and writes no row, boot after boot', async () => {
+    const insert = jest
+      .spyOn(SQLiteReplayCheckpointRepository.prototype, 'record')
+      .mockImplementation(() => {
+        throw Object.assign(new Error('database or disk is full'), {
+          code: 'SQLITE_FULL',
+        });
+      });
+    const warn = jest.spyOn(logger, 'warn');
+    try {
+      for (let boot = 0; boot < 2; boot += 1) {
+        if (boot > 0) await nextProcess();
+        else _setDefaultMatchStoreForTests(store);
+        warn.mockClear();
+        const result = await bootstrapMultiplayerServer({
+          deferCheckpointWrites: true,
+        });
+        expect([result.recovered, result.failed]).toStrictEqual([1, 0]);
+        expect(
+          canonicalizeJsonV1(
+            getMatchHostRegistry().get(MATCH_ID)!.getSessionForTests(),
+          ),
+        ).toBe(canonicalizeJsonV1(foldMatchSession(MATCH_ID, EVENTS)));
+        expect(await result.writeDeferredCheckpoints!()).toStrictEqual({
+          written: 0,
+          failed: 1,
+        });
+        expect(warn).toHaveBeenCalledWith(
+          `[mp-boot] checkpoint write after listen failed for ${MATCH_ID} (SQLITE_FULL: database or disk is full)`,
+          expect.objectContaining({ code: 'SQLITE_FULL' }),
+        );
+        expect(rowCount(getSQLiteService().getDatabase(), MATCH_ID)).toBe(0);
+      }
+    } finally {
+      warn.mockRestore();
+      insert.mockRestore();
+    }
+  });
+
+  /**
+   * C4 residual: a lone UTF-16 surrogate (rejected by canonical JSON) in a
+   * unit name. Built through the REAL create path: the create schema
+   * accepts it (an open input gap, a C4 OPEN) and the bootstrap puts it in
+   * GameCreated. ServerMatchHost.create returns a host, but its
+   * fire-and-forget initial persist (`void this.persistInitialEvents`)
+   * runs prepareEventForSerialization over the events before any append,
+   * outside its per-event try: the match-broadcast arm logs and throws, so
+   * that promise rejects and nothing reaches the store. Nothing awaits the
+   * promise; the row captures it so the rejection is handled here.
+   * When C4 closes the schema gap this row fails at the parse; switch it
+   * to the stored-row fixture below, which pins the recovery side.
+   */
+  it('a lone surrogate from the create path never reaches the store', async () => {
+    const LONE_MATCH = 'match-lone-create';
+    const parsed = CreateMultiplayerMatchBodySchema.safeParse({
+      config: { mapRadius: 6, turnLimit: 5 },
+      playerIds: ['p1', 'p2'],
+      unitBootstrap: buildDefaultMatchUnitBootstrap('1v1', 6).map(
+        (entry, index) =>
+          index === 0 ? { ...entry, name: 'Atlas \ud800' } : entry,
+      ),
+    });
+    expect(parsed.success).toBe(true);
+    const createMeta: IMatchMeta = {
+      ...meta(LONE_MATCH),
+      unitBootstrap: parsed.success ? parsed.data.unitBootstrap : [],
+    };
+    const realFetch = global.fetch;
+    global.fetch = servePublicFetch();
+    const warn = jest.spyOn(logger, 'warn');
+    try {
+      await store.createMatch(createMeta);
+      const bootstrap = await buildMatchHostBootstrapFromMeta(createMeta);
+      const created = bootstrap.gameUnits.find(
+        (unit) => unit.name === 'Atlas \ud800',
+      );
+      expect(created).toBeDefined();
+      const persists: Promise<void>[] = [];
+      const proto = ServerMatchHost.prototype as unknown as {
+        persistInitialEvents: (events: readonly IGameEvent[]) => Promise<void>;
+      };
+      const original = proto.persistInitialEvents;
+      const persist = jest
+        .spyOn(proto, 'persistInitialEvents')
+        .mockImplementation(function (
+          this: unknown,
+          events: readonly IGameEvent[],
+        ) {
+          const pending = original.call(this, events);
+          persists.push(pending);
+          pending.catch(() => undefined);
+          return pending;
+        });
+      try {
+        expect(
+          ServerMatchHost.create(LONE_MATCH, store, bootstrap),
+        ).toBeInstanceOf(ServerMatchHost);
+      } finally {
+        persist.mockRestore();
+      }
+      expect(persists).toHaveLength(1);
+      await expect(persists[0]).rejects.toThrow(UnreadableStoredEventError);
+      const stored = await store.getEvents(LONE_MATCH, 0);
+      expect(stored.some((event) => event.type === 'game_created')).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        '[multiplayer] unreadable stored event',
+        expect.objectContaining({ formatId: 'match-broadcast' }),
+      );
+    } finally {
+      warn.mockRestore();
+      global.fetch = realFetch;
+    }
+  });
+
+  /**
+   * The same value in a row already in the store. The store's own append
+   * refuses it now (appendEvent -> prepareEventForSerialization), so only a
+   * row written before that guard can hold it: the fixture writes the log
+   * with a raw INSERT, as a legacy row. Recovery's readability gate refuses
+   * it before any checkpoint work, inline and at boot, boot after boot -
+   * failed and blocked (replay-failed), no host, no row.
+   */
+  it('a lone surrogate already in the store fails closed before listen, boot after boot', async () => {
+    const LONE_MATCH = 'match-lone-row';
+    const events = buildLog(LONE_MATCH).map(
+      (event, index): IGameEvent =>
+        index === 0
+          ? ({
+              ...event,
+              payload: {
+                ...(event.payload as object),
+                units: (event.payload as { units: IGameUnit[] }).units.map(
+                  (unit, i) =>
+                    i === 0 ? { ...unit, name: 'Atlas \ud800' } : unit,
+                ),
+              },
+            } as IGameEvent)
+          : event,
+    );
+    await store.createMatch(meta(LONE_MATCH));
+    await expect(store.appendEvent(LONE_MATCH, events[0]!)).rejects.toThrow(
+      UnreadableStoredEventError,
+    );
+    const raw = new Database(path.join(dir, 'matches.db'));
+    try {
+      const insert = raw.prepare(
+        'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
+      );
+      for (const event of events)
+        insert.run(LONE_MATCH, event.sequence, JSON.stringify(event));
+    } finally {
+      raw.close();
+    }
+    const stored = await store.getEvents(LONE_MATCH, 0);
+    expect(() => canonicalizeJsonV1(stored[0])).toThrow(/surrogate/);
+
+    const inline = await recoverActiveMatches(store);
+    expect({
+      failed: inline.failed.includes(LONE_MATCH),
+      blocked: inline.blocked
+        .filter((b) => b.matchId === LONE_MATCH)
+        .map((b) => b.reason),
+      host: inline.hosts.has(LONE_MATCH),
+    }).toStrictEqual({ failed: true, blocked: ['replay-failed'], host: false });
+
+    for (let boot = 0; boot < 2; boot += 1) {
+      if (boot > 0) await nextProcess();
+      else _setDefaultMatchStoreForTests(store);
+      const result = await bootstrapMultiplayerServer({
+        deferCheckpointWrites: true,
+      });
+      // MATCH_ID recovers; the surrogate match fails before any host.
+      expect([result.recovered, result.failed]).toStrictEqual([1, 1]);
+      expect(getMatchHostRegistry().get(LONE_MATCH)).toBeNull();
+      await result.writeDeferredCheckpoints!();
+      expect(rowCount(getSQLiteService().getDatabase(), LONE_MATCH)).toBe(0);
+    }
+  });
 
   it.each([
     ['with no earlier checkpoint', false],

@@ -11,6 +11,7 @@
  */
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
+import { logger } from '@/utils/logger';
 
 import type { IMatchStore } from './IMatchStore';
 import type {
@@ -392,6 +393,13 @@ export async function bootstrapMultiplayerServer(
   };
 }
 
+/** The error's code (or name) and message, for the drain's failure log. */
+function checkpointWriteFailureReason(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const code = (error as { readonly code?: unknown }).code;
+  return `${typeof code === 'string' ? code : error.name}: ${error.message}`;
+}
+
 /**
  * Run the checkpoint writes a `deferCheckpointWrites` boot queued.
  * server.js calls this once its listener is up: recovery, then listen,
@@ -420,9 +428,8 @@ export async function writeDeferredRecoveryCheckpoints(): Promise<{
       written += 1;
     } catch (error) {
       failed += 1;
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[mp-boot] checkpoint write after listen failed for ${entry.matchId}`,
+      logger.warn(
+        `[mp-boot] checkpoint write after listen failed for ${entry.matchId} (${checkpointWriteFailureReason(error)})`,
         error,
       );
     }
