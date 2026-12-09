@@ -34,15 +34,29 @@ jobs:
     name: Web Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # issues: write lets this leg keep its own runner drift issue. A job block
+    # replaces the workflow's, so contents: read is repeated.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
       # Warns when this runner's image or Git differs from
-      # config/ci/runner-drift.json; the Lint and Test Guard turns the
-      # warnings into one tracking issue (scripts/ci/runner-drift.mjs).
+      # config/ci/runner-drift.json (scripts/ci/runner-drift.mjs).
       - name: Check runner toolchain drift
         run: node scripts/ci/runner-drift.mjs check --label ubuntu-latest
+
+      # Main pushes, the schedule and dispatches on main only, never a pull
+      # request: opens or updates "Runner image drift: ubuntu-latest" on
+      # drift and closes it when clean. Never fails the leg.
+      - name: Track runner drift issue
+        if: ${{ !cancelled() && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/runner-drift.mjs issue --label ubuntu-latest
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -87,6 +101,11 @@ jobs:
           - os: macos-15
             platform: mac
     timeout-minutes: 30
+    # issues: write lets this leg keep its own runner drift issue. A job block
+    # replaces the workflow's, so contents: read is repeated.
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout code
@@ -96,6 +115,15 @@ jobs:
       - name: Check runner toolchain drift
         shell: bash
         run: node scripts/ci/runner-drift.mjs check --label "${{ matrix.os }}"
+
+      # Same rules as in Web Build; each leg keeps only its own issue.
+      - name: Track runner drift issue
+        if: ${{ !cancelled() && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/runner-drift.mjs issue --label "${{ matrix.os }}"
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install

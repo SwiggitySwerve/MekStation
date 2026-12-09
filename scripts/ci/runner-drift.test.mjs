@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,14 +13,17 @@ import {
 import { expandJob } from './budget-workflow.mjs';
 import {
   annotationLines,
-  assessReports,
   CLEAN_TITLE,
   collectFacts,
   compareRunnerFacts,
   DRIFT_TITLE,
+  findOpenIssue,
+  issueTitle,
   loadExpected,
   planIssue,
-  report,
+  readDrift,
+  resultFile,
+  upkeepIssue,
 } from './runner-drift.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -111,168 +115,290 @@ test('one leg leaves a clean notice or one warning per drift line, escaped', () 
   );
 });
 
-const note = (label, text = 'ok') => ({
-  title: CLEAN_TITLE,
-  message: `[${label}] ${text}`,
-});
-const warn = (label, text) => ({
-  title: DRIFT_TITLE,
-  message: `[${label}] ${text}`,
-});
-const labels = ['ubuntu-latest', 'windows-latest', 'macos-15'];
+const labels = Object.keys(expected);
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'runner-drift-'));
+const writeResult = (dir, label, drift) =>
+  fs.writeFileSync(
+    resultFile(label, dir),
+    JSON.stringify({ label, facts: {}, drift }),
+  );
 
-test('each label is judged by its newest report; a silent label is a problem', () => {
-  const runs = [
-    {
-      url: 'r2',
-      annotations: [note('ubuntu-latest'), warn('windows-latest', 'Git x')],
-    },
-    {
-      url: 'r1',
-      annotations: [note('windows-latest'), warn('macos-15', 'ImageOS y')],
-    },
-  ];
-  assert.deepEqual(assessReports(labels, runs), [
-    '[windows-latest] Git x',
-    '[macos-15] ImageOS y',
+test('a leg reads its own check result; a missing or foreign one fails closed', () => {
+  const dir = tempDir();
+  writeResult(dir, 'macos-15', ['ImageOS macos16, expected macos15']);
+  assert.deepEqual(readDrift('macos-15', dir), [
+    'ImageOS macos16, expected macos15',
   ]);
-  assert.deepEqual(
-    assessReports(labels, [
-      {
-        url: 'r',
-        annotations: [note('ubuntu-latest'), note('windows-latest')],
-      },
-    ]),
-    [
-      '[macos-15] no drift report in the last 1 completed Desktop Packs runs on main',
-    ],
+  const unverified = [
+    "the check step left no drift result for windows-latest, so this leg's runner is unverified",
+  ];
+  assert.deepEqual(readDrift('windows-latest', dir), unverified);
+  fs.writeFileSync(resultFile('windows-latest', dir), 'not json');
+  assert.deepEqual(readDrift('windows-latest', dir), unverified);
+  fs.writeFileSync(
+    resultFile('windows-latest', dir),
+    JSON.stringify({ label: 'macos-15', drift: [] }),
   );
-  // Other annotations never count as a report.
-  assert.equal(
-    assessReports(
-      ['macos-15'],
-      [
-        {
-          url: 'r',
-          annotations: [{ title: 'other', message: '[macos-15] x' }],
-        },
-      ],
-    ).length,
-    1,
-  );
+  assert.deepEqual(readDrift('windows-latest', dir), unverified);
+});
+
+test('dedupe: the oldest open issue with the exact title, never another leg', () => {
+  const issues = [
+    { number: 9, title: issueTitle('windows-latest') },
+    { number: 4, title: issueTitle('windows-latest') },
+    { number: 11, title: issueTitle('windows-latest') },
+    { number: 2, title: issueTitle('macos-15') },
+    { number: 1, title: `${issueTitle('windows-latest')} (old)` },
+  ];
+  assert.equal(findOpenIssue(issues, 'windows-latest').number, 4);
+  assert.equal(findOpenIssue(issues, 'macos-15').number, 2);
+  assert.equal(findOpenIssue(issues, 'ubuntu-latest'), undefined);
 });
 
 test('the issue opens once, notifies only on a changed set, and closes when clean', () => {
+  const label = 'windows-latest';
   const create = planIssue({
-    problems: ['[a] x'],
+    label,
+    problems: ['x'],
     openIssue: undefined,
     evidenceUrl: 'u1',
   });
   assert.equal(create.action, 'create');
-  assert.match(create.body, /^- \[a\] x$/m);
+  assert.match(create.body, /^- x$/m);
+  assert.match(create.body, /`windows-latest` leg/);
   assert.deepEqual(
     planIssue({
-      problems: ['[a] x'],
+      label,
+      problems: ['x'],
       openIssue: { number: 7, body: create.body },
       evidenceUrl: 'u2',
     }),
-    { action: 'none' },
+    { action: 'none', number: 7 },
+  );
+  // A body edited in the web UI comes back with CRLF; that is no change.
+  assert.equal(
+    planIssue({
+      label,
+      problems: ['x'],
+      openIssue: { number: 7, body: create.body.replace(/\n/g, '\r\n') },
+      evidenceUrl: 'u2',
+    }).action,
+    'none',
   );
   const update = planIssue({
-    problems: ['[a] x', '[b] y'],
+    label,
+    problems: ['x', 'y'],
     openIssue: { number: 7, body: create.body },
     evidenceUrl: 'u2',
   });
   assert.equal(update.action, 'update');
   assert.equal(update.number, 7);
   assert.deepEqual(
-    planIssue({ problems: [], openIssue: { number: 7, body: create.body } }),
+    planIssue({ label, problems: [], openIssue: { number: 7 } }),
     { action: 'close', number: 7 },
   );
-  assert.deepEqual(planIssue({ problems: [], openIssue: undefined }), {
+  assert.deepEqual(planIssue({ label, problems: [], openIssue: undefined }), {
     action: 'none',
   });
 });
 
-test('report reads newest runs until every label has reported, then files the issue', async () => {
+/** Runs the issue half against a fake gh holding the given open issues. */
+function runIssue({ label, drift, open = [], event = 'push', ref, gh }) {
+  const dir = tempDir();
+  if (drift) writeResult(dir, label, drift);
   const calls = [];
-  const responses = {
-    'repos/o/r/actions/workflows/desktop-packs.yml/runs?branch=main&status=completed&per_page=5':
-      {
-        workflow_runs: [
-          { id: 2, html_url: 'run2' },
-          { id: 1, html_url: 'run1' },
-          { id: 0, html_url: 'run0' },
-        ],
+  const logs = [];
+  const plan = upkeepIssue(
+    { label },
+    {
+      env: {
+        GITHUB_EVENT_NAME: event,
+        GITHUB_REF: ref ?? 'refs/heads/main',
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_RUN_ID: '42',
+        RUNNER_TEMP: dir,
       },
-    'repos/o/r/actions/runs/2/jobs?per_page=100': { jobs: [{ id: 21 }] },
-    'repos/o/r/actions/runs/1/jobs?per_page=100': {
-      jobs: [{ id: 11 }, { id: 12 }],
+      gh:
+        gh ??
+        ((args) => {
+          calls.push(args);
+          return args[1] === 'list' ? JSON.stringify(open) : '';
+        }),
+      log: (line) => logs.push(line),
     },
-    'repos/o/r/check-runs/21/annotations?per_page=100': [
-      warn('windows-latest', 'Git 2.57.0.windows.1 drift'),
-    ],
-    'repos/o/r/check-runs/11/annotations?per_page=100': [note('ubuntu-latest')],
-    'repos/o/r/check-runs/12/annotations?per_page=100': [
-      note('macos-15'),
-      note('windows-latest'),
-    ],
-  };
-  const gh = (args) => {
-    calls.push(args);
-    if (args[0] === 'api') {
-      assert.ok(args[1] in responses, `unexpected ${args[1]}`);
-      return JSON.stringify(responses[args[1]]);
-    }
-    if (args[0] === 'issue' && args[1] === 'list') return '[]';
-    return '';
-  };
-  const plan = await report({ repo: 'o/r' }, { gh, log: () => {} });
-  assert.equal(plan.action, 'create');
-  assert.ok(
-    !calls.some((args) => args[1]?.includes('runs/0/')),
-    'stops once every label reported',
   );
-  const created = calls.find(
-    (args) => args[0] === 'issue' && args[1] === 'create',
-  );
-  assert.ok(created.includes('Runner image drift'));
-  assert.match(
-    created.at(-1),
-    /^- \[windows-latest\] Git 2\.57\.0\.windows\.1 drift$/m,
-  );
-  assert.match(created.at(-1), /Latest evidence: run2/);
+  return { plan, calls, logs, writes: calls.filter((a) => a[1] !== 'list') };
+}
+
+test('pull requests and non-main refs never touch issues', () => {
+  for (const [event, ref] of [
+    ['pull_request', 'refs/pull/1/merge'],
+    ['pull_request_target', 'refs/heads/main'],
+    ['push', 'refs/heads/feature'],
+    ['workflow_dispatch', 'refs/heads/feature'],
+  ]) {
+    const { plan, calls } = runIssue({
+      label: 'windows-latest',
+      drift: ['x'],
+      event,
+      ref,
+    });
+    assert.deepEqual(plan, { action: 'skip' }, `${event} ${ref}`);
+    assert.deepEqual(calls, [], `${event} ${ref}`);
+  }
 });
 
-test('the expectation file names exactly the Desktop Packs labels, and each step passes its own runs-on', () => {
-  const packs = workflow('desktop-packs.yml');
+test('drift on a trusted event opens this leg’s issue, or updates it only when the set changes', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+    const { plan, writes } = runIssue({
+      label: 'windows-latest',
+      drift: ['Git 2.57.0.windows.1 is not in CAMP01_GIT_VERSIONS'],
+      open: [{ number: 3, title: issueTitle('macos-15'), body: '- other' }],
+      event,
+    });
+    assert.equal(plan.action, 'create', event);
+    assert.equal(writes.length, 1);
+    const [create] = writes;
+    assert.deepEqual(create.slice(0, 6), [
+      'issue',
+      'create',
+      '--repo',
+      'o/r',
+      '--title',
+      'Runner image drift: windows-latest',
+    ]);
+    assert.match(
+      create.at(-1),
+      /^- Git 2\.57\.0\.windows\.1 is not in CAMP01_GIT_VERSIONS$/m,
+    );
+    assert.match(
+      create.at(-1),
+      /Latest evidence: https:\/\/github\.com\/o\/r\/actions\/runs\/42/,
+    );
+  }
+  const same = runIssue({
+    label: 'macos-15',
+    drift: ['a'],
+    open: [{ number: 5, title: issueTitle('macos-15'), body: '- a' }],
+  });
+  assert.equal(same.plan.action, 'none');
+  assert.deepEqual(same.writes, []);
+  const changed = runIssue({
+    label: 'macos-15',
+    drift: ['a', 'b'],
+    open: [{ number: 5, title: issueTitle('macos-15'), body: '- a' }],
+  });
+  assert.equal(changed.plan.action, 'update');
+  assert.deepEqual(
+    changed.writes.map((args) => args.slice(0, 3)),
+    [
+      ['issue', 'edit', '5'],
+      ['issue', 'comment', '5'],
+    ],
+  );
+});
+
+test('a duplicate title is never opened twice: the oldest open one is updated', () => {
+  const { plan, writes } = runIssue({
+    label: 'ubuntu-latest',
+    drift: ['new'],
+    open: [
+      { number: 12, title: issueTitle('ubuntu-latest'), body: '- old' },
+      { number: 8, title: issueTitle('ubuntu-latest'), body: '- old' },
+      { number: 15, title: issueTitle('ubuntu-latest'), body: '- old' },
+    ],
+  });
+  assert.equal(plan.action, 'update');
+  assert.ok(writes.every((args) => args[1] !== 'create'));
+  assert.equal(writes[0][2], '8');
+});
+
+test('a clean leg closes its own open issue and leaves other legs alone', () => {
+  const { plan, writes } = runIssue({
+    label: 'windows-latest',
+    drift: [],
+    open: [
+      { number: 2, title: issueTitle('macos-15'), body: '- x' },
+      { number: 6, title: issueTitle('windows-latest'), body: '- x' },
+    ],
+  });
+  assert.deepEqual(plan, { action: 'close', number: 6 });
+  assert.deepEqual(writes.length, 1);
+  assert.deepEqual(writes[0].slice(0, 3), ['issue', 'close', '6']);
+  assert.match(writes[0].at(-1), /windows-latest leg reports clean/);
+  const quiet = runIssue({ label: 'windows-latest', drift: [] });
+  assert.equal(quiet.plan.action, 'none');
+  assert.deepEqual(quiet.writes, []);
+});
+
+test('fail closed: a leg with no check result opens its issue', () => {
+  const { plan, writes } = runIssue({ label: 'macos-15' });
+  assert.equal(plan.action, 'create');
+  assert.match(writes[0].at(-1), /left no drift result for macos-15/);
+});
+
+test('the issue step never throws: gh errors become one warning', () => {
+  const { plan, logs } = runIssue({
+    label: 'windows-latest',
+    drift: ['x'],
+    gh: () => {
+      throw new Error('HTTP 502');
+    },
+  });
+  assert.equal(plan.action, 'error');
+  assert.deepEqual(logs, [
+    '::warning title=Runner drift issue::[windows-latest] could not keep the drift issue: HTTP 502',
+  ]);
+});
+
+const packs = workflow('desktop-packs.yml');
+const TRUSTED_IF =
+  '${{ !cancelled() && contains(fromJSON(\'["push","schedule","workflow_dispatch"]\'), github.event_name) && github.ref == \'refs/heads/main\' }}';
+
+test('each Desktop Packs leg checks, then keeps its own issue on trusted main events only', () => {
   const seen = [];
   for (const [id, job] of Object.entries(packs.jobs)) {
-    const step = job.steps.find(
-      (s) => s.name === 'Check runner toolchain drift',
+    const names = job.steps.map((s) => s.name);
+    const at = names.indexOf('Check runner toolchain drift');
+    assert.ok(at >= 0, `${id} has the drift check`);
+    assert.equal(names[at + 1], 'Track runner drift issue', id);
+    const [check, issue] = [job.steps[at], job.steps[at + 1]];
+    assert.equal(issue.if, TRUSTED_IF, id);
+    assert.equal(issue['continue-on-error'], true, id);
+    assert.equal(issue.env.GH_TOKEN, '${{ github.token }}', id);
+    // issues: write is granted per job, on top of the workflow's contents: read.
+    assert.deepEqual(
+      job.permissions,
+      { contents: 'read', issues: 'write' },
+      id,
     );
-    assert.ok(step, `${id} has the drift step`);
     for (const row of expandJob(id, job)) {
       const label = row.matrix.os ?? job['runs-on'];
-      const command = step.run.replace('${{ matrix.os }}', row.matrix.os ?? '');
-      assert.match(
-        command,
-        new RegExp(`check --label "?${label}"?$`),
-        `${id}/${label}`,
-      );
+      for (const [mode, step] of [
+        ['check', check],
+        ['issue', issue],
+      ])
+        assert.match(
+          step.run.replace('${{ matrix.os }}', row.matrix.os ?? ''),
+          new RegExp(`${mode} --label "?${label}"?$`),
+          `${id}/${label} ${mode}`,
+        );
       seen.push(label);
     }
   }
-  assert.deepEqual(seen.sort(), Object.keys(expected).sort());
+  assert.deepEqual(seen.sort(), [...labels].sort());
+  assert.deepEqual(packs.permissions, { contents: 'read' });
+  // Desktop Packs has no PR trigger today; the step gate holds if one is added.
+  assert.ok(
+    !('pull_request' in packs.on) && !('pull_request_target' in packs.on),
+  );
 });
 
-test('the guard runs the report only off pull requests and never fails on it', () => {
-  const steps = workflow('lint-and-test-guard.yml').jobs.guard.steps;
-  const step = steps.find((s) => s.run?.includes('runner-drift.mjs report'));
-  assert.equal(
-    step.if,
-    "${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}",
+test('the required Lint and Test Guard carries no drift reporting', () => {
+  const guard = fs.readFileSync(
+    path.join(root, '.github/workflows/lint-and-test-guard.yml'),
+    'utf8',
   );
-  assert.equal(step['continue-on-error'], true);
-  assert.equal(steps.at(-1), step);
+  assert.doesNotMatch(guard, /runner-drift|Runner image drift/i);
 });
