@@ -34,7 +34,6 @@ See [`openspec/specs/`](../openspec/specs/) for 38 comprehensive specifications 
 
 ### Architecture
 
-- [Project Structure](./architecture/project-structure.md) - Current file organization
 - [Campaign Combat Loop](./architecture/campaign-combat-loop.md) - End-to-end round trip from contract to campaign state (Wave 5 closure)
 - [Aerospace Combat 2D](./architecture/aerospace-combat-2d.md) - Aerospace-specific combat layer
 
@@ -48,7 +47,7 @@ See [`openspec/specs/`](../openspec/specs/) for 38 comprehensive specifications 
 
 ## Quick Links
 
-- **Agent Rules**: See [`.cursorrules`](../.cursorrules) for comprehensive development guidelines
+- **Agent Rules**: See [`AGENTS.md`](../AGENTS.md) for repository rules and invariants
 - **File Modularity Spec**: See [`FILE_MODULARITY_SPEC.md`](./FILE_MODULARITY_SPEC.md) for file-size targets and decomposition rules
 - **OpenSpec**: See [`openspec/AGENTS.md`](../openspec/AGENTS.md) for spec-driven development workflow
 - **BattleTech Rules**: See [`openspec/specs/`](../openspec/specs/) for all domain specifications

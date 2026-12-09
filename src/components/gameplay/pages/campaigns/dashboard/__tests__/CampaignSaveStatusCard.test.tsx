@@ -262,8 +262,14 @@ describe('CampaignSaveStatusCard single derived badge', () => {
   });
 
   it('can never read Saved while edits are pending, whatever the status says', () => {
-    // The reducer holds this line; the card does not depend on it.
-    useCampaignPersistenceStore.setState({ saveState: 'saved', dirty: true });
+    // The reducer and discriminated union hold this line; intentionally bypass
+    // the type to verify UI defense-in-depth against a corrupt runtime snapshot.
+    useCampaignPersistenceStore.setState({
+      saveState: 'saved',
+      dirty: true,
+    } as unknown as Partial<
+      ReturnType<typeof useCampaignPersistenceStore.getState>
+    >);
     render(<CampaignSaveStatusCard />);
     expect(badges()).toEqual(['Unsaved changes']);
   });
