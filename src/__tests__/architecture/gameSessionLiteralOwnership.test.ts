@@ -37,6 +37,8 @@ const OWNER = new Set([
  * - test-or-fixture: permanent; fixtures, stories and harness pages.
  * - production-follow-up: owed fixes; this set may only shrink (see the
  *   PRODUCTION_FOLLOW_UPS check below).
+ * - checkpoint-carrier: permanent, and narrower than a function; see
+ *   CHECKPOINT_CARRIERS.
  */
 interface IAllowedBuilder {
   readonly kind: 'test-or-fixture' | 'production-follow-up';
@@ -115,6 +117,55 @@ const PRODUCTION_FOLLOW_UPS = [
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 7;
 
+interface ICheckpointCarrier {
+  /** The literal's source text with all whitespace removed. */
+  readonly shape: string;
+  readonly reason: string;
+}
+
+/**
+ * checkpoint-carrier (permanent): one literal of one exact shape in one
+ * function, never the whole function or file. A second literal there, or the
+ * same shape anywhere else, is still an offender.
+ *
+ * MatchRecovery's literal only carries a recovered match's events into its
+ * checkpoint row. A later recovery reads the row back through JSON.parse and
+ * rebuilds every derived field with foldMatchSession; it never reads the
+ * row's currentState. Nothing appends onto it, and the A6 collector logged no
+ * unowned append from it over the full unit project. If code ever appends
+ * onto it, it must become owned first: pass the owned session itself (drop
+ * the copy) or mark the copy with markNotFolded so appendEvent refuses it.
+ */
+const MATCH_RECOVERY_CARRIER =
+  'src/lib/multiplayer/server/MatchRecovery.ts#recoveredCheckpoint';
+
+const CHECKPOINT_CARRIERS: Readonly<Record<string, ICheckpointCarrier>> = {
+  [MATCH_RECOVERY_CARRIER]: {
+    shape: '{...state,events:[...state.events]}',
+    reason:
+      'checkpoint row carrier: events only; recovery refolds them and never reads currentState',
+  },
+};
+
+interface ISessionLiteral {
+  /** `<repo-relative file>:<line>` */
+  readonly at: string;
+  readonly shape: string;
+}
+
+type SessionLiteralHits = ReadonlyMap<string, readonly ISessionLiteral[]>;
+
+/** Literals outside the owner, ALLOWED and the exact checkpoint carriers. */
+function offendersOf(hits: SessionLiteralHits): string[] {
+  return [...hits]
+    .filter(([key]) => !OWNER.has(key) && !(key in ALLOWED))
+    .flatMap(([key, literals]) =>
+      literals
+        .filter((literal) => CHECKPOINT_CARRIERS[key]?.shape !== literal.shape)
+        .map((literal) => literal.at),
+    );
+}
+
 function repoPath(file: string): string {
   return path.relative(ROOT, file).split(path.sep).join('/');
 }
@@ -154,7 +205,7 @@ function enclosingFunctionName(node: ts.Node): string {
 
 interface IScan {
   readonly nonTestFiles: readonly string[];
-  readonly hits: ReadonlyMap<string, readonly string[]>;
+  readonly hits: SessionLiteralHits;
 }
 
 /** Literals typed as (or assignable to) IGameSession that set the log. */
@@ -212,7 +263,7 @@ function scanSessionLiterals(): IScan {
         checker.isTypeAssignableTo(part, target),
     );
 
-  const hits = new Map<string, string[]>();
+  const hits = new Map<string, ISessionLiteral[]>();
   for (const file of candidates) {
     const source = program.getSourceFile(file);
     if (!source) throw new Error(`not in the program: ${repoPath(file)}`);
@@ -227,7 +278,10 @@ function scanSessionLiterals(): IScan {
         const line = source.getLineAndCharacterOfPosition(node.getStart()).line;
         hits.set(key, [
           ...(hits.get(key) ?? []),
-          `${repoPath(file)}:${line + 1}`,
+          {
+            at: `${repoPath(file)}:${line + 1}`,
+            shape: node.getText(source).replace(/\s+/g, ''),
+          },
         ]);
       }
       ts.forEachChild(node, visit);
@@ -245,10 +299,37 @@ describe('IGameSession literal ownership', () => {
   }, 240_000);
 
   it('builds sessions that set events or currentState only in the owner or an allow-listed function', () => {
-    const offenders = [...scan.hits]
-      .filter(([key]) => !OWNER.has(key) && !(key in ALLOWED))
-      .flatMap(([, lines]) => lines);
-    expect(offenders).toEqual([]);
+    expect(offendersOf(scan.hits)).toEqual([]);
+  });
+
+  it('exempts a checkpoint carrier only at its own function, in its exact shape', () => {
+    const shape = CHECKPOINT_CARRIERS[MATCH_RECOVERY_CARRIER]?.shape ?? '';
+    expect(shape).not.toBe('');
+    const literal = (
+      key: string,
+      literalShape: string,
+    ): [string, ISessionLiteral[]] => [
+      key,
+      [{ at: `${key.replace(/#.*$/, '')}:1`, shape: literalShape }],
+    ];
+    const offenders = (key: string, literalShape: string): string[] =>
+      offendersOf(new Map([literal(key, literalShape)]));
+
+    expect(offenders(MATCH_RECOVERY_CARRIER, shape)).toEqual([]);
+    // The same shape in another file, or in another function of the same file.
+    expect(
+      offenders(
+        'src/lib/multiplayer/server/OtherRecovery.ts#recoveredCheckpoint',
+        shape,
+      ),
+    ).toEqual(['src/lib/multiplayer/server/OtherRecovery.ts:1']);
+    expect(
+      offenders(MATCH_RECOVERY_CARRIER.replace(/#.*$/, '#recoverMatch'), shape),
+    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:1']);
+    // Another shape in the carrier's own function.
+    expect(
+      offenders(MATCH_RECOVERY_CARRIER, '{...state,currentState:folded}'),
+    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:1']);
   });
 
   it('only shrinks the production-follow-up set', () => {
@@ -265,6 +346,15 @@ describe('IGameSession literal ownership', () => {
   it('keeps no stale entry: every owner and allow-listed function still builds one', () => {
     const expected = [...OWNER, ...Object.keys(ALLOWED)].sort();
     expect(expected.filter((key) => !scan.hits.has(key))).toEqual([]);
+    const staleCarriers = Object.entries(CHECKPOINT_CARRIERS)
+      .filter(
+        ([key, carrier]) =>
+          !scan.hits.get(key)?.some((hit) => hit.shape === carrier.shape),
+      )
+      .map(([key]) => key);
+    expect(staleCarriers).toEqual([]);
+    for (const carrier of Object.values(CHECKPOINT_CARRIERS))
+      expect(carrier.reason.trim()).not.toBe('');
   });
 
   it('imports the test-only fault seam from no non-test file', () => {
