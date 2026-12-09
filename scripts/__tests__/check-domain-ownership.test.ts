@@ -125,6 +125,15 @@ describe('check-domain-ownership', () => {
     expect(cli.stdout).toMatch(/^domain ownership: \d+ rules, 0 violations/);
   });
 
+  it.each(['.mts', '.cts'])('scans %s files', (ext) => {
+    const p = PLANTED['match-store-singleton'];
+    const file = p.file.replace(/\.ts$/, ext);
+    const root = plant({ [file]: `export {};\n${p.line}\n` });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({ rule: 'match-store-singleton', file, line: 2 }),
+    ]);
+  });
+
   it('exits 1 and names the rule on a planted tree', () => {
     const p = PLANTED['match-store-singleton'];
     const root = plant({ [p.file]: `${p.line}\n` });
@@ -219,6 +228,19 @@ describe('gameplay-view-model-boundary', () => {
       ]);
     },
   );
+
+  it.each(['BoardView.mts', 'BoardView.cts'])('checks %s views', (name) => {
+    const file = `src/components/gameplay/Board/${name}`;
+    const source =
+      "import type { InteractiveSession } from '@/engine/InteractiveSession';\nexport type S = InteractiveSession;\n";
+    expect(boundaryHits({ [file]: source })).toEqual([
+      expect.objectContaining({
+        file,
+        line: 1,
+        why: expect.stringContaining('imports src/engine/InteractiveSession.'),
+      }),
+    ]);
+  });
 
   it('accepts view-model, store, projection and package imports', () => {
     const source = [
@@ -376,6 +398,8 @@ describe('battle-facade-no-engine-leak', () => {
     'src/types/force.ts':
       'export interface IForce { id: string; units: string[] }\n',
     'src/types/unit.ts': 'export interface IAdaptedUnit { id: string }\n',
+    'src/types/gameplay/GameSessionStateTypes.ts':
+      'export interface IGameSession { id: string; turn: number }\n',
   };
   const facadeHits = (files: Record<string, string>) =>
     auditDomainOwnership({
@@ -502,6 +526,108 @@ describe('battle-facade-no-engine-leak', () => {
       'exports N, whose type reaches InteractiveSession',
     ],
     [
+      'augments a view-model module with an engine type',
+      `${importSession}import type { IGameSession } from '@/types/gameplay/GameSessionStateTypes';\ndeclare module '@/types/gameplay/GameSessionStateTypes' {\n  interface IGameSession {\n    engineHandle?: InteractiveSession;\n  }\n}\nexport const VERSION = 1;\n`,
+      3,
+      "declares module '@/types/gameplay/GameSessionStateTypes'",
+    ],
+    [
+      'augments the global scope with an engine type',
+      `${importSession}declare global {\n  interface Window {\n    battleSession?: InteractiveSession;\n  }\n}\nexport const VERSION = 1;\n`,
+      2,
+      'declares global',
+    ],
+    [
+      'augments a module even without an engine type',
+      "import type { IForce } from '@/types/force';\ndeclare module '@/types/force' {\n  interface IForce {\n    note?: string;\n  }\n}\nexport const count = (f: IForce): number => f.units.length;\n",
+      2,
+      "declares module '@/types/force'",
+    ],
+    [
+      'has a protected engine-typed property',
+      `${importSession}export class Facade {\n  protected session: InteractiveSession | null = null;\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'has a protected method returning an engine type',
+      `${importSession}export class Facade {\n  protected open(): InteractiveSession {\n    return new InteractiveSession();\n  }\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'has an overload signature returning an engine type',
+      `${importSession}export function f(): InteractiveSession;\nexport function f(x: number): number;\nexport function f(x?: number): number | InteractiveSession {\n  return x ?? new InteractiveSession();\n}\n`,
+      2,
+      'exports f, whose type reaches InteractiveSession',
+    ],
+    [
+      'has a protected static engine-typed member',
+      `${importSession}export class Facade {\n  protected static current: InteractiveSession | null = null;\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'has a constructor overload signature taking an engine type',
+      `${importSession}export class Facade {\n  constructor(s: InteractiveSession);\n  constructor();\n  constructor(s?: InteractiveSession) {\n    void s;\n  }\n}\n`,
+      2,
+      'exports Facade, whose type reaches InteractiveSession',
+    ],
+    [
+      'is a global script adding an engine type to Window',
+      "interface Window {\n  battleSession?: import('@/engine/InteractiveSession').InteractiveSession;\n}\n",
+      1,
+      'facade files must be modules',
+    ],
+    [
+      'is a global script declaring an engine-typed global',
+      "declare var battleEngine: import('@/engine/InteractiveSession').InteractiveSession;\n",
+      1,
+      'facade files must be modules',
+    ],
+    [
+      'turns off checking with @ts-nocheck',
+      "// @ts-nocheck\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-nocheck',
+    ],
+    [
+      'hides an error with @ts-ignore',
+      "// @ts-ignore\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-ignore',
+    ],
+    [
+      'hides an error with @ts-expect-error',
+      "/* @ts-expect-error */\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-expect-error',
+    ],
+    [
+      'turns off checking with an upper-case @TS-NOCHECK',
+      "// @TS-NOCHECK\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @TS-NOCHECK',
+    ],
+    [
+      'hides an error with a suffixed @ts-ignorefoo',
+      "// @ts-ignorefoo\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-ignore',
+    ],
+    [
+      'hides an error with a suffixed @ts-expect-error_x',
+      "/* @ts-expect-error_x */\nimport { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
+      1,
+      'contains @ts-expect-error',
+    ],
+    [
+      'exports typeof an engine module',
+      "export type M = typeof import('@/engine/X');\n",
+      1,
+      'exports M, whose type reaches src/engine/X.ts',
+    ],
+    [
       'does not type-check (misspelt engine import)',
       "import { InteractiveSession } from '@/engine/InteractiveSesion';\nexport function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n",
       1,
@@ -526,6 +652,139 @@ describe('battle-facade-no-engine-leak', () => {
       'src/lib/battle/index.ts:1',
       `${launch}:2`,
     ]);
+  });
+
+  describe('pulling a global script in from outside the facade', () => {
+    const globals = {
+      'scripts/_probe/globals.ts':
+        "interface Window {\n  probeSession?: import('@/engine/InteractiveSession').InteractiveSession;\n}\n",
+      'node_modules/@types/probe/index.d.ts':
+        "declare var probeEngine: import('../../../src/engine/InteractiveSession').InteractiveSession;\n",
+    };
+    it.each([
+      [
+        'a side-effect import',
+        "import '../../../scripts/_probe/globals';\nexport const VERSION = 1;\n",
+        1,
+        "has a side-effect import of '../../../scripts/_probe/globals'",
+      ],
+      [
+        'a /// <reference path> directive',
+        '/// <reference path="../../../scripts/_probe/globals.ts" />\nexport const VERSION = 1;\n',
+        1,
+        'has a /// <reference path="../../../scripts/_probe/globals.ts" />',
+      ],
+      [
+        'a /// <reference types> directive',
+        '/// <reference types="probe" />\nexport const VERSION = 1;\n',
+        1,
+        'has a /// <reference types="probe" />',
+      ],
+    ])('fails on %s', (_name, source, line, why) => {
+      expect(facadeHits({ ...globals, [launch]: source })).toEqual([
+        expect.objectContaining({
+          file: launch,
+          line,
+          why: expect.stringContaining(why),
+        }),
+      ]);
+    });
+
+    it('allows a /// <reference lib> directive', () => {
+      const source =
+        '/// <reference lib="es2020" />\nexport const VERSION = 1;\n';
+      expect(facadeHits({ [launch]: source })).toEqual([]);
+    });
+  });
+
+  it('names a leaked module by its repo path, not an absolute path', () => {
+    const root = plant({
+      ...ENGINE,
+      [launch]: "export type M = typeof import('@/engine/X');\n",
+    });
+    const hits = auditDomainOwnership({ root, importBoundaryRules: [] });
+    const why = hits.map((h) => h.why).join('\n');
+    expect(why).toContain('whose type reaches src/engine/X.ts');
+    expect(why).not.toContain(root.split(path.sep).join('/'));
+    expect(why).not.toContain(root);
+  });
+
+  it.each([
+    ['launch.d.ts', 'export declare function launchBattle(): Missing;\n'],
+    ['launch.d.mts', 'export declare function launchBattle(): string;\n'],
+    ['launch.js', 'export function launchBattle() {\n  return 1;\n}\n'],
+    ['launch.jsx', 'export const Launch = () => null;\n'],
+    ['launch.mjs', 'export const launchBattle = () => 1;\n'],
+    ['launch.cjs', 'module.exports = { launchBattle: () => 1 };\n'],
+  ])('rejects the facade file %s (not checkable TypeScript)', (name, src) => {
+    const file = `src/lib/battle/${name}`;
+    expect(facadeHits({ [file]: src })).toEqual([
+      expect.objectContaining({
+        file,
+        line: 1,
+        why: expect.stringContaining('must be TypeScript source'),
+      }),
+    ]);
+  });
+
+  it.each(['launch.mts', 'launch.cts'])('checks the facade file %s', (name) => {
+    const file = `src/lib/battle/${name}`;
+    const source = `${importSession}export function launchBattle(): InteractiveSession {\n  return new InteractiveSession();\n}\n`;
+    expect(facadeHits({ [file]: source })).toEqual([
+      expect.objectContaining({
+        file,
+        line: 2,
+        why: expect.stringContaining(
+          'exports launchBattle, whose type reaches InteractiveSession',
+        ),
+      }),
+    ]);
+  });
+
+  it('passes an overload implementation that names an engine type', () => {
+    const source = [
+      importSession,
+      'export function f(): string;',
+      'export function f(x: number): number;',
+      'export function f(x?: number): string | number | InteractiveSession {',
+      "  return x ?? 's';",
+      '}',
+      'export class Facade {',
+      '  open(): string;',
+      '  open(x: number): number;',
+      '  open(x?: number): string | number | InteractiveSession {',
+      "    return x ?? 's';",
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+    expect(facadeHits({ [launch]: source })).toEqual([]);
+  });
+
+  it('passes a launch facade shaped like the Fable ruling', () => {
+    const source = [
+      importSession,
+      "import type { IGameSession } from '@/types/gameplay/GameSessionStateTypes';",
+      'export interface IBattleLaunchRequest {',
+      '  readonly encounterId: string;',
+      '  readonly unitIds: readonly string[];',
+      '}',
+      'export type BattleLaunchResult =',
+      '  | { readonly ok: true; readonly session: IGameSession }',
+      "  | { readonly ok: false; readonly reason: 'no-units' | 'invalid' };",
+      'export async function launchBattle(',
+      '  request: IBattleLaunchRequest,',
+      '): Promise<BattleLaunchResult> {',
+      "  if (request.unitIds.length === 0) return { ok: false, reason: 'no-units' };",
+      '  const engine = new InteractiveSession();',
+      '  return { ok: true, session: { id: engine.getId(), turn: 1 } };',
+      '}',
+      'export function finalizeCompletedBattle(session: IGameSession): string {',
+      '  return session.id;',
+      '}',
+      '',
+    ].join('\n');
+    expect(facadeHits({ [launch]: source })).toEqual([]);
   });
 
   it('passes a clean facade that uses the engine internally', () => {
