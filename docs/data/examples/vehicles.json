@@ -83,7 +83,7 @@
     "isAmphibious": false,
     "hasTrailerHitch": false,
     "structureType": "Standard",
-    "crewSize": 0,
+    "crewSize": 2,
     "passengerSlots": 0,
     "barRating": null,
     "powerAmpWeight": 0,
