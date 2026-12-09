@@ -41,6 +41,92 @@ test('fingerprints.mjs and everything it imports use only Node built-ins (no pac
   assert.deepEqual([...seen].sort(), ['family-names.mjs', 'fingerprints.mjs']);
 });
 
+/**
+ * What a family deriver (facts-<family>.mjs) may import besides the shared core and Node built-ins. Each entry is a file
+ * outside every fingerprint, so a change to it moves no family's facts without a rebaseline: keep the list short and
+ * say why. `./rows.mjs` gives `canonicalJson` (the battlemechs loadedMountLosses set members).
+ */
+const DERIVER_IMPORT_ALLOWLIST = Object.freeze(['./rows.mjs']);
+
+/** Every module specifier in a file, including dynamic import() and require(), so none escapes the check below. */
+const allSpecifiers = (file) => {
+  const text = fs.readFileSync(file, 'utf8');
+  return [
+    ...specifiers(file),
+    ...[...text.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]),
+    ...[...text.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]/g)].map(
+      (m) => m[1],
+    ),
+  ];
+};
+
+test('every family deriver imports only the shared core, Node built-ins and the allowlist', () => {
+  assert.ok(FACT_FAMILIES.length > 0);
+  for (const family of FACT_FAMILIES) {
+    const file = familyDeriverFile(family);
+    const imports = allSpecifiers(path.join(here, file));
+    assert.ok(imports.includes('./facts-core.mjs'), `${file} reads the core`);
+    for (const spec of imports)
+      assert.ok(
+        spec === './facts-core.mjs' ||
+          spec.startsWith('node:') ||
+          DERIVER_IMPORT_ALLOWLIST.includes(spec),
+        `${file} imports ${spec}: a deriver input outside facts-core.mjs and facts-${family}.mjs escapes every fingerprint; move it into one of them or allowlist it with a reason`,
+      );
+  }
+  // A dynamic import is caught too, so the check cannot be sidestepped.
+  const probe = path.join(os.tmpdir(), `deriver-probe-${process.pid}.mjs`);
+  fs.writeFileSync(probe, "const m = await import('./other.mjs');\n");
+  try {
+    assert.deepEqual(allSpecifiers(probe), ['./other.mjs']);
+  } finally {
+    fs.rmSync(probe, { force: true });
+  }
+});
+
+test("changing one family's deriver moves only that family's fingerprint", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fingerprints-isolation-'));
+  try {
+    const files = [
+      'fingerprints.mjs',
+      'family-names.mjs',
+      'facts-core.mjs',
+      ...FACT_FAMILIES.map(familyDeriverFile),
+    ];
+    for (const name of files)
+      fs.copyFileSync(path.join(here, name), path.join(dir, name));
+    const script = `import('./fingerprints.mjs').then((m) => console.log(JSON.stringify({ core: m.coreDeriverSha(), ...Object.fromEntries(${JSON.stringify(FACT_FAMILIES)}.map((f) => [f, m.familyDeriverSha(f)])) })))`;
+    const values = () =>
+      JSON.parse(
+        execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+          cwd: dir,
+          encoding: 'utf8',
+        }),
+      );
+    const before = values();
+    for (const family of FACT_FAMILIES) {
+      const file = path.join(dir, familyDeriverFile(family));
+      const original = fs.readFileSync(file);
+      fs.appendFileSync(file, `\n// ${family} edit\n`);
+      const after = values();
+      fs.writeFileSync(file, original);
+      assert.notEqual(after[family], before[family], `${family} moved`);
+      for (const key of Object.keys(before))
+        if (key !== family)
+          assert.equal(after[key], before[key], `${family} edit left ${key}`);
+    }
+    // The shared core moves the core fingerprint and no family's.
+    const core = path.join(dir, 'facts-core.mjs');
+    fs.appendFileSync(core, '\n// core edit\n');
+    const after = values();
+    assert.notEqual(after.core, before.core);
+    for (const family of FACT_FAMILIES)
+      assert.equal(after[family], before[family], `core edit left ${family}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the fingerprints are the census values: what facts-meta.json and the baseline header carry', () => {
   // facts-provenance re-exports the owner's functions: one hash path.
   assert.equal(provenance.coreDeriverSha, coreDeriverSha);

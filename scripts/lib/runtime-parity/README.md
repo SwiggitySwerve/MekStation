@@ -2,7 +2,8 @@
 
 The shared library behind the runtime ports: `scripts/runtime-path-bv` (measure `load`) and `scripts/runtime-roundtrip`
 (measure `reopen`). It covers the join and plan (`join.mjs`), the census orchestration (`census.mjs`), the per-unit rows
-(`rows.mjs`, documented in `ROW-SCHEMA.md`), the gated facts (`facts.mjs`) and the nightly gate (`gate.mjs`, documented in
+(`rows.mjs`, documented in `ROW-SCHEMA.md`), the gated facts (the shared core `facts-core.mjs`, one deriver `facts-<family>.mjs` per family and the `facts.mjs`
+registry) and the nightly gate (`gate.mjs`, documented in
 `BASELINE-SCHEMA.md`).
 
 **Ownership:** C2 owns this library and `facts.mjs`. A change from another lane comes to C2 as a small batched PR.

@@ -384,11 +384,17 @@ test("deriver pre-check: the checkout's core and family fingerprints against eac
     deriverPrecheck({ registry, root }),
     `deriver fingerprint changed (battlemechs deriver): only battlemechs must be rebaselined before its gate can pass. ${fingerprints}; the baselines were derived with: battlemechs reopen battlemechs deriver ${'b'.repeat(40)}.`,
   );
-  // A pre-split header (neither field) is a legacy note, never an error or a mismatch.
+  // A pre-split header (factsDeriverBlob, no coreDeriverSha): the gate fails closed until a header-only rebaseline.
   write('battlemechs', { factsDeriverBlob: 'c'.repeat(40) }, split());
   assert.equal(
     deriverPrecheck({ registry, root }),
-    'legacy note: battlemechs load has a pre-split baseline header (no coreDeriverSha/familyDeriverSha); a header-only rebaseline records them',
+    'battlemechs load: pre-split baseline header (factsDeriverBlob, no coreDeriverSha/familyDeriverSha): battlemechs needs a header-only rebaseline before its gate can pass. Until then the gate fails closed with FACTS_DERIVER_CHANGED.',
+  );
+  // Neither form is not a pre-split header: the gate refuses it as malformed.
+  write('battlemechs', split(), {});
+  assert.equal(
+    deriverPrecheck({ registry, root }),
+    'battlemechs reopen: the baseline header has no deriver fingerprint (neither coreDeriverSha/familyDeriverSha nor factsDeriverBlob); the gate refuses it as BASELINE_MALFORMED',
   );
   // A family with no deriver (no facts-<family>.mjs) is logged and skipped; the other families are still checked.
   const withAero = {

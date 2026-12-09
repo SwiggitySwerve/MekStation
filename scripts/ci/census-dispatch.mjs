@@ -31,6 +31,7 @@ import {
   familyDeriverChangedMessage,
   parityRuntimeNames,
   planCensus,
+  preSplitHeaderMessage,
   readRegistry,
 } from './parity-runtime-families.mjs';
 import { renderRuntimeSummary } from './parity-runtime-summary.mjs';
@@ -88,7 +89,9 @@ export function checkInFlight(runs, ref) {
  * FACTS_DERIVER_CHANGED, so a plain message is printed up front. It informs and never refuses:
  *   - a `coreDeriverSha` mismatch: every enabled family must be rebaselined;
  *   - a `familyDeriverSha` mismatch: that family only;
- *   - a pre-split header (neither field): a legacy note, not an error;
+ *   - a pre-split header (`factsDeriverBlob`, no `coreDeriverSha`): the gate fails closed (FACTS_DERIVER_CHANGED) until
+ *     a header-only rebaseline records the per-family fields;
+ *   - a header with neither form: the gate refuses it as BASELINE_MALFORMED;
  *   - any error for one family (no facts-<family>.mjs, an unreadable header): logged, that family skipped, the rest
  *     still checked.
  * Returns the lines to log, or null when every enabled family matches.
@@ -122,9 +125,19 @@ export function deriverPrecheck({
         );
         const baselinedCore = header[DERIVER_FIELDS.core];
         const baselinedFamily = header[DERIVER_FIELDS.family];
+        // The gate's own test (gate.mjs isSingleFingerprintBaseline): the old field present, the new core field absent.
+        if (
+          Object.hasOwn(header, DERIVER_FIELDS.legacy) &&
+          !Object.hasOwn(header, DERIVER_FIELDS.core)
+        ) {
+          notesHere.push(
+            `${name} ${measure}: ${preSplitHeaderMessage(name)} Until then the gate fails closed with FACTS_DERIVER_CHANGED.`,
+          );
+          continue;
+        }
         if (baselinedCore === undefined && baselinedFamily === undefined) {
           notesHere.push(
-            `legacy note: ${name} ${measure} has a pre-split baseline header (no ${DERIVER_FIELDS.core}/${DERIVER_FIELDS.family}); a header-only rebaseline records them`,
+            `${name} ${measure}: the baseline header has no deriver fingerprint (neither ${DERIVER_FIELDS.core}/${DERIVER_FIELDS.family} nor ${DERIVER_FIELDS.legacy}); the gate refuses it as BASELINE_MALFORMED`,
           );
           continue;
         }

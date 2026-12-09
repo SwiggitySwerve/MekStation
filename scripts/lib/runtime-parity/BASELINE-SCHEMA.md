@@ -1,7 +1,8 @@
 # Nightly gate: facts, baseline and report schema
 
 The gate (`scripts/lib/runtime-parity/gate.mjs`) is the one owner of the comparison. A port writes **facts**
-(`facts.ndjson` + `facts-meta.json`, derived from its rows and the Java reference by `facts.mjs`). The committed
+(`facts.ndjson` + `facts-meta.json`, derived from its rows and the Java reference by the family's deriver
+`facts-<family>.mjs` on the shared core `facts-core.mjs`). The committed
 **baseline** holds the same facts per unit at a SHA, as text a reviewer can read in a PR diff. The gate fails a unit that
 gets worse. The workflow only runs it and publishes its files.
 
@@ -187,8 +188,9 @@ the members, not a count.
 `node scripts/runtime-path-bv/run.mjs --out <dir> --write-baseline --reason "<why>" [--pr <n>]` (and the same for the reopen
 port) writes the files after the run, appending a note to any earlier ones. It **refuses**, writing nothing (exit 1,
 `failure.json` `BASELINE_REFUSED`), for a narrowed run, two runs that are not byte-identical, or any unit that failed or has an
-unknown fact. A PR that removes or renames units, or intentionally gains, or changes `facts.mjs` or the Java reference,
-regenerates the baseline with a note.
+unknown fact. A PR that removes or renames units, or intentionally gains, or changes the shared core `facts-core.mjs`
+(every family), a family's deriver `facts-<family>.mjs` (that family) or the Java reference, regenerates the baseline
+with a note.
 
 ### Reviewing a rebaseline PR
 

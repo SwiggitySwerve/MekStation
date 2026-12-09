@@ -1,23 +1,30 @@
 // The one owner of the runtime-parity family registry (config/parity-runtime/families.json) and of every name
 // derived from a (family, measure) leg. parity-runtime.yml reads the names through `resolve`, parity-census.yml and
 // Nightly read the matrix through `plan`, and parity-runtime-last-green.mjs imports parityRuntimeNames. Node built-ins
-// only: the plan step runs before (and without) npm ci.
+// and family-names.mjs only (it imports nothing): the plan step runs before (and without) npm ci.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+// Family ids and the default family have one owner; the registry keeps no copy.
+import {
+  DEFAULT_FAMILY,
+  isFamilyId,
+} from '../lib/runtime-parity/family-names.mjs';
+
+export { DEFAULT_FAMILY };
+
 export const REGISTRY_PATH = 'config/parity-runtime/families.json';
 export const REGISTRY_SCHEMA_VERSION = 1;
-/** The family that keeps the names it had before families (artifacts, last-green chain, output dir). */
-export const DEFAULT_FAMILY = 'battlemechs';
 export const MEASURES = Object.freeze(['load', 'reopen']);
 
 /**
- * The deriver-fingerprint field names, kept here only. Until C2's split (V1.5) facts-meta and the baseline header
- * carry one shared `factsDeriverBlob` (legacy, not malformed); from the split they carry `coreDeriverSha` (shared core)
- * and `familyDeriverSha` (that family's deriver and fact table). The registry holds both new fields, null until then.
- * Values are read from the gate report or facts-meta, never recomputed here.
+ * The deriver-fingerprint field names of facts-meta.json and the baseline header. Since the per-family split (V1.5)
+ * they carry `coreDeriverSha` (the shared core, facts-core.mjs) and `familyDeriverSha` (that family's deriver and fact
+ * table, facts-<family>.mjs); a header from before the split carries one `factsDeriverBlob`, which the gate fails closed
+ * on (FACTS_DERIVER_CHANGED) until a header-only rebaseline. The values come from fingerprints.mjs, never from here;
+ * the registry holds no fingerprint.
  */
 export const DERIVER_FIELDS = Object.freeze({
   core: 'coreDeriverSha',
@@ -27,16 +34,7 @@ export const DERIVER_FIELDS = Object.freeze({
 /** The gate's reason code for a deriver change; the gate's own message says which part changed. */
 export const DERIVER_CHANGED_REASON = 'FACTS_DERIVER_CHANGED';
 
-const FAMILY_ID = /^[a-z][a-z0-9-]*$/;
-const GIT_HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
-const ENTRY_KEYS = [
-  'enabled',
-  'expectedUnits',
-  'baselines',
-  'timeoutMinutes',
-  DERIVER_FIELDS.core,
-  DERIVER_FIELDS.family,
-];
+const ENTRY_KEYS = ['enabled', 'expectedUnits', 'baselines', 'timeoutMinutes'];
 
 const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -53,8 +51,10 @@ function keysProblem(where, value, expected) {
 
 function entryProblems(family, entry) {
   const where = `families.${family}`;
-  if (!FAMILY_ID.test(family))
-    return [`${where}: a family id is lowercase letters, digits and dashes`];
+  if (!isFamilyId(family))
+    return [
+      `${where}: a family id is lowercase letters, digits and dashes, and not a reserved name (family-names.mjs)`,
+    ];
   if (!isObject(entry)) return [`${where}: must be an object`];
   const keys = keysProblem(where, entry, ENTRY_KEYS);
   if (keys) return [keys];
@@ -108,12 +108,6 @@ function entryProblems(family, entry) {
     problems.push(
       `${where}.timeoutMinutes: { load, reopen }, each a positive integer or null (owner-held)`,
     );
-  for (const field of [DERIVER_FIELDS.core, DERIVER_FIELDS.family])
-    if (
-      entry[field] !== null &&
-      (typeof entry[field] !== 'string' || !GIT_HASH.test(entry[field]))
-    )
-      problems.push(`${where}.${field}: must be null or a git blob hash`);
   if (entry.enabled === true && !problems.length) {
     if (entry.baselines === null)
       problems.push(`${where}: an enabled family needs its baselines`);
@@ -169,8 +163,7 @@ export const enabledFamilies = (registry) =>
  * artifacts are unchanged; every other family carries its id.
  */
 export function parityRuntimeNames(family, measure) {
-  if (typeof family !== 'string' || !FAMILY_ID.test(family))
-    throw new Error(`invalid family '${family}'`);
+  if (!isFamilyId(family)) throw new Error(`invalid family '${family}'`);
   if (!MEASURES.includes(measure))
     throw new Error(`measure must be one of ${MEASURES.join(', ')}`);
   const isDefault = family === DEFAULT_FAMILY;
@@ -256,21 +249,29 @@ export function resolveLeg(registry, { family, measure, timeoutInput }) {
 /**
  * The registry's part of a deriver-change message: which enabled families must be rebaselined. The gate's own
  * fail-closed message (shown verbatim beside this) says what changed, and its report says which fingerprint did
- * (`provenance.deriverChangedParts`). Only the family's own deriver changed: that family alone rebaselines. The shared
- * core, a pre-split baseline, or a report that does not say: every enabled family.
+ * (`provenance.deriverChangedParts`). Only the family's own deriver changed: that family alone rebaselines. Only a
+ * pre-split header: that family's header-only rebaseline. The shared core, a mix, or a report that does not say: every
+ * enabled family.
  */
 export function rebaselineNotice(report, registry) {
   if (!report?.failClosed?.some((row) => row.reason === DERIVER_CHANGED_REASON))
     return null;
   const parts = report.provenance?.deriverChangedParts ?? [];
+  const family = report.family ?? DEFAULT_FAMILY;
   if (parts.length && parts.every((part) => part === 'family'))
-    return familyDeriverChangedMessage([report.family ?? DEFAULT_FAMILY]);
+    return familyDeriverChangedMessage([family]);
+  if (parts.length && parts.every((part) => part === 'legacy'))
+    return preSplitHeaderMessage(family);
   return deriverChangedMessage(registry);
 }
 
 /** The one wording of a deriver change, shared by the job summary and the dispatch wrapper's pre-check. */
 export const deriverChangedMessage = (registry) =>
   `deriver fingerprint changed (shared core): every enabled family (${enabledFamilies(registry).join(', ')}) must be rebaselined before its gate can pass.`;
+
+/** The wording for a baseline header from before the split (one `factsDeriverBlob`): no fact changed, only the header. */
+export const preSplitHeaderMessage = (family) =>
+  `pre-split baseline header (${DERIVER_FIELDS.legacy}, no ${DERIVER_FIELDS.core}/${DERIVER_FIELDS.family}): ${family} needs a header-only rebaseline before its gate can pass.`;
 
 /** The wording when only some families' own derivers changed: those families rebaseline, nobody else. */
 export const familyDeriverChangedMessage = (families) =>
