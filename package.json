@@ -125,7 +125,7 @@
     "package:docker": "npm run docker:build",
     "package:desktop": "npm run electron:dist:all",
     "prepare": "husky",
-    "postinstall": "node scripts/mm-data/check-assets.js || true",
+    "postinstall": "node scripts/mm-data/check-assets.mjs || true",
     "validate:assets": "npx tsx scripts/mm-data/validate-assets.ts",
     "validate:assets:strict": "npx tsx scripts/mm-data/validate-assets.ts --strict",
     "schema:gen": "node scripts/generate-zod-schemas.mjs",

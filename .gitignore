@@ -138,6 +138,8 @@ scripts/**
 !scripts/megameklab-conversion/source_provenance.py
 !scripts/__tests__/
 !scripts/__tests__/**
+!scripts/mm-data/
+!scripts/mm-data/**
 
 # Development files (now organized in scripts/)
 /test-*
