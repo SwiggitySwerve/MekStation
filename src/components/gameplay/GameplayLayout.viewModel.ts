@@ -13,7 +13,7 @@ import {
   type IUnitStateToTokenFlags,
 } from '@/lib/gameplay/unitStateToToken';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
