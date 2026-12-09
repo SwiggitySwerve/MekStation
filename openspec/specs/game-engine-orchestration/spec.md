@@ -290,7 +290,7 @@ declaration lands on the engine's authoritative session.
 
 ### Requirement: InteractiveSession Phase Advancement
 
-The InteractiveSession SHALL provide an advancePhase method that progresses the game through the 6-phase turn loop.
+The InteractiveSession SHALL provide an advancePhase method that progresses the game through the 6-phase turn loop. Straggler locking SHALL treat Locked, Revealed, and Resolved units as complete and SHALL NOT lock those units again during that advance.
 
 **Rationale**: Interactive mode requires manual phase advancement to allow player decision-making.
 
@@ -337,6 +337,19 @@ The InteractiveSession SHALL provide an advancePhase method that progresses the 
 **WHEN** calling advancePhase
 **THEN** if the game is not over, the session SHALL advance to Initiative phase
 **AND** if the game is over, the session SHALL not advance
+
+#### Scenario: Advance after legal weapon completion
+
+- **GIVEN** every active WeaponAttack unit has legally locked its attacks and the reveal boundary has been emitted
+- **WHEN** an ordinary phase advance is accepted
+- **THEN** no additional `attack_locked` event SHALL be emitted for those completed units
+- **AND** the session SHALL advance to PhysicalAttack without changing previously recorded events.
+
+#### Scenario: Reveal occurs during mixed-board straggler locking
+
+- **GIVEN** a Pending unit precedes an already Locked unit in the board's key order
+- **WHEN** a raw advance locks the Pending unit and emits `attacks_revealed` before visiting the later unit
+- **THEN** the later unit SHALL remain complete for that pass and SHALL NOT emit another `attack_locked` event.
 
 ### Requirement: InteractiveSession AI Turn Execution
 
@@ -583,6 +596,24 @@ When rehydrating an interactive session from persisted state, the recovery facto
 - **WHEN** the session is rehydrated through the recovery factory
 - **THEN** the RNG wiring SHALL be exactly the pre-change wiring
 - **AND** multiplayer recovery behavior SHALL be unchanged by this capability
+
+### Requirement: Exhaustive Auto-resolve End-reason Conversion
+
+The GameEngine auto-resolve adapter SHALL explicitly handle every member of the existing outcome-reason union and SHALL fail TypeScript checking when a new member is not handled. It SHALL preserve the current mappings exactly: `concede` to `concede`, `turn_limit` to `turn_limit`, `objective` to `objective`, and `elimination`, `mutual_destruction`, `aborted`, and `timeout` to `destruction`.
+
+The legacy `aborted` and `timeout` mappings SHALL be documented as follow-ups rather than changed in this work. Seeded `runToCompletion`, QuickResolve, and campaign fast-forward outcomes, event streams, and digests SHALL remain unchanged.
+
+#### Scenario: Every existing reason retains its mapping
+
+- **GIVEN** any current outcome reason
+- **WHEN** the auto-resolve session is finalized
+- **THEN** its terminal event SHALL use the mapping stated above
+
+#### Scenario: Future reason requires an explicit decision
+
+- **GIVEN** a new member added to the outcome-reason union
+- **WHEN** the adapter has no corresponding case
+- **THEN** TypeScript checking SHALL fail at the exhaustive guard
 
 ## Data Model Requirements
 
