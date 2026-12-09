@@ -46,6 +46,21 @@ describe('walk MP has one owner', () => {
     expect(calculateWalkMP(0, 25, PRIMITIVE)).toBe(0);
   });
 
+  it.each([
+    [Number.NaN, 50, undefined],
+    [Number.POSITIVE_INFINITY, 50, undefined],
+    [Number.NEGATIVE_INFINITY, 50, undefined],
+    [250, Number.NaN, undefined],
+    [250, Number.POSITIVE_INFINITY, undefined],
+    [Number.POSITIVE_INFINITY, 50, PRIMITIVE],
+    [250, Number.NaN, PRIMITIVE],
+  ])(
+    'calculateWalkMP returns 0 for non-finite inputs (%s, %s, %s)',
+    (rating, tonnage, cockpit) => {
+      expect(calculateWalkMP(rating, tonnage, cockpit)).toBe(0);
+    },
+  );
+
   it('hook calculateWalkMP and useMovementCalculations take the cockpit', () => {
     expect(hookCalculateWalkMP(100, 25)).toBe(4);
     expect(hookCalculateWalkMP(100, 25, PRIMITIVE)).toBe(3);
