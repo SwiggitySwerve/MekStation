@@ -630,3 +630,97 @@ describe('screen shake under fog', () => {
     expect(result.current.liveMessage).toBe('');
   });
 });
+
+describe('hidden attacker, visible defender', () => {
+  it('draws no attack line but keeps the defender’s own hit feedback', () => {
+    const own = mechToken('own', { side: GameSide.Player });
+    const tokens = [own, fogged('enemy', 'lastKnown')];
+    const events = [
+      attack('ambush', 'enemy', 'own'),
+      gameEvent(
+        'own-dmg',
+        GameEventType.DamageApplied,
+        {
+          unitId: 'own',
+          location: 'right_torso',
+          damage: 6,
+          armorRemaining: 2,
+          structureRemaining: 10,
+          locationDestroyed: false,
+          sourceUnitId: 'enemy',
+        },
+        'enemy',
+      ),
+      gameEvent('own-crit', GameEventType.CriticalHitResolved, {
+        unitId: 'own',
+        location: 'right_torso',
+        slotIndex: 1,
+        componentType: 'weapon',
+        componentName: 'Medium Laser',
+        effect: 'weapon destroyed',
+        destroyed: true,
+      }),
+      gameEvent('own-pilot', GameEventType.PilotHit, {
+        unitId: 'own',
+        wounds: 1,
+        totalWounds: 1,
+        source: 'head_hit',
+        consciousnessCheckRequired: false,
+      }),
+    ];
+    const { container } = render(
+      <svg>
+        <UnitTokenForType
+          token={own}
+          onClick={jest.fn()}
+          events={events}
+          allTokens={tokens}
+        />
+        <AttackEffectsLayer mapId="fog-map" events={events} tokens={tokens} />
+      </svg>,
+    );
+
+    expect(screen.queryByTestId('attack-effect-event-ambush')).toBeNull();
+
+    let flashSeen = false;
+    let critSeen = false;
+    let pilotSeen = false;
+    let floaterText: string | null = null;
+    for (let elapsed = 0; elapsed <= 3000; elapsed += 10) {
+      act(() => {
+        jest.advanceTimersByTime(elapsed === 0 ? 0 : 10);
+      });
+      floaterText ??=
+        container.querySelector('[data-testid="damage-floater-entry"]')
+          ?.textContent ?? null;
+      flashSeen ||=
+        container.querySelector('[data-testid^="hit-location-flash-own"]') !==
+        null;
+      critSeen ||=
+        container.querySelector('[data-testid="crit-hit-burst"]') !== null;
+      pilotSeen ||=
+        container.querySelector('[data-testid="pilot-wound-flash"]') !== null;
+    }
+    expect(floaterText).toBe('-6 RT');
+    expect(flashSeen).toBe(true);
+    expect(critSeen).toBe(true);
+    expect(pilotSeen).toBe(true);
+  });
+});
+
+describe('last-known facing on the SVG board', () => {
+  it('rotates the sprite to the token’s projected (last observed) facing', () => {
+    renderToken(
+      mechToken('enemy', {
+        fogStatus: 'lastKnown',
+        lastKnownPosition: GHOST_HEX,
+        facing: Facing.Northeast,
+      }),
+      [],
+    );
+    expect(screen.getByTestId('mech-sprite')).toHaveAttribute(
+      'data-facing',
+      `${Facing.Northeast}`,
+    );
+  });
+});

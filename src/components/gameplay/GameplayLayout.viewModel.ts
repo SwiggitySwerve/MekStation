@@ -11,10 +11,18 @@ import {
   type IFogProjection,
   type IUnitStateToTokenFlags,
 } from '@/lib/gameplay/unitStateToToken';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
+/** Facing shown for a last-known contact the viewer never observed. */
+export const NEVER_OBSERVED_CONTACT_FACING = Facing.North;
+
+/** What the viewer last saw of an enemy contact while it was visible. */
+export interface IFogContactObservation {
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+}
 
 export function buildUnitInfoLookup(
   units: IGameSession['units'],
@@ -89,12 +97,14 @@ export interface IBuildGameplayTokensParams {
    * Audit 2026-06-09 G (W5.1a): per-session fog contact memory,
    * threaded in by the host component (GameplayLayout keeps it in a
    * ref keyed by session id). While a fogged enemy is VISIBLE its
-   * position is recorded here; once it drops out of sensor/visual
-   * range the ghost token freezes at that last OBSERVED hex instead
-   * of leaking the live position every render. Optional so legacy
-   * callers without a memory map keep the old live-position fallback.
+   * position and facing are recorded here; once it drops out of
+   * sensor/visual range the ghost token freezes at that last OBSERVED
+   * hex and facing instead of leaking the live values every render.
+   * Optional; without an observation the ghost falls back to the live
+   * position (legacy deployment-intel behavior) and the neutral
+   * `NEVER_OBSERVED_CONTACT_FACING`.
    */
-  readonly fogContactMemory?: Map<string, IHexCoordinate>;
+  readonly fogContactMemory?: Map<string, IFogContactObservation>;
   /** Unit whose activation it is (phase queue projection); marked on the board. */
   readonly activeUnitId?: string | null;
 }
@@ -132,7 +142,10 @@ function recordVisibleFogContact(
     !visibility.isOwnedSide &&
     visibility.isVisibleEnemy
   ) {
-    params.fogContactMemory?.set(unitId, state.position);
+    params.fogContactMemory?.set(unitId, {
+      position: state.position,
+      facing: state.facing,
+    });
   }
 }
 
@@ -145,9 +158,13 @@ function buildFogProjection(
   if (params.config.fogOfWar !== true) return {};
   if (visibility.isOwnedSide) return { sensorRange: DEFAULT_FOG_SENSOR_RANGE };
   if (visibility.isVisibleEnemy) return {};
+  const observed = params.fogContactMemory?.get(unitId);
   return {
     fogStatus: 'lastKnown',
-    lastKnownPosition: params.fogContactMemory?.get(unitId) ?? state.position,
+    lastKnownPosition: observed?.position ?? state.position,
+    // Overrides the live facing on the token, so every board shows the
+    // facing as last observed (fails closed to a neutral default).
+    facing: observed?.facing ?? NEVER_OBSERVED_CONTACT_FACING,
   };
 }
 

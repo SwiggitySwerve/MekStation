@@ -15,7 +15,11 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { buildGameplayTokens } from '../GameplayLayout.viewModel';
+import {
+  buildGameplayTokens,
+  NEVER_OBSERVED_CONTACT_FACING,
+  type IFogContactObservation,
+} from '../GameplayLayout.viewModel';
 
 const SIDE_OWNERS = {
   [GameSide.Player]: 'player-1',
@@ -43,16 +47,18 @@ function makeUnitState({
   id,
   side,
   position,
+  facing = Facing.Southeast,
 }: {
   readonly id: string;
   readonly side: GameSide;
   readonly position: { readonly q: number; readonly r: number };
+  readonly facing?: Facing;
 }): IUnitGameState {
   return {
     id,
     side,
     position,
-    facing: Facing.Southeast,
+    facing,
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
@@ -150,14 +156,16 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
    */
   function buildTargetToken(
     targetPos: IHexCoordinate,
-    fogContactMemory: Map<string, IHexCoordinate>,
+    fogContactMemory: Map<string, IFogContactObservation>,
     grid: IHexGrid,
+    targetFacing: Facing = Facing.Southeast,
   ) {
     const currentState = makeState();
     currentState.units.target = makeUnitState({
       id: 'target',
       side: GameSide.Opponent,
       position: targetPos,
+      facing: targetFacing,
     });
     const { session, visibilityState } = makeSession(currentState, grid);
     const tokens = buildGameplayTokens({
@@ -181,7 +189,7 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
 
   it('freezes the ghost at the last observed hex while the contact moves unseen', () => {
     const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IHexCoordinate>();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
 
     // 1) Contact observed in the open at (0,1).
     const seen = buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid);
@@ -209,7 +217,7 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
 
   it('re-arms the ghost position after the contact is re-acquired', () => {
     const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IHexCoordinate>();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
 
     buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid); // observed
     buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid); // lost
@@ -228,7 +236,7 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
 
   it('falls back to the live position for a never-observed contact', () => {
     const grid = makeWoodsGrid();
-    const fogContactMemory = new Map<string, IHexCoordinate>();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
 
     // Contact starts hidden and was never observed — the only known
     // intel is the deployment-time position, which is what legacy
@@ -238,6 +246,69 @@ describe('buildGameplayTokens fog contact memory (audit 2026-06-09 W5.1a)', () =
       fogStatus: 'lastKnown',
       lastKnownPosition: { q: 3, r: 0 },
     });
+  });
+
+  it('keeps the last observed facing while the contact turns unseen', () => {
+    const grid = makeWoodsGrid();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
+
+    const seen = buildTargetToken(
+      { q: 0, r: 1 },
+      fogContactMemory,
+      grid,
+      Facing.Northeast,
+    );
+    expect(seen?.facing).toBe(Facing.Northeast);
+
+    // Hidden behind the woods, it turns twice: the ghost keeps Northeast.
+    const hidden = buildTargetToken(
+      { q: 3, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.South,
+    );
+    expect(hidden).toMatchObject({
+      fogStatus: 'lastKnown',
+      facing: Facing.Northeast,
+    });
+    const turnedAgain = buildTargetToken(
+      { q: 4, r: 0 },
+      fogContactMemory,
+      grid,
+      Facing.Northwest,
+    );
+    expect(turnedAgain?.facing).toBe(Facing.Northeast);
+  });
+
+  it('shows the live facing again once the contact is back in view', () => {
+    const grid = makeWoodsGrid();
+    const fogContactMemory = new Map<string, IFogContactObservation>();
+
+    buildTargetToken({ q: 0, r: 1 }, fogContactMemory, grid, Facing.Northeast);
+    buildTargetToken({ q: 3, r: 0 }, fogContactMemory, grid, Facing.South);
+    const reacquired = buildTargetToken(
+      { q: 0, r: 2 },
+      fogContactMemory,
+      grid,
+      Facing.Southwest,
+    );
+    expect(reacquired?.fogStatus).toBeUndefined();
+    expect(reacquired?.facing).toBe(Facing.Southwest);
+  });
+
+  it('shows a never-observed contact at the neutral facing, not its live one', () => {
+    const grid = makeWoodsGrid();
+    const neverSeen = buildTargetToken(
+      { q: 3, r: 0 },
+      new Map<string, IFogContactObservation>(),
+      grid,
+      Facing.South,
+    );
+    expect(neverSeen).toMatchObject({
+      fogStatus: 'lastKnown',
+      facing: NEVER_OBSERVED_CONTACT_FACING,
+    });
+    expect(NEVER_OBSERVED_CONTACT_FACING).not.toBe(Facing.South);
   });
 });
 
