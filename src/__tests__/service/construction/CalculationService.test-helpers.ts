@@ -10,6 +10,7 @@
 
 import { CalculationService } from '@/services/construction/CalculationService';
 import { IEditableMech } from '@/services/construction/MechBuilderService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -24,6 +25,12 @@ import {
 
 describe('CalculationService', () => {
   let service: CalculationService;
+
+  // Heat reads need weapon data; calculateHeatProfile throws before the
+  // registry hydrates instead of reporting a silent 0.
+  beforeAll(async () => {
+    await getEquipmentRegistry().initialize();
+  });
 
   beforeEach(() => {
     service = new CalculationService();
