@@ -127,6 +127,57 @@ const DRAFT_METADATA = new Set([
   'bvBreakdown',
 ]);
 
+/**
+ * STEP-4-ACCEPTANCE F1 (crew half, 3.2-vd 4a-1): vehicle crew is derived from
+ * the design, so neither vehicle save fingerprint compares it (draft root
+ * `crewSize`, library `vehicleEditor.crewSize`). Every other key still counts.
+ */
+const VEHICLE_DRAFT_CREW_KEY = 'crewSize';
+
+/**
+ * A stored vehicle receipt keeps its literal bytes; comparison reads it without
+ * its crew. An unparseable receipt is compared as stored, so it stays changed.
+ */
+function withoutVehicleCrew(fingerprint: string, library: boolean): string {
+  let value: unknown;
+  try {
+    value = JSON.parse(fingerprint);
+  } catch {
+    return fingerprint;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return fingerprint;
+  const record = value as Record<string, unknown>;
+  if (!library)
+    return stringifyUnitSaveFingerprint({
+      ...record,
+      [VEHICLE_DRAFT_CREW_KEY]: undefined,
+    });
+  const editor = record.vehicleEditor;
+  return editor && typeof editor === 'object' && !Array.isArray(editor)
+    ? stringifyUnitSaveFingerprint({
+        ...record,
+        vehicleEditor: { ...editor, crewSize: undefined },
+      })
+    : fingerprint;
+}
+
+function comparableReceipt(
+  editor: UnitSaveEditor,
+  receipt: ILibrarySaveReceipt,
+): ILibrarySaveReceipt {
+  if (editor.store !== 'vehicle') return receipt;
+  return {
+    ...receipt,
+    fingerprint: withoutVehicleCrew(receipt.fingerprint, true),
+    ...(receipt.draftFingerprint === undefined
+      ? {}
+      : {
+          draftFingerprint: withoutVehicleCrew(receipt.draftFingerprint, false),
+        }),
+  };
+}
+
 /** Field joins belong in the persisted projection; undefined stays absent in canonical JSON. */
 export function getEditorDraftFingerprint(editor: UnitSaveEditor): string {
   if (editor.store === 'battlemech')
@@ -134,7 +185,11 @@ export function getEditorDraftFingerprint(editor: UnitSaveEditor): string {
   const projection = persistedProjection(normalizedEditor(editor));
   return stringifyUnitSaveFingerprint(
     Object.fromEntries(
-      Object.entries(projection).filter(([key]) => !DRAFT_METADATA.has(key)),
+      Object.entries(projection).filter(
+        ([key]) =>
+          !DRAFT_METADATA.has(key) &&
+          !(editor.store === 'vehicle' && key === VEHICLE_DRAFT_CREW_KEY),
+      ),
     ),
   );
 }
@@ -161,6 +216,9 @@ export function getEditorLibraryFingerprint(editor: UnitSaveEditor): string {
     ...data,
     id: '',
     sourceDefinition: undefined,
+    ...('vehicleEditor' in data && data.vehicleEditor
+      ? { vehicleEditor: { ...data.vehicleEditor, crewSize: undefined } }
+      : {}),
   });
 }
 
@@ -179,15 +237,21 @@ export function getEditorLibrarySavePatch(
   current: UnitSaveEditor,
   receipt: ILibrarySaveReceipt,
 ): ReturnType<typeof getUnitLibrarySavePatch> {
-  return getUnitLibrarySavePatch(receipt, getEditorDraftFingerprint(current));
+  return getUnitLibrarySavePatch(
+    comparableReceipt(current, receipt),
+    getEditorDraftFingerprint(current),
+  );
 }
 
 export function getEditorSaveState(
   editor: UnitSaveEditor,
   draft: SaveState['draft'] = 'pending',
 ): SaveState {
+  const receipt = editor.state.librarySave;
   return getUnitSaveState(
-    editor.state,
+    receipt
+      ? { ...editor.state, librarySave: comparableReceipt(editor, receipt) }
+      : editor.state,
     editor.state.librarySave ? getEditorLibraryFingerprint(editor) : '',
     editor.state.librarySave ? getEditorDraftFingerprint(editor) : undefined,
     draft,
