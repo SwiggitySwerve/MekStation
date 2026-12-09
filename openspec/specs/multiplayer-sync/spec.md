@@ -618,3 +618,156 @@ and existing superseded authority history.
 - **THEN** continued delivery SHALL NOT collide with superseded durable slots
 - **AND** a non-contiguous durable record SHALL be rejected on reload so resume falls back to full replay instead of restoring a shifted mapping
 
+### Requirement: Campaign Catch-Up and Live Delivery Have No Subscription Gap
+The server SHALL establish a buffered live subscription and capture a high-water mark through a coordinated boundary in which buffering is active before the journal head is observed. It SHALL complete authorized campaign catch-up through that mark, then drain contiguous buffered delivery above it with overlap deduplication. Each viewer SHALL receive a contiguous delivery sequence that does not reveal hidden authority gaps.
+
+#### Scenario: Event commits during catch-up
+- **WHEN** a new campaign event commits while a client is replaying through the captured high-water mark
+- **THEN** the server SHALL buffer or resynchronize that viewer
+- **AND** the client SHALL not apply the live event ahead of a missing authorized delivery
+
+#### Scenario: Event commits while the high-water boundary is established
+- **WHEN** an event commits after buffering is active but before the journal head is captured
+- **THEN** it SHALL appear in catch-up, the buffer, or both
+- **AND** overlap deduplication SHALL deliver it exactly once without a replay/live gap
+
+#### Scenario: Viewer acknowledges only applied events
+- **WHEN** a projected event fails validation or reducer application
+- **THEN** the client SHALL not advance its acknowledgement cursor
+- **AND** the server SHALL resume from the highest durable contiguous acknowledgement
+
+### Requirement: Reconnect request does not wait forever
+
+A guest that has sent a `reconnect-request` SHALL stop waiting when the host
+does not answer. The guest SHALL start a wait when the request is sent and
+restart it on every `replay-stream` chunk for the match, and the final chunk
+(`done: true`) SHALL end it. When the wait elapses, the guest SHALL show its
+locally logged board and enter the host-pending state through the same path as
+the pre-request host timeout; a match already `aborted` SHALL stay aborted.
+A chunk that fails to apply SHALL be logged and SHALL NOT prevent later chunks
+from being applied.
+
+#### Scenario: Host never answers the request
+
+- **GIVEN** a guest that sent a reconnect request
+- **WHEN** no replay chunk arrives within the wait
+- **THEN** the guest SHALL hydrate from its local match log and enter host-pending
+
+#### Scenario: Replay chunks keep arriving
+
+- **GIVEN** a guest receiving a multi-chunk replay
+- **WHEN** each non-final chunk arrives before the wait elapses
+- **THEN** the wait SHALL restart and the guest SHALL NOT enter host-pending
+
+#### Scenario: One chunk fails to apply
+
+- **GIVEN** a final chunk whose application throws
+- **WHEN** a later final chunk arrives
+- **THEN** the later chunk SHALL still be applied
+
+### Requirement: Wrong-match reconnect is surfaced to the guest
+
+A guest with a pending reconnect request SHALL treat a `peer-rejected`
+envelope with reason `wrong-match` as a rejection of that request, before any
+replay chunk has arrived: it SHALL stop waiting and redirect to the lobby.
+Other `peer-rejected` reasons, and `wrong-match` outside that window, SHALL be
+ignored by the reconnect session. No envelope kind or field is added.
+
+#### Scenario: Host answers wrong-match
+
+- **GIVEN** a guest that sent a reconnect request and received no replay chunk
+- **WHEN** a `peer-rejected` envelope with reason `wrong-match` arrives
+- **THEN** the guest SHALL redirect to the lobby and stop its wait
+
+### Requirement: Closed lobby is inert and its host reopens it
+
+A P2P lobby marked `closed` before launch SHALL NOT be launchable. While
+`closed`, the lobby SHALL reject `joinGuest`, `setReady`, loadout and map
+edits, `setHostSide` and `launch` with a local `lobby-closed` rejection and
+SHALL leave its state unchanged, and `canLaunchLobby` SHALL be false. The
+lobby panel SHALL say "This lobby is closed" and disable ready, launch, loadout
+and map controls. A peer SHALL NOT close the lobby because it sees itself
+missing from awareness, and a lobby that is already closed SHALL NOT be
+rewritten by a later peer disconnect. On a host route, a lobby that is
+`closed` with no `matchId` SHALL be replaced by a fresh lobby owned by the
+local peer, whether the close arrived live from a guest or was restored from
+persistence. A launched lobby (`matchId` set) SHALL never be replaced.
+
+#### Scenario: Closed lobby cannot launch
+
+- **GIVEN** a lobby with both sides ready that is marked `closed`
+- **WHEN** the host launches
+- **THEN** the launch SHALL be rejected as `lobby-closed` and no `matchId` SHALL be written
+- **AND** building a session from that lobby SHALL fail
+
+#### Scenario: Guest closes the lobby while the host is present
+
+- **GIVEN** a host on the lobby page and a guest that no longer sees the host
+- **WHEN** the guest marks the lobby `closed`
+- **THEN** the host SHALL replace it with a fresh open lobby it owns
+
+#### Scenario: Returning host finds a persisted closed lobby
+
+- **GIVEN** the room's persisted lobby state is `closed` with no `matchId`
+- **WHEN** the host opens the lobby page on a host route
+- **THEN** the host SHALL start a fresh open lobby for its own peer id
+- **AND** a guest route SHALL leave the closed state unchanged
+
+#### Scenario: Peer sees only itself missing
+
+- **GIVEN** an open lobby
+- **WHEN** the local peer reports its own id as disconnected
+- **THEN** the lobby SHALL remain open
+
+### Requirement: P2P full reconnect baseline replaces held history
+
+The guest SHALL persist a full reconnect baseline, hydrate a session from that durable log, and adopt the rebuilt session before returning live. This SHALL replace held interactive history even when the held log is a matching prefix. The guest SHALL NOT append a full baseline onto held interactive history.
+
+#### Scenario: Reloaded guest holds a matching prefix
+
+- **GIVEN** a guest holds twelve events in memory and the same twelve in storage
+- **WHEN** the host completes a full twenty-event baseline, including across multiple chunks
+- **THEN** the guest SHALL hold exactly the host's twenty events with unique ids and increasing sequences
+- **AND** its derived state SHALL equal the host's state
+- **AND** persistence SHALL complete before hydration and adoption
+
+#### Scenario: Divergent held history
+
+- **GIVEN** the guest's stored log diverges from a full host baseline
+- **WHEN** reconciliation discards the divergent log
+- **THEN** the guest SHALL persist the baseline and adopt a rebuilt session through the same recovery path
+
+#### Scenario: Tail replay
+
+- **GIVEN** the guest requested only events after its local cursor
+- **WHEN** a matching tail completes
+- **THEN** the guest SHALL append admitted tail events without replacing the held session
+
+### Requirement: Gameplay event append identity and order
+
+The shared gameplay append boundary SHALL return the unchanged session for an existing id with identical serialized content, independent of object key order. It SHALL throw a named error for an existing id with different content or a new event whose sequence does not strictly exceed the held tail. These failures SHALL leave the held session unchanged. Increasing sequence gaps SHALL remain accepted.
+
+#### Scenario: Identical event redelivery
+
+- **GIVEN** a session already contains an event
+- **WHEN** that event is appended again, including after JSON transport
+- **THEN** the boundary SHALL preserve the session, event count, derived state and update timestamp
+
+#### Scenario: Identity collision
+
+- **GIVEN** a session contains an event id
+- **WHEN** an event with that id and different content is appended
+- **THEN** the boundary SHALL throw GameEventIdCollisionError before mutation
+
+#### Scenario: Out-of-order or occupied sequence
+
+- **GIVEN** a session ends at sequence twenty
+- **WHEN** a new event id arrives at sequence twenty or earlier
+- **THEN** the boundary SHALL throw GameEventSequenceError before mutation
+
+#### Scenario: New increasing sequence
+
+- **GIVEN** a session ends at sequence twenty
+- **WHEN** a new event id arrives at sequence twenty-one or later
+- **THEN** the boundary SHALL append it and derive state exactly once
+

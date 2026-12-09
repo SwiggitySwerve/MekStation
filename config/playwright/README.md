@@ -7,7 +7,12 @@ the runner rejects an invocation that changes any of those policies.
 Every invocation collects the live Chromium census. First-attempt passing
 durations in `ci-durations.json` are scheduling weights, never cached test
 results. A new test without a weight still runs and gets the largest recorded
-weight. Missing specs, duplicates, collection errors or invalid weights fail.
+weight; a test the census lists as skipped (`test.skip`/`test.fixme`) never
+runs, so when it has no recorded weight it weighs nothing instead (a skipped
+test that still has a recorded weight keeps it until the weights are
+refreshed). A `test.fail()` test's first-attempt expected failure
+is recorded like a pass. Missing specs, duplicates, collection errors or
+invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
 shards (`--shard=<i>/<n>`, n from 2 to 6; PR Checks runs 4), across suite
@@ -20,14 +25,15 @@ dependency, keep its whole group together before introducing that dependency.
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
 against the same plan. The original gate retries remain zero with retained
-failure traces; library and smoke retain their existing configured retries.
-The three suites still run sequentially in this slice.
+failure traces; the library-smoke suite (the customizer library and the
+tactical-map smoke in one 4-worker run) retains its configured retries. The
+gate suite runs before it.
 
 CI uploads each shard's plan and JSON reports for three days. Refresh weights
 from downloaded reports, then review and format the generated JSON:
 
 ```sh
-node scripts/playwright/record-ci-e2e-durations.mjs RUN_ID path/to/gates.json path/to/library.json path/to/smoke.json > config/playwright/ci-durations.json
+node scripts/playwright/record-ci-e2e-durations.mjs RUN_ID path/to/gates.json path/to/library-smoke.json > config/playwright/ci-durations.json
 ```
 
 Include all suite reports from every shard; multiple runs use comma-separated
@@ -36,7 +42,7 @@ checks its complete native selection without starting a server or browser.
 
 The wrapper overrides step-level `PLAYWRIGHT_HTML_OUTPUT_DIR` and
 `PLAYWRIGHT_JSON_OUTPUT_FILE`: each suite owns `playwright-report-SUITE` and
-`e2e-timings/SUITE.json`. The failure upload includes the smoke HTML folder.
+`e2e-timings/SUITE.json`. The failure upload includes the library-smoke HTML folder.
 `e2e-timings/listing-SUITE.json` records each census/selection collection and its
 total wall time, so after-run samples count the listing overhead (up to six
 collections per shard) as well as browser/server time and job setup.
@@ -55,6 +61,17 @@ Only the recorder writes the weights, from Nightly JSON reports of all shards:
 ```sh
 node scripts/playwright/record-ci-e2e-durations.mjs --suite-set nightly RUN_ID path/to/shard1.json path/to/shard2.json path/to/shard3.json > config/playwright/nightly-durations.json
 ```
+
+Nightly Validation runs three shards (`Full E2E Shard (chromium, I/3)`), each
+uploading `nightly-e2e-timings-I` (its plan and `nightly.json`, the reports to
+reseed from). The `Full E2E Suite (chromium)` job then runs
+`summarize-nightly-shards.mjs`: it fails unless every shard succeeded and the
+shards' executed tests equal a fresh census of the same head exactly, and it
+prints merged first-attempt and retry-only lists.
+
+The first seed comes from one unsharded run (44284322346, converted from its
+HTML report). After the first green sharded Nightly, reseed from the three
+`nightly-e2e-timings-I/nightly.json` reports, adding green runs as they come.
 
 ## Shared-flow map schema
 
