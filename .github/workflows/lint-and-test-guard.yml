@@ -28,7 +28,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ci-report-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}
+  # A requested non-PR run starts no job; its own group keeps it from
+  # replacing a pending completed guard for the same branch.
+  group: ${{ github.event.action == 'requested' && github.event.workflow_run.event != 'pull_request' && format('ci-report-noop-{0}', github.run_id) || format('ci-report-{0}-{1}', github.repository, github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 
 jobs:
