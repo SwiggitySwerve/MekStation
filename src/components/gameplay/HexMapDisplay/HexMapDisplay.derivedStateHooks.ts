@@ -16,6 +16,7 @@ import { isometricDepthKey } from './projection';
 interface ActiveMapAnimation {
   readonly kind?: string;
   readonly mapId: string;
+  readonly holdsPhaseAdvance?: boolean;
 }
 
 export function useRenderedHexes({
@@ -45,6 +46,11 @@ export function useSelectedToken(
   return useMemo(() => tokens.find((t) => t.isSelected) ?? null, [tokens]);
 }
 
+/**
+ * Is a move the player is waiting on (their own commit) animating? Cosmetic
+ * AI tweens (`holdsPhaseAdvance: false`) don't count, so they never blink the
+ * LOS and firing-arc overlays off.
+ */
 export function useHasActiveMovementAnimation({
   activeAnimations,
   mapId,
@@ -56,7 +62,9 @@ export function useHasActiveMovementAnimation({
     () =>
       activeAnimations.some(
         (animation) =>
-          animation.mapId === mapId && animation.kind === 'movement',
+          animation.mapId === mapId &&
+          animation.kind === 'movement' &&
+          animation.holdsPhaseAdvance !== false,
       ),
     [activeAnimations, mapId],
   );
