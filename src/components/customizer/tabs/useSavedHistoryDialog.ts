@@ -13,6 +13,7 @@ import { getSavedHistoryDisabledReason } from './savedHistoryAccess';
 
 export interface HistoryDialogState {
   isOpen: boolean;
+  tabId: string;
   libraryId: string;
   unitName: string;
   currentVersion: number;
@@ -26,6 +27,7 @@ interface ISavedHistoryBinding {
 
 const INITIAL_HISTORY_DIALOG: HistoryDialogState = {
   isOpen: false,
+  tabId: '',
   libraryId: '',
   unitName: '',
   currentVersion: 0,
@@ -86,6 +88,7 @@ export function useSavedHistoryDialog(
       };
       setHistoryDialog({
         isOpen: true,
+        tabId,
         libraryId: librarySave.id,
         unitName: store.getState().name,
         currentVersion: librarySave.version,

@@ -18174,9 +18174,6 @@
       "taskKeys": [],
       "behavior": "Tactical imports nothing above it at runtime, and oxlint enforces it. acar.ts:6 (src/lib/combat/acar.ts imports the PersonnelStatus enum from @/types/campaign/enums, a campaign path) is removed without editing src/types/campaign: the enum's only use in acar.ts is determineCasualties (:275-300, the statuses at :290-294), which is called only by resolveScenario (exported at :326; the call at :361, whose result it turns into personnelCasualties at :368-371, reading only the map's keys) and by the test helpers, and acar.ts is imported only by tests (git grep: its only importer is src/lib/combat/__tests__/acar.test-helpers.ts, which acar.test.ts imports), so no production code path reaches it. The unit records which of two options it takes: delete determineCasualties together with resolveScenario and their test rows, or pass the three statuses in as a parameter. Then, if U73 left tactical at 0 runtime violations in the gate, tactical's no-restricted-imports override goes to error; otherwise the receipt names the remaining statements and the override waits. Red-first: a scripts/__tests__ jest pin runs the gate and asserts that tactical reports no runtime violation from acar.ts (red today), and a second jest pin runs oxlint on a temp tactical-file fixture with a deliberate '@/types/campaign/...' import and expects an error once the override is at error; the gate's tactical count today and after is recorded. Main proof, with U71 and U72 the rest of the analysis's Phase 2 exit criterion: construction, printing and tactical show 0 runtime violations in the gate and their overrides are at error.",
       "ownershipPaths": [
-        "src/lib/combat/acar.ts",
-        "src/lib/combat/__tests__/acar.test.ts",
-        "src/lib/combat/__tests__/acar.test-helpers.ts",
         ".oxlintrc.json",
         "scripts/__tests__"
       ],
@@ -18210,6 +18207,15 @@
         "at": "2026-09-23T02:11:01.566Z",
         "cause": "prerequisite not yet main-verified: U73 main-verified or parked (the tactical override waits for U73's statements); --next cannot express a unit dependency, so the parent checks it at admission",
         "nextIndependentAction": "the docs(roadmap) edit that records the prerequisite's main proof returns this unit to planned; --next cannot express a unit-to-unit dependency, so the ledger holds it blocked until then"
+      },
+      "ownershipAmended20261209": {
+        "at": "2026-12-09T17:55:06.000Z",
+        "removed": [
+          "src/lib/combat/acar.ts",
+          "src/lib/combat/__tests__/acar.test.ts",
+          "src/lib/combat/__tests__/acar.test-helpers.ts"
+        ],
+        "reason": "W1.4-specs, PR #3488, under owner default D-g32 (gap-report row SA4: ACAR is dead code); the Engine lead's spec housekeeping. The three files are deleted: nothing outside ACAR's own tests imported src/lib/combat/acar.ts, and auto-resolve runs the full engine. That delivers U74's acar.ts half by the unit's own first option (delete determineCasualties with resolveScenario and their test rows). U74 keeps .oxlintrc.json and scripts/__tests__ for the tactical no-restricted-imports override and its pins, and stays blocked on U73."
       }
     },
     {

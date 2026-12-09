@@ -54,6 +54,28 @@ export const TERRAIN_VISUAL_KEYS: readonly TerrainVisualKey[] = [
 ] as const;
 
 /**
+ * Base (background) fill of each terrain art symbol. The SVG board paints
+ * these under the symbol detail; the 3D battle view uses them as ground
+ * colours so both boards read the same.
+ */
+export const TERRAIN_ART_BASE_FILLS: Readonly<
+  Record<TerrainVisualKey, string>
+> = {
+  clear: '#e6f4d8',
+  'light-woods': '#d8e9c4',
+  'heavy-woods': '#b8d4a0',
+  'light-building': '#d4d4d4',
+  'medium-building': '#c4c4c4',
+  'heavy-building': '#b5b5b5',
+  'hardened-building': '#a6a6a6',
+  'shallow-water': '#bce3f5',
+  'deep-water': '#2a5a8a',
+  rough: '#cdbfa6',
+  rubble: '#9c938a',
+  pavement: '#bfbcb7',
+};
+
+/**
  * Map each visual key to the public URL of its SVG asset. The asset
  * lives on disk at `public/sprites/terrain/<key>.svg`. Next.js serves
  * the `public/` folder at root, so the URL is stable at

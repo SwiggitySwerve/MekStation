@@ -10,6 +10,7 @@ import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalo
 import { getAmmunitionWeightEntry } from '@/utils/construction/equipmentBV/resolution';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 
+import { isSmallSupportVehicle } from './engine';
 import { getVehicleHeatNeutralWeaponHeat } from './mountedWeight';
 import {
   computePowerAmplifierWeight,
@@ -125,7 +126,11 @@ export function computeSupportPayloadWeights(
     // TestSupportVehicle.java:980-988: a small vehicle's weapon beyond its first
     // clip adds (size - 1) x the infantry weapon's ammunition weight, a Java
     // constant the catalog does not carry. Report it, never guess it.
-    if (unit.tonnage < 5 && weapon && getMountSourceSize(mount.equipmentId) > 1)
+    if (
+      isSmallSupportVehicle(unit.tonnage) &&
+      weapon &&
+      getMountSourceSize(mount.equipmentId) > 1
+    )
       unresolved.push(`${mount.equipmentId} (clip ammunition mass)`);
     const energy =
       weapon &&
@@ -189,7 +194,7 @@ export function computeSupportPayloadWeights(
   }));
   applyVehicleMountMechanismWeights(mechanisms, {
     baseChassisWeight: unit.baseChassisSponsonPintleWeight,
-    kilograms: unit.tonnage < 5,
+    kilograms: isSmallSupportVehicle(unit.tonnage),
   });
   applyVehicleDumperWeights(mechanisms, {
     tonnage: unit.tonnage,
@@ -205,7 +210,7 @@ export function computeSupportPayloadWeights(
   const sum = (predicate: (mount: (typeof mounts)[number]) => boolean) =>
     mounts.filter(predicate).reduce((n, m) => n + m.weight, 0);
   const weapons = sum((m) => m.weapon),
-    ammo = unit.tonnage < 5 ? 0 : sum((m) => m.ammo);
+    ammo = isSmallSupportVehicle(unit.tonnage) ? 0 : sum((m) => m.ammo);
   // At this pin hasFlag(EXCLUDE) requires ALL flags (EquipmentBitSet.java:81-91),
   // so individual fire controls remain in misc, despite the stale exclusion comment.
   for (const mount of mounts)
@@ -229,36 +234,35 @@ export function computeSupportPayloadWeights(
   // TestSupportVehicle.java:917-931: no free sinks, none for a small vehicle.
   // The load is the one shared with the combat/editor path (insulators,
   // capacitors and miscellaneous heat included).
-  const heatLoad =
-    unit.tonnage < 5
-      ? 0
-      : sumVehicleHeatLoad(
-          mounts.map((m, order) => ({
-            id: 'id' in m ? (m.id ?? '') : '',
-            location: m.location,
-            order,
-            laser: m.laser,
-            linked: false,
-            insulated: false,
-            capacitor: false,
-            heat: m.heat,
-            miscHeatExcluded: m.miscHeatExcluded,
-          })),
-          {
-            year: unit.metadata.year,
-            engineType: decodeBlkVehicleEngine(unit.engineType, false),
-          },
-        );
+  const heatLoad = isSmallSupportVehicle(unit.tonnage)
+    ? 0
+    : sumVehicleHeatLoad(
+        mounts.map((m, order) => ({
+          id: 'id' in m ? (m.id ?? '') : '',
+          location: m.location,
+          order,
+          laser: m.laser,
+          linked: false,
+          insulated: false,
+          capacitor: false,
+          heat: m.heat,
+          miscHeatExcluded: m.miscHeatExcluded,
+        })),
+        {
+          year: unit.metadata.year,
+          engineType: decodeBlkVehicleEngine(unit.engineType, false),
+        },
+      );
   if (heatLoad === null) unresolved.push('heat sink load');
   const heatSinks = heatLoad ?? 0;
   const powerAmplifiers =
-    unit.tonnage < 5 ||
+    isSmallSupportVehicle(unit.tonnage) ||
     !requiresPowerAmplifiers(decodeBlkVehicleEngine(unit.engineType, false))
       ? 0
       : computePowerAmplifierWeight(sum((m) => m.energy)); // TestSupportVehicle.java:871-901
   const turret = (location: string) => {
     const weight = sum((m) => !m.ammo && m.location === location);
-    return unit.tonnage < 5
+    return isSmallSupportVehicle(unit.tonnage)
       ? Math.ceil((weight / 10) * 1000) / 1000
       : computeTurretWeight(TurretType.SINGLE, weight);
   };

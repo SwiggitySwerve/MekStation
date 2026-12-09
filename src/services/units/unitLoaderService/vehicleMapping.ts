@@ -9,6 +9,7 @@ import { resolveVehicleContractLocation } from '@/services/conversion/vehicleCon
 import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { getUnitIndexWeightClass } from '@/services/units/unitWeightClass';
 import { setTurretTypeLogic } from '@/stores/useVehicleStore.actions';
+import { withDerivedVehicleCrew } from '@/stores/vehicleCrewDerivation';
 import {
   createDefaultVehicleState,
   createVehicleMountedEquipment,
@@ -34,6 +35,7 @@ import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
   isLargeSupportVehicle,
+  isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
   getPrimaryVehicleTurretType,
@@ -250,7 +252,7 @@ export function normalizeVehicleConfiguration(
             // Same fallback as SupportVehicleUnitHandler: armor, then
             // structural tech rating, then F (index 5).
             armorTechRating,
-            tonnage < 5, // RoundWeight.usesKilogramStandard: small support
+            isSmallSupportVehicle(tonnage), // RoundWeight.usesKilogramStandard
           )
         : computeVehicleArmorWeight(totalArmor, armorType),
     barRating,
@@ -308,7 +310,8 @@ export function mapToVehicleState(input: unknown): VehicleState {
     id: generateUnitId(),
     createdAt: Date.now(),
   });
-  return {
+  // Crew is derived from the design by the one owner, never read from the source.
+  return withDerivedVehicleCrew({
     ...state,
     ...mapUnitTechBaseIdentity('vehicles', definition),
     equipment: state.equipment.map((item) => ({
@@ -319,7 +322,7 @@ export function mapToVehicleState(input: unknown): VehicleState {
         ? `${state.id}-${item.linkedAmmoId}`
         : item.linkedAmmoId,
     })),
-  };
+  });
 }
 
 type VehicleEquipmentSource = NonNullable<
