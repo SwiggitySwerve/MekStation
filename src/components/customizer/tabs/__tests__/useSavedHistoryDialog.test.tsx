@@ -84,6 +84,7 @@ describe('useSavedHistoryDialog', () => {
     act(() => result.current.openHistoryDialog(UNIT_ID));
     expect(result.current.historyDialog).toMatchObject({
       isOpen: true,
+      tabId: UNIT_ID,
       libraryId: 'library-atlas',
       currentVersion: 2,
     });
@@ -97,6 +98,13 @@ describe('useSavedHistoryDialog', () => {
       libraryId: 'library-atlas',
       version: 1,
       isCurrent: expect.any(Function),
+    });
+
+    act(() => result.current.closeHistoryDialog());
+    expect(result.current.historyDialog).toMatchObject({
+      isOpen: false,
+      tabId: '',
+      libraryId: '',
     });
   });
 

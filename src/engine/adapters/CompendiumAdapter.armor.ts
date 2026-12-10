@@ -1,22 +1,9 @@
 import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
-import {
-  buildMechStructureForTonnage,
-  type IMechStructureOptions,
-} from '@/utils/gameplay/damage';
 
 function toLowerLocation(upperKey: string): string {
   return (
     CATALOG_TO_RUNNER_LOC[upperKey] ?? upperKey.toLowerCase().replace(/ /g, '_')
   );
-}
-
-export function getStructureForTonnage(
-  tonnage: number,
-  options?: Pick<IMechStructureOptions, 'isTripod'>,
-): Record<string, number> {
-  return buildMechStructureForTonnage(tonnage, {
-    isTripod: options?.isTripod,
-  });
 }
 
 export function extractArmor(

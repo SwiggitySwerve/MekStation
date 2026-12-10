@@ -182,6 +182,10 @@ export class MatchHostRegistry {
       });
       if (generation !== this.generation) return null;
       host = ServerMatchHost.create(matchId, this.store, bootstrap);
+      // A host whose opening events were refused has closed itself and
+      // must never be registered or handed to a socket.
+      await host.whenOpeningSaved();
+      if (generation !== this.generation) return null;
     } catch (e) {
       // eslint-disable-next-line no-console
       console.warn(`[MatchHostRegistry] failed to bootstrap ${matchId}`, e);

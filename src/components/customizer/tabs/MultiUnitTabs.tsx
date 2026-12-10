@@ -13,6 +13,7 @@ import {
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { UnsavedChangesDialog } from '@/components/customizer/dialogs/UnsavedChangesDialog';
 import { useToast } from '@/components/shared/Toast';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
@@ -72,16 +73,22 @@ type TargetedSaveUnitDialogProps = Omit<
   | 'isRefreshingLossDiagnostics'
 >;
 
-function StoreValidatedSaveUnitDialog(
-  props: TargetedSaveUnitDialogProps,
-): React.ReactElement {
+function StoreValidatedSaveUnitDialog({
+  catalogReady,
+  ...props
+}: TargetedSaveUnitDialogProps & {
+  catalogReady: boolean;
+}): React.ReactElement {
   const constructionValidation = useUnitValidation();
   const { entries, isRefreshing, source, armorSaveLoss } =
     useUnitLoadDiagnostics();
   return (
     <SaveUnitDialog
       {...props}
-      constructionValidation={constructionValidation}
+      constructionValidation={{
+        ...constructionValidation,
+        isLoading: constructionValidation.isLoading || !catalogReady,
+      }}
       unrecoveredCriticalSlots={entries}
       criticalSlotSource={source}
       armorSaveLoss={armorSaveLoss}
@@ -97,10 +104,18 @@ export function TargetedSaveUnitDialog(
   const unitType = useTabManagerStore(
     (s) => s.tabs.find((tab) => tab.id === props.currentUnitId)?.unitType,
   );
+  // This dialog is the only way into a library write. A reloaded draft can be
+  // saved before the equipment catalog loads, and the writer resolves native
+  // ammunition tokens through it, so a click waits until it is ready.
+  const { isReady: catalogReady } = useEquipmentRegistry();
   const state =
     props.isOpen && props.currentUnitId
       ? getLibrarySaveStore(props.currentUnitId, unitType)?.getState()
       : undefined;
+  // The closed and native branches render the same element type in the same
+  // place; a key per open session gives each opening a fresh dialog, so its
+  // first paint already shows this unit's names, never the previous state.
+  const session = props.isOpen ? `open:${props.currentUnitId ?? ''}` : 'closed';
   if (state && !('configuration' in state)) {
     // Native saves use the validated editor/contract serializers. Construction
     // diagnostics in the native editors remain separate from persistence.
@@ -113,10 +128,11 @@ export function TargetedSaveUnitDialog(
     }
     return (
       <SaveUnitDialog
+        key={session}
         {...props}
         constructionValidation={{
           isValid,
-          isLoading: false,
+          isLoading: !catalogReady,
           isValidating: false,
           errorCount: isValid ? 0 : 1,
         }}
@@ -130,6 +146,7 @@ export function TargetedSaveUnitDialog(
   if (!targetStore) {
     return (
       <SaveUnitDialog
+        key={session}
         {...props}
         constructionValidation={{
           isValid: false,
@@ -143,7 +160,7 @@ export function TargetedSaveUnitDialog(
 
   return (
     <UnitStoreContext.Provider value={targetStore}>
-      <StoreValidatedSaveUnitDialog {...props} />
+      <StoreValidatedSaveUnitDialog {...props} catalogReady={catalogReady} />
     </UnitStoreContext.Provider>
   );
 }
@@ -311,6 +328,7 @@ export function MultiUnitTabs({
 
       <SavedHistoryDialog
         isOpen={historyDialog.isOpen}
+        tabId={historyDialog.tabId}
         libraryId={historyDialog.libraryId}
         unitName={historyDialog.unitName}
         currentVersion={historyDialog.currentVersion}

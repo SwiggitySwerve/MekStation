@@ -1,26 +1,32 @@
+import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
 import {
   CombatLocation,
   type CombatLocationValues,
   getFrontCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { getRearArmorLocation } from './helpers';
-import {
-  buildCombatDamageStructureForTonnage,
-  type IMechStructureOptions,
-} from './structure';
 import { IUnitDamageState, RearArmorLocation } from './types';
 
 export function createDamageState(
   tonnage: number,
   armorValues: CombatLocationValues,
   rearArmorValues: Record<RearArmorLocation, number>,
-  options?: Pick<IMechStructureOptions, 'isTripod'>,
+  options?: { readonly isTripod?: boolean },
 ): IUnitDamageState {
-  const structure = buildCombatDamageStructureForTonnage(tonnage, {
-    isTripod: options?.isTripod ?? armorValues.center_leg !== undefined,
-  });
+  const isTripod = options?.isTripod ?? armorValues.center_leg !== undefined;
+  const front = mechStructureByLocation(
+    tonnage,
+    isTripod ? MechConfiguration.TRIPOD : MechConfiguration.BIPED,
+  );
+  const structure = {
+    ...front,
+    center_torso_rear: front.center_torso,
+    left_torso_rear: front.left_torso,
+    right_torso_rear: front.right_torso,
+  } as Record<CombatLocation, number>;
 
   return {
     armor: { ...armorValues },

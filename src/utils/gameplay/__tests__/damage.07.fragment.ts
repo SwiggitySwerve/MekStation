@@ -26,7 +26,6 @@ import {
   getLocationDamageCapacity,
   getLocationHealthPercent,
   IUnitDamageState,
-  STANDARD_STRUCTURE_TABLE,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
 

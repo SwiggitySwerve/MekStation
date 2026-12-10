@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "oracle": "Compute.getFullCrewSize (megamek/src/megamek/common/compute/Compute.java:7751-7766) on each keyed vehicle source as MegaMek loads it",
+  "rows": 1444,
+  "sha256": "a454ee6e7ade1bcd7f89fe0beaf54e8290e4a67a1b691df82d60b56f3e833a8c",
+  "bytes": 659793,
+  "gzipSha256": "7511a9bb9f2cba7041cfe901be6bf73c4f77424c344495fd03ea3f859eefcd98",
+  "key": ["sourcePath", "sourceSHA256"],
+  "value": "requiredCrew",
+  "catalogJoin": "unitId is the vehicles catalog id",
+  "runtime": {
+    "megamekCommit": "48fcb2f64a1b3f2d575707ce5653dad64927b587",
+    "mmDataCommit": "50f7efef0c9f775b0258f8283525ed4f906e1985",
+    "javaVersion": "openjdk 21.0.12.1 2026-08-18 LTS\nOpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)",
+    "dependencyManifestSha256": "cdc00515d7d4eaaf44739a51bf59c43067473bffd5cb2cbfc61b3da8e45f7b85",
+    "compiledRuntimeManifestSha256": "d624061f4ebbb17d9096e41764e4d0ae770d0718dbde92b3870dd36197e21427",
+    "runtimeClasspathSha256": "46ba468dbf265cb33c08762d982bae33f4231b4d9f64b7c0bd478a85000c7cc7",
+    "javaExecutableSha256": "82051fdab26319d77d20cc0065045d05ec00b3e3d05f44935d7c06b96b621d55"
+  },
+  "manifest": {
+    "rows": 1444,
+    "sha256": "ff373e5f39bf165647caee92624eac73930443b06fada835d1fd218b236a8d38"
+  },
+  "run": {
+    "date": "2026-11-18",
+    "receiptSha256": "9bf2191bbc52c3567ef89546d580881432e9b8c857eb100fb25549b1cb70c26b",
+    "acceptance": "3.2-vd crew oracle (STEP-4-ACCEPTANCE F8)",
+    "handChecks": {
+      "Scorpion": 2,
+      "Goblin X": 3,
+      "Ferret": 1,
+      "Air Car": 2,
+      "Buffalo": 0,
+      "J-27": 0
+    }
+  },
+  "fields": {
+    "nativeConfiguredCrewSize": "diagnostic only: the crew the source states as MegaMek loaded it; no construction rule reads it"
+  }
+}

@@ -26,6 +26,15 @@ import {
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
 
+/**
+ * A Clan CASE source identity in any spelling (`CLCASE`, `clcase`,
+ * `Clan CASE:OMNI`). The catalog carries only the IS item, which these resolve
+ * to (MiscType.java:4709-4715 IS 0.5 t; :4774-4780 Clan 0 t at 48fcb2f6).
+ */
+export function isClanCaseSourceId(sourceId: string): boolean {
+  return /^cl(?:an)?[- ]?case(?::omni)?$/i.test(sourceId);
+}
+
 /** A source token expires when the resolved equipment ID is replaced. */
 export function getVehicleSourceIdentity(
   mount: Pick<IVehicleMountedEquipment, 'equipmentId' | 'sourceIdentity'>,
