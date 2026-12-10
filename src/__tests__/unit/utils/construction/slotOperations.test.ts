@@ -163,6 +163,29 @@ describe('slotOperations', () => {
       );
     });
 
+    // MegaMek 48fcb2f64 Entity.java:6173-6182: addCritical searches only the
+    // location's slots and drops the cell when the location is full.
+    it.each([
+      CockpitType.COMMAND_CONSOLE,
+      CockpitType.INTERFACE,
+      CockpitType.DUAL,
+      CockpitType.QUADVEE,
+      CockpitType.SUPER_HEAVY_COMMAND_CONSOLE,
+    ])(
+      'drops a displaced LAM head cell when the head is full (%s)',
+      (cockpit) => {
+        const head = getFixedSlotNames(
+          MechLocation.HEAD,
+          EngineType.STANDARD,
+          GyroType.STANDARD,
+          undefined,
+          cockpit,
+          MechConfiguration.LAM,
+        );
+        expect([...head.keys()].sort()).toEqual([0, 1, 2, 4, 5]);
+      },
+    );
+
     it('should return fixed slots for arms and legs (actuators)', () => {
       const armFixed = getFixedSlotIndices(
         MechLocation.LEFT_ARM,

@@ -1,4 +1,4 @@
-import { MechLocation } from '@/types/construction';
+import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { getCockpitSystemSlots } from '@/types/construction/CockpitType';
 import {
   EngineType,
@@ -22,8 +22,10 @@ export type ArmActuatorConfig = Readonly<
  * Avionics at HD:3 before any cockpit is added, and each cockpit cell then
  * takes its slot or, when that is taken, the first free one
  * (Entity.java:6213-6220 addCritical), so a small cockpit's second Sensors
- * (Mek.java:5701) lands at HD:4. Avionics itself is a LAM system this
- * topology does not model, so HD:3 stays unnamed.
+ * (Mek.java:5701) lands at HD:4. A cell with no free head slot is dropped,
+ * as addCritical drops it when the location is full (Entity.java:6173-6182).
+ * Avionics itself is a LAM system this topology does not model, so HD:3
+ * stays unnamed.
  */
 function getLamHeadSlots(
   head: ReadonlyMap<number, string>,
@@ -36,7 +38,7 @@ function getLamHeadSlots(
       at = 0;
       while (at === AVIONICS || slots.has(at)) at++;
     }
-    slots.set(at, name);
+    if (at < LOCATION_SLOT_COUNTS[MechLocation.HEAD]) slots.set(at, name);
   }
   return slots;
 }

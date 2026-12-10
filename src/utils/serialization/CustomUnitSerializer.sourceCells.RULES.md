@@ -8,7 +8,10 @@ the engine, gyro and cockpit) is unchanged, the source token is kept verbatim,
 qualifiers included. The writer preserves native engine cells only while the
 source engine, rating, frame, configuration, gyro and cockpit still describe the
 current layout. Occupied mounted cells win over source systems.
-Removed/replaced systems and equipment do not donate tokens or qualifiers.
+Removed/replaced systems and equipment do not donate tokens or qualifiers,
+except that a mount with the same equipment id in the same cells counts as the
+source mount: removing a mount and re-adding it there inherits the source
+(ARMORED) and (R) qualifiers, so a fresh build equals the original.
 Context-free saves write only the arm actuators, under topology's names.
 
 MTFVocabulary owns exact native system identities. equipmentResolution owns
@@ -16,9 +19,11 @@ token decorations and mounted identity resolution; its existing ammunition
 source-token path uses the same identity check. The writer keeps existing mount
 spelling, ammo tokens and positions, adding only the retained armored qualifier
 and the current mount's rear marker. editableMechProjection's matchSourceMounts
-alone decides which live mount is a source mount (equipment id, rear flag and
-exact cells, never instanceId), so the library fingerprint, which renames every
-instanceId, writes the same cells as the real save. It does not copy unrelated
+alone decides which live mount is a source mount. Its key is the equipment id
+plus the exact cells, never instanceId; facing is only a pairing preference
+(same-facing pairs first), so a facing flip still matches and keeps (ARMORED).
+The library fingerprint, which renames every instanceId, therefore writes the
+same cells as the real save. It does not copy unrelated
 raw grid cells.
 It emits every current fixed cell from topology, spelled by MTFVocabulary.
 
