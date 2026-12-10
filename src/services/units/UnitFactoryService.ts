@@ -137,7 +137,13 @@ export class UnitFactoryService {
 
       const criticalSlots = buildCriticalSlots(data.criticalSlots);
 
-      const totalWeight = calculateTotalWeight(data, engine, gyro, heatSinks);
+      const totalWeight = calculateTotalWeight(
+        data,
+        engine,
+        gyro,
+        heatSinks,
+        parseArmorType(data.armor.type),
+      );
       const remainingTonnage = data.tonnage - totalWeight;
 
       // Build the mech

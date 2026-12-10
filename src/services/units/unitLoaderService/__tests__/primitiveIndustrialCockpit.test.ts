@@ -60,3 +60,25 @@ it('retains Lumberjack cockpit identity through custom save and reload', () => {
     'Primitive Industrial',
   );
 });
+
+// MegaMek 48fcb2f64 Mek.java:1720-1734 (calculateWalk): a primitive cockpit's rating is
+// divided by 1.2 and rounded up to five before dividing by tonnage.
+it('saves the primitive-cockpit walk MP', () => {
+  const loader = new UnitLoaderService();
+  const state = loader.mapToUnitState(lumberjack, true);
+  const identity = {
+    id: 'lumberjack-walk',
+    chassis: 'Lumberjack',
+    variant: 'LM1A',
+    era: Era.AGE_OF_WAR,
+  };
+  // Catalog: 220 / 1.2 = 183.3 -> 185 -> floor(185 / 60) = 3, as the source file says.
+  expect(serializeCustomUnitState(state, identity).movement.walk).toBe(
+    lumberjack.movement.walk,
+  );
+  // 300 / 1.2 = 250 -> floor(250 / 60) = 4, where rating / tonnage alone gives 5.
+  expect(
+    serializeCustomUnitState({ ...state, engineRating: 300 }, identity).movement
+      .walk,
+  ).toBe(4);
+});

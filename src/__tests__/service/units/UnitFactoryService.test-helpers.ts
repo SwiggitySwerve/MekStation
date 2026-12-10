@@ -397,6 +397,24 @@ describe('UnitFactoryService', () => {
         expect(result.unit?.gyro.type).toBe(GyroType.STANDARD);
       });
 
+      // The default allocation is 304 points. MegaMek 48fcb2f64 TestEntity.java:588-598:
+      // points / armour multiplier / 16, half-ton ceiling: Standard 19.0 t,
+      // Hardened (x0.5) 38.0 t, IS Ferro-Fibrous (x1.12) 17.0 t.
+      it.each([
+        ['HARDENED', 19],
+        ['FERRO_FIBROUS', -2],
+      ])('weighs %s armour by its points per ton', (type, delta) => {
+        const standard = factory.createFromSerialized(createSerializedUnit());
+        const typed = factory.createFromSerialized(
+          createSerializedUnit({
+            armor: { ...createSerializedUnit().armor, type },
+          }),
+        );
+        expect(typed.unit!.totalWeight - standard.unit!.totalWeight).toBe(
+          delta,
+        );
+      });
+
       it('should parse XL gyro', () => {
         const serialized = createSerializedUnit({ gyro: { type: 'XL' } });
         const result = factory.createFromSerialized(serialized);
