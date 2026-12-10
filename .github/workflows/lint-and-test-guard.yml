@@ -8,9 +8,10 @@ name: Lint and Test Guard
 # scripts/ci/lint-and-test-guard.mjs holds the decision.
 #
 # `requested` lets the publisher hold `Lint and Test` pending on the head as
-# soon as a pull-request run starts. Marking a draft ready keeps its head, so
-# without the hold the draft run's green (E2E, Sim and Build Test skipped)
-# would stand as the required result until the ready run reports. Cost: one
+# soon as a pull-request run starts, so an earlier run's green on the same head
+# never stands as the required result while a new run is in flight. A draft
+# run (E2E, Sim and Build Test skipped) never publishes green at all: the
+# publisher keeps it pending until a full run passes. Cost: one
 # short ubuntu job per pull-request PR Checks run; push and scheduled runs
 # start no job on `requested`.
 

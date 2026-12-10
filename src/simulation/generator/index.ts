@@ -11,9 +11,7 @@ export {
   MEDIUM_MECH,
   HEAVY_MECH,
   ASSAULT_MECH,
-} from './templates';
-export type {
-  IUnitTemplate,
-  IWeaponTemplate,
-  IGenerationOptions,
-} from './types';
+  type IUnitTemplate,
+  type IWeaponTemplate,
+} from '@/constants/scenario/unitTemplates';
+export type { IGenerationOptions } from './types';

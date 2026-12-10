@@ -5,7 +5,7 @@ import type {
   ITacticalCommandContext,
 } from '@/types/gameplay';
 
-import { GAME_PHASE_ORDER } from '@/utils/gameplay/gamePhaseTransitions';
+import { GAME_PHASE_ORDER } from '@/types/gameplay';
 
 export const ALL_GAME_PHASES: readonly GamePhase[] = GAME_PHASE_ORDER;
 

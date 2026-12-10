@@ -11,7 +11,7 @@ const MAX_JOB_PAGES = 10;
 // in `needs` (run 48351185634 attempt 1); the docs list only `cancelled`.
 const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
-export function assertJobResults(expected, gates, needs) {
+export function assertJobResults(expected, gates, needs, retries = {}) {
   if (
     !Array.isArray(expected) ||
     !expected.length ||
@@ -22,9 +22,38 @@ export function assertJobResults(expected, gates, needs) {
     throw new Error('Missing or unknown job results');
   if (!gates || Object.keys(gates).some((id) => !expected.includes(id)))
     throw new Error('Unknown gated job');
+  if (
+    !retries ||
+    typeof retries !== 'object' ||
+    Array.isArray(retries) ||
+    Object.entries(retries).some(
+      ([retry, of]) =>
+        !expected.includes(retry) ||
+        !expected.includes(of) ||
+        Object.hasOwn(retries, of),
+    ) ||
+    new Set(Object.values(retries)).size !== Object.keys(retries).length
+  )
+    throw new Error('Unknown retry job');
+  const retryOf = Object.fromEntries(
+    Object.entries(retries).map(([retry, of]) => [of, retry]),
+  );
   const outputs = needs['detect-changes']?.outputs;
   for (const id of expected) {
+    // A retry job is judged with the job it retries.
+    if (Object.hasOwn(retries, id)) continue;
     const result = needs[id]?.result;
+    const retry = retryOf[id];
+    if (retry) {
+      const retried = needs[retry]?.result;
+      // Only a cancelled or abandoned job may be made good, and only by its
+      // retry passing.
+      if (STOPPED_RESULTS.has(result) && retried === 'success') continue;
+      if (retried !== 'skipped')
+        throw new Error(
+          `${id}=${result}, ${retry}=${retried}: no single passing leg`,
+        );
+    }
     if (result === 'success') continue;
     // A gated job's `if:` is the conjunction of these gates, so any one
     // 'false' explains the skip (a draft's `ready`, or a path gate).
@@ -56,19 +85,13 @@ export function findUnacquiredMacJobs(jobs) {
   return (Array.isArray(jobs) ? jobs : []).filter(isUnacquiredMacJob);
 }
 
-export async function fetchAttemptJobs({
-  repo,
-  runId,
-  attempt,
-  token,
-  apiBase = 'https://api.github.com',
-  fetchImpl = fetch,
-  timeoutMs = 10000,
-}) {
+async function fetchJobPages(
+  { repo, runId, token, apiBase, fetchImpl = fetch, timeoutMs = 10000 },
+  path,
+) {
   if (
     !REPO_RE.test(String(repo ?? '')) ||
     !POSITIVE_INT_RE.test(String(runId ?? '')) ||
-    !POSITIVE_INT_RE.test(String(attempt ?? '')) ||
     typeof token !== 'string' ||
     token.length === 0
   )
@@ -76,7 +99,7 @@ export async function fetchAttemptJobs({
   const base = String(apiBase || 'https://api.github.com').replace(/\/+$/, '');
   const jobs = [];
   for (let page = 1; page <= MAX_JOB_PAGES; page++) {
-    const url = `${base}/repos/${repo}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100&page=${page}`;
+    const url = `${base}/repos/${repo}/actions/runs/${runId}/${path}per_page=100&page=${page}`;
     const response = await fetchImpl(url, {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -94,6 +117,17 @@ export async function fetchAttemptJobs({
     if (payload.jobs.length < 100) break;
   }
   return jobs;
+}
+
+/** Jobs of one run attempt. */
+export async function fetchAttemptJobs({ attempt, ...options }) {
+  if (!POSITIVE_INT_RE.test(String(attempt ?? ''))) return null;
+  return fetchJobPages(options, `attempts/${attempt}/jobs?`);
+}
+
+/** Jobs of every attempt of a run; a re-run's reused jobs keep their record. */
+export async function fetchRunJobs(options) {
+  return fetchJobPages(options, 'jobs?filter=all&');
 }
 
 export async function diagnoseUnacquiredMacFailure(
@@ -154,7 +188,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       (id) => id !== 'lint-and-test',
     );
     parsedNeeds = JSON.parse(process.env.NEEDS_JSON);
-    assertJobResults(expected, JSON.parse(process.env.GATES_JSON), parsedNeeds);
+    assertJobResults(
+      expected,
+      JSON.parse(process.env.GATES_JSON),
+      parsedNeeds,
+      JSON.parse(process.env.RETRIES_JSON ?? '{}'),
+    );
     console.log('Every fan-out job passed or proved its gate false');
   } catch (error) {
     // Red and the real cause first; the diagnosis below only adds a line.
