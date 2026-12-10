@@ -27,6 +27,7 @@ import type {
   MovementAnimationMode,
 } from '@/types/gameplay';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
   canStartImmediately,
@@ -48,13 +49,9 @@ const MODE_BY_TYPE: Readonly<Partial<Record<string, MovementAnimationMode>>> = {
   [MovementType.Jump]: MovementType.Jump,
 };
 
-function isVisibleToViewer(token: IUnitToken): boolean {
-  return token.fogStatus === undefined || token.fogStatus === 'visible';
-}
-
 function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
   return new Map(
-    tokens.map((token) => [token.unitId, isVisibleToViewer(token)]),
+    tokens.map((token) => [token.unitId, isTokenVisibleToViewer(token)]),
   );
 }
 
@@ -124,7 +121,7 @@ export function useLiveMovementAnimations({
       const token = tokenById.get(payload.unitId);
       if (
         !token ||
-        !isVisibleToViewer(token) ||
+        !isTokenVisibleToViewer(token) ||
         wasVisible.get(payload.unitId) !== true
       ) {
         continue;

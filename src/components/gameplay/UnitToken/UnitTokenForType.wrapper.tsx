@@ -25,7 +25,10 @@ interface UnitTokenWrapperProps {
   readonly tween: MovementTweenFrame;
   readonly wrapperProps: UnitTokenWrapperAttributes;
   readonly tokenAriaLabel: string;
+  /** Events witnessed on arrival: drive one-shot effects. */
   readonly events?: readonly IGameEvent[];
+  /** Every event: current state of units the viewer can see. */
+  readonly allEvents?: readonly IGameEvent[];
   readonly thermalVisualState: UnitThermalVisualState;
   readonly allTokens?: readonly IUnitToken[];
   readonly electedSpotters: readonly { readonly spotterId: string }[];
@@ -48,6 +51,7 @@ export function UnitTokenWrapper({
   wrapperProps,
   tokenAriaLabel,
   events,
+  allEvents,
   thermalVisualState,
   allTokens,
   electedSpotters,
@@ -86,6 +90,7 @@ export function UnitTokenWrapper({
               displayPosition={displayPosition}
               allTokens={allTokens}
               events={events}
+              allEvents={allEvents}
               electedSpotters={electedSpotters}
               onClick={onClick}
               onDoubleClick={onDoubleClick}

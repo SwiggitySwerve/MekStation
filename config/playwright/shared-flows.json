@@ -28,11 +28,12 @@
         "e2e/saved-custom-combat.spec.ts",
         "e2e/small-craft-armor.spec.ts",
         "e2e/customizer-edit-recovery.spec.ts",
+        "e2e/customizer-export-session.spec.ts",
         "e2e/customizer-library-open.spec.ts",
         "e2e/unit-detail-lazy-loader.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. The saved-custom combat specs consume server-saved designs. unit-detail-lazy-loader opens server-saved units from the saved-unit detail page (src/pages/units). Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
+      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. export-session exports the active customizer unit through the vault signing path (A9-3). The saved-custom combat specs consume server-saved designs. unit-detail-lazy-loader opens server-saved units from the saved-unit detail page (src/pages/units). Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
     },
     {
       "id": "unit-import",

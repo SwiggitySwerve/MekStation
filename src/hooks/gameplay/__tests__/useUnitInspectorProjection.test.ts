@@ -78,6 +78,7 @@ describe('useUnitInspectorProjection', () => {
       session: makeSession(),
       viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
+      fogContact: null,
       opponentVisibilityScopes: {},
       supplemental: {
         pilotNames: { 'player-1': 'Morgan Kell' },
@@ -99,6 +100,7 @@ describe('useUnitInspectorProjection', () => {
       session: makeSession(),
       viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
+      fogContact: null,
       opponentVisibilityScopes: {
         'opponent-owner': 'hidden',
       },
