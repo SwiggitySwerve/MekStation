@@ -39,7 +39,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';

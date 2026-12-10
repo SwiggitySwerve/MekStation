@@ -23,9 +23,13 @@ function installWorker(addRoutes?: InstallEvent['addRoutes']) {
         ) => {
           if (name === 'install') install = handler;
         },
+        location: {
+          href: 'https://mekstation.test/service-worker.js?build=b1',
+        },
         skipWaiting,
       },
       caches: { open },
+      URL,
     },
   );
   if (!install) throw new Error('Worker did not register an install handler');
@@ -50,18 +54,15 @@ describe('service worker API write routing', () => {
         source: 'network',
       },
     ]);
-    expect(worker.skipWaiting).toHaveBeenCalledTimes(1);
-    expect(worker.open).toHaveBeenCalledWith('mekstation-v1');
+    expect(worker.open).toHaveBeenCalledWith('mekstation-static-b1');
     expect(worker.addAll).toHaveBeenCalledTimes(1);
   });
 
-  it('still installs static assets and skips waiting when addRoutes is absent', async () => {
+  it('still installs static assets when addRoutes is absent', async () => {
     const worker = installWorker();
     await worker.work;
-    expect(worker.skipWaiting).toHaveBeenCalledTimes(1);
-    expect(worker.open).toHaveBeenCalledWith('mekstation-v1');
+    expect(worker.open).toHaveBeenCalledWith('mekstation-static-b1');
     expect(worker.addAll).toHaveBeenCalledWith([
-      '/',
       '/manifest.json',
       '/icons/icon.svg',
       '/icons/icon-192x192.png',

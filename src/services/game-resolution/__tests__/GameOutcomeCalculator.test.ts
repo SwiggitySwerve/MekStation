@@ -1,11 +1,9 @@
 /**
  * Tests for Game Outcome Calculator.
  *
- * Per `add-victory-and-post-battle-summary` design D3: turn-limit
- * tie-break uses total damage dealt with a 5% tolerance, NOT
- * surviving unit count. Tests that hit the turn-limit branch must
- * inject `DamageApplied` events into `input.events` so
- * `sumDamageBySide` has data to compare.
+ * A turn limit reached with both sides standing is a draw (MegaMek
+ * 48fcb2f64 VictoryHelper, no victory points). Damage dealt and
+ * surviving-unit counts are reported but do not decide the winner.
  */
 
 import {
@@ -127,11 +125,8 @@ function createMockInput(
 }
 
 /**
- * Build a synthetic DamageApplied event. The turn-limit tie-break
- * walks `events` and sums per-side damage from these payloads, so
- * tests that exercise the turn-limit branch need at least one
- * damage event per side to deviate from the zero-damage draw
- * outcome.
+ * Build a synthetic DamageApplied event. The calculator sums per-side
+ * damage from these payloads for the reported damage totals.
  */
 function makeDamageEvent(targetUnitId: string, damage: number): IGameEvent {
   return {
@@ -315,12 +310,10 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.playerUnitsDestroyed).toBe(0);
     });
 
-    it('should handle turn limit with player advantage (damage delta beyond 5%)', () => {
-      // Per add-victory-and-post-battle-summary D3: turn-limit
-      // tie-break is now damage-based with 5% tolerance, NOT
-      // surviving unit count. Player-side dealt 300 damage to o1,
-      // opponent-side dealt 200 damage split across p1+p2 — outside
-      // the 5% tolerance, so player wins.
+    it('draws at the turn limit when the player leads on damage and survivors', () => {
+      // Player-side dealt 300 damage to o1, opponent-side dealt 200
+      // split across p1+p2, and the player has 2 survivors to 1. Both
+      // sides still stand, so the turn limit is a draw.
       const state = createMockState(
         [
           { id: 'p1', destroyed: false },
@@ -339,7 +332,7 @@ describe('GameOutcomeCalculator', () => {
 
       const outcome = calculateGameOutcome(input);
 
-      expect(outcome.winner).toBe('player');
+      expect(outcome.winner).toBe('draw');
       expect(outcome.reason).toBe('turn_limit');
       expect(outcome.playerUnitsSurviving).toBe(2);
       expect(outcome.opponentUnitsSurviving).toBe(1);
@@ -348,7 +341,7 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.opponentDamageDealt).toBe(200);
     });
 
-    it('should handle turn limit with opponent advantage (damage delta beyond 5%)', () => {
+    it('draws at the turn limit when the opponent leads on damage and survivors', () => {
       const state = createMockState(
         [{ id: 'p1', destroyed: false }],
         [
@@ -359,7 +352,6 @@ describe('GameOutcomeCalculator', () => {
       );
       const config = createMockConfig(10);
       const events: IGameEvent[] = [
-        // Opponent dealt more damage → opponent wins under D3 rule.
         makeDamageEvent('p1', 300),
         makeDamageEvent('o1', 100),
         makeDamageEvent('o2', 100),
@@ -368,7 +360,7 @@ describe('GameOutcomeCalculator', () => {
 
       const outcome = calculateGameOutcome(input);
 
-      expect(outcome.winner).toBe('opponent');
+      expect(outcome.winner).toBe('draw');
       expect(outcome.reason).toBe('turn_limit');
     });
 

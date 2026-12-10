@@ -75,8 +75,9 @@ export function createPreviewObserver() {
       return checkSheetCalculation(header, probe.bv);
     } finally {
       cleanup();
-      // The getContext jest.fn from jest.setup.js records every canvas, which keeps this unit's unmounted PreviewTab
-      // tree reachable. Setup's beforeEach clear runs once for the capture's one test, so clear it per unit.
+      // A getContext mock records every canvas, which keeps this unit's unmounted PreviewTab tree reachable, and
+      // setup's beforeEach clear runs once for the capture's one test. jest.setup.js's stub is a plain function
+      // (§187), so this clear only matters if a mock is installed over it.
       HTMLCanvasElement.prototype.getContext.mockClear?.();
     }
   }

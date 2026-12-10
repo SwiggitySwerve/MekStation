@@ -88,6 +88,7 @@ export function buildCriticalSlotsFromEquipment(
       gyroType,
       armActuators,
       cockpitType,
+      configuration,
     ).forEach((name, index) => {
       slots[index] = { content: name, isSystem: true };
     });

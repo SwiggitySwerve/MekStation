@@ -222,10 +222,10 @@ export function MultiUnitTabs({
     isLoadDialogOpen,
     isLoadingUnit,
     cancelPendingLoad,
-    isExportDialogOpen,
+    canExport,
+    exportSession,
     isImportDialogOpen,
     tabBarTabs,
-    activeUnitExportData,
     unitImportHandlers,
     selectTab,
     closeTab,
@@ -304,7 +304,7 @@ export function MultiUnitTabs({
           onLoadUnit={openLoadDialog}
           onExport={openExportDialog}
           onImport={openImportDialog}
-          canExport={!!activeUnitExportData}
+          canExport={canExport}
           onOpenSavedHistory={openSavedHistory}
           savedHistoryDisabledReason={savedHistoryDisabledReason}
           actions={
@@ -345,6 +345,7 @@ export function MultiUnitTabs({
       />
 
       <UnsavedChangesDialog
+        key={closeDialog.isOpen ? `close:${closeDialog.tabId}` : 'closed'}
         isOpen={closeDialog.isOpen}
         unitName={closeDialog.tabName}
         onClose={handleCloseDialogCancel}
@@ -382,12 +383,13 @@ export function MultiUnitTabs({
         onCancel={closeLoadDialog}
       />
 
-      {activeUnitExportData && (
+      {exportSession && (
         <ExportDialog
-          isOpen={isExportDialogOpen}
+          key={`export:${exportSession.tabId}:${exportSession.seq}`}
+          isOpen
           onClose={closeExportDialog}
           contentType="unit"
-          content={activeUnitExportData}
+          content={exportSession.data}
           onExportComplete={() => {
             showToast({
               message: 'Unit exported successfully',
