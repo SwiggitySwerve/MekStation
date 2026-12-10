@@ -145,8 +145,9 @@ build; use it when the requested proof surface warrants the cost.
 
 ## NOTES
 
-- Root `build` uses `scripts/next/run-next.mjs`, then hydrates the generated
-  standalone server with multiplayer runtime files.
+- Root `build` moves the previous build aside
+  (`scripts/next/set-aside-previous-build.mjs`), uses `scripts/next/run-next.mjs`,
+  then hydrates the generated standalone server with multiplayer runtime files.
 - Jest root projects are `unit` and `a11y`; root Jest excludes `e2e/` and
   `desktop/`.
 - `postinstall` asset checks are intentionally non-blocking. CI-grade asset
