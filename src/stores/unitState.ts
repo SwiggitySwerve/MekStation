@@ -46,6 +46,7 @@ import {
   calculateOptimalArmorAllocation,
   ArmorAllocationResult,
 } from '@/utils/construction/armorCalculations';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
@@ -437,7 +438,7 @@ export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
   const id = options.id ?? generateUnitId();
   const now = Date.now();
   const walkMP = options.walkMP ?? 4;
-  const engineRating = options.tonnage * walkMP;
+  const engineRating = calculateEngineRating(options.tonnage, walkMP);
   const techBaseMode: TechBaseMode =
     options.techBase === TechBase.CLAN
       ? TechBaseMode.CLAN

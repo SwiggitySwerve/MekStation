@@ -21,6 +21,7 @@ import {
   STRUCTURE_POINTS_TABLE,
 } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 
 import type { IMechBVContext } from './editableMechProjection';
 
@@ -252,7 +253,7 @@ export class MechBuilderService implements IMechBuilderService {
     if (changes.engineType !== undefined || changes.walkMP !== undefined) {
       const walkMP = changes.walkMP ?? result.walkMP;
       const engineType = changes.engineType ?? result.engineType;
-      const engineRating = walkMP * result.tonnage;
+      const engineRating = calculateEngineRating(result.tonnage, walkMP);
 
       result = { ...result, engineType, walkMP, engineRating };
     }

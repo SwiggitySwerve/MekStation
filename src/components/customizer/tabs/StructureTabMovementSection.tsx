@@ -6,12 +6,10 @@ import { MovementEnhancementType } from '@/types/construction/MovementEnhancemen
 import {
   JumpJetType,
   JUMP_JET_DEFINITIONS,
+  calculateRunMP,
 } from '@/utils/construction/movementCalculations';
 import { formatTons } from '@/utils/formatting';
-import {
-  calculateRunMP,
-  getEffectiveWalkMP,
-} from '@/utils/gameplay/movement/calculations';
+import { getEffectiveWalkMP } from '@/utils/gameplay/movement/calculations';
 
 import type {
   StructureEnhancementOption,

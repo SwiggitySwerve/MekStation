@@ -7,14 +7,12 @@ import { renderHook } from '@testing-library/react';
 import {
   useMovementCalculations,
   getWalkMPRange,
-  calculateRunMP,
-  calculateWalkMP,
-  calculateEngineRating,
   getEnhancementOptions,
   MAX_ENGINE_RATING,
   MIN_ENGINE_RATING,
 } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 describe('useMovementCalculations', () => {
@@ -40,31 +38,45 @@ describe('useMovementCalculations', () => {
         expect(range.min).toBe(1);
         expect(range.max).toBe(8);
       });
-    });
 
-    describe('calculateRunMP', () => {
-      it('calculates run MP as ceil of walk * 1.5', () => {
-        expect(calculateRunMP(4)).toBe(6); // 4 * 1.5 = 6
-        expect(calculateRunMP(5)).toBe(8); // 5 * 1.5 = 7.5 -> 8
-        expect(calculateRunMP(6)).toBe(9); // 6 * 1.5 = 9
-        expect(calculateRunMP(7)).toBe(11); // 7 * 1.5 = 10.5 -> 11
-      });
-    });
+      // A primitive cockpit needs walk x tonnage x 1.2 rounded up to five (MegaMekLab 62bf193
+      // BMStructureTab.java:618-622); MegaMekLab refuses a speed whose engine exceeds the
+      // maximum (:626-632), so the spinner stops at the top walk the 400 cap allows.
+      it.each([
+        // [tonnage, standard max, primitive max]
+        [100, 4, 3], // primitive walk 4 would need 480
+        [70, 5, 4], // 420 at walk 5
+        [50, 8, 6], // 420 at walk 7
+        [35, 11, 9], // 420 at walk 10
+        [20, 12, 12], // 288 at walk 12: the walk cap binds first
+      ])(
+        '%i t: standard max walk %i, primitive max walk %i',
+        (tonnage, standardMax, primitiveMax) => {
+          expect(getWalkMPRange(tonnage).max).toBe(standardMax);
+          expect(getWalkMPRange(tonnage, 'Standard').max).toBe(standardMax);
+          expect(getWalkMPRange(tonnage, 'Primitive').max).toBe(primitiveMax);
+          expect(getWalkMPRange(tonnage, 'Primitive Industrial').max).toBe(
+            primitiveMax,
+          );
+        },
+      );
 
-    describe('calculateWalkMP', () => {
-      it('calculates walk MP from engine rating and tonnage', () => {
-        expect(calculateWalkMP(200, 50)).toBe(4);
-        expect(calculateWalkMP(300, 100)).toBe(3);
-        expect(calculateWalkMP(240, 20)).toBe(12);
-      });
-    });
-
-    describe('calculateEngineRating', () => {
-      it('calculates engine rating from walk MP and tonnage', () => {
-        expect(calculateEngineRating(4, 50)).toBe(200);
-        expect(calculateEngineRating(3, 100)).toBe(300);
-        expect(calculateEngineRating(12, 20)).toBe(240);
-      });
+      it.each(['Standard', 'Primitive', 'Primitive Industrial'])(
+        'never sizes a %s engine above the cap at the top walk (20-100 t)',
+        (cockpitType) => {
+          for (let tonnage = 20; tonnage <= 100; tonnage += 5) {
+            const { max } = getWalkMPRange(tonnage, cockpitType);
+            expect(
+              calculateEngineRating(tonnage, max, cockpitType),
+            ).toBeLessThanOrEqual(MAX_ENGINE_RATING);
+            if (max < 12) {
+              expect(
+                calculateEngineRating(tonnage, max + 1, cockpitType),
+              ).toBeGreaterThan(MAX_ENGINE_RATING);
+            }
+          }
+        },
+      );
     });
 
     describe('getEnhancementOptions', () => {
@@ -228,6 +240,61 @@ describe('useMovementCalculations', () => {
 
         expect(result.current.getEngineRatingForWalkMP(4)).toBe(200);
         expect(result.current.getEngineRatingForWalkMP(6)).toBe(300);
+      });
+
+      // MegaMekLab 62bf193 BMStructureTab.walkChanged (:1512-1513) sizes the engine with
+      // recalculateEngineRating (:618-622): walk x tonnage, x 1.2 rounded up to five for a
+      // primitive cockpit. MegaMek 48fcb2f64 Mek.java:1720-1734 reads 300 back as walk 5.
+      it.each(['Primitive', 'Primitive Industrial'])(
+        'getEngineRatingForWalkMP sizes a %s cockpit so the walk reads back',
+        (cockpitType) => {
+          const { result } = renderHook(() =>
+            useMovementCalculations({
+              tonnage: 50,
+              engineRating: 240,
+              cockpitType,
+              jumpMP: 0,
+              jumpJetType: JumpJetType.STANDARD,
+              enhancement: null,
+            }),
+          );
+
+          expect(result.current.walkMP).toBe(4);
+          const rating = result.current.getEngineRatingForWalkMP(5);
+          expect(rating).toBe(300);
+          const { result: after } = renderHook(() =>
+            useMovementCalculations({
+              tonnage: 50,
+              engineRating: rating,
+              cockpitType,
+              jumpMP: 0,
+              jumpJetType: JumpJetType.STANDARD,
+              enhancement: null,
+            }),
+          );
+          expect(after.current.walkMP).toBe(5);
+        },
+      );
+
+      it('caps the walk spinner for a primitive 100 t mech at the 400 engine limit', () => {
+        const { result } = renderHook(() =>
+          useMovementCalculations({
+            tonnage: 100,
+            engineRating: 360,
+            cockpitType: 'Primitive',
+            jumpMP: 0,
+            jumpJetType: JumpJetType.STANDARD,
+            enhancement: null,
+          }),
+        );
+
+        expect(result.current.walkMPRange.max).toBe(3);
+        expect(result.current.clampWalkMP(4)).toBe(3);
+        expect(
+          result.current.getEngineRatingForWalkMP(
+            result.current.clampWalkMP(4),
+          ),
+        ).toBe(360);
       });
     });
   });

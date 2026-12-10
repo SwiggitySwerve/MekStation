@@ -26,8 +26,10 @@ import {
 } from '@/utils/construction/displacementUtils';
 import {
   calculateIntegralHeatSinks,
+  calculateEngineRating,
   calculateEngineWeight,
   calculateRatedWalkMP,
+  calculateWalkMP,
 } from '@/utils/construction/engineCalculations';
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
 import {
@@ -355,6 +357,7 @@ interface TonnageChangeInput {
   newTonnage: number;
   engineRating: number;
   engineType: EngineType;
+  cockpitType: CockpitType;
   enhancement: MovementEnhancementType | null;
   techBase: TechBase;
   jumpMP: number;
@@ -367,6 +370,7 @@ export function applyTonnageChange({
   newTonnage,
   engineRating,
   engineType,
+  cockpitType,
   enhancement,
   techBase,
   jumpMP,
@@ -375,8 +379,14 @@ export function applyTonnageChange({
   equipment: readonly IMountedEquipmentInstance[];
   engineRating: number;
 } {
-  const walkMP = Math.floor(engineRating / oldTonnage);
-  const newEngineRating = newTonnage * walkMP;
+  // Keep the walk: read it with the cockpit rule (Mek.java:1720-1734), then size the
+  // engine for the new tonnage the way MegaMekLab does (BMStructureTab.java:618-622).
+  const walkMP = calculateWalkMP(engineRating, oldTonnage, cockpitType);
+  const newEngineRating = calculateEngineRating(
+    newTonnage,
+    walkMP,
+    cockpitType,
+  );
   const clampedRating = Math.max(10, Math.min(400, newEngineRating));
 
   // Re-sync enhancement equipment since MASC depends on tonnage

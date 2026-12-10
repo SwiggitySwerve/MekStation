@@ -244,7 +244,7 @@ export const requiredPackageScripts = [
   },
   {
     id: 'openspec:validate',
-    tokens: ['npx --yes @fission-ai/openspec@1.5.0 validate --all --strict'],
+    tokens: ['node tools/openspec/run.mjs 1.5.0 validate --all --strict'],
   },
   {
     id: 'verify:rules',
