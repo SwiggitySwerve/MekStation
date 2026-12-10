@@ -41,6 +41,16 @@ export enum GamePhase {
   End = 'end',
 }
 
+/** Phases in turn order. Initiative opens a turn, End closes it. */
+export const GAME_PHASE_ORDER = [
+  GamePhase.Initiative,
+  GamePhase.Movement,
+  GamePhase.WeaponAttack,
+  GamePhase.PhysicalAttack,
+  GamePhase.Heat,
+  GamePhase.End,
+] as const satisfies readonly GamePhase[];
+
 /**
  * Lock states for actions.
  */

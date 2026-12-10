@@ -1,10 +1,10 @@
 import { Button, Card, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
+import { UNIT_TEMPLATES } from '@/constants/scenario/unitTemplates';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
-import { UNIT_TEMPLATES } from '@/simulation/generator';
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 

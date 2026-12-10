@@ -7,9 +7,13 @@ import type {
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { isPhaseActivationEligible } from '@/utils/gameplay/gameSession';
+import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
@@ -297,7 +301,7 @@ export function HitChancePanel({
  */
 export interface WithdrawalTrailingActionsProps {
   /** Live engine session — provides `declareWithdrawal` + `concede`. */
-  readonly interactiveSession: import('@/engine/InteractiveSession').InteractiveSession;
+  readonly interactiveSession: IGameplaySessionPort & IGameplaySessionIntents;
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. */

@@ -8,12 +8,17 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 
+import { assertPortNotReserved } from '../src/lib/server/reservedPorts.js';
+
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const PLAYER_ID_PREFIX = 'pid_';
 const PLAYER_ID_BYTES = 20;
 
-const port = Number.parseInt(process.env.PORT ?? '3617', 10);
+const port = assertPortNotReserved(
+  Number.parseInt(process.env.PORT ?? '3617', 10),
+  'PORT',
+);
 const host = process.env.HOSTNAME ?? 'localhost';
 const baseUrl = `http://${host}:${port}`;
 const dbPath =

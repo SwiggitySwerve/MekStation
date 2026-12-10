@@ -1,4 +1,3 @@
-import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackPlan,
   IPlannedMovement,
@@ -15,6 +14,7 @@ import type {
   IWeaponStatus,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type {
   IForecastInput,
   IToHitForecastOptions,
