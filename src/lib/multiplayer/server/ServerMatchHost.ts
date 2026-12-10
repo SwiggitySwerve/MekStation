@@ -238,6 +238,10 @@ export class ServerMatchHost {
 
   private readonly broadcaster = new ServerMatchBroadcaster();
   private readonly intentConnections = new Map<string, IMatchSocket>();
+  private readonly socketReaderMaxVersions = new WeakMap<
+    IMatchSocket,
+    number
+  >();
   private readonly lifecycle: ServerMatchSocketLifecycle;
   private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
@@ -784,7 +788,7 @@ export class ServerMatchHost {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
       const context = buildReplayContext(this.internals());
       try {
-        await handleSessionJoin(
+        const replayed = await handleSessionJoin(
           {
             ...context,
             safeSend: (target, message) =>
@@ -798,7 +802,10 @@ export class ServerMatchHost {
           socket,
           playerId,
           0,
+          this.matchId,
+          this.socketReaderMaxVersions.get(socket),
         );
+        if (!replayed) this.tearDownRefusedJoin(socket);
       } catch (error) {
         logger.warn(
           '[ServerMatchHost] rewind replay to an attached viewer failed; it resyncs on its next join',
@@ -807,6 +814,17 @@ export class ServerMatchHost {
       }
     }
   };
+
+  /**
+   * One owner for a refused join: forget the socket's reader maximum,
+   * take it out of live fan-out and close it. A refused SessionJoin and a
+   * refused rewind re-replay both end here.
+   */
+  private tearDownRefusedJoin(socket: IMatchSocket): void {
+    this.socketReaderMaxVersions.delete(socket);
+    this.lifecycle.detach(socket);
+    if (socket.readyState === 1) socket.close();
+  }
 
   // ---------------------------------------------------------------------------
   // Socket management
@@ -834,6 +852,7 @@ export class ServerMatchHost {
     socket: IMatchSocket,
     verifiedPlayerId: string,
     connectionKey?: string,
+    deferAttachment = false,
   ): Promise<IAuthorizedViewer | null> => {
     try {
       const viewer = await this.viewerResolver.resolve(
@@ -849,7 +868,7 @@ export class ServerMatchHost {
         this.lifecycle.detach(socket);
         return null;
       }
-      this.attachSocket(socket, verifiedPlayerId);
+      if (!deferAttachment) this.attachSocket(socket, verifiedPlayerId);
       if (connectionKey != null)
         this.intentConnections.set(connectionKey, socket);
       return viewer;
@@ -947,6 +966,7 @@ export class ServerMatchHost {
    * path (client bye, heartbeat timeout, host shutdown).
    */
   detachSocket = (socket: IMatchSocket): void => {
+    this.socketReaderMaxVersions.delete(socket);
     for (const [key, target] of this.intentConnections) {
       if (target === socket) this.releaseConnection(key);
     }
@@ -1182,6 +1202,7 @@ export class ServerMatchHost {
     lastSeq?: number,
     requestedMatchId = this.matchId,
     deliveryCursor?: number,
+    replayFidelityReaderMaxVersion?: number,
   ): Promise<void> => {
     // Two different numbers arrive here and only this function knows
     // which is which, so this is where they are converted to the one
@@ -1220,8 +1241,24 @@ export class ServerMatchHost {
       playerId,
       resumeFrom,
       requestedMatchId,
+      replayFidelityReaderMaxVersion,
+      () => {
+        // Record the reader before the socket can see a re-replay: a
+        // rewind or isolation recovery may run before this join returns.
+        if (replayFidelityReaderMaxVersion !== undefined)
+          this.socketReaderMaxVersions.set(
+            socket,
+            replayFidelityReaderMaxVersion,
+          );
+        if (
+          !this.lifecycle
+            .attachedSockets()
+            .some((entry) => entry.socket === socket)
+        )
+          this.attachSocket(socket, playerId);
+      },
     );
-    if (!joined) this.lifecycle.detach(socket);
+    if (!joined) this.tearDownRefusedJoin(socket);
     if (joined) {
       await this.queueCommand(async () => {
         await this.retryPendingRewindRebuild();
@@ -1749,6 +1786,7 @@ export class ServerMatchHost {
         undefined,
         this.matchId,
         deliverySequence,
+        this.socketReaderMaxVersions.get(attached.socket),
       );
     }
   };
