@@ -176,7 +176,6 @@
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
-        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.view3dToggle.test.tsx",
         "src/components/gameplay/GameplayLayout.controls.ts",
         "src/components/gameplay/GameplayLayout.mapPanel.tsx",
         "src/components/gameplay/UnitToken/MechToken.tsx",
