@@ -76,13 +76,16 @@ export function formatPilotHitEntry(
 }
 
 /**
- * Format a `UnitDestroyed` payload — leading ✕ glyph + cause.
+ * Format a `UnitDestroyed` payload — leading ✕ glyph + cause. The fog-of-war
+ * reduced form (`{unitId}` only, out-of-LOS destruction) has no cause.
  */
 export function formatUnitDestroyedEntry(
-  payload: IUnitDestroyedPayload,
+  payload: Pick<IUnitDestroyedPayload, 'unitId'> &
+    Partial<Pick<IUnitDestroyedPayload, 'cause'>>,
   resolveUnitName: (unitId: string) => string,
 ): string {
   const target = resolveUnitName(payload.unitId);
+  if (payload.cause === undefined) return `✕ ${target} destroyed`;
   return `✕ ${target} destroyed (${humanCause(payload.cause)})`;
 }
 
