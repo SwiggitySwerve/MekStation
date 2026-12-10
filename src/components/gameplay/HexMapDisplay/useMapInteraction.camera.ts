@@ -213,10 +213,17 @@ export const FIT_PADDING = HEX_SIZE + 1.5 * HEX_HEIGHT;
 export const FIT_MAX_TOKEN_PX = 64;
 
 /**
+ * A fit that zooms in by less than this keeps the whole-board view: under
+ * 20% gains no readability and pushes edge units under the map overlays.
+ */
+export const MIN_FIT_ZOOM_GAIN = 1.2;
+
+/**
  * The default camera: the given hexes (the units the viewer may know
  * about) framed with FIT_PADDING, zoomed in no further than a token of
  * FIT_MAX_TOKEN_PX or ZOOM_MAX, and never out past the whole-board view
- * (zoom 1), which units spread across the board get as is. Null with no
+ * (zoom 1), which units spread across the board get as is, as does a fit
+ * zooming in by less than MIN_FIT_ZOOM_GAIN. Null with no
  * hexes or no laid-out viewport: the caller keeps the whole-board view.
  */
 export function fitCameraToHexes({
@@ -257,12 +264,13 @@ export function fitCameraToHexes({
     viewport.width / (k * (maxX - minX + 2 * FIT_PADDING)),
     viewport.height / (k * (maxY - minY + 2 * FIT_PADDING)),
   );
-  // Units that need the whole board get exactly the whole-board view, which
-  // already shows every hex; zooming out further would only add blank edge.
-  if (fitZoom <= 1) return { pan: { x: 0, y: 0 }, zoom: 1 };
   // The token cap limits zooming in; it never zooms out past the board.
   const tokenCapZoom = FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
   const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, ZOOM_MAX);
+  // Units that need the whole board, or nearly, get exactly the whole-board
+  // view, which already shows every hex; zooming out further would only add
+  // blank edge, and zooming in under MIN_FIT_ZOOM_GAIN gains nothing.
+  if (zoom < MIN_FIT_ZOOM_GAIN) return { pan: { x: 0, y: 0 }, zoom: 1 };
   const pan = clampPanToViewBox(
     {
       x: (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom,

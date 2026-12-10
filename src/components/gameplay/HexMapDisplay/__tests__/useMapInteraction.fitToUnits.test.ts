@@ -11,6 +11,7 @@ import {
   FIT_MAX_TOKEN_PX,
   FIT_PADDING,
   fitCameraToHexes,
+  MIN_FIT_ZOOM_GAIN,
   type CameraLayerProjection,
   type ViewBox,
 } from '../useMapInteraction.camera';
@@ -179,6 +180,74 @@ describe('fitCameraToHexes', () => {
     for (const side of [m.left, m.right, m.top, m.bottom]) {
       expect(side).toBeGreaterThanOrEqual(HEX_SIZE);
     }
+  });
+
+  describe('minimum zoom gain', () => {
+    // A column of units up and down the board: only the vertical span limits.
+    const column = (r: number): IHexCoordinate[] => [
+      { q: 0, r: -r },
+      { q: 0, r },
+    ];
+    const paddedHeight = (hexes: readonly IHexCoordinate[]) => {
+      const ys = hexes.map((h) => worldOf(h).y);
+      return Math.max(...ys) - Math.min(...ys) + 2 * FIT_PADDING;
+    };
+    /** A board on which `column(4)` fits at exactly `gain` (token cap 2x). */
+    const boardFittingAt = (gain: number) => {
+      const height = gain * paddedHeight(column(4));
+      const width = height * 1.5;
+      return {
+        viewBox: { x: -width / 2, y: -height / 2, width, height },
+        viewport: { width: width / 2, height: height / 2 },
+      };
+    };
+
+    it('keeps the whole-board camera when the fit gains under the minimum', () => {
+      const camera = fitCameraToHexes({
+        hexes: column(5),
+        layers: TOP_DOWN,
+        viewBox: BOARD,
+        viewport: VIEWPORT,
+      });
+      expect(camera).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
+    });
+
+    it('fits as before when the fit gains the minimum or more', () => {
+      const hexes = column(4);
+      const camera = fitCameraToHexes({
+        hexes,
+        layers: TOP_DOWN,
+        viewBox: BOARD,
+        viewport: VIEWPORT,
+      })!;
+      const k = Math.min(
+        VIEWPORT.width / BOARD.width,
+        VIEWPORT.height / BOARD.height,
+      );
+      expect(camera.zoom).toBeGreaterThanOrEqual(MIN_FIT_ZOOM_GAIN);
+      expect(camera.zoom).toBeCloseTo(
+        VIEWPORT.height / (k * paddedHeight(hexes)),
+        9,
+      );
+      const m = margins(hexes, camera);
+      expect(m.top).toBeCloseTo(FIT_PADDING, 6);
+      expect(m.bottom).toBeCloseTo(FIT_PADDING, 6);
+    });
+
+    it('fits at exactly the minimum gain and not just under it', () => {
+      const at = boardFittingAt(MIN_FIT_ZOOM_GAIN);
+      const atCamera = fitCameraToHexes({
+        hexes: column(4),
+        layers: TOP_DOWN,
+        ...at,
+      })!;
+      expect(atCamera.zoom).toBe(MIN_FIT_ZOOM_GAIN);
+
+      const under = boardFittingAt(MIN_FIT_ZOOM_GAIN - 1e-9);
+      expect(
+        fitCameraToHexes({ hexes: column(4), layers: TOP_DOWN, ...under }),
+      ).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
+    });
   });
 
   it('frames the projected positions in the isometric view', () => {
