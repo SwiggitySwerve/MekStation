@@ -363,6 +363,62 @@ describe('shipped service worker asset delivery', () => {
   });
 });
 
+describe('API GETs are network-only', () => {
+  it.each([
+    '/api/campaigns',
+    '/api/campaigns/c1',
+    '/api/units/custom/u1',
+    '/api/units?id=atlas-as7-d',
+    '/api/catalog',
+    '/api/multiplayer/auth/local-seats',
+  ])('leaves %s to the browser without reading or writing a cache', (path) => {
+    const worker = workerHarness(null, 'build-A');
+    expect(worker.dispatch(path, '')).toBeUndefined();
+    expect(worker.network).not.toHaveBeenCalled();
+    expect(worker.caches.open).not.toHaveBeenCalled();
+    expect(worker.caches.match).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['build-B', 'mekstation-runtime-build-A'],
+    ['build-A', 'mekstation-runtime-build-A'],
+    [null, 'mekstation-runtime-unversioned'],
+  ])(
+    'never serves an API body an earlier worker stored (worker %s, entry in %s)',
+    async (build, cacheName) => {
+      const url = 'http://127.0.0.1:3642/api/campaigns/c1';
+      const storage: Storage = new Map([
+        [cacheName, new Map([[url, assetResponse('STORED_CAMPAIGN')]])],
+      ]);
+      const worker = workerHarness(null, build, storage);
+      worker.network.mockRejectedValue(new Error('OFFLINE'));
+      expect(worker.dispatch('/api/campaigns/c1', '')).toBeUndefined();
+      expect(worker.caches.open).not.toHaveBeenCalled();
+      expect(worker.caches.match).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still caches a non-API GET and replays it offline', async () => {
+    const worker = workerHarness(null, 'build-A');
+    worker.network.mockResolvedValueOnce(assetResponse('MANIFEST'));
+    expect(await (await worker.dispatch('/manifest.json', ''))?.text()).toBe(
+      'MANIFEST',
+    );
+    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+    const offline = await worker.dispatch('/manifest.json', '');
+    expect(await offline?.text()).toBe('MANIFEST');
+    expect(offline?.cache).toBe('mekstation-runtime-build-A');
+  });
+
+  it('does not treat a path that only starts with "/api" as an API route', async () => {
+    const worker = workerHarness(null, 'build-A');
+    await worker.dispatch('/apidocs.json', '');
+    expect(worker.caches.open).toHaveBeenCalledWith(
+      'mekstation-runtime-build-A',
+    );
+  });
+});
+
 describe('build-scoped chunk caching and deployment', () => {
   const chunk = '/_next/static/chunks/0-jtjk4f1h6z3.js';
 
