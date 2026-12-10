@@ -62,8 +62,6 @@ export interface UnitStats {
   unplacedItemCount?: number;
   /** Undefined while equipment data is unavailable; never a stand-in 0. */
   heatGenerated: number | undefined;
-  /** True exactly when `heatGenerated` is undefined. */
-  heatUnavailable?: boolean;
   heatDissipation: number;
   heatGeneration?: IHeatGeneration;
   battleValue?: number;

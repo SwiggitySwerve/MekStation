@@ -70,7 +70,6 @@ const DEFAULT_STATS: MobileLoadoutStats = {
   slotsMax: 78,
   // Heat and BV are not computed here: unavailable, never a stand-in 0.
   heatGenerated: undefined,
-  heatUnavailable: true,
   heatDissipation: 10,
   battleValue: undefined,
   equipmentCount: 0,

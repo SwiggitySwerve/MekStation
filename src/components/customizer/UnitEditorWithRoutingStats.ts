@@ -186,7 +186,6 @@ export function useUnitEditorRoutingStats(
       return undefined;
     }
   }, [registryReady, editableMech]);
-  const heatUnavailable = heatProfile === undefined;
   const heatDissipation =
     heatProfile?.heatDissipated ?? calculations.totalHeatDissipation;
 
@@ -239,7 +238,6 @@ export function useUnitEditorRoutingStats(
       criticalSlotsPending: slotPlacement.pendingSlots,
       unplacedItemCount: slotPlacement.unplacedItems,
       heatGenerated: heatProfile?.heatGenerated,
-      heatUnavailable,
       heatDissipation,
       heatGeneration: heatProfile,
       battleValue,
@@ -264,7 +262,6 @@ export function useUnitEditorRoutingStats(
       totalSlots,
       slotPlacement,
       heatProfile,
-      heatUnavailable,
       heatDissipation,
       battleValue,
     ],
@@ -280,7 +277,6 @@ export function useUnitEditorRoutingStats(
       slotsUsed: totalSlotsUsed,
       slotsMax: totalSlots,
       heatGenerated: heatProfile?.heatGenerated,
-      heatUnavailable,
       heatDissipation,
       battleValue,
       equipmentCount: equipment.length,
@@ -293,7 +289,6 @@ export function useUnitEditorRoutingStats(
     totalSlotsUsed,
     totalSlots,
     heatProfile,
-    heatUnavailable,
     heatDissipation,
     battleValue,
   ]);

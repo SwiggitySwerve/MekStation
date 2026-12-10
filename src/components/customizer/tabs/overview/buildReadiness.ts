@@ -61,8 +61,9 @@ export interface ReadinessRow {
   /** Severity shown by the row's icon, matching the status panel groups. */
   readonly severity: ReadinessSeverity;
   /**
-   * Neutral incomplete icon. No row sets it: the Slots row counts slots only
-   * and the Unplaced Equipment row carries the placement error.
+   * Neutral incomplete icon. Only the Heat row sets it, while heat is
+   * unavailable: the Slots row counts slots only and the Unplaced Equipment
+   * row carries the placement error.
    */
   readonly pending?: boolean;
   /** One plain sentence describing the current state. */
@@ -401,6 +402,7 @@ export function getReadinessRows(
         id: 'heat',
         label: heatTitle ?? 'Heat',
         status: heatStatus,
+        pending: input.heatGenerated === undefined,
         sentence:
           input.heatGenerated === undefined
             ? HEAT_UNAVAILABLE_TEXT

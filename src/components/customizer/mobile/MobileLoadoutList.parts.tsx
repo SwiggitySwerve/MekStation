@@ -56,6 +56,7 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
   const heatNegative =
     stats.heatGenerated !== undefined &&
     stats.heatGenerated > stats.heatDissipation;
+  // Unavailable heat is unknown, so it takes the muted text, not a budget colour.
 
   return (
     <div className="bg-surface-deep border-border-theme flex items-center justify-around border-b px-3 py-2 text-center">
@@ -93,7 +94,7 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           Heat
         </div>
         <div
-          className={`text-sm font-bold ${heatNegative ? 'text-red-400' : heatNegative ? 'text-amber-400' : 'text-green-400'}`}
+          className={`text-sm font-bold ${stats.heatGenerated === undefined ? 'text-text-theme-muted' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
         >
           {stats.heatGenerated ?? UNAVAILABLE_VALUE}
           <span className="text-text-theme-muted font-normal">

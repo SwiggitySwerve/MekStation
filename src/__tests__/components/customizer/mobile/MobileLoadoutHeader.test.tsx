@@ -61,7 +61,6 @@ describe('MobileLoadoutHeader', () => {
     it('renders em-dash instead of 0 when heat and BV are unavailable', () => {
       const stats = createStats({
         heatGenerated: undefined,
-        heatUnavailable: true,
         battleValue: undefined,
       });
       render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);

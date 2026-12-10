@@ -366,7 +366,6 @@ describe('UnitInfoBanner', () => {
   it('renders an em-dash instead of 0 when heat is unavailable', () => {
     const stats = createStats({
       heatGenerated: undefined,
-      heatUnavailable: true,
       heatDissipation: 20,
       heatGeneration: undefined,
     });

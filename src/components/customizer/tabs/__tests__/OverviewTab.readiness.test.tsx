@@ -435,13 +435,32 @@ describe('Overview build readiness', () => {
     expect(rows.unplaced.sentence).toBe('Not legal until placed.');
   });
 
-  it('marks heat readiness as unavailable instead of claiming dissipation covers full fire', () => {
-    const rows = byId(
-      getReadinessRows({ ...balanced, heatGenerated: undefined }, resultOf([])),
-    );
-    expect(rows.heat.status).toBe('normal');
+  it('shows unavailable heat as pending, not OK, and never claims dissipation covers full fire', () => {
+    const unavailable = { ...balanced, heatGenerated: undefined };
+    const rows = byId(getReadinessRows(unavailable, resultOf([])));
+    expect(rows.heat.pending).toBe(true);
     expect(rows.heat.sentence).toMatch(/unavailable/i);
     expect(rows.heat.sentence).not.toMatch(/covers a full-fire turn/i);
+    expect(byId(getReadinessRows(balanced, resultOf([]))).heat.pending).toBe(
+      false,
+    );
+
+    render(
+      <BuildReadinessList
+        rows={getReadinessRows(unavailable, null)}
+        status={getReadinessStatus(
+          { errorCount: 0, warningCount: 0, infoCount: 0 },
+          undefined,
+          20,
+        )}
+      />,
+    );
+    const heat = screen.getByTestId('overview-readiness-heat');
+    expect(heat).toHaveTextContent('Pending:');
+    expect(heat).not.toHaveTextContent('OK:');
+    expect(
+      heat.querySelector('[data-readiness-icon="pending"]'),
+    ).not.toBeNull();
   });
 });
 

@@ -108,10 +108,8 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   );
   expect(result.current.unitStats.battleValue).toBeUndefined();
   expect(result.current.mobileLoadoutStats.battleValue).toBeUndefined();
-  expect(result.current.unitStats.heatUnavailable).toBe(true);
   expect(result.current.unitStats.heatGenerated).toBeUndefined();
   expect(result.current.unitStats.heatGeneration).toBeUndefined();
-  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(true);
   expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
     isReady: true,
@@ -122,9 +120,7 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   rerender();
   expect(result.current.unitStats.battleValue).toBe(2000);
   expect(result.current.mobileLoadoutStats.battleValue).toBe(2000);
-  expect(result.current.unitStats.heatUnavailable).toBe(false);
   expect(result.current.unitStats.heatGenerated).toBe(29);
-  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(false);
   expect(result.current.mobileLoadoutStats.heatGenerated).toBe(29);
   expect(result.current.unitStats.heatGeneration).toMatchObject({
     alphaStrikeHeat: 27,
@@ -137,9 +133,7 @@ test('marks heat as unavailable rather than 0 when calculateHeatProfile throws',
   mockHeatThrows = true;
   const values = input();
   const { result } = renderHook(() => useUnitEditorRoutingStats(values));
-  expect(result.current.unitStats.heatUnavailable).toBe(true);
   expect(result.current.unitStats.heatGenerated).toBeUndefined();
   expect(result.current.unitStats.heatGeneration).toBeUndefined();
-  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(true);
   expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
 });

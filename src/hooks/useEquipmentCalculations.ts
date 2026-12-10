@@ -33,7 +33,6 @@ export interface ICategorySummary {
   readonly criticalSlots: number;
   /** Undefined when a weapon's heat needs equipment data that has not loaded. */
   readonly heat: number | undefined;
-  readonly heatUnavailable: boolean;
 }
 
 /**
@@ -49,7 +48,6 @@ export interface EquipmentCalculations {
    * heat needs equipment data that has not loaded.
    */
   readonly totalHeat: number | undefined;
-  readonly heatUnavailable: boolean;
   /** Total number of equipment items */
   readonly itemCount: number;
   /** Count of allocated (placed in locations) items */
@@ -77,7 +75,6 @@ function createEmptyCategorySummary(): ICategorySummary {
     weight: 0,
     criticalSlots: 0,
     heat: 0,
-    heatUnavailable: false,
   };
 }
 
@@ -170,7 +167,6 @@ export function useEquipmentCalculations(
         weight: items.reduce((sum, item) => sum + item.weight, 0),
         criticalSlots: items.reduce((sum, item) => sum + item.criticalSlots, 0),
         heat: sumHeat(items),
-        heatUnavailable: items.some(heatUnknown),
       };
     }
 
@@ -178,7 +174,6 @@ export function useEquipmentCalculations(
       totalWeight,
       totalSlots,
       totalHeat,
-      heatUnavailable: totalHeat === undefined,
       itemCount,
       allocatedCount: allocatedEquipment.length,
       unallocatedCount: unallocatedEquipment.length,

@@ -41,8 +41,6 @@ export interface MobileLoadoutStats {
   slotsMax: number;
   /** Heat generated; undefined while equipment data is unavailable */
   heatGenerated: number | undefined;
-  /** True exactly when `heatGenerated` is undefined */
-  heatUnavailable?: boolean;
   /** Heat dissipation */
   heatDissipation: number;
   /** Battle Value; undefined while unavailable */
