@@ -1,8 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Copy a complete tree after the hydration owner validates and clears target. */
-export async function copyDirectory(source, target, { filter } = {}) {
+/**
+ * Copy a complete tree after the hydration owner validates and clears target.
+ * `link: true` hard-links each file instead (same bytes and mode, no data
+ * written); a file the filesystem refuses to link is copied. Only for trees no
+ * one writes in place: an in-place write through either name changes both.
+ */
+export async function copyDirectory(source, target, { filter, link } = {}) {
   if (fs.lstatSync(target, { throwIfNoEntry: false })) {
     throw new Error(`Directory copy target must be absent: ${target}`);
   }
@@ -48,7 +53,11 @@ export async function copyDirectory(source, target, { filter } = {}) {
       const file = files[next++];
       try {
         // Target is fresh: copyFile preserves the source file's permissions.
-        await fs.promises.copyFile(file.source, file.target);
+        if (link) {
+          await fs.promises
+            .link(file.source, file.target)
+            .catch(() => fs.promises.copyFile(file.source, file.target));
+        } else await fs.promises.copyFile(file.source, file.target);
       } catch (error) {
         if (!failed) failure = error;
         failed = true;
