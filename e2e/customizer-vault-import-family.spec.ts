@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const MECH_TAB = 'Atlas AS7-D';
@@ -140,7 +141,8 @@ test('vehicle tabs never carry a mech store, and vault import opens a vehicle in
         contentType: 'unit',
         items: [
           {
-            id: vehicleId,
+            // A new bundle item id: an id that matches an open tab is a conflict.
+            id: randomUUID(),
             name: IMPORTED_NAME,
             chassis: IMPORTED_NAME,
             model: '',
@@ -174,6 +176,8 @@ test('vehicle tabs never carry a mech store, and vault import opens a vehicle in
     ).toBeHidden();
 
     // The imported vehicle opens in the vehicle editor with no mech store.
+    // Import adds the tab without navigating to it, so open it from the bar.
+    await unitTab(page, IMPORTED_NAME).click();
     await expect(unitTab(page, IMPORTED_NAME)).toHaveAttribute(
       'aria-selected',
       'true',
