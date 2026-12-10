@@ -370,11 +370,7 @@ export function MapControls({
         </button>
         <button
           type="button"
-          onClick={() => {
-            interaction.setZoom(1);
-            interaction.setPan({ x: 0, y: 0 });
-            interaction.setIsometricRotationStep(0);
-          }}
+          onClick={interaction.resetView}
           className="bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-2 shadow"
           title="Reset view"
           aria-label="Reset map view"

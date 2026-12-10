@@ -1,0 +1,259 @@
+import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
+
+import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
+import { hexToPixel, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+
+import { projectMapPoint } from '../projection';
+import {
+  buildMapViewBox,
+  cameraViewBox,
+  FIT_MAX_TOKEN_PX,
+  FIT_PADDING,
+  fitCameraToHexes,
+  type CameraLayerProjection,
+  type ViewBox,
+} from '../useMapInteraction.camera';
+
+const TOP_DOWN: CameraLayerProjection = {
+  projectionMode: 'topDown',
+  isometricRotationStep: 0,
+};
+const VIEWPORT = { width: 900, height: 600 };
+const BOARD = buildMapViewBox(7);
+
+/** The world rectangle a viewport-sized svg shows (xMidYMid meet). */
+function visibleWorld(
+  camera: { pan: { x: number; y: number }; zoom: number },
+  viewBox: ViewBox,
+  viewport: { width: number; height: number },
+): {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  pxPerUnit: number;
+} {
+  const v = cameraViewBox({ ...camera, viewBox });
+  const k = Math.min(viewport.width / v.width, viewport.height / v.height);
+  const cx = v.x + v.width / 2;
+  const cy = v.y + v.height / 2;
+  const halfW = viewport.width / k / 2;
+  const halfH = viewport.height / k / 2;
+  return {
+    minX: cx - halfW,
+    maxX: cx + halfW,
+    minY: cy - halfH,
+    maxY: cy + halfH,
+    pxPerUnit: k,
+  };
+}
+
+function worldOf(hex: IHexCoordinate, layers = TOP_DOWN) {
+  return projectMapPoint(
+    hexToPixel(hex.q, hex.r),
+    layers.projectionMode,
+    layers.isometricRotationStep,
+  );
+}
+
+/** Smallest gap between the padded unit box and the visible edge, per side. */
+function margins(
+  hexes: readonly IHexCoordinate[],
+  camera: { pan: { x: number; y: number }; zoom: number },
+  layers = TOP_DOWN,
+) {
+  const seen = visibleWorld(camera, BOARD, VIEWPORT);
+  const pts = hexes.map((h) => worldOf(h, layers));
+  return {
+    left: Math.min(...pts.map((p) => p.x)) - seen.minX,
+    right: seen.maxX - Math.max(...pts.map((p) => p.x)),
+    top: Math.min(...pts.map((p) => p.y)) - seen.minY,
+    bottom: seen.maxY - Math.max(...pts.map((p) => p.y)),
+    pxPerUnit: seen.pxPerUnit,
+  };
+}
+
+function token(overrides: Partial<IUnitToken>): IUnitToken {
+  return {
+    unitId: 'u',
+    name: 'Unit',
+    side: GameSide.Player,
+    position: { q: 0, r: 0 },
+    facing: Facing.North,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    designation: 'U',
+    unitType: TokenUnitType.Mech,
+    ...overrides,
+  } as IUnitToken;
+}
+
+describe('fitCameraToHexes', () => {
+  // Wide enough that the fit, not the token cap, sets the zoom.
+  const spread: IHexCoordinate[] = [
+    { q: -5, r: 2 },
+    { q: 5, r: -3 },
+    { q: 0, r: 5 },
+  ];
+
+  it('frames every unit with at least the padding, tight on one axis', () => {
+    const camera = fitCameraToHexes({
+      hexes: spread,
+      layers: TOP_DOWN,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+    });
+    expect(camera).not.toBeNull();
+    const m = margins(spread, camera!);
+    for (const side of [m.left, m.right, m.top, m.bottom]) {
+      expect(side).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+    }
+    // The limiting axis has exactly the padding on both sides (centred).
+    const tightX = Math.abs(m.left - FIT_PADDING) < 1e-6;
+    const tightY = Math.abs(m.top - FIT_PADDING) < 1e-6;
+    expect(tightX || tightY).toBe(true);
+    if (tightX) expect(m.right).toBeCloseTo(FIT_PADDING, 6);
+    if (tightY) expect(m.bottom).toBeCloseTo(FIT_PADDING, 6);
+  });
+
+  it('zooms in past the whole-board view for a small group', () => {
+    const camera = fitCameraToHexes({
+      hexes: spread,
+      layers: TOP_DOWN,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+    })!;
+    expect(camera.zoom).toBeGreaterThan(1);
+  });
+
+  it('caps the zoom so one unit is drawn no larger than the token cap', () => {
+    const camera = fitCameraToHexes({
+      hexes: [{ q: 2, r: -1 }],
+      layers: TOP_DOWN,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+    })!;
+    const { pxPerUnit } = margins([{ q: 2, r: -1 }], camera);
+    expect(MECH_SPRITE_DIAMETER * pxPerUnit).toBeCloseTo(FIT_MAX_TOKEN_PX, 6);
+    // ...and centred on that unit.
+    const m = margins([{ q: 2, r: -1 }], camera);
+    expect(m.left).toBeCloseTo(m.right, 6);
+    expect(m.top).toBeCloseTo(m.bottom, 6);
+  });
+
+  it('still fits units spread across the whole board', () => {
+    const corners: IHexCoordinate[] = [
+      { q: -7, r: 0 },
+      { q: 7, r: 0 },
+      { q: 0, r: -7 },
+      { q: 0, r: 7 },
+    ];
+    const camera = fitCameraToHexes({
+      hexes: corners,
+      layers: TOP_DOWN,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+    })!;
+    const m = margins(corners, camera);
+    for (const side of [m.left, m.right, m.top, m.bottom]) {
+      expect(side).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+    }
+    expect(camera.zoom).toBeLessThan(1);
+  });
+
+  it('frames the projected positions in the isometric view', () => {
+    const iso: CameraLayerProjection = {
+      projectionMode: 'isometric2d',
+      isometricRotationStep: 2,
+    };
+    const camera = fitCameraToHexes({
+      hexes: spread,
+      layers: iso,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+    })!;
+    const m = margins(spread, camera, iso);
+    for (const side of [m.left, m.right, m.top, m.bottom]) {
+      expect(side).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+    }
+  });
+
+  it('returns null with no units or no measured viewport (whole-board fallback)', () => {
+    expect(
+      fitCameraToHexes({
+        hexes: [],
+        layers: TOP_DOWN,
+        viewBox: BOARD,
+        viewport: VIEWPORT,
+      }),
+    ).toBeNull();
+    expect(
+      fitCameraToHexes({
+        hexes: spread,
+        layers: TOP_DOWN,
+        viewBox: BOARD,
+        viewport: { width: 0, height: 0 },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('viewerKnownTokenHexes (the fog-safe fit list)', () => {
+  const own = token({ unitId: 'own', position: { q: -1, r: 0 } });
+  const visible = token({
+    unitId: 'enemy-visible',
+    side: GameSide.Opponent,
+    fogStatus: 'visible',
+    position: { q: 1, r: 0 },
+  });
+  const ghost = token({
+    unitId: 'enemy-ghost',
+    side: GameSide.Opponent,
+    fogStatus: 'lastKnown',
+    position: { q: 6, r: -6 },
+    lastKnownPosition: { q: 2, r: -1 },
+  });
+  const hidden = token({
+    unitId: 'enemy-hidden',
+    side: GameSide.Opponent,
+    fogStatus: 'hidden',
+    position: { q: -7, r: 7 },
+  });
+
+  it('keeps own and visible live hexes and the last-known hex, never a live fogged hex', () => {
+    expect(viewerKnownTokenHexes([own, visible, ghost, hidden])).toEqual([
+      { q: -1, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+    ]);
+  });
+
+  it('drops a last-known contact with no recorded hex (fails closed)', () => {
+    const unrecorded = token({
+      unitId: 'enemy-unrecorded',
+      side: GameSide.Opponent,
+      fogStatus: 'lastKnown',
+      position: { q: 7, r: -7 },
+    });
+    expect(viewerKnownTokenHexes([own, unrecorded])).toEqual([{ q: -1, r: 0 }]);
+  });
+
+  it('a hidden unit far away does not widen the fit', () => {
+    const fit = (tokens: readonly IUnitToken[]) =>
+      fitCameraToHexes({
+        hexes: viewerKnownTokenHexes(tokens),
+        layers: TOP_DOWN,
+        viewBox: BOARD,
+        viewport: VIEWPORT,
+      });
+    expect(fit([own, visible, ghost, hidden])).toEqual(
+      fit([own, visible, ghost]),
+    );
+    // The ghost's live hex (6,-6) would have widened it.
+    expect(fit([own, visible, ghost])).not.toEqual(
+      fit([own, visible, { ...ghost, fogStatus: 'visible' }]),
+    );
+  });
+});

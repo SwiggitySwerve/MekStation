@@ -59,6 +59,7 @@ export const noopInteraction: MapInteractionState = {
   panBy: () => {},
   zoomTo: () => {},
   centerOn: () => {},
+  resetView: () => {},
   handleWheel: () => {},
   handlePointerDown: () => {},
   handleMouseDown: () => {},

@@ -29,9 +29,20 @@
  *     passively at the root, which made `e.preventDefault()` a no-op.
  */
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import {
+  useCallback,
+  useState,
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+} from 'react';
 
-import type { IHexCoordinate, MapProjectionMode } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  MapIsometricRotationStep,
+  MapProjectionMode,
+} from '@/types/gameplay';
 
 import type {
   ITouchEventLike,
@@ -42,6 +53,7 @@ import { useMapCameraActions } from './useMapInteraction.actions';
 import {
   buildMapViewBox,
   cameraViewBox,
+  fitCameraToHexes,
   formatViewBox,
   overscanViewBox,
   transformedViewBoxForCamera,
@@ -207,6 +219,11 @@ export interface MapInteractionState extends IMapLayerInteractionState {
     hex: IHexCoordinate,
     opts?: { animate?: boolean; bumpLowZoom?: boolean },
   ) => void;
+  /**
+   * Back to the default camera (Reset View): rotation 0, framed on the
+   * units the viewer may know about, or the whole board with none.
+   */
+  resetView: () => void;
   handleWheel: (e: IWheelEventLike) => void;
   /** Records the mouse/pen pointer id so a drag can capture it. */
   handlePointerDown: (e: React.PointerEvent) => void;
@@ -223,13 +240,18 @@ export interface MapInteractionState extends IMapLayerInteractionState {
   handleTouchEnd: () => void;
 }
 
+const NO_FIT_HEXES: readonly IHexCoordinate[] = [];
+
 /**
  * Hook — owns camera state for the hex map. `radius` is the map
  * radius in hexes; the world-space viewBox is derived from it.
+ * `fitHexes` are the hexes the default camera frames (the units the
+ * viewer may know about); with none it shows the whole board.
  */
 export function useMapInteraction(
   radius: number,
   initialProjectionMode: MapProjectionMode = 'topDown',
+  fitHexes: readonly IHexCoordinate[] = NO_FIT_HEXES,
 ): MapInteractionState {
   // Derived, not state: the first render already has the board's
   // viewBox (an effect used to set it, costing a second full render).
@@ -277,6 +299,7 @@ export function useMapInteraction(
   const {
     clampPan,
     moveLiveCamera,
+    setCamera,
     setPan,
     setZoom,
     panBy,
@@ -313,6 +336,64 @@ export function useMapInteraction(
     moveLiveCamera,
   });
 
+  const fitHexesRef = useRef(fitHexes);
+  fitHexesRef.current = fitHexes;
+  const { viewportRect, viewportSize } = preview;
+  const { layerInteractionRef, panRef, viewBoxRef, zoomRef } = refs;
+  const fittedCamera = useCallback(
+    (isometricRotationStep: MapIsometricRotationStep) => {
+      const rect = viewportRect();
+      if (!rect) return null;
+      return fitCameraToHexes({
+        hexes: fitHexesRef.current,
+        layers: {
+          projectionMode: layerInteractionRef.current.projectionMode,
+          isometricRotationStep,
+        },
+        viewBox: viewBoxRef.current,
+        viewport: rect,
+      });
+    },
+    [layerInteractionRef, viewBoxRef, viewportRect],
+  );
+
+  // The default camera fits the units once: on mount, or when units (or a
+  // laid-out viewport) first arrive. A layout effect, so the fit commits in
+  // the same pre-paint pass that measures the viewport and the whole board
+  // never paints first. Unit moves never re-fit.
+  const fittedOnceRef = useRef(false);
+  useLayoutEffect(() => {
+    if (fittedOnceRef.current) return;
+    // A camera the user already moved stays where they put it.
+    if (
+      panRef.current.x !== 0 ||
+      panRef.current.y !== 0 ||
+      zoomRef.current !== 1
+    ) {
+      fittedOnceRef.current = true;
+      return;
+    }
+    const target = fittedCamera(
+      layerInteractionRef.current.isometricRotationStep,
+    );
+    if (!target) return;
+    fittedOnceRef.current = true;
+    setCamera(target);
+  }, [
+    fitHexes,
+    viewportSize,
+    fittedCamera,
+    layerInteractionRef,
+    panRef,
+    setCamera,
+    zoomRef,
+  ]);
+
+  const resetView = useCallback(() => {
+    layerInteractionRef.current.setIsometricRotationStep(0);
+    setCamera(fittedCamera(0) ?? { pan: { x: 0, y: 0 }, zoom: 1 });
+  }, [fittedCamera, layerInteractionRef, setCamera]);
+
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
   // wheel/touch listeners as PASSIVE at the root, so calling
   // `preventDefault()` inside an `onWheel`/`onTouchMove` JSX prop is
@@ -348,7 +429,7 @@ export function useMapInteraction(
   const transformedViewBox = useMemo(() => {
     return transformedViewBoxForCamera({ pan, viewBox, zoom });
   }, [viewBox, zoom, pan]);
-  const { overscan, viewportSize } = preview;
+  const { overscan } = preview;
   const renderedViewBox = useMemo(
     () =>
       overscan > 0 && viewportSize && viewBox.width > 0 && viewBox.height > 0
@@ -391,6 +472,7 @@ export function useMapInteraction(
       zoomTo,
       zoomBy,
       centerOn,
+      resetView,
       handleWheel,
       handlePointerDown,
       handleMouseDown,
@@ -420,6 +502,7 @@ export function useMapInteraction(
       zoomTo,
       zoomBy,
       centerOn,
+      resetView,
       handleWheel,
       handlePointerDown,
       handleMouseDown,

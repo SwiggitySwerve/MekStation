@@ -9,9 +9,11 @@ import {
   HEX_SIZE,
   HEX_WIDTH,
   hexToPixel,
+  MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
 import { projectMapPoint } from './projection';
+import { ZOOM_MAX, ZOOM_MIN } from './useMapInteraction.constants';
 
 export interface ViewBox {
   x: number;
@@ -199,6 +201,73 @@ export function cursorAnchoredPan({
   const nextY =
     ratio * currentPan.y + viewBox.height * (ratio - 1) * (0.5 - cfy);
   return clampPanToViewBox({ x: nextX, y: nextY }, clampedZoom, viewBox);
+}
+
+/**
+ * World units kept around the units when the camera fits them: the
+ * outermost unit's own hex plus about 1.5 hexes of board beyond it.
+ */
+export const FIT_PADDING = HEX_SIZE + 1.5 * HEX_HEIGHT;
+
+/** The fit never zooms in past this on-screen token size (px). */
+export const FIT_MAX_TOKEN_PX = 64;
+
+/**
+ * The default camera: the given hexes (the units the viewer may know
+ * about) framed with FIT_PADDING, zoomed in no further than a token of
+ * FIT_MAX_TOKEN_PX and within the zoom bounds. Units spread wider than
+ * a readable zoom still all fit. Null with no hexes or no laid-out
+ * viewport: the caller keeps the whole-board view.
+ */
+export function fitCameraToHexes({
+  hexes,
+  layers,
+  viewBox,
+  viewport,
+}: {
+  readonly hexes: readonly IHexCoordinate[];
+  readonly layers: CameraLayerProjection;
+  readonly viewBox: ViewBox;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): { readonly pan: CameraPoint; readonly zoom: number } | null {
+  if (hexes.length === 0 || !(viewport.width > 0 && viewport.height > 0)) {
+    return null;
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const hex of hexes) {
+    const p = projectMapPoint(
+      hexToPixel(hex.q, hex.r),
+      layers.projectionMode,
+      layers.isometricRotationStep,
+    );
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  // Screen px per world unit at zoom 1 (the svg letterboxes the viewBox).
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const fitZoom = Math.min(
+    viewport.width / (k * (maxX - minX + 2 * FIT_PADDING)),
+    viewport.height / (k * (maxY - minY + 2 * FIT_PADDING)),
+  );
+  const tokenCapZoom = FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), ZOOM_MIN, ZOOM_MAX);
+  const pan = clampPanToViewBox(
+    {
+      x: (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom,
+      y: (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom,
+    },
+    zoom,
+    viewBox,
+  );
+  return { pan, zoom };
 }
 
 export function panForCenteredHex({

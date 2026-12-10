@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 /**
  * Whether the viewing side can currently see a token's unit — the one rule
@@ -28,6 +28,27 @@ export function visibleUnitIds(
     if (isTokenVisibleToViewer(token)) ids.add(token.unitId);
   }
   return ids;
+}
+
+/**
+ * The hexes the viewing side may know its units and contacts by: the live
+ * hex of an own or visible unit, and the recorded hex of a last-known
+ * contact. A hidden contact, or a last-known one with no recorded hex,
+ * gives nothing (fails closed): a last-known token's `position` is still
+ * its live hex, so anything keyed on these hexes (the default camera fit)
+ * can never point at where a fogged unit really is.
+ */
+export function viewerKnownTokenHexes(
+  tokens: readonly IUnitToken[],
+): IHexCoordinate[] {
+  const hexes: IHexCoordinate[] = [];
+  for (const token of tokens) {
+    if (isTokenVisibleToViewer(token)) hexes.push(token.position);
+    else if (token.fogStatus === 'lastKnown' && token.lastKnownPosition) {
+      hexes.push(token.lastKnownPosition);
+    }
+  }
+  return hexes;
 }
 
 /**
