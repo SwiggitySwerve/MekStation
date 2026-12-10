@@ -20,7 +20,7 @@
 
 import React, { useMemo } from 'react';
 
-import type { IBatchTurnCount } from '@/simulation/batchOutcome';
+import type { IBatchTurnCount } from '@/types/simulation/QuickResolveResultTypes';
 
 // =============================================================================
 // Types

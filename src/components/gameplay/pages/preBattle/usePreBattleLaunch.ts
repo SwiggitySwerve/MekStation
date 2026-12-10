@@ -3,12 +3,12 @@ import type { NextRouter } from 'next/router';
 import { useCallback, useRef } from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { IInteractiveSessionLinkage } from '@/engine/InteractiveSession.types';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameConfig, IGameSession } from '@/types/gameplay';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type { IPilot } from '@/types/pilot';
 
 import {
@@ -58,7 +58,7 @@ interface UsePreBattleLaunchOptions {
   seedOverride?: number;
 }
 
-export interface IPreBattleLaunchLinkage extends IInteractiveSessionLinkage {
+export interface IPreBattleLaunchLinkage extends IBattleLaunchLinkage {
   readonly missionId?: string | null;
 }
 
