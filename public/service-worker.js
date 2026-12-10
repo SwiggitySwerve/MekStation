@@ -98,7 +98,8 @@ async function cleanOldCaches({ waitForAnswers }) {
     unreported.forEach((client) =>
       client.postMessage({ type: 'REPORT_BUILD' }),
     );
-    if (!waitForAnswers) return;
+    // Without a build id no page can confirm, and old caches are never read.
+    if (!waitForAnswers && BUILD_ID) return;
     await waitForReports(unreported.map((client) => client.id));
     clients = await self.clients.matchAll({ type: 'window' });
   }
@@ -200,8 +201,8 @@ async function matchOldAsset(request) {
       name === RUNTIME_CACHE
     )
       continue;
-    const oldCache = await caches.open(name);
-    const response = await oldCache.match(request);
+    // caches.open would recreate a cache that a cleanup just deleted.
+    const response = await caches.match(request, { cacheName: name });
     if (response) return response;
   }
 }
