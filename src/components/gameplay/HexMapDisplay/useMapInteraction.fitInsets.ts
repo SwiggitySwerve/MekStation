@@ -44,6 +44,7 @@ export function insetFitViewport(
       { edge: 'left', area: (o.x + o.width) * height },
       { edge: 'right', area: (width - o.x) * height },
     ] as const;
+    // On equal areas the earlier edge wins: top, bottom, left, right.
     const cheapest = strips.reduce((a, b) => (b.area < a.area ? b : a));
     if (cheapest.edge === 'top') top = Math.max(top, o.y + o.height);
     else if (cheapest.edge === 'bottom')

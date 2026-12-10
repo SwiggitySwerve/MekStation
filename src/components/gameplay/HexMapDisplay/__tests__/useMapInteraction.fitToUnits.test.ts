@@ -181,6 +181,40 @@ describe('fitCameraToHexes', () => {
     }
   });
 
+  it('centres the units on the clear frame, not the viewport, with off-centre insets', () => {
+    // A 150 px top row and a 150 px right column leave the frame
+    // x 0..750, y 150..600, centred at (375, 375); the viewport's centre
+    // is (450, 300).
+    const group: IHexCoordinate[] = [
+      { q: -2, r: 1 },
+      { q: 2, r: -1 },
+      { q: 0, r: 2 },
+    ];
+    const camera = fitCameraToHexes({
+      hexes: group,
+      layers: TOP_DOWN,
+      viewBox: BOARD,
+      viewport: VIEWPORT,
+      insets: [
+        { x: 0, y: 0, width: 900, height: 150 },
+        { x: 750, y: 150, width: 150, height: 450 },
+      ],
+    })!;
+    expect(camera.zoom).toBeGreaterThan(1);
+    const seen = visibleWorld(camera, BOARD, VIEWPORT);
+    const pts = group.map((h) => worldOf(h));
+    const toScreen = (x: number, y: number) => ({
+      x: (x - seen.minX) * seen.pxPerUnit,
+      y: (y - seen.minY) * seen.pxPerUnit,
+    });
+    const centre = toScreen(
+      (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2,
+      (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2,
+    );
+    expect(centre.x).toBeCloseTo(375, 6);
+    expect(centre.y).toBeCloseTo(375, 6);
+  });
+
   it('frames the projected positions in the isometric view', () => {
     const iso: CameraLayerProjection = {
       projectionMode: 'isometric2d',

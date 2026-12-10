@@ -218,9 +218,10 @@ describe('HexMapDisplay fit-to-units default camera', () => {
 
   it('frames the units clear of the shortcut hint and the control row in a phone-sized map', () => {
     // The 375 px layout's map panel: the hint sits top-left, the control
-    // row spans the bottom. Rects are relative to the sizer at (0, 0).
+    // row spans the bottom. Rects are relative to the sizer at (0, 0); the
+    // hint is the badge's measured size at 375.
     sizerBox = { width: 375, height: 224 };
-    const hintRect = { x: 8, y: 8, width: 170, height: 26 };
+    const hintRect = { x: 8, y: 8, width: 193.8, height: 46 };
     const rowRect = { x: 8, y: 164, width: 359, height: 52 };
     const realHtml = HTMLElement.prototype.getBoundingClientRect;
     jest
@@ -247,9 +248,11 @@ describe('HexMapDisplay fit-to-units default camera', () => {
         } as DOMRect;
       });
     window.localStorage.removeItem(HINT_STORAGE_KEY);
+    // Framed clear of the row alone, the north-west unit lands under the
+    // hint, so this pins the hint inset (asserted below).
     const column = [
-      token({ unitId: 'north', position: { q: 0, r: -2 } }),
-      token({ unitId: 'south', position: { q: 0, r: 2 } }),
+      token({ unitId: 'north-west', position: { q: -1, r: -1 } }),
+      token({ unitId: 'south-east', position: { q: 1, r: 1 } }),
     ];
     let interaction: MapInteractionState | null = null;
     render(
@@ -267,22 +270,43 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(screen.queryByTestId('hotkey-hint-badge')).not.toBeNull();
     expect(interaction!.zoom).toBeGreaterThan(1);
 
-    const [vx, vy, vw, vh] = sizerViewBox()!.split(' ').map(Number);
-    const s = Math.min(sizerBox.width / vw, sizerBox.height / vh);
     const inside = (p: { x: number; y: number }, r: typeof hintRect) =>
       p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
-    for (const t of column) {
+    const screenCentre = (viewBox: string, t: IUnitToken) => {
+      const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
+      const s = Math.min(sizerBox.width / vw, sizerBox.height / vh);
       const world = hexToPixel(t.position.q, t.position.r);
-      const centre = {
+      return {
         x: (world.x - vx) * s + (sizerBox.width - vw * s) / 2,
         y: (world.y - vy) * s + (sizerBox.height - vh * s) / 2,
       };
+    };
+    for (const t of column) {
+      const centre = screenCentre(sizerViewBox()!, t);
       expect(inside(centre, { x: 0, y: 0, width: 375, height: 224 })).toBe(
         true,
       );
       expect(inside(centre, hintRect)).toBe(false);
       expect(inside(centre, rowRect)).toBe(false);
     }
+    // Without the hint inset the north-west unit would sit under the hint.
+    const board = buildMapViewBox(RADIUS);
+    const rowOnly = fitCameraToHexes({
+      hexes: column.map((t) => t.position),
+      layers: { projectionMode: 'topDown', isometricRotationStep: 0 },
+      viewBox: board,
+      viewport: sizerBox,
+      insets: [rowRect],
+    })!;
+    expect(
+      inside(
+        screenCentre(
+          formatViewBox(cameraViewBox({ ...rowOnly, viewBox: board })),
+          column[0],
+        ),
+        hintRect,
+      ),
+    ).toBe(true);
 
     // Reset View measures the same overlays and lands on the same frame.
     const fitted = sizerViewBox();
