@@ -288,9 +288,7 @@ function appendTripodBonus(
   modifiers: IPSRModifier[],
 ): void {
   if (!input.isTripodMek) return;
-  const badLeg = (input.destroyedLocations ?? []).some((location) =>
-    isLegLocation(location as Parameters<typeof isLegLocation>[0]),
-  );
+  const badLeg = (input.destroyedLocations ?? []).some(isLegLocation);
   if (!badLeg) appendModifier(modifiers, 'Tripod bonus', -1, 'tripod');
 }
 

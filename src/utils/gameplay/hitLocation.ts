@@ -305,7 +305,7 @@ function applyHitLocationEdgeReroll(
  * Check if a combat location is a leg.
  * MegaMek 48fcb2f64 `TripodMek.java:101-103` includes `LOC_CENTER_LEG`.
  */
-export function isLegLocation(location: CombatLocation): boolean {
+export function isLegLocation(location: string): boolean {
   return (
     location === 'left_leg' ||
     location === 'right_leg' ||

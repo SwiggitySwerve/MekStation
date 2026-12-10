@@ -1,6 +1,8 @@
 /**
  * Tripod self-damage, PSR bonus, stand-up profile, MASC/mine leg coverage and
- * replay shape (PR #3524 review round 1).
+ * replay shape (PR #3524 review rounds 1 and 2). Round 2: interactive DFA and
+ * charge self-damage clusters resolve against the attacker as the previous
+ * cluster left it, as the runner does, and both PSR batches carry the bonus.
  *
  * Rules oracle: pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * - `TWGameManager.java:17199-17204`: DFA attacker leg damage rolls
@@ -25,6 +27,7 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { applyMASCFailureCriticalDamage } from '@/simulation/runner/phases/movementEnhancementFailureDamage';
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
+import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
 import {
@@ -36,9 +39,17 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { createGameSession } from '@/utils/gameplay/gameSessionCore';
+import {
+  createDamageAppliedEvent,
+  createPSRTriggeredEvent,
+} from '@/utils/gameplay/gameEvents';
+import {
+  appendEvent,
+  createGameSession,
+} from '@/utils/gameplay/gameSessionCore';
 import { appendPhysicalAttackDamageEvents } from '@/utils/gameplay/gameSessionPhysicalDamageEvents';
 import { appendDfaMissFallDamage } from '@/utils/gameplay/gameSessionPhysicalDfaMiss';
+import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
@@ -107,8 +118,12 @@ function damagedLocations(events: readonly IGameEvent[], unitId: string) {
     .map((e) => (e.payload as { location: string }).location);
 }
 
-function seededTripodGameUnit(id: string, side: GameSide) {
-  const adapted = adaptUnitFromData(loadCatalogUnit('ares-ars-v1-zeus'), {
+function seededTripodGameUnit(
+  id: string,
+  side: GameSide,
+  catalogId = 'ares-ars-v1-zeus',
+) {
+  const adapted = adaptUnitFromData(loadCatalogUnit(catalogId), {
     side,
   });
   const [seeded] = gameUnitsWithAdaptedCombatSeeds(
@@ -119,7 +134,7 @@ function seededTripodGameUnit(id: string, side: GameSide) {
   return seeded;
 }
 
-function tripodSession() {
+function tripodSession(attackerCatalogId = 'ares-ars-v1-zeus') {
   return createGameSession(
     {
       mapRadius: 10,
@@ -128,7 +143,7 @@ function tripodSession() {
       optionalRules: [],
     },
     [
-      seededTripodGameUnit('attacker', GameSide.Player),
+      seededTripodGameUnit('attacker', GameSide.Player, attackerCatalogId),
       baseGameUnit({
         id: 'target',
         side: GameSide.Opponent,
@@ -402,5 +417,242 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     expect(replayed.units.attacker).toEqual(
       session.currentState.units.attacker,
     );
+  });
+});
+
+function locationPoints(state: IGameState, unitId: string, location: string) {
+  const unit = state.units[unitId];
+  return (
+    ((unit.armor as Record<string, number>)[location] ?? 0) +
+    ((unit.structure as Record<string, number>)[location] ?? 0)
+  );
+}
+
+const SELF_DAMAGE_RESULT = {
+  toHitNumber: 7,
+  roll: 12,
+  hit: true,
+  targetDamage: 0,
+  attackerDamage: 0,
+  attackerLegDamagePerLeg: 0,
+  targetPSR: false,
+  attackerPSR: false,
+  attackerPSRModifier: 0,
+  targetDisplaced: false,
+} as const;
+
+describe('Round 2: interactive self-damage clusters build on each other', () => {
+  it('two DFA clusters on the tripod center leg take all 10 points, as in the runner, and replay agrees', () => {
+    const session = tripodSession();
+    const before = locationPoints(
+      session.currentState,
+      'attacker',
+      'center_leg',
+    );
+    const next = appendPhysicalAttackDamageEvents({
+      session,
+      turn: 1,
+      payload: {
+        attackerId: 'attacker',
+        targetId: 'target',
+        attackType: 'dfa',
+        toHitNumber: 7,
+      },
+      result: {
+        ...SELF_DAMAGE_RESULT,
+        attackType: 'dfa',
+        attackerLegDamagePerLeg: 5,
+      },
+      attackerState: session.currentState.units.attacker,
+      targetState: session.currentState.units.target,
+      d6Roller: scriptedD6([3, 4]),
+    });
+    expect(before).toBe(84);
+    expect(locationPoints(next.currentState, 'attacker', 'center_leg')).toBe(
+      74,
+    );
+    expect(
+      locationPoints(
+        deriveState(next.id, next.events),
+        'attacker',
+        'center_leg',
+      ),
+    ).toBe(74);
+
+    const runner = applyDfaAttackerLegDamage({
+      state: runnerState({
+        attacker: createHydratedUnitState({
+          runnerUnitId: 'attacker',
+          side: GameSide.Player,
+          position: { q: 0, r: 0 },
+          fullUnit: loadCatalogUnit('ares-ars-v1-zeus'),
+          aiWeapons: [],
+        }),
+      }),
+      events: [],
+      gameId: 'tripod-round2',
+      unitId: 'attacker',
+      clusters: [5, 5],
+      d6Roller: scriptedD6([3, 4]),
+    });
+    expect(locationPoints(runner, 'attacker', 'center_leg')).toBe(74);
+  });
+
+  it('a biped over 50 t takes every DFA leg point on the left/right/left/right alternation', () => {
+    const session = tripodSession('atlas-as7-d');
+    expect(session.currentState.units.attacker.isTripod).toBeUndefined();
+    const leftBefore = locationPoints(
+      session.currentState,
+      'attacker',
+      'left_leg',
+    );
+    const rightBefore = locationPoints(
+      session.currentState,
+      'attacker',
+      'right_leg',
+    );
+    const next = appendPhysicalAttackDamageEvents({
+      session,
+      turn: 1,
+      payload: {
+        attackerId: 'attacker',
+        targetId: 'target',
+        attackType: 'dfa',
+        toHitNumber: 7,
+      },
+      result: {
+        ...SELF_DAMAGE_RESULT,
+        attackType: 'dfa',
+        attackerLegDamagePerLeg: 8,
+      },
+      attackerState: session.currentState.units.attacker,
+      targetState: session.currentState.units.target,
+      d6Roller: scriptedD6([]),
+    });
+    // 16 points -> clusters 5, 5, 5, 1 on left, right, left, right.
+    expect(
+      leftBefore - locationPoints(next.currentState, 'attacker', 'left_leg'),
+    ).toBe(10);
+    expect(
+      rightBefore - locationPoints(next.currentState, 'attacker', 'right_leg'),
+    ).toBe(6);
+    expect(deriveState(next.id, next.events).units.attacker).toEqual(
+      next.currentState.units.attacker,
+    );
+  });
+
+  it('two charge self-damage clusters on the same location take all 10 points', () => {
+    const session = tripodSession('atlas-as7-d');
+    const next = appendPhysicalAttackDamageEvents({
+      session,
+      turn: 1,
+      payload: {
+        attackerId: 'attacker',
+        targetId: 'target',
+        attackType: 'charge',
+        toHitNumber: 7,
+      },
+      result: {
+        ...SELF_DAMAGE_RESULT,
+        attackType: 'charge',
+        attackerDamage: 10,
+      },
+      attackerState: session.currentState.units.attacker,
+      targetState: session.currentState.units.target,
+      d6Roller: scriptedD6([3, 3]),
+    });
+    // Punch table d6 3 -> center torso, twice.
+    expect(damagedLocations(next.events, 'attacker')).toEqual([
+      'center_torso',
+      'center_torso',
+    ]);
+    expect(
+      locationPoints(session.currentState, 'attacker', 'center_torso') -
+        locationPoints(next.currentState, 'attacker', 'center_torso'),
+    ).toBe(10);
+    expect(deriveState(next.id, next.events).units.attacker).toEqual(
+      next.currentState.units.attacker,
+    );
+  });
+});
+
+describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
+  const psr = createDamagePSR('tripod');
+
+  it('runner batch (resolveRunnerPSRs) applies -1 with every leg intact and drops it once a leg is destroyed', () => {
+    const batch = (unit: IUnitGameState) =>
+      resolveRunnerPSRs({
+        unit,
+        unitId: 'tripod',
+        pendingPSRs: [psr],
+        componentDamage: DEFAULT_COMPONENT_DAMAGE,
+        pilotingSkill: 5,
+        d6Roller: scriptedD6([6, 6]),
+        turn: 1,
+      }).results[0].targetNumber;
+    expect(batch(runnerTripod())).toBe(4);
+    expect(
+      batch({ ...runnerTripod(), destroyedLocations: ['center_leg'] }),
+    ).toBe(5);
+  });
+
+  it('interactive batch (resolvePendingPSRs) applies -1 with every leg intact and drops it once a leg is destroyed', () => {
+    const boxcars = () => ({
+      dice: [6, 6],
+      total: 12,
+      isSnakeEyes: false,
+      isBoxcars: true,
+    });
+    const withDamagePsr = (session: ReturnType<typeof tripodSession>) =>
+      appendEvent(
+        session,
+        createPSRTriggeredEvent({
+          gameId: session.id,
+          sequence: session.events.length,
+          turn: 1,
+          phase: session.currentState.phase,
+          unitId: 'attacker',
+          reason: 'Damage',
+          additionalModifier: 0,
+          triggerSource: 'damage',
+        }),
+      );
+    const resolvedTargetNumber = (
+      session: ReturnType<typeof tripodSession>,
+    ) => {
+      const resolved = resolvePendingPSRs(session, boxcars).events.filter(
+        (e) =>
+          e.type === GameEventType.PSRResolved &&
+          (e.payload as { unitId: string }).unitId === 'attacker',
+      );
+      return resolved.map(
+        (e) => (e.payload as { targetNumber: number }).targetNumber,
+      );
+    };
+
+    const intact = withDamagePsr(tripodSession());
+    expect(resolvedTargetNumber(intact)).toEqual([4]);
+
+    const base = tripodSession();
+    const legless = withDamagePsr(
+      appendEvent(
+        base,
+        createDamageAppliedEvent({
+          gameId: base.id,
+          sequence: base.events.length,
+          turn: 1,
+          unitId: 'attacker',
+          location: 'center_leg',
+          damage: 84,
+          armorRemaining: 0,
+          structureRemaining: 0,
+          locationDestroyed: true,
+        }),
+      ),
+    );
+    expect(legless.currentState.units.attacker.destroyedLocations).toContain(
+      'center_leg',
+    );
+    expect(resolvedTargetNumber(legless)).toEqual([5]);
   });
 });

@@ -155,7 +155,9 @@ function appendDfaAttackerLegDamageEvents(
       turn: options.turn,
       unitId: payload.attackerId,
       damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(options.attackerState),
+        buildDamageStateFromUnit(
+          currentSession.currentState.units[payload.attackerId],
+        ),
         leg,
         clusterDamage,
       ),
@@ -187,7 +189,9 @@ function appendChargeAttackerDamageEvents(
       turn: options.turn,
       unitId: payload.attackerId,
       damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(options.attackerState),
+        buildDamageStateFromUnit(
+          currentSession.currentState.units[payload.attackerId],
+        ),
         determinePhysicalHitLocation(
           'punch',
           options.d6Roller,
