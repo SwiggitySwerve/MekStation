@@ -26,7 +26,10 @@ import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { _resetDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import {
+  _resetDefaultMatchStore,
+  getDefaultMatchStore,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import handler from '@/pages/api/multiplayer/matches';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -200,6 +203,19 @@ describe('co-op session start on a campaign holding contract rules above the rea
     expect(result.body).toMatchObject({
       code: 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED',
     });
+    expect(getCampaignHostRegistry().liveEntryFor(campaignId)).toBeNull();
+  });
+
+  it('a database that fails to open refuses the start with a 500 and creates no match or host', async () => {
+    // A campaign the check would let through: only the failed open stops it.
+    const campaignId = await persistCampaign(undefined, true);
+    jest.spyOn(getSQLiteService(), 'initialize').mockImplementation(() => {
+      throw new Error('disk unavailable');
+    });
+    const result = await call(coopCreateBody(campaignId));
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toEqual({ error: 'disk unavailable' });
+    expect(await getDefaultMatchStore().listMatches()).toHaveLength(0);
     expect(getCampaignHostRegistry().liveEntryFor(campaignId)).toBeNull();
   });
 

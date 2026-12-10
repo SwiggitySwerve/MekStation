@@ -248,7 +248,8 @@ describe('one predicate owner (census)', () => {
   it('no file outside the owners decides inertness from a raw scan or the reader level', () => {
     // Callers holding a body ask `bodyHoldsInertContract`; callers holding a
     // contract ask `isContractInert`. A second copy of the rule (AGENTS.md
-    // invariant 1) shows up as one of these.
+    // invariant 1) shows up as one of these. The two helper names match
+    // anywhere, imports included, so an aliased import still trips it.
     const OWNERS = new Set([
       'types/campaign/ContractLifecycleRules.ts',
       'lib/campaign/persistence/lifecycleReaderGate.ts',
@@ -259,8 +260,8 @@ describe('one predicate owner (census)', () => {
       if (OWNERS.has(rel)) continue;
       const text = fs.readFileSync(file, 'utf8');
       if (
-        /\bexceedsReaderLevel\s*\(/.test(text) ||
-        /\bscanLifecycleRequirement\s*\(/.test(text) ||
+        /\bexceedsReaderLevel\b/.test(text) ||
+        /\bscanLifecycleRequirement\b/.test(text) ||
         /\bscan\.unreadable\b/.test(text)
       ) {
         offenders.push(rel);
