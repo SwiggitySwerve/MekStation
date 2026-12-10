@@ -23,6 +23,12 @@
  * --check fails for listed files that disappeared, left the unit project, or
  * now need jest-dom. Unlisted free tests only produce an advisory count: new
  * tests safely load jest-dom by default and never require list regeneration.
+ *
+ * Every mode exits 2 without classifying when @swc/core does not load (a
+ * checkout with no node_modules, a missing native binding). The closure is the
+ * one @swc/jest loads: the keyer uses @swc/core to drop type-only imports and to
+ * add modules named as call arguments, and without it silently falls back to a
+ * different closure, which flags safe entries and frees unsafe ones.
  */
 'use strict';
 
@@ -104,6 +110,14 @@ function classify(root = ROOT) {
 }
 
 function run(argv, root = ROOT) {
+  try {
+    require('@swc/core').parseSync('', { syntax: 'typescript' });
+  } catch (error) {
+    console.error(
+      `cannot classify: @swc/core did not load (${error && error.message}); run this in a checkout with node_modules installed`,
+    );
+    return 2;
+  }
   const { free, needs } = classify(root);
   const listFile = path.join(root, path.relative(ROOT, LIST_FILE));
   if (argv.includes('--check')) {

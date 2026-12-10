@@ -4,6 +4,7 @@
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import {
   calculateGameOutcome,
@@ -50,10 +51,7 @@ import {
   runAttackPhase,
   runPhysicalAttackPhase,
 } from './GameEngine.phases';
-import {
-  InteractiveSession,
-  type IInteractiveSessionLinkage,
-} from './InteractiveSession';
+import { InteractiveSession } from './InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from './InteractiveSession.setup';
 
 export { InteractiveSession };
@@ -123,7 +121,7 @@ export class GameEngine {
     playerUnits: readonly IAdaptedUnit[],
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
-    linkage: IInteractiveSessionLinkage = {},
+    linkage: IBattleLaunchLinkage = {},
   ): IGameSession {
     const autoResolveTurnLimit =
       this.turnLimit > 0 ? this.turnLimit : MAX_TURNS;
@@ -283,7 +281,7 @@ export class GameEngine {
     playerUnits: readonly IAdaptedUnit[],
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
-    linkage?: IInteractiveSessionLinkage,
+    linkage?: IBattleLaunchLinkage,
   ): InteractiveSession {
     return new InteractiveSession(
       this.mapRadius,

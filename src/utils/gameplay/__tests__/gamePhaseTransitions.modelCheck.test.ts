@@ -2,10 +2,9 @@ import {
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
-import { GamePhase } from '@/types/gameplay';
+import { GAME_PHASE_ORDER, GamePhase } from '@/types/gameplay';
 
 import {
-  GAME_PHASE_ORDER,
   isLegalPhaseTransition,
   isTurnBoundary,
   nextPhase,

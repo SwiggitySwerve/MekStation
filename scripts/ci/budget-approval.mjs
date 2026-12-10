@@ -392,7 +392,7 @@ export async function checkBudgetPolicy({
         latest &&
         Number.isFinite(Date.parse(latest.started_at)) &&
         Date.parse(latest.started_at) >= Date.parse(source?.run_started_at);
-      const state =
+      let state =
         !validSource || source.status !== 'completed'
           ? 'pending'
           : source.conclusion !== 'success'
@@ -402,14 +402,17 @@ export async function checkBudgetPolicy({
                 ? 'success'
                 : 'failure'
               : 'pending';
+      let description = `Budget policy passed; primary check ${state}`;
+      if (
+        state === 'success' &&
+        !(await fullScopeRun(github, owner, repo, source))
+      ) {
+        state = 'pending';
+        description = DRAFT_SCOPE_DESCRIPTION;
+      }
       if (reconcile && state === 'pending')
         result = { ...result, checksInProgress: true };
-      else
-        await emit(
-          AGGREGATOR,
-          state,
-          `Budget policy passed; primary check ${state}`,
-        );
+      else await emit(AGGREGATOR, state, description);
     }
   }
   // Other PRs legitimately have different bases and labels. Their policy
@@ -429,6 +432,38 @@ export async function checkBudgetPolicy({
     latestHead: reads.at(-1).head,
     reads,
   };
+}
+
+// Matches pr-checks.yml's `e2e` job name (pinned by a test). Renaming that job
+// needs this prefix changed on main first, or every PR run stays pending.
+export const E2E_JOB_PREFIX = 'E2E (';
+export const DRAFT_SCOPE_DESCRIPTION =
+  'Draft run: E2E/Sim/Build Test not run; mark ready for the full run';
+
+/**
+ * Whether the run attempt ran PR Checks' full scope. `ready` is false only on
+ * a draft PR's run, and E2E is the one job gated on `ready` alone, so its
+ * shards in this attempt are the run's own record of its scope: marking the PR
+ * ready later cannot change it. No E2E job, a skipped one, or an incomplete
+ * listing is not proof of a full run.
+ */
+export async function fullScopeRun(github, owner, repo, source) {
+  const { data } = await github.rest.actions.listJobsForWorkflowRunAttempt({
+    owner,
+    repo,
+    run_id: source.id,
+    attempt_number: source.run_attempt,
+    per_page: 100,
+  });
+  const jobs = data?.jobs;
+  if (!Array.isArray(jobs) || data.total_count !== jobs.length) return false;
+  const e2e = jobs.filter((job) => job.name?.startsWith(E2E_JOB_PREFIX));
+  return (
+    e2e.length > 0 &&
+    e2e.every(
+      (job) => job.status === 'completed' && job.conclusion === 'success',
+    )
+  );
 }
 
 const labelKey = (pr) =>

@@ -11,6 +11,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
+import {
+  assertPortNotReserved,
+  avoidReservedPort,
+} from '../src/lib/server/reservedPorts.js';
+
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const PLAYER_ID_PREFIX = 'pid_';
@@ -41,8 +46,11 @@ function getArg(name) {
   return arg ? arg.slice(prefix.length) : null;
 }
 
-const defaultPort = 3700 + (process.pid % 1000);
-const port = Number.parseInt(process.env.PORT ?? String(defaultPort), 10);
+const defaultPort = avoidReservedPort(3700 + (process.pid % 1000));
+const port = assertPortNotReserved(
+  Number.parseInt(process.env.PORT ?? String(defaultPort), 10),
+  'PORT',
+);
 const host =
   process.env.HOSTNAME && process.env.HOSTNAME !== '0.0.0.0'
     ? process.env.HOSTNAME
