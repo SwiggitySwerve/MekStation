@@ -582,6 +582,7 @@ export function GameplayLayout({
       eventWeaponLookup={eventWeaponLookup}
       selectedUnitModel={selectedUnitModel}
       fogContactFor={fogContactFor}
+      isHiddenFromViewer={isHiddenFromViewer}
       hexTerrain={hexTerrain}
       tacticalProjectionFrame={tacticalProjectionFrame}
       movementRange={movementRange}

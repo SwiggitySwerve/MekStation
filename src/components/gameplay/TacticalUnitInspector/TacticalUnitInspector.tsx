@@ -61,8 +61,11 @@ export interface TacticalUnitInspectorProps {
   >;
   /** Optional supplemental display data (pilot names, weapons, armor max). */
   readonly supplemental?: IInspectorSupplementalData;
-  /** Set when fog hides the inspected unit from the viewer right now. */
-  readonly fogContact?: UseUnitInspectorProjectionOptions['fogContact'];
+  /**
+   * Set when fog hides the inspected unit from the viewer right now; `null`
+   * when it does not. Required, so a new mount must decide.
+   */
+  readonly fogContact: UseUnitInspectorProjectionOptions['fogContact'];
   /** Optional extra CSS classes for the root container. */
   readonly className?: string;
 }

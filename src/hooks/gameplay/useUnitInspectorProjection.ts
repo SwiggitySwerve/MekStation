@@ -89,8 +89,9 @@ export interface UseUnitInspectorProjectionOptions {
   /**
    * Set when fog hides this unit from the viewer right now (the same rule as
    * the map token's fog status). An opponent then projects no live state.
+   * `null` when it does not. Required, so a new caller must decide.
    */
-  readonly fogContact?: InspectorFogContact | null;
+  readonly fogContact: InspectorFogContact | null;
 }
 
 interface InspectorProjectionContext {
@@ -475,5 +476,5 @@ export function useUnitInspectorProjection(
     return buildFriendlyProjection(context);
   }
 
-  return buildOpponentProjection(context, options.fogContact ?? null);
+  return buildOpponentProjection(context, options.fogContact);
 }

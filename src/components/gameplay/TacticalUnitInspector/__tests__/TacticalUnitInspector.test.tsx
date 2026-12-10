@@ -200,6 +200,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
       />,
     );
@@ -221,6 +222,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
         supplemental={{
           pilotNames: { [FRIENDLY_ID]: 'Mechwarrior Smith' },
@@ -299,6 +301,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
         supplemental={{ pilotNames: { [FRIENDLY_ID]: 'Smith' } }}
       />,
@@ -319,6 +322,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'rough',
         }}
@@ -346,6 +350,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'exact',
         }}
@@ -370,6 +375,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'hidden',
         }}
@@ -405,6 +411,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'unknown',
         }}
@@ -431,6 +438,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         // No entry for OPPONENT_PLAYER_ID — should default to 'rough'
         opponentVisibilityScopes={{}}
       />,
@@ -473,7 +481,7 @@ describe('TacticalUnitInspector', () => {
 
       expect(screen.getByTestId('fogged-contact-panel')).toBeTruthy();
       expect(screen.getByTestId('fogged-contact-status').textContent).toBe(
-        'Last Known: Not In Line Of Sight',
+        'Last Known: Not in Line of Sight',
       );
       expect(screen.getByTestId('fogged-contact-name').textContent).toBe(
         'Mad Cat Prime',

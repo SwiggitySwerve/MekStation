@@ -4,7 +4,7 @@ import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import type { IFoggedContact } from './fogVisibility';
 
-export const FOGGED_CONTACT_LABEL = 'Last Known: Not In Line Of Sight';
+export const FOGGED_CONTACT_LABEL = 'Last Known: Not in Line of Sight';
 
 interface FoggedContactPanelProps {
   /** Public roster name; null when the intel policy withholds identity. */

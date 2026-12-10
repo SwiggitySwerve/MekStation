@@ -23,6 +23,7 @@ import {
 } from '@/__fixtures__/gameplay';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GamePhase,
   GameSide,
@@ -37,7 +38,7 @@ const SECOND_ENEMY = 'unit-opponent-2';
 // In the engine state but missing from the roster: its owner is unknown.
 const UNLISTED = 'unit-unlisted';
 const ENEMY_NAME = 'Hunchback HBK-4G';
-const LAST_KNOWN_LABEL = 'Last Known: Not In Line Of Sight';
+const LAST_KNOWN_LABEL = 'Last Known: Not in Line of Sight';
 // The enemy was never observed, so its ghost sits at its public deploy
 // placement (second side, first unit: q = -2, r = -5). Its live hex is 2,0.
 const GHOST_HEX_TEXT = '-2,-5';
@@ -55,6 +56,9 @@ interface FogSessionOptions {
   readonly withVisibleSecondEnemy?: boolean;
   /** Adds a unit to the engine state that the roster does not list. */
   readonly withUnlistedUnit?: boolean;
+  /** Live state overrides for the own unit and the enemy. */
+  readonly ownState?: Partial<IUnitGameState>;
+  readonly enemyState?: Partial<IUnitGameState>;
 }
 
 function fogSession({
@@ -67,6 +71,8 @@ function fogSession({
   enemyPosition,
   withVisibleSecondEnemy = false,
   withUnlistedUnit = false,
+  ownState,
+  enemyState,
 }: FogSessionOptions = {}): IGameSession {
   const base = createDemoSession();
   const own = base.currentState.units[OWN];
@@ -97,6 +103,7 @@ function fogSession({
           ...own,
           ...(ownPosition ? { position: ownPosition } : {}),
           sensorRange: enemyInView ? 10 : ownSensorRange,
+          ...ownState,
         } as IUnitGameState,
         [ENEMY]: {
           ...enemy,
@@ -104,6 +111,7 @@ function fogSession({
           heat: LIVE_HEAT,
           ammo: { 'ac20-ammo': LIVE_AMMO },
           armor: { ...enemy.armor, center_torso: 1, left_torso: 1 },
+          ...enemyState,
         },
         ...(secondEnemy ? { [SECOND_ENEMY]: secondEnemy.state } : {}),
         // Four hexes from the own unit (sensor range 1): out of sight if it
@@ -304,6 +312,62 @@ describe('a unit the roster does not list (unknown owner)', () => {
     renderLayout(fogSession({ fogOfWar: false, withUnlistedUnit: true }), OWN);
 
     expect(screen.getByTestId(`unit-token-${UNLISTED}`)).toBeInTheDocument();
+  });
+});
+
+describe('turn rail with a fogged enemy', () => {
+  // The rail's activation order comes from the store's session, as on the
+  // game page.
+  function renderRail(session: IGameSession): void {
+    useGameplayStore.setState({ session });
+    renderLayout(session, OWN);
+  }
+
+  function railToken(unitId: string): HTMLElement {
+    return screen.getByTestId(`rail-unit-${unitId}`);
+  }
+
+  afterEach(() => {
+    useGameplayStore.getState().reset();
+  });
+
+  it.each([
+    ['prone', { prone: true }],
+    ['shut down', { shutdown: true }],
+    ['ejected', { hasEjected: true }],
+    ['pilot unconscious', { pilotConscious: false }],
+    ['destroyed', { destroyed: true }],
+    ['withdrawing', { isWithdrawing: true }],
+    ['retreated', { hasRetreated: true }],
+  ] as const)('shows no live %s status for it', (_condition, enemyState) => {
+    renderRail(fogSession({ enemyState }));
+
+    // Turn order stays public; posture and condition do not.
+    const token = railToken(ENEMY);
+    expect(token).toHaveAttribute('data-status', 'upcoming');
+    expect(token).toHaveAttribute('aria-label', `${ENEMY_NAME} — Ready`);
+    expect(token).not.toHaveTextContent('Prone');
+    expect(token).toBeEnabled();
+  });
+
+  it('keeps the live posture for an own unit under fog', () => {
+    renderRail(fogSession({ ownState: { prone: true } }));
+
+    expect(railToken(OWN)).toHaveTextContent('Prone');
+  });
+
+  it('keeps the live posture for a visible enemy under fog', () => {
+    renderRail(fogSession({ enemyInView: true, enemyState: { prone: true } }));
+
+    expect(railToken(ENEMY)).toHaveTextContent('Prone');
+  });
+
+  it('keeps the live condition for a distant enemy when fog is off', () => {
+    renderRail(
+      fogSession({ fogOfWar: false, enemyState: { destroyed: true } }),
+    );
+
+    expect(railToken(ENEMY)).toHaveAttribute('data-status', 'destroyed');
   });
 });
 

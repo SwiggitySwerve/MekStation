@@ -85,6 +85,7 @@ interface GameplayLayoutViewProps {
   readonly eventWeaponLookup: Record<string, string>;
   readonly selectedUnitModel: SelectedUnitModel;
   readonly fogContactFor: (unitId: string) => IFoggedContact | null;
+  readonly isHiddenFromViewer: (unitId: string) => boolean;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementRange: readonly IMovementRangeHex[];
@@ -146,6 +147,7 @@ export function GameplayLayoutView({
   eventWeaponLookup,
   selectedUnitModel,
   fogContactFor,
+  isHiddenFromViewer,
   hexTerrain,
   tacticalProjectionFrame,
   movementRange,
@@ -211,6 +213,7 @@ export function GameplayLayoutView({
           session={session}
           shellMode={shellMode}
           playerSide={playerSide}
+          isHiddenFromViewer={isHiddenFromViewer}
           selectedUnitId={selectedUnitId}
           onUnitSelect={onUnitSelect}
           isNarrow={isNarrow}
