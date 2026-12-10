@@ -124,7 +124,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
 
   return (
     <div
-      className={`relative overflow-hidden bg-slate-100 ${className}`}
+      className={`relative isolate overflow-hidden bg-slate-100 ${className}`}
       data-testid="hex-map-container"
       data-screen-shake-active={screenShake.isShaking ? 'true' : undefined}
       data-screen-shake-transform={screenShake.transform}
