@@ -177,7 +177,9 @@ test('production Storybook failure fails Static Checks and the required aggregat
         'unit-test-shards': { result: 'success' },
         e2e: { result: 'success' },
         'simulation-checks': { result: 'skipped' },
+        'web-build': { result: 'skipped' },
         'build-test': { result: 'skipped' },
+        'build-test-mac-retry': { result: 'skipped' },
       };
       const check = spawnSync(process.execPath, args, {
         cwd: root,

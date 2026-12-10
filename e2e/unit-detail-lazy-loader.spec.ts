@@ -124,6 +124,7 @@ for (const failure of [false, true]) {
     } = await created.json();
     let armed = false;
     let intercepted = false;
+    let pending = 0;
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -131,13 +132,18 @@ for (const failure of [false, true]) {
     await page.route('**/_next/static/chunks/**', async (route) => {
       if (!armed || !route.request().url().endsWith('.js'))
         return route.continue();
-      const response = await route.fetch();
-      if (!loaderChunkSource.test(await response.text()))
-        return route.fulfill({ response });
-      intercepted = true;
-      await held;
-      if (failure) await route.abort('failed');
-      else await route.fulfill({ response });
+      pending += 1;
+      try {
+        const response = await route.fetch();
+        if (!loaderChunkSource.test(await response.text()))
+          return await route.fulfill({ response });
+        intercepted = true;
+        await held;
+        if (failure) await route.abort('failed');
+        else await route.fulfill({ response });
+      } finally {
+        pending -= 1;
+      }
     });
     try {
       await page.goto(`/units/${id}`);
@@ -185,7 +191,13 @@ for (const failure of [false, true]) {
         });
       }
     } finally {
+      // Drain before unrouting. Once the route list is empty, the first
+      // handler to finish clears the interception patterns, and Playwright
+      // then auto-continues every route still inside route.fetch(), so its
+      // later fulfill throws "Route is already handled!".
+      armed = false;
       release();
+      await expect.poll(() => pending).toBe(0);
       await page.unrouteAll({ behavior: 'wait' });
       expect((await request.delete(`/api/units/custom/${id}`)).ok()).toBe(true);
     }

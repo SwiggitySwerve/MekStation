@@ -166,9 +166,14 @@ describe('artifact validation boundaries', () => {
     }
     expect(dependencies(release.jobs.build)).toContain('prepare-build');
     expect(dependencies(release.jobs.release)).toContain('build');
-    expect(dependencies(release.jobs['docker-push'])).toEqual(
-      expect.arrayContaining(['build', 'docker-build']),
+    expect(release.jobs['docker-push']).toBeUndefined();
+    for (const entry of Object.values(release.jobs)) {
+      expect(dependencies(entry)).not.toContain('docker-push');
+    }
+    const dockerBuildStep = release.jobs['docker-build'].steps.find((step) =>
+      step.uses?.startsWith('docker/build-push-action@'),
     );
+    expect(dockerBuildStep?.with?.push).toBe(false);
   });
 });
 
@@ -298,9 +303,17 @@ describe('Lint and Test aggregator', () => {
     string,
     string[]
   >;
+  const retries = JSON.parse(assertion.env?.RETRIES_JSON ?? 'null') as Record<
+    string,
+    string
+  >;
+  // A retry job skips unless the job it retries was cancelled.
   const passedNeeds = () =>
     Object.fromEntries(
-      dependencies(aggregator).map((id) => [id, { result: 'success' }]),
+      dependencies(aggregator).map((id) => [
+        id,
+        { result: id in retries ? 'skipped' : 'success' },
+      ]),
     );
 
   const detect = (outputs: Record<string, string>) => ({
@@ -317,6 +330,7 @@ describe('Lint and Test aggregator', () => {
       env: {
         NEEDS_JSON: JSON.stringify(needs),
         GATES_JSON: JSON.stringify(gates),
+        RETRIES_JSON: JSON.stringify(retries),
       },
     });
   const status = (overrides: Record<string, unknown>) =>
@@ -345,10 +359,14 @@ describe('Lint and Test aggregator', () => {
       expect(gates[id]).toBeDefined();
       const gate = gates[id];
       for (const name of gate) expect(outputs).toContain(name);
+      const detect = gate
+        .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
+        .join(' && ');
+      // A retry job adds only "not cancelled" and "its job was cancelled".
       expect(job.if).toBe(
-        gate
-          .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
-          .join(' && '),
+        id in retries
+          ? `!cancelled() && ${detect} && (needs.${retries[id]}.result == 'cancelled' || needs.${retries[id]}.result == 'abandoned')`
+          : detect,
       );
     }
   });

@@ -20,7 +20,7 @@
  */
 import React, { useCallback, useState } from 'react';
 
-import type { IBatchResult } from '@/simulation/batchOutcome';
+import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 // =============================================================================
 // Raw data section

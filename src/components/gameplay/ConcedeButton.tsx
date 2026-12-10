@@ -16,7 +16,10 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useState } from 'react';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -28,7 +31,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 export interface ConcedeButtonProps {
   /** Live interactive session — provides `concede(side)` + event log. */
-  readonly interactiveSession: InteractiveSession;
+  readonly interactiveSession: IGameplaySessionPort & IGameplaySessionIntents;
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. Concede ends the match for this side. */
