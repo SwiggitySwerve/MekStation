@@ -38,6 +38,7 @@ export const requiredAggregatorNeeds = [
   'simulation-checks',
   'web-build',
   'build-test',
+  'build-test-mac-retry',
   'e2e',
 ];
 

@@ -84,11 +84,14 @@ test('event-aware census preserves the deployed main profile counts and included
     source: 13,
     data: 13,
     browser: 12,
-    desktop: 16,
-    ci: 16,
+    // desktop/ci/bootstrap/dependency include Web Build and the mac retry
+    // leg, the retry counted as running (its worst case; it runs only after
+    // an unacquired mac leg).
+    desktop: 17,
+    ci: 17,
     budgets: 14,
-    bootstrap: 17,
-    dependency: 17,
+    bootstrap: 18,
+    dependency: 18,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
@@ -249,8 +252,8 @@ const repository = () => ({
 });
 
 // Draft PRs run Detect Changes, Static Checks, the unit shards and the
-// aggregator; E2E, Simulation/Linux Pack, Web Build and win/mac Build Test
-// wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
+// aggregator; E2E, Simulation/Linux Pack, Web Build, win/mac Build Test and
+// its mac retry wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
 // aggregator proves those skips the same way it proves path-gated ones.
 const DRAFT_HELD = {
   e2e: "needs.detect-changes.outputs.ready == 'true'",
@@ -260,6 +263,8 @@ const DRAFT_HELD = {
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
+  'build-test-mac-retry':
+    "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')",
 };
 
 test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition runs the full set', () => {
@@ -491,7 +496,7 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
   assert.equal(source.active, 13); // 12 PR Checks + the automatically induced guard
-  assert.equal(source.expanded, 16); // also exposes Web Build and the 2 gated packaging legs
+  assert.equal(source.expanded, 17); // also exposes Web Build, the 2 gated packaging legs and the mac retry
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,
@@ -560,6 +565,19 @@ test('dynamic/unknown matrices, conditions and aggregator bypasses fail closed',
       w.jobs['lint-and-test'].steps.find((s) =>
         s.run?.includes('budget-aggregate.mjs'),
       ).env.GATES_JSON = '{}';
+    },
+    (w) => {
+      w.jobs['lint-and-test'].steps.find((s) =>
+        s.run?.includes('budget-aggregate.mjs'),
+      ).env.RETRIES_JSON = '{}';
+    },
+    (w) => {
+      w.jobs['lint-and-test'].steps.find((s) =>
+        s.run?.includes('budget-aggregate.mjs'),
+      ).env.RETRIES_JSON = '{"build-test-mac-retry":"e2e"}';
+    },
+    (w) => {
+      w.jobs['build-test-mac-retry']['continue-on-error'] = true;
     },
     (w) => {
       w.jobs['static-checks'].steps.find((s) =>
@@ -771,6 +789,12 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
       (step) => step.run === 'node scripts/ci/budget-aggregate.mjs',
     ).env.GATES_JSON,
   );
+  const retries = JSON.parse(
+    workflow.jobs['lint-and-test'].steps.find(
+      (step) => step.run === 'node scripts/ci/budget-aggregate.mjs',
+    ).env.RETRIES_JSON,
+  );
+  // A retry job skips whenever the job it retries was not cancelled.
   const run = (outputs, skipped) =>
     assertJobResults(
       expected,
@@ -779,11 +803,13 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
         expected.map((id) => [
           id,
           {
-            result: skipped.includes(id) ? 'skipped' : 'success',
+            result:
+              skipped.includes(id) || id in retries ? 'skipped' : 'success',
             ...(id === 'detect-changes' ? { outputs } : {}),
           },
         ]),
       ),
+      retries,
     );
   const held = ['e2e', 'simulation-checks', 'web-build', 'build-test'];
   const draft = { code: 'true', 'pr-desktop': 'true', ready: 'false' };

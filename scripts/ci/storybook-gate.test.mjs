@@ -179,6 +179,7 @@ test('production Storybook failure fails Static Checks and the required aggregat
         'simulation-checks': { result: 'skipped' },
         'web-build': { result: 'skipped' },
         'build-test': { result: 'skipped' },
+        'build-test-mac-retry': { result: 'skipped' },
       };
       const check = spawnSync(process.execPath, args, {
         cwd: root,

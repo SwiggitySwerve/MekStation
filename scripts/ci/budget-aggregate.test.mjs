@@ -319,6 +319,9 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     GATES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
       (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
     ).env.GATES_JSON,
+    RETRIES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
+      (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+    ).env.RETRIES_JSON,
     GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
     GITHUB_RUN_ID: '48351185634',
     GITHUB_RUN_ATTEMPT: '1',
@@ -337,6 +340,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     'web-build': { result: 'success' },
     // As logged by run 48351185634 attempt 1 for the unacquired mac leg.
     'build-test': { result: 'abandoned' },
+    'build-test-mac-retry': { result: 'skipped' },
     e2e: { result: 'success' },
   };
   try {
