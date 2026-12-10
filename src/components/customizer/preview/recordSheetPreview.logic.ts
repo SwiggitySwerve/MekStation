@@ -3,6 +3,7 @@ import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { getCalculationService } from '@/services/construction/CalculationService';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
@@ -43,7 +44,7 @@ export function getMovementProfile(
       : 0;
   return {
     walkMP,
-    runMP: Math.ceil(walkMP * 1.5),
+    runMP: calculateRunMP(walkMP),
   };
 }
 

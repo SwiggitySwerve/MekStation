@@ -12,9 +12,13 @@
 import { useMemo } from 'react';
 
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import {
+  calculateEngineRating,
+  calculateWalkMP,
+} from '@/utils/construction/engineCalculations';
 import {
   JumpJetType,
+  calculateRunMP,
   getMaxJumpMP,
   calculateEnhancedMaxRunMP,
 } from '@/utils/construction/movementCalculations';
@@ -74,39 +78,26 @@ export interface MovementCalculationsResult {
 // =============================================================================
 
 /**
- * Get valid Walk MP range for a given tonnage.
- * Engine rating = tonnage × walkMP, must be 10-400.
+ * Get valid Walk MP range for a given tonnage and cockpit.
+ * The engine the owner sizes for the top walk must stay within 10-400: a primitive
+ * cockpit needs walk x tonnage x 1.2, so its top walk can be lower. MegaMekLab 62bf193
+ * BMStructureTab.recalculateEngineRating refuses a speed whose engine exceeds the maximum
+ * (:626-632) and walkChanged keeps the old walk (:1512-1515).
  */
-export function getWalkMPRange(tonnage: number): { min: number; max: number } {
-  const minWalk = Math.max(1, Math.ceil(MIN_ENGINE_RATING / tonnage));
-  const maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
-
-  return { min: minWalk, max: maxWalk };
-}
-
-/**
- * Calculate Run MP from Walk MP (ceil of 1.5× walk).
- */
-export function calculateRunMP(walkMP: number): number {
-  return Math.ceil(walkMP * 1.5);
-}
-
-/**
- * Calculate Walk MP from engine rating and tonnage.
- */
-export function calculateWalkMP(
-  engineRating: number,
+export function getWalkMPRange(
   tonnage: number,
   cockpitType = '',
-): number {
-  return calculateRatedWalkMP(engineRating, tonnage, cockpitType);
-}
+): { min: number; max: number } {
+  const minWalk = Math.max(1, Math.ceil(MIN_ENGINE_RATING / tonnage));
+  let maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
+  while (
+    maxWalk > minWalk &&
+    calculateEngineRating(tonnage, maxWalk, cockpitType) > MAX_ENGINE_RATING
+  ) {
+    maxWalk -= 1;
+  }
 
-/**
- * Calculate engine rating from Walk MP and tonnage.
- */
-export function calculateEngineRating(walkMP: number, tonnage: number): number {
-  return tonnage * walkMP;
+  return { min: minWalk, max: maxWalk };
 }
 
 // =============================================================================
@@ -151,7 +142,10 @@ export function useMovementCalculations(
   const runMP = useMemo(() => calculateRunMP(walkMP), [walkMP]);
 
   // Get valid Walk MP range
-  const walkMPRange = useMemo(() => getWalkMPRange(tonnage), [tonnage]);
+  const walkMPRange = useMemo(
+    () => getWalkMPRange(tonnage, cockpitType),
+    [tonnage, cockpitType],
+  );
 
   // Check if at max engine rating
   const isAtMaxEngineRating = engineRating >= MAX_ENGINE_RATING;
@@ -168,10 +162,12 @@ export function useMovementCalculations(
     [walkMP, jumpJetType],
   );
 
-  // Helper: get engine rating for a given Walk MP
+  // Helper: get engine rating for a given Walk MP (the owner is cockpit-aware, as
+  // MegaMekLab 62bf193 BMStructureTab.walkChanged :1512-1513 sizes it).
   const getEngineRatingForWalkMP = useMemo(
-    () => (newWalkMP: number) => calculateEngineRating(newWalkMP, tonnage),
-    [tonnage],
+    () => (newWalkMP: number) =>
+      calculateEngineRating(tonnage, newWalkMP, cockpitType),
+    [tonnage, cockpitType],
   );
 
   // Helper: clamp Walk MP to valid range
