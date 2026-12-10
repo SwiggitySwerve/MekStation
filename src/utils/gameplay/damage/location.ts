@@ -157,7 +157,7 @@ export function applyInternalDamageToLocation(
     }
   }
 
-  const structureRemaining = newStructure[structureKey] ?? 0;
+  const structureRemaining = newStructure[structureKey] as number;
 
   return {
     state: {

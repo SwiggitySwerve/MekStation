@@ -84,8 +84,9 @@ export function applyDamageToLocationCore(
         structureApplication.workingState,
         context,
       ),
-      structureRemaining:
-        structureApplication.workingState.structure[context.structureKey] ?? 0,
+      structureRemaining: structureApplication.workingState.structure[
+        context.structureKey
+      ] as number,
       destroyed: structureApplication.destroyed,
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:
@@ -310,5 +311,5 @@ function getArmorRemaining(
     return workingState.rearArmor[context.rearArmorLocation];
   }
 
-  return workingState.armor[context.location] ?? 0;
+  return workingState.armor[context.location] as number;
 }
