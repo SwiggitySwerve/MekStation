@@ -18,6 +18,7 @@ Skips WarShip / DropShip / JumpShip unit types with a warning log.
 
 from combat_vehicle_engine import combat_engine_rating, support_engine_rating
 
+import json
 import logging
 import math
 from pathlib import Path
@@ -85,13 +86,15 @@ def map_motion_type(raw: Optional[str]) -> str:
     return MOTION_TYPE_MAP.get(raw.strip(), raw.strip())
 
 
-# EntityWeightClass.java (MegaMek 48fcb2f64): vehicleWeightLimits and the support-vehicle
-# Medium ceilings per movement mode. Small support is under 5 t (LESS_THAN_5).
+# EntityWeightClass.java:79 (MegaMek 48fcb2f64) vehicleWeightLimits.
 VEHICLE_WEIGHT_LIMITS = ((39, "LIGHT"), (59, "MEDIUM"), (79, "HEAVY"), (100, "ASSAULT"))
-SUPPORT_MEDIUM_MAX_TONS = {
-    "Wheeled": 80, "Tracked": 100, "Hover": 50, "VTOL": 30, "WiGE": 80,
-    "Naval": 300, "Hydrofoil": 300, "Submarine": 300, "Rail": 300, "Maglev": 300,
-}
+# The support-vehicle small cut (LESS_THAN_5, :76) and Medium ceilings per mode (:80-97) are owned by
+# engine.ts (isSmallSupportVehicle / getSupportVehicleSizeIndex) through this shared table.
+_SUPPORT_SIZE = json.loads(
+    (Path(__file__).resolve().parents[2] / 'src/utils/construction/vehicle/supportSizeClass.json').read_text(encoding='utf-8-sig')
+)
+SUPPORT_SMALL_BELOW_TONS = _SUPPORT_SIZE['smallBelowTons']
+SUPPORT_MEDIUM_MAX_TONS = _SUPPORT_SIZE['mediumMaxTons']
 SUPPORT_UNIT_TYPES = ("SupportTank", "LargeSupportTank", "SupportVTOL")
 
 
@@ -105,7 +108,7 @@ def get_weight_class(tonnage: float, unit_type_raw: str, motion_type: str) -> st
     if unit_type_raw in SUPPORT_UNIT_TYPES:
         if motion_type not in SUPPORT_MEDIUM_MAX_TONS:
             raise ValueError(f"support vehicle motion_type {motion_type!r} has no pinned size table")
-        if tonnage < 5:
+        if tonnage < SUPPORT_SMALL_BELOW_TONS:
             return "SMALL_SUPPORT"
         return "LARGE_SUPPORT" if tonnage > SUPPORT_MEDIUM_MAX_TONS[motion_type] else "MEDIUM_SUPPORT"
     for limit, label in VEHICLE_WEIGHT_LIMITS:
