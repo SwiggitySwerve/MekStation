@@ -14,8 +14,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
+import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { Button } from '@/components/ui';

@@ -1,11 +1,12 @@
 import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
-import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import {
   GamePhase,
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
+  type IMovementCapability,
   type IMovementRangeHex,
   MovementType,
 } from '@/types/gameplay';
@@ -29,16 +30,12 @@ import {
   type IEffectiveMovementMps,
 } from './GameSessionPage.movementPlanning';
 
-type MovementCapability = ReturnType<
-  InteractiveSession['getMovementCapability']
->;
-
 interface BaseMovementRangeParams {
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly selectedUnitState:
     | IGameSession['currentState']['units'][string]
     | null;
-  readonly capability: MovementCapability | null;
+  readonly capability: IMovementCapability | null;
   readonly movementGrid: IHexGrid | null;
   readonly canProjectMovement: boolean;
   readonly movementType: MovementType;
@@ -47,9 +44,9 @@ interface BaseMovementRangeParams {
 }
 
 export function getRawMovementCapability(
-  interactiveSession: InteractiveSession | null,
+  interactiveSession: IGameplaySessionPort | null,
   selectedUnitId: string | null,
-): MovementCapability | null {
+): IMovementCapability | null {
   if (!interactiveSession || !selectedUnitId) return null;
   return interactiveSession.getMovementCapability(selectedUnitId);
 }
@@ -71,9 +68,9 @@ export function getSelectedUnitInfo(
 }
 
 export function resolveMovementCapability(
-  rawMovementCapability: MovementCapability | null,
+  rawMovementCapability: IMovementCapability | null,
   selectedUnitState: IGameSession['currentState']['units'][string] | null,
-): MovementCapability | null {
+): IMovementCapability | null {
   if (!rawMovementCapability || !selectedUnitState) {
     return rawMovementCapability;
   }
@@ -86,7 +83,7 @@ export function resolveMovementCapability(
 }
 
 export function buildMovementGrid(
-  interactiveSession: InteractiveSession | null,
+  interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
 ): IHexGrid | null {
   if (!interactiveSession) return null;
@@ -199,11 +196,11 @@ export function buildReachableKeySet(
 
 export function deriveHoveredMovementProjection(params: {
   readonly hoveredHex: IHexCoordinate | null;
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly selectedUnitState:
     | IGameSession['currentState']['units'][string]
     | null;
-  readonly capability: MovementCapability | null;
+  readonly capability: IMovementCapability | null;
   readonly movementGrid: IHexGrid | null;
   readonly canProjectMovement: boolean;
   readonly movementType: MovementType;

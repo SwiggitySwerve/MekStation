@@ -1,9 +1,9 @@
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { WeightClass } from '@/types/enums/WeightClass';
 
+import { UNIT_TEMPLATES } from '@/constants/scenario/unitTemplates';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { getUnitIndexWeightClass } from '@/services/units/unitWeightClass';
-import { UNIT_TEMPLATES } from '@/simulation/generator';
 import { logger } from '@/utils/logger';
 
 interface LegacyRosterBackfillOptions {
