@@ -153,6 +153,14 @@ The service worker SHALL implement multiple caching strategies based on resource
 - **AND** it does not read or write a service-worker cache for that request
 - **AND** network failure propagates; there is no offline document fallback, because cached HTML can reference chunks of a retired build
 
+#### Scenario: Network-only API reads
+
+- **WHEN** a same-origin GET request has a pathname starting with `/api/`
+- **THEN** service worker does not intercept it, so the browser sends it to the network
+- **AND** it does not read or write a service-worker cache for that request
+- **AND** network failure propagates; API responses are user data (campaigns, units, sessions) and the app keeps its own local copies, so no API body is stored in Cache Storage or replayed offline
+- **AND** an API body stored by an earlier worker is never served; its per-build runtime cache is deleted with the other old caches when the build id changes
+
 #### Scenario: Build-scoped cache-first for Next assets
 
 - **WHEN** a same-origin GET request has a pathname under `/_next/static/` ending in `.js` or `.css`
@@ -357,8 +365,8 @@ The application SHALL provide a web app manifest with metadata and icons.
 
 The service worker SHALL register static network routing during installation,
 when `event.addRoutes` is supported, for PUT, POST, PATCH and DELETE requests
-matching `/api/*`. GET handling and worker caches SHALL retain their existing
-behavior. Browsers without this API SHALL retain their existing behavior.
+matching `/api/*`. API GET requests are not intercepted (see Network-only API
+reads). Browsers without this API SHALL retain their existing behavior.
 
 #### Scenario: Supported browser installs a worker
 
