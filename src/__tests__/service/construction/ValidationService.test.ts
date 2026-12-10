@@ -9,7 +9,7 @@
 import {
   IEditableMech,
   IEquipmentSlot,
-} from '@/services/construction/MechBuilderService';
+} from '@/services/construction/editableMech.types';
 import {
   ValidationService,
   getValidationService,

@@ -1,6 +1,5 @@
 import {
   getCalculationService,
-  getMechBuilderService,
   getValidationService,
 } from '@/services/construction';
 import {
@@ -19,7 +18,6 @@ import { getUnitFactory } from '@/services/units';
 
 jest.mock('@/services/construction', () => ({
   getCalculationService: jest.fn(() => ({ kind: 'calculation' })),
-  getMechBuilderService: jest.fn(() => ({ kind: 'builder' })),
   getValidationService: jest.fn(() => ({ kind: 'validation' })),
 }));
 jest.mock('@/services/equipment', () => ({
@@ -49,6 +47,10 @@ describe('service registry', () => {
     expect(Reflect.has(services, 'conversion')).toBe(false);
   });
 
+  it('does not expose the retired mech builder', () => {
+    expect(Reflect.has(services.construction, 'builder')).toBe(false);
+  });
+
   it.each([
     ['persistence.db', () => services.persistence.db, getIndexedDBService],
     ['persistence.file', () => services.persistence.file, getFileService],
@@ -64,11 +66,6 @@ describe('service registry', () => {
       getEquipmentNameMapper,
     ],
     ['units.factory', () => services.units.factory, getUnitFactory],
-    [
-      'construction.builder',
-      () => services.construction.builder,
-      getMechBuilderService,
-    ],
     [
       'construction.validation',
       () => services.construction.validation,

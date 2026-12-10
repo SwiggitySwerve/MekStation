@@ -273,7 +273,6 @@
   "src/__tests__/responsive.test.tsx",
   "src/__tests__/service/common/errors.test.ts",
   "src/__tests__/service/construction/CalculationService.test.ts",
-  "src/__tests__/service/construction/MechBuilderService.test.ts",
   "src/__tests__/service/construction/ValidationService.test.ts",
   "src/__tests__/service/conversion/ConversionValidation.test.ts",
   "src/__tests__/service/conversion/EquipmentNameResolver.test.ts",
