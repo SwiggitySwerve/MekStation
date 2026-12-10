@@ -1,8 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { ELEVATION_BADGE_MIN_ZOOM } from '../src/components/gameplay/HexMapDisplay/HexMapDisplay.state';
-import { buildMapViewBox } from '../src/components/gameplay/HexMapDisplay/useMapInteraction.camera';
-import { tacticalMapLargeTopdownLegibilityRadius } from '../src/testing/tactical-map.large-topdown-legibility-scenario';
 import { expectNonBlankRender } from './helpers/layout';
 
 const ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON =
@@ -1130,9 +1127,21 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const viewportSizer = page.getByTestId('map-viewport-sizer');
     const cameraWidth = async (): Promise<number> =>
       Number((await viewportSizer.getAttribute('viewBox'))?.split(' ')[2]);
-    const boardWidth = buildMapViewBox(
-      tacticalMapLargeTopdownLegibilityRadius,
-    ).width;
+    // The harness exposes the badge threshold and board width, so this spec
+    // reads them from the page instead of importing app modules.
+    const harness = page.getByTestId('tactical-map-e2e-harness');
+    const ELEVATION_BADGE_MIN_ZOOM = Number(
+      await harness.getAttribute('data-badge-min-zoom'),
+    );
+    const boardWidth = Number(await harness.getAttribute('data-board-width'));
+    expect(
+      Number.isFinite(ELEVATION_BADGE_MIN_ZOOM) && ELEVATION_BADGE_MIN_ZOOM > 0,
+      `harness data-badge-min-zoom should be a positive number, got ${ELEVATION_BADGE_MIN_ZOOM}`,
+    ).toBe(true);
+    expect(
+      Number.isFinite(boardWidth) && boardWidth > 0,
+      `harness data-board-width should be a positive number, got ${boardWidth}`,
+    ).toBe(true);
     const cameraZoom = async (): Promise<number> =>
       boardWidth / (await cameraWidth());
     const expectBadgeMatchesZoom = async (step: string): Promise<void> => {

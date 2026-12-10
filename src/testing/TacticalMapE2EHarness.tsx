@@ -4,6 +4,8 @@ import { useState } from 'react';
 import type { MapMovementKind } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
+import { ELEVATION_BADGE_MIN_ZOOM } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.state';
+import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInteraction.camera';
 import { resolveTacticalMapE2EHarnessConfig } from '@/testing/tactical-map.e2e-harness-config';
 
 const isTestEnv =
@@ -26,6 +28,8 @@ export default function TacticalMapE2EHarness(): React.JSX.Element {
     <main
       className="bg-surface-deep text-text-theme-primary min-h-screen p-4"
       data-testid="tactical-map-e2e-harness"
+      data-badge-min-zoom={ELEVATION_BADGE_MIN_ZOOM}
+      data-board-width={buildMapViewBox(config.mapRadius).width}
     >
       <section className="mx-auto flex max-w-6xl flex-col gap-3">
         <h1 className="text-lg font-semibold">Tactical Map E2E Harness</h1>
