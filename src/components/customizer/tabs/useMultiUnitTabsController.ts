@@ -15,7 +15,6 @@ import {
 import { IUnitIndexEntry } from '@/services/common/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { LoadRequestCoordinator } from '@/services/units/unitLoaderService/LoadRequestCoordinator';
-import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -308,7 +307,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     [createTab, addTab, navigateToTab],
   );
 
-  const canExport = Boolean(activeTabId && getUnitStore(activeTabId));
+  const canExport = buildActiveUnitExportData(activeTabId) !== null;
 
   const unitImportHandlers = useMemo(
     (): IImportHandlers<IExportableUnit> =>

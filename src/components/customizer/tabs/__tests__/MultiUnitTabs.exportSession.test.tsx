@@ -21,6 +21,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { MultiUnitTabs } from '../MultiUnitTabs';
+import { buildActiveUnitExportData } from '../useMultiUnitTabsController.helpers';
 
 let nextExportInstanceId = 0;
 let lastOpenExportInstanceId: number | null = null;
@@ -45,6 +46,20 @@ jest.mock('@/components/customizer/dialogs/UnitLoadDialog', () => ({
 }));
 jest.mock('../NewTabModal', () => ({ NewTabModal: () => null }));
 jest.mock('../SavedHistoryDialog', () => ({ SavedHistoryDialog: () => null }));
+jest.mock('../useMultiUnitTabsController.helpers', () => {
+  const actual = jest.requireActual<
+    typeof import('../useMultiUnitTabsController.helpers')
+  >('../useMultiUnitTabsController.helpers');
+  return {
+    ...actual,
+    buildActiveUnitExportData: jest.fn(actual.buildActiveUnitExportData),
+  };
+});
+const mockedBuildActiveUnitExportData = jest.mocked(buildActiveUnitExportData);
+const { buildActiveUnitExportData: realBuildActiveUnitExportData } =
+  jest.requireActual<typeof import('../useMultiUnitTabsController.helpers')>(
+    '../useMultiUnitTabsController.helpers',
+  );
 
 jest.mock('next/dynamic', () => {
   const actualExport = jest.requireActual<
@@ -119,11 +134,19 @@ function openExportMenuAndClickExport(): void {
 describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
   const originalFetch = global.fetch;
   const fetchMock = jest.fn();
+  // The equipment registry also fetches on mount; only sign requests matter here.
+  const signBodies = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => String(url).includes('/api/vault/sign'))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
   beforeEach(() => {
     localStorage.clear();
     clearAllStores();
     jest.clearAllMocks();
+    mockedBuildActiveUnitExportData.mockImplementation(
+      realBuildActiveUnitExportData,
+    );
     nextExportInstanceId = 0;
     lastOpenExportInstanceId = null;
     exportMountCount = 0;
@@ -216,8 +239,8 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const firstBody = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    await waitFor(() => expect(signBodies()).toHaveLength(1));
+    const firstBody = signBodies()[0];
     expect(firstBody.items[0].name).toBe('Atlas AS7-Edited');
     expect(firstBody.items[0].data.name).toBe('Atlas AS7-Edited');
 
@@ -236,8 +259,8 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
       within(secondDialog).getByRole('button', { name: 'Export' }),
     );
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    await waitFor(() => expect(signBodies()).toHaveLength(2));
+    const secondBody = signBodies()[1];
     expect(secondBody.items[0].name).toBe('Atlas AS7-WhileOpen');
     expect(secondBody.items[0].data.name).toBe('Atlas AS7-WhileOpen');
   });
@@ -277,9 +300,9 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     act(() => {
       useTabManagerStore.setState({ activeTabId: tabB.id });
     });
-    if (!screen.queryByRole('dialog')) {
-      openExportMenuAndClickExport();
-    }
+    // The tab switch ends A's export session.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    openExportMenuAndClickExport();
 
     const dialogB = screen.getByRole('dialog');
     expect(
@@ -303,7 +326,7 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     expect(secondInstanceB).not.toBe(instanceB);
   });
 
-  it('disables Export when the active tab has no BattleMech store', () => {
+  it('disables Export when no store is registered for the active tab', () => {
     useTabManagerStore.setState({
       tabs: [
         {
@@ -327,6 +350,55 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     expect(
       screen.getByRole('button', { name: 'Export Active Unit' }),
     ).toBeDisabled();
+  });
+
+  // canExport and openExportDialog share one owner: buildActiveUnitExportData.
+  it('disables Export whenever the export builder returns null, even with a mech store', () => {
+    const tabA = registerMechTab('mech-a', 'Atlas AS7-D');
+    useTabManagerStore.setState({ tabs: [tabA], activeTabId: tabA.id });
+    mockedBuildActiveUnitExportData.mockReturnValue(null);
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
+    expect(
+      screen.getByRole('button', { name: 'Export Active Unit' }),
+    ).toBeDisabled();
+  });
+
+  it('enables Export whenever the export builder returns data, even without a mech store', () => {
+    useTabManagerStore.setState({
+      tabs: [
+        {
+          id: 'vehicle-tab-1',
+          name: 'Demolisher',
+          tonnage: 80,
+          techBase: TechBase.INNER_SPHERE,
+          unitType: UnitType.VEHICLE,
+        },
+      ],
+      activeTabId: 'vehicle-tab-1',
+    });
+    mockedBuildActiveUnitExportData.mockReturnValue({
+      id: 'vehicle-tab-1',
+      name: 'Demolisher',
+      chassis: 'Demolisher',
+      model: '',
+      data: {},
+    });
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+
+    openExportMenuAndClickExport();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('mounts a fresh UnsavedChangesDialog instance for each close session (remount guard)', () => {
