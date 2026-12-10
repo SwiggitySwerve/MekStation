@@ -17,6 +17,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   CombatLocation,
+  CombatLocationValues,
   IAttackDeclaredPayload,
   IGameEvent,
   IGameState,
@@ -56,7 +57,10 @@ import {
   asCombatLocation,
 } from '@/utils/gameplay/criticalHitResolution/actuatorEffects';
 import { rollCriticalHits } from '@/utils/gameplay/criticalHitResolution/selection';
-import { applyDamageWithTransfer } from '@/utils/gameplay/damage';
+import {
+  applyDamageWithTransfer,
+  createDamageState,
+} from '@/utils/gameplay/damage';
 import { resolveWeaponHit as resolveSessionWeaponHit } from '@/utils/gameplay/gameSessionAttackResolution.hit';
 import {
   advancePhase,
@@ -336,6 +340,38 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     expect(hydratedQuad.structure.center_leg).toBeUndefined();
   });
 
+  // Leg IS per tonnage from the structure table (TripodMek.java:263-273 uses
+  // the leg value for the center leg), including the superheavy 125t/135t rows.
+  it.each([
+    ['scout-tripod-r-h3l-1x', 30, 7],
+    ['battle-tripod-r-h3l-2x', 60, 14],
+    ['triskelion-trk-4v', 75, 16],
+    ['harvester-tripod-r-h3l-3x', 90, 19],
+    ['poseidon-psd-v2', 125, 26],
+    ['ares-ars-v1-zeus', 135, 28],
+  ])(
+    '%s (%it) gets center_leg IS %i through the structure owner on every path',
+    (id, tonnage, legStructure) => {
+      const unit = loadCatalogUnit(id);
+      expect(unit.tonnage).toBe(tonnage);
+
+      expect(adaptUnitFromData(unit).structure.center_leg).toBe(legStructure);
+      const hydrated = createHydratedUnitState({
+        runnerUnitId: 'tripod-1',
+        side: GameSide.Opponent,
+        position: { q: 1, r: 0 },
+        fullUnit: unit,
+        aiWeapons: [],
+      });
+      expect(hydrated.structure.center_leg).toBe(legStructure);
+      expect(
+        createDamageState(tonnage, {} as CombatLocationValues, {} as never, {
+          isTripod: true,
+        }).structure.center_leg,
+      ).toBe(legStructure);
+    },
+  );
+
   it('tripod takes a center-leg weapon hit in simulation runner, losing CL armor then structure, triggering LegDamage PSR, and transferring excess to CT', () => {
     const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x'); // 60t Tripod
     const hydrated = createHydratedUnitState({
@@ -524,12 +560,10 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       weaponId: testWeapon.weaponId,
       weaponName: testWeapon.weaponName,
       weaponData: {
+        weaponId: testWeapon.weaponId,
+        weaponName: testWeapon.weaponName,
         damage: testWeapon.damage,
         heat: testWeapon.heat,
-        shortRange: testWeapon.shortRange,
-        mediumRange: testWeapon.mediumRange,
-        longRange: testWeapon.longRange,
-        minRange: testWeapon.minRange,
       },
       attackRollTotal: 9,
       weaponToHitNumber: 7,
