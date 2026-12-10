@@ -9,6 +9,7 @@ import {
   GameEventType,
   type IGameEvent,
   type IGameSession,
+  type IGameState,
 } from '@/types/gameplay';
 import {
   appendEvent,
@@ -18,7 +19,10 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
-import { markNotFolded } from '@/utils/gameplay/gameState/foldRevision';
+import {
+  markNotFolded,
+  stampFoldRevision,
+} from '@/utils/gameplay/gameState/foldRevision';
 
 import { makeReconnectHostEvents } from '../gameSessionEvents.fixtures';
 
@@ -65,6 +69,19 @@ describe('incremental append on an owned session', () => {
       expect(isOwnedGameSession(session)).toBe(true);
       session = appendEvent(session, event);
       expect(equalsItsFold(session)).toBe(true);
+    }
+  });
+
+  it('folds only the new event onto the held state, never the whole log', () => {
+    const session = base();
+    // No event writes this field, so a refold of the log would drop it.
+    const held = { ...session.currentState, foldProbe: 'held' } as IGameState;
+    stampFoldRevision(held, session.events);
+    const owned = { ...session, currentState: held };
+    expect(isOwnedGameSession(owned)).toBe(true);
+    for (const event of [events[12], turnEnded(owned)]) {
+      const next = appendEvent(owned, event);
+      expect(Reflect.get(next.currentState, 'foldProbe')).toBe('held');
     }
   });
 
