@@ -51,7 +51,6 @@ jest.mock('@/services/construction/CalculationService', () => ({
       mockCalculatedMech = mech;
       return mockRegistryReady ? 1234 : 0;
     },
-    calculateCost: () => (mockRegistryReady ? 5_000_000 : 0),
   }),
 }));
 

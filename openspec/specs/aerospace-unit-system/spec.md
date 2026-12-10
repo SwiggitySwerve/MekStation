@@ -934,18 +934,6 @@ Calculation: baseBV = (96 × 2) + (8 × 10) = 272
 Output: bv = 272
 ```
 
-### Simplified Cost Calculation (Handler)
-
-**Formula**:
-
-```
-cost = (tonnage × 50000) + (thrustRating × 10000) + (totalArmorPoints × 10000) + 200000
-```
-
-**Where**:
-
-- `thrustRating` = safeThrust × tonnage
-
 ---
 
 ## Validation Rules

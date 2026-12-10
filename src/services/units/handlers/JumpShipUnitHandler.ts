@@ -29,7 +29,6 @@ import {
 import {
   validateJumpShip,
   calculateJumpShipBV,
-  calculateJumpShipCost,
 } from './JumpShipUnitHandler.calculations';
 import {
   getBooleanFromRaw,
@@ -186,10 +185,6 @@ export class JumpShipUnitHandler extends AbstractUnitTypeHandler<IJumpShip> {
 
   protected calculateTypeSpecificBV(unit: IJumpShip): number {
     return calculateJumpShipBV(unit);
-  }
-
-  protected calculateTypeSpecificCost(unit: IJumpShip): number {
-    return calculateJumpShipCost(unit);
   }
 }
 

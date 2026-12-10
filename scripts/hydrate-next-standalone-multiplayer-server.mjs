@@ -107,13 +107,14 @@ function assertDistinctRealpaths(source, target, label) {
   }
 }
 
-async function copyDir(source, target, label = 'directory') {
+async function copyDir(source, target, label = 'directory', { link } = {}) {
   assertExists(source, 'source directory');
   assertSafeDestinationPath(standaloneDir, target, label);
   assertDistinctRealpaths(source, target, label);
   fs.rmSync(target, { recursive: true, force: true });
   await copyDirectory(source, target, {
     filter: (input) => isDeploymentFile(path.relative(root, input)),
+    link,
   });
 }
 
@@ -141,11 +142,19 @@ async function copyRuntimeLoaders(runtimePackages) {
   }
 }
 
+// public/ and src/ are hard-linked: about 14,000 checkout files whose copying
+// was most of this step. Nothing writes into the image, deleting it only drops
+// links, and Docker COPY, artifact uploads and the Electron image copy read the
+// bytes into independent files. Git replaces files, so a checkout leaves the
+// image alone; an in-place edit after the build shows until the next build.
+const linkCheckoutFiles = { link: true };
+
 async function copyPublicAssets() {
   await copyDir(
     path.join(root, 'public'),
     path.join(standaloneDir, 'public'),
     'public assets',
+    linkCheckoutFiles,
   );
   assertExists(
     path.join(
@@ -427,6 +436,7 @@ async function main() {
     path.join(root, 'src'),
     path.join(standaloneDir, 'src'),
     'standalone source tree',
+    linkCheckoutFiles,
   );
   copySourceClosure(sourceClosure);
   await copyRuntimeLoaders(runtimePackages.directories);

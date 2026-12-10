@@ -446,33 +446,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
 
     return Math.round(bv);
   }
-
-  /**
-   * Calculate vehicle cost
-   */
-  protected calculateTypeSpecificCost(unit: IVehicle): number {
-    // Simplified cost calculation
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 10000;
-
-    // Engine cost (varies by type)
-    const engineRating = this.getEngineRating(
-      unit.tonnage,
-      unit.movement.cruiseMP,
-      unit.motionType,
-      unit.engineType,
-    );
-    cost += engineRating * 5000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Equipment cost would be added here
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================
