@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
 
+import { installHint, openspecBin } from '../../tools/openspec/run.mjs';
+
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const validator = path.join(
   repoRoot,
@@ -262,10 +264,20 @@ for (const [label, mutate] of [
   });
 }
 
+// CI installs tools/openspec before this step, so a missing install fails
+// there. Worktrees may lack it and the test must not fetch it: skip locally.
+const pinnedCli = openspecBin('1.5.0');
 test(
   'pinned strict CLI rejects a requirement without SHALL/MUST and accepts either modal',
-  { timeout: 400_000 },
+  {
+    timeout: 400_000,
+    skip:
+      !pinnedCli && !process.env.CI
+        ? `tools/openspec is not installed. ${installHint}`
+        : false,
+  },
   (t) => {
+    assert.ok(pinnedCli, `tools/openspec is not installed. ${installHint}`);
     const root = fs.mkdtempSync(
       path.join(os.tmpdir(), 'openspec-strict-modal-'),
     );
@@ -285,11 +297,12 @@ test(
         `## ADDED Requirements\n\n### Requirement: Seeded behavior\nThe system ${modal}rejects invalid input.\n\n#### Scenario: Invalid input\n- **WHEN** input is invalid\n- **THEN** an error is returned\n`,
       );
       const result = spawnSync(
-        'npx --yes @fission-ai/openspec@1.5.0 validate seeded-modal --strict --json',
+        process.execPath,
+        [pinnedCli, 'validate', 'seeded-modal', '--strict', '--json'],
         {
           cwd: root,
           encoding: 'utf8',
-          shell: true,
+          env: { ...process.env, OPENSPEC_TELEMETRY: '0' },
           timeout: 120_000,
         },
       );
@@ -311,7 +324,7 @@ test('rejects a different scoped CLI version in the pinned package script', (t) 
     fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
   );
   packageJson.scripts['openspec:validate'] =
-    'npx --yes @fission-ai/openspec@1.5.1 validate --all --strict';
+    'node tools/openspec/run.mjs 1.5.1 validate --all --strict';
   write(packageFile, JSON.stringify(packageJson));
   const { status, manifest } = run({
     ...env,
