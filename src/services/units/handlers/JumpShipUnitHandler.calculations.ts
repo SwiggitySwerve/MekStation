@@ -48,19 +48,3 @@ export function calculateJumpShipBV(unit: IJumpShip): number {
 
   return Math.round(bv);
 }
-
-export function calculateJumpShipCost(unit: IJumpShip): number {
-  let cost = 0;
-
-  cost += unit.tonnage * 100000;
-  cost += unit.kfDrive.rating * 100000000;
-
-  if (unit.kfDrive.hasLithiumFusion) {
-    cost += unit.tonnage * 50000;
-  }
-
-  cost += unit.dockingCollars * 1000000;
-  cost += unit.totalArmorPoints * 10000;
-
-  return Math.round(cost);
-}

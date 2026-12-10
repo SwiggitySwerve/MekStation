@@ -240,29 +240,6 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
   protected calculateTypeSpecificBV(unit: IConventionalFighter): number {
     return calculateAerospaceBVFromUnit(unit).final;
   }
-
-  /**
-   * Calculate conventional fighter cost
-   */
-  protected calculateTypeSpecificCost(unit: IConventionalFighter): number {
-    // Conventional fighters are cheaper than aerospace fighters
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 20000;
-
-    // Engine cost (cheaper than fusion)
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    cost += thrustRating * 3000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 5000;
-
-    // Avionics
-    cost += 50000;
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================

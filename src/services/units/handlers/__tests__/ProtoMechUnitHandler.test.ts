@@ -294,15 +294,6 @@ describe('ProtoMechUnitHandler', () => {
       const bv = handler.calculateBV(result.data!.unit);
       expect(bv).toBeGreaterThan(0);
     });
-
-    it('should calculate cost', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const cost = handler.calculateCost(result.data!.unit);
-      expect(cost).toBeGreaterThan(0);
-    });
   });
 });
 

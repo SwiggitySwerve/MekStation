@@ -73,7 +73,6 @@ describe('PreviewTab builders', () => {
       5,
       8,
       1000,
-      2_000_000,
     );
     expect(
       result.criticalSlots?.[MechLocation.HEAD].map(
@@ -99,7 +98,6 @@ describe('PreviewTab builders', () => {
       5,
       8,
       1000,
-      2_000_000,
     );
     expect(result.criticalSlots?.[MechLocation.HEAD].slice(2)).toEqual([
       null,
@@ -154,7 +152,6 @@ describe('PreviewTab builders', () => {
       5,
       8,
       1000,
-      2_000_000,
     );
 
     expect(result.armor.allocation).toMatchObject({
@@ -176,7 +173,7 @@ describe('PreviewTab builders', () => {
       configuration: MechConfiguration.TRIPOD,
       equipment: [equipmentAt(MechLocation.CENTER_LEG, [4])],
     };
-    const result = buildPreviewUnitConfig(state, 5, 8, 1000, 2_000_000);
+    const result = buildPreviewUnitConfig(state, 5, 8, 1000);
 
     expect(result.armor.allocation.centerLeg).toBe(15);
     expect(result.criticalSlots?.[MechLocation.CENTER_LEG]).toHaveLength(6);
@@ -198,7 +195,6 @@ describe('PreviewTab builders', () => {
       5,
       8,
       1000,
-      2_000_000,
     );
     expect(result.equipment[0].location).toBe('Unassigned');
   });

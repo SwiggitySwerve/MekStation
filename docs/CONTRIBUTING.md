@@ -19,7 +19,7 @@ Be respectful, inclusive, and constructive in all interactions. We're all here t
 
 1. Check [`openspec/specs/`](../openspec/specs/) for relevant domain specifications
 2. Review [`AGENTS.md`](../AGENTS.md) for project rules
-3. Run `npx openspec list` to see any active changes
+3. Run `node tools/openspec/run.mjs 1.5.0 list` to see any active changes (install the pinned CLI once with `npm ci --prefix tools/openspec`)
 
 ### Making Changes
 
@@ -43,14 +43,17 @@ Be respectful, inclusive, and constructive in all interactions. We're all here t
 For significant changes, use the OpenSpec proposal process:
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # Check existing specs
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # Create a change proposal
 mkdir -p openspec/changes/your-change-id/specs
 
 # Validate your proposal
-npx openspec validate your-change-id --strict
+node tools/openspec/run.mjs 1.5.0 validate your-change-id --strict
 ```
 
 See [`openspec/AGENTS.md`](../openspec/AGENTS.md) for the complete workflow.

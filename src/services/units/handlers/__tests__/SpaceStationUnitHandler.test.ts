@@ -392,49 +392,6 @@ describe('SpaceStationUnitHandler', () => {
       const bv = handler.calculateBV(result.data!.unit);
       expect(bv).toBeGreaterThan(0);
     });
-
-    it('should calculate cost', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const cost = handler.calculateCost(result.data!.unit);
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should increase cost with HPG', () => {
-      const docWithHPG = createMockBlkDocument({
-        rawTags: { hpg: 'true' },
-      });
-      const docWithoutHPG = createMockBlkDocument({
-        rawTags: { hpg: 'false' },
-      });
-
-      const resultWithHPG = handler.parse(docWithHPG);
-      const resultWithoutHPG = handler.parse(docWithoutHPG);
-
-      const costWithHPG = handler.calculateCost(resultWithHPG.data!.unit);
-      const costWithoutHPG = handler.calculateCost(resultWithoutHPG.data!.unit);
-
-      expect(costWithHPG).toBeGreaterThan(costWithoutHPG);
-    });
-
-    it('should increase cost with K-F drive', () => {
-      const docWithKF = createMockBlkDocument({
-        rawTags: { kfdrive: 'true' },
-      });
-      const docWithoutKF = createMockBlkDocument({
-        rawTags: { kfdrive: 'false' },
-      });
-
-      const resultWithKF = handler.parse(docWithKF);
-      const resultWithoutKF = handler.parse(docWithoutKF);
-
-      const costWithKF = handler.calculateCost(resultWithKF.data!.unit);
-      const costWithoutKF = handler.calculateCost(resultWithoutKF.data!.unit);
-
-      expect(costWithKF).toBeGreaterThan(costWithoutKF);
-    });
   });
 
   describe('serialization', () => {

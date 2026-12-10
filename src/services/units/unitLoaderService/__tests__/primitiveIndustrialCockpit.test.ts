@@ -16,7 +16,6 @@ import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { Era } from '@/types/temporal/Era';
-import { COCKPIT_COSTS } from '@/utils/construction/costCalculations';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import lumberjack from '../../../../../public/data/units/battlemechs/1-age-of-war/standard/Lumberjack LM1-A.json';
@@ -38,8 +37,8 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-// MegaMek 48fcb2f64 Mek.java:3785-3793; TestMek.java:238-242;
-// MekCostCalculator.java:66. Native identity, earliest date, mass and cost.
+// MegaMek 48fcb2f64 Mek.java:3785-3793; TestMek.java:238-242.
+// Native identity, earliest date, mass and slots.
 it.each([mapCockpitType, convertCockpit])(
   'preserves the Primitive Industrial definition',
   (map) => {
@@ -51,7 +50,6 @@ it.each([mapCockpitType, convertCockpit])(
       headSlots: 5,
       otherSlots: 0,
     });
-    expect(COCKPIT_COSTS[type]).toBe(100000);
   },
 );
 

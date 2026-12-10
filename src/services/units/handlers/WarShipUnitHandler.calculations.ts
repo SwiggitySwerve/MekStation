@@ -2,7 +2,7 @@
  * WarShip Unit Handler - Calculations
  */
 
-import { IWarShip, BayType } from '@/types/unit/CapitalShipInterfaces';
+import { IWarShip } from '@/types/unit/CapitalShipInterfaces';
 
 import { pushSafeThrustAndStructureErrors } from './unitHandlerShared';
 
@@ -61,35 +61,4 @@ export function calculateWarShipBV(unit: IWarShip): number {
   bv *= 1 + unit.movement.safeThrust * 0.05;
 
   return Math.round(bv);
-}
-
-export function calculateWarShipCost(unit: IWarShip): number {
-  const baseCostPerTon = 75000;
-
-  let cost = unit.tonnage * baseCostPerTon;
-
-  cost += 100000000;
-  if (unit.hasLFBattery) cost += 50000000;
-
-  for (const bay of unit.transportBays) {
-    switch (bay.type) {
-      case BayType.DROPSHIP:
-        cost += bay.capacity * 5000000;
-        break;
-      case BayType.MECH:
-        cost += bay.capacity * 1000000;
-        break;
-      case BayType.FIGHTER:
-        cost += bay.capacity * 500000;
-        break;
-      default:
-        cost += bay.capacity * 100000;
-    }
-  }
-
-  for (const deck of unit.gravityDecks) {
-    cost += deck.size === 'Large' ? 5000000 : 2000000;
-  }
-
-  return Math.round(cost);
 }
