@@ -236,6 +236,11 @@ const SUPPORT_MEDIUM_MAX_TONS: Readonly<
   Partial<Record<GroundMotionType, number>>
 > = supportSizeClass.mediumMaxTons;
 
+/** Whether `supportSizeClass.json` has a Medium ceiling for this movement mode. */
+export function hasSupportVehicleSizeTable(motionType: string): boolean {
+  return Object.hasOwn(SUPPORT_MEDIUM_MAX_TONS, motionType);
+}
+
 /**
  * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
  * the support handler and the crew rule read it too). MegaMek 48fcb2f64

@@ -83,9 +83,15 @@ const rulesLevelOptions = ALL_RULES_LEVELS.map((rl) => ({
   label: rl,
 }));
 
-// Custom units are indexed with mech classes only (UnitRepository), so the
-// aerospace and capital classes would match nothing here.
-const weightClassOptions = MECH_WEIGHT_CLASSES.map((wc) => ({
+// Custom units are indexed with mech classes, plus the vehicle owner's support
+// classes for support vehicles (UnitRepository), so the aerospace and capital
+// classes would match nothing here.
+const weightClassOptions = [
+  ...MECH_WEIGHT_CLASSES,
+  WeightClass.SMALL_SUPPORT,
+  WeightClass.MEDIUM_SUPPORT,
+  WeightClass.LARGE_SUPPORT,
+].map((wc) => ({
   value: wc,
   label: WEIGHT_CLASS_CONFIG[wc]?.label ?? wc,
 }));

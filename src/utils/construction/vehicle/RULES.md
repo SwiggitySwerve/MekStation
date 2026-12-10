@@ -409,13 +409,31 @@ reads both of its cuts there too:
 - `blk_aerospace_converter.py:get_weight_class` imports the vehicle converter's
   `SUPPORT_SMALL_BELOW_TONS` and `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
 
+`weightClass.ts` (`getVehicleWeightClass(tonnage, unitType, motionType)`) owns the
+vehicle weight class (ROADMAP 3.2.9), EntityWeightClass.java:79 at 48fcb2f64:
+combat vehicles and VTOLs are Light <=39, Medium <=59, Heavy <=79, Assault <=100,
+Super Heavy above; support vehicles take Small/Medium/Large Support from
+`getSupportVehicleSizeIndex`. It decides from unit type and tonnage, never the
+superheavy flag. A support vehicle whose motion type has no row in
+`supportSizeClass.json` (empty or unknown) is refused with an error, as the Python
+mirror refuses it. The BLK handlers, the index mapper (support rows carry
+`motionType`), the custom-unit list and detail page, the skirmish picker's weight
+filter, the tactical inspector's chassis class and the save writer read it;
+the editor store holds no class and derives it with `selectVehicleWeightClass`
+(3.2.7). The saved `vehicleEditor.weightClass` is written for older builds and
+never read back. `blk_vehicle_converter.py:get_weight_class` is the converter
+mirror, held to the owner by `__tests__/weightClass.parity.test.ts` over the
+pinned probe table; the `vehicle-weight-class-owner` (name) and
+`vehicle-weight-class-bands` (band and support-ceiling literals) ownership rules
+guard the TS side.
+
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.
 SupportTank and LargeSupportTank retain single/dual turrets even with zero armor;
 SupportVTOL retains a chin turret with the existing 180-degree arc. The legacy
-10%-tonnage capacity remains a separate defect. VTOL handler weight classes use
-the existing shared unit classifier, whose thresholds are unchanged. Handler
-fidelity and Python support-engine regression tests enforce these boundaries.
+10%-tonnage capacity remains a separate defect. VTOL handler weight classes come
+from the vehicle weight-class owner (`weightClass.ts`). Handler fidelity and
+Python support-engine regression tests enforce these boundaries.
 
 `controlsLift.ts` owns controls and lift/dive mass (standard combat construction
 ceilings): controls = upward-half-ton-rounded tonnage / 20, unless explicit

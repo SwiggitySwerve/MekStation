@@ -74,6 +74,26 @@ export function isTestFile(rel: string): boolean {
   );
 }
 
+// Each per-mode support Medium ceiling is written once here, so the bare-key and
+// enum-key forms of the band rule below can't drift apart.
+const MODE_KEY = String.raw`(?:HOVER|Hover|VTOL|WHEELED|Wheeled|WIGE|WiGE|TRACKED|Tracked|NAVAL|Naval|HYDROFOIL|Hydrofoil|SUBMARINE|Submarine|RAIL|Rail|MAGLEV|Maglev)`;
+const CEILING_SEP = String.raw`['"\]]*\s*:\s*(?:return\s+)?`;
+const MODE_CEILING = String.raw`(?:(?:HOVER|Hover)${CEILING_SEP}50|VTOL${CEILING_SEP}30|(?:WHEELED|Wheeled|WIGE|WiGE)${CEILING_SEP}80|(?:TRACKED|Tracked)${CEILING_SEP}100)(?![\d.])`;
+const VEHICLE_BAND_PATTERN = new RegExp(
+  [
+    // A tonnage-like name at a band edge (39/59/79). The strict cuts < 40/60/80
+    // are left out: Meks step by 5 t, so they are also Mek band edges.
+    String.raw`\b(?:\w*(?:Tonnage|Tons|Mass)|tonnage|tons|mass|weight|t)\s*[<>]=?\s*(?:39|59|79)(?:\.0+)?(?![\d.])`,
+    String.raw`\[\s*(?:39|59|79)\s*,\s*(?:WeightClass\.|['"])`,
+    String.raw`\b39\s*,\s*59\s*,\s*79\b`,
+    // A ceiling keyed by the motion enum (map entry or switch case) ...
+    String.raw`\b(?:Ground)?MotionType\.${MODE_CEILING}`,
+    // ... or a bare-key ceiling beside another mode key on the same line.
+    String.raw`\b${MODE_CEILING}.*\b${MODE_KEY}['"]?\s*:`,
+    String.raw`\b${MODE_KEY}['"]?\s*:.*\b${MODE_CEILING}`,
+  ].join('|'),
+);
+
 export const RULES: readonly IOwnershipRule[] = [
   {
     id: 'seat-writes-through-cas',
@@ -145,6 +165,21 @@ export const RULES: readonly IOwnershipRule[] = [
     scope: ['src/'],
     pattern: /\bfunction\s+getAerospaceWeightClass\b/,
     allow: ['src/utils/construction/aerospace/weightClass.ts'],
+  },
+  {
+    id: 'vehicle-weight-class-owner',
+    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
+    scope: ['src/', 'scripts/'],
+    pattern:
+      /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+  },
+  {
+    id: 'vehicle-weight-class-bands',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    scope: ['src/', 'scripts/'],
+    pattern: VEHICLE_BAND_PATTERN,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
   },
   {
     id: 'small-support-vehicle-threshold',

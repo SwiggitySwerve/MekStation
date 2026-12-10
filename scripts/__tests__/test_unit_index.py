@@ -37,10 +37,12 @@ class UnitIndexShapeTest(unittest.TestCase):
         index = generate_index(FIXTURES / 'vehicles', generated_at='2026-10-31T00:00:00')
         self.assertEqual(list(index), top)
         # Mech entries carry no unitType; the family indexes add it directly after `model`
-        # (the only difference), because the loader reads the type from the index.
+        # (the only difference), because the loader reads the type from the index. Support
+        # vehicles also carry motionType: their weight class depends on it.
         expected = entry[:3] + ['unitType'] + entry[3:]
+        support = entry[:3] + ['unitType', 'motionType'] + entry[3:]
         for unit in index['units']:
-            self.assertEqual(list(unit), expected)
+            self.assertEqual(list(unit), support if unit['unitType'] == 'Support Vehicle' else expected)
 
     def test_entries_come_from_the_unit_files(self):
         index = generate_index(FIXTURES / 'vehicles', generated_at='x')
@@ -53,6 +55,7 @@ class UnitIndexShapeTest(unittest.TestCase):
                 'chassis': 'Boreas Cavalry Hovercraft',
                 'model': '(Prime)',
                 'unitType': 'Support Vehicle',
+                'motionType': 'Hover',
                 'tonnage': 0.75,
                 'techBase': 'INNER_SPHERE',
                 'year': 3015,
@@ -62,6 +65,8 @@ class UnitIndexShapeTest(unittest.TestCase):
             },
         )
         self.assertEqual(by_id['ferret-light-scout-vtol']['unitType'], 'VTOL')
+        # Only support vehicles size by movement mode (EntityWeightClass.java:80-97 at 48fcb2f64).
+        self.assertNotIn('motionType', by_id['ferret-light-scout-vtol'])
         for unit in index['units']:
             self.assertTrue((FIXTURES / 'vehicles' / unit['path']).is_file())
 

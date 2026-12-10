@@ -12,6 +12,7 @@ import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehi
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
 import { createVehicleStore } from '@/stores/useVehicleStore';
+import { selectVehicleWeightClass } from '@/stores/useVehicleStore.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { Era, getEraForYear } from '@/types/temporal/Era';
@@ -72,7 +73,7 @@ it.each(supported)(
           : new VehicleUnitHandler().parse(doc);
     if (!result.success) throw new Error(JSON.stringify(result.error));
     const unit = result.data.unit;
-    expect(state.weightClass).toBe(unit.weightClass);
+    expect(selectVehicleWeightClass(state)).toBe(unit.weightClass);
     expect(state.motionType).toBe(unit.motionType);
     expect(state.cruiseMP).toBe(unit.movement.cruiseMP);
     expect(state.flankMP).toBe(unit.movement.flankMP);

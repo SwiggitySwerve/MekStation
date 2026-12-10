@@ -22,7 +22,6 @@ import {
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -169,9 +168,6 @@ export interface VehicleState
 
   /** Vehicle tonnage */
   tonnage: number;
-
-  /** Weight class (derived from tonnage) */
-  readonly weightClass: WeightClass;
 
   /** Tech base */
   readonly techBase: TechBase;
@@ -407,17 +403,6 @@ export function generateVehicleId(): string {
 }
 
 /**
- * Determine weight class from tonnage for vehicles
- */
-function getVehicleWeightClass(tonnage: number): WeightClass {
-  if (tonnage <= 19) return WeightClass.LIGHT;
-  if (tonnage <= 39) return WeightClass.MEDIUM;
-  if (tonnage <= 59) return WeightClass.HEAVY;
-  if (tonnage <= 100) return WeightClass.ASSAULT;
-  return WeightClass.SUPERHEAVY;
-}
-
-/**
  * Create default vehicle state
  */
 export function createDefaultVehicleState(
@@ -456,7 +441,6 @@ export function createDefaultVehicleState(
     year: 3145,
     rulesLevel: RulesLevel.STANDARD,
     tonnage: options.tonnage,
-    weightClass: getVehicleWeightClass(options.tonnage),
     techBase: options.techBase,
 
     // Unit Type & Configuration
