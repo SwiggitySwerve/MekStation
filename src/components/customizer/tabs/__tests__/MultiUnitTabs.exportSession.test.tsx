@@ -352,6 +352,52 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     ).toBeDisabled();
   });
 
+  // W2.2-selecttabmech: the real tab switch path, not a setState shortcut.
+  it('keeps Export disabled on a vehicle tab reached through selectTab from a mech tab', () => {
+    const mechTab = registerMechTab(
+      '550e8400-e29b-41d4-a716-446655440020',
+      'Atlas AS7-D',
+    );
+    const vehicleId = '550e8400-e29b-41d4-a716-446655440021';
+    useTabManagerStore.setState({
+      tabs: [
+        mechTab,
+        {
+          id: vehicleId,
+          name: 'Demolisher',
+          tonnage: 80,
+          techBase: TechBase.INNER_SPHERE,
+          unitType: UnitType.VEHICLE,
+        },
+      ],
+      activeTabId: mechTab.id,
+    });
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+    const exportButton = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
+      const button = screen.getByRole('button', { name: 'Export Active Unit' });
+      fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
+      return button;
+    };
+    expect(exportButton()).toBeEnabled();
+
+    act(() => useTabManagerStore.getState().selectTab(vehicleId));
+    expect(getUnitStore(vehicleId)).toBeUndefined();
+    expect(exportButton()).toBeDisabled();
+
+    act(() => useTabManagerStore.getState().selectTab(mechTab.id));
+    expect(exportButton()).toBeEnabled();
+
+    act(() => useTabManagerStore.getState().selectTab(vehicleId));
+    expect(getUnitStore(vehicleId)).toBeUndefined();
+    expect(exportButton()).toBeDisabled();
+  });
+
   // canExport and openExportDialog share one owner: buildActiveUnitExportData.
   it('disables Export whenever the export builder returns null, even with a mech store', () => {
     const tabA = registerMechTab('mech-a', 'Atlas AS7-D');

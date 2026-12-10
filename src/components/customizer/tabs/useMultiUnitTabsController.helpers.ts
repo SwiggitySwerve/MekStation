@@ -14,6 +14,7 @@ import {
   type FamilyEditorState,
 } from '@/services/units/unitLoaderService';
 import { registerCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { createAerospaceFromFullState } from '@/stores/aerospaceStoreRegistry';
 import { createBattleArmorFromFullState } from '@/stores/battleArmorStoreRegistry';
 import { createInfantryFromFullState } from '@/stores/infantryStoreRegistry';
@@ -29,6 +30,7 @@ import {
 } from '@/stores/useTabManagerStore';
 import { createVehicleFromFullState } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
@@ -209,9 +211,27 @@ export function buildActiveUnitExportData(
   };
 }
 
+/** Open vault editor state under a new id, in the store its unit type owns. */
+function openImportedState(data: unknown): LoadedTab {
+  const imported = data as { readonly unitType?: string };
+  const unitType = imported.unitType ?? UnitType.BATTLEMECH;
+  const state = {
+    ...imported,
+    unitType,
+    id: generateUUID(),
+    isModified: false,
+  };
+  const store = getStoreForUnitType(unitType);
+  if (store === 'battlemech') return openBattleMechState(state as UnitState);
+  if (store === null || store === 'capital') {
+    throw new Error(`Vault import cannot open ${unitType} units in the editor`);
+  }
+  return registerFamilyState({ store, state } as FamilyEditorState);
+}
+
 export function createUnitImportHandlers(
   tabs: readonly ManagedTab[],
-  addTab: (tab: ManagedTab) => void,
+  addTab: (tab: LoadedTab) => void,
 ): IImportHandlers<IExportableUnit> {
   return {
     checkExists: async (id: string) => tabs.some((tab) => tab.id === id),
@@ -220,23 +240,9 @@ export function createUnitImportHandlers(
       return existing ? { id: existing.id, name: existing.name } : null;
     },
     save: async (item: IExportableUnit, _source: IImportSource) => {
-      const importedState = item.data as UnitState;
-      const newId = generateUUID();
-
-      createUnitFromFullState({
-        ...importedState,
-        id: newId,
-        isModified: false,
-      });
-
-      addTab({
-        id: newId,
-        name: item.name,
-        tonnage: importedState.tonnage,
-        techBase: importedState.techBase,
-      });
-
-      return newId;
+      const tab = openImportedState(item.data);
+      addTab({ ...tab, name: item.name });
+      return tab.id;
     },
   };
 }
