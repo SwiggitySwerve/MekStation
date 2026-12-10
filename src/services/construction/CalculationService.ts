@@ -34,8 +34,8 @@ import {
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
 } from './constructionConstants';
+import { IEditableMech } from './editableMech.types';
 import { buildEditableMechBVInput } from './editableMechProjection';
-import { IEditableMech } from './MechBuilderService';
 
 /**
  * Mech totals summary

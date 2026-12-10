@@ -1,5 +1,5 @@
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';

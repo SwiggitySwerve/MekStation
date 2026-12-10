@@ -1,4 +1,4 @@
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { getCalculationService } from '@/services/construction/CalculationService';

@@ -31,7 +31,7 @@ import {
   IEditableMech,
   IArmorAllocation,
   IEquipmentSlot,
-} from '../MechBuilderService';
+} from '../editableMech.types';
 
 // =============================================================================
 // Mock Equipment Registry
