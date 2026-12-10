@@ -199,7 +199,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   assert.deepEqual(jobs.e2e.strategy.matrix.shard, [1, 2, 3, 4]);
   assert.equal(jobs.e2e['timeout-minutes'], 15);
   const data = jobs.e2e.steps.find(
-    ({ name }) => name === 'Run data-keyed unit regression specs',
+    ({ name }) => name === 'Run data- and flow-keyed regression specs',
   );
   assert.equal(
     data.if,

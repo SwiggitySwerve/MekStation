@@ -8,6 +8,7 @@
     "src/types/formats/mtf-component-vocabulary.json",
     "src/utils/construction/vehicle/suspension.json",
     "src/utils/construction/vehicle/supportEngine.json",
+    "src/utils/construction/vehicle/supportSizeClass.json",
     "public/data/equipment/official/miscellaneous/java-registry.json",
     "src/types/equipment/sourceWeaponMountProfiles.json",
     "src/types/equipment/physicalWeaponFormulas.json",

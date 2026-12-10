@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3058,
   "tonnage": 40,
-  "weightClass": "MEDIUM",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Hydrofoil",
   "movement": {
     "cruiseMP": 6,

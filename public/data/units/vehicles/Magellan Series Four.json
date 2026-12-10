@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3056,
   "tonnage": 75,
-  "weightClass": "ASSAULT",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 2,

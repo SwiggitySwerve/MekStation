@@ -30,6 +30,7 @@ import {
 
 import { getBaseEngineWeight } from '../engineCalculations';
 import supportEngine from './supportEngine.json';
+import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
 // Maximum engine rating for combat vehicles (TechManual rule)
@@ -228,18 +229,12 @@ const SUPPORT_BASE_ENGINE_VALUES: Readonly<
 /**
  * Heaviest medium support vehicle (EntityWeightClass.java:80-97). Heavier ones
  * are LargeSupportTank, or SuperHeavy VTOLs above 30 t (VTOL.java:729-731).
+ * `supportSizeClass.json` holds the table and the small cut, so the Python BLK
+ * converter (`blk_vehicle_converter.py:get_weight_class`) reads the same facts.
  */
 const SUPPORT_MEDIUM_MAX_TONS: Readonly<
   Partial<Record<GroundMotionType, number>>
-> = {
-  [GroundMotionType.WHEELED]: 80,
-  [GroundMotionType.TRACKED]: 100,
-  [GroundMotionType.HOVER]: 50,
-  [GroundMotionType.VTOL]: 30,
-  [GroundMotionType.WIGE]: 80,
-  [GroundMotionType.RAIL]: 300,
-  [GroundMotionType.MAGLEV]: 300,
-};
+> = supportSizeClass.mediumMaxTons;
 
 /**
  * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
@@ -249,7 +244,7 @@ const SUPPORT_MEDIUM_MAX_TONS: Readonly<
  * Entity) for SupportTank / SupportVTOL (:333-391).
  */
 export function isSmallSupportVehicle(tonnage: number): boolean {
-  return tonnage < 5;
+  return tonnage < supportSizeClass.smallBelowTons;
 }
 
 /** EntityWeightClass.java:80-97; shared chassis/engine weight-class selection. */

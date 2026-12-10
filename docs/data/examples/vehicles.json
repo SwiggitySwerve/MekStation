@@ -134,6 +134,6 @@
   },
   "org.mekstation:example": {
     "source": "vehicles/Scorpion Light Tank.json",
-    "sha256": "a4aa2654d51c2090225d2ecb619e30897b855623754769769deb34490864d77e"
+    "sha256": "80dc93128836d813872f18bf2cfd2bc42cbd8a3656f6cba209827e5f574f0558"
   }
 }
