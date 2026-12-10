@@ -96,6 +96,13 @@ export const RULES: readonly IOwnershipRule[] = [
     allow: [],
   },
   {
+    id: 'unit-library-writes',
+    why: 'Library saves go through unitLibrarySave so receipts, stale-target checks and tab identity stay in one place; importUnit is the separate parse-owning import path.',
+    scope: ['src/'],
+    pattern: /\bcustomUnitApiService\.(save|create|revert)\s*\(/,
+    allow: ['src/components/customizer/tabs/unitLibrarySave.ts'],
+  },
+  {
     id: 'retired-mtf-importer',
     why: 'IMTFImporter and MTFImportService are retired; MTF source import goes through importMTFDefinition.',
     scope: ['src/'],

@@ -46,6 +46,11 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     file: 'src/stores/campaign/useCampaignStore.actions.ts',
     line: "useCampaignPersistenceStore.setState({ saveState: 'saved' });",
   },
+  'unit-library-writes': {
+    file: 'src/components/customizer/tabs/useMultiUnitTabsController.dialogs.ts',
+    // The hook-owned writer this rule retired.
+    line: 'const result = await customUnitApiService.save(overwriteId, unitData);',
+  },
   'retired-mtf-importer': {
     file: 'src/services/conversion/index.ts',
     line: "export { MTFImportService } from './MTFImportService';",
@@ -172,6 +177,40 @@ describe('check-domain-ownership', () => {
     const cli = runCli(['--root', root]);
     expect(cli.status).toBe(1);
     expect(cli.stderr).toContain('[match-store-singleton]');
+  });
+});
+
+describe('unit-library-writes', () => {
+  const OWNER = 'src/components/customizer/tabs/unitLibrarySave.ts';
+  const OUTSIDE =
+    'src/components/customizer/dialogs/useVersionHistoryDialog.ts';
+
+  it.each([
+    ['await customUnitApiService.save(id, data);', true],
+    ['await customUnitApiService.create(data, chassis, variant);', true],
+    ['await customUnitApiService.revert(unitId, version);', true],
+    ['await customUnitApiService.save (id, data);', true],
+    ['await customUnitApiService.importUnit(data, strategy);', false],
+    ['await customUnitApiService.getVersionHistory(unitId);', false],
+    ['await customUnitApiService.saveDraft(id, data);', false],
+    ['await otherService.save(id, data);', false],
+  ])('`%s` outside the owner fires = %s', (line, fires) => {
+    const root = plant({ [OUTSIDE]: `export {};\n${line}\n` });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(
+      fires ? ['unit-library-writes'] : [],
+    );
+  });
+
+  it('accepts save, create and revert in the owner file', () => {
+    const root = plant({
+      [OWNER]: [
+        'await customUnitApiService.save(id, data);',
+        'await customUnitApiService.create(data, chassis, variant);',
+        'await customUnitApiService.revert(unitId, version);',
+        '',
+      ].join('\n'),
+    });
+    expect(audit(root)).toEqual([]);
   });
 });
 
