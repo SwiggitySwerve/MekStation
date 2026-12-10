@@ -350,6 +350,11 @@ export interface IGameUnit {
    */
   readonly isQuad?: boolean;
   /**
+   * Optional BattleMech Tripod configuration copied into combat state for
+   * tripod hit-location tables and leg rules (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
+   */
+  readonly isTripod?: boolean;
+  /**
    * Optional arm-posture state copied into combat state. Explicit true blocks
    * source-backed push declarations with rear-flipped arms.
    */

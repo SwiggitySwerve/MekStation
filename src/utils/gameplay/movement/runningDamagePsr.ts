@@ -25,7 +25,11 @@ export interface IRunningDamageMover extends ITerrainPsrMover {
   readonly destroyedLocations?: readonly string[];
 }
 
-const LEG_LOCATIONS: readonly CombatLocation[] = ['left_leg', 'right_leg'];
+const LEG_LOCATIONS: readonly CombatLocation[] = [
+  'left_leg',
+  'right_leg',
+  'center_leg',
+];
 
 /**
  * MegaMek 48fcb2f64 `TWRulesPSR.checkRunningWithDamage` (L62-L77) rolls for a

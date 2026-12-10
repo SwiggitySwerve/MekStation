@@ -188,6 +188,8 @@ function resolveBatchedPsr(
       neuralInterfaceMode: context.unitState.neuralInterfaceMode,
       hasDNICockpitMod: context.unitState.hasDNICockpitMod,
       isQuadMek: context.unitState.isQuad ?? context.unit.isQuad ?? false,
+      isTripodMek: context.unitState.isTripod ?? context.unit.isTripod,
+      destroyedLocations: context.unitState.destroyedLocations,
       unitType: context.unitState.unitType ?? context.unit.unitType,
     },
   );

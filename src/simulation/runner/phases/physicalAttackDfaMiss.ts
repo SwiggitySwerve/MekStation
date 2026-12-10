@@ -45,6 +45,7 @@ export function physicalDfaMissFall(
     DEFAULT_TONNAGE,
     options.unit.facing,
     options.d6Roller,
+    { isTripod: options.unit.isTripod },
   );
 }
 

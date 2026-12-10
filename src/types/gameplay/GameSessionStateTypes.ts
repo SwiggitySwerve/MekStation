@@ -221,6 +221,11 @@ export interface IUnitGameState {
    */
   readonly isQuad?: boolean;
   /**
+   * BattleMech Tripod configuration (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
+   * Undefined for non-tripods to preserve legacy fixture/replay shapes.
+   */
+  readonly isTripod?: boolean;
+  /**
    * Whether the BattleMech has flipped its arms to the rear this turn.
    * Explicit true blocks source-backed push legality; undefined preserves
    * legacy fixtures without torso/arm posture state.
