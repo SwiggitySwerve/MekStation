@@ -45,7 +45,7 @@ from blk_conversion_runner import (
     run_manifest_range_parity,
 )
 from blk_unit_fields import mixed_chassis_fields, parse_fluff, parse_location_equipment, parse_mul_id, parse_quirk_fields
-from blk_vehicle_converter import SUPPORT_SMALL_BELOW_TONS
+from blk_vehicle_converter import FIXED_WING_SUPPORT_MEDIUM_MAX_TONS, SUPPORT_SMALL_BELOW_TONS
 
 # Shared BLK helpers + enum_mappings re-exports — see blk_common.py for the
 # extraction rationale (2026-04-25 maintenance sweep).
@@ -103,10 +103,10 @@ def map_cockpit_code(code: Any) -> str:
 
 # EntityWeightClass.java (MegaMek 48fcb2f64:76,92-93,100,302-318): ASFWeightLimits = {0, 45, 70, 100},
 # FixedWingSupport limits (<5, <=100, >100), SmallCraft single class.
-# Mirrors src/utils/construction/aerospace/weightClass.ts (single TypeScript owner). The under-5 t
-# small cut is the support-vehicle rule from supportSizeClass.json (SUPPORT_SMALL_BELOW_TONS).
+# Mirrors src/utils/construction/aerospace/weightClass.ts (single TypeScript owner). Both FWS cuts
+# come from supportSizeClass.json: SUPPORT_SMALL_BELOW_TONS (<5) and
+# FIXED_WING_SUPPORT_MEDIUM_MAX_TONS (<=100).
 ASF_WEIGHT_LIMITS = ((45, "LIGHT"), (70, "MEDIUM"))
-FWS_MEDIUM_MAX_TONS = 100
 
 
 def get_weight_class(tonnage: float, unit_type_raw: str) -> str:
@@ -118,7 +118,7 @@ def get_weight_class(tonnage: float, unit_type_raw: str) -> str:
     if unit_type_raw == "FixedWingSupport":
         if tonnage < SUPPORT_SMALL_BELOW_TONS:
             return "SMALL_SUPPORT"
-        return "LARGE_SUPPORT" if tonnage > FWS_MEDIUM_MAX_TONS else "MEDIUM_SUPPORT"
+        return "LARGE_SUPPORT" if tonnage > FIXED_WING_SUPPORT_MEDIUM_MAX_TONS else "MEDIUM_SUPPORT"
     if unit_type_raw in SC_TYPES:
         return "SMALL_CRAFT"
     if unit_type_raw in ASF_TYPES or unit_type_raw in CF_TYPES:

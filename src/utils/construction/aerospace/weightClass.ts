@@ -11,9 +11,10 @@
  * - `:277-318` class precedence: Jumpship -> Dropship -> FixedWingSupport -> SmallCraft -> Aero
  *   (`ConvFighter extends AeroSpaceFighter extends Aero`, so ConvFighter uses `ASFWeightLimits`)
  *
- * The fixed-wing support small cut (under 5 t, `LESS_THAN_5`) is the support-vehicle rule owned by
- * `isSmallSupportVehicle` in `src/utils/construction/vehicle/engine.ts`; only the FWS medium ceiling
- * (100 t) lives here.
+ * The fixed-wing support size cuts are support-vehicle facts in
+ * `src/utils/construction/vehicle/supportSizeClass.json`, read through `engine.ts`: the small cut
+ * (under 5 t, `LESS_THAN_5`) via `isSmallSupportVehicle` and the medium ceiling (100 t) via
+ * `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
  *
  * Python converter mirror: `scripts/megameklab-conversion/blk_aerospace_converter.py:get_weight_class`.
  * Cross-language parity test: `src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts`.
@@ -24,14 +25,14 @@
 import { WeightClass } from '@/types/enums/WeightClass';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
+import {
+  FIXED_WING_SUPPORT_MEDIUM_MAX_TONS,
+  isSmallSupportVehicle,
+} from '@/utils/construction/vehicle/engine';
 
 /** Pinned `ASFWeightLimits` upper ceilings for Light and Medium fighters (`EntityWeightClass.java:100`). */
 export const ASF_LIGHT_MAX_TONNAGE = 45;
 export const ASF_MEDIUM_MAX_TONNAGE = 70;
-
-/** Pinned `fixedWingSupportVehicleWeightLimits` medium ceiling (`EntityWeightClass.java:92-93`). */
-export const FWS_MEDIUM_MAX_TONNAGE = 100;
 
 /** Pinned `dropshipWeightLimits` (`EntityWeightClass.java:101-102`). */
 export const DROPSHIP_SMALL_MAX_TONNAGE = 2499;
@@ -134,7 +135,7 @@ export function getAerospaceWeightClass(
     if (isSmallSupportVehicle(tonnage)) {
       return WeightClass.SMALL_SUPPORT;
     }
-    return tonnage <= FWS_MEDIUM_MAX_TONNAGE
+    return tonnage <= FIXED_WING_SUPPORT_MEDIUM_MAX_TONS
       ? WeightClass.MEDIUM_SUPPORT
       : WeightClass.LARGE_SUPPORT;
   }
