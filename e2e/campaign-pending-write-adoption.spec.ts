@@ -52,7 +52,6 @@ import {
   enqueueUnloadOutcome,
   probeController,
   waitForCleanCampaign,
-  WARM_PROBE_PATH,
   type SweepWindow,
 } from './helpers/campaignUnload';
 import {
@@ -62,6 +61,7 @@ import {
   resetCapturedPuts,
   type CampaignRecord,
 } from './helpers/unloadFlushEvidence';
+import { WARM_PROBE_PATH } from './helpers/unloadObservation';
 
 // The original four cases isolate adoption from service-worker behavior.
 // The nested warm-worker group explicitly overrides this setting.

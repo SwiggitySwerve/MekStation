@@ -25,7 +25,6 @@ import {
   probeController,
   reloadAtOffset,
   waitForCleanCampaign,
-  WARM_PROBE_PATH,
   type ControllerProbe,
   type ReloadTiming,
 } from './helpers/campaignUnload';
@@ -46,6 +45,7 @@ import {
 import {
   captureContextCampaignWrites,
   startCampaignPoll,
+  WARM_PROBE_PATH,
 } from './helpers/unloadObservation';
 import { startUnloadPositiveControl } from './helpers/unloadPositiveControl';
 import { judgeReloadTiming } from './helpers/unloadTiming';
