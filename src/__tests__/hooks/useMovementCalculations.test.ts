@@ -7,7 +7,6 @@ import { renderHook } from '@testing-library/react';
 import {
   useMovementCalculations,
   getWalkMPRange,
-  calculateEngineRating,
   getEnhancementOptions,
   MAX_ENGINE_RATING,
   MIN_ENGINE_RATING,
@@ -37,14 +36,6 @@ describe('useMovementCalculations', () => {
         // Min: ceil(10/50) = 1, Max: min(12, floor(400/50)) = 8
         expect(range.min).toBe(1);
         expect(range.max).toBe(8);
-      });
-    });
-
-    describe('calculateEngineRating', () => {
-      it('calculates engine rating from walk MP and tonnage', () => {
-        expect(calculateEngineRating(4, 50)).toBe(200);
-        expect(calculateEngineRating(3, 100)).toBe(300);
-        expect(calculateEngineRating(12, 20)).toBe(240);
       });
     });
 
@@ -210,6 +201,40 @@ describe('useMovementCalculations', () => {
         expect(result.current.getEngineRatingForWalkMP(4)).toBe(200);
         expect(result.current.getEngineRatingForWalkMP(6)).toBe(300);
       });
+
+      // MegaMekLab 62bf193 BMStructureTab.walkChanged (:1512-1513) sizes the engine with
+      // recalculateEngineRating (:618-622): walk x tonnage, x 1.2 rounded up to five for a
+      // primitive cockpit. MegaMek 48fcb2f64 Mek.java:1720-1734 reads 300 back as walk 5.
+      it.each(['Primitive', 'Primitive Industrial'])(
+        'getEngineRatingForWalkMP sizes a %s cockpit so the walk reads back',
+        (cockpitType) => {
+          const { result } = renderHook(() =>
+            useMovementCalculations({
+              tonnage: 50,
+              engineRating: 240,
+              cockpitType,
+              jumpMP: 0,
+              jumpJetType: JumpJetType.STANDARD,
+              enhancement: null,
+            }),
+          );
+
+          expect(result.current.walkMP).toBe(4);
+          const rating = result.current.getEngineRatingForWalkMP(5);
+          expect(rating).toBe(300);
+          const { result: after } = renderHook(() =>
+            useMovementCalculations({
+              tonnage: 50,
+              engineRating: rating,
+              cockpitType,
+              jumpMP: 0,
+              jumpJetType: JumpJetType.STANDARD,
+              enhancement: null,
+            }),
+          );
+          expect(after.current.walkMP).toBe(5);
+        },
+      );
     });
   });
 

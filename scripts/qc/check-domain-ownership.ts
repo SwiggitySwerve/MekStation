@@ -67,6 +67,8 @@ const EXCEPTIONS_FILE = 'scripts/qc/gameplay-view-boundary.exceptions.ts';
 export function isTestFile(rel: string): boolean {
   return (
     /(^|\/)__tests__\//.test(rel) ||
+    /(^|\/)__mocks__\//.test(rel) ||
+    /\.mock\.[cm]?[jt]sx?$/.test(rel) ||
     /\.(test|spec)\.[cm]?[jt]sx?$/.test(rel) ||
     /\.test-helpers\.[cm]?[jt]sx?$/.test(rel)
   );
@@ -177,9 +179,9 @@ export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] 
     },
     {
       id: 'construction-walk-mp-owner',
-      why: 'calculateWalkMP has one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734).',
+      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
       scope: ['src/', 'scripts/'],
-      symbols: ['calculateWalkMP'],
+      symbols: ['calculateWalkMP', 'calculateEngineRating'],
       allow: ['src/utils/construction/engineCalculations.ts'],
     },
     {

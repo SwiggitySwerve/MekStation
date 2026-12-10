@@ -88,7 +88,7 @@ describe('calculateEngineWeight (with type multiplier)', () => {
 });
 
 describe('calculateEngineRating + calculateWalkMP', () => {
-  it('rating = tonnage × walkMP, snapped to nearest 5', () => {
+  it('rating = tonnage × walkMP (BMStructureTab.java:618)', () => {
     expect(calculateEngineRating(50, 4)).toBe(200);
     expect(calculateEngineRating(75, 4)).toBe(300);
     // 50×7 = 350 (multiple of 5)
@@ -118,6 +118,11 @@ describe('calculateEngineRating + calculateWalkMP', () => {
       expect(calculateWalkMP(290, 60, cockpit)).toBe(4);
       expect(calculateWalkMP(300, 60, cockpit)).toBe(4); // 250 / 60
       expect(calculateWalkMP(300, 60)).toBe(5);
+      // Rounding direction: both rules round UP to five.
+      // 290 / 1.2 = 241.67 -> 245, / 35 = 7 (flooring to 240 would give 6).
+      expect(calculateWalkMP(290, 35, cockpit)).toBe(7);
+      // 45 x 4 x 1.2 = 216 -> 220 (Math.round would give 215).
+      expect(calculateEngineRating(45, 4, cockpit)).toBe(220);
     },
   );
 });

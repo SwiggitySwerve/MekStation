@@ -989,6 +989,34 @@ describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
     expect(audit(root)).toEqual([]);
   });
 
+  it('flags a second calculateEngineRating under the walk-MP owner rule', () => {
+    // The hook copy r3 folded: walk x tonnage with no primitive-cockpit rule.
+    const file = 'src/hooks/useMovementCalculations.ts';
+    const root = plant({
+      [file]:
+        'export {};\nexport function calculateEngineRating(walkMP: number, tonnage: number): number { return tonnage * walkMP; }\n',
+    });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({
+        rule: 'construction-walk-mp-owner',
+        file,
+        line: 2,
+        why: expect.stringContaining('defines calculateEngineRating.'),
+      }),
+    ]);
+  });
+
+  it.each(['src/hooks/movement.mock.ts', 'src/hooks/__mocks__/movement.ts'])(
+    'treats %s as test support',
+    (file) => {
+      const root = plant({
+        [file]:
+          'export const helpers = { calculateRunMP: (walk: number) => walk };\n',
+      });
+      expect(audit(root)).toEqual([]);
+    },
+  );
+
   it('still flags an overload whose implementation has a body', () => {
     const root = plant({
       'src/hooks/useMoves.ts': [

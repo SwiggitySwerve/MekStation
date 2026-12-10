@@ -12,7 +12,10 @@
 import { useMemo } from 'react';
 
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import { calculateWalkMP } from '@/utils/construction/engineCalculations';
+import {
+  calculateEngineRating,
+  calculateWalkMP,
+} from '@/utils/construction/engineCalculations';
 import {
   JumpJetType,
   calculateRunMP,
@@ -85,13 +88,6 @@ export function getWalkMPRange(tonnage: number): { min: number; max: number } {
   return { min: minWalk, max: maxWalk };
 }
 
-/**
- * Calculate engine rating from Walk MP and tonnage.
- */
-export function calculateEngineRating(walkMP: number, tonnage: number): number {
-  return tonnage * walkMP;
-}
-
 // =============================================================================
 // Hook
 // =============================================================================
@@ -151,10 +147,12 @@ export function useMovementCalculations(
     [walkMP, jumpJetType],
   );
 
-  // Helper: get engine rating for a given Walk MP
+  // Helper: get engine rating for a given Walk MP (the owner is cockpit-aware, as
+  // MegaMekLab 62bf193 BMStructureTab.walkChanged :1512-1513 sizes it).
   const getEngineRatingForWalkMP = useMemo(
-    () => (newWalkMP: number) => calculateEngineRating(newWalkMP, tonnage),
-    [tonnage],
+    () => (newWalkMP: number) =>
+      calculateEngineRating(tonnage, newWalkMP, cockpitType),
+    [tonnage, cockpitType],
   );
 
   // Helper: clamp Walk MP to valid range
