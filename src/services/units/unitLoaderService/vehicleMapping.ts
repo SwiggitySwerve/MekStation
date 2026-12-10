@@ -7,7 +7,6 @@ import {
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 import { resolveVehicleContractLocation } from '@/services/conversion/vehicleContractLocations';
 import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
-import { getUnitIndexWeightClass } from '@/services/units/unitWeightClass';
 import { setTurretTypeLogic } from '@/stores/useVehicleStore.actions';
 import { withDerivedVehicleCrew } from '@/stores/vehicleCrewDerivation';
 import {
@@ -248,7 +247,6 @@ export function normalizeVehicleConfiguration(
     ...configuration,
     chassis,
     model,
-    weightClass: getUnitIndexWeightClass(tonnage),
     mulId: String(definition.mulId ?? -1),
     year: definition.year ?? defaults.year,
     rulesLevel: mapRulesLevel(definition.rulesLevel ?? 'STANDARD'),
@@ -323,7 +321,8 @@ export function mapToVehicleState(input: unknown): VehicleState {
     configuration.equipment.length,
   );
   if (savedEditor) {
-    const { mounts, ...editor } = savedEditor;
+    // The class is derived (3.2.7); a saved weightClass is never read back.
+    const { mounts, weightClass: _derived, ...editor } = savedEditor;
     Object.assign(configuration, editor);
     configuration.equipment = configuration.equipment.map((item, index) => ({
       ...item,
