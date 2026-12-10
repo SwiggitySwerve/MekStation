@@ -5,6 +5,10 @@ import { GameSide } from '@/types/gameplay';
 
 export const TOKEN_BODY_OUTLINE_COLOR = '#1e293b';
 export const TOKEN_BODY_STROKE_WIDTH = 2;
+/** Locked (primary) target: MechToken's pulsing ring. */
+export const ACTIVE_TARGET_RING_COLOR = '#dc2626';
+/** Secondary target: MechToken's dashed ring. */
+export const SECONDARY_TARGET_RING_COLOR = '#fbbf24';
 
 export function selectionTargetRingColor({
   isSelected,

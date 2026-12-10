@@ -3,7 +3,7 @@ import React from 'react';
 import type { getVehicleTurretMechanismFigures } from '@/utils/construction/vehicle/turret';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { computeVehicleWeightFigures } from '@/utils/construction/vehicle/weightComposition';
 
@@ -105,9 +105,8 @@ export function VehicleTurretFigures({
   const state = useVehicleStore((s) => s);
   const { turret, secondaryTurret, isOmni } = state;
   const { isReady } = useEquipmentRegistry();
-  const lookup = getEquipmentLookupService();
-  const weights = computeVehicleWeightFigures(state, (id) =>
-    isReady ? lookup.getById(id) : undefined,
+  const weights = computeVehicleWeightFigures(state, (id, isAmmo) =>
+    resolveCatalogMountedEquipment(id, isAmmo, isReady),
   );
   return (
     <div className="mt-4 min-w-0 space-y-3">

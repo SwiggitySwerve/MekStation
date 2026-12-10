@@ -8,6 +8,8 @@ import {
 } from '@/utils/construction/equipmentBV/catalogData';
 
 import { resolveVehicleClanArmor } from './armor';
+import { isSmallSupportVehicle } from './engine';
+import { isClanCaseSourceId } from './equipmentMounts';
 
 /**
  * Vehicle item slots: MegaMek 48fcb2f6 Tank.getFreeSlots (Tank.java:2581-2726,
@@ -112,7 +114,8 @@ function resolve(source: VehicleSlotUnit): Mounts | undefined {
     const record = id ? records().items.get(id) : undefined;
     if (!record?.vehicleSlots) return undefined;
     const crossTech =
-      (/^(CL|Clan\b)/.test(name) && record.techBase === 'INNER_SPHERE') ||
+      ((/^(CL|Clan\b)/.test(name) || isClanCaseSourceId(name)) &&
+        record.techBase === 'INNER_SPHERE') ||
       (/^IS/.test(name) && record.techBase === 'CLAN');
     items.push({ record, location, crossTech });
   }
@@ -218,7 +221,7 @@ export function supportVehicleSlotErrors(source: VehicleSlotUnit): string[] {
   }
   used += mounts.items.some(({ record }) => JUMP_JETS.has(record.id)) ? 1 : 0;
   // getAmmoSlots:1618-1622: only small SVs (< 5 t) share their weapons' slots.
-  used += source.tonnage >= 5 ? ammoSlots(mounts.ammo) : 0;
+  used += !isSmallSupportVehicle(source.tonnage) ? ammoSlots(mounts.ammo) : 0;
   used += transportSlots(source.transporters);
   return overrun(used, 5 + Math.floor(source.tonnage / 10));
 }

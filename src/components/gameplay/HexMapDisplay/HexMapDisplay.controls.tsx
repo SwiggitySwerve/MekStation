@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { MapLayerId, MapProjectionMode } from '@/types/gameplay';
 
+import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
 import {
@@ -25,10 +26,21 @@ import {
   isometricCameraControlAttributes,
   projectionModeControlAttributes,
 } from './HexMapDisplay.projectionControls';
+import {
+  OverriddenBoardControls,
+  View3dToggleButton,
+} from './HexMapDisplay.view3dControls';
 import { isIsometricProjection } from './projection';
 
 interface MapControlsProps {
   readonly interaction: MapInteractionState;
+  readonly view3dToggle?: MapView3dToggleState;
+  /**
+   * Another board (the 3D view) replaces the SVG board on screen. Every
+   * control here except the 3D View toggle acts on the hidden SVG board, so
+   * only the toggle and a hint render.
+   */
+  readonly boardOverridden?: boolean;
 }
 
 type OverlayToggleProjectionChannel =
@@ -87,7 +99,13 @@ function formatLayerToggleLabel(
 
 export function MapControls({
   interaction,
+  view3dToggle,
+  boardOverridden = false,
 }: MapControlsProps): React.ReactElement {
+  if (boardOverridden) {
+    return <OverriddenBoardControls view3dToggle={view3dToggle} />;
+  }
+
   const isIsometric = isIsometricProjection(interaction.projectionMode);
   const isometricRotationDegrees = formatIsometricRotationDegrees(
     interaction.isometricRotationStep,
@@ -104,11 +122,16 @@ export function MapControls({
       // to paint over — and intercept pointer events for — the top of this
       // column, making zoom-in unclickable (e2e triage RC12). Interactive
       // buttons must stack above the glanceable overlay where they collide.
-      className="absolute right-2 bottom-2 left-2 z-10 flex gap-2 lg:right-4 lg:left-auto"
+      // lg max-height: the cluster never grows past the map's top edge (in
+      // short map panels, e.g. the 1280x720 Movement phase, it used to rise
+      // under the morale band, which then took its top row's clicks). The
+      // toggle column is stretched to that cap and wraps its overflow into a
+      // second column to its left (wrap-reverse), top-aligned.
+      className="absolute right-2 bottom-2 left-2 z-10 flex gap-2 lg:right-4 lg:left-auto lg:max-h-[calc(100%-1rem)]"
       data-testid="zoom-controls"
     >
       <div
-        className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1 lg:flex-none lg:flex-col lg:overflow-visible lg:pb-0"
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1 lg:flex-none lg:flex-col lg:flex-wrap-reverse lg:content-start lg:overflow-visible lg:pb-0"
         data-testid="overlay-toggles"
       >
         <button
@@ -142,6 +165,7 @@ export function MapControls({
             <TopDownIcon />
           )}
         </button>
+        {view3dToggle && <View3dToggleButton toggle={view3dToggle} />}
         {isIsometric && (
           <div
             className="flex flex-shrink-0 items-center gap-1"
