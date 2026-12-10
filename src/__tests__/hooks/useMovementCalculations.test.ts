@@ -12,6 +12,7 @@ import {
   MIN_ENGINE_RATING,
 } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 describe('useMovementCalculations', () => {
@@ -37,6 +38,45 @@ describe('useMovementCalculations', () => {
         expect(range.min).toBe(1);
         expect(range.max).toBe(8);
       });
+
+      // A primitive cockpit needs walk x tonnage x 1.2 rounded up to five (MegaMekLab 62bf193
+      // BMStructureTab.java:618-622); MegaMekLab refuses a speed whose engine exceeds the
+      // maximum (:626-632), so the spinner stops at the top walk the 400 cap allows.
+      it.each([
+        // [tonnage, standard max, primitive max]
+        [100, 4, 3], // primitive walk 4 would need 480
+        [70, 5, 4], // 420 at walk 5
+        [50, 8, 6], // 420 at walk 7
+        [35, 11, 9], // 420 at walk 10
+        [20, 12, 12], // 288 at walk 12: the walk cap binds first
+      ])(
+        '%i t: standard max walk %i, primitive max walk %i',
+        (tonnage, standardMax, primitiveMax) => {
+          expect(getWalkMPRange(tonnage).max).toBe(standardMax);
+          expect(getWalkMPRange(tonnage, 'Standard').max).toBe(standardMax);
+          expect(getWalkMPRange(tonnage, 'Primitive').max).toBe(primitiveMax);
+          expect(getWalkMPRange(tonnage, 'Primitive Industrial').max).toBe(
+            primitiveMax,
+          );
+        },
+      );
+
+      it.each(['Standard', 'Primitive', 'Primitive Industrial'])(
+        'never sizes a %s engine above the cap at the top walk (20-100 t)',
+        (cockpitType) => {
+          for (let tonnage = 20; tonnage <= 100; tonnage += 5) {
+            const { max } = getWalkMPRange(tonnage, cockpitType);
+            expect(
+              calculateEngineRating(tonnage, max, cockpitType),
+            ).toBeLessThanOrEqual(MAX_ENGINE_RATING);
+            if (max < 12) {
+              expect(
+                calculateEngineRating(tonnage, max + 1, cockpitType),
+              ).toBeGreaterThan(MAX_ENGINE_RATING);
+            }
+          }
+        },
+      );
     });
 
     describe('getEnhancementOptions', () => {
@@ -235,6 +275,27 @@ describe('useMovementCalculations', () => {
           expect(after.current.walkMP).toBe(5);
         },
       );
+
+      it('caps the walk spinner for a primitive 100 t mech at the 400 engine limit', () => {
+        const { result } = renderHook(() =>
+          useMovementCalculations({
+            tonnage: 100,
+            engineRating: 360,
+            cockpitType: 'Primitive',
+            jumpMP: 0,
+            jumpJetType: JumpJetType.STANDARD,
+            enhancement: null,
+          }),
+        );
+
+        expect(result.current.walkMPRange.max).toBe(3);
+        expect(result.current.clampWalkMP(4)).toBe(3);
+        expect(
+          result.current.getEngineRatingForWalkMP(
+            result.current.clampWalkMP(4),
+          ),
+        ).toBe(360);
+      });
     });
   });
 

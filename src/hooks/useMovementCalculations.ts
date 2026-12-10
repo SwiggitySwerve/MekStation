@@ -78,12 +78,24 @@ export interface MovementCalculationsResult {
 // =============================================================================
 
 /**
- * Get valid Walk MP range for a given tonnage.
- * Engine rating = tonnage × walkMP, must be 10-400.
+ * Get valid Walk MP range for a given tonnage and cockpit.
+ * The engine the owner sizes for the top walk must stay within 10-400: a primitive
+ * cockpit needs walk x tonnage x 1.2, so its top walk can be lower. MegaMekLab 62bf193
+ * BMStructureTab.recalculateEngineRating refuses a speed whose engine exceeds the maximum
+ * (:626-632) and walkChanged keeps the old walk (:1512-1515).
  */
-export function getWalkMPRange(tonnage: number): { min: number; max: number } {
+export function getWalkMPRange(
+  tonnage: number,
+  cockpitType = '',
+): { min: number; max: number } {
   const minWalk = Math.max(1, Math.ceil(MIN_ENGINE_RATING / tonnage));
-  const maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
+  let maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
+  while (
+    maxWalk > minWalk &&
+    calculateEngineRating(tonnage, maxWalk, cockpitType) > MAX_ENGINE_RATING
+  ) {
+    maxWalk -= 1;
+  }
 
   return { min: minWalk, max: maxWalk };
 }
@@ -130,7 +142,10 @@ export function useMovementCalculations(
   const runMP = useMemo(() => calculateRunMP(walkMP), [walkMP]);
 
   // Get valid Walk MP range
-  const walkMPRange = useMemo(() => getWalkMPRange(tonnage), [tonnage]);
+  const walkMPRange = useMemo(
+    () => getWalkMPRange(tonnage, cockpitType),
+    [tonnage, cockpitType],
+  );
 
   // Check if at max engine rating
   const isAtMaxEngineRating = engineRating >= MAX_ENGINE_RATING;
