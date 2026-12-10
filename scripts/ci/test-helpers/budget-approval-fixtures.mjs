@@ -109,6 +109,8 @@ export function fixture() {
             ],
           },
         }),
+        // A full-scope (ready) run: E2E ran. fullRunJobs/draftRunJobs below.
+        listJobsForWorkflowRunAttempt: async () => ({ data: fullRunJobs() }),
       },
       checks: {
         listForRef: async () => ({
@@ -137,6 +139,26 @@ export function fixture() {
   };
   return { github, pull, statuses, budgets, reviews };
 }
+
+// Jobs listings shaped like run 48427305015 (ready) and 48426318500 (draft),
+// the two PR Checks runs of #3502's head 775b2e4b8.
+const job = (name, conclusion) => ({ name, status: 'completed', conclusion });
+const jobsOf = (jobs) => ({ total_count: jobs.length, jobs });
+export const fullRunJobs = () =>
+  jobsOf([
+    job('Detect Changes', 'success'),
+    ...[1, 2, 3, 4].map((n) => job(`E2E (${n}/4)`, 'success')),
+    job('Simulation Checks and Linux Pack', 'success'),
+    job('Lint and Test', 'success'),
+  ]);
+export const draftRunJobs = () =>
+  jobsOf([
+    job('Detect Changes', 'success'),
+    job('Simulation Checks and Linux Pack', 'skipped'),
+    job('E2E (${{ matrix.shard }}/4)', 'skipped'),
+    job('Build Test / ${{ matrix.platform }}', 'skipped'),
+    job('Lint and Test', 'success'),
+  ]);
 
 /** Set the E2E timeout with samples whose recorded median yields it. */
 export function setE2eTimeout(config, minutes) {

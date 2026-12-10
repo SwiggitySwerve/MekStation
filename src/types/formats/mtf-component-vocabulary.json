@@ -786,5 +786,27 @@
       "enum": null,
       "family": "BLK:protomech"
     }
-  ]
+  ],
+  "clanTechLevels": {
+    "authority": "MegaMek 48fcb2f64: ArmorType.java:96-101 (forEntity picks the IS or Clan ArmorType by TechConstants.isClan of the location armor tech level), TechConstants.java:55-75 and 394-399 (isClan: CLAN_TW 2, CLAN_ADVANCED 6, CLAN_EXPERIMENTAL 8, CLAN_UNOFFICIAL 10, ALL_CLAN 12; unknown -1 is not Clan). BLK armor_tech_level and armor_tech carry these levels.",
+    "levels": [2, 6, 8, 10, 12]
+  },
+  "blkEngineSide": {
+    "authority": "MegaMek 48fcb2f64: engine side of a BLK unit without a clan_engine tag, by the loader its UnitType selects (MekFileParser.java:233-253; Tank, Naval, Surface and Hydrofoil all load through BLKTankFile, line 233). chassis: the unit's own tech level decides (t.isClan / a.isClan): BLKTankFile.java:144-151, BLKVTOLFile.java:94-102, BLKAeroSpaceFighterFile.java:115-123, BLKConvFighterFile.java:106-114, BLKLargeSupportTankFile.java:99-102. innerSphere: the loader never sets Engine.CLAN_ENGINE: BLKSupportTankFile.java:99, BLKSupportVTOLFile.java:99, BLKFixedWingSupportFile.java:100, BLKSmallCraftFile.java (no clan_engine read). A present clan_engine tag is kept as stated by both readers; the LargeSupportTank and innerSphere loaders ignore it in Java, and no pinned mm-data 50f7efef source tags one of them with a value that differs from this table.",
+    "loaders": {
+      "Tank": "chassis",
+      "Naval": "chassis",
+      "Surface": "chassis",
+      "Hydrofoil": "chassis",
+      "VTOL": "chassis",
+      "Aero": "chassis",
+      "AeroSpaceFighter": "chassis",
+      "ConvFighter": "chassis",
+      "LargeSupportTank": "chassis",
+      "SupportTank": "innerSphere",
+      "SupportVTOL": "innerSphere",
+      "FixedWingSupport": "innerSphere",
+      "SmallCraft": "innerSphere"
+    }
+  }
 }
