@@ -9,8 +9,8 @@ Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 `TestMek.java:1814-1820` checks multiples of five without a 20-ton floor;
 `Mek.java:1068-1069` defines the 10/15-ton internal-structure rows.
 
-The standard-only `MechBuilderService` and standard weight-class classifier
-retain their separate 20-100-ton scope. They do not own source validity.
+The standard weight-class classifier retains its separate 20-100-ton scope.
+It does not own source validity.
 
 ## Component introduction years
 

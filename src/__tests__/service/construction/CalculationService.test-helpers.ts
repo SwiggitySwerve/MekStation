@@ -9,7 +9,7 @@
  */
 
 import { CalculationService } from '@/services/construction/CalculationService';
-import { IEditableMech } from '@/services/construction/MechBuilderService';
+import { IEditableMech } from '@/services/construction/editableMech.types';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';

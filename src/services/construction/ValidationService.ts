@@ -49,7 +49,7 @@ import {
   CRITICAL_SLOTS,
   CRITICAL_SLOTS_DEFAULT,
 } from './constructionConstants';
-import { IEditableMech } from './MechBuilderService';
+import { IEditableMech } from './editableMech.types';
 
 /**
  * Validation service interface
