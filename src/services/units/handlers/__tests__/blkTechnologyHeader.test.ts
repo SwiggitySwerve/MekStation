@@ -46,12 +46,14 @@ describe('BLK binary technology boundary: pure compatibility', () => {
   );
 
   it('keeps explicit engine technology independent of the chassis', () => {
-    expect(isClanBlkEngine('Mixed (Clan Chassis) Advanced', 'false')).toBe(
-      false,
+    expect(
+      isClanBlkEngine('Tank', 'Mixed (Clan Chassis) Advanced', 'false'),
+    ).toBe(false);
+    expect(isClanBlkEngine('Tank', 'Mixed (IS Chassis) Advanced', 'true')).toBe(
+      true,
     );
-    expect(isClanBlkEngine('Mixed (IS Chassis) Advanced', 'true')).toBe(true);
-    expect(isClanBlkEngine('Mixed (Clan Chassis) Advanced')).toBe(true);
-    expect(isClanBlkEngine('Mixed (IS Chassis) Advanced')).toBe(false);
+    expect(isClanBlkEngine('Tank', 'Mixed (Clan Chassis) Advanced')).toBe(true);
+    expect(isClanBlkEngine('Tank', 'Mixed (IS Chassis) Advanced')).toBe(false);
   });
 });
 

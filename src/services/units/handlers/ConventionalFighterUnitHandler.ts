@@ -112,7 +112,14 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
       unitType: UnitType.CONVENTIONAL_FIGHTER,
       motionType: AerospaceMotionType.AERODYNE,
       conventionalEngineType,
-      clanEngine: isClanBlkEngine(document.type, document.rawTags?.clan_engine),
+      // This family also carries FixedWingSupport, whose own loader applies.
+      clanEngine: isClanBlkEngine(
+        document.unitType.toLowerCase() === 'fixedwingsupport'
+          ? 'FixedWingSupport'
+          : 'ConvFighter',
+        document.type,
+        document.rawTags?.clan_engine,
+      ),
       ...basics,
       engineType,
       cockpitType,
