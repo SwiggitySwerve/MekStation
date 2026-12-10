@@ -322,6 +322,59 @@ describe('check-domain-ownership', () => {
     expect(audit(root).map((hit) => hit.line)).toEqual([1, 5]);
   });
 
+  it('vehicle bands: sorts a multi-line match above a later line hit', () => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({
+      [file]: [
+        'const CEILINGS = {',
+        '  Hover: 50,',
+        '  VTOL: 30,',
+        '};',
+        "const light = (tonnage: number) => tonnage <= 39 ? 'Light' : null;",
+        '',
+      ].join('\n'),
+    });
+    expect(audit(root).map((hit) => hit.line)).toEqual([1, 5]);
+  });
+
+  // Review #3558 r1 S1: stripping a comment can join a match that the raw text
+  // splits, so a comment between key and value must not hide it.
+  it.each([
+    [
+      'trailing comments after each case',
+      [
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER: // hovercraft',
+        '    return 50;',
+        '  case GroundMotionType.VTOL: // rotor',
+        '    return 30;',
+        '}',
+      ],
+    ],
+    [
+      'a whole-line comment between case and return',
+      [
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER:',
+        '    // hovercraft',
+        '    return 50;',
+        '  case GroundMotionType.VTOL:',
+        '    return 30;',
+        '}',
+      ],
+    ],
+    [
+      'a block comment between key and value',
+      ['const CEILINGS = {', '  Hover: /* t */ 50,', '  Tracked: 100,', '};'],
+    ],
+  ])('vehicle bands: %s fires on the opening line', (_name, lines) => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({ [file]: `export {};\n${lines.join('\n')}\n` });
+    expect(audit(root).map((hit) => [hit.rule, hit.line])).toEqual([
+      ['vehicle-weight-class-bands', 2],
+    ]);
+  });
+
   it.each([
     [
       'one pair only in a map',
@@ -556,6 +609,9 @@ describe('unit-library-writes', () => {
     ['await customUnitApiService\n  ?.revert(unitId, version);', 3],
     ['await customUnitApiService \n  ?.\n  save (id, data);', 3],
     ['const a = 1;\n\nvoid customUnitApiService\n  .save(id, data);', 5],
+    // Review #3558 r1 S1: a comment between the parts must not hide the call.
+    ['void customUnitApiService // note\n  .save(id, data);', 3],
+    ['void customUnitApiService /* x */.save(id, data);', 3],
   ])('the wrapped chain `%s` fires on line %d', (source, line) => {
     const root = plant({ [OUTSIDE]: `export {};\nconst b = 2;\n${source}\n` });
     expect(audit(root)).toEqual([

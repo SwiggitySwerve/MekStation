@@ -32,10 +32,12 @@ interface IOwnershipRule {
   /** Matched against each comment-stripped line. */
   readonly pattern?: RegExp;
   /**
-   * Matched against the whole comment-stripped file, for shapes the formatter
-   * wraps across lines; a match is reported on the line where it starts.
+   * `pattern` is matched against the whole comment-stripped file, for shapes
+   * the formatter wraps across lines; a match is reported on the line where it
+   * starts. Stripping a comment can join a match the raw text splits, so the
+   * raw-text pre-test uses `gate`, a word every match contains outside comments.
    */
-  readonly filePattern?: RegExp;
+  readonly filePattern?: { readonly pattern: RegExp; readonly gate: RegExp };
   readonly allow: readonly string[];
 }
 
@@ -159,8 +161,11 @@ export const RULES: readonly IOwnershipRule[] = [
     id: 'unit-library-writes',
     why: 'Library saves go through unitLibrarySave so receipts, stale-target checks and tab identity stay in one place; importUnit is the separate parse-owning import path.',
     scope: ['src/'],
-    filePattern:
-      /\bcustomUnitApiService\s*(?:\?\.|\.)\s*(?:save|create|revert)\s*\(/,
+    filePattern: {
+      pattern:
+        /\bcustomUnitApiService\s*(?:\?\.|\.)\s*(?:save|create|revert)\s*\(/,
+      gate: /\bcustomUnitApiService\b/,
+    },
     allow: ['src/components/customizer/tabs/unitLibrarySave.ts'],
   },
   {
@@ -216,7 +221,10 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
     scope: ['src/', 'scripts/'],
     pattern: VEHICLE_BAND_PATTERN,
-    filePattern: VEHICLE_CEILING_TABLE_PATTERN,
+    filePattern: {
+      pattern: VEHICLE_CEILING_TABLE_PATTERN,
+      gate: /\b(?:hover|vtol|wheeled|wige|tracked)\b/i,
+    },
     allow: ['src/utils/construction/vehicle/weightClass.ts'],
   },
   {
@@ -383,10 +391,12 @@ export function auditDomainOwnership({
     const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
     for (const rel of files) {
       if (allow.has(rel) || isTestFile(rel)) continue;
-      // Stripping comments only removes matches, so skip the parse on a miss.
-      // (A `{` or `}` inside a comment can still split a file-pattern match.)
+      // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
+      // comment can still split a file-pattern match.)
       const raw = text(rel);
-      if (!rule.pattern?.test(raw) && !rule.filePattern?.test(raw)) continue;
+      if (!rule.pattern?.test(raw) && !rule.filePattern?.gate.test(raw)) {
+        continue;
+      }
       const { lines } = read(rel);
       const hits = new Set<number>();
       lines.forEach((line, index) => {
@@ -394,7 +404,12 @@ export function auditDomainOwnership({
       });
       if (rule.filePattern) {
         const stripped = lines.join('\n');
-        for (const m of stripped.matchAll(new RegExp(rule.filePattern, 'g'))) {
+        const { pattern } = rule.filePattern;
+        const global = new RegExp(
+          pattern,
+          `${pattern.flags.replace('g', '')}g`,
+        );
+        for (const m of stripped.matchAll(global)) {
           hits.add(stripped.slice(0, m.index).split('\n').length);
         }
       }
