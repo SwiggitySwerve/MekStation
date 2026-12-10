@@ -396,7 +396,10 @@ semantics remain separate work; this slice adds no engine-code table.
 (`isSmallSupportVehicle` / `getSupportVehicleSizeIndex`): the under-5 t small cut
 and the Medium ceiling per movement mode, EntityWeightClass.java:76-97.
 `blk_vehicle_converter.py:get_weight_class` reads the same table to write the
-catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`.
+catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`. The fixed-wing support
+small cut reads it too: `aerospace/weightClass.ts` calls `isSmallSupportVehicle`,
+and `blk_aerospace_converter.py:get_weight_class` imports the vehicle converter's
+`SUPPORT_SMALL_BELOW_TONS`.
 
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.
