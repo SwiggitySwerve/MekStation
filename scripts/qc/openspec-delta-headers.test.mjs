@@ -314,6 +314,28 @@ test(
   },
 );
 
+// A runner that exits 0 without running the CLI would turn the strict gate
+// green unseen. Node resolves links for the main module, so a junctioned or
+// symlinked tools/openspec must still be recognised as the entry point.
+test('runner fails with the install hint for an uninstalled version, direct or through a link', (t) => {
+  const toolsDir = path.join(repoRoot, 'tools/openspec');
+  const linkRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-runner-'));
+  t.after(() => fs.rmSync(linkRoot, { recursive: true, force: true }));
+  const linkedDir = path.join(linkRoot, 'openspec');
+  fs.symlinkSync(toolsDir, linkedDir, 'junction');
+  for (const runner of [
+    path.join(toolsDir, 'run.mjs'),
+    path.join(linkedDir, 'run.mjs'),
+  ]) {
+    const result = spawnSync(process.execPath, [runner, '9.9.9', '--version'], {
+      encoding: 'utf8',
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, `${runner}: ${result.stderr}`);
+    assert.match(result.stderr, /OpenSpec CLI 9\.9\.9 is not installed/);
+  }
+});
+
 for (const [label, script] of [
   [
     'a different scoped CLI version',

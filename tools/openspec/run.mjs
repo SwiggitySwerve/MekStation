@@ -4,7 +4,7 @@
 // `npx --yes` resolved the CLI's transitive dependencies live on every run, so
 // one bad publish turned every PR red (run 48529650026, 2026-12-10).
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,7 +24,12 @@ export function openspecBin(version) {
 export const installHint =
   'Run `npm ci --prefix tools/openspec` (lockfile-pinned, cached in CI).';
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Node resolves links for the main module but argv[1] keeps the typed path, so
+// compare real paths: a plain === made a junctioned run exit 0 doing nothing.
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   const [version, ...args] = process.argv.slice(2);
   const bin = version ? openspecBin(version) : null;
   if (!bin) {
