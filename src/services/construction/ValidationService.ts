@@ -7,9 +7,13 @@
  */
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import {
+  mapArmorType,
+  mapEngineType,
+  mapGyroType,
+} from '@/services/units/unitLoaderService/componentMappers';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { UnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
-import { EngineType } from '@/types/construction/EngineType';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
 import {
@@ -33,7 +37,6 @@ import {
   type SingletonFactory,
 } from '../core/createSingleton';
 import { calculateTotalArmorPoints } from './CalculationService.calculations';
-import { resolveArmorType, resolveGyroType } from './CalculationService.utils';
 import {
   ENGINE_RATING_MIN,
   ENGINE_RATING_MAX,
@@ -105,18 +108,18 @@ export class ValidationService implements IValidationService {
     const errors: IValidationError[] = [];
 
     const structureWeight = mech.tonnage * STRUCTURE_WEIGHT_PERCENT;
-    const engineWeight = this.getEngineWeight(
+    const engineWeight = calculateEngineWeight(
       mech.engineRating,
-      mech.engineType,
+      mapEngineType(mech.engineType, mech.techBase),
     );
     const gyroWeight = calculateGyroWeight(
       mech.engineRating,
-      resolveGyroType(mech.gyroType),
+      mapGyroType(mech.gyroType),
     );
     const cockpitWeight = COCKPIT_WEIGHT_STANDARD;
     const armorWeight = calculateArmorWeight(
       calculateTotalArmorPoints(mech),
-      resolveArmorType(mech.armorType),
+      mapArmorType(mech.armorType, mech.techBase),
     );
     const heatSinkWeight = Math.max(0, mech.heatSinkCount - HEAT_SINK_MINIMUM);
 
@@ -375,46 +378,6 @@ export class ValidationService implements IValidationService {
   // ============================================================================
   // HELPER CALCULATIONS
   // ============================================================================
-
-  /**
-   * Map engine type string to EngineType enum
-   */
-  private mapEngineType(type: string): EngineType {
-    const typeUpper = type.toUpperCase();
-    if (typeUpper.includes('XL') && typeUpper.includes('CLAN')) {
-      return EngineType.XL_CLAN;
-    }
-    if (typeUpper.includes('XL')) {
-      return EngineType.XL_IS;
-    }
-    if (typeUpper.includes('LIGHT')) {
-      return EngineType.LIGHT;
-    }
-    if (typeUpper.includes('XXL')) {
-      return EngineType.XXL;
-    }
-    if (typeUpper.includes('COMPACT')) {
-      return EngineType.COMPACT;
-    }
-    if (typeUpper.includes('ICE') || typeUpper.includes('COMBUSTION')) {
-      return EngineType.ICE;
-    }
-    if (typeUpper.includes('FUEL')) {
-      return EngineType.FUEL_CELL;
-    }
-    if (typeUpper.includes('FISSION')) {
-      return EngineType.FISSION;
-    }
-    return EngineType.STANDARD;
-  }
-
-  /**
-   * Calculate engine weight using proper TechManual formula
-   */
-  private getEngineWeight(rating: number, type: string): number {
-    const engineType = this.mapEngineType(type);
-    return calculateEngineWeight(rating, engineType);
-  }
 
   /**
    * Unit validation orchestrator (lazy initialized)

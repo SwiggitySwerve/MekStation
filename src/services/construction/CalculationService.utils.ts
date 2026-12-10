@@ -1,8 +1,7 @@
 /**
  * Calculation Service Utilities
  *
- * Helper functions for type checking, multiplier calculations, and resolving
- * legacy string fields to canonical construction enums.
+ * Helper functions for type checking and multiplier calculations.
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -159,69 +158,6 @@ export function getArmorCostMultiplier(
   }
 
   return ARMOR_COST_MULTIPLIER_STANDARD;
-}
-
-/**
- * Resolve legacy string fields on IEditableMech to canonical construction
- * enums before delegating to the src/utils/construction/* weight owners.
- */
-export function resolveEngineType(
-  engineType: EngineTypeCode | string,
-): EngineTypeCode {
-  if (Object.values(EngineTypeCode).includes(engineType as EngineTypeCode)) {
-    return engineType as EngineTypeCode;
-  }
-  const typeUpper = engineType.toUpperCase();
-  if (typeUpper.includes('XL') && typeUpper.includes('CLAN')) {
-    return EngineTypeCode.XL_CLAN;
-  }
-  if (typeUpper.includes('XXL')) return EngineTypeCode.XXL;
-  if (typeUpper.includes('XL')) return EngineTypeCode.XL_IS;
-  if (typeUpper.includes('LIGHT')) return EngineTypeCode.LIGHT;
-  if (typeUpper.includes('COMPACT')) return EngineTypeCode.COMPACT;
-  if (typeUpper.includes('ICE') || typeUpper.includes('COMBUSTION')) {
-    return EngineTypeCode.ICE;
-  }
-  if (typeUpper.includes('FUEL')) return EngineTypeCode.FUEL_CELL;
-  if (typeUpper.includes('FISSION')) return EngineTypeCode.FISSION;
-  return EngineTypeCode.STANDARD;
-}
-
-export function resolveGyroType(gyroType: GyroType | string): GyroType {
-  if (Object.values(GyroType).includes(gyroType as GyroType)) {
-    return gyroType as GyroType;
-  }
-  const typeStr = gyroType.toLowerCase();
-  if (typeStr.includes('superheavy')) return GyroType.SUPERHEAVY;
-  if (typeStr.includes('heavy')) return GyroType.HEAVY_DUTY;
-  if (typeStr.includes('compact')) return GyroType.COMPACT;
-  if (typeStr.includes('xl')) return GyroType.XL;
-  if (typeStr.trim() === 'none') return GyroType.NONE;
-  return GyroType.STANDARD;
-}
-
-export function resolveArmorType(
-  armorType: ArmorTypeEnum | string,
-): ArmorTypeEnum {
-  if (Object.values(ArmorTypeEnum).includes(armorType as ArmorTypeEnum)) {
-    return armorType as ArmorTypeEnum;
-  }
-  const typeStr = armorType.toLowerCase();
-  if (typeStr.includes('heavy') && typeStr.includes('ferro')) {
-    return ArmorTypeEnum.HEAVY_FERRO;
-  }
-  if (typeStr.includes('light') && typeStr.includes('ferro')) {
-    return ArmorTypeEnum.LIGHT_FERRO;
-  }
-  if (typeStr.includes('ferro') && typeStr.includes('clan')) {
-    return ArmorTypeEnum.FERRO_FIBROUS_CLAN;
-  }
-  if (typeStr.includes('ferro')) return ArmorTypeEnum.FERRO_FIBROUS_IS;
-  if (typeStr.includes('stealth')) return ArmorTypeEnum.STEALTH;
-  if (typeStr.includes('reactive')) return ArmorTypeEnum.REACTIVE;
-  if (typeStr.includes('reflective')) return ArmorTypeEnum.REFLECTIVE;
-  if (typeStr.includes('hardened')) return ArmorTypeEnum.HARDENED;
-  return ArmorTypeEnum.STANDARD;
 }
 
 /**

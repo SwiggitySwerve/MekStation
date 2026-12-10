@@ -12,6 +12,11 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
+import {
+  mapArmorType,
+  mapEngineType,
+  mapGyroType,
+} from '@/services/units/unitLoaderService/componentMappers';
 import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
@@ -31,9 +36,6 @@ import {
   getCockpitCost,
   getStructureCostMultiplier,
   getArmorCostMultiplier,
-  resolveArmorType,
-  resolveEngineType,
-  resolveGyroType,
 } from './CalculationService.utils';
 import {
   STRUCTURE_COST_BASE,
@@ -179,7 +181,7 @@ export class CalculationService implements ICalculationService {
 
     const armorWeight = calculateArmorWeight(
       calculateTotalArmorPoints(mech),
-      resolveArmorType(mech.armorType),
+      mapArmorType(mech.armorType, mech.techBase),
     );
     const armorCost =
       armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
@@ -280,16 +282,13 @@ export class CalculationService implements ICalculationService {
       structure: mech.tonnage * 0.1,
       engine: calculateEngineWeight(
         mech.engineRating,
-        resolveEngineType(mech.engineType),
+        mapEngineType(mech.engineType, mech.techBase),
       ),
-      gyro: calculateGyroWeight(
-        mech.engineRating,
-        resolveGyroType(mech.gyroType),
-      ),
+      gyro: calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)),
       cockpit: 3,
       armor: calculateArmorWeight(
         calculateTotalArmorPoints(mech),
-        resolveArmorType(mech.armorType),
+        mapArmorType(mech.armorType, mech.techBase),
       ),
       heatSinks: Math.max(0, mech.heatSinkCount - 10),
     };

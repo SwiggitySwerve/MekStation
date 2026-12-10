@@ -4,31 +4,9 @@ import { getStructurePoints } from '@/types/construction/InternalStructureType';
  *
  * Complex calculation methods extracted from CalculationService.
  */
-import {
-  MechConfiguration,
-  getLocationsForConfig,
-} from '@/types/construction/MechConfigurationSystem';
-import { calculateFrankenStructurePoints } from '@/utils/construction/structureCalculations';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 
 import { IEditableMech } from './MechBuilderService';
-
-/**
- * Calculate total structure points for the mech
- */
-export function calculateTotalStructurePoints(mech: IEditableMech): number {
-  const config = mech.configuration ?? MechConfiguration.BIPED;
-  if (mech.frankenStructure?.locationTonnage) {
-    return calculateFrankenStructurePoints(
-      mech.tonnage,
-      config,
-      mech.frankenStructure.locationTonnage,
-    );
-  }
-  return getLocationsForConfig(config).reduce(
-    (total, location) => total + getStructurePoints(mech.tonnage, location),
-    0,
-  );
-}
 
 /**
  * Calculate total armor points from allocation
