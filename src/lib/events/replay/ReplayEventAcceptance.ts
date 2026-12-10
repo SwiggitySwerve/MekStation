@@ -1,6 +1,8 @@
 import type { IGameEvent } from '@/types/gameplay';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import { readReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { createReplayBaselineDomainRegistry } from './ReplayBaselineDomainRegistry';
 import { assertReplayInputProvenance } from './ReplayInputProvenanceManifest';
@@ -81,6 +83,8 @@ export function acceptAttributedReplayEvent(
       attributed.schemaVersion,
     );
   const { canonical } = splitHostStamps(formatId, event.payload);
+  if (event.type === GameEventType.GameCreated)
+    readReplayFidelityVersion(canonical);
   const current = REPLAY_SURFACE_REGISTRY.upcast(
     event.type,
     attributed.schemaVersion,

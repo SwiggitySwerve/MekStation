@@ -6,7 +6,7 @@ import { getStructurePoints } from '@/types/construction/InternalStructureType';
  */
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 
-import { IEditableMech } from './MechBuilderService';
+import { IEditableMech } from './editableMech.types';
 
 /**
  * Calculate total armor points from allocation

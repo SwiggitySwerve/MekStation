@@ -38,6 +38,7 @@ import {
   getPrimaryVehicleTurretConfiguration,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -49,7 +50,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,
-  getVehicleWeightClass,
   mapLocationEquipment,
   pushSourceLoadNumberErrors,
   withConstructionDiagnostics,
@@ -279,7 +279,11 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IVTOL>,
   ): IVTOL {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.VTOL,
+      typeSpecificFields.motionType ?? '',
+    );
 
     const unit = combineCommonUnitFields<IVTOL>({
       commonFields,

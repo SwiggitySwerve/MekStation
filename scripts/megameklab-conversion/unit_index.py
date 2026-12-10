@@ -8,7 +8,9 @@ because the loader must not assume every catalog is BattleMechs. Aerospace-famil
 entries also carry ``subType``: a Fixed-Wing Support unit is a "Conventional
 Fighter" by ``unitType`` but takes support-vehicle weight classes
 (EntityWeightClass.java:302-309 at 48fcb2f64), and the list reads weight class
-from the index.
+from the index. Support Vehicle entries carry ``motionType`` for the same reason:
+their Small/Medium/Large Support class depends on the movement mode
+(EntityWeightClass.java:80-97).
 
 A unit's identity is (family, id) (owner ruling 2026-11-01), so ids must be
 unique within a family and may repeat across families: ``tomahawk-c`` is both a
@@ -47,6 +49,8 @@ INDEX_VERSION = "1.0.0"
 INDEX_COLUMNS = ("id", "chassis", "model", "tonnage", "techBase", "year", "role", "rulesLevel", "path")
 # Unit types whose index entries add the catalog `subType` after `unitType`.
 SUBTYPE_UNIT_TYPES = frozenset(("Aerospace", "Conventional Fighter", "Small Craft"))
+# Unit types whose index entries add the catalog `motionType` after `unitType`.
+MOTION_TYPE_UNIT_TYPES = frozenset(("Support Vehicle",))
 
 
 def index_envelope(units: List[Dict[str, Any]], generated_at: Optional[str] = None) -> Dict[str, Any]:
@@ -74,6 +78,8 @@ def build_index_entry(unit: Dict[str, Any], path: str) -> Dict[str, Any]:
             entry["unitType"] = unit["unitType"]
             if unit["unitType"] in SUBTYPE_UNIT_TYPES:
                 entry["subType"] = unit["subType"]
+            if unit["unitType"] in MOTION_TYPE_UNIT_TYPES:
+                entry["motionType"] = unit["motionType"]
     return entry
 
 

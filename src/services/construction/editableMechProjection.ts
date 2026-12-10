@@ -28,7 +28,7 @@ import type {
   IEditableMech,
   IArmorAllocation as IEditableArmorAllocation,
   IEquipmentSlot,
-} from './MechBuilderService';
+} from './editableMech.types';
 
 import { deriveEffectiveConfiguration } from '../../../scripts/validate-bv-calculator-setup';
 import { toMechLoc } from '../../../scripts/validate-bv-normalizers';
