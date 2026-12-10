@@ -52,6 +52,7 @@ export function useBuildReadiness(
           maxArmorPoints: stats.maxArmorPoints,
           heatGenerated: stats.heatGenerated,
           heatDissipation: stats.heatDissipation,
+          equipmentDataError: stats.equipmentDataError,
           equipmentCount,
           unplacedInstanceIds,
           unplacedItemNames,

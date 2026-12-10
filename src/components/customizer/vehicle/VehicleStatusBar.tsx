@@ -23,6 +23,11 @@ import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleB
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 import { formatTons } from '@/utils/formatting';
 
+import {
+  EQUIPMENT_DATA_UNAVAILABLE_TEXT,
+  getBattleValueReadout,
+  getEquipmentDataUnavailableReason,
+} from '../shared/unitStatStatus';
 import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
 import { VehicleBVBreakdownDialog } from './VehicleBVBreakdownDialog';
 import {
@@ -363,7 +368,12 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     structureType,
     powerAmpWeight,
   } = storeState;
-  const { isReady: catalogReady } = useEquipmentRegistry();
+  const {
+    isReady: catalogReady,
+    status: catalogStatus,
+    error: catalogError,
+  } = useEquipmentRegistry();
+  const catalogFailed = catalogStatus === 'failed';
 
   const weightBreakdown = useMemo(
     () =>
@@ -455,22 +465,25 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
   // @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
   const bvBreakdown = useMemo(
     () =>
-      computeBvBreakdown({
-        unitType,
-        hasEnvironmentalSealing,
-        hasFlotationHull,
-        motionType,
-        tonnage,
-        cruiseMP,
-        armorType,
-        armorAllocation,
-        structureType,
-        turret,
-        secondaryTurret,
-        barRating,
-        equipment,
-      }),
+      catalogFailed
+        ? null
+        : computeBvBreakdown({
+            unitType,
+            hasEnvironmentalSealing,
+            hasFlotationHull,
+            motionType,
+            tonnage,
+            cruiseMP,
+            armorType,
+            armorAllocation,
+            structureType,
+            turret,
+            secondaryTurret,
+            barRating,
+            equipment,
+          }),
     [
+      catalogFailed,
       unitType,
       hasEnvironmentalSealing,
       hasFlotationHull,
@@ -553,7 +566,11 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
   );
 
   const massPending =
-    !catalogReady && weightBreakdown.unresolvedMountIds.length > 0;
+    !catalogReady &&
+    !catalogFailed &&
+    weightBreakdown.unresolvedMountIds.length > 0;
+  const massUnavailable =
+    catalogFailed && weightBreakdown.unresolvedMountIds.length > 0;
   const validationStatus: StatusLevel = validationResult.isValid
     ? 'success'
     : validationResult.errors.length
@@ -564,6 +581,8 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     armorStats,
     armorStatus: getArmorStatus(armorStats.unallocated),
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage: catalogError?.message,
     flankMP: computeFlankMP(storeState.cruiseMP),
     motionLabel: MOTION_LABELS[storeState.motionType],
     validationResult,
@@ -572,16 +591,26 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       ? 'OK'
       : validationResult.errors.length
         ? `${validationResult.errors.length} err`
-        : massPending
-          ? 'Loading'
-          : 'Incomplete',
+        : massUnavailable
+          ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
+          : massPending
+            ? 'Loading'
+            : 'Incomplete',
     validationHint: validationResult.isValid
       ? 'passes'
-      : (validationResult.errors[0]?.ruleId ?? 'Mass unavailable'),
-    weightText: formatVehicleWeight(weightBreakdown.remaining, massPending),
+      : (validationResult.errors[0]?.ruleId ??
+        (massUnavailable
+          ? getEquipmentDataUnavailableReason(catalogError?.message)
+          : 'Mass unavailable')),
+    weightText: formatVehicleWeight(
+      weightBreakdown.remaining,
+      massPending,
+      massUnavailable,
+    ),
     turretMountedText: formatVehicleWeight(
       weightBreakdown.turretMounted,
       massPending,
+      massUnavailable,
     ),
     weightBreakdown,
     weightStatus: getWeightStatus(weightBreakdown.remaining),
@@ -606,6 +635,8 @@ export function VehicleStatusBar({
     armorStats,
     armorStatus,
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage,
     cruiseMP,
     equipment,
     flankMP,
@@ -619,6 +650,11 @@ export function VehicleStatusBar({
     weightBreakdown,
     weightStatus,
   } = viewState;
+  const bvReadout = getBattleValueReadout(
+    bvBreakdown?.final,
+    catalogFailed,
+    catalogErrorMessage,
+  );
 
   // Run full VAL-VEHICLE-* validation — result surfaced in status bar
   if (compact) {
@@ -638,14 +674,18 @@ export function VehicleStatusBar({
         <span className={getCompactStatusClass(weightStatus)}>
           {weightText} free
         </span>
-        {bvBreakdown && (
+        {bvBreakdown ? (
           <span
             className="text-text-theme-primary font-medium"
             title="Battle Value"
           >
-            BV {bvBreakdown.final}
+            BV {bvReadout.text}
           </span>
-        )}
+        ) : bvReadout.unavailableReason ? (
+          <span className="text-warning font-medium" title={bvReadout.detail}>
+            BV {bvReadout.text}
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -700,7 +740,7 @@ export function VehicleStatusBar({
       <StatusItem label="Equipment" value={equipment.length} subValue="items" />
 
       {/* Battle Value — final + defensive/offensive split; click opens dialog */}
-      {bvBreakdown && (
+      {bvBreakdown ? (
         <button
           type="button"
           onClick={() => setBvDialogOpen(true)}
@@ -710,11 +750,18 @@ export function VehicleStatusBar({
         >
           <StatusItem
             label="BV"
-            value={bvBreakdown.final}
+            value={bvReadout.text}
             subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
           />
         </button>
-      )}
+      ) : bvReadout.unavailableReason ? (
+        <StatusItem
+          label="BV"
+          value={bvReadout.text}
+          subValue={bvReadout.unavailableReason}
+          status={bvReadout.status}
+        />
+      ) : null}
 
       <StatusItem
         label="Valid"

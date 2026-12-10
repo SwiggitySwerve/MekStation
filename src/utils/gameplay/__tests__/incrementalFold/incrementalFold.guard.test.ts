@@ -98,6 +98,23 @@ describe('incremental append on an owned session', () => {
     }).toThrow(TypeError);
   });
 
+  it('freezes the events array a state is stamped with under Jest, so an in-place write throws', () => {
+    const extra = { ...events[12], id: 'in-place', sequence: 99 };
+    for (const session of [base(), appendEvent(base(), events[12])]) {
+      expect(Object.isFrozen(session.events)).toBe(true);
+      const log = session.events as IGameEvent[];
+      expect(() => log.push(extra)).toThrow(TypeError);
+      expect(() => log.splice(0, 1)).toThrow(TypeError);
+      expect(() => {
+        log[0] = extra;
+      }).toThrow(TypeError);
+      expect(() => {
+        log.length = 1;
+      }).toThrow(TypeError);
+      expect(isOwnedGameSession(session)).toBe(true);
+    }
+  });
+
   it('leaves the held state untouched for sibling appends, including after a no-op event', () => {
     const session = base();
     const held = session.currentState;

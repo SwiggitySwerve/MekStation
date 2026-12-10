@@ -27,8 +27,9 @@ import { BudgetStat, MovementStat, SimpleStat } from './UnitInfoStats';
 import {
   describeHeat,
   describeSlotFill,
+  getBattleValueReadout,
   getCapacityStatus,
-  getHeatStatus,
+  getHeatReadout,
   getSlotFillStatus,
   getWeightStatus,
 } from './unitStatStatus';
@@ -60,10 +61,12 @@ export interface UnitStats {
   criticalSlotsPending?: number;
   /** Mounted items that are not placed yet. */
   unplacedItemCount?: number;
-  heatGenerated: number;
+  heatGenerated?: number;
   heatDissipation: number;
   heatGeneration?: IHeatGeneration;
   battleValue?: number;
+  equipmentDataUnavailable?: boolean;
+  equipmentDataError?: string;
   validationStatus: ValidationStatus;
   errorCount: number;
   warningCount: number;
@@ -104,6 +107,16 @@ export function UnitInfoBanner({
     unplacedItems: stats.unplacedItemCount,
   };
   const slotStatus = getSlotFillStatus(slotFill);
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   // The readout counts placed slots; over capacity it keeps the full demand.
   const slotsShown =
     slotStatus === 'error'
@@ -144,13 +157,15 @@ export function UnitInfoBanner({
           <BudgetStat
             label="Heat"
             current={stats.heatGenerated}
+            unavailableText={heat.text}
             max={stats.heatDissipation}
-            status={getHeatStatus(stats.heatGenerated, stats.heatDissipation)}
+            status={heat.status}
             maxQualifier="dissipation"
             title={describeHeat(
               stats.heatGenerated,
               stats.heatDissipation,
               stats.heatGeneration,
+              stats.equipmentDataError,
             )}
           />
           <BudgetStat
@@ -189,7 +204,9 @@ export function UnitInfoBanner({
         <div className="grid auto-cols-fr grid-flow-col gap-4">
           <SimpleStat
             label="BV"
-            value={stats.battleValue?.toLocaleString() ?? '-'}
+            value={battleValue.text}
+            status={battleValue.status}
+            title={battleValue.detail}
           />
         </div>
       </div>

@@ -72,6 +72,31 @@ const unplacedResult = resultOf([
 ]);
 
 describe('Overview build readiness', () => {
+  it('says heat waits for equipment data while it loads, and that it cannot load after a failure', () => {
+    const loading = byId(
+      getReadinessRows({ ...balanced, heatGenerated: undefined }, null),
+    );
+    expect(loading.heat.status).toBe('warning');
+    expect(loading.heat.sentence).toBe(
+      'Heat profile unavailable until equipment data loads.',
+    );
+
+    const failed = byId(
+      getReadinessRows(
+        {
+          ...balanced,
+          heatGenerated: undefined,
+          equipmentDataError: 'weapons/energy-ppc.json: 503',
+        },
+        null,
+      ),
+    );
+    expect(failed.heat.status).toBe('warning');
+    expect(failed.heat.sentence).toBe(
+      "Can't load equipment data; heat profile unavailable.",
+    );
+  });
+
   it('orders errors before warnings and passing rows on every readiness list', () => {
     const rows = getReadinessRows(
       {

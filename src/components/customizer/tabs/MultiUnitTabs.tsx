@@ -2,6 +2,7 @@ import dynamic from 'next/dynamic';
 import React, { useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { ConstructionValidationState } from '@/components/customizer/dialogs/SaveUnitDialogConstructionStatus';
 import type { ExportDialogProps } from '@/components/vault/ExportDialog';
 import type { ImportDialogProps } from '@/components/vault/ImportDialog';
 import type { IExportableUnit } from '@/types/vault';
@@ -13,7 +14,10 @@ import {
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { UnsavedChangesDialog } from '@/components/customizer/dialogs/UnsavedChangesDialog';
 import { useToast } from '@/components/shared/Toast';
-import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
+import {
+  useEquipmentRegistry,
+  type EquipmentRegistryStatus,
+} from '@/hooks/useEquipmentRegistry';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
@@ -25,6 +29,7 @@ import { CustomizerCommandBar } from '../CustomizerCommandBar';
 import { UnitEditControls } from '../shared/UnitEditControls';
 import { UnitEditStatusSlotContext } from '../shared/UnitEditStatusSlot';
 import { UnitSaveAction, UnitSaveSummary } from '../shared/UnitSaveSummary';
+import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
 
 // Lazy-load the two heaviest vault dialogs (~360 + ~300 LOC pulling
 // CSV/JSON parsers, Zod, and Toast plumbing). They only mount when
@@ -73,11 +78,30 @@ type TargetedSaveUnitDialogProps = Omit<
   | 'isRefreshingLossDiagnostics'
 >;
 
+interface SaveCatalogGate {
+  status: EquipmentRegistryStatus;
+  /** Why a failed catalog blocks the save, or null. */
+  blockedReason: string | null;
+}
+
+/** A loading catalog holds the click; a failed one blocks it with the load error. */
+function withSaveCatalogGate(
+  validation: ConstructionValidationState,
+  catalog: SaveCatalogGate,
+): ConstructionValidationState {
+  return {
+    ...validation,
+    isLoading: validation.isLoading || catalog.status === 'loading',
+    isValid: validation.isValid && catalog.blockedReason === null,
+    blockedReason: catalog.blockedReason ?? validation.blockedReason,
+  };
+}
+
 function StoreValidatedSaveUnitDialog({
-  catalogReady,
+  catalog,
   ...props
 }: TargetedSaveUnitDialogProps & {
-  catalogReady: boolean;
+  catalog: SaveCatalogGate;
 }): React.ReactElement {
   const constructionValidation = useUnitValidation();
   const { entries, isRefreshing, source, armorSaveLoss } =
@@ -85,10 +109,10 @@ function StoreValidatedSaveUnitDialog({
   return (
     <SaveUnitDialog
       {...props}
-      constructionValidation={{
-        ...constructionValidation,
-        isLoading: constructionValidation.isLoading || !catalogReady,
-      }}
+      constructionValidation={withSaveCatalogGate(
+        constructionValidation,
+        catalog,
+      )}
       unrecoveredCriticalSlots={entries}
       criticalSlotSource={source}
       armorSaveLoss={armorSaveLoss}
@@ -106,8 +130,16 @@ export function TargetedSaveUnitDialog(
   );
   // This dialog is the only way into a library write. A reloaded draft can be
   // saved before the equipment catalog loads, and the writer resolves native
-  // ammunition tokens through it, so a click waits until it is ready.
-  const { isReady: catalogReady } = useEquipmentRegistry();
+  // ammunition tokens through it, so a click waits until it is ready. A failed
+  // catalog never becomes ready, so it blocks the save instead of holding it.
+  const { status: catalogStatus, error: catalogError } = useEquipmentRegistry();
+  const catalog: SaveCatalogGate = {
+    status: catalogStatus,
+    blockedReason:
+      catalogStatus === 'failed'
+        ? getEquipmentDataUnavailableDetail(catalogError?.message)
+        : null,
+  };
   const state =
     props.isOpen && props.currentUnitId
       ? getLibrarySaveStore(props.currentUnitId, unitType)?.getState()
@@ -130,12 +162,15 @@ export function TargetedSaveUnitDialog(
       <SaveUnitDialog
         key={session}
         {...props}
-        constructionValidation={{
-          isValid,
-          isLoading: !catalogReady,
-          isValidating: false,
-          errorCount: isValid ? 0 : 1,
-        }}
+        constructionValidation={withSaveCatalogGate(
+          {
+            isValid,
+            isLoading: false,
+            isValidating: false,
+            errorCount: isValid ? 0 : 1,
+          },
+          catalog,
+        )}
       />
     );
   }
@@ -160,7 +195,7 @@ export function TargetedSaveUnitDialog(
 
   return (
     <UnitStoreContext.Provider value={targetStore}>
-      <StoreValidatedSaveUnitDialog {...props} catalogReady={catalogReady} />
+      <StoreValidatedSaveUnitDialog {...props} catalog={catalog} />
     </UnitStoreContext.Provider>
   );
 }

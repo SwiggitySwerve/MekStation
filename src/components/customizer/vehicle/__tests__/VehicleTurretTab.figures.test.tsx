@@ -79,14 +79,10 @@ beforeEach(() => {
   catalog.clear();
   jest.restoreAllMocks();
   // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
-  // the hook mirrors and the lookup's data source; the fake catalog answers the
-  // mount lookup the gate calls.
+  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
   jest
     .spyOn(getEquipmentRegistry(), 'isReady')
     .mockImplementation(() => mockReady);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getDataSource')
-    .mockReturnValue('json');
   jest
     .spyOn(getEquipmentLookupService(), 'getMountedById')
     .mockImplementation((id) => catalog.get(id));

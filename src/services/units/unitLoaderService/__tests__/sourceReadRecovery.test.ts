@@ -11,8 +11,9 @@ jest.mock('@/services/equipment/EquipmentLookupService', () => ({
 }));
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
-    initialize: async () => {},
+    initialize: async () => 'ready',
     isReady: () => true,
+    getError: () => null,
     lookup: () => ({ found: false }),
   }),
 }));

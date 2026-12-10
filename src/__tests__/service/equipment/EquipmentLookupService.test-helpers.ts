@@ -234,6 +234,7 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => {
 
   const mockLoader = {
     getIsLoaded: jest.fn(() => true),
+    getLoadErrors: jest.fn(() => []),
     getTotalCount: jest.fn(() => 150), // Must be >= 100 to trigger JSON source mode
     getAllWeapons: jest.fn(() => mockWeapons),
     getAllAmmunition: jest.fn(() => mockAmmunition),

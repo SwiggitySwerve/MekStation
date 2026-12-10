@@ -110,4 +110,16 @@ describe('GlobalStatusBar', () => {
     const statusBar = container.firstChild;
     expect(statusBar).toHaveClass('custom-class');
   });
+
+  it('shows Unavailable instead of 0 when heat is unavailable', () => {
+    const stats = createStats({
+      heatGenerated: undefined,
+      heatDissipation: 10,
+    });
+    render(<GlobalStatusBar stats={stats} />);
+
+    expect(screen.getByText(/Unavailable \/ 10/)).toBeInTheDocument();
+    expect(screen.getByText(/Unavailable \/ 10/)).toHaveClass('text-warning');
+    expect(screen.queryByText(/buildup/)).not.toBeInTheDocument();
+  });
 });
