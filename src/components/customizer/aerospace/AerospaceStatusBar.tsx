@@ -66,6 +66,8 @@ export function AerospaceStatusBar({
   const techBase = useAerospaceStore((s) => s.techBase);
   const year = useAerospaceStore((s) => s.year);
 
+  const weightClass = useAerospaceStore((s) => s.weightClass);
+
   // Calculate weight breakdown
   const weightBreakdown = useMemo(() => {
     const engineDef = getEngineDefinition(engineType);
@@ -215,7 +217,7 @@ export function AerospaceStatusBar({
         className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
       >
         <span className="text-text-theme-primary font-medium">
-          {formatTons(tonnage)} ASF
+          {formatTons(tonnage)} · {weightClass}
         </span>
         <span className="text-text-theme-secondary">
           {safeThrust}/{maxThrust} Thrust
@@ -250,8 +252,12 @@ export function AerospaceStatusBar({
     <div
       className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
     >
-      {/* Tonnage */}
-      <StatusItem label="Tonnage" value={formatTons(tonnage)} subValue="ASF" />
+      {/* Tonnage & Weight Class */}
+      <StatusItem
+        label="Tonnage"
+        value={formatTons(tonnage)}
+        subValue={weightClass}
+      />
 
       {/* Weight Available */}
       <StatusItem

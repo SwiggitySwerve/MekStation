@@ -21,7 +21,9 @@ export function isEditableAerospace(unit: { unitType: UnitType }): boolean {
 /** Saved editor facts which the catalog contract cannot represent exactly. */
 export const aerospaceEditorSchema = z.object({
   name: z.string(),
-  weightClass: z.enum(WeightClass),
+  // Optional on read: weightClass is derived from tonnage/subType on reopen,
+  // while serializeCustomAerospaceState continues to emit the derived value for older builds.
+  weightClass: z.enum(WeightClass).optional(),
   isFixedWingSupport: z.boolean().optional(),
   barRating: z.number().int().min(1).max(10).optional(),
   engineType: z.enum(EngineType),

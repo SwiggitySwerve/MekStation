@@ -72,6 +72,11 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     file: 'src/stores/vehicleCrewDerivation.ts',
     line: 'const crew = Math.ceil(state.tonnage / 15);',
   },
+  'aerospace-weight-class-owner': {
+    file: 'src/stores/aerospaceState.ts',
+    // The store copy this rule retired (Mek-like 19/39/69 bands with Assault).
+    line: 'function getAerospaceWeightClass(tonnage: number): WeightClass {',
+  },
 };
 
 function plant(files: Record<string, string>): string {

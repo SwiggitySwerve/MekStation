@@ -15,6 +15,10 @@ import { getEraForYear } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  getAerospaceWeightClass,
+  isAerospaceOrCapitalUnitType,
+} from '@/utils/construction/aerospace/weightClass';
 import { logger } from '@/utils/logger';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
@@ -57,6 +61,7 @@ export interface RawUnitIndexEntry {
   techBase: string;
   year?: number;
   unitType?: string;
+  subType?: string;
   role?: string;
   rulesLevel?: string;
   cost?: number;
@@ -103,6 +108,10 @@ export function mapRawIndexEntry(
   if (!raw || typeof raw.id !== 'string' || typeof raw.path !== 'string') {
     throw new Error('Invalid unit index row');
   }
+  const unitType = unitTypeFromRaw(raw);
+  const weightClass = isAerospaceOrCapitalUnitType(unitType)
+    ? getAerospaceWeightClass(raw.tonnage, { unitType, subType: raw.subType })
+    : getUnitIndexWeightClass(raw.tonnage);
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,
@@ -115,8 +124,8 @@ export function mapRawIndexEntry(
       typeof raw.year === 'number' && Number.isInteger(raw.year) && raw.year > 0
         ? getEraForYear(raw.year)
         : undefined,
-    weightClass: getUnitIndexWeightClass(raw.tonnage),
-    unitType: unitTypeFromRaw(raw),
+    weightClass,
+    unitType,
     filePath: `/data/units/${family}/${raw.path}`,
     year: raw.year,
     role: raw.role,

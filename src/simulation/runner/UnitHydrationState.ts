@@ -1,3 +1,4 @@
+import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   Facing,
   GameSide,
@@ -56,11 +57,13 @@ export function createHydratedUnitState(
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
+  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
 
   return {
     id: runnerUnitId,
     unitType: fullUnit.unitType,
     motionType: hydrateMotionTypeFromFullUnit(fullUnit),
+    ...(isTripod ? { isTripod: true } : {}),
     side,
     position,
     facing: side === GameSide.Player ? Facing.South : Facing.North,

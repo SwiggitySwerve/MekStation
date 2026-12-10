@@ -27,6 +27,11 @@ const MINE_DAMAGE_LOCATIONS = [
   'left_leg',
   'right_leg',
 ] satisfies readonly CombatLocation[];
+const TRIPOD_MINE_DAMAGE_LOCATIONS = [
+  'left_leg',
+  'right_leg',
+  'center_leg',
+] satisfies readonly CombatLocation[];
 
 export function applyVibrabombDamageToBattleMech(options: {
   currentState: IGameState;
@@ -50,7 +55,9 @@ export function applyVibrabombDamageToBattleMech(options: {
     const clusterDamage = Math.min(5, remainingDamage);
     remainingDamage -= clusterDamage;
 
-    const hitLocation = determinePhysicalHitLocation('kick', d6Roller);
+    const hitLocation = determinePhysicalHitLocation('kick', d6Roller, {
+      isTripod: unitBeforeDamage.isTripod,
+    });
     const damageState = buildDamageState(unitBeforeDamage);
     const damageResult = resolveDamage(
       damageState,
@@ -138,7 +145,11 @@ export function applyMineDamageToBattleMech(options: {
     return currentState;
   }
 
-  for (const location of MINE_DAMAGE_LOCATIONS) {
+  const mineLocations = currentState.units[unitId]?.isTripod
+    ? TRIPOD_MINE_DAMAGE_LOCATIONS
+    : MINE_DAMAGE_LOCATIONS;
+
+  for (const location of mineLocations) {
     const unitBeforeDamage = currentState.units[unitId];
     if (!unitBeforeDamage || unitBeforeDamage.destroyed) {
       break;

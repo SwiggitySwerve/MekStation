@@ -55,7 +55,8 @@ export function rollCriticalHits(
     location === 'left_arm' ||
     location === 'right_arm' ||
     location === 'left_leg' ||
-    location === 'right_leg';
+    location === 'right_leg' ||
+    location === 'center_leg';
   const isHead = location === 'head';
 
   if (isLimb) {

@@ -69,6 +69,7 @@ export function createInitialUnitState(
     ...(unit.tonnage !== undefined ? { tonnage: unit.tonnage } : {}),
     motionType: unit.motionType,
     isQuad: unit.isQuad,
+    ...(unit.isTripod !== undefined ? { isTripod: unit.isTripod } : {}),
     armsFlipped: unit.armsFlipped,
     isPassenger: unit.isPassenger,
     isSwarming: unit.isSwarming,

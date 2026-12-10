@@ -6,8 +6,10 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
+import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   CombatLocation,
+  type CombatLocationValues,
   GamePhase,
   GameSide,
   GameStatus,
@@ -294,11 +296,15 @@ export function synthesizeGameUnits(
         const c3Equipment = hydrateC3EquipmentFromFullUnit(hydrated.fullUnit);
         const targetingComputerEquipment =
           hydrateTargetingComputerEquipmentFromFullUnit(hydrated.fullUnit);
+        const isTripod = isTripodUnitData(
+          hydrated.fullUnit as Record<string, unknown>,
+        );
         result.push({
           ...hydrated.sourceUnit,
           id,
           name: hydrated.sourceUnit?.name ?? name,
           side,
+          ...(isTripod ? { isTripod: true } : {}),
           unitRef: hydrated.sourceUnit?.unitRef ?? fullUnit.unitRef ?? id,
           pilotRef: hydrated.sourceUnit?.pilotRef ?? runnerPilotRef(id),
           gunnery: hydrated.gunnery ?? DEFAULT_GUNNERY,
@@ -396,7 +402,7 @@ export function applyMovementEvent(
 }
 
 export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
-  const armorRecord = unit.armor as Record<CombatLocation, number>;
+  const armorRecord = unit.armor as CombatLocationValues;
   const rearArmor: Record<
     'center_torso' | 'left_torso' | 'right_torso',
     number
@@ -409,7 +415,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
   return {
     armor: armorRecord,
     rearArmor,
-    structure: unit.structure as Record<CombatLocation, number>,
+    structure: unit.structure as CombatLocationValues,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,

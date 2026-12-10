@@ -99,26 +99,31 @@ The system SHALL enforce tonnage ranges and derive weight classes for aerospace 
 **THEN** tonnage MUST be between 5 and 100 tons inclusive
 **AND** tonnage SHALL be selectable in 5-ton increments (5, 10, 15, ... 100)
 
-#### Scenario: Weight class derivation for store state
+#### Scenario: Weight class derivation for aerospace and conventional fighters
 
-**GIVEN** an aerospace fighter in the customizer store
-**WHEN** tonnage is set
-**THEN** weight class SHALL be derived as:
-
-- Light: tonnage ≤ 19
-- Medium: tonnage 20–39
-- Heavy: tonnage 40–69
-- Assault: tonnage ≥ 70
-
-#### Scenario: Weight class derivation for BLK handler
-
-**GIVEN** an aerospace fighter parsed from BLK format
-**WHEN** weight class is calculated
-**THEN** weight class SHALL be derived as:
+**GIVEN** an aerospace fighter or conventional fighter in the customizer store, BLK handler, status bar, index mapper, or catalog converter
+**WHEN** weight class is derived from tonnage
+**THEN** all readers SHALL use the single pinned owner (`EntityWeightClass.java:100,312-318` at `megamek@48fcb2f64`, `ASFWeightLimits = {0, 45, 70, 100}`):
 
 - Light: tonnage ≤ 45
-- Medium: tonnage 46–70
-- Heavy: tonnage > 70
+- Medium: 45 < tonnage ≤ 70
+- Heavy: tonnage > 70 (Assault does not exist for aerospace or conventional fighters)
+
+#### Scenario: Weight class derivation for fixed-wing support aircraft
+
+**GIVEN** a fixed-wing support aircraft (`FixedWingSupport`)
+**WHEN** weight class is derived from tonnage
+**THEN** weight class SHALL follow `EntityWeightClass.java:76,92-93,302-309` at `megamek@48fcb2f64`:
+
+- Small Support Vehicle (`SMALL_SUPPORT`): tonnage < 5
+- Medium Support Vehicle (`MEDIUM_SUPPORT`): 5 ≤ tonnage ≤ 100
+- Large Support Vehicle (`LARGE_SUPPORT`): tonnage > 100
+
+#### Scenario: Weight class derivation for small craft
+
+**GIVEN** a small craft (`SmallCraft`) of any tonnage
+**WHEN** weight class is derived
+**THEN** weight class SHALL always be Small Craft (`SMALL_CRAFT`, `EntityWeightClass.WEIGHT_SMALL_CRAFT` at `megamek@48fcb2f64:310-311`)
 
 #### Scenario: Tonnage change recalculates engine rating
 
@@ -552,7 +557,7 @@ The aerospace customizer SHALL display a persistent status bar showing key stati
 
 **GIVEN** the aerospace customizer
 **WHEN** the status bar is rendered
-**THEN** it SHALL display: Tonnage (with "ASF" label), Weight Free (with percentage), Thrust (safe/max), Fuel (points), SI, Armor (with unallocated indicator), Heat (with DHS/SHS label), Equipment count
+**THEN** it SHALL display: Tonnage (with derived weight class from the single owner), Weight Free (with percentage), Thrust (safe/max), Fuel (points), SI, Armor (with unallocated indicator), Heat (with DHS/SHS label), Equipment count
 
 #### Scenario: Status indicators
 
@@ -565,7 +570,7 @@ The aerospace customizer SHALL display a persistent status bar showing key stati
 
 **GIVEN** the status bar with `compact=true`
 **WHEN** rendered
-**THEN** it SHALL display a single-line summary: "{tonnage}t ASF | {safe}/{max} Thrust | {fuel} Fuel | {armor} armor | {remaining}t free"
+**THEN** it SHALL display a single-line summary: "{tonnage}t · {weightClass} | {safe}/{max} Thrust | {fuel} Fuel | {armor} armor | {remaining}t free"
 
 ### Requirement: Zustand Store Architecture
 
@@ -755,7 +760,7 @@ enum AerospaceLocation {
 | `year`                 | `number`                       | Yes      | Introduction year                 | Positive integer          | `3025`             |
 | `rulesLevel`           | `RulesLevel`                   | Yes      | Rules level                       | INTRODUCTORY–EXPERIMENTAL | `STANDARD`         |
 | `tonnage`              | `number`                       | Yes      | Unit mass                         | 5–100                     | From options       |
-| `weightClass`          | `WeightClass` (readonly)       | Yes      | Derived weight class              | LIGHT–ASSAULT             | Derived            |
+| `weightClass`          | `WeightClass` (readonly)       | Yes      | Derived weight class              | LIGHT–HEAVY (fighters), SMALL_SUPPORT–LARGE_SUPPORT (FWS), SMALL_CRAFT (SC) | Derived |
 | `techBase`             | `TechBase` (readonly)          | Yes      | Tech base                         | INNER_SPHERE or CLAN      | From options       |
 | `unitType`             | `UnitType` (readonly)          | Yes      | Aerospace or Conventional Fighter | AEROSPACE, CONV_FIGHTER   | From options       |
 | `motionType`           | `AerospaceMotionType`          | Yes      | Movement mode                     | AERODYNE                  | `AERODYNE`         |

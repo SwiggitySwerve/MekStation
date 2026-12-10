@@ -118,6 +118,13 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     input.firingArc,
     locationRoll,
     {
+      isTripod: input.targetState.isTripod,
+      tripodLegRoll:
+        input.criticalD6Roller ??
+        (() => {
+          const roll = input.diceRoller();
+          return roll.dice[0] ?? 1;
+        }),
       edge: {
         edgePointsRemaining: input.targetState.edgePointsRemaining,
         pilotAbilities: input.targetState.abilities ?? [],
