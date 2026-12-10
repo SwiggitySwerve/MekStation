@@ -1,0 +1,9 @@
+{
+  "name": "mekstation-openspec-cli",
+  "private": true,
+  "description": "Lockfile-pinned OpenSpec CLIs. Install with npm ci --prefix tools/openspec; run through tools/openspec/run.mjs.",
+  "dependencies": {
+    "openspec-1.14.0": "npm:@fission-ai/openspec@1.14.0",
+    "openspec-1.5.0": "npm:@fission-ai/openspec@1.5.0"
+  }
+}
