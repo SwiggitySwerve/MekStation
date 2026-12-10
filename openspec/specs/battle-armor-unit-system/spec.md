@@ -394,21 +394,6 @@ The system SHALL serialize Battle Armor units to a standard format.
 - **WHEN** attempting to deserialize a Battle Armor unit
 - **THEN** the system SHALL return a failure result indicating "not yet implemented"
 
-### Requirement: Cost Calculation
-
-The system SHALL calculate BA cost based on weight class and squad size.
-
-#### Scenario: Cost by weight class
-
-- **WHEN** calculating cost
-- **THEN** base cost per trooper SHALL be:
-  - PA(L): 100,000 C-bills
-  - Light: 200,000 C-bills
-  - Medium: 300,000 C-bills
-  - Heavy: 400,000 C-bills
-  - Assault: 500,000 C-bills
-- **AND** total cost SHALL be `baseCost * squadSize`
-
 ### Requirement: Scope — BV Calculation Included
 
 BA construction SHALL include full BV 2.0 calculation (previously scoped as simplified only).

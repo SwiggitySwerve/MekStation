@@ -450,211 +450,6 @@ describe('CalculationService', () => {
   });
 
   // ===========================================================================
-  // calculateCost Tests
-  // ===========================================================================
-
-  describe('calculateCost', () => {
-    it('should calculate cost for a basic mech', () => {
-      const mech = createTestMech();
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-      expect(Number.isInteger(cost)).toBe(true);
-    });
-
-    it('should increase cost with XL engine', () => {
-      const standardMech = createTestMech({ engineType: EngineType.STANDARD });
-      const xlMech = createTestMech({ engineType: EngineType.XL_IS });
-
-      const standardCost = service.calculateCost(standardMech);
-      const xlCost = service.calculateCost(xlMech);
-
-      expect(xlCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should increase cost with endo steel structure', () => {
-      const standardMech = createTestMech({
-        structureType: InternalStructureType.STANDARD,
-      });
-      const endoMech = createTestMech({
-        structureType: InternalStructureType.ENDO_STEEL_IS,
-      });
-
-      const standardCost = service.calculateCost(standardMech);
-      const endoCost = service.calculateCost(endoMech);
-
-      expect(endoCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should increase cost with XL gyro', () => {
-      const standardMech = createTestMech({ gyroType: GyroType.STANDARD });
-      const xlGyroMech = createTestMech({ gyroType: GyroType.XL });
-
-      const standardCost = service.calculateCost(standardMech);
-      const xlGyroCost = service.calculateCost(xlGyroMech);
-
-      expect(xlGyroCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should apply compact gyro cost multiplier', () => {
-      const standardMech = createTestMech({ gyroType: GyroType.STANDARD });
-      const compactGyroMech = createTestMech({ gyroType: GyroType.COMPACT });
-
-      const standardCost = service.calculateCost(standardMech);
-      const compactCost = service.calculateCost(compactGyroMech);
-
-      // Compact gyro has 4x cost multiplier
-      expect(compactCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should reduce cost with heavy-duty gyro (0.5 multiplier)', () => {
-      const standardMech = createTestMech({ gyroType: GyroType.STANDARD });
-      const heavyDutyMech = createTestMech({ gyroType: GyroType.HEAVY_DUTY });
-
-      const standardCost = service.calculateCost(standardMech);
-      const heavyDutyCost = service.calculateCost(heavyDutyMech);
-
-      // Heavy-duty has 0.5x cost multiplier on gyro
-      expect(heavyDutyCost).toBeLessThan(standardCost);
-    });
-
-    it('should increase cost with small cockpit', () => {
-      const standardMech = createTestMech({
-        cockpitType: CockpitType.STANDARD,
-      });
-      const smallMech = createTestMech({ cockpitType: CockpitType.SMALL });
-
-      const standardCost = service.calculateCost(standardMech);
-      const smallCost = service.calculateCost(smallMech);
-
-      // Small cockpit is cheaper (175000 vs 200000)
-      expect(smallCost).toBeLessThan(standardCost);
-    });
-
-    it('should increase cost with command console', () => {
-      const standardMech = createTestMech({
-        cockpitType: CockpitType.STANDARD,
-      });
-      const commandMech = createTestMech({
-        cockpitType: CockpitType.COMMAND_CONSOLE,
-      });
-
-      const standardCost = service.calculateCost(standardMech);
-      const commandCost = service.calculateCost(commandMech);
-
-      expect(commandCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should increase cost with ferro-fibrous armor', () => {
-      const standardMech = createTestMech({
-        armorType: ArmorTypeEnum.STANDARD,
-      });
-      const ferroMech = createTestMech({
-        armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
-      });
-
-      const standardCost = service.calculateCost(standardMech);
-      const ferroCost = service.calculateCost(ferroMech);
-
-      expect(ferroCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should increase cost with stealth armor', () => {
-      const standardMech = createTestMech({
-        armorType: ArmorTypeEnum.STANDARD,
-      });
-      const stealthMech = createTestMech({ armorType: ArmorTypeEnum.STEALTH });
-
-      const standardCost = service.calculateCost(standardMech);
-      const stealthCost = service.calculateCost(stealthMech);
-
-      expect(stealthCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should include equipment costs', () => {
-      const unarmedMech = createTestMech({ equipment: [] });
-      const armedMech = createTestMech({
-        equipment: [
-          createEquipmentSlot('medium-laser', 'rightArm', 0),
-          createEquipmentSlot('ppc', 'leftArm', 0),
-        ],
-      });
-
-      const unarmedCost = service.calculateCost(unarmedMech);
-      const armedCost = service.calculateCost(armedMech);
-
-      expect(armedCost).toBeGreaterThan(unarmedCost);
-    });
-
-    it('should charge more for double heat sinks', () => {
-      const singleHSMech = createTestMech({
-        heatSinkType: HeatSinkType.SINGLE,
-        heatSinkCount: 15,
-        engineRating: 200, // 8 integral, 7 external
-      });
-      const doubleHSMech = createTestMech({
-        heatSinkType: HeatSinkType.DOUBLE_IS,
-        heatSinkCount: 15,
-        engineRating: 200, // 8 integral, 7 external
-      });
-
-      const singleCost = service.calculateCost(singleHSMech);
-      const doubleCost = service.calculateCost(doubleHSMech);
-
-      expect(doubleCost).toBeGreaterThan(singleCost);
-    });
-
-    it('should not charge for integral heat sinks', () => {
-      // Engine rating 250 = 10 integral heat sinks
-      const mech10HS = createTestMech({
-        heatSinkCount: 10,
-        engineRating: 250,
-      });
-      const mech15HS = createTestMech({
-        heatSinkCount: 15,
-        engineRating: 250,
-      });
-
-      const cost10 = service.calculateCost(mech10HS);
-      const cost15 = service.calculateCost(mech15HS);
-
-      // 5 extra external heat sinks should increase cost
-      expect(cost15).toBeGreaterThan(cost10);
-    });
-
-    it('should apply construction multiplier', () => {
-      const mech = createTestMech();
-      const cost = service.calculateCost(mech);
-
-      // Cost should be multiplied by 1.25 construction multiplier
-      // This is implicit - we just verify it's a reasonable value
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle legacy string engine types', () => {
-      const mechXL = createTestMech({ engineType: 'XL' as EngineType });
-      const mechStandard = createTestMech({
-        engineType: 'Standard' as EngineType,
-      });
-
-      const xlCost = service.calculateCost(mechXL);
-      const standardCost = service.calculateCost(mechStandard);
-
-      expect(xlCost).toBeGreaterThan(standardCost);
-    });
-
-    it('should handle XXL engine type', () => {
-      const mechStandard = createTestMech({ engineType: EngineType.STANDARD });
-      const mechXXL = createTestMech({ engineType: EngineType.XXL });
-
-      const standardCost = service.calculateCost(mechStandard);
-      const xxlCost = service.calculateCost(mechXXL);
-
-      expect(xxlCost).toBeGreaterThan(standardCost);
-    });
-  });
-
-  // ===========================================================================
   // calculateHeatProfile Tests
   // ===========================================================================
 
@@ -870,22 +665,18 @@ describe('CalculationService', () => {
       const mech = createTestMech({ tonnage: 20 });
       const totals = service.calculateTotals(mech);
       const bv = service.calculateBattleValue(mech);
-      const cost = service.calculateCost(mech);
 
       expect(totals.maxWeight).toBe(20);
       expect(bv).toBeGreaterThan(0);
-      expect(cost).toBeGreaterThan(0);
     });
 
     it('should handle maximum tonnage (100)', () => {
       const mech = createTestMech({ tonnage: 100 });
       const totals = service.calculateTotals(mech);
       const bv = service.calculateBattleValue(mech);
-      const cost = service.calculateCost(mech);
 
       expect(totals.maxWeight).toBe(100);
       expect(bv).toBeGreaterThan(0);
-      expect(cost).toBeGreaterThan(0);
     });
 
     it('should handle unknown equipment gracefully', () => {
@@ -895,99 +686,7 @@ describe('CalculationService', () => {
 
       // Should not throw
       expect(() => service.calculateBattleValue(mech)).not.toThrow();
-      expect(() => service.calculateCost(mech)).not.toThrow();
       expect(() => service.calculateHeatProfile(mech)).not.toThrow();
-    });
-
-    it('should handle Clan XL engine type', () => {
-      const mech = createTestMech({ engineType: EngineType.XL_CLAN });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Light engine type', () => {
-      const mech = createTestMech({ engineType: EngineType.LIGHT });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Compact engine type', () => {
-      const mech = createTestMech({ engineType: EngineType.COMPACT });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Clan Endo Steel structure', () => {
-      const mech = createTestMech({
-        structureType: InternalStructureType.ENDO_STEEL_CLAN,
-      });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Endo-Composite structure', () => {
-      const mech = createTestMech({
-        structureType: InternalStructureType.ENDO_COMPOSITE,
-      });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Reactive armor', () => {
-      const mech = createTestMech({ armorType: ArmorTypeEnum.REACTIVE });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Reflective armor', () => {
-      const mech = createTestMech({ armorType: ArmorTypeEnum.REFLECTIVE });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Clan Ferro-Fibrous armor', () => {
-      const mech = createTestMech({
-        armorType: ArmorTypeEnum.FERRO_FIBROUS_CLAN,
-      });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Light Ferro-Fibrous armor', () => {
-      const mech = createTestMech({ armorType: ArmorTypeEnum.LIGHT_FERRO });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle Heavy Ferro-Fibrous armor', () => {
-      const mech = createTestMech({ armorType: ArmorTypeEnum.HEAVY_FERRO });
-      const cost = service.calculateCost(mech);
-
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should handle legacy string types for all components', () => {
-      const mech = createTestMech({
-        engineType: 'xxl' as EngineType,
-        gyroType: 'heavy duty' as GyroType,
-        structureType: 'endo steel' as InternalStructureType,
-        armorType: 'ferro fibrous' as ArmorTypeEnum,
-        cockpitType: 'command console' as CockpitType,
-      });
-
-      // Should not throw and produce valid results
-      expect(() => service.calculateCost(mech)).not.toThrow();
-      const cost = service.calculateCost(mech);
-      expect(cost).toBeGreaterThan(0);
     });
 
     it('should handle high heat sink counts', () => {
@@ -1006,7 +705,6 @@ describe('CalculationService', () => {
         walkMP: 1,
       });
 
-      expect(() => service.calculateCost(mech)).not.toThrow();
       expect(() => service.calculateTotals(mech)).not.toThrow();
     });
 
@@ -1016,7 +714,6 @@ describe('CalculationService', () => {
         walkMP: 8,
       });
 
-      expect(() => service.calculateCost(mech)).not.toThrow();
       expect(() => service.calculateTotals(mech)).not.toThrow();
     });
 
@@ -1077,14 +774,6 @@ describe('CalculationService', () => {
 
       expect(typeof bv).toBe('number');
       expect(Number.isFinite(bv)).toBe(true);
-    });
-
-    it('calculateCost should return a number', () => {
-      const mech = createTestMech();
-      const cost = service.calculateCost(mech);
-
-      expect(typeof cost).toBe('number');
-      expect(Number.isFinite(cost)).toBe(true);
     });
   });
 });

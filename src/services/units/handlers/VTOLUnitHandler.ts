@@ -337,32 +337,6 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
 
     return Math.round(bv);
   }
-
-  /**
-   * Calculate VTOL cost
-   */
-  protected calculateTypeSpecificCost(unit: IVTOL): number {
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 15000;
-
-    // Engine cost
-    const engineRating = computeEngineRating(
-      unit.tonnage,
-      unit.movement.cruiseMP,
-      GroundMotionType.VTOL,
-    );
-    cost += engineRating * 6000;
-
-    // Rotor cost
-    cost += unit.tonnage * 40000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================

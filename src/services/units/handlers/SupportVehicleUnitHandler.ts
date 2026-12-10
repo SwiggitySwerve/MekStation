@@ -478,36 +478,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
 
     return Math.round(bv);
   }
-
-  /**
-   * Calculate support vehicle cost
-   */
-  protected calculateTypeSpecificCost(unit: ISupportVehicle): number {
-    // Support vehicles are cheaper than combat vehicles
-    let cost = 0;
-
-    // Base chassis cost
-    cost += unit.tonnage * 5000;
-
-    // Engine cost (if mobile)
-    if (unit.movement.cruiseMP > 0) {
-      const engineRating = computeStoredVehicleEngineRating(
-        unit.tonnage,
-        unit.movement.cruiseMP,
-        unit.motionType,
-        true,
-      );
-      cost += engineRating * 2000;
-    }
-
-    // Armor cost (cheaper BAR armor)
-    cost += unit.totalArmorPoints * 5000 * (unit.barRating / 10);
-
-    // Cargo capacity cost
-    cost += unit.cargoCapacity * 1000;
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================

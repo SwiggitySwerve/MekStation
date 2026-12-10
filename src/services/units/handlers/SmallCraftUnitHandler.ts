@@ -298,28 +298,6 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
   protected calculateTypeSpecificBV(unit: ISmallCraft): number {
     return calculateAerospaceBVFromUnit(unit).final;
   }
-
-  /**
-   * Calculate small craft cost
-   */
-  protected calculateTypeSpecificCost(unit: ISmallCraft): number {
-    let cost = 0;
-
-    // Base cost per ton
-    cost += unit.tonnage * 30000;
-
-    // Engine cost
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    cost += thrustRating * 8000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Crew quarters and life support
-    cost += (unit.crew + unit.passengers) * 10000;
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================

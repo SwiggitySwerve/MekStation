@@ -20,16 +20,15 @@ const previewFailure = (message, cause) => {
 };
 
 /**
- * The record sheet's BV and cost, accepted only if the preview's own calculation succeeded and produced that BV.
+ * The record sheet's BV (and optional cost), accepted only if the preview's own calculation succeeded and produced that BV.
  *
- * recordSheetPreview.logic's calculateBattleValueAndCost catches a throwing calculation and returns { 0, 0 }, and the
+ * recordSheetPreview.logic's calculateBattleValue catches a throwing calculation and returns 0, and the
  * sheet extractor does `battleValue || 0`, so a failure reaches the sheet as a plain 0. `calculation` is what the mechBV
  * calculator probe saw during the preview render: `{ result, error }`, or null if no calculation ran. Each of these is a
  * harness failure (ObservationError, stage 'preview', infrastructure), never a value:
  *   - no calculation ran (the projection failed before calculating, or the registry was not ready);
  *   - the calculation threw;
- *   - the sheet was handed a BV that is not the one the calculation produced (its cost calculation failed after the BV
- *     succeeded, or the value was replaced).
+ *   - the sheet was handed a BV that is not the one the calculation produced (the value was replaced).
  * A calculation that succeeded with a real 0 is a value.
  */
 function checkSheetCalculation(header, calculation) {
@@ -44,9 +43,11 @@ function checkSheetCalculation(header, calculation) {
     );
   if (calculation.result.bv !== header.battleValue)
     throw previewFailure(
-      `The sheet was handed BV ${header.battleValue} but its calculation produced ${calculation.result.bv} (its cost calculation failed, or the value was replaced)`,
+      `The sheet was handed BV ${header.battleValue} but its calculation produced ${calculation.result.bv} (the value was replaced)`,
     );
-  return { bv: header.battleValue, cost: header.cost };
+  return header.cost !== undefined
+    ? { bv: header.battleValue, cost: header.cost }
+    : { bv: header.battleValue };
 }
 
 /**

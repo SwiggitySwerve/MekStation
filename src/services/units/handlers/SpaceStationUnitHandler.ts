@@ -27,7 +27,6 @@ import {
 } from './capitalShipHandlerShared';
 import {
   calculateSpaceStationBV,
-  calculateSpaceStationCost,
   validateSpaceStation,
 } from './SpaceStationUnitHandler.calculations';
 import {
@@ -203,10 +202,6 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
 
   protected calculateTypeSpecificBV(unit: ISpaceStation): number {
     return calculateSpaceStationBV(unit);
-  }
-
-  protected calculateTypeSpecificCost(unit: ISpaceStation): number {
-    return calculateSpaceStationCost(unit);
   }
 }
 

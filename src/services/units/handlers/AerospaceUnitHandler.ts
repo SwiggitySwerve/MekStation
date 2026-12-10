@@ -240,30 +240,6 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
   protected calculateTypeSpecificBV(unit: IAerospace): number {
     return calculateAerospaceBVFromUnit(unit).final;
   }
-
-  /**
-   * Calculate aerospace cost
-   */
-  protected calculateTypeSpecificCost(unit: IAerospace): number {
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 50000;
-
-    // Engine cost
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    cost += thrustRating * 10000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Avionics/cockpit
-    cost += 200000;
-
-    // Equipment cost would be added here
-
-    return Math.round(cost);
-  }
 }
 
 // ============================================================================

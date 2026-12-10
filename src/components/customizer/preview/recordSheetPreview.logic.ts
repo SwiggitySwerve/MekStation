@@ -29,7 +29,6 @@ export interface BattleMechPreviewProjection {
   readonly walkMP: number;
   readonly runMP: number;
   readonly battleValue: number;
-  readonly cost: number;
 }
 
 export function getMovementProfile(
@@ -47,26 +46,23 @@ export function getMovementProfile(
   };
 }
 
-function calculateBattleValueAndCost(editableMech: IEditableMech): {
-  battleValue: number;
-  cost: number;
-} {
+function calculateBattleValue(editableMech: IEditableMech): number {
   try {
-    const calculationService = getCalculationService();
-    return {
-      battleValue: calculationService.calculateBattleValue(editableMech),
-      cost: calculationService.calculateCost(editableMech),
-    };
+    return getCalculationService().calculateBattleValue(editableMech);
   } catch (error) {
-    logger.warn('Failed to calculate BV/cost:', error);
-    return { battleValue: 0, cost: 0 };
+    logger.warn('Failed to calculate BV:', error);
+    return 0;
   }
 }
 
 /**
  * Project the current BattleMech editor state once for every record-sheet
  * consumer. Canvas rendering, PDF export, and printing must all use the
- * returned unitConfig so their armor, critical slots, BV, and cost cannot drift.
+ * returned unitConfig so their armor, critical slots, and BV cannot drift.
+ *
+ * The projection deliberately carries no C-bill cost. Unit C-bill cost is not
+ * computed until the MegaMek cost calculators are ported, so the sheet omits
+ * cost (absent = not calculated) rather than emitting a placeholder or 0.
  */
 export function buildBattleMechPreviewProjection(
   state: PreviewUnitState,
@@ -80,14 +76,8 @@ export function buildBattleMechPreviewProjection(
     state.cockpitType,
   );
   const editableMech = buildEditableMech(state, walkMP);
-  const { battleValue, cost } = calculateBattleValueAndCost(editableMech);
-  const unitConfig = buildPreviewUnitConfig(
-    state,
-    walkMP,
-    runMP,
-    battleValue,
-    cost,
-  );
+  const battleValue = calculateBattleValue(editableMech);
+  const unitConfig = buildPreviewUnitConfig(state, walkMP, runMP, battleValue);
 
   return {
     editableMech,
@@ -95,6 +85,5 @@ export function buildBattleMechPreviewProjection(
     walkMP,
     runMP,
     battleValue,
-    cost,
   };
 }

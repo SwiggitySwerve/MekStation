@@ -11,7 +11,7 @@ MekStation is a comprehensive unit construction application that implements offi
 - Armor allocation with visual diagram and auto-allocation
 - Record sheet live preview and PDF export using MegaMek templates
 - SQLite-backed custom unit persistence with version history and JSON export
-- Unit metrics: BV 2.0, C-Bill cost, rules level
+- Unit metrics: BV 2.0, rules level (unit C-Bill cost is not computed until the MegaMek cost calculators are ported)
 - Tech base support: Inner Sphere, Clan, Mixed
 - Era filtering across all canonical eras
 
@@ -33,7 +33,7 @@ MekStation is a comprehensive unit construction application that implements offi
 ### Unit Metrics System (December 2025)
 
 - Battle Value 2.0 calculations
-- C-Bill cost formulas per TechManual
+- Unit C-Bill cost is not computed (retired pending the MegaMek cost calculator port)
 - Rules level classification (Intro, Standard, Advanced, Experimental)
 
 ## Architecture
