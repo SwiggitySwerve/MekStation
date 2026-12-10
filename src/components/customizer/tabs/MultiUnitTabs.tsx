@@ -29,7 +29,7 @@ import { CustomizerCommandBar } from '../CustomizerCommandBar';
 import { UnitEditControls } from '../shared/UnitEditControls';
 import { UnitEditStatusSlotContext } from '../shared/UnitEditStatusSlot';
 import { UnitSaveAction, UnitSaveSummary } from '../shared/UnitSaveSummary';
-import { getEquipmentDataUnavailableReason } from '../shared/unitStatStatus';
+import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
 
 // Lazy-load the two heaviest vault dialogs (~360 + ~300 LOC pulling
 // CSV/JSON parsers, Zod, and Toast plumbing). They only mount when
@@ -137,8 +137,7 @@ export function TargetedSaveUnitDialog(
     status: catalogStatus,
     blockedReason:
       catalogStatus === 'failed'
-        ? (catalogError?.message ??
-          getEquipmentDataUnavailableReason(undefined))
+        ? getEquipmentDataUnavailableDetail(catalogError?.message)
         : null,
   };
   const state =

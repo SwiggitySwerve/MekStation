@@ -1,5 +1,7 @@
 import {
+  describeHeat,
   getBattleValueReadout,
+  getEquipmentDataUnavailableDetail,
   getEquipmentDataUnavailableReason,
   getHeatReadout,
 } from '../unitStatStatus';
@@ -14,6 +16,31 @@ describe('getEquipmentDataUnavailableReason', () => {
     );
     expect(getEquipmentDataUnavailableReason(undefined)).toBe(
       'Equipment data unavailable',
+    );
+  });
+});
+
+describe('getEquipmentDataUnavailableDetail', () => {
+  it('is the load error itself, else the not-loaded reason', () => {
+    expect(getEquipmentDataUnavailableDetail('index.json: 500')).toBe(
+      'index.json: 500',
+    );
+    expect(getEquipmentDataUnavailableDetail(undefined)).toBe(
+      'Equipment data unavailable',
+    );
+    expect(getEquipmentDataUnavailableDetail('')).toBe(
+      'Equipment data unavailable',
+    );
+  });
+});
+
+describe('describeHeat when heat is unavailable', () => {
+  it('explains with the same detail as the BV readout', () => {
+    expect(describeHeat(undefined, 10)).toBe(
+      'Heat unavailable: Equipment data unavailable',
+    );
+    expect(describeHeat(undefined, 10, undefined, 'boom')).toBe(
+      'Heat unavailable: boom',
     );
   });
 });
@@ -38,6 +65,7 @@ describe('getBattleValueReadout', () => {
       text: 'Unavailable',
       status: 'warning',
       unavailableReason: "Can't load equipment data",
+      detail: 'boom',
     });
   });
 
@@ -46,6 +74,7 @@ describe('getBattleValueReadout', () => {
       text: 'Unavailable',
       status: 'warning',
       unavailableReason: 'Equipment data unavailable',
+      detail: 'Equipment data unavailable',
     });
   });
 });
@@ -64,6 +93,7 @@ describe('getHeatReadout', () => {
       text: 'Unavailable',
       status: 'warning',
       unavailableReason: "Can't load equipment data",
+      detail: 'boom',
     });
   });
 
@@ -72,6 +102,7 @@ describe('getHeatReadout', () => {
       text: 'Unavailable',
       status: 'warning',
       unavailableReason: 'Equipment data unavailable',
+      detail: 'Equipment data unavailable',
     });
   });
 });

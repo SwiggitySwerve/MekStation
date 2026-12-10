@@ -109,6 +109,8 @@ export interface BattleValueReadout {
   readonly status: StatStatus;
   /** Short reason when BV is unavailable because equipment data is. */
   readonly unavailableReason?: string;
+  /** Tooltip text when unavailable: the load error, else the short reason. */
+  readonly detail?: string;
 }
 
 export function getBattleValueReadout(
@@ -124,16 +126,33 @@ export function getBattleValueReadout(
     text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
     status: 'warning',
     unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
+    detail: getEquipmentDataUnavailableDetail(equipmentDataError),
   };
+}
+
+/** A load error means the load failed; no error means it has not finished. */
+export function equipmentDataLoadFailed(
+  equipmentDataError: string | undefined,
+): equipmentDataError is string {
+  return Boolean(equipmentDataError);
 }
 
 /** Why a figure that needs equipment data is missing: a failed load or not loaded yet. */
 export function getEquipmentDataUnavailableReason(
   equipmentDataError: string | undefined,
 ): string {
-  return equipmentDataError
+  return equipmentDataLoadFailed(equipmentDataError)
     ? "Can't load equipment data"
     : 'Equipment data unavailable';
+}
+
+/** The longer explanation (tooltips, a blocked save): the load error itself, else the short reason. */
+export function getEquipmentDataUnavailableDetail(
+  equipmentDataError: string | undefined,
+): string {
+  return equipmentDataLoadFailed(equipmentDataError)
+    ? equipmentDataError
+    : getEquipmentDataUnavailableReason(equipmentDataError);
 }
 
 /** What every heat-generated readout shows; the one place that decides "unavailable". */
@@ -142,6 +161,8 @@ export interface HeatReadout {
   readonly status: StatStatus;
   /** Short reason when heat is unavailable because equipment data is. */
   readonly unavailableReason?: string;
+  /** Tooltip text when unavailable: the load error, else the short reason. */
+  readonly detail?: string;
 }
 
 /** Heat generated is undefined exactly when the heat profile needs equipment data it can't get. */
@@ -156,6 +177,7 @@ export function getHeatReadout(
     text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
     status,
     unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
+    detail: getEquipmentDataUnavailableDetail(equipmentDataError),
   };
 }
 
@@ -212,12 +234,10 @@ export function describeHeat(
   generated: number | undefined,
   dissipation: number,
   generation?: IHeatGeneration,
-  unavailableReason?: string,
+  equipmentDataError?: string,
 ): string {
   if (generated === undefined) {
-    return unavailableReason
-      ? `Heat unavailable: ${unavailableReason}`
-      : `Heat unavailable / ${dissipation} dissipation.`;
+    return `Heat unavailable: ${getEquipmentDataUnavailableDetail(equipmentDataError)}`;
   }
   const excess = getHeatExcess(generated, dissipation);
   const balance = `${describeHeatBalance(generated, dissipation, generation)}.`;

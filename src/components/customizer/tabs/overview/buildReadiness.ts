@@ -27,9 +27,11 @@ import {
 } from '@/components/customizer/shared/buildStatusSummary';
 import {
   describeSlotFill,
+  equipmentDataLoadFailed,
   getCapacityStatus,
   getHeatNote,
-  getHeatStatus,
+  getHeatReadout,
+  type HeatReadout,
   getSlotFillStatus,
   getStatusNotes,
   getWeightStatus,
@@ -89,6 +91,8 @@ export interface ReadinessInput {
   readonly maxArmorPoints: number;
   readonly heatGenerated: number | undefined;
   readonly heatDissipation: number;
+  /** Equipment catalog load error, when the load failed. */
+  readonly equipmentDataError?: string;
   readonly equipmentCount: number;
   /** Instance ids of mounted equipment without assigned critical slots. */
   readonly unplacedInstanceIds: readonly string[];
@@ -270,14 +274,16 @@ function armorSentence(input: ReadinessInput, status: StatStatus): string {
  * so the two never repeat the same sentence.
  */
 function heatSentence(
-  heatGenerated: number | undefined,
-  status: StatStatus,
+  heat: HeatReadout,
+  equipmentDataError: string | undefined,
   titled: boolean,
 ): string {
-  if (heatGenerated === undefined) {
-    return 'Heat profile unavailable until equipment data loads.';
+  if (heat.unavailableReason !== undefined) {
+    return equipmentDataLoadFailed(equipmentDataError)
+      ? `${heat.unavailableReason}; heat profile unavailable.`
+      : 'Heat profile unavailable until equipment data loads.';
   }
-  if (status === 'normal') return 'Dissipation covers a full-fire turn.';
+  if (heat.status === 'normal') return 'Dissipation covers a full-fire turn.';
   // "Runs 11 heat over dissipation" already says it runs hot.
   return titled
     ? 'Legal, but add heat sinks to run cool.'
@@ -327,7 +333,12 @@ export function getReadinessRows(
     input.armorPoints,
     input.maxArmorPoints,
   );
-  const heatStatus = getHeatStatus(input.heatGenerated, input.heatDissipation);
+  const heat = getHeatReadout(
+    input.heatGenerated,
+    input.heatDissipation,
+    input.equipmentDataError,
+  );
+  const heatStatus = heat.status;
   // Slot rule results about an unplaced item belong to the Unplaced row.
   const unplacedFields = new Set(
     input.unplacedInstanceIds.map((id) => `criticalSlots.${id}`),
@@ -407,8 +418,8 @@ export function getReadinessRows(
         label: heatTitle ?? 'Heat',
         status: heatStatus,
         sentence: heatSentence(
-          input.heatGenerated,
-          heatStatus,
+          heat,
+          input.equipmentDataError,
           heatTitle !== null,
         ),
         tabId: 'structure',

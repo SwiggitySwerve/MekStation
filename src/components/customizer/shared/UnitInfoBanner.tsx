@@ -206,10 +206,7 @@ export function UnitInfoBanner({
             label="BV"
             value={battleValue.text}
             status={battleValue.status}
-            title={
-              battleValue.unavailableReason &&
-              (stats.equipmentDataError ?? battleValue.unavailableReason)
-            }
+            title={battleValue.detail}
           />
         </div>
       </div>

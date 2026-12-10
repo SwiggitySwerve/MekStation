@@ -682,10 +682,7 @@ export function VehicleStatusBar({
             BV {bvReadout.text}
           </span>
         ) : bvReadout.unavailableReason ? (
-          <span
-            className="text-warning font-medium"
-            title={catalogErrorMessage ?? bvReadout.unavailableReason}
-          >
+          <span className="text-warning font-medium" title={bvReadout.detail}>
             BV {bvReadout.text}
           </span>
         ) : null}

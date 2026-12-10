@@ -382,6 +382,51 @@ describe('UnitInfoBanner', () => {
     expect(heatCell).toHaveTextContent('/ 10');
     expect(heatCell).not.toHaveTextContent(/^Heat0/);
   });
+
+  it('explains heat and BV with the same words while equipment data has not loaded', () => {
+    render(
+      <UnitInfoBanner
+        stats={createStats({
+          battleValue: undefined,
+          heatGenerated: undefined,
+          heatDissipation: 10,
+          equipmentDataUnavailable: true,
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('unit-info-stat-heat')).toHaveAttribute(
+      'title',
+      'Heat unavailable: Equipment data unavailable',
+    );
+    expect(screen.getByTestId('unit-info-stat-bv')).toHaveAttribute(
+      'title',
+      'Equipment data unavailable',
+    );
+  });
+
+  it('explains heat and BV with the load error after a failed load', () => {
+    render(
+      <UnitInfoBanner
+        stats={createStats({
+          battleValue: undefined,
+          heatGenerated: undefined,
+          heatDissipation: 10,
+          equipmentDataUnavailable: true,
+          equipmentDataError: 'weapons/energy-ppc.json: 503',
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('unit-info-stat-heat')).toHaveAttribute(
+      'title',
+      'Heat unavailable: weapons/energy-ppc.json: 503',
+    );
+    expect(screen.getByTestId('unit-info-stat-bv')).toHaveAttribute(
+      'title',
+      'weapons/energy-ppc.json: 503',
+    );
+  });
   it('keeps seven cells, with movement and conditional Run+ in one, in the compact workbench', () => {
     const { rerender } = render(
       <UnitInfoBanner stats={createStats()} compact />,
