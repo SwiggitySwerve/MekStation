@@ -145,9 +145,15 @@ export function importSpecifiers(
  * Every value-level declaration (function, variable with initializer, class
  * method/property/accessor, or object-literal function property) with its
  * identifier name and 1-based line number. Type-only interface signatures,
- * imports, and re-exports are excluded so callers and barrels do not trigger
- * single-owner definition checks.
+ * bodiless declarations (`declare function`, overloads, abstract methods),
+ * aliases (`const f = owner.f`), imports, and re-exports are excluded so
+ * callers and barrels do not trigger single-owner definition checks.
  */
+/** `const f = g` or `const f = owner.f`: a name bound to an existing value, not a new body. */
+function isAliasInitializer(init: ts.Expression): boolean {
+  return ts.isIdentifier(init) || ts.isPropertyAccessExpression(init);
+}
+
 export function declaredSymbolNames(
   sf: ts.SourceFile,
 ): { name: string; line: number }[] {
@@ -160,16 +166,18 @@ export function declaredSymbolNames(
     }
   };
   const visit = (node: ts.Node): void => {
-    if (ts.isFunctionDeclaration(node) && node.name) {
+    if (ts.isFunctionDeclaration(node) && node.name && node.body) {
       record(node.name);
     } else if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.initializer
+      node.initializer &&
+      !isAliasInitializer(node.initializer)
     ) {
       record(node.name);
+    } else if (ts.isMethodDeclaration(node)) {
+      if (node.body) record(node.name);
     } else if (
-      ts.isMethodDeclaration(node) ||
       ts.isPropertyDeclaration(node) ||
       ts.isGetAccessorDeclaration(node) ||
       ts.isSetAccessorDeclaration(node)

@@ -133,7 +133,8 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
     scope: ['src/'],
     pattern:
-      /(?:construction\/techBaseValidation|\b(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
+      // A module specifier naming the retired file, or a new definition of one of its exports.
+      /(?:['"][^'"\s]*construction\/techBaseValidation(?:\.[cm]?[jt]sx?)?['"]|\b(?:function|const|let|var|class)\s+(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
     allow: [],
   },
   {

@@ -971,4 +971,54 @@ describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
       }),
     ]);
   });
+
+  it('ignores bodiless declarations and aliases of the owner', () => {
+    const root = plant({
+      'src/types/movement.d.ts':
+        'export declare function calculateWalkMP(rating: number, tonnage: number): number;\n',
+      'src/hooks/useMoves.ts': [
+        "import * as owner from '@/utils/construction/movementCalculations';",
+        "import { calculateWalkMP as walk } from '@/utils/construction/engineCalculations';",
+        'const calculateRunMP = owner.calculateRunMP;',
+        'const calculateWalkMP = walk;',
+        'export abstract class Base { abstract calculateArmorWeight(p: number): number; }',
+        'export function calculateGyroWeight(r: number): number;',
+        'export { calculateRunMP, calculateWalkMP };',
+      ].join('\n'),
+    });
+    expect(audit(root)).toEqual([]);
+  });
+
+  it('still flags an overload whose implementation has a body', () => {
+    const root = plant({
+      'src/hooks/useMoves.ts': [
+        'export function calculateGyroWeight(r: number): number;',
+        'export function calculateGyroWeight(r: number): number { return Math.ceil(r / 100); }',
+      ].join('\n'),
+    });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({
+        rule: 'construction-gyro-weight-owner',
+        file: 'src/hooks/useMoves.ts',
+        line: 2,
+      }),
+    ]);
+  });
+});
+
+describe('retired-construction-tech-base-validation', () => {
+  const file = 'src/stores/unit/useUnitTechBaseStore.ts';
+  it.each([
+    ["const m = require('@/utils/construction/techBaseValidation');", true],
+    ["export * from '../utils/construction/techBaseValidation.ts';", true],
+    ['export function getAvailableEngineTypes() { return []; }', true],
+    ['export const getAvailableArmorTypes = () => [];', true],
+    ['const types = picker.getAvailableEngineTypes();', false],
+    ["throw new Error('moved from construction/techBaseValidation');", false],
+  ])('`%s` fires = %s', (line, fires) => {
+    const root = plant({ [file]: `export {};\n${line}\n` });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(
+      fires ? ['retired-construction-tech-base-validation'] : [],
+    );
+  });
 });
