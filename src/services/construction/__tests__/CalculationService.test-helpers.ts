@@ -75,12 +75,13 @@ const mockEquipment: Map<
 ]);
 
 let mockRegistryReady = true;
+const mockInitialize = jest.fn().mockResolvedValue('ready');
 
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
     getError: () => null,
-    initialize: jest.fn().mockResolvedValue(undefined),
+    initialize: mockInitialize,
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());
       if (equipment) {
@@ -165,6 +166,7 @@ describe('CalculationService', () => {
     _resetCalculationService();
     service = getCalculationService();
     mockRegistryReady = true;
+    mockInitialize.mockClear();
   });
 
   afterEach(() => {
@@ -653,6 +655,18 @@ describe('CalculationService', () => {
 
       expect(xxlCost).toBeGreaterThan(standardCost);
     });
+
+    it('refuses to report cost before the registry is ready', () => {
+      mockRegistryReady = false;
+      const mech = createTestMech({
+        equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
+      });
+
+      expect(() => service.calculateCost(mech)).toThrow(
+        EquipmentRegistryNotReadyError,
+      );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ===========================================================================
@@ -762,6 +776,7 @@ describe('CalculationService', () => {
       expect(() => service.calculateHeatProfile(mech)).toThrow(
         EquipmentRegistryNotReadyError,
       );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
     });
 
     it('should handle improved jump jets', () => {

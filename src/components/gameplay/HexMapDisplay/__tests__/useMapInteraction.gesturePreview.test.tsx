@@ -214,6 +214,25 @@ describe('map camera gesture preview', () => {
     expect(layer().style.transform).toBe('');
   });
 
+  // A layer kept promoted at rest costs the map and the controls over it
+  // LCD text antialiasing (Chrome disallows it on a will-change: transform
+  // layer and on content composited over one), so it is promoted only while
+  // a preview transform is drawn.
+  it('promotes the board layer only while a gesture preview is drawn', () => {
+    const { interaction } = renderMap();
+    act(() => interaction().zoomTo(2));
+    expect(layer().style.willChange).toBe('');
+
+    fireEvent.mouseDown(grid(), { button: 0, clientX: 200, clientY: 150 });
+    expect(layer().style.willChange).toBe('');
+    fireEvent.mouseMove(grid(), { buttons: 1, clientX: 230, clientY: 160 });
+    expect(layer().style.willChange).toBe('transform');
+
+    fireEvent.mouseUp(grid());
+    expect(layer().style.transform).toBe('');
+    expect(layer().style.willChange).toBe('');
+  });
+
   it('keeps the drag when something else re-renders the map mid-gesture', () => {
     const { interaction, rerender } = renderMap();
     act(() => interaction().zoomTo(2));

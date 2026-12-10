@@ -47,20 +47,33 @@ export function getMovementProfile(
   };
 }
 
+/** A failed calculation is unavailable (undefined), never a silent 0. */
+function tryCalculate(
+  label: string,
+  calculate: () => number,
+): number | undefined {
+  try {
+    return calculate();
+  } catch (error) {
+    logger.warn(`Failed to calculate ${label}:`, error);
+    return undefined;
+  }
+}
+
 function calculateBattleValueAndCost(editableMech: IEditableMech): {
   battleValue: number | undefined;
   cost: number | undefined;
 } {
-  try {
-    const calculationService = getCalculationService();
-    return {
-      battleValue: calculationService.calculateBattleValue(editableMech),
-      cost: calculationService.calculateCost(editableMech),
-    };
-  } catch (error) {
-    logger.warn('Failed to calculate BV/cost:', error);
-    return { battleValue: undefined, cost: undefined };
-  }
+  const calculationService = getCalculationService();
+  // Separate, so a cost failure (registry not ready) does not also drop the BV.
+  return {
+    battleValue: tryCalculate('BV', () =>
+      calculationService.calculateBattleValue(editableMech),
+    ),
+    cost: tryCalculate('cost', () =>
+      calculationService.calculateCost(editableMech),
+    ),
+  };
 }
 
 /**

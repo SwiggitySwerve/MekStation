@@ -183,6 +183,9 @@ export function useMapGesturePreview({
       layer.style.transform = isIdentity
         ? ''
         : `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+      // Own compositor layer only while a preview is drawn: at rest it would
+      // cost the board and the controls over it LCD text antialiasing.
+      layer.style.willChange = isIdentity ? '' : 'transform';
       const margin = overscanRef.current;
       if (
         rebaseIfUncovered &&

@@ -10,19 +10,37 @@ import { EquipmentCategory } from '@/types/equipment';
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: jest.fn(() => ({ isReady: true })),
 }));
+let mockHeatThrows = false;
+
 jest.mock('@/services/construction/CalculationService', () => ({
   getCalculationService: () => ({
     calculateBattleValue: () => 2000,
-    calculateHeatProfile: () => ({
-      heatGenerated: 29,
-      heatDissipated: 10,
-      netHeat: 19,
-      alphaStrikeHeat: 27,
-      movementHeat: 2,
-      movementMode: 'running',
-    }),
+    calculateHeatProfile: () => {
+      if (mockHeatThrows) {
+        throw new Error('Equipment registry is not ready');
+      }
+      return {
+        heatGenerated: 29,
+        heatDissipated: 10,
+        netHeat: 19,
+        alphaStrikeHeat: 27,
+        movementHeat: 2,
+        movementMode: 'running',
+      };
+    },
   }),
 }));
+
+beforeEach(() => {
+  mockHeatThrows = false;
+  jest.mocked(useEquipmentRegistry).mockReturnValue({
+    status: 'ready',
+    isReady: true,
+    recheckReady: jest.fn(),
+    error: null,
+    retry: jest.fn(),
+  });
+});
 
 function input(configuration = MechConfiguration.BIPED) {
   const state = createNewUnitStore({
@@ -130,4 +148,15 @@ test('failed registry surfaces unavailable error state instead of zero BV or hea
   expect(result.current.unitStats.equipmentDataError).toContain(
     'weapons/energy-ppc.json',
   );
+});
+
+test('a heat calculation that throws while the registry is ready shows unavailable, not 0', () => {
+  mockHeatThrows = true;
+  const values = input();
+  const { result } = renderHook(() => useUnitEditorRoutingStats(values));
+  expect(result.current.unitStats.heatGenerated).toBeUndefined();
+  expect(result.current.unitStats.heatGeneration).toBeUndefined();
+  expect(result.current.unitStats.equipmentDataUnavailable).toBe(true);
+  expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.equipmentDataUnavailable).toBe(true);
 });

@@ -556,37 +556,45 @@ test.describe('Gameplay Navigation', () => {
     expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(navBox!.y);
   });
 
-  test('should keep a focused campaign action above the mobile bottom navigation', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.route('**/api/campaigns', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '[]',
+  // page.route never sees a request the service worker handles. Once the
+  // worker controls the page (it claims on first install), GET
+  // /api/campaigns goes through it to the real server, and the empty-list
+  // mock is skipped (Nightly 48476967629).
+  test.describe('with the campaign list mocked empty', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    test('should keep a focused campaign action above the mobile bottom navigation', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.route('**/api/campaigns', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: '[]',
+        });
       });
-    });
-    await page.goto('/gameplay/campaigns');
-    await waitForHydration(page);
+      await page.goto('/gameplay/campaigns');
+      await waitForHydration(page);
 
-    const createButton = page.getByRole('button', {
-      name: 'Create First Campaign',
-    });
-    const bottomNav = page.getByRole('navigation', {
-      name: /mobile navigation/i,
-    });
-    await expect(createButton).toBeVisible();
-    await expect(bottomNav).toBeVisible();
+      const createButton = page.getByRole('button', {
+        name: 'Create First Campaign',
+      });
+      const bottomNav = page.getByRole('navigation', {
+        name: /mobile navigation/i,
+      });
+      await expect(createButton).toBeVisible();
+      await expect(bottomNav).toBeVisible();
 
-    await createButton.focus();
-    await expect(createButton).toBeFocused();
+      await createButton.focus();
+      await expect(createButton).toBeFocused();
 
-    const buttonBox = await createButton.boundingBox();
-    const navBox = await bottomNav.boundingBox();
-    expect(buttonBox).not.toBeNull();
-    expect(navBox).not.toBeNull();
-    expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(navBox!.y);
+      const buttonBox = await createButton.boundingBox();
+      const navBox = await bottomNav.boundingBox();
+      expect(buttonBox).not.toBeNull();
+      expect(navBox).not.toBeNull();
+      expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(navBox!.y);
+    });
   });
 
   test('should show gameplay section with all items in mobile sidebar', async ({
