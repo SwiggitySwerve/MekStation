@@ -87,6 +87,23 @@ export function nightlyFlowHits(head, changed) {
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+/**
+ * Live specs that never run on PRs: those only in nightly-tier flows, and the
+ * nightly-only-by-design list. Other triggers drop them and ask for a branch
+ * Nightly instead (§69).
+ */
+export function nightlyOnlySpecs(map) {
+  const selectable = new Set(prFlows(map).flatMap((flow) => flow.specs));
+  return new Set(
+    [
+      ...map.flows
+        .filter(({ tier }) => tier === 'nightly')
+        .flatMap((flow) => flow.specs),
+      ...map['nightly-only-by-design'].map(({ spec }) => spec),
+    ].filter((spec) => !selectable.has(spec)),
+  );
+}
+
 // These tooling projects require explicit env selection and do not run nightly.
 export const ENV_GATED_TOOLING = new Set([
   'e2e/flow-audits.spec.ts', // MEKSTATION_FLOW_ID

@@ -30,6 +30,7 @@ import {
   SHARED_FLOWS,
   flowSpecsForChanges,
   nightlyFlowHits,
+  nightlyOnlySpecs,
 } from '../playwright/shared-flows.mjs';
 import {
   LIMIT,
@@ -495,17 +496,31 @@ export function detect(root, env, base = 'HEAD^1', head = 'HEAD') {
 // The merge ref's first parent is the PR base. Depth 2 supplies both ends
 // and their merge base, so base...head needs no unbounded history fetch.
 // Env-gated tooling specs have no tests in the PR census, so the planner
-// would throw on them.
+// would throw on them. Nightly-only specs never run on PRs; they come back in
+// `nightly` so the log can ask for a branch Nightly (§69).
 export function dataSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
   const range = `${base}...${head}`;
   const files = changedUnitFiles(range, { repo: root });
-  return refsForFiles(root, files, {
+  const { specs } = refsForFiles(root, files, {
     range,
     exclude: [
       ...CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
       ...ENV_GATED_TOOLING,
     ],
-  }).specs;
+  });
+  if (!specs.length) return { specs, nightly: [] };
+  const map = JSON.parse(
+    execFileSync('git', ['show', `${head}:${SHARED_FLOWS}`], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    }),
+  );
+  const nightlyOnly = nightlyOnlySpecs(map);
+  return {
+    specs: specs.filter((spec) => !nightlyOnly.has(spec)),
+    nightly: specs.filter((spec) => nightlyOnly.has(spec)),
+  };
 }
 
 // The flow-keyed trigger: changed paths to PR-tier flows in the shared-flow
@@ -549,11 +564,12 @@ if (
   const fixed = new Set(
     CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
   );
-  const dataSpecs = pr
-    ? [...new Set([...dataSpecsForDiff(root, base, head), ...flows.specs])]
-        .filter((spec) => !fixed.has(spec))
-        .sort()
-    : [];
+  const data = pr
+    ? dataSpecsForDiff(root, base, head)
+    : { specs: [], nightly: [] };
+  const dataSpecs = [...new Set([...data.specs, ...flows.specs])]
+    .filter((spec) => !fixed.has(spec))
+    .sort();
   const lines = GATES.map(
     (gate) => `${gate}=${gates[gate] ? 'true' : 'false'}`,
   );
@@ -568,6 +584,10 @@ if (
   for (const { id, file } of flows.nightly)
     console.log(
       `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+    );
+  if (data.nightly.length)
+    console.log(
+      `::warning title=Branch Nightly required::changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
     );
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).

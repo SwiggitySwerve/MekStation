@@ -89,7 +89,10 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
   merge: `multiplayer-session` (the full set; `multiplayer-session-pr` is the
   five-spec PR subset) and `campaign-persistence-sweep` (968 s, more than a PR
   task's 10 minutes). Detect Changes shows each nightly-tier hit as a `Branch Nightly required`
-  warning annotation (`nightly flow <id> hit by <file>`).
+  warning annotation (`nightly flow <id> hit by <file>`). The literal unit-data
+  trigger (`unit-spec-refs.mjs`) follows the same rule: it drops env-gated
+  tooling, and lists nightly-only specs that name a changed unit in one such
+  warning instead of running them.
 - PR listings and runs leave out `@E2E-19|@E2E-25` as Nightly does: those
   privacy-pack rows need the combat-journal arm only Nightly's armed step sets.
 - A PR that changes this file runs every `pr`-tier flow whose `tier`, `paths`
