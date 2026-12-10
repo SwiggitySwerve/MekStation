@@ -1,12 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 
+import { assertPortNotReserved } from './src/lib/server/reservedPorts.js';
+
 const e2ePort = Number.parseInt(process.env.MEKSTATION_E2E_PORT ?? '3600', 10);
 if (!Number.isInteger(e2ePort) || e2ePort < 1 || e2ePort > 65535) {
   throw new Error(
     `Invalid MEKSTATION_E2E_PORT: ${process.env.MEKSTATION_E2E_PORT}`,
   );
 }
+assertPortNotReserved(e2ePort, 'MEKSTATION_E2E_PORT');
 const e2eBaseURL = `http://localhost:${e2ePort}`;
 const e2eRunId =
   process.env.PLAYWRIGHT_E2E_RUN_ID ?? `pw-${process.pid}-${Date.now()}`;

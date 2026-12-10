@@ -805,11 +805,14 @@ describe('source ammo identity round trips', () => {
       // tokens, and (through the one source-mount match) Archer's rear CT 10-11
       // marker the real save writes; without them the projection hashes
       // (68b9fe22…, cb444b7c…) reproduce.
+      // Rows 2.1.3/2.1.5 (#3448) add only Archer C's stated Clan engine side
+      // (componentTechBases.engine, MtfFile.java:387-392); with that side reset
+      // to Inner Sphere the S2 hash (211bfe03…) reproduces and BV stays.
       const writerFingerprints = {
         'sentinel-stn-3l':
           '151815cfc94b4fa65adfd616383c5206b87da80b6f0ca5aae9f16529a9fa18b9',
         'archer-c':
-          '211bfe035276532891afcc19000a0b9cec135f6b34d4ca9b982a3abd5fdb4227',
+          'b82fe09cfb74fa35265fddc4ca9993bebee8f042f5863daf70c3e97ce382f409',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],
