@@ -291,5 +291,22 @@ describe.each([
       const replayed = await worker.dispatch(request('/data/lifecycle.json'));
       expect(await replayed.text()).toBe(V2_BODY);
     });
+
+    it('per-build caching (#3315): a non-API GET reads only this build runtime cache, never an older build cache', async () => {
+      const worker = workerHarnessFor();
+      // An older build left a body in its own runtime cache, without Vary.
+      const older = worker.cacheNamed('mekstation-runtime-older-build');
+      await older.put(request('/data/lifecycle.json'), response(V2_BODY, {}));
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(
+        worker.dispatch(request('/data/lifecycle.json')),
+      ).rejects.toThrow('OFFLINE');
+      const opened = worker.caches.open.mock.calls.map(([name]) => name);
+      expect(opened.length).toBeGreaterThan(0);
+      expect(opened.every((name) => name === worker.runtimeName)).toBe(true);
+      // Covers both read paths: older.match after caches.open, and
+      // caches.match(request, { cacheName }) as matchOldAsset reads.
+      expect(older.matchCalls).toHaveLength(0);
+    });
   },
 );

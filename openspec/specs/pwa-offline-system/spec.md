@@ -159,7 +159,7 @@ The service worker SHALL implement multiple caching strategies based on resource
 - **THEN** service worker does not intercept it, so the browser sends it to the network
 - **AND** it does not read or write a service-worker cache for that request
 - **AND** network failure propagates; API responses are user data (campaigns, units, sessions) and the app keeps its own local copies, so no API body is stored in Cache Storage or replayed offline
-- **AND** an API body stored by an earlier worker is never served; its per-build runtime cache is deleted with the other old caches
+- **AND** an API body stored by an earlier worker is never served; its per-build runtime cache is deleted with the other old caches when the build id changes
 
 #### Scenario: Build-scoped cache-first for Next assets
 
