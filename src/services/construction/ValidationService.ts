@@ -7,9 +7,13 @@
  */
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import {
+  mapArmorType,
+  mapEngineType,
+  mapGyroType,
+} from '@/services/units/unitLoaderService/componentMappers';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { UnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
-import { EngineType } from '@/types/construction/EngineType';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
 import {
@@ -17,7 +21,9 @@ import {
   IUnitValidationOptions,
   IUnitValidationResult,
 } from '@/types/validation/UnitValidationInterfaces';
+import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 
 import {
   IValidationResult,
@@ -30,13 +36,13 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
+import { calculateTotalArmorPoints } from './CalculationService.calculations';
 import {
   ENGINE_RATING_MIN,
   ENGINE_RATING_MAX,
   ENGINE_RATING_INCREMENT,
   HEAT_SINK_MINIMUM,
   STRUCTURE_WEIGHT_PERCENT,
-  GYRO_WEIGHT_DIVISOR,
   COCKPIT_WEIGHT_STANDARD,
   HEAD_ARMOR_MAX,
   ARMOR_TO_STRUCTURE_RATIO,
@@ -102,13 +108,19 @@ export class ValidationService implements IValidationService {
     const errors: IValidationError[] = [];
 
     const structureWeight = mech.tonnage * STRUCTURE_WEIGHT_PERCENT;
-    const engineWeight = this.getEngineWeight(
+    const engineWeight = calculateEngineWeight(
       mech.engineRating,
-      mech.engineType,
+      mapEngineType(mech.engineType, mech.techBase),
     );
-    const gyroWeight = Math.ceil(mech.engineRating / GYRO_WEIGHT_DIVISOR);
+    const gyroWeight = calculateGyroWeight(
+      mech.engineRating,
+      mapGyroType(mech.gyroType),
+    );
     const cockpitWeight = COCKPIT_WEIGHT_STANDARD;
-    const armorWeight = this.calculateArmorWeight(mech.armorAllocation);
+    const armorWeight = calculateArmorWeight(
+      calculateTotalArmorPoints(mech),
+      mapArmorType(mech.armorType, mech.techBase),
+    );
     const heatSinkWeight = Math.max(0, mech.heatSinkCount - HEAT_SINK_MINIMUM);
 
     const totalWeight =
@@ -366,66 +378,6 @@ export class ValidationService implements IValidationService {
   // ============================================================================
   // HELPER CALCULATIONS
   // ============================================================================
-
-  /**
-   * Map engine type string to EngineType enum
-   */
-  private mapEngineType(type: string): EngineType {
-    const typeUpper = type.toUpperCase();
-    if (typeUpper.includes('XL') && typeUpper.includes('CLAN')) {
-      return EngineType.XL_CLAN;
-    }
-    if (typeUpper.includes('XL')) {
-      return EngineType.XL_IS;
-    }
-    if (typeUpper.includes('LIGHT')) {
-      return EngineType.LIGHT;
-    }
-    if (typeUpper.includes('XXL')) {
-      return EngineType.XXL;
-    }
-    if (typeUpper.includes('COMPACT')) {
-      return EngineType.COMPACT;
-    }
-    if (typeUpper.includes('ICE') || typeUpper.includes('COMBUSTION')) {
-      return EngineType.ICE;
-    }
-    if (typeUpper.includes('FUEL')) {
-      return EngineType.FUEL_CELL;
-    }
-    if (typeUpper.includes('FISSION')) {
-      return EngineType.FISSION;
-    }
-    return EngineType.STANDARD;
-  }
-
-  /**
-   * Calculate engine weight using proper TechManual formula
-   */
-  private getEngineWeight(rating: number, type: string): number {
-    const engineType = this.mapEngineType(type);
-    return calculateEngineWeight(rating, engineType);
-  }
-
-  private calculateArmorWeight(
-    armor: IEditableMech['armorAllocation'],
-  ): number {
-    const totalPoints =
-      armor.head +
-      armor.centerTorso +
-      armor.centerTorsoRear +
-      armor.leftTorso +
-      armor.leftTorsoRear +
-      armor.rightTorso +
-      armor.rightTorsoRear +
-      armor.leftArm +
-      armor.rightArm +
-      armor.leftLeg +
-      armor.rightLeg;
-
-    // Standard armor: 16 points per ton
-    return Math.ceil((totalPoints / 16) * 2) / 2; // Round to 0.5 tons
-  }
 
   /**
    * Unit validation orchestrator (lazy initialized)

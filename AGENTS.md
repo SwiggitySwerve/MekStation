@@ -137,7 +137,7 @@ npm run test:stable
 npm run verify
 npm run test:e2e
 npm run electron:test
-npx openspec validate --all --strict
+npm run openspec:validate
 ```
 
 `npm run verify:full` adds perf-sensitive tests, strict rules, and a production

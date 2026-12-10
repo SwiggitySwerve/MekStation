@@ -51,7 +51,7 @@ const requiredScripts = new Map([
   ['verify:rules', 'npm run openspec:validate'],
   [
     'openspec:validate',
-    'npx --yes @fission-ai/openspec@1.5.0 validate --all --strict',
+    'node tools/openspec/run.mjs 1.5.0 validate --all --strict',
   ],
   ['electron:test:build', 'test:build'],
   ['validate:combat:gaps', 'scripts/print-combat-validation-gaps.ts'],

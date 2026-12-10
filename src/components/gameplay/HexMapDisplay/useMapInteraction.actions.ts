@@ -39,6 +39,8 @@ export interface MapCameraActions {
    * so its next move continues from here. Gestures then show/commit.
    */
   readonly moveLiveCamera: (next: CameraTarget) => void;
+  /** Move the live camera to `next` and commit it, in one write. */
+  readonly setCamera: (next: CameraTarget) => void;
   /** `setPan` that resolves an updater against the live pan and commits. */
   readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
   /** `setZoom` that resolves an updater against the live zoom and commits. */
@@ -235,6 +237,7 @@ export function useMapCameraActions({
   return {
     clampPan,
     moveLiveCamera,
+    setCamera,
     setPan,
     setZoom,
     panBy,

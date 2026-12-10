@@ -18,6 +18,7 @@ import {
   type IImportBoundaryExceptionGroup,
 } from './gameplay-view-boundary.exceptions';
 import {
+  declaredSymbolNames,
   importSpecifiers,
   listCodeFiles,
   parseSource,
@@ -46,6 +47,14 @@ export interface IImportBoundaryRule {
   readonly exceptions: readonly IImportBoundaryExceptionGroup[];
 }
 
+export interface IDefinitionOwnershipRule {
+  readonly id: string;
+  readonly why: string;
+  readonly scope: readonly string[];
+  readonly symbols: readonly string[];
+  readonly allow: readonly string[];
+}
+
 export interface IOwnershipViolation {
   readonly rule: string;
   readonly file: string;
@@ -58,6 +67,8 @@ const EXCEPTIONS_FILE = 'scripts/qc/gameplay-view-boundary.exceptions.ts';
 export function isTestFile(rel: string): boolean {
   return (
     /(^|\/)__tests__\//.test(rel) ||
+    /(^|\/)__mocks__\//.test(rel) ||
+    /\.mock\.[cm]?[jt]sx?$/.test(rel) ||
     /\.(test|spec)\.[cm]?[jt]sx?$/.test(rel) ||
     /\.test-helpers\.[cm]?[jt]sx?$/.test(rel)
   );
@@ -140,6 +151,15 @@ export const RULES: readonly IOwnershipRule[] = [
     ],
   },
   {
+    id: 'retired-construction-tech-base-validation',
+    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
+    scope: ['src/'],
+    pattern:
+      // A module specifier naming the retired file, or a new definition of one of its exports.
+      /(?:['"][^'"\s]*construction\/techBaseValidation(?:\.[cm]?[jt]sx?)?['"]|\b(?:function|const|let|var|class)\s+(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
+    allow: [],
+  },
+  {
     id: 'aerospace-weight-class-owner',
     why: 'Aerospace and capital weight class derivation has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_aerospace_converter.py and pinned by weightClass.parity.test.ts).',
     scope: ['src/'],
@@ -182,6 +202,49 @@ export const RULES: readonly IOwnershipRule[] = [
     allow: ['src/utils/construction/vehicle/crew.ts'],
   },
 ];
+
+export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] =
+  [
+    {
+      id: 'construction-run-mp-owner',
+      why: 'calculateRunMP has one owner in src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateRunMP'],
+      allow: ['src/utils/construction/movementCalculations.ts'],
+    },
+    {
+      id: 'construction-walk-mp-owner',
+      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateWalkMP', 'calculateEngineRating'],
+      allow: ['src/utils/construction/engineCalculations.ts'],
+    },
+    {
+      id: 'construction-gyro-weight-owner',
+      why: 'calculateGyroWeight has one owner in src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateGyroWeight'],
+      allow: ['src/utils/construction/gyroCalculations.ts'],
+    },
+    {
+      id: 'construction-armor-weight-owner',
+      why: 'calculateArmorWeight has one owner in src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateArmorWeight'],
+      allow: ['src/utils/construction/armorCalculations/weight.ts'],
+    },
+    {
+      id: 'construction-franken-structure-owner',
+      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
+      scope: ['src/', 'scripts/'],
+      symbols: [
+        'calcFrankenStructure',
+        'defaultFrankenTonnage',
+        'calculateFrankenStructurePoints',
+      ],
+      allow: ['src/utils/construction/structureCalculations.ts'],
+    },
+  ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
@@ -296,6 +359,26 @@ export function auditDomainOwnership({
       });
     }
   }
+  for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
+    const allow = new Set(rule.allow);
+    const symbols = new Set(rule.symbols);
+    const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
+    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    for (const rel of files) {
+      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (!quickPattern.test(text(rel))) continue;
+      for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
+        if (symbols.has(name)) {
+          violations.push({
+            rule: rule.id,
+            file: rel,
+            line,
+            why: `defines ${name}. ${rule.why}`,
+          });
+        }
+      }
+    }
+  }
   for (const rule of importBoundaryRules) {
     const unmatched = new Map<string, { file: string; request: string }>();
     for (const group of rule.exceptions) {
@@ -380,6 +463,6 @@ if (require.main === module) {
     process.exit(1);
   }
   console.log(
-    `domain ownership: ${RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
+    `domain ownership: ${RULES.length + SINGLE_OWNER_DEFINITION_RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
   );
 }

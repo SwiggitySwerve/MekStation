@@ -82,14 +82,15 @@ describe('engineCalculations', () => {
   });
 
   describe('calculateEngineRating()', () => {
+    // MegaMekLab 62bf193 BMStructureTab.recalculateEngineRating (:618-622):
+    // `int rating = walkMP * (int) tonnage;`, unrounded for a standard cockpit.
     it('should calculate engine rating from tonnage and walk MP', () => {
-      const rating = calculateEngineRating(50, 5);
-      expect(rating).toBe(250); // 50 * 5 = 250, rounded to nearest 5
+      expect(calculateEngineRating(50, 5)).toBe(250);
     });
 
-    it('should round to nearest multiple of 5', () => {
-      const rating = calculateEngineRating(50, 4.7);
-      expect(rating % 5).toBe(0);
+    it('truncates the tonnage and does not round the rating', () => {
+      expect(calculateEngineRating(52, 3)).toBe(156);
+      expect(calculateEngineRating(52.5, 3)).toBe(156);
     });
   });
 

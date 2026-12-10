@@ -88,7 +88,7 @@ describe('calculateEngineWeight (with type multiplier)', () => {
 });
 
 describe('calculateEngineRating + calculateWalkMP', () => {
-  it('rating = tonnage × walkMP, snapped to nearest 5', () => {
+  it('rating = tonnage × walkMP (BMStructureTab.java:618)', () => {
     expect(calculateEngineRating(50, 4)).toBe(200);
     expect(calculateEngineRating(75, 4)).toBe(300);
     // 50×7 = 350 (multiple of 5)
@@ -105,6 +105,26 @@ describe('calculateEngineRating + calculateWalkMP', () => {
     expect(calculateWalkMP(0, 50)).toBe(0);
     expect(calculateWalkMP(200, 0)).toBe(0);
   });
+
+  // MegaMekLab 62bf193 BMStructureTab.java:618-622: a primitive cockpit sizes the
+  // engine at walk x tonnage x 1.2, rounded up to five; MegaMek 48fcb2f64
+  // Mek.java:1720-1734 reads it back as rating / 1.2 rounded up to five.
+  it.each(['Primitive', 'Primitive Industrial'])(
+    'primitive cockpit (%s): rating = ceil5(walk x tonnage x 1.2) and back',
+    (cockpit) => {
+      expect(calculateEngineRating(50, 4, cockpit)).toBe(240);
+      expect(calculateEngineRating(60, 4, cockpit)).toBe(290); // 288 -> 290
+      expect(calculateWalkMP(240, 50, cockpit)).toBe(4);
+      expect(calculateWalkMP(290, 60, cockpit)).toBe(4);
+      expect(calculateWalkMP(300, 60, cockpit)).toBe(4); // 250 / 60
+      expect(calculateWalkMP(300, 60)).toBe(5);
+      // Rounding direction: both rules round UP to five.
+      // 290 / 1.2 = 241.67 -> 245, / 35 = 7 (flooring to 240 would give 6).
+      expect(calculateWalkMP(290, 35, cockpit)).toBe(7);
+      // 45 x 4 x 1.2 = 216 -> 220 (Math.round would give 215).
+      expect(calculateEngineRating(45, 4, cockpit)).toBe(220);
+    },
+  );
 });
 
 describe('engine slot accounting', () => {
