@@ -162,6 +162,28 @@ describe('BV projection of split and spread mounts', () => {
 
     expect(project(state)).toEqual(project(load(fresh)));
   });
+
+  it('rewrites a mount whose rear flag changed, under the live rear marker', () => {
+    const state = load(raw(KING_CRAB));
+    const laser = mountAt(state, 'large-laser', MechLocation.RIGHT_TORSO);
+    const before = project(state);
+    state.equipment = state.equipment.map((item) =>
+      item === laser ? { ...item, isRearMounted: true } : item,
+    );
+    const rearCells = (input: ReturnType<typeof project>) =>
+      Object.values(input.criticalSlots ?? {})
+        .flat()
+        .filter((cell) => cell?.endsWith(' (R)'));
+    const flipped = project(state);
+    expect(rearCells(before)).toHaveLength(0);
+    expect(rearCells(flipped)).toHaveLength(laser.slots?.length ?? 0);
+    expect(occupancy(flipped)).toEqual(occupancy(before));
+    expect(
+      flipped.equipment.filter((item) => item.id === 'large-laser'),
+    ).toEqual([
+      expect.objectContaining({ location: expect.stringMatching(/ \(R\)$/) }),
+    ]);
+  });
 });
 
 describe('BV projection with save-fingerprint equipment ids', () => {

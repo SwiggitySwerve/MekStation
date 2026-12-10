@@ -239,6 +239,47 @@ function liveSlotParts(item: IEquipmentSlot): readonly ICriticalSlotPart[] {
   });
 }
 
+/**
+ * The live mount that is each source mount, by source index, or undefined
+ * when that source mount is gone. A match has the same equipment id and the
+ * exact cells of every part, never the same instanceId: save fingerprints
+ * rename every live instanceId but keep bvContext's. Same-facing pairs are
+ * made first, so a mount whose rear flag changed never takes another mount's
+ * source. Each live mount stands for at most one source mount.
+ */
+export function matchSourceMounts<
+  T extends Pick<IEquipmentSlot, 'equipmentId' | 'isRearMounted'>,
+>(
+  originals: readonly IMountedEquipmentInstance[],
+  live: readonly T[],
+  partsOf: (item: T) => readonly ICriticalSlotPart[],
+): (T | undefined)[] {
+  const mountKey = (
+    item: Pick<IEquipmentSlot, 'equipmentId'>,
+    parts: readonly ICriticalSlotPart[],
+  ) => JSON.stringify([item.equipmentId, parts]);
+  const current = live.map((item) => ({
+    item,
+    key: mountKey(item, partsOf(item)),
+  }));
+  const keys = originals.map((original) =>
+    mountKey(original, getSlotParts(original)),
+  );
+  const matches: (T | undefined)[] = originals.map(() => undefined);
+  for (const sameFacing of [true, false]) {
+    originals.forEach((original, index) => {
+      if (matches[index]) return;
+      const match = current.findIndex(
+        ({ item, key }) =>
+          key === keys[index] &&
+          (!sameFacing || item.isRearMounted === original.isRearMounted),
+      );
+      if (match >= 0) matches[index] = current.splice(match, 1)[0].item;
+    });
+  }
+  return matches;
+}
+
 /** @spec openspec/specs/battle-value-system/spec.md */
 export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   const context = mech.bvContext;
@@ -264,21 +305,17 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   const equipment: UnitData['equipment'] = [];
-  // Match by what a mount is and which cells it fills, never by instanceId:
-  // save fingerprints rename every live instanceId but keep bvContext's.
-  const mountKey = (
-    item: Pick<IEquipmentSlot, 'equipmentId' | 'isRearMounted'>,
-    parts: readonly ICriticalSlotPart[],
-  ) => JSON.stringify([item.equipmentId, item.isRearMounted, parts]);
-  const current = mech.equipment.map((item) => ({
-    item,
-    key: mountKey(item, liveSlotParts(item)),
-  }));
+  const matches = matchSourceMounts(
+    context?.equipment ?? [],
+    mech.equipment,
+    liveSlotParts,
+  );
+  const kept = new Set<IEquipmentSlot>();
   context?.equipment.forEach((original, index) => {
-    const key = mountKey(original, getSlotParts(original));
-    const match = current.findIndex((live) => live.key === key);
-    if (match >= 0) {
-      const [{ item: live }] = current.splice(match, 1);
+    const live = matches[index];
+    // A changed rear flag rewrites the mount: source cells carry the old marker.
+    if (live && live.isRearMounted === original.isRearMounted) {
+      kept.add(live);
       const raw = source?.equipment?.[index];
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
@@ -296,7 +333,8 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       }
     }
   });
-  for (const { item } of current) {
+  for (const item of mech.equipment) {
+    if (kept.has(item)) continue;
     const loc = critLocation(item.location);
     equipment.push({
       id: item.equipmentId,

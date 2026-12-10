@@ -415,6 +415,7 @@ function recognizeResolvedCriticalSlotEntries(
           systems.gyroType,
           systems.armActuators,
           systems.cockpitType,
+          systems.configuration,
         )
       : undefined;
     for (const slot of slots) {
