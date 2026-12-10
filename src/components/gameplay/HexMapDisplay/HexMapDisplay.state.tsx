@@ -58,7 +58,7 @@ import { getMapProjectionTransform, isIsometricProjection } from './projection';
 import { generateHexesInRadius } from './renderHelpers';
 import { useMapInteraction } from './useMapInteraction';
 
-const ELEVATION_BADGE_MIN_ZOOM = 0.75;
+export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
 
 export function useHexMapDisplayState({
   mapId = 'default-map',
