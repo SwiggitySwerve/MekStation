@@ -1,0 +1,53 @@
+import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
+
+import type {
+  GameSide,
+  IEncounterMeta,
+  IGameCreatedPayload,
+  IGameSession,
+  IGameState,
+} from './GameSessionInterfaces';
+import type { IHexGrid, IMovementCapability } from './HexGridInterfaces';
+
+/**
+ * Read surface of a live interactive session for gameplay views and
+ * renderers; `InteractiveSession` implements it. Drive calls
+ * (`advancePhase`, `runAITurn`) never go here: they stay behind store
+ * actions.
+ */
+export interface IGameplaySessionPort {
+  getState(): IGameState;
+  getSession(): IGameSession;
+  getGrid(): IHexGrid;
+  isGameOver(): boolean;
+  getResult(): IGameOutcome | null;
+  getMovementCapability(unitId: string): IMovementCapability | null;
+}
+
+/**
+ * Transitional: the three writes views still call on the session directly.
+ * Deleted once they become store actions (view-model PR5).
+ */
+export interface IGameplaySessionIntents {
+  concede(side: GameSide): void;
+  declareWithdrawal(
+    unitId: string,
+    edge: 'north' | 'south' | 'east' | 'west',
+  ): void;
+  completePhysicalAttack(unitId: string): void;
+}
+
+/**
+ * Campaign linkage threaded into a battle at launch. The engine never reads
+ * these fields itself: they are held verbatim and stamped onto the published
+ * `ICombatOutcome` when the session ends, so the campaign store knows which
+ * contract / scenario / encounter the outcome resolves.
+ */
+export interface IBattleLaunchLinkage {
+  readonly campaignId?: string | null;
+  readonly contractId?: string | null;
+  readonly scenarioId?: string | null;
+  readonly encounterId?: string | null;
+  readonly quickMeta?: IGameCreatedPayload['quickMeta'];
+  readonly encounterMeta?: IEncounterMeta;
+}

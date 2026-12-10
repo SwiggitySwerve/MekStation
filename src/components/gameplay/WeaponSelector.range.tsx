@@ -22,8 +22,8 @@
  */
 import React from 'react';
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type { RangeBracket } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { getMinimumRangePenalty } from '@/utils/gameplay/range';
 

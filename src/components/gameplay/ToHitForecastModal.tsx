@@ -22,8 +22,8 @@
 
 import React, { useState } from 'react';
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import {

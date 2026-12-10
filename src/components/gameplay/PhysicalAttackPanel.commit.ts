@@ -1,4 +1,3 @@
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
 import type {
   ICommitPhysicalAttackArgs,
@@ -8,6 +7,7 @@ import type {
 import {
   MovementType,
   type IGameSession,
+  type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
 
@@ -20,15 +20,13 @@ import {
   findSessionUnit,
 } from './PhysicalAttackPanel.model';
 
-type PhysicalGrid = ReturnType<InteractiveSession['getGrid']>;
-
 interface PhysicalAttackCommitArgs {
   selected: ISelectedUnitProjection | null;
   session: IGameSession | null;
   targetState: IUnitGameState | null;
-  physicalGrid: PhysicalGrid | null;
+  physicalGrid: IHexGrid | null;
   physicalAttackPlan: IPhysicalAttackPlan;
-  interactiveSession: InteractiveSession | null;
+  interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
