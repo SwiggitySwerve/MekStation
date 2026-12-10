@@ -14,15 +14,22 @@ import {
 } from '../unit-bv-parity';
 import { runPipeline } from '../unit-bv-pipeline';
 import * as provenance from '../unit-bv-provenance';
+import * as sourceManifest from '../unit-bv-source-manifest';
 
 jest.mock('../unit-bv-family-worker', () => ({ runCommand: jest.fn() }));
 jest.mock('../unit-bv-provenance', () => {
   const actual = jest.requireActual('../unit-bv-provenance');
   return {
     ...actual,
+    readTrustedReferences: jest.fn(actual.readTrustedReferences),
+  };
+});
+jest.mock('../unit-bv-source-manifest', () => {
+  const actual = jest.requireActual('../unit-bv-source-manifest');
+  return {
+    ...actual,
     validateSourceManifest: jest.fn(actual.validateSourceManifest),
     writeSourceManifest: jest.fn(actual.writeSourceManifest),
-    readTrustedReferences: jest.fn(actual.readTrustedReferences),
   };
 });
 
@@ -52,8 +59,8 @@ it.each([
       ['-c', 'import sys;print(sys.executable)'],
       { encoding: 'utf8' },
     ).trim();
-    const validate = jest.mocked(provenance.validateSourceManifest);
-    const publish = jest.mocked(provenance.writeSourceManifest);
+    const validate = jest.mocked(sourceManifest.validateSourceManifest);
+    const publish = jest.mocked(sourceManifest.writeSourceManifest);
     const reference = path.join(root, 'oracle.jsonl');
     const sources: Record<
       string,
@@ -115,7 +122,7 @@ it.each([
           path.join(out, 'computed.bin'),
           encodeComputedRows([computed[index]]),
         );
-        provenance.writeSourceManifest(
+        sourceManifest.writeSourceManifest(
           path.join(out, 'sources.ndjson'),
           fs.readFileSync(path.join(out, 'sources.ndjson')),
           families[family as keyof typeof families],
@@ -170,7 +177,7 @@ it.each([
       python,
     );
     expect(() =>
-      provenance.validateSourceManifest(
+      sourceManifest.validateSourceManifest(
         path.join(out, 'sources.ndjson'),
         fs.readFileSync(path.join(out, 'sources.ndjson')),
         'full',

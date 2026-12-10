@@ -202,8 +202,14 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     let weight = 0;
 
     const native = unit.nativeAerospaceConstruction;
+    // Aero and AeroSpaceFighter both load through BLKAeroSpaceFighterFile
+    // (MekFileParser.java:248).
     const clan = native
-      ? isClanBlkEngine(native.type, native.rawTags.clan_engine)
+      ? isClanBlkEngine(
+          'AeroSpaceFighter',
+          native.type,
+          native.rawTags.clan_engine,
+        )
       : unit.techBase === TechBase.CLAN;
     const engine = aerospaceEngineTons({
       family: 'aerospaceFighter',

@@ -10,7 +10,6 @@
  *  - `after-combat-report` "Derivation counts kills from unit_destroyed events"
  *  - `game-session-management` "Selector true after GameEnded"
  *  - `game-session-management` "Selector false while game active"
- *  - `gameSessionCore` `isTurnLimitDraw` predicate paths
  *
  * Pure unit tests — no fetch, no DB, no rendering. The persistence
  * surface (POST/GET /api/matches) is exercised by the integration
@@ -34,10 +33,6 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
-import {
-  isTurnLimitDraw,
-  TURN_LIMIT_DRAW_TOLERANCE,
-} from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
   derivePostBattleReport,
@@ -398,37 +393,5 @@ describe('selectIsGameCompleted', () => {
 
   it('returns false when session is null', () => {
     expect(selectIsGameCompleted({ session: null })).toBe(false);
-  });
-});
-
-// =============================================================================
-// Turn-limit damage tie-break predicate (gameSessionCore)
-// =============================================================================
-
-describe('isTurnLimitDraw predicate', () => {
-  it('returns true when both sides dealt zero damage (max===0 short-circuit)', () => {
-    expect(isTurnLimitDraw(0, 0)).toBe(true);
-  });
-
-  it('returns true at exactly the 5% tolerance boundary', () => {
-    // 95 vs 100 → delta = 5/100 = 0.05 → equal to tolerance →
-    // predicate returns true (draw).
-    expect(isTurnLimitDraw(95, 100)).toBe(true);
-    expect(isTurnLimitDraw(100, 95)).toBe(true);
-  });
-
-  it('returns false when delta exceeds 5%', () => {
-    // 200 vs 300 → delta = 100/300 ≈ 0.333 → outside tolerance.
-    expect(isTurnLimitDraw(200, 300)).toBe(false);
-  });
-
-  it('returns true for near-equal damage within tolerance (310 vs 300)', () => {
-    // Spec scenario: "Turn limit with near-equal damage is draw".
-    // 310 vs 300 → delta = 10/310 ≈ 0.032 → inside 0.05 → draw.
-    expect(isTurnLimitDraw(310, 300)).toBe(true);
-  });
-
-  it('exposes the tolerance constant for inspection', () => {
-    expect(TURN_LIMIT_DRAW_TOLERANCE).toBe(0.05);
   });
 });

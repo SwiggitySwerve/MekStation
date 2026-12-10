@@ -26,6 +26,7 @@ import {
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces';
 import {
   GroundMotionType,
@@ -622,9 +623,59 @@ describe('BLK XL construction context', () => {
     ['Clan Level 2', 'false', false],
     ['IS Level 2', 'true', true],
   ])('resolves %s with override %s', (type, flag, clan) => {
-    expect(isClanBlkEngine(type, flag)).toBe(clan);
+    expect(isClanBlkEngine('Tank', type, flag)).toBe(clan);
     expect(decodeBlkConstructionEngine(2, clan)).toBe(
       clan ? EngineType.XL_CLAN : EngineType.XL_IS,
+    );
+  });
+});
+
+/** The loader table is shared with the Python converter (BLK_ENGINE_SIDE). */
+describe('BLK untagged engine side by loader', () => {
+  const loaders: Record<string, string> = vocabulary.blkEngineSide.loaders;
+
+  it('reads every loader of the shared table, Naval, Surface and Hydrofoil included', () => {
+    // MekFileParser.java:233 routes all four through BLKTankFile.
+    for (const loader of ['Tank', 'Naval', 'Surface', 'Hydrofoil'])
+      expect(loaders[loader]).toBe('chassis');
+    for (const [loader, side] of Object.entries(loaders)) {
+      expect(isClanBlkEngine(loader, 'Mixed (Clan Chassis)')).toBe(
+        side === 'chassis',
+      );
+      expect(isClanBlkEngine(loader, 'Mixed (IS Chassis)')).toBe(false);
+    }
+  });
+
+  it('keeps the support and small-craft loaders off the Clan engine', () => {
+    for (const loader of [
+      'SupportTank',
+      'SupportVTOL',
+      'FixedWingSupport',
+      'SmallCraft',
+    ])
+      expect(isClanBlkEngine(loader, 'Mixed (Clan Chassis)')).toBe(false);
+    expect(isClanBlkEngine('LargeSupportTank', 'Mixed (Clan Chassis)')).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ['ConvFighter', true],
+    ['FixedWingSupport', false],
+  ])(
+    'gives an untagged Clan-chassis %s handled as a conventional fighter its own loader side',
+    (family, clan) => {
+      const document = parser.parse(
+        source(family).replace('IS Level 2', 'Mixed (Clan Chassis)'),
+      ).data!.document;
+      const result = new ConventionalFighterUnitHandler().parse(document);
+      expect(result.data?.unit.clanEngine).toBe(clan);
+    },
+  );
+
+  it('refuses a loader the table does not name', () => {
+    expect(() => isClanBlkEngine('Dropship', 'Mixed (Clan Chassis)')).toThrow(
+      /No pinned engine-side rule/,
     );
   });
 });

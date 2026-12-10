@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
@@ -139,7 +140,10 @@ export function projectPersistentEffects(
     }
   }
 
+  // Fog: these effects sit at the live hex, so an unseen unit gets none. Its
+  // token still shows the destroyed cross at its last-known hex.
   return tokens
+    .filter(isTokenVisibleToViewer)
     .map((token) => {
       const { x, y } = hexToPixel(token.position);
       const destroyed = token.isDestroyed || destroyedUnitIds.has(token.unitId);

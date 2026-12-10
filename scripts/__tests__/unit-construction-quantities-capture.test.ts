@@ -39,9 +39,8 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
     ),
 }));
 
-// Deliberately no import of vehicle-aero-bv-delta (it reaches a child process
-// and would make this test repo-wide in the CI cache census); the CLI seam is
-// tested in unit-bv-strict.test.ts.
+// No import of vehicle-aero-bv-delta: this test needs only the capture
+// functions. The CLI seam is tested in unit-bv-strict.test.ts.
 const fact = (value: unknown) => value as ILocalQuantities;
 const near = (value: number | undefined, expected: number) =>
   expect(value).toBeCloseTo(expected, 9);

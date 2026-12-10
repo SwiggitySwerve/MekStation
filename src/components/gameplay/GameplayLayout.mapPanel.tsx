@@ -24,8 +24,10 @@ import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
 import { BattleView3D } from './BattleView3D';
+import { withholdUnmarkedFogTokens } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
+import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
@@ -88,11 +90,18 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const fogOfWar = session.config.fogOfWar === true;
+  const mapTokens = useMemo(
+    () => withholdUnmarkedFogTokens(tokens, fogOfWar),
+    [tokens, fogOfWar],
+  );
+  // A selected last-known contact highlights its ghost hex, never its live one.
+  const { selectedUnitPosition: selectedHex } = useSelectedToken(mapTokens);
   // Tweens AI and remote moves from the full log (the map itself gets the
   // event list held back for running animations).
   useLiveMovementAnimations({
     events: session.events,
-    tokens,
+    tokens: mapTokens,
     mapId: session.id,
   });
   const composerActive = Boolean(intentComposer?.composerActive);
@@ -124,10 +133,10 @@ export function GameplayMapPanel({
       >
         <HexMapDisplay
           radius={session.config.mapRadius}
-          tokens={tokens}
+          tokens={mapTokens}
           mapId={session.id}
           events={visibleEvents}
-          selectedHex={selectedUnit?.position || null}
+          selectedHex={selectedHex}
           hexTerrain={hexTerrain}
           tacticalProjectionFrame={tacticalProjectionFrame}
           movementRange={movementRange}
@@ -163,7 +172,7 @@ export function GameplayMapPanel({
                   <BattleView3D
                     radius={session.config.mapRadius}
                     hexTerrain={boardTerrain}
-                    tokens={tokens}
+                    tokens={mapTokens}
                     validTargetUnitIds={validTargetUnitIds}
                     onHexClick={controls.handleHexClick}
                     onHexHover={onHexHover}
@@ -197,7 +206,7 @@ export function GameplayMapPanel({
             <>
               <MapOverlayChildren
                 mapRadius={session.config.mapRadius}
-                tokens={tokens}
+                tokens={mapTokens}
                 camera={{
                   zoom: controls.camera.zoom,
                   pan: controls.camera.pan,
