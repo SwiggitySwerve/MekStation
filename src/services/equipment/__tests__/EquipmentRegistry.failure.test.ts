@@ -9,10 +9,8 @@
 
 import type { IEditableMech } from '@/services/construction/MechBuilderService';
 
-import {
-  CalculationService,
-  EquipmentRegistryNotReadyError,
-} from '@/services/construction/CalculationService';
+import { CalculationService } from '@/services/construction/CalculationService';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';

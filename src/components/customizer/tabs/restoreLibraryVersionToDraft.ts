@@ -2,9 +2,9 @@ import type { StoreApi } from 'zustand';
 
 import type { UnitStore } from '@/stores/unitState';
 
-import { EquipmentRegistryNotReadyError } from '@/services/construction/CalculationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   parseUnit,

@@ -12,9 +12,9 @@ import type { UnitState } from '@/stores/unitState';
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { EquipmentRegistryNotReadyError } from '@/services/construction/CalculationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { createDefaultInfantryState } from '@/stores/infantryState';
 import {
   createEditorLibrarySaveReceipt,

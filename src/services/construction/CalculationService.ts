@@ -11,6 +11,7 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { EngineType } from '@/types/construction/EngineType';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
@@ -45,25 +46,6 @@ import {
 } from './constructionConstants';
 import { buildEditableMechBVInput } from './editableMechProjection';
 import { IEditableMech } from './MechBuilderService';
-
-/**
- * Thrown when a heat read runs before the equipment registry hydrates.
- * Weapon heat comes from the registry, so an answer then would be a
- * silent 0; callers gate on readiness and show "unavailable" instead.
- */
-export class EquipmentRegistryNotReadyError extends Error {
-  constructor(operation: string, cause?: Error | null) {
-    super(
-      cause
-        ? `Equipment registry is not ready: ${operation} needs weapon data (${cause.message})`
-        : `Equipment registry is not ready: ${operation} needs weapon data`,
-    );
-    this.name = 'EquipmentRegistryNotReadyError';
-    if (cause) {
-      this.cause = cause;
-    }
-  }
-}
 
 /**
  * Mech totals summary
