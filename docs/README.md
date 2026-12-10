@@ -5,11 +5,14 @@
 **OpenSpec is the single source of truth** for all BattleTech construction rules, formulas, and domain logic.
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # List all specifications
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # View a specific specification
-npx openspec show construction-rules-core --type spec
+node tools/openspec/run.mjs 1.5.0 show construction-rules-core --type spec
 
 # Search for content
 rg "MASC" openspec/specs/

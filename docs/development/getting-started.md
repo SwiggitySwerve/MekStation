@@ -177,11 +177,14 @@ npm run storybook
 All BattleTech construction rules are documented in OpenSpec:
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # List all specifications
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # View a specific spec
-npx openspec show engine-system --type spec
+node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 ```
 
 ### Type System

@@ -336,6 +336,46 @@ test('runner fails with the install hint for an uninstalled version, direct or t
   }
 });
 
+// CI installs tools/openspec/node_modules as a real directory; local worktrees
+// junction it to a shared install. Both must reach the pinned CLI, and the
+// test name records which one ran.
+const toolsNodeModules = path.join(repoRoot, 'tools/openspec/node_modules');
+const toolsInstall = fs.lstatSync(toolsNodeModules, { throwIfNoEntry: false });
+const toolsInstallKind = !toolsInstall
+  ? 'absent'
+  : toolsInstall.isSymbolicLink()
+    ? 'link'
+    : 'directory';
+test(
+  `runner runs the installed 1.5.0 CLI (tools/openspec/node_modules: ${toolsInstallKind})`,
+  {
+    skip:
+      !pinnedCli && !process.env.CI
+        ? `tools/openspec is not installed. ${installHint}`
+        : false,
+  },
+  (t) => {
+    assert.ok(pinnedCli, `tools/openspec is not installed. ${installHint}`);
+    assert.equal(
+      fs.lstatSync(toolsNodeModules).isSymbolicLink(),
+      toolsInstallKind === 'link',
+    );
+    if (toolsInstallKind === 'link') {
+      const target = fs.realpathSync(toolsNodeModules);
+      assert.notEqual(target, toolsNodeModules);
+      t.diagnostic(`tools/openspec/node_modules links to ${target}`);
+    }
+    const result = spawnSync(
+      process.execPath,
+      [path.join(repoRoot, 'tools/openspec/run.mjs'), '1.5.0', '--version'],
+      { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^1\.5\.0$/m);
+  },
+);
+
 for (const [label, script] of [
   [
     'a different scoped CLI version',
