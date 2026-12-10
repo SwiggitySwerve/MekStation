@@ -6,7 +6,10 @@ import type {
   TechBaseComponent,
   TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
@@ -18,11 +21,13 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import type { UnitData } from '../../../scripts/validate-bv-types';
 import type {
   IEditableMech,
   IArmorAllocation as IEditableArmorAllocation,
+  IEquipmentSlot,
 } from './MechBuilderService';
 
 import { deriveEffectiveConfiguration } from '../../../scripts/validate-bv-calculator-setup';
@@ -75,6 +80,7 @@ export interface IEditableMechProjectionInput {
   readonly engineType: IEditableMech['engineType'];
   readonly engineRating: number;
   readonly internalStructureType: IEditableMech['structureType'];
+  readonly frankenStructure?: IEditableMech['frankenStructure'];
   readonly gyroType: IEditableMech['gyroType'];
   readonly cockpitType: IEditableMech['cockpitType'];
   readonly armorType: IEditableMech['armorType'];
@@ -117,6 +123,7 @@ const PROJECTION_INPUT_FIELDS = {
   engineType: true,
   engineRating: true,
   internalStructureType: true,
+  frankenStructure: true,
   gyroType: true,
   cockpitType: true,
   armorType: true,
@@ -185,6 +192,7 @@ export function projectEditableMech(
     engineRating: state.engineRating,
     walkMP,
     structureType: state.internalStructureType,
+    frankenStructure: state.frankenStructure,
     gyroType: state.gyroType,
     cockpitType: state.cockpitType,
     armorType: state.armorType,
@@ -196,6 +204,8 @@ export function projectEditableMech(
       name: item.name,
       category: item.category,
       slots: item.slots,
+      splitSlots: item.splitSlots,
+      spreadSlots: item.spreadSlots,
       criticalSlots: item.criticalSlots,
       isRearMounted: item.isRearMounted,
       equipmentId: item.equipmentId,
@@ -219,6 +229,55 @@ export interface IMechBVContext {
     | 'armorType'
     | 'heatSinkType'
   >;
+}
+
+/** Every part of a projected mount; its location is '' when unallocated. */
+function liveSlotParts(item: IEquipmentSlot): readonly ICriticalSlotPart[] {
+  return getSlotParts({
+    ...item,
+    location: (item.location || undefined) as MechLocation | undefined,
+  });
+}
+
+/**
+ * The live mount that is each source mount, by source index, or undefined
+ * when that source mount is gone. A match has the same equipment id and the
+ * exact cells of every part, never the same instanceId: save fingerprints
+ * rename every live instanceId but keep bvContext's. Same-facing pairs are
+ * made first, so a mount whose rear flag changed never takes another mount's
+ * source. Each live mount stands for at most one source mount.
+ */
+export function matchSourceMounts<
+  T extends Pick<IEquipmentSlot, 'equipmentId' | 'isRearMounted'>,
+>(
+  originals: readonly IMountedEquipmentInstance[],
+  live: readonly T[],
+  partsOf: (item: T) => readonly ICriticalSlotPart[],
+): (T | undefined)[] {
+  const mountKey = (
+    item: Pick<IEquipmentSlot, 'equipmentId'>,
+    parts: readonly ICriticalSlotPart[],
+  ) => JSON.stringify([item.equipmentId, parts]);
+  const current = live.map((item) => ({
+    item,
+    key: mountKey(item, partsOf(item)),
+  }));
+  const keys = originals.map((original) =>
+    mountKey(original, getSlotParts(original)),
+  );
+  const matches: (T | undefined)[] = originals.map(() => undefined);
+  for (const sameFacing of [true, false]) {
+    originals.forEach((original, index) => {
+      if (matches[index]) return;
+      const match = current.findIndex(
+        ({ item, key }) =>
+          key === keys[index] &&
+          (!sameFacing || item.isRearMounted === original.isRearMounted),
+      );
+      if (match >= 0) matches[index] = current.splice(match, 1)[0].item;
+    });
+  }
+  return matches;
 }
 
 /** @spec openspec/specs/battle-value-system/spec.md */
@@ -246,21 +305,17 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   const equipment: UnitData['equipment'] = [];
-  const current = new Map(
-    mech.equipment.map((item, index) => [
-      item.instanceId ?? String(index),
-      item,
-    ]),
+  const matches = matchSourceMounts(
+    context?.equipment ?? [],
+    mech.equipment,
+    liveSlotParts,
   );
+  const kept = new Set<IEquipmentSlot>();
   context?.equipment.forEach((original, index) => {
-    const live = current.get(original.instanceId);
-    const unchanged =
-      live &&
-      live.equipmentId === original.equipmentId &&
-      live.location === (original.location ?? '') &&
-      live.isRearMounted === original.isRearMounted &&
-      JSON.stringify(live.slots) === JSON.stringify(original.slots);
-    if (unchanged) {
+    const live = matches[index];
+    // A changed rear flag rewrites the mount: source cells carry the old marker.
+    if (live && live.isRearMounted === original.isRearMounted) {
+      kept.add(live);
       const raw = source?.equipment?.[index];
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
@@ -270,15 +325,16 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
           location: raw.location,
           category: live.category,
         });
-      current.delete(original.instanceId);
-    } else if (original.location) {
-      const loc = critLocation(original.location);
-      for (const slot of original.slots ?? []) {
-        if (criticalSlots[loc]) criticalSlots[loc][slot] = null;
+    } else {
+      // Split and spread mounts fill cells outside their primary location.
+      for (const part of getSlotParts(original)) {
+        const cells = criticalSlots[critLocation(part.location)];
+        for (const slot of part.slots) if (cells) cells[slot] = null;
       }
     }
   });
-  for (const item of current.values()) {
+  for (const item of mech.equipment) {
+    if (kept.has(item)) continue;
     const loc = critLocation(item.location);
     equipment.push({
       id: item.equipmentId,
@@ -297,6 +353,10 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       const slot = item.slots?.[i];
       if (slot === undefined) slots.push(name);
       else slots[slot] = name;
+    }
+    for (const part of liveSlotParts(item).slice(1)) {
+      const cells = (criticalSlots[critLocation(part.location)] ??= []);
+      for (const slot of part.slots) cells[slot] = name;
     }
   }
   const a = mech.armorAllocation;
@@ -375,6 +435,9 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       source?.cockpit,
     ),
     structure: {
+      ...(mech.frankenStructure?.locationTonnage
+        ? { locationTonnage: { ...mech.frankenStructure.locationTonnage } }
+        : {}),
       type: sourceType(
         String(mech.structureType),
         types?.internalStructureType,

@@ -1,6 +1,8 @@
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 /**
@@ -54,6 +56,7 @@ export interface IEditableMech {
 
   // Structure
   readonly structureType: InternalStructureType | string;
+  readonly frankenStructure?: ISerializedStructure;
   readonly gyroType: GyroType | string;
   readonly cockpitType: CockpitType | string;
 
@@ -104,6 +107,8 @@ export interface IEquipmentSlot {
   readonly instanceId?: string;
   readonly name?: string;
   readonly slots?: readonly number[];
+  readonly splitSlots?: IMountedEquipmentInstance['splitSlots'];
+  readonly spreadSlots?: IMountedEquipmentInstance['spreadSlots'];
   readonly criticalSlots?: number;
   readonly isRearMounted?: boolean;
   readonly equipmentId: string;

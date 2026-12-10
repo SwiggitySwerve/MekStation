@@ -260,7 +260,12 @@ describe('equipment registry init cancelled by pagehide', () => {
         const request = String(url);
         if (request.endsWith('/index.json')) {
           return okJson({
-            files: { weapons: { first: 'weapons/first.json' } },
+            files: {
+              weapons: { first: 'weapons/first.json' },
+              ammunition: {},
+              electronics: {},
+              miscellaneous: {},
+            },
           });
         }
         return okJson({ items: [loadableWeapon] });

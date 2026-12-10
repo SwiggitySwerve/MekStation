@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   NIGHTLY_DURATIONS,
+  PR_TASK_TIMEOUT_MS,
   assertSameTests,
   assertShardNotEmpty,
   assertShardsCoverCensus,
@@ -186,7 +187,7 @@ async function runTask(task) {
   process.once('SIGINT', interrupted);
   // A stuck browser/server must fail this gate and release its process tree.
   // A Nightly shard runs a third of the whole suite, inside a 180-minute job.
-  const timeout = setTimeout(kill, nightly ? 9_000_000 : 600_000);
+  const timeout = setTimeout(kill, nightly ? 9_000_000 : PR_TASK_TIMEOUT_MS);
   let code;
   try {
     code = await new Promise((resolve, reject) => {

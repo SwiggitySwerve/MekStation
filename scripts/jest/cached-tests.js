@@ -30,7 +30,12 @@
  *     only ever called, in the same file, with string literals. Plus NODE_ENV, TZ,
  *     JEST_*,
  *   - package*.json, tsconfig.json, jest.config.js, config/jest/, .env*,
- *     every __mocks__ file, the full Node version and platform,
+ *     every __mocks__ file, the full Node version and platform. Two parts of
+ *     these are left out because they cannot change a result: package.json's
+ *     `scripts` (a test reaches them only by naming package.json, which makes
+ *     the whole file a data input of its key, or by spawning a process, which
+ *     keys the whole repo) and config/jest/test-durations.json (shard and order
+ *     weights),
  *   - the selected projects and the Jest options that are keyed (--ci), in the
  *     order given. Only --ci and a few neutral options (--maxWorkers=N,
  *     --cacheDirectory=..., --json, --outputFile=..., --silent, --coverage, ...)
@@ -87,6 +92,9 @@ const GLOBAL_FILES = [
   'next.config.ts',
 ];
 const GLOBAL_PREFIXES = ['config/jest/'];
+// Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
+// which shard runs a file and in what order (see the KEY note above).
+const GLOBAL_EXCLUDED = new Set(['config/jest/test-durations.json']);
 // Written by createStore into every result-store directory.
 const STORE_MARKER = '.cached-tests-store';
 const FIXED_ENV = ['NODE_ENV', 'TZ'];
@@ -126,6 +134,8 @@ const HERMETIC_FS_READERS = new Set([
   'src/components/settings/useElectron.ts',
   // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
   'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+  // reads back only the SQLite file it created in its own mkdtemp dir
+  'src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database
@@ -902,17 +912,36 @@ function createKeyer({
     return spec.startsWith('.') || spec.startsWith('@/') ? null : 'external';
   }
 
+  // package.json without `scripts` (see the KEY note); the whole file if it does
+  // not parse.
+  const globalFileDigest = (rel) => {
+    if (rel !== 'package.json' || !index.has(rel))
+      return index.get(rel) ?? null;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+      return `no-scripts:${sha(JSON.stringify({ ...pkg, scripts: undefined }))}`;
+    } catch {
+      return index.get(rel);
+    }
+  };
+  const globalPrefixDigest = (prefix) =>
+    sha(
+      digests.sorted
+        .filter(([f]) => f.startsWith(prefix) && !GLOBAL_EXCLUDED.has(f))
+        .map(([f, digest]) => `${f}\0${digest}\n`)
+        .join(''),
+    );
   const globalDigest = sha(
     JSON.stringify({
       v: KEY_VERSION,
       node: nodeVersion, // full version: a patch update can change results
       platform: `${process.platform}-${process.arch}`,
       execOptions, // order is significant for some Jest flags
-      files: GLOBAL_FILES.map((f) => [f, index.get(f) ?? null]),
+      files: GLOBAL_FILES.map((f) => [f, globalFileDigest(f)]),
       env: [...index.keys()]
         .filter((f) => f.startsWith('.env'))
         .map((f) => [f, index.get(f)]),
-      prefixes: GLOBAL_PREFIXES.map((p) => [p, digests.prefix(p)]),
+      prefixes: GLOBAL_PREFIXES.map((p) => [p, globalPrefixDigest(p)]),
       mocks: digests.sorted.filter(([f]) => /(?:^|\/)__mocks__\//.test(f)),
     }),
   );

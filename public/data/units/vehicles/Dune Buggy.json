@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2010,
   "tonnage": 1.5,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 8,

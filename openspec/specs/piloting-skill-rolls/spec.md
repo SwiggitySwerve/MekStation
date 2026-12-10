@@ -574,11 +574,11 @@ For PSRs that fire OUTSIDE of movement-step resolution (damage-induced, heat-ind
 
 ### Requirement: PSR Reason Code Discriminated Field
 
-`IPSRTriggeredPayload`, `IPSRResolvedPayload`, and `IUnitFellPayload` SHALL carry a `reasonCode?: PSRTrigger` field discriminated against the canonical 34-value `PSRTrigger` enum at `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`). The field is OPTIONAL on every payload to preserve back-compat with NDJSON event streams written before this contract.
+`IPSRTriggeredPayload`, `IPSRResolvedPayload`, and `IUnitFellPayload` SHALL carry a `reasonCode?: PSRTrigger` field discriminated against the canonical 35-value `PSRTrigger` enum at `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`). The field is OPTIONAL on every payload to preserve back-compat with NDJSON event streams written before this contract.
 
 The free-string `reason` field on the same payloads SHALL be RETAINED unchanged for display continuity. Display consumers (`EventLogDisplay`, the Python `format-event-log.py`) read `reason` to render human-readable text. Filter / aggregate consumers (`EventLogQuery`, `MetricsCollector`, scenario tests) read `reasonCode` for machine-readable filtering.
 
-The 34 canonical codes (cross-referenced against MegaMek's `Server.processPilotingRolls` and `MovePathHandler.checkSkid` taxonomy):
+The 35 canonical codes (cross-referenced against MegaMek's `Server.processPilotingRolls` and `MovePathHandler.checkSkid` taxonomy):
 
 | Code | Category | Trigger |
 |---|---|---|
@@ -605,6 +605,7 @@ The 34 canonical codes (cross-referenced against MegaMek's `Server.processPiloti
 | `exiting_water` | movement | Unit exited a water hex |
 | `skidding` | movement | Skid PSR triggered by unstable ground |
 | `swamp_bog_down` | movement | Unit entered swamp and bogged down |
+| `swamp_unstuck` | recovery | Stuck unit attempting to break free of swamp at movement start |
 | `airmek_landing` | movement | AirMek landing-control PSR triggered |
 | `running_damaged_hip` | movement | Unit ran with a damaged hip |
 | `running_damaged_gyro` | movement | Unit ran with a damaged gyro |
@@ -655,7 +656,7 @@ export type PSRReasonCategory = 'movement' | 'damage' | 'heat' | 'recovery';
 export function getPSRReasonCategory(code: PSRTrigger): PSRReasonCategory;
 ```
 
-The function SHALL deterministically map every `PSRTrigger` value to exactly one of the four categories per the table in `Requirement: PSR Reason Code Discriminated Field`. The helper enables consumers (the readable formatter, metrics aggregators) to bucket PSRs without enumerating all 34 codes.
+The function SHALL deterministically map every `PSRTrigger` value to exactly one of the four categories per the table in `Requirement: PSR Reason Code Discriminated Field`. The helper enables consumers (the readable formatter, metrics aggregators) to bucket PSRs without enumerating all 35 codes.
 
 #### Scenario: Recovery-PSR (StandingUp) lands in recovery bucket
 
@@ -671,12 +672,12 @@ The function SHALL deterministically map every `PSRTrigger` value to exactly one
 - **THEN** the payload SHALL have `reasonCode: PSRTrigger.Shutdown`
 - **AND** `getPSRReasonCategory(payload.reasonCode)` SHALL equal `'heat'`
 
-#### Scenario: getPSRReasonCategory is deterministic over all 34 codes
+#### Scenario: getPSRReasonCategory is deterministic over all 35 codes
 
-- **GIVEN** the full set of `PSRTrigger` enum values (34 codes)
+- **GIVEN** the full set of `PSRTrigger` enum values (35 codes)
 - **WHEN** `getPSRReasonCategory` is called for each
 - **THEN** every code SHALL map to exactly one of `'movement' | 'damage' | 'heat' | 'recovery'`
-- **AND** the partition SHALL match the category column in the spec's 34-code table
+- **AND** the partition SHALL match the category column in the spec's 35-code table
 
 ### Requirement: AirMek Landing PSR Trigger
 
@@ -767,3 +768,78 @@ When an interactive session, `GameEngine.runToCompletion` or the standalone runn
 
 - **WHEN** a unit has a pending PSR at the End phase of an auto-resolved turn
 - **THEN** a `PSRResolved` event SHALL be emitted for it before the next `TurnStarted`
+
+### Requirement: Idempotent Phase Damage PSR Queueing
+
+The interactive phase-close pass SHALL NOT duplicate a canonical damage PSR
+already pending for that unit in the same turn and phase. Both the inline
+and phase-close producers SHALL use PSRTrigger.PhaseDamage20Plus as their
+reasonCode. Existing trigger-event envelopes SHALL identify the phase of
+pending entries without adding persisted fields. Separate qualifying weapon
+and physical phases SHALL retain separate PSRs. The existing inline producer
+and runner threshold deduplication SHALL remain unchanged.
+
+#### Scenario: Weapon damage crosses the threshold
+
+- **GIVEN** real weapon damage raises a unit's phase total from 15 to 20
+- **WHEN** the weapon phase damage-PSR pass runs
+- **THEN** exactly one damage-threshold PSR SHALL be queued for that unit
+- **AND** resolving that queue SHALL roll that PSR exactly once
+
+#### Scenario: Auto-resolve preserves inline threshold emission
+
+- **GIVEN** runToCompletion resolves a hit that crosses 20 phase damage
+- **WHEN** the engine advances without a phase-close damage-PSR scan
+- **THEN** the inline producer SHALL emit exactly one damage-threshold trigger
+- **AND** auto-resolve phase orchestration SHALL remain unchanged
+
+#### Scenario: Repeated phase checks are idempotent
+
+- **GIVEN** a unit already has a canonical damage PSR pending for this phase
+- **WHEN** the phase-close producer runs again
+- **THEN** no additional damage-threshold trigger SHALL be emitted
+
+#### Scenario: Independent phases and controls
+
+- **GIVEN** a unit takes at least 20 damage in each attack phase
+- **WHEN** each phase closes
+- **THEN** each phase SHALL queue its own damage-threshold PSR
+- **AND** units below 20 damage and unrelated PSRs SHALL remain unchanged
+
+### Requirement: Falls Clear Hull-Down Posture
+
+The reducer and runner SHALL set prone to true and hull-down to false on
+a fall, including a runner DFA miss. Facing, damage, pilot consequences,
+and pending-PSR handling SHALL retain their existing behavior. Per-turn
+movement resets SHALL preserve persistent posture and stuck state.
+
+#### Scenario: A hull-down unit falls
+
+- **GIVEN** a unit is hull-down
+- **WHEN** a UnitFell event, runner PSR fall, or runner DFA miss is applied
+- **THEN** the resulting unit SHALL be prone and SHALL NOT be hull-down
+- **AND** unrelated units SHALL remain unchanged
+
+### Requirement: Swamp Unstuck Replay Shape
+
+The combat physical replay schema pack SHALL accept `swamp_unstuck` as a `reasonCode` on `PSRTriggered`, `PSRResolved`, `UnitFell`, and `UnitStuck`, and SHALL accept an optional boolean `canUnstickByJumping` on `UnitStuck`. These are in-place widenings of baseline v1 with no upcast transition: every earlier payload SHALL parse unchanged. The four widened variants SHALL register the schema id `combat.<type>.v1.swamp-unstuck-1`, so a checkpoint fingerprinted before the widening is incompatible for any history holding one of them, while histories holding only the other physical variants keep their fingerprint. Writers SHALL include `canUnstickByJumping` only when it is true.
+
+#### Scenario: Legacy stuck payload replays unchanged
+
+- **GIVEN** a stored `UnitStuck` payload with no `canUnstickByJumping`
+- **WHEN** replay validates it at baseline v1
+- **THEN** the payload SHALL parse byte-identically
+- **AND** it SHALL gain no `canUnstickByJumping` key
+
+#### Scenario: Ill-typed eligibility fails closed
+
+- **GIVEN** a stored `UnitStuck` payload whose `canUnstickByJumping` is not a boolean
+- **WHEN** replay validates it
+- **THEN** replay SHALL reject it as an invalid payload
+
+#### Scenario: Checkpoint fingerprinted before the widening
+
+- **GIVEN** a checkpoint whose schema-pipeline fingerprint was computed from the pre-widening `combat.<type>.v1` ids
+- **WHEN** its history holds a `PSRTriggered`, `PSRResolved`, `UnitFell`, or `UnitStuck` event
+- **THEN** checkpoint compatibility SHALL report a `schemaPipelineFingerprint` mismatch
+- **AND** recovery SHALL rebuild from an earlier compatible base or full replay

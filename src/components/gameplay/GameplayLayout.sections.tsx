@@ -7,14 +7,20 @@ import type {
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
-import { isPhaseActivationEligible } from '@/utils/gameplay/gameSession';
+import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
+import type { IFoggedContact } from './fogVisibility';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { ConcedeButton } from './ConcedeButton';
+import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { Minimap } from './minimap/Minimap';
 import { RecordSheetDisplay } from './RecordSheetDisplay';
@@ -22,12 +28,18 @@ import { WithdrawControl } from './WithdrawControl';
 
 export const noopInteraction: MapInteractionState = {
   svgRef: { current: null },
+  cameraLayerRef: { current: null },
+  viewportSizerRef: { current: null },
+  viewportSize: null,
   transformedViewBox: '0 0 0 0',
+  renderedViewBox: '0 0 0 0',
+  overscan: 0,
   viewBox: { x: 0, y: 0, width: 0, height: 0 },
   zoom: 1,
   pan: { x: 0, y: 0 },
   setZoom: () => {},
   setPan: () => {},
+  zoomBy: () => {},
   projectionMode: 'topDown',
   setProjectionMode: () => {},
   isometricRotationStep: 0,
@@ -50,9 +62,12 @@ export const noopInteraction: MapInteractionState = {
   zoomTo: () => {},
   centerOn: () => {},
   handleWheel: () => {},
+  handlePointerDown: () => {},
   handleMouseDown: () => {},
   handleMouseMove: () => {},
   handleMouseUp: () => {},
+  handleMouseLeave: () => {},
+  handlePointerEnd: () => {},
   handleKeyDown: () => {},
   handleTouchStart: () => {},
   handleTouchMove: () => {},
@@ -146,6 +161,8 @@ interface RecordSheetBodyProps {
     readonly side: unknown;
   } | null;
   readonly selectedUnitFromSession: IGameUnit | null;
+  /** Set when fog hides the selected unit; `selectedUnit` is then null. */
+  readonly selectedUnitFogContact: IFoggedContact | null;
   readonly maxArmor: Record<string, Record<string, number>>;
   readonly maxStructure: Record<string, Record<string, number>>;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
@@ -160,6 +177,7 @@ export function RecordSheetBody({
   selectedUnit,
   selectedUnitInfo,
   selectedUnitFromSession,
+  selectedUnitFogContact,
   maxArmor,
   maxStructure,
   unitWeapons,
@@ -168,6 +186,15 @@ export function RecordSheetBody({
   unitSpas,
   visibleEvents,
 }: RecordSheetBodyProps): React.ReactElement {
+  if (selectedUnitFogContact && selectedUnitInfo) {
+    return (
+      <FoggedContactPanel
+        name={selectedUnitInfo.name}
+        designation={selectedUnitFromSession?.unitRef ?? null}
+        contact={selectedUnitFogContact}
+      />
+    );
+  }
   if (!selectedUnit || !selectedUnitInfo || !selectedUnitFromSession) {
     return (
       <div
@@ -288,7 +315,7 @@ export function HitChancePanel({
  */
 export interface WithdrawalTrailingActionsProps {
   /** Live engine session — provides `declareWithdrawal` + `concede`. */
-  readonly interactiveSession: import('@/engine/InteractiveSession').InteractiveSession;
+  readonly interactiveSession: IGameplaySessionPort & IGameplaySessionIntents;
   /** Session id used to build the post-battle / victory route. */
   readonly sessionId: string;
   /** Side this UI player controls. */

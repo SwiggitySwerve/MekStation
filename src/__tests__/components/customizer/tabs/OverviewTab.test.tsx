@@ -283,6 +283,31 @@ describe('OverviewTab', () => {
     );
   });
 
+  it('captions heat and BV with the shared reason when equipment data failed to load', () => {
+    jest.mocked(useOverviewBuildSummary).mockReturnValue({
+      ...summaryFixture,
+      stats: {
+        ...summaryFixture.stats,
+        heatGenerated: undefined,
+        heatGeneration: undefined,
+        battleValue: undefined,
+        equipmentDataUnavailable: true,
+        equipmentDataError: 'boom',
+      },
+    });
+    render(<OverviewTab />);
+
+    const heatTile = screen.getByTestId('overview-stat-heat');
+    expect(heatTile).toHaveTextContent('Unavailable / 22 dissipation');
+    expect(heatTile).toHaveTextContent("Can't load equipment data");
+    expect(within(heatTile).getByText('Unavailable')).toHaveClass(
+      'text-warning',
+    );
+    expect(screen.getByTestId('overview-stat-bv')).toHaveTextContent(
+      "UnavailableCan't load equipment data",
+    );
+  });
+
   it('does not draw an over-limit segment when within the limit', () => {
     render(<OverviewTab />);
 

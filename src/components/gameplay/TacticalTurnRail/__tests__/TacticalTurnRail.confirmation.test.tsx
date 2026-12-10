@@ -24,6 +24,7 @@ function railProps(onAdvance = jest.fn()): TacticalTurnRailProps {
     playerSide: GameSide.Player,
     turn: 1,
     phase: GamePhase.Movement,
+    isHiddenFromViewer: () => false,
     selectedUnitId: null,
     onUnitSelect: jest.fn(),
     phaseAdvanceControl: {

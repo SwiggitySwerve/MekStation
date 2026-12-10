@@ -24,7 +24,10 @@
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { AuthorityRecoveryBlockedReason } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import type {
+  AuthorityRecoveryBlockedReason,
+  IBranchCheckpointPipeline,
+} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import type { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import type {
   IGameEvent,
@@ -94,6 +97,96 @@ export interface IMatchRecoveryResult {
    * are untouched; this says why, which a bare id never could.
    */
   readonly blocked: readonly IMatchRecoveryBlock[];
+  /**
+   * Present only when the caller asked for `deferCheckpointWrites`: the
+   * checkpoint writes this sweep would have made, in sweep order, for the
+   * caller to run after the server listens. Absent otherwise, so an
+   * inline sweep's result is exactly what it was.
+   */
+  readonly deferredCheckpointWrites?: readonly IDeferredCheckpointWrite[];
+}
+
+export interface IMatchRecoveryOptions {
+  /**
+   * Boot only. Queue each recovered match's checkpoint write instead of
+   * making it inline, so the server can listen first. The write itself
+   * is unchanged: same row, same bytes. A checkpoint is a cache, so a
+   * process that dies before running the queue loses only acceleration;
+   * the next boot recovers through the earlier row or a full replay.
+   */
+  readonly deferCheckpointWrites?: boolean;
+}
+
+/** One queued checkpoint write (see `deferCheckpointWrites`). */
+export interface IDeferredCheckpointWrite {
+  readonly matchId: string;
+  readonly write: () => Promise<void>;
+}
+
+/**
+ * The checkpoint for one recovered match, at the head it was recovered to.
+ *
+ * The row's chain digest is computed from the row's OWN events, captured
+ * here, never from the store at write time: the store's tail can be
+ * superseded between recovery and a deferred write, and a digest read
+ * then would vouch for events the row does not hold. Computed this way a
+ * row's events always chain to its `source_tail_digest`, so an offer that
+ * matches that digest against the live chain has matched the events too.
+ *
+ * The row holds the very session the host adopts, not a copy. That is
+ * safe because nothing updates a session in place (every engine path
+ * replaces it; see A6's gameSessionLiteralOwnership test), so the row
+ * records what recovery produced.
+ *
+ * A row is recorded only when the captured events end exactly at
+ * `headRevision`. On the legacy arm the head comes from one read and the
+ * fold from a later one, so an append landing in between puts events past
+ * the head into the session; a row at the head holding them would fold
+ * those events twice when a later recovery offers it. Such a recovery
+ * makes no claim and writes no row; the next recovery records one.
+ */
+function recoveredCheckpoint(
+  cache: BranchCheckpointCache,
+  pipeline: IBranchCheckpointPipeline,
+  headRevision: number,
+  state: IGameSession,
+): {
+  readonly assertSlotAccepts: () => Promise<void>;
+  readonly write: () => Promise<void>;
+} {
+  const recovered = state;
+  const last = recovered.events[recovered.events.length - 1];
+  const endsAtHead =
+    last !== undefined &&
+    revisionForMatchSequence(last.sequence) === headRevision;
+  const ownHistory = matchStoreHistoryReader(
+    { getEvents: async () => recovered.events },
+    recovered.matchId ?? recovered.id,
+    { buildOnce: true },
+  );
+  const ownDigest = async (): Promise<string | null> =>
+    endsAtHead ? ownHistory.chainDigestAt(headRevision) : null;
+  return {
+    assertSlotAccepts: () =>
+      cache.assertSlotAccepts(pipeline, headRevision, async () => {
+        const digest = await ownDigest();
+        return digest === null
+          ? null
+          : { sourceTailDigest: digest, state: recovered };
+      }),
+    write: async () => {
+      const digest = await ownDigest();
+      if (digest !== null) {
+        cache.record(
+          pipeline,
+          headRevision,
+          digest,
+          recovered,
+          recovered.updatedAt,
+        );
+      }
+    },
+  };
 }
 
 /**
@@ -197,10 +290,17 @@ export async function recoverActiveMatches(
   store: IMatchStore,
   quarantine?: ReplayQuarantineRegistry,
   matchId?: string,
+  options: IMatchRecoveryOptions = {},
 ): Promise<IMatchRecoveryResult> {
   const hosts = new Map<string, ServerMatchHost>();
   const failed: string[] = [];
   const blocked: IMatchRecoveryBlock[] = [];
+  const deferred: IDeferredCheckpointWrite[] | null =
+    options.deferCheckpointWrites === true ? [] : null;
+  const result = (): IMatchRecoveryResult =>
+    deferred === null
+      ? { hosts, failed, blocked }
+      : { hosts, failed, blocked, deferredCheckpointWrites: deferred };
   // InMemory / uninitialized SQLite keeps the reference port, so the
   // existing blocked-verdict suite stays byte-identical. A live SQLite
   // handle is the only thing that can offer a checkpoint.
@@ -212,7 +312,7 @@ export async function recoverActiveMatches(
   if (!isRecoverableMatchStore(store)) {
     // The in-memory dev store has nothing to recover after a restart;
     // an empty result is the correct, non-erroring outcome.
-    return { hosts, failed, blocked };
+    return result();
   }
 
   let active: readonly IMatchMeta[];
@@ -220,7 +320,7 @@ export async function recoverActiveMatches(
     active = await store.listActiveMatches();
   } catch (e) {
     logger.warn('[MatchRecovery] failed to enumerate active matches', e);
-    return { hosts, failed, blocked };
+    return result();
   }
 
   for (const meta of active) {
@@ -316,8 +416,13 @@ export async function recoverActiveMatches(
         projector === null
           ? null
           : matchAuthoritativePipeline(meta.matchId, projector);
+      // One build of the live chain per recovery, shared by every digest
+      // the offer reads. (The checkpoint write chains its own captured
+      // events instead; see recoveredCheckpoint.)
       const history =
-        cache === null ? null : matchStoreHistoryReader(store, meta.matchId);
+        cache === null
+          ? null
+          : matchStoreHistoryReader(store, meta.matchId, { buildOnce: true });
       let headRevision = 0;
       if (journal.kind === 'journal') {
         // Stated by the consult rather than re-derived from the log's
@@ -339,11 +444,12 @@ export async function recoverActiveMatches(
               pipeline,
               headRevision,
               history,
-              parse: (stateJson) =>
-                foldMatchSession(
-                  meta.matchId,
-                  (JSON.parse(stateJson) as IGameSession).events,
-                ),
+              // The cached session is only a carrier for its events: the
+              // `fold` below rebuilds every derived field from them. The
+              // cached `currentState` is never read - its row is keyed by
+              // projector version, not by reducer code, so after a deploy
+              // it can be a state today's reducer would not produce.
+              parse: (stateJson) => JSON.parse(stateJson) as IGameSession,
             })
           : referenceRecoveryPort<IGameEvent, IGameSession>();
       const verdict = await recovery({
@@ -382,7 +488,19 @@ export async function recoverActiveMatches(
           previousDigest: null,
           digest: null,
         }),
-        fold: (events, base) => foldMatchSession(meta.matchId, events, base),
+        // Exactly one full fold on either path. With a checkpoint, the
+        // cached events plus the tail; an empty tail still folds, so no
+        // derived state is ever taken from the cache. The cached events
+        // ARE trusted: the offer checks the row's claimed chain digest
+        // against the live chain, not the events inside it. That holds
+        // for every row written by recoveredCheckpoint (its digest is
+        // computed from its own events); rows written before that
+        // relied on the write reading the same log the fold did.
+        fold: (events, base) =>
+          foldMatchSession(
+            meta.matchId,
+            base === undefined ? events : [...base.events, ...events],
+          ),
       });
       // A refused authority is named and skipped. Nothing partial is
       // built from it: no session, no host, no registration.
@@ -422,15 +540,21 @@ export async function recoverActiveMatches(
         history !== null &&
         headRevision >= 1
       ) {
-        const digest = await history.chainDigestAt(headRevision);
-        if (digest !== null) {
-          cache.record(
-            pipeline,
-            headRevision,
-            digest,
-            verdict.state,
-            verdict.state.updatedAt,
-          );
+        const checkpoint = recoveredCheckpoint(
+          cache,
+          pipeline,
+          headRevision,
+          verdict.state,
+        );
+        if (deferred === null) {
+          await checkpoint.write();
+        } else {
+          // Fail closed here, where the inline write would fail: a head
+          // slot already holding another claim (drifted, corrupt or
+          // attesting another history) throws the same duplicate-checkpoint
+          // error into this match's catch, before any host exists.
+          await checkpoint.assertSlotAccepts();
+          deferred.push({ matchId: meta.matchId, write: checkpoint.write });
         }
       }
       await registerRecoveredHost(hosts, store, meta.matchId, verdict.state);
@@ -478,5 +602,5 @@ export async function recoverActiveMatches(
       }
     }
   }
-  return { hosts, failed, blocked };
+  return result();
 }

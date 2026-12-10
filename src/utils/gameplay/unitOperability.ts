@@ -91,3 +91,17 @@ export function getUnitOperability(unit: IUnitGameState): IUnitOperability {
     canAct: crewActive && !shutdown,
   };
 }
+
+/** Whether a unit takes a slot in the current phase's activation order. */
+export function isPhaseActivationEligible(
+  unit: IUnitGameState | undefined,
+): unit is IUnitGameState {
+  return Boolean(
+    unit &&
+    !unit.destroyed &&
+    !unit.shutdown &&
+    !unit.hasRetreated &&
+    !unit.hasEjected &&
+    unit.pilotConscious,
+  );
+}

@@ -7,6 +7,7 @@
 
 import type { CombatLocation, IHexTerrain } from '@/types/gameplay';
 
+import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
 import { TerrainType } from '@/types/gameplay';
 
 import {
@@ -22,7 +23,6 @@ import {
   getLocationDamageCapacity,
   getLocationHealthPercent,
   IUnitDamageState,
-  STANDARD_STRUCTURE_TABLE,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
 
@@ -277,7 +277,7 @@ describe('createDamageState', () => {
       );
       expect(state.structure.head).toBe(3);
       expect(state.structure.center_torso).toBe(
-        STANDARD_STRUCTURE_TABLE[tonnage].centerTorso,
+        STRUCTURE_POINTS_TABLE[tonnage].centerTorso,
       );
     }
   });

@@ -14,7 +14,7 @@ import { pushTonnageRangeErrors } from '@/utils/validation/unitTonnage';
 import type { VehicleSlotUnit } from './itemSlots';
 
 import { getSupportVehicleBarArmorPoints } from './armor';
-import { validateVehicleEngine } from './engine';
+import { isSmallSupportVehicle, validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
   validateSupportVehicleEquipment,
@@ -178,13 +178,8 @@ function supportRules(
   errors.push(...validateSupportVehicleEquipment(unit));
   errors.push(...vehicleEquipmentIntroYearErrors(unit));
 
-  // Tonnage validation by size class
-  if (unit.sizeClass === SupportVehicleSizeClass.SMALL && unit.tonnage > 5) {
-    errors.push('Small support vehicles cannot exceed 5 tons');
-  }
-  if (unit.sizeClass === SupportVehicleSizeClass.MEDIUM && unit.tonnage > 80) {
-    errors.push('Medium support vehicles cannot exceed 80 tons');
-  }
+  // The size class comes from the one owner (engine.ts), so it always agrees
+  // with the tonnage; only the movement-mode ceiling is checked here.
   const maxTonnage = getSupportVehicleMaxTonnage(unit.motionType);
   if (unit.tonnage > maxTonnage) {
     errors.push(
@@ -216,7 +211,7 @@ function supportRules(
       unit.totalArmorPoints,
       unit.barRating,
       unit.armorTechRating,
-      unit.tonnage < 5, // RoundWeight.usesKilogramStandard: Small support
+      isSmallSupportVehicle(unit.tonnage), // RoundWeight.usesKilogramStandard
       unit.maxArmorPoints,
     );
     if (unit.totalArmorPoints > available) {

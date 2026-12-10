@@ -78,6 +78,18 @@ function deferredLoad() {
   return { resolve, reject };
 }
 
+// Settles the mocked saved-design catalog inside act, so the picker has
+// committed its loaded state before the test queries it. A bare render left
+// the first findByRole racing a cold, coverage-instrumented first render
+// against its 1s budget on a busy runner.
+async function renderSelection() {
+  let view!: ReturnType<typeof render>;
+  await act(async () => {
+    view = render(<UnitSelectionStep />);
+  });
+  return view;
+}
+
 async function startSavedLoad() {
   const button = await screen.findByRole('button', {
     name: 'Add saved design Warhammer Test',
@@ -92,7 +104,7 @@ it('blocks progression with an existing stock unit while a saved design loads', 
     playerForce: { ...game.playerForce, units: [createQuickGameUnit(request)] },
   };
   const pending = deferredLoad();
-  render(<UnitSelectionStep />);
+  await renderSelection();
   await startSavedLoad();
   const next = screen.getByRole('button', {
     name: 'Continue to Configuration',
@@ -109,7 +121,7 @@ it('blocks progression with an existing stock unit while a saved design loads', 
 
 it('discards a saved load that completes after unmount', async () => {
   const pending = deferredLoad();
-  const view = render(<UnitSelectionStep />);
+  const view = await renderSelection();
   await startSavedLoad();
   view.unmount();
   await act(async () => pending.resolve(request));
@@ -118,7 +130,7 @@ it('discards a saved load that completes after unmount', async () => {
 
 it('discards completion after navigation even before the selection view unmounts', async () => {
   const pending = deferredLoad();
-  render(<UnitSelectionStep />);
+  await renderSelection();
   await startSavedLoad();
   mockState.game = {
     ...mockState.game!,
@@ -130,7 +142,7 @@ it('discards completion after navigation even before the selection view unmounts
 
 it('discards completion when the active game is cleared', async () => {
   const pending = deferredLoad();
-  render(<UnitSelectionStep />);
+  await renderSelection();
   await startSavedLoad();
   mockState.game = null;
   await act(async () => pending.resolve(request));
@@ -139,7 +151,7 @@ it('discards completion when the active game is cleared', async () => {
 
 it('discards a replaced game load without disturbing a new pending selection', async () => {
   const previous = deferredLoad();
-  const view = render(<UnitSelectionStep />);
+  const view = await renderSelection();
   await startSavedLoad();
   mockState.game = createQuickGameInstance();
   view.rerender(<UnitSelectionStep />);
@@ -154,7 +166,7 @@ it('discards a replaced game load without disturbing a new pending selection', a
 
 it('discards rejection from a replaced game and permits retry after a current failure', async () => {
   const previous = deferredLoad();
-  const view = render(<UnitSelectionStep />);
+  const view = await renderSelection();
   await startSavedLoad();
   mockState.game = createQuickGameInstance();
   view.rerender(<UnitSelectionStep />);
@@ -169,7 +181,7 @@ it('discards rejection from a replaced game and permits retry after a current fa
 });
 
 it('adds an eligible saved construction by its exact custom reference and retains stock choices', async () => {
-  render(<UnitSelectionStep />);
+  await renderSelection();
   expect(screen.getByRole('button', { name: /Atlas AS7-D/ })).toBeVisible();
   fireEvent.click(
     await screen.findByRole('button', {
@@ -192,7 +204,7 @@ it('shows pending catalog state without blocking stock choices', () => {
 
 it('retries a failed catalog and shows no saved choices when none qualify', async () => {
   list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
-  render(<UnitSelectionStep />);
+  await renderSelection();
   expect(await screen.findByText('Saved designs unavailable')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Retry saved designs' }));
   expect(await screen.findByText('No saved designs')).toBeVisible();
@@ -205,7 +217,7 @@ it('surfaces a stale or invalid saved construction without adding a substitute',
   load.mockRejectedValueOnce(
     new Error('Saved construction no longer qualifies'),
   );
-  render(<UnitSelectionStep />);
+  await renderSelection();
   fireEvent.click(
     await screen.findByRole('button', {
       name: 'Add saved design Warhammer Test',

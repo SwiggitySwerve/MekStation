@@ -26,18 +26,16 @@ export const CI_SUITES = [
     ],
   },
   {
-    name: 'library',
+    // One 4-worker run for both suites: one server boot and census instead of
+    // two, and the short smoke tests fill workers the long library flows idle.
+    name: 'library-smoke',
     workers: 4,
     options: [],
     split: 'test',
-    files: ['customizer-library-open.spec.ts'],
-  },
-  {
-    name: 'smoke',
-    workers: 4,
-    options: [],
-    split: 'test',
-    files: ['tactical-map-visual-smoke.spec.ts'],
+    files: [
+      'customizer-library-open.spec.ts',
+      'tactical-map-visual-smoke.spec.ts',
+    ],
   },
 ];
 
@@ -94,9 +92,17 @@ export function nightlySuites(tests) {
 // Nightly and every PR suite, the data-keyed one included (#3448), use this.
 export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 
+// A PR suite task that runs longer is killed and fails its shard.
+export const PR_TASK_TIMEOUT_MS = 600_000;
+
+// Rows that pass only with the combat-journal arm, which only Nightly's armed
+// step sets. A PR-selected gm-two-player-privacy pack must leave them out too.
+const UNARMED_ARGS = ['--grep-invert', NIGHTLY_GREP_INVERT];
+
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
+  ...UNARMED_ARGS,
 ];
 
 export const prTaskArgs = (suite, list) => [
@@ -106,14 +112,11 @@ export const prTaskArgs = (suite, list) => [
   `--workers=${suite.workers}`,
   ...suite.options,
   ...SNAPSHOT_ARGS,
+  ...UNARMED_ARGS,
   `--output=test-results/${suite.name}`,
 ];
 
-export const nightlyCensusArgs = () => [
-  ...SNAPSHOT_ARGS,
-  '--grep-invert',
-  NIGHTLY_GREP_INVERT,
-];
+export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
 
 export const nightlyTaskArgs = (suite, list) => [
   `--test-list=${list}`,
@@ -241,9 +244,14 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
   for (const report of reports) {
     for (const test of collectTests(report)) {
       suiteFor(test, suites);
+      // A test.fail() row that fails as expected ran in full: its time is a
+      // real weight, or the planner would give it the largest one.
       const passed = test.results.filter(
         ({ status, retry, duration }) =>
-          status === 'passed' && retry === 0 && duration > 0,
+          (status === 'passed' ||
+            (status === 'failed' && test.expectedStatus === 'failed')) &&
+          retry === 0 &&
+          duration > 0,
       );
       if (!passed.length) continue;
       const values = observations.get(test.key) ?? [];
@@ -300,7 +308,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   let unknown = 0;
   for (const test of tests) {
     const suite = suiteFor(test, suites);
-    // Keep file-level suites (data, nightly) intact; gates, library and smoke
+    // Keep file-level suites (data, nightly) intact; gates and library-smoke
     // split at test boundaries so their independent cases balance evenly across
     // all shards.
     const groupKey = suite.split === 'test' ? test.key : test.file;
@@ -318,10 +326,14 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
       (!Number.isFinite(fileWeight) || fileWeight <= 0)
     )
       throw new Error('Invalid E2E file duration');
-    const rawDuration =
+    let rawDuration =
       fileWeight === undefined
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
+    // The census lists test.skip/test.fixme rows as skipped. They never run,
+    // so they weigh nothing instead of the largest recorded weight.
+    if (rawDuration === undefined && test.expectedStatus === 'skipped')
+      rawDuration = 0;
     if (rawDuration === undefined) unknown++;
     group.tests.push(test);
     // Weigh by effective wall-clock duration (raw test time divided by the
@@ -389,4 +401,34 @@ export function assertShardsCoverCensus(shardLists, census) {
     seen.add(key);
   }
   assertSameTests(census, all);
+}
+
+/**
+ * Retry accounting over executed tests (merged across shards). A test is a
+ * first-attempt result when its first attempt had the expected status
+ * (test.fail() rows expect 'failed'), retry-only when only a retry did, and
+ * failed when no attempt did. Retry-only passes are named, never folded in.
+ * A test is skipped only when every attempt skipped: like Playwright, a failure
+ * followed by a runtime skip on the retry (reported with expectedStatus
+ * 'skipped') is flaky, so it lands in retry-only.
+ */
+export function retryAccounting(tests) {
+  const firstAttempt = [];
+  const retryOnly = [];
+  const failed = [];
+  const skipped = [];
+  for (const test of [...tests].sort((a, b) => compare(a.key, b.key))) {
+    const attempts = [...test.results].sort((a, b) => a.retry - b.retry);
+    const expected = test.expectedStatus ?? 'passed';
+    if (
+      attempts.length > 0 &&
+      attempts.every(({ status }) => status === 'skipped')
+    )
+      skipped.push(test.key);
+    else if (attempts[0]?.status === expected) firstAttempt.push(test.key);
+    else if (attempts.at(-1)?.status === expected)
+      retryOnly.push({ key: test.key, attempts: attempts.length });
+    else failed.push(test.key);
+  }
+  return { firstAttempt, retryOnly, failed, skipped };
 }

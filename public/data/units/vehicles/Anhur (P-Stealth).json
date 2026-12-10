@@ -8,7 +8,7 @@
   "era": "CIVIL_WAR",
   "year": 3074,
   "tonnage": 30,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 8,
@@ -81,6 +81,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "INNER_SPHERE"
   }
 }

@@ -19,9 +19,9 @@ import {
   IDamageAppliedPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-import { isTurnLimitDraw } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 // =============================================================================
@@ -106,10 +106,8 @@ function isSideEliminated(state: IGameState, side: GameSide): boolean {
 }
 
 /**
- * Per `add-victory-and-post-battle-summary` design D3: sum total damage
- * dealt by each side from `DamageApplied` events. Damage is attributed
- * to the opposite side of the unit that received it. Used by the
- * turn-limit tie-break which compares total damage between sides.
+ * Sum total damage dealt by each side from `DamageApplied` events. Damage
+ * is attributed to the opposite side of the unit that received it.
  */
 function sumDamageBySide(
   events: readonly IGameEvent[],
@@ -150,11 +148,11 @@ function generateVictoryDescription(
 
     case 'turn_limit':
       if (winner === 'draw') {
-        return 'Turn limit reached. Damage within 5% tolerance - match is a draw.';
+        return 'Turn limit reached with both sides standing - match is a draw.';
       } else if (winner === 'player') {
-        return `Victory! Turn limit reached with ${playerSurviving} vs ${opponentSurviving} units surviving (player dealt more damage).`;
+        return `Victory! Turn limit reached with ${playerSurviving} vs ${opponentSurviving} units surviving.`;
       } else {
-        return `Defeat. Turn limit reached with ${playerSurviving} vs ${opponentSurviving} units surviving (opponent dealt more damage).`;
+        return `Defeat. Turn limit reached with ${playerSurviving} vs ${opponentSurviving} units surviving.`;
       }
 
     case 'objective':
@@ -245,25 +243,13 @@ function eliminationOutcomeDecision(
 
 function turnLimitOutcomeDecision(
   state: IGameState,
-  events: readonly IGameEvent[],
   turnLimit: number,
 ): IOutcomeDecision | null {
   if (turnLimit <= 0 || state.turn < turnLimit) {
     return null;
   }
 
-  const { playerDamageDealt, opponentDamageDealt } = sumDamageBySide(
-    events,
-    state.units,
-  );
-  if (isTurnLimitDraw(playerDamageDealt, opponentDamageDealt)) {
-    return { winner: 'draw', reason: 'turn_limit' };
-  }
-
-  return {
-    winner: playerDamageDealt > opponentDamageDealt ? 'player' : 'opponent',
-    reason: 'turn_limit',
-  };
+  return { winner: resolveTurnLimitWinner(), reason: 'turn_limit' };
 }
 
 function survivorComparisonOutcomeDecision(
@@ -315,7 +301,7 @@ export function calculateGameOutcome(
     completedOutcomeDecision(state) ??
     objectiveOutcomeDecision(state, config.turnLimit) ??
     eliminationOutcomeDecision(playerEliminated, opponentEliminated) ??
-    turnLimitOutcomeDecision(state, events, config.turnLimit) ??
+    turnLimitOutcomeDecision(state, config.turnLimit) ??
     survivorComparisonOutcomeDecision(playerSurviving, opponentSurviving);
   const { winner, reason } = decision;
 
@@ -469,12 +455,7 @@ export function determineWinner(
   }
 
   if (config.turnLimit > 0 && state.turn >= config.turnLimit) {
-    if (playerSurviving > opponentSurviving) {
-      return 'player';
-    } else if (opponentSurviving > playerSurviving) {
-      return 'opponent';
-    }
-    return 'draw';
+    return resolveTurnLimitWinner();
   }
 
   return null;

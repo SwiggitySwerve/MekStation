@@ -16,7 +16,7 @@
 import Link from 'next/link';
 import React from 'react';
 
-import type { IBatchResult } from '@/simulation/batchOutcome';
+import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { Button } from '@/components/ui';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';

@@ -143,7 +143,7 @@ battle-effects processor block has drained.
 
 - **GIVEN** a campaign whose battle-effects processors have produced repair tickets, salvage allocations, and pilot injuries
 - **WHEN** the inventory projection runs
-- **THEN** the resulting `ICampaignInventory` SHALL list every repair ticket as an `IRepairBayItem`
+- **THEN** the resulting `ICampaignInventory` SHALL list every active repair ticket as an `IRepairBayItem`, excluding completed and cancelled tickets
 - **AND** every salvage candidate as an `ISalvageBayItem`
 - **AND** every injured pilot as an `IMedicalBayItem`
 - **AND** the `summary` SHALL carry accurate counts and totals
@@ -201,4 +201,83 @@ Unit combat deltas derived from a completed session SHALL carry the unit's pilot
 - **WHEN** the outcome is applied
 - **THEN** pilot updates for that delta SHALL be skipped with a logged warning
 - **AND** the remainder of the outcome SHALL apply normally
+
+### Requirement: Campaign Battle Ledger Hydration
+
+Campaign activation and browser rehydration SHALL restore battle queues,
+processed IDs, and available reviewed timestamps from the incoming campaign.
+State for the same campaign SHALL be merged by match ID, with applied outcomes
+excluded from the pending queue. Activating a different campaign SHALL replace
+the old campaign's ledgers. Activation SHALL clear transient application errors.
+Reviewed status alone SHALL NOT count as application.
+
+#### Scenario: Server-loaded battle is republished
+
+- **GIVEN** a server campaign containing an applied battle ID
+- **WHEN** the campaign is activated, the outcome is republished, and a day advances
+- **THEN** the ID SHALL remain applied and its effects SHALL NOT run again
+
+#### Scenario: Switching campaigns isolates battle state
+
+- **GIVEN** campaign A has pending, processed, reviewed, and error state
+- **WHEN** campaign B is created or activated
+- **THEN** A's state SHALL NOT be attached to B
+- **AND** loading A again SHALL restore A's persisted battle state
+
+#### Scenario: Same-campaign copies contain different battle records
+
+- **GIVEN** the store and incoming campaign have different records for the same campaign
+- **WHEN** the incoming campaign is activated
+- **THEN** the pending and applied records SHALL be merged by match ID
+- **AND** an applied ID SHALL NOT remain pending
+
+### Requirement: Shared Applied Outcome Guard
+
+Enqueue, retry, and review SHALL use the union of the active store and campaign
+applied ledgers to prevent repeated application. Reviewing an unapplied outcome
+SHALL NOT add it to the applied ledger.
+
+#### Scenario: Either ledger records application
+
+- **GIVEN** either the store or embedded campaign records battle M as applied
+- **WHEN** enqueue, retry, or review attempts to apply M
+- **THEN** M's battle effects SHALL NOT be applied again
+
+### Requirement: Persisted Salvage Idempotency
+
+A persisted salvage allocation marked processed SHALL prevent salvage
+regeneration even when the transient reported-battle ledger is absent.
+
+#### Scenario: Salvage survives a serialization round trip
+
+- **GIVEN** a processed allocation survives save and load without the reported-ID ledger
+- **WHEN** the same outcome reaches salvage processing again
+- **THEN** the existing allocation and player decisions SHALL remain unchanged
+
+### Requirement: Partial Battle Application Errors
+
+Per-unit application errors SHALL reach the existing day-event, store-error,
+and review surfaces. An outcome whose other effects have committed SHALL remain
+applied and SHALL NOT be offered for whole-outcome reapplication. This change
+SHALL preserve existing event payload shapes.
+
+#### Scenario: One unit fails while the battle otherwise commits
+
+- **GIVEN** a per-unit delta fails while other battle effects commit
+- **WHEN** day advancement or manual application completes
+- **THEN** the unit error SHALL be visible with its match ID
+- **AND** enqueue, retry, and review SHALL NOT repeat the committed effects
+
+### Requirement: Active Campaign Repair Projection
+Campaign bay rows, repair summaries, dashboard depth and mission repair warnings SHALL count only active repair work. Completed, cancelled and projected done tickets SHALL NOT count as outstanding work. Canonical tickets SHALL override stale saved repair projections when present.
+
+#### Scenario: Completed repairs disappear from outstanding work
+- **GIVEN** a campaign containing both active and terminal tickets
+- **WHEN** its bay, dashboard and readiness are projected
+- **THEN** only active tickets SHALL contribute repair rows, hours, counts and warnings
+
+#### Scenario: Old saved projection
+- **GIVEN** canonical completed tickets and a stale cached repair projection
+- **WHEN** the campaign bay selectors run
+- **THEN** terminal tickets SHALL NOT reappear as outstanding work
 

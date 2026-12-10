@@ -24,6 +24,8 @@ const e2eTimeoutMinutes: number = JSON.parse(
 const GATE_JOB = 'e2e';
 const CHANGE_GATE_IF =
   "needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'";
+// Drafts hold the shards until the PR is ready (Lint and Test accepts it).
+const DRAFT_HOLD_IF = "needs.detect-changes.outputs.ready == 'true'";
 const GATE_COMMAND =
   'run: node scripts/playwright/run-ci-e2e.mjs test ' +
   'e2e/active-session-recovery.spec.ts ' +
@@ -509,6 +511,31 @@ describe('OpenSpec CI quality QC validator', () => {
 
     it.each([
       [
+        'name: library-open-screenshots-${{ matrix.shard }}',
+        'name: library-open-screenshots',
+      ],
+      [
+        'path: test-results/library-smoke/customizer-library-open-*/**/*.png',
+        'path: test-results/library/customizer-library-open-*/**/*.png',
+      ],
+    ])(
+      'rejects a library-open screenshot upload without %s',
+      (token, weakened) => {
+        const manifest = runWithWorkflow(
+          readWorkflow().replace(token, weakened),
+        );
+        expect(manifest.errors).toContainEqual(
+          expect.objectContaining({
+            code: 'workflow-token-missing',
+            id: 'browser-smoke-runs-playwright',
+            missing: [token],
+          }),
+        );
+      },
+    );
+
+    it.each([
+      [
         'NEXT_PUBLIC_E2E_TEST env',
         GATE_JOB,
         (block: string) =>
@@ -665,8 +692,44 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            /(\n      - name: Validate record-sheet assets[\s\S]*?\n        run: npm run validate:assets:strict\n)(\n      - name: Build production app[\s\S]*?\n        run: npm run build\n)/,
+            /(\n      - name: Validate record-sheet assets[\s\S]*?\n        run: npm run validate:assets:strict\n)(\n(?:      #[^\n]*\n)*      - name: Build production app[\s\S]*?\n        run: \(set \+e; npm run build;[^\n]*\n)/,
             '$2$1',
+          ),
+        'workflow-job-condition-invalid',
+      ],
+      [
+        // The build runs in the background; without the wait step a failed
+        // build would surface only as a server that never starts.
+        'background build wait dropped',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            /\n      - name: Wait for production build\n[\s\S]*?\n        run: for _ in \$\(seq 540\)[^\n]*\n/,
+            '\n',
+          ),
+        'workflow-job-token-missing',
+      ],
+      [
+        // Without the in-script bound a hung build prints no log when the
+        // step timeout kills the wait, and keeps running under later steps.
+        'background build wait unbounded',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            /(\n      - name: Wait for production build\n[\s\S]*?\n        run: )[^\n]*\n/,
+            '$1while [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; do sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"\n',
+          ),
+        'workflow-job-token-missing',
+      ],
+      [
+        // Under the 9-minute in-script bound the step timeout would kill the
+        // wait first: no build log, and the build keeps running.
+        'background build wait step timeout',
+        GATE_JOB,
+        (block: string) =>
+          block.replace(
+            '        timeout-minutes: 10\n        run: for _ in',
+            '        timeout-minutes: 5\n        run: for _ in',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -685,9 +748,20 @@ describe('OpenSpec CI quality QC validator', () => {
         'disabled gate job',
         GATE_JOB,
         (block: string) =>
+          block.replace('    if: ' + DRAFT_HOLD_IF, '    if: false'),
+      ],
+      [
+        'dropped draft hold',
+        GATE_JOB,
+        (block: string) => block.replace('    if: ' + DRAFT_HOLD_IF + '\n', ''),
+      ],
+      [
+        'widened draft hold',
+        GATE_JOB,
+        (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/4)',
-            '    if: false\n    name: E2E (${{ matrix.shard }}/4)',
+            '    if: ' + DRAFT_HOLD_IF,
+            "    if: needs.detect-changes.outputs.ready != 'false'",
           ),
       ],
       [
@@ -760,7 +834,7 @@ describe('OpenSpec CI quality QC validator', () => {
           block.replace("HOSTNAME: '127.0.0.1'", "HOSTNAME: 'localhost'"),
       ],
       [
-        // The smoke suites run next and write the default report folder.
+        // The library-smoke suite runs next and writes its own report folder.
         'gate report written to the shared report folder',
         GATE_JOB,
         (block: string) =>
@@ -775,10 +849,10 @@ describe('OpenSpec CI quality QC validator', () => {
         (block: string) => block.replace('            playwright-report\n', ''),
       ],
       [
-        'smoke report dropped from the failure upload',
+        'library-smoke report dropped from the failure upload',
         GATE_JOB,
         (block: string) =>
-          block.replace('            playwright-report-smoke\n', ''),
+          block.replace('            playwright-report-library-smoke\n', ''),
       ],
       [
         'gate report dropped from the failure upload',

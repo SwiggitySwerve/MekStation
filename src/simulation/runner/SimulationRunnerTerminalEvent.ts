@@ -7,6 +7,7 @@ import {
   type IGameState,
 } from '@/types/gameplay';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { createGameEvent } from './phases/utils';
@@ -57,13 +58,17 @@ export function appendRunnerGameEndedEvent(options: {
     options;
   if (events.some((event) => event.type === GameEventType.GameEnded)) return;
 
+  const reason = determineGameEndedReason({
+    state,
+    turnLimit,
+    haltedByCriticalAnomaly,
+  });
   const payload: IGameEndedPayload = {
-    winner: toGameEndedWinner(winner),
-    reason: determineGameEndedReason({
-      state,
-      turnLimit,
-      haltedByCriticalAnomaly,
-    }),
+    winner:
+      reason === 'turn_limit'
+        ? resolveTurnLimitWinner()
+        : toGameEndedWinner(winner),
+    reason,
     turns: state.turn,
   };
 

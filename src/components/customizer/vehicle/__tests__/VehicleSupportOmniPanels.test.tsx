@@ -5,6 +5,7 @@ import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -90,6 +91,7 @@ function reopen(store: ReturnType<typeof createVehicleStore>) {
 }
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
+  await getEquipmentRegistry().initialize();
 });
 beforeEach(() => {
   mockReady = true;

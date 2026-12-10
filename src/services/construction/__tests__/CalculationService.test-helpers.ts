@@ -7,6 +7,7 @@
  * @spec openspec/specs/construction-services/spec.md
  */
 
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -74,11 +75,13 @@ const mockEquipment: Map<
 ]);
 
 let mockRegistryReady = true;
+const mockInitialize = jest.fn().mockResolvedValue('ready');
 
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
-    initialize: jest.fn().mockResolvedValue(undefined),
+    getError: () => null,
+    initialize: mockInitialize,
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());
       if (equipment) {
@@ -163,6 +166,7 @@ describe('CalculationService', () => {
     _resetCalculationService();
     service = getCalculationService();
     mockRegistryReady = true;
+    mockInitialize.mockClear();
   });
 
   afterEach(() => {
@@ -651,6 +655,18 @@ describe('CalculationService', () => {
 
       expect(xxlCost).toBeGreaterThan(standardCost);
     });
+
+    it('refuses to report cost before the registry is ready', () => {
+      mockRegistryReady = false;
+      const mech = createTestMech({
+        equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
+      });
+
+      expect(() => service.calculateCost(mech)).toThrow(
+        EquipmentRegistryNotReadyError,
+      );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ===========================================================================
@@ -748,18 +764,19 @@ describe('CalculationService', () => {
       );
     });
 
-    it('should return zeroed heat when registry not ready', () => {
+    it('refuses to report heat before the registry is ready', () => {
+      // A silent heatGenerated: 0 reads as a real (cold) profile; the
+      // caller gates on registry readiness and shows "unavailable" instead.
       mockRegistryReady = false;
       const mech = createTestMech({
         heatSinkCount: 10,
         equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
       });
-      const profile = service.calculateHeatProfile(mech);
 
-      expect(profile.heatGenerated).toBe(0);
-      expect(profile.alphaStrikeHeat).toBe(0);
-      expect(profile.movementHeat).toBe(0);
-      expect(profile.heatDissipated).toBe(10);
+      expect(() => service.calculateHeatProfile(mech)).toThrow(
+        EquipmentRegistryNotReadyError,
+      );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
     });
 
     it('should handle improved jump jets', () => {

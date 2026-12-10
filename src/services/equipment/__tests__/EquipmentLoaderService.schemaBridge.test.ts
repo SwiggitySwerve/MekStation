@@ -51,7 +51,13 @@ function buildIndex(category: string, files: string[]) {
     filesObj[`f${i}`] = f;
   });
   return {
-    files: { [category]: filesObj },
+    files: {
+      weapons: {},
+      ammunition: {},
+      electronics: {},
+      miscellaneous: {},
+      [category]: filesObj,
+    },
   };
 }
 

@@ -2,34 +2,9 @@
 
 ## Purpose
 
-Defines Aerospace Deployment requirements for Scenario Aerospace Mode Toggle, Scenario Environment Toggle, Altitude Bands, and Velocity in Thrust Points, preserving the source-of-truth scope introduced by archived change add-aerospace-deployment.
+Defines Aerospace Deployment requirements for Scenario Environment Toggle, Altitude Bands, Velocity in Thrust Points, and Safe vs Max Thrust, preserving the source-of-truth scope introduced by archived change add-aerospace-deployment.
 
 ## Requirements
-### Requirement: Scenario Aerospace Mode Toggle
-
-Each scenario SHALL carry an `aerospaceMode: '2d-simplified' | '3d-tactical'` flag. The 2D-simplified mode SHALL preserve the existing `movement-system → Aerospace 2D Simplified Movement` Phase-6 behavior. The 3D-tactical mode SHALL apply the full aerospace-deployment rules in this capability. The default value for legacy scenarios SHALL be `'2d-simplified'`; new scenarios MAY opt in to `'3d-tactical'`.
-
-#### Scenario: Legacy scenario uses 2D-simplified by default
-
-- **GIVEN** a scenario authored before this change ships
-- **WHEN** session-init reads `scenarioOptions.aerospaceMode`
-- **THEN** the value SHALL be `'2d-simplified'` (default)
-- **AND** the existing Phase-6 aerospace movement rules SHALL apply unchanged
-
-#### Scenario: New scenario opts into 3D-tactical
-
-- **GIVEN** a scenario explicitly sets `aerospaceMode: '3d-tactical'`
-- **WHEN** session-init reads the value
-- **THEN** the 3D-tactical rules in this capability SHALL apply
-- **AND** the 2D-simplified path SHALL NOT be reachable for that scenario
-
-#### Scenario: Mode dispatch at session-init only
-
-- **GIVEN** any scenario with `aerospaceMode` set
-- **WHEN** session begins
-- **THEN** the dispatch path SHALL be selected once at session-init
-- **AND** the per-attack resolver SHALL NOT re-check `aerospaceMode` on every action
-
 ### Requirement: Scenario Environment Toggle
 
 Each scenario SHALL carry a `mapEnvironment: 'atmospheric' | 'space'` flag. Atmospheric environment SHALL apply terrain effects, velocity halving at landing, gravity assist on altitude descent, and stall conditions at velocity 0. Space environment SHALL omit those rules.

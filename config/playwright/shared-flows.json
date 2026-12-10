@@ -9,6 +9,7 @@
         "src/services/units/unitLoaderService/**",
         "src/utils/serialization/**",
         "src/pages/api/units/**",
+        "src/pages/units/**",
         "src/hooks/useUnit*",
         "public/data/units/**",
         "src/stores/unit*/**",
@@ -27,10 +28,12 @@
         "e2e/saved-custom-combat.spec.ts",
         "e2e/small-craft-armor.spec.ts",
         "e2e/customizer-edit-recovery.spec.ts",
-        "e2e/customizer-library-open.spec.ts"
+        "e2e/customizer-export-session.spec.ts",
+        "e2e/customizer-library-open.spec.ts",
+        "e2e/unit-detail-lazy-loader.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. The saved-custom combat specs consume server-saved designs. Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
+      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. export-session exports the active customizer unit through the vault signing path (A9-3). The saved-custom combat specs consume server-saved designs. unit-detail-lazy-loader opens server-saved units from the saved-unit detail page (src/pages/units). Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
     },
     {
       "id": "unit-import",
@@ -164,6 +167,31 @@
       "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path. ux-deep-play-audit stays mapped."
     },
     {
+      "id": "battle-view-3d",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/BattleView3D/**",
+        "src/components/gameplay/**/BattleView3D*",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.view3dControls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
+        "src/components/gameplay/GameplayLayout.controls.ts",
+        "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/gameplay/UnitToken/MechToken.tsx",
+        "src/components/gameplay/UnitToken/tokenVisuals.tsx",
+        "src/components/gameplay/terrain/TerrainSymbolBodies.tsx",
+        "src/hooks/useGameplayHotkeys.ts",
+        "src/stores/useTacticalSettingsStore.ts",
+        "src/stores/utils/persistedStoreSchemas.ts",
+        "src/utils/terrain/terrainVisualMap.ts",
+        "e2e/battle-view-3d.spec.ts"
+      ],
+      "specs": ["e2e/battle-view-3d.spec.ts"],
+      "tier": "pr",
+      "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
+    },
+    {
       "id": "multiplayer-session",
       "owner": "C4",
       "paths": ["server.js", "src/lib/multiplayer/server/**"],
@@ -202,7 +230,7 @@
         "e2e/playtest-mp-smoke.spec.ts"
       ],
       "tier": "nightly",
-      "notes": "C4 full 30-spec set stays nightly by default; server.js or src/lib/multiplayer/server/** changes are the narrow exception that must select the full set once step 5 is enabled. No generic persistence trigger."
+      "notes": "C4 full multiplayer set stays out of PR selection: it runs in the Nightly, and a server.js or src/lib/multiplayer/server/** change runs a branch Nightly dispatch before merge (PARITY-PLAN §69; Detect Changes logs the hit). Flow-keyed selection shipped as built under owner default D-g10 (a), so those paths select only multiplayer-session-pr on PRs. No generic persistence trigger."
     },
     {
       "id": "unit-open",
@@ -254,7 +282,7 @@
         "e2e/gm-two-player-failure.pack.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C4 five-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. The server-only trigger on multiplayer-session selects the full set as well in step 5."
+      "notes": "C4 five-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
     },
     {
       "id": "scenario-pack-consumers",
@@ -287,11 +315,27 @@
         "public/service-worker.js"
       ],
       "specs": [
-        "e2e/campaign-pending-write-adoption.spec.ts",
-        "e2e/campaign-unload-adoption.spec.ts"
+        "e2e/campaign-lifecycle-sw-vary.spec.ts",
+        "e2e/campaign-pending-write-adoption.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C4 unload/adoption sweep must run nightly and for changes to any of these save/service-worker boundaries once selection is enabled, rather than in every PR gate. The guard requires promotion from pendingSpecs to specs when C4 adds the file. Old-tab/unvisited-route checks from #3315 are unit tests in src/hooks/__tests__, not E2E specs."
+      "notes": "C4 pending-write adoption and the S1b lifecycle Vary check run on PRs that change these save/service-worker boundaries. The unload sweep is the nightly-tier campaign-persistence-sweep flow on the same paths. Old-tab/unvisited-route checks from #3315 are unit tests in src/hooks/__tests__, not E2E specs."
+    },
+    {
+      "id": "campaign-persistence-sweep",
+      "owner": "C4",
+      "paths": [
+        "src/stores/campaign/useCampaignPersistenceStore.ts",
+        "src/stores/campaign/campaignSaveState.ts",
+        "src/stores/campaign/campaignPersistenceWiring.ts",
+        "src/lib/campaign/persistence/**",
+        "src/pages/api/campaigns/**",
+        "src/hooks/useServiceWorker.ts",
+        "public/service-worker.js"
+      ],
+      "specs": ["e2e/campaign-unload-adoption.spec.ts"],
+      "tier": "nightly",
+      "notes": "The 100-trial unload sweep takes 968 s on one worker (Nightly 48273182190), more than a PR shard's 10-minute task limit, so like the full multiplayer set it stays out of PR selection: it runs in the Nightly, and changes to these paths run a branch Nightly dispatch before merge."
     }
   ],
   "nightly-only-by-design": [

@@ -14,11 +14,17 @@ import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 import { resolveCombatJournalAuthorityMode } from './combatJournalAuthorityEnabled';
 
 /**
- * Process-wide mode: off, shadow (compare-only), enabled. It governs only
- * the journal mirror (`event_journal_events`) and branch index, not the
- * commit path: `commitJournalAuthorityCommand` is gated per host in
- * `ServerMatchHostJournalAuthority.ts`. The match event store is the only
- * state authority; the journal stream is a derived index rebuildable from it.
+ * Process-wide mode: off, shadow (compare-only), enabled. The match event
+ * store is the only state authority; the journal stream
+ * (`event_journal_events` and the branch index) is a derived index
+ * rebuildable from it. The mode governs that mirror, whether recovery and
+ * the expected revision read the journal head, the shadow comparator, and
+ * whether a new host may admit player intents to the commit path
+ * (`journalAuthorityAdmission.ts`). It does not gate the commit path
+ * itself: `commitJournalAuthorityCommand` is gated per host in
+ * `ServerMatchHostJournalAuthority.ts`, and internal commands (the co-op
+ * opponent) commit through it at any mode, writing only the match event
+ * store while the mode is 'off'.
  * Stays 'off' until the record contract is sealed (A6, R10, R11a, envelope
  * 1.0.7, legacy read rule 1.0.4 merged, goldens sealed) AND GM combat rewind
  * is scheduled out of Preview.

@@ -62,6 +62,21 @@ export function assertNoLeakedSecrets(
     return;
   }
 
+  // A contact fog hides carries no live fields by construction; only its
+  // identity can leak, at 'silhouette' tier.
+  if (projection.kind === 'lastKnown') {
+    if (
+      tier === 'silhouette' &&
+      (projection.name !== null || projection.chassis !== null)
+    ) {
+      throw new Error(
+        `[intelGuardrails] Tier 'silhouette' last-known projection carries a name or chassis. ` +
+          `Unit identity leaked. Both must be null at silhouette tier.`,
+      );
+    }
+    return;
+  }
+
   // 'silhouette' MUST have null name and chassis — no identity leak.
   if (tier === 'silhouette') {
     if (projection.kind !== 'target') {

@@ -16,6 +16,7 @@ import { getSupportVehicleBarArmorWeight } from './armor';
 import {
   computeSupportVehicleEngineWeight,
   getSupportVehicleSizeIndex,
+  isSmallSupportVehicle,
 } from './engine';
 import {
   computeSupportPayloadWeights,
@@ -124,7 +125,7 @@ export function computeSupportVehicleWeight(
           unit.totalArmorPoints,
           unit.barRating,
           unit.armorTechRating,
-          unit.tonnage < 5,
+          isSmallSupportVehicle(unit.tonnage),
         )
       : ceilSupportWeight(
           unit.totalArmorPoints / standard.pointsPerTon,

@@ -50,6 +50,11 @@ import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
 import { UnitLoaderService } from '../unitLoader';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
+}));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));
@@ -188,7 +193,7 @@ it.each([...groups])(
         maxThrust: 21,
         fuelPoints: 777,
         heatSinks: 17,
-        heatSinkPool: 35,
+        heatSinkPool: 34,
         doubleHeatSinks: true,
         cockpitType: AerospaceCockpitType.COMMAND_CONSOLE,
         isOmni: true,
