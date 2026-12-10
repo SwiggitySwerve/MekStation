@@ -27,8 +27,8 @@ import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-// The observer comes before every product import: it imports ./install-mocks first, and ES imports
-// evaluate in source order, so the mocks are registered before any product module loads.
+// The mocks (the mechBV probe among them) are registered by config/jest/runtime-roundtrip.config.js's
+// setupFilesAfterEnv before this file loads, so the formatter's import order here does not matter.
 import * as observer from '../lib/runtime-parity/status-observer';
 import { createRoundTripDiff } from './round-trip-diff';
 

@@ -209,3 +209,33 @@ test('catalog request failure offers a working retry @customizer', async ({
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await drafts(page)).toHaveLength(1);
 });
+
+test('partial equipment catalog failure stays unavailable and recovers on retry @customizer', async ({
+  page,
+}) => {
+  const failingFile = '**/data/equipment/official/weapons/energy-ppc.json';
+  await page.route(failingFile, (route) =>
+    route.fulfill({ status: 503, body: 'Unavailable' }),
+  );
+  await page.goto('/customizer');
+  await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Add Unit', exact: true })
+    .getByRole('button', { name: 'New Blank Unit', exact: true })
+    .click();
+
+  const alert = page.getByRole('alert').filter({
+    hasText: /Equipment catalog unavailable/i,
+  });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('weapons/energy-ppc.json');
+  await expect(page.getByTestId('customizer-workbench')).toBeHidden();
+
+  await page.unroute(failingFile);
+  await page
+    .getByRole('button', { name: 'Retry equipment catalog', exact: true })
+    .click();
+
+  await expect(page.getByTestId('customizer-workbench')).toBeVisible();
+  await expect(alert).toBeHidden();
+});

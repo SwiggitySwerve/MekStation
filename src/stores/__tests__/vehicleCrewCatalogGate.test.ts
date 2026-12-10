@@ -14,8 +14,8 @@ import {
 
 // 4a-1 review rounds 2 and 3 (S1): crew and the status bar's weights share one
 // gate, the full JSON catalog loaded. When every catalog read fails, the lookup
-// initialises on its hardcoded fallback list and the registry still reports
-// ready; neither may make crew known while the weights are incomplete.
+// initialises on its hardcoded fallback list and the registry reports failed;
+// neither may make crew known while the weights are incomplete.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async () => {
     throw new Error('catalog unavailable');
@@ -29,10 +29,12 @@ const thumperTank = () =>
     equipment: [{ id: 'thumper', location: 'FRONT' }],
   });
 
-it('a lookup initialised on its fallback list leaves crew unknown while the registry is not ready', async () => {
+it('a lookup serving its fallback list leaves crew unknown while the registry is not ready', async () => {
   const lookup = getEquipmentLookupService();
   await lookup.initialize();
-  expect(lookup.isInitialized()).toBe(true);
+  // A failed load does not latch the lookup initialised (#3493); it still
+  // serves the fallback list until a retry succeeds.
+  expect(lookup.isInitialized()).toBe(false);
   expect(lookup.getDataSource()).toBe('fallback');
   expect(getEquipmentRegistry().isReady()).toBe(false);
 
@@ -45,8 +47,8 @@ it('a lookup initialised on its fallback list leaves crew unknown while the regi
 });
 
 it('a registry that finished a failed catalog load is not a ready catalog', async () => {
-  expect(await getEquipmentRegistry().initialize()).toBe('ready');
-  expect(getEquipmentRegistry().isReady()).toBe(true);
+  expect(await getEquipmentRegistry().initialize()).toBe('failed');
+  expect(getEquipmentRegistry().isReady()).toBe(false);
   expect(getEquipmentLookupService().getDataSource()).toBe('fallback');
 
   expect(isMountedEquipmentCatalogReady()).toBe(false);

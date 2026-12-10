@@ -7,6 +7,7 @@
  * @spec openspec/specs/construction-services/spec.md
  */
 
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -18,7 +19,6 @@ import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
 
 import {
   CalculationService,
-  EquipmentRegistryNotReadyError,
   getCalculationService,
   _resetCalculationService,
   IMechTotals,
@@ -79,6 +79,7 @@ let mockRegistryReady = true;
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
+    getError: () => null,
     initialize: jest.fn().mockResolvedValue(undefined),
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());
