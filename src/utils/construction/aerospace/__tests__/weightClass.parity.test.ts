@@ -2,11 +2,11 @@
  * Aerospace & Capital Weight Class — Unit & Cross-Language Parity Tests
  *
  * Pinned truth: `megamek@48fcb2f64:megamek/src/megamek/common/units/EntityWeightClass.java`
- * - `:79,95-96` FixedWingSupport: <5 SMALL_SUPPORT, <=100 MEDIUM_SUPPORT, >100 LARGE_SUPPORT
- * - `:103,315-321` AeroSpaceFighter & ConvFighter: <=45 LIGHT, <=70 MEDIUM, >70 HEAVY (no Assault)
- * - `:313-314` SmallCraft: always SMALL_CRAFT
- * - `:104-105,298-304` DropShip: <=2499 SMALL_DROPSHIP, <=9999 MEDIUM_DROPSHIP, >9999 LARGE_DROPSHIP
- * - `:106-107,291-297` JumpShip/WarShip/SpaceStation: <=749999 SMALL_CAPITAL, >749999 LARGE_CAPITAL
+ * - `:76,92-93,302-309` FixedWingSupport: <5 SMALL_SUPPORT, <=100 MEDIUM_SUPPORT, >100 LARGE_SUPPORT
+ * - `:100,312-318` AeroSpaceFighter & ConvFighter: <=45 LIGHT, <=70 MEDIUM, >70 HEAVY (no Assault)
+ * - `:310-311` SmallCraft: always SMALL_CRAFT
+ * - `:101-102,295-301` DropShip: <=2499 SMALL_DROPSHIP, <=9999 MEDIUM_DROPSHIP, >9999 LARGE_DROPSHIP
+ * - `:103-104,288-294` JumpShip/WarShip/SpaceStation: <=749999 SMALL_CAPITAL, >749999 LARGE_CAPITAL
  *
  * Cross-checks TypeScript `getAerospaceWeightClass` against the Python converter mirror
  * (`scripts/megameklab-conversion/blk_aerospace_converter.py:get_weight_class`) across

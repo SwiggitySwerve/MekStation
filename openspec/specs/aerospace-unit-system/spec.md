@@ -103,7 +103,7 @@ The system SHALL enforce tonnage ranges and derive weight classes for aerospace 
 
 **GIVEN** an aerospace fighter or conventional fighter in the customizer store, BLK handler, status bar, index mapper, or catalog converter
 **WHEN** weight class is derived from tonnage
-**THEN** all readers SHALL use the single pinned owner (`EntityWeightClass.java:103,315-321` at `megamek@48fcb2f64`, `ASFWeightLimits = {0, 45, 70, 100}`):
+**THEN** all readers SHALL use the single pinned owner (`EntityWeightClass.java:100,312-318` at `megamek@48fcb2f64`, `ASFWeightLimits = {0, 45, 70, 100}`):
 
 - Light: tonnage ≤ 45
 - Medium: 45 < tonnage ≤ 70
@@ -113,7 +113,7 @@ The system SHALL enforce tonnage ranges and derive weight classes for aerospace 
 
 **GIVEN** a fixed-wing support aircraft (`FixedWingSupport`)
 **WHEN** weight class is derived from tonnage
-**THEN** weight class SHALL follow `EntityWeightClass.java:79,95-96,305-312` at `megamek@48fcb2f64`:
+**THEN** weight class SHALL follow `EntityWeightClass.java:76,92-93,302-309` at `megamek@48fcb2f64`:
 
 - Small Support Vehicle (`SMALL_SUPPORT`): tonnage < 5
 - Medium Support Vehicle (`MEDIUM_SUPPORT`): 5 ≤ tonnage ≤ 100
@@ -123,7 +123,7 @@ The system SHALL enforce tonnage ranges and derive weight classes for aerospace 
 
 **GIVEN** a small craft (`SmallCraft`) of any tonnage
 **WHEN** weight class is derived
-**THEN** weight class SHALL always be Small Craft (`SMALL_CRAFT`, `EntityWeightClass.WEIGHT_SMALL_CRAFT` at `megamek@48fcb2f64:313-314`)
+**THEN** weight class SHALL always be Small Craft (`SMALL_CRAFT`, `EntityWeightClass.WEIGHT_SMALL_CRAFT` at `megamek@48fcb2f64:310-311`)
 
 #### Scenario: Tonnage change recalculates engine rating
 

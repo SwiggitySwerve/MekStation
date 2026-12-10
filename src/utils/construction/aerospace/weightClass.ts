@@ -3,13 +3,17 @@
  *
  * Mirrors pinned MegaMek `EntityWeightClass.getWeightClass(double, Entity)` at
  * `megamek@48fcb2f64:megamek/src/megamek/common/units/EntityWeightClass.java`:
- * - `:79` `LESS_THAN_5 = Math.nextAfter(5.0, Double.NEGATIVE_INFINITY)`
- * - `:95-96` `fixedWingSupportVehicleWeightLimits = { ..., LESS_THAN_5, 100, 200 }`
- * - `:103` `ASFWeightLimits = { 0, 45, 70, 100 }` (Light <=45, Medium <=70, Heavy >70; no Assault)
- * - `:104-105` `dropshipWeightLimits = { ..., 2499, 9999, 100000 }`
- * - `:106-107` `jumpshipWeightLimits = { ..., 749999, 2500000 }` (JumpShip, WarShip, SpaceStation)
- * - `:291-321` class precedence: Jumpship -> Dropship -> FixedWingSupport -> SmallCraft -> Aero
+ * - `:76` `LESS_THAN_5 = Math.nextAfter(5.0, Double.NEGATIVE_INFINITY)`
+ * - `:92-93` `fixedWingSupportVehicleWeightLimits = { ..., LESS_THAN_5, 100, 200 }`
+ * - `:100` `ASFWeightLimits = { 0, 45, 70, 100 }` (Light <=45, Medium <=70, Heavy >70; no Assault)
+ * - `:101-102` `dropshipWeightLimits = { ..., 2499, 9999, 100000 }`
+ * - `:103-104` `jumpshipWeightLimits = { ..., 749999, 2500000 }` (JumpShip, WarShip, SpaceStation)
+ * - `:277-318` class precedence: Jumpship -> Dropship -> FixedWingSupport -> SmallCraft -> Aero
  *   (`ConvFighter extends AeroSpaceFighter extends Aero`, so ConvFighter uses `ASFWeightLimits`)
+ *
+ * The fixed-wing support small cut (under 5 t, `LESS_THAN_5`) is the support-vehicle rule owned by
+ * `isSmallSupportVehicle` in `src/utils/construction/vehicle/engine.ts`; only the FWS medium ceiling
+ * (100 t) lives here.
  *
  * Python converter mirror: `scripts/megameklab-conversion/blk_aerospace_converter.py:get_weight_class`.
  * Cross-language parity test: `src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts`.
@@ -20,20 +24,20 @@
 import { WeightClass } from '@/types/enums/WeightClass';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
 
-/** Pinned `ASFWeightLimits` upper ceilings for Light and Medium fighters (`EntityWeightClass.java:103`). */
+/** Pinned `ASFWeightLimits` upper ceilings for Light and Medium fighters (`EntityWeightClass.java:100`). */
 export const ASF_LIGHT_MAX_TONNAGE = 45;
 export const ASF_MEDIUM_MAX_TONNAGE = 70;
 
-/** Pinned `fixedWingSupportVehicleWeightLimits` (`EntityWeightClass.java:79,95-96`). */
-export const FWS_SMALL_MAX_TONNAGE_EXCLUSIVE = 5;
+/** Pinned `fixedWingSupportVehicleWeightLimits` medium ceiling (`EntityWeightClass.java:92-93`). */
 export const FWS_MEDIUM_MAX_TONNAGE = 100;
 
-/** Pinned `dropshipWeightLimits` (`EntityWeightClass.java:104-105`). */
+/** Pinned `dropshipWeightLimits` (`EntityWeightClass.java:101-102`). */
 export const DROPSHIP_SMALL_MAX_TONNAGE = 2499;
 export const DROPSHIP_MEDIUM_MAX_TONNAGE = 9999;
 
-/** Pinned `jumpshipWeightLimits` (`EntityWeightClass.java:106-107`). */
+/** Pinned `jumpshipWeightLimits` (`EntityWeightClass.java:103-104`). */
 export const CAPITAL_SMALL_MAX_TONNAGE = 749999;
 
 export interface AerospaceWeightClassOptions {
@@ -89,7 +93,7 @@ export function isAerospaceOrCapitalUnitType(
 /**
  * Derive the pinned MegaMek weight class for any aerospace or capital unit.
  *
- * Precedence matches `EntityWeightClass.getWeightClass(double, Entity)` (`:291-321`):
+ * Precedence matches `EntityWeightClass.getWeightClass(double, Entity)` (`:288-318`):
  * 1. JumpShip / WarShip / Space Station (`<=749,999` Small, else Large)
  * 2. DropShip (`<=2,499` Small, `<=9,999` Medium, else Large)
  * 3. Fixed-Wing Support (`<5` Small Support, `<=100` Medium Support, else Large Support)
@@ -127,7 +131,7 @@ export function getAerospaceWeightClass(
     subType === 'FixedWingSupport' ||
     unitType === 'FixedWingSupport'
   ) {
-    if (tonnage < FWS_SMALL_MAX_TONNAGE_EXCLUSIVE) {
+    if (isSmallSupportVehicle(tonnage)) {
       return WeightClass.SMALL_SUPPORT;
     }
     return tonnage <= FWS_MEDIUM_MAX_TONNAGE

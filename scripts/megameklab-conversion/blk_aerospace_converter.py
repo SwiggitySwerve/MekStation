@@ -100,7 +100,7 @@ def map_cockpit_code(code: Any) -> str:
         return "STANDARD"
 
 
-# EntityWeightClass.java (MegaMek 48fcb2f64:79-103,305-321): ASFWeightLimits = {0, 45, 70, 100},
+# EntityWeightClass.java (MegaMek 48fcb2f64:76,92-93,100,302-318): ASFWeightLimits = {0, 45, 70, 100},
 # FixedWingSupport limits (<5, <=100, >100), SmallCraft single class.
 # Mirrors src/utils/construction/aerospace/weightClass.ts (single TypeScript owner).
 ASF_WEIGHT_LIMITS = ((45, "LIGHT"), (70, "MEDIUM"))
