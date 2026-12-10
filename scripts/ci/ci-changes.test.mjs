@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +12,9 @@ import {
   decide,
   dataSpecsForDiff,
   detect,
+  flowSpecsForDiff,
   importClosure,
+  opensE2eCheckout,
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
@@ -26,6 +29,85 @@ const allTrue = Object.fromEntries(GATES.map((gate) => [gate, true]));
 
 test('no unit diff produces no data-keyed specs', () => {
   assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), []);
+});
+
+test('no diff produces no flow-keyed specs', () => {
+  assert.deepEqual(flowSpecsForDiff(root, 'HEAD', 'HEAD'), {
+    flows: [],
+    specs: [],
+    dropped: [],
+    nightly: [],
+  });
+});
+
+test('flow-keyed selection reads the diff and both revisions of the map', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-flows-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const map = (specs) =>
+      JSON.stringify({
+        flows: [
+          { id: 'a', tier: 'pr', paths: ['src/a/**'], specs },
+          { id: 'mp', tier: 'nightly', paths: ['server.js'], specs: [] },
+        ],
+      });
+    git('init', '-q');
+    write(
+      'config/playwright/shared-flows.json',
+      map(['e2e/a.spec.ts', 'e2e/b.spec.ts']),
+    );
+    write('src/a/x.ts', 'export const x = 1;\n');
+    write('server.js', '\n');
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    write('server.js', '// changed\n');
+    git('commit', '-qam', 'nightly-tier path only');
+    const nightlyOnly = flowSpecsForDiff(dir, base, 'HEAD');
+    assert.deepEqual(nightlyOnly.specs, []);
+    assert.deepEqual(nightlyOnly.nightly, [{ id: 'mp', file: 'server.js' }]);
+    write('src/a/x.ts', 'export const x = 2;\n');
+    write('config/playwright/shared-flows.json', map(['e2e/a.spec.ts']));
+    git('commit', '-qam', 'head');
+    assert.deepEqual(flowSpecsForDiff(dir, base, 'HEAD'), {
+      flows: [{ id: 'a', file: 'src/a/x.ts' }],
+      specs: ['e2e/a.spec.ts'],
+      dropped: ['e2e/b.spec.ts'],
+      nightly: [{ id: 'mp', file: 'server.js' }],
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('every path a PR-tier flow selects from opens the E2E checkout', () => {
+  // The data step runs whenever data-specs is non-empty, but the shard checks
+  // out only when the code or e2e gate is on. Each glob's literal prefix keeps
+  // its first segment, which is all the anchored CODE/E2E rules read.
+  const map = JSON.parse(
+    fs.readFileSync(
+      path.join(root, 'config/playwright/shared-flows.json'),
+      'utf8',
+    ),
+  );
+  const paths = map.flows
+    .filter(({ tier }) => tier === 'pr')
+    .flatMap((flow) => [...flow.paths, ...flow.specs]);
+  for (const glob of [...paths, 'config/playwright/shared-flows.json']) {
+    const prefix = glob.slice(0, glob.search(/[*?[{]|$/));
+    assert.ok(prefix.includes('/') || prefix === glob, glob);
+    assert.ok(opensE2eCheckout(prefix), glob);
+  }
+  assert.ok(!opensE2eCheckout('docs/readme.md'));
 });
 
 test('non-pull-request events check everything', () => {
