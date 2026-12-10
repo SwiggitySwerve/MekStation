@@ -360,7 +360,8 @@ export function useMapInteraction(
   // The default camera fits the units once: on mount, or when units (or a
   // laid-out viewport) first arrive. A layout effect, so the fit commits in
   // the same pre-paint pass that measures the viewport and the whole board
-  // never paints first. Unit moves never re-fit.
+  // never paints first. Unit moves never re-fit, and neither does a new map
+  // (a radius change) on the same mount: it keeps the current camera.
   const fittedOnceRef = useRef(false);
   useLayoutEffect(() => {
     if (fittedOnceRef.current) return;

@@ -56,7 +56,9 @@ const TOKENS: readonly IUnitToken[] = [
 // A browser lays the sizer svg out before the first paint; jsdom does not,
 // so give it a box from the start (the mount-time fit reads it). The rect
 // carries the camera layer's preview transform, as a browser's would.
+let sizerBox = { ...VIEWPORT };
 beforeEach(() => {
+  sizerBox = { ...VIEWPORT };
   const real = SVGElement.prototype.getBoundingClientRect;
   jest
     .spyOn(SVGElement.prototype, 'getBoundingClientRect')
@@ -66,8 +68,8 @@ beforeEach(() => {
       }
       const layer = this.parentElement as HTMLElement;
       const { x, y, scale } = parseLayerTransform(layer.style.transform);
-      const width = VIEWPORT.width * scale;
-      const height = VIEWPORT.height * scale;
+      const width = sizerBox.width * scale;
+      const height = sizerBox.height * scale;
       return {
         left: x,
         top: y,
@@ -162,6 +164,51 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     rerender(moved);
     expect(sizerViewBox()).toBe(fitted);
     expect(interaction().zoom).toBeGreaterThan(1);
+  });
+
+  it('leaves a camera the user moved before units arrived where they put it', () => {
+    const { rerender, interaction } = renderMap([]);
+    act(() => interaction().panBy(120, -80));
+    const panned = sizerViewBox();
+    expect(panned).not.toBe(WHOLE_BOARD);
+
+    rerender(TOKENS);
+    expect(sizerViewBox()).toBe(panned);
+    expect(sizerViewBox()).not.toBe(expectedFitViewBox(TOKENS));
+  });
+
+  describe('a viewport that is laid out after mount', () => {
+    const RealResizeObserver = global.ResizeObserver;
+    let resize: ((box: { width: number; height: number }) => void) | null;
+    beforeEach(() => {
+      resize = null;
+      global.ResizeObserver = class {
+        constructor(private readonly cb: ResizeObserverCallback) {}
+        observe(): void {
+          resize = (box) =>
+            this.cb(
+              [{ contentRect: box } as ResizeObserverEntry],
+              this as unknown as ResizeObserver,
+            );
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      } as unknown as typeof ResizeObserver;
+    });
+    afterEach(() => {
+      global.ResizeObserver = RealResizeObserver;
+    });
+
+    it('fits once the 0x0 sizer grows to a real size', () => {
+      sizerBox = { width: 0, height: 0 };
+      renderMap(TOKENS);
+      expect(sizerViewBox()).toBe(WHOLE_BOARD);
+
+      sizerBox = { ...VIEWPORT };
+      act(() => resize?.(VIEWPORT));
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
+      expect(layerTransform()).toBe('');
+    });
   });
 
   it('keeps the whole-board view, and Reset View to it, when there are no units', () => {
