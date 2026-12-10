@@ -1120,19 +1120,37 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'large top-down tactical map after pan',
     );
 
-    await page.getByTestId('zoom-out-btn').click();
-    await page.getByTestId('zoom-out-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toHaveCount(0);
+    // The default camera fits the units (#3528), so its zoom depends on the
+    // board and viewport. Zoom out one click at a time until the badge drops
+    // below its readability zoom; each click must widen the camera. Eight
+    // clicks reach the zoom floor even from the fit's largest zoom.
+    const viewportSizer = page.getByTestId('map-viewport-sizer');
+    const cameraWidth = async (): Promise<number> =>
+      Number((await viewportSizer.getAttribute('viewBox'))?.split(' ')[2]);
+    let zoomOutClicks = 0;
+    while ((await centralElevationLabel.count()) > 0) {
+      expect(
+        zoomOutClicks,
+        'zoom-out should drop the central badge below readability zoom',
+      ).toBeLessThan(8);
+      const widthBefore = await cameraWidth();
+      await page.getByTestId('zoom-out-btn').click();
+      zoomOutClicks += 1;
+      await expect.poll(cameraWidth).toBeGreaterThan(widthBefore);
+    }
+    expect(
+      zoomOutClicks,
+      'the default zoom should show the badge',
+    ).toBeGreaterThan(0);
     await expectNonBlankRender(
       page.getByTestId('hex-map-container'),
       'large top-down tactical map below badge readability zoom',
     );
 
-    await page.getByTestId('zoom-in-btn').click();
-    await page.getByTestId('zoom-in-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toContainText(
-      '+4',
-    );
+    for (let click = 0; click < zoomOutClicks; click += 1) {
+      await page.getByTestId('zoom-in-btn').click();
+    }
+    await expect(centralElevationLabel).toContainText('+4');
     await expectNonBlankRender(
       page.getByTestId('hex-map-container'),
       'large top-down tactical map after zoom',

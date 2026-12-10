@@ -30,24 +30,29 @@ export default function TacticalMapE2EHarness(): React.JSX.Element {
       <section className="mx-auto flex max-w-6xl flex-col gap-3">
         <h1 className="text-lg font-semibold">Tactical Map E2E Harness</h1>
         <div className="border-border-theme-subtle bg-surface-deep h-[680px] overflow-hidden rounded border">
-          <HexMapDisplay
-            mapId="tactical-map-e2e"
-            radius={config.mapRadius}
-            tokens={config.tokens}
-            selectedHex={config.selectedHex}
-            targetUnitId={config.targetUnitId}
-            hexTerrain={config.hexTerrain}
-            unitWeapons={config.unitWeapons}
-            combatState={config.combatState}
-            selectedWeaponIds={config.selectedWeaponIds}
-            showCoordinates
-            movementRange={config.movementRange}
-            highlightPath={config.highlightPath}
-            mpLegend={config.mpLegend}
-            onMovementModeSelect={
-              scenario === 'legend-mode-selection' ? setLegendMode : undefined
-            }
-          />
+          {/* Mount the map only once the URL is parsed: before `isReady` the
+              query is empty, and the map's default camera fits its first map
+              once, so a default-scenario mount would keep a 3-hex fit. */}
+          {router.isReady && (
+            <HexMapDisplay
+              mapId="tactical-map-e2e"
+              radius={config.mapRadius}
+              tokens={config.tokens}
+              selectedHex={config.selectedHex}
+              targetUnitId={config.targetUnitId}
+              hexTerrain={config.hexTerrain}
+              unitWeapons={config.unitWeapons}
+              combatState={config.combatState}
+              selectedWeaponIds={config.selectedWeaponIds}
+              showCoordinates
+              movementRange={config.movementRange}
+              highlightPath={config.highlightPath}
+              mpLegend={config.mpLegend}
+              onMovementModeSelect={
+                scenario === 'legend-mode-selection' ? setLegendMode : undefined
+              }
+            />
+          )}
         </div>
       </section>
     </main>
