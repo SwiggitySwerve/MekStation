@@ -61,7 +61,8 @@ export interface IRecordSheetHeader {
   readonly role?: string;
   readonly engineDescription?: string;
   readonly battleValue: number;
-  readonly cost: number;
+  /** C-bills. Absent means not calculated; never substitute 0 for unknown. */
+  readonly cost?: number;
 }
 
 /**

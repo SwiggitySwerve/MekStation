@@ -561,25 +561,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
         return ProtoLocation.TORSO;
     }
   }
-
-  /**
-   * Calculate ProtoMech cost
-   */
-  protected calculateTypeSpecificCost(unit: IProtoMech): number {
-    // Base cost per ton
-    const costPerTon = 200000;
-    let costPerUnit = unit.weightPerUnit * costPerTon;
-
-    // Engine cost
-    costPerUnit += unit.engineRating * 1000;
-
-    // Special equipment
-    if (unit.chassisType === ProtoChassis.GLIDER) costPerUnit += 50000;
-    if (unit.hasMyomerBooster) costPerUnit += 100000;
-    if (unit.hasMagneticClamps) costPerUnit += 75000;
-
-    return costPerUnit * unit.pointSize;
-  }
 }
 
 /**

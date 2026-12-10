@@ -60,8 +60,6 @@ function assertBVInvariants(bv: number, label: string): void {
 //
 // Formula (calculateTypeSpecificBV):
 //   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-// Cost (calculateTypeSpecificCost):
-//   cost = round(tonnage*10000 + mp*tonnage*5000 + armorPts*10000)
 //
 
 describe('VehicleUnitHandler Tier 1 Invariants', () => {
@@ -119,13 +117,6 @@ describe('VehicleUnitHandler Tier 1 Invariants', () => {
   it('BV invariants hold for canonical fixture', () => {
     const result = handler.parse(makeDoc());
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'Vehicle');
-  });
-
-  it('locks down cost golden value for canonical Scorpion Light Tank', () => {
-    // tonnage=25, mp=4, armor=58
-    // 25*10000 + 4*25*5000 + 58*10000 = 250000 + 500000 + 580000 = 1,330,000
-    const result = handler.parse(makeDoc());
-    expect(handler.calculateCost(result.data!.unit)).toBe(1_330_000);
   });
 });
 

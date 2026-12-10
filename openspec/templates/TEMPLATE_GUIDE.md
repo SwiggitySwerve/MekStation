@@ -121,14 +121,17 @@ result = expression
 After creating your spec:
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # Validate a single spec
-openspec validate [subsystem-name] --strict
+node tools/openspec/run.mjs 1.5.0 validate [subsystem-name] --strict
 
 # View your spec
-openspec show [subsystem-name] --type spec
+node tools/openspec/run.mjs 1.5.0 show [subsystem-name] --type spec
 
 # List all specs
-openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 ```
 
 ## Common Sections

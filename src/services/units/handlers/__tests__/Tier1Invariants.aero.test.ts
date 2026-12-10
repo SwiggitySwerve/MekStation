@@ -60,8 +60,6 @@ function assertBVInvariants(bv: number, label: string): void {
 //
 // Formula (calculateTypeSpecificBV):
 //   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-// Cost (calculateTypeSpecificCost):
-//   cost = round(tonnage*10000 + mp*tonnage*5000 + armorPts*10000)
 //
 
 describe('AerospaceUnitHandler Tier 1 Invariants', () => {
@@ -93,13 +91,6 @@ describe('AerospaceUnitHandler Tier 1 Invariants', () => {
   it('BV invariants hold for canonical fixture', () => {
     const result = handler.parse(makeDoc());
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'Aerospace');
-  });
-
-  it('locks down cost golden value for canonical Stuka', () => {
-    // 100*50000 + 5*100*10000 + 96*10000 + 200000
-    // = 5,000,000 + 5,000,000 + 960,000 + 200,000 = 11,160,000
-    const result = handler.parse(makeDoc());
-    expect(handler.calculateCost(result.data!.unit)).toBe(11_160_000);
   });
 });
 
