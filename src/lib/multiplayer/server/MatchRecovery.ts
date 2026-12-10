@@ -135,8 +135,8 @@ export interface IDeferredCheckpointWrite {
  *
  * The row holds the very session the host adopts, not a copy. That is
  * safe because nothing updates a session in place (every engine path
- * replaces it, through the A6 event-log owner), so the row records what
- * recovery produced.
+ * replaces it; see A6's gameSessionLiteralOwnership test), so the row
+ * records what recovery produced.
  *
  * A row is recorded only when the captured events end exactly at
  * `headRevision`. On the legacy arm the head comes from one read and the

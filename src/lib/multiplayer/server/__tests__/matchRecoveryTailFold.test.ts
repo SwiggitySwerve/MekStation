@@ -631,13 +631,8 @@ describe('match recovery folds once and matches the frozen reference', () => {
   });
 
   /**
-   * C4 N3: on the legacy arm the head comes from one read and the fold from
-   * a later one. An append landing between them puts an event past the head
-   * into the recovered session; a row at the head holding it would fold that
-   * event twice when a later recovery offers it. Recovery serves the full
-   * fold of the live log and records no row (the next recovery records one).
-   * If the append landed before the head read instead, a row at the new head
-   * would be written and this row would fail, so it checks its own timing.
+   * The store, with one event appended to this match right after its first
+   * read: on the legacy arm, between recovery's head read and its fold.
    */
   function storeAppendingAfterHeadRead(): IMatchStore {
     const late = EVENTS[EVENTS.length - 1]!;
@@ -665,6 +660,15 @@ describe('match recovery folds once and matches the frozen reference', () => {
     });
   }
 
+  /**
+   * C4 N3: on the legacy arm the head comes from one read and the fold from
+   * a later one. An append landing between them puts an event past the head
+   * into the recovered session; a row at the head holding it would fold that
+   * event twice when a later recovery offers it. Recovery serves the full
+   * fold of the live log and records no row (the next recovery records one).
+   * If the append landed before the head read instead, a row at the new head
+   * would be written and this row would fail, so it checks its own timing.
+   */
   it('records no row when an append lands between the head read and the fold', async () => {
     const result = await recoverActiveMatches(storeAppendingAfterHeadRead());
     expect(result.failed).toStrictEqual([]);
