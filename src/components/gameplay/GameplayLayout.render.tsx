@@ -1,6 +1,5 @@
 import React from 'react';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   GameSide,
@@ -15,6 +14,10 @@ import type {
   IWeaponStatus,
   TacticalActionHandler,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
@@ -58,7 +61,9 @@ type PhaseQueueProjection = React.ComponentProps<
 interface GameplayLayoutViewProps {
   readonly className: string;
   readonly session: IGameSession;
-  readonly interactiveSession: InteractiveSession | undefined;
+  readonly interactiveSession:
+    | (IGameplaySessionPort & IGameplaySessionIntents)
+    | undefined;
   readonly phaseQueueProjection: PhaseQueueProjection;
   readonly shellMode: ShellMode;
   readonly gmIntervention: IGmTacticalInterventionSurface | undefined;

@@ -9,16 +9,14 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IPhaseChangedPayload } from '@/types/gameplay';
 
 import {
+  GAME_PHASE_ORDER,
   GameEventType,
   GamePhase,
   GameSide,
   LockState,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
-import {
-  GAME_PHASE_ORDER,
-  isLegalPhaseTransition,
-} from '@/utils/gameplay/gamePhaseTransitions';
+import { isLegalPhaseTransition } from '@/utils/gameplay/gamePhaseTransitions';
 
 import type { IAdaptedUnit } from '../types';
 

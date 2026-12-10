@@ -43,6 +43,8 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { assertPortNotReserved } from '../../src/lib/server/reservedPorts.js';
+
 /**
  * The second process's port. Reuses the two-device drive's own env var
  * and fixed default rather than deriving one from the primary port -
@@ -50,7 +52,10 @@ import path from 'node:path';
  * for it would leave two places to keep in step.
  */
 export const SOURCE_PORT = Number(
-  process.env.MEKSTATION_E2E_SECOND_PORT ?? 3617,
+  assertPortNotReserved(
+    process.env.MEKSTATION_E2E_SECOND_PORT ?? 3617,
+    'MEKSTATION_E2E_SECOND_PORT',
+  ),
 );
 
 export interface ISourceServer {

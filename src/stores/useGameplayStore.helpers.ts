@@ -7,12 +7,12 @@ import {
   IGameplayUIState,
   IUnitToken,
   IWeaponStatus,
+  GAME_PHASE_ORDER,
   GamePhase,
   GameSide,
   type IAttackIntentState,
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
-import { GAME_PHASE_ORDER } from '@/utils/gameplay/gamePhaseTransitions';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import {

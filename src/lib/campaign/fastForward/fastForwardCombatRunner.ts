@@ -40,7 +40,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { IInteractiveSessionLinkage } from '@/engine/InteractiveSession.types';
 import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -49,6 +48,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameSession } from '@/types/gameplay';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type { IPilot } from '@/types/pilot';
 
 import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
@@ -470,7 +470,7 @@ export async function runFastForwardBattle(
   );
   const engine = new GameEngine({ seed });
 
-  const linkage: IInteractiveSessionLinkage = {
+  const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,
     contractId: handoff.contractId,
     scenarioId: handoff.scenarioId,
