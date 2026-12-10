@@ -4,24 +4,9 @@ import { getStructurePoints } from '@/types/construction/InternalStructureType';
  *
  * Complex calculation methods extracted from CalculationService.
  */
-import {
-  MechConfiguration,
-  getLocationsForConfig,
-} from '@/types/construction/MechConfigurationSystem';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 
 import { IEditableMech } from './MechBuilderService';
-
-/**
- * Calculate total structure points for the mech
- */
-export function calculateTotalStructurePoints(mech: IEditableMech): number {
-  return getLocationsForConfig(
-    mech.configuration ?? MechConfiguration.BIPED,
-  ).reduce(
-    (total, location) => total + getStructurePoints(mech.tonnage, location),
-    0,
-  );
-}
 
 /**
  * Calculate total armor points from allocation
@@ -56,14 +41,6 @@ export function calculateTotalArmorPoints(mech: IEditableMech): number {
     a.rightLeg +
     (mech.configuration === MechConfiguration.TRIPOD ? (a.centerLeg ?? 0) : 0)
   );
-}
-
-/**
- * Calculate armor weight from total points
- */
-export function calculateArmorWeight(mech: IEditableMech): number {
-  const totalPoints = calculateTotalArmorPoints(mech);
-  return Math.ceil((totalPoints / 16) * 2) / 2;
 }
 
 /**

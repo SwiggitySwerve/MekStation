@@ -199,10 +199,17 @@ export function calculateEngineWeight(
  * @param walkMP - Desired walk MP
  * @returns Engine rating
  */
-export function calculateEngineRating(tonnage: number, walkMP: number): number {
-  const rating = tonnage * walkMP;
-  // Round to nearest 5
-  return Math.round(rating / 5) * 5;
+export function calculateEngineRating(
+  tonnage: number,
+  walkMP: number,
+  cockpitType = '',
+): number {
+  // MegaMekLab 62bf193 BMStructureTab.recalculateEngineRating (:618-622):
+  // walk x tonnage; a primitive cockpit needs that x 1.2, rounded up to five.
+  const rating = walkMP * Math.trunc(tonnage);
+  return isPrimitiveCockpit(cockpitType)
+    ? Math.ceil((rating * 1.2) / 5) * 5
+    : rating;
 }
 
 /**
@@ -238,10 +245,14 @@ export function calculateRatedWalkMP(
   cockpitType = '',
 ): number {
   // MegaMek 48fcb2f6 Mek.calculateWalk(): primitive rating / 1.2, rounded UP to five.
-  const effectiveRating = /^primitive(?:[ _-]industrial)?$/i.test(cockpitType)
+  const effectiveRating = isPrimitiveCockpit(cockpitType)
     ? Math.ceil(rating / 1.2 / 5) * 5
     : rating;
   return Math.floor(effectiveRating / tonnage);
+}
+
+function isPrimitiveCockpit(cockpitType: string): boolean {
+  return /^primitive(?:[ _-]industrial)?$/i.test(cockpitType);
 }
 
 /**

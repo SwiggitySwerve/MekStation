@@ -218,6 +218,19 @@ describe('ConversionValidation', () => {
           result.info.filter((i) => i.code === 'WALK_MP_MISMATCH').length,
         ).toBe(0);
       });
+
+      // MegaMek 48fcb2f64 Mek.java:1720-1734: primitive rating 300 / 1.2 = 250 -> walk 2 at 100 t.
+      it('expects the primitive-cockpit walk MP', () => {
+        const unit = createValidUnit({
+          cockpit: 'PRIMITIVE',
+          movement: { walk: 2, jump: 0 },
+        });
+        const result = validateConvertedUnit(unit);
+
+        expect(
+          result.info.filter((i) => i.code === 'WALK_MP_MISMATCH').length,
+        ).toBe(0);
+      });
     });
 
     describe('heat sink validation', () => {

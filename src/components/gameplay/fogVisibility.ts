@@ -61,6 +61,29 @@ export function visibleUnitIds(
 }
 
 /**
+ * The hexes the viewing side may know its units and contacts by: the live
+ * hex of an own or visible unit, and the recorded hex of a last-known
+ * contact. A hidden contact, or a last-known one with no recorded hex,
+ * gives nothing (fails closed): a last-known token's `position` is still
+ * its live hex, so anything keyed on these hexes (the default camera fit)
+ * can never point at where a fogged unit really is.
+ */
+export function viewerKnownTokenHexes(
+  tokens: readonly IUnitToken[],
+): IHexCoordinate[] {
+  const hexes: IHexCoordinate[] = [];
+  for (const token of tokens) {
+    if (isTokenVisibleToViewer(token)) {
+      hexes.push(token.position);
+      continue;
+    }
+    const { lastKnown } = fogContactFromToken(token);
+    if (lastKnown) hexes.push(lastKnown.position);
+  }
+  return hexes;
+}
+
+/**
  * Under fog, drop every token without a fog status. The view model gives
  * each token one when fog is on, so an unmarked token came from a path that
  * skipped the fog projection; withholding it keeps its live hex and state

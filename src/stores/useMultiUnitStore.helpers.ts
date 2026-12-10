@@ -10,6 +10,7 @@ import {
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 
 import {
   IComponentSelections,
@@ -26,7 +27,7 @@ export function createDefaultComponentSelections(
   walkMP: number = 4,
   _techBase: TechBase = TechBase.INNER_SPHERE,
 ): IComponentSelections {
-  const engineRating = tonnage * walkMP;
+  const engineRating = calculateEngineRating(tonnage, walkMP);
 
   return {
     engineType: EngineType.STANDARD,

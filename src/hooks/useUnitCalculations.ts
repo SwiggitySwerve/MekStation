@@ -33,6 +33,7 @@ import {
   JumpJetType,
   calculateJumpJetWeight,
   calculateJumpJetSlots,
+  calculateRunMP,
 } from '@/utils/construction/movementCalculations';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
 
@@ -229,7 +230,7 @@ export function useUnitCalculations(
       tonnage,
       selections.cockpitType,
     );
-    const runMP = Math.ceil(walkMP * 1.5);
+    const runMP = calculateRunMP(walkMP);
 
     return {
       // Weights

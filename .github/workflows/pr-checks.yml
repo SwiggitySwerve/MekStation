@@ -257,12 +257,21 @@ jobs:
         run: node openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.mjs
 
       # Delta specs change in docs/openspec-only PRs too: no code path gate.
+      - name: Install pinned OpenSpec CLI
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/setup-openspec-cli
+
+      # npm offline: any registry fetch fails instead of resolving live.
       - name: Validate OpenSpec specs (strict)
         if: ${{ !cancelled() }}
+        env:
+          npm_config_offline: 'true'
         run: npm run openspec:validate
 
       - name: Validate OpenSpec delta headers and regression tests
         if: ${{ !cancelled() }}
+        env:
+          npm_config_offline: 'true'
         run: |
           node --test scripts/qc/openspec-delta-headers.test.mjs
           npm run qc:openspec-ci:validate
@@ -881,6 +890,10 @@ jobs:
 
       # Shard 3: combat catalog/test/spec consistency
       # (scripts/validate-combat-suite.mjs) when combat inputs changed.
+      - name: Install pinned OpenSpec CLI
+        if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
+        uses: ./.github/actions/setup-openspec-cli
+
       - name: Validate Combat Suite
         if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat

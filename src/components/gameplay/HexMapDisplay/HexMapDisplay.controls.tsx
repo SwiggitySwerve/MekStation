@@ -129,6 +129,7 @@ export function MapControls({
       // second column to its left (wrap-reverse), top-aligned.
       className="absolute right-2 bottom-2 left-2 z-10 flex gap-2 lg:right-4 lg:left-auto lg:max-h-[calc(100%-1rem)]"
       data-testid="zoom-controls"
+      data-map-fit-inset
     >
       <div
         className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1 lg:flex-none lg:flex-col lg:flex-wrap-reverse lg:content-start lg:overflow-visible lg:pb-0"
@@ -370,11 +371,7 @@ export function MapControls({
         </button>
         <button
           type="button"
-          onClick={() => {
-            interaction.setZoom(1);
-            interaction.setPan({ x: 0, y: 0 });
-            interaction.setIsometricRotationStep(0);
-          }}
+          onClick={interaction.resetView}
           className="bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-2 shadow"
           title="Reset view"
           aria-label="Reset map view"

@@ -232,6 +232,15 @@ test('an OpenSpec-only change to the combat spec runs Validate Combat Suite', ()
   assert.equal(gates.combat, true);
 });
 
+test('a change to the pinned OpenSpec CLI runs Validate Combat Suite', () => {
+  for (const file of [
+    'tools/openspec/package-lock.json',
+    'tools/openspec/run.mjs',
+  ]) {
+    assert.equal(decide(root, [file]).gates.combat, true, file);
+  }
+});
+
 test('files a combat catalog cites by path run Validate Combat Suite', () => {
   // combatValidationCatalog.test-helpers reads these to check line anchors.
   for (const file of [

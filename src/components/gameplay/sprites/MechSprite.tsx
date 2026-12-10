@@ -30,7 +30,7 @@ import React from 'react';
 
 import type { IMechToken } from '@/types/gameplay';
 
-import { HEX_SIZE } from '@/constants/hexMap';
+import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { Facing, GameSide } from '@/types/gameplay';
 import {
@@ -54,7 +54,7 @@ import { selectSprite } from '@/utils/sprites/spriteSelector';
  *      lands the sprite inside the hex with visible margin for the pip ring
  *      and the selection halo.
  */
-const SPRITE_DIAMETER = HEX_SIZE * 2 * 0.8;
+const SPRITE_DIAMETER = MECH_SPRITE_DIAMETER;
 
 /**
  * Threshold below which the full silhouette is replaced by the archetype
