@@ -66,6 +66,18 @@ function addRuntimeImport(root: string, source: string): void {
   writeFile(path.join(root, 'src/runtime.ts'), source);
 }
 
+// Hydration prebuilds these entries (src/lib/server/serverRuntimeBundles.js).
+function writeServerRuntimeEntries(root: string): void {
+  writeFile(
+    path.join(root, 'src/lib/api/sameHostGuard.ts'),
+    "export const SAME_HOST_REFUSAL_ERROR = 'fixture';",
+  );
+  writeFile(
+    path.join(root, 'src/lib/server/customServerRuntime.ts'),
+    "export const bootstrapMultiplayerServer = (): string => 'fixture';",
+  );
+}
+
 function prepareStandaloneFixture(root: string): void {
   writeFile(
     path.join(root, '.next/standalone/server.js'),
@@ -95,6 +107,7 @@ function prepareStandaloneFixture(root: string): void {
     }),
   );
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
+  writeServerRuntimeEntries(root);
 
   for (const runtimeDir of ['tsx', 'esbuild', 'ws', '@esbuild/win32-x64']) {
     writeFile(
@@ -436,6 +449,39 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(fs.readFileSync(path.join(tmpRoot, 'src/index.ts'), 'utf8')).toBe(
       'export {};',
     );
+  });
+
+  it('prebuilds the TypeScript server.js loads into the image', () => {
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+
+    const result = runHydrator(root);
+
+    expect(result.status).toBe(0);
+    const bundles = [
+      path.join('.next', 'standalone', 'server-runtime', 'same-host-guard.cjs'),
+      path.join(
+        '.next',
+        'standalone',
+        'server-runtime',
+        'multiplayer-runtime.cjs',
+      ),
+    ];
+    // runHydrator's skipped native check prints one line before the summary.
+    const summary = result.stdout.slice(result.stdout.indexOf('{'));
+    expect(JSON.parse(summary).serverRuntime).toEqual(bundles);
+    // The fake tsx in the fixture exports nothing, so loading proves no tsx.
+    const probe = spawnSync(
+      NODE,
+      [
+        '-e',
+        'const [g, r] = process.argv.slice(1).map((f) => require(f)); console.log(g.SAME_HOST_REFUSAL_ERROR, r.bootstrapMultiplayerServer());',
+        ...bundles.map((bundle) => path.join(root, bundle)),
+      ],
+      { cwd: path.join(root, '.next/standalone'), encoding: 'utf8' },
+    );
+    expect(probe.stderr).toBe('');
+    expect(probe.stdout.trim()).toBe('fixture fixture');
   });
 
   it('copies every file src imports from outside src, transitively, into the standalone tree', () => {

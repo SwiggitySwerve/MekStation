@@ -19,6 +19,12 @@ import {
   createPackageSourcePreflight,
   runtimeLoaders,
 } from './next/runtime-packages.mjs';
+import { bundleServerRuntime } from './next/server-runtime-bundle.mjs';
+
+const require = createRequire(import.meta.url);
+const {
+  SERVER_RUNTIME_BUNDLE_DIR,
+} = require('../src/lib/server/serverRuntimeBundles.js');
 
 const root = process.cwd();
 const nextDir = path.resolve(
@@ -284,6 +290,10 @@ function validateHydrationDestinations(runtimePackages = []) {
     [generatedServerPath, 'standalone server'],
     [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
     [path.join(standaloneDir, 'src'), 'standalone source tree'],
+    [
+      path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
+      'prebuilt server runtime',
+    ],
     ...runtimeModuleDirs.map((dirName) => [
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
@@ -482,6 +492,12 @@ async function main() {
   await copyPublicAssets();
   copyMegaMekBVCache();
   await copyNextStaticAssets();
+  // server.js loads these instead of compiling src through tsx at start.
+  fs.rmSync(path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR), {
+    recursive: true,
+    force: true,
+  });
+  const serverRuntime = await bundleServerRuntime(root, standaloneDir);
 
   pruneDeploymentFiles(standaloneDir);
 
@@ -530,6 +546,7 @@ async function main() {
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
         sourceTree: rel(path.join(standaloneDir, 'src')),
         sourceClosure: sourceClosure.map(posixRel),
+        serverRuntime: serverRuntime.map(rel),
       },
       null,
       2,
