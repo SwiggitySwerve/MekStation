@@ -1,7 +1,5 @@
-import {
-  buildWeaponLookupFromCatalogFiles,
-  resolveCatalogDamage,
-} from '@/simulation/runner/UnitHydration';
+import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
+import { buildWeaponLookupFromCatalogFiles } from '@/simulation/runner/UnitHydration';
 import {
   preferRegistryEquipment,
   WEAPON_CATALOG_FILES,

@@ -1,12 +1,17 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
+import {
+  useWitnessedEvents,
+  visibleUnitIds,
+} from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { resolveAttackEventEffect } from '@/utils/effects/weaponEffectMap';
 
 import {
+  isAttackVisibleToViewer,
   projectileBreakdown,
   queuedEffectDurationMs,
   renderAttackEvent,
@@ -43,12 +48,32 @@ export function AttackEffectsLayer({
     return byId;
   }, [tokens]);
 
+  // Fog: draw an attack only if the viewer could see both ends when it
+  // arrived, so an unseen unit's live hex is never drawn.
+  const viewerUnitIds = useMemo(() => visibleUnitIds(tokens), [tokens]);
+  const isWitnessed = useCallback(
+    (event: IGameEvent) => {
+      const entry = toSupportedAttackEvent(event);
+      return (
+        entry === null || isAttackVisibleToViewer(entry.payload, viewerUnitIds)
+      );
+    },
+    [viewerUnitIds],
+  );
+  const witnessedEvents = useWitnessedEvents(events, isWitnessed) ?? events;
+  // ...and only while both ends are still visible: geometry reads each end's
+  // current token hex on every render, so an attack whose end drops into fog
+  // mid-animation stops drawing instead of following that unit's live hex.
   const effectEvents = useMemo(
     () =>
-      events
+      witnessedEvents
         .map(toSupportedAttackEvent)
-        .filter((event): event is SupportedAttackEvent => event !== null),
-    [events],
+        .filter(
+          (event): event is SupportedAttackEvent =>
+            event !== null &&
+            isAttackVisibleToViewer(event.payload, viewerUnitIds),
+        ),
+    [witnessedEvents, viewerUnitIds],
   );
 
   useEffect(

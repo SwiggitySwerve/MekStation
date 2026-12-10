@@ -100,8 +100,11 @@ class ResizeObserverMock {
 }
 global.ResizeObserver = ResizeObserverMock;
 
-// Mock canvas if used in components
-HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
+// Mock canvas if used in components. A plain function, not jest.fn: a mock
+// records every canvas it is called on, which keeps each rendered tree
+// reachable for the rest of a long test (PARITY-PLAN §187). Tests that need a
+// specific context use jest.spyOn on the prototype.
+HTMLCanvasElement.prototype.getContext = () => ({
   clearRect: jest.fn(),
   fillRect: jest.fn(),
   fillText: jest.fn(),
@@ -117,7 +120,7 @@ HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
   translate: jest.fn(),
   rotate: jest.fn(),
   scale: jest.fn(),
-}));
+});
 
 // Test environment cleanup
 beforeEach(() => {

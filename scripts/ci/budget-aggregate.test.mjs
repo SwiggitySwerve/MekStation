@@ -337,6 +337,7 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
     'static-checks': { result: 'success' },
     'unit-test-shards': { result: 'success' },
     'simulation-checks': { result: 'success' },
+    'web-build': { result: 'success' },
     // As logged by run 48351185634 attempt 1 for the unacquired mac leg.
     'build-test': { result: 'abandoned' },
     'build-test-mac-retry': { result: 'skipped' },

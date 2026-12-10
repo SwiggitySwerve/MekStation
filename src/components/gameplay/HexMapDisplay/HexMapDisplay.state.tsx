@@ -87,7 +87,7 @@ export function useHexMapDisplayState({
 }: HexMapDisplayProps): HexMapDisplayState {
   const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
   const activeAnimations = useAnimationQueue((s) => s.active);
-  const screenShake = useScreenShake({ events });
+  const screenShake = useScreenShake({ events, tokens });
   const interaction = useMapInteraction(radius, projectionMode);
   const projectionTransform = getMapProjectionTransform(
     interaction.projectionMode,
@@ -119,8 +119,7 @@ export function useHexMapDisplayState({
     terrainLookup,
   });
 
-  const selectedToken = useSelectedToken(tokens);
-  const selectedUnitPosition = selectedToken?.position ?? null;
+  const { selectedToken, selectedUnitPosition } = useSelectedToken(tokens);
   const movementAnimationsByUnit = useMovementAnimationsByUnit(
     activeAnimations,
     mapId,

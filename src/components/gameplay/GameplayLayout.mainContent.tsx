@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
 import type {
@@ -65,6 +66,7 @@ export function GameplayMainContentArea({
   onStartDragging,
   selectedUnitId,
   localFogPlayerId,
+  fogContactFor,
   recordSheetBody,
   maxArmor,
   maxStructure,
@@ -103,6 +105,7 @@ export function GameplayMainContentArea({
   readonly onStartDragging: () => void;
   readonly selectedUnitId: string | null;
   readonly localFogPlayerId: string;
+  readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly recordSheetBody: React.ReactNode;
   readonly maxArmor: Record<string, Record<string, number>>;
   readonly maxStructure: Record<string, Record<string, number>>;
@@ -160,6 +163,7 @@ export function GameplayMainContentArea({
           selectedUnitId={selectedUnitId}
           session={session}
           localFogPlayerId={localFogPlayerId}
+          fogContactFor={fogContactFor}
           playerSide={playerSide}
           mapPanelWidth={layout.mapPanelWidth}
           onStartDragging={onStartDragging}
@@ -253,6 +257,7 @@ function DesktopSplitTray({
   selectedUnitId,
   session,
   localFogPlayerId,
+  fogContactFor,
   playerSide,
   mapPanelWidth,
   onStartDragging,
@@ -266,6 +271,7 @@ function DesktopSplitTray({
   readonly selectedUnitId: string | null;
   readonly session: IGameSession;
   readonly localFogPlayerId: string;
+  readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly playerSide: GameSide;
   readonly mapPanelWidth: number;
   readonly onStartDragging: () => void;
@@ -287,6 +293,7 @@ function DesktopSplitTray({
         selectedUnitId={selectedUnitId}
         session={session}
         viewerPlayerId={localFogPlayerId}
+        fogContactFor={fogContactFor}
         viewerSide={playerSide}
         mapPanelWidth={mapPanelWidth}
         supplemental={{

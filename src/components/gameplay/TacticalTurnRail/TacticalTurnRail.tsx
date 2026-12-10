@@ -39,7 +39,11 @@ import type {
 } from './TacticalTurnRail.types';
 
 import { ForceGroup } from './TacticalTurnRail.forceGroup';
-import { deriveUnitStatus, railStatusLabel } from './TacticalTurnRail.status';
+import {
+  deriveHiddenUnitStatus,
+  deriveUnitStatus,
+  railStatusLabel,
+} from './TacticalTurnRail.status';
 
 export function getPhaseBgClass(phase: GamePhase): string {
   switch (phase) {
@@ -293,6 +297,7 @@ export function TacticalTurnRail({
   playerSide,
   turn,
   phase,
+  isHiddenFromViewer,
   selectedUnitId,
   onUnitSelect,
   drawer,
@@ -307,7 +312,8 @@ export function TacticalTurnRail({
     const unitMap = new Map(gameUnits.map((u) => [u.id, u]));
     return projection.initiativeOrder.map((unitId) => {
       const gameUnit = unitMap.get(unitId);
-      const status = deriveUnitStatus(
+      const hidden = isHiddenFromViewer(unitId);
+      const status = (hidden ? deriveHiddenUnitStatus : deriveUnitStatus)(
         unitId,
         projection.activeUnitId,
         unitStates,
@@ -318,7 +324,7 @@ export function TacticalTurnRail({
         side: unitStates[unitId]?.side ?? gameUnit?.side ?? null,
         status,
         isActive: status === 'active',
-        prone: unitStates[unitId]?.prone === true,
+        prone: !hidden && unitStates[unitId]?.prone === true,
       };
     });
   }, [
@@ -326,6 +332,7 @@ export function TacticalTurnRail({
     projection.activeUnitId,
     gameUnits,
     unitStates,
+    isHiddenFromViewer,
   ]);
 
   // Replay mode: show a label indicating read-only historical state.

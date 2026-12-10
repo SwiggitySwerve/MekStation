@@ -4,6 +4,7 @@
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import {
   calculateGameOutcome,
@@ -38,6 +39,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -49,10 +51,7 @@ import {
   runAttackPhase,
   runPhysicalAttackPhase,
 } from './GameEngine.phases';
-import {
-  InteractiveSession,
-  type IInteractiveSessionLinkage,
-} from './InteractiveSession';
+import { InteractiveSession } from './InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from './InteractiveSession.setup';
 
 export { InteractiveSession };
@@ -122,7 +121,7 @@ export class GameEngine {
     playerUnits: readonly IAdaptedUnit[],
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
-    linkage: IInteractiveSessionLinkage = {},
+    linkage: IBattleLaunchLinkage = {},
   ): IGameSession {
     const autoResolveTurnLimit =
       this.turnLimit > 0 ? this.turnLimit : MAX_TURNS;
@@ -282,7 +281,7 @@ export class GameEngine {
     playerUnits: readonly IAdaptedUnit[],
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
-    linkage?: IInteractiveSessionLinkage,
+    linkage?: IBattleLaunchLinkage,
   ): InteractiveSession {
     return new InteractiveSession(
       this.mapRadius,
@@ -314,16 +313,7 @@ export class GameEngine {
     if (!playerAlive && !opponentAlive) return 'draw';
     if (!opponentAlive) return GameSide.Player;
     if (!playerAlive) return GameSide.Opponent;
-    // Turn limit — compare surviving counts
-    const pCount = Object.values(state.units).filter(
-      (u) => u.side === GameSide.Player && remainsInForce(u),
-    ).length;
-    const oCount = Object.values(state.units).filter(
-      (u) => u.side === GameSide.Opponent && remainsInForce(u),
-    ).length;
-    if (pCount > oCount) return GameSide.Player;
-    if (oCount > pCount) return GameSide.Opponent;
-    return 'draw';
+    return resolveTurnLimitWinner();
   }
 
   private endSessionFromOutcome(
