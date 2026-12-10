@@ -126,7 +126,10 @@ test('server and service-worker paths select only their PR-sized subsets', () =>
   );
   assert.deepEqual(
     flowSpecsForChanges(map, ['public/service-worker.js']).specs,
-    ['e2e/campaign-pending-write-adoption.spec.ts'],
+    [
+      'e2e/campaign-lifecycle-sw-vary.spec.ts',
+      'e2e/campaign-pending-write-adoption.spec.ts',
+    ],
   );
 });
 

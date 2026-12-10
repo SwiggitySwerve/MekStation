@@ -26,6 +26,7 @@ starting states to hold the line.
 | older-save-acknowledged                            | settle idle/saved from current dirty; clear stale error/conflict/refusal evidence    |
 | save-conflicted                                    | conflict; keep server record and typed conflict together, clearing error/refusal     |
 | save-refused                                       | error with typed refusal; clear conflict evidence and keep pending edits             |
+| load-refused                                       | same as save-refused: error with typed refusal; nothing local is adopted or replaced |
 | operation-failed                                   | error; clear prior refusal and conflict evidence                                     |
 | record-missing                                     | idle with legacy-unadopted when adoptable; error ("campaign not found") otherwise    |
 | record-loaded                                      | saved and clean; install row evidence and clear legacy-unadopted                     |

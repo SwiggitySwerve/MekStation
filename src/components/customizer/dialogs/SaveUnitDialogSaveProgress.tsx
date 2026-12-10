@@ -55,6 +55,8 @@ export function getSaveBlockedReason(
     );
   if (status === 'error')
     return validationResult?.errorMessage || 'This name cannot be used.';
+  if (constructionValidation.blockedReason)
+    return constructionValidation.blockedReason;
   if (!constructionValidation.isValid)
     return 'Fix the construction errors before saving.';
   return null;

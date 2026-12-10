@@ -1005,8 +1005,10 @@ describe('useCampaignPersistenceStore', () => {
 
       useCampaignPersistenceStore.getState().markDirty();
       await useCampaignPersistenceStore.getState().saveCampaign();
+      // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
+        'X-MekStation-Lifecycle-Rules': '1',
       });
 
       window.sessionStorage.clear();
@@ -1016,8 +1018,10 @@ describe('useCampaignPersistenceStore', () => {
       });
       useCampaignPersistenceStore.getState().markDirty();
       await useCampaignPersistenceStore.getState().saveCampaign();
+      // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
+        'X-MekStation-Lifecycle-Rules': '1',
       });
     });
 

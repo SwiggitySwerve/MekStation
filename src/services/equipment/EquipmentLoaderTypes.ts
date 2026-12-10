@@ -37,8 +37,8 @@ export interface IEquipmentFilter {
 export interface IEquipmentIndexData {
   files?: {
     weapons?: Record<string, string>;
-    ammunition?: Record<string, string> | string;
-    electronics?: Record<string, string> | string;
-    miscellaneous?: Record<string, string> | string;
+    ammunition?: Record<string, string>;
+    electronics?: Record<string, string>;
+    miscellaneous?: Record<string, string>;
   };
 }

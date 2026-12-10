@@ -28,7 +28,75 @@ const root = path.resolve(
 const allTrue = Object.fromEntries(GATES.map((gate) => [gate, true]));
 
 test('no unit diff produces no data-keyed specs', () => {
-  assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), []);
+  assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), {
+    specs: [],
+    nightly: [],
+  });
+});
+
+test('data-keyed selection never picks env-gated tooling or nightly-only specs', () => {
+  // flow-audits and scenario-pack-minting have no tests in the PR census
+  // (playwright.config.ts testIgnore / env selection), so the data step's
+  // planner throws "Missing PR spec" on every shard when one is selected.
+  // Specs only in nightly-tier flows or on the by-design list never run on
+  // PRs (§69); they come back in `nightly` for the Branch Nightly warning.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-data-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const unit = 'public/data/units/battlemechs/Foo FOO-1.json';
+    const uses = "const unit = 'foo-foo-1';\n";
+    git('init', '-q');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1"}\n');
+    for (const spec of [
+      'plain',
+      'both',
+      'mp',
+      'bd',
+      'flow-audits',
+      'scenario-pack-minting',
+    ])
+      write(`e2e/${spec}.spec.ts`, uses);
+    write(
+      'config/playwright/shared-flows.json',
+      JSON.stringify({
+        flows: [
+          {
+            id: 'a',
+            tier: 'pr',
+            paths: ['src/a/**'],
+            specs: ['e2e/both.spec.ts'],
+          },
+          {
+            id: 'n',
+            tier: 'nightly',
+            paths: ['server.js'],
+            specs: ['e2e/both.spec.ts', 'e2e/mp.spec.ts'],
+          },
+        ],
+        'nightly-only-by-design': [{ spec: 'e2e/bd.spec.ts', reason: 'x' }],
+      }),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1","x":1}\n');
+    git('commit', '-qam', 'head');
+    assert.deepEqual(dataSpecsForDiff(dir, base, 'HEAD'), {
+      specs: ['e2e/both.spec.ts', 'e2e/plain.spec.ts'],
+      nightly: ['e2e/bd.spec.ts', 'e2e/mp.spec.ts'],
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('no diff produces no flow-keyed specs', () => {

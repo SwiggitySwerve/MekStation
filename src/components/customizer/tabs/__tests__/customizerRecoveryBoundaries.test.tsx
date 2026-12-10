@@ -43,7 +43,10 @@ jest.mock('@/services/equipment/EquipmentLookupService', () => ({
   getEquipmentLookupService: () => ({ initialize: async () => undefined }),
 }));
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
-  getEquipmentRegistry: () => ({ initialize: async () => undefined }),
+  getEquipmentRegistry: () => ({
+    initialize: async () => 'ready',
+    getError: () => null,
+  }),
 }));
 jest.mock('@/stores/unitStoreRegistry', () => ({ getUnitStore: jest.fn() }));
 
