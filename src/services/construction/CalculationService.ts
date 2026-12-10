@@ -29,25 +29,10 @@ import {
   calculateMaxArmorPoints,
   extractJumpMP,
 } from './CalculationService.calculations';
+import { isDoubleHeatSink } from './CalculationService.utils';
 import {
-  isDoubleHeatSink,
-  getEngineCostMultiplier,
-  getGyroCostMultiplier,
-  getCockpitCost,
-  getStructureCostMultiplier,
-  getArmorCostMultiplier,
-} from './CalculationService.utils';
-import {
-  STRUCTURE_COST_BASE,
-  ENGINE_COST_BASE,
-  GYRO_COST_BASE,
-  ARMOR_COST_BASE,
-  HEAT_SINK_COST_SINGLE,
-  HEAT_SINK_COST_DOUBLE,
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
-  ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
-  MECH_CONSTRUCTION_MULTIPLIER,
 } from './constructionConstants';
 import { IEditableMech } from './editableMech.types';
 import { buildEditableMechBVInput } from './editableMechProjection';
@@ -96,7 +81,6 @@ export interface IMovementProfile {
 export interface ICalculationService {
   calculateTotals(mech: IEditableMech): IMechTotals;
   calculateBattleValue(mech: IEditableMech): number;
-  calculateCost(mech: IEditableMech): number;
   calculateHeatProfile(mech: IEditableMech): IHeatProfile;
   calculateMovement(mech: IEditableMech): IMovementProfile;
 }
@@ -106,8 +90,8 @@ export interface ICalculationService {
  */
 export class CalculationService implements ICalculationService {
   /**
-   * Equipment cost and weapon heat come from the registry; before it is ready
-   * every lookup misses and the total would be a silent 0. Start a load unless
+   * Weapon heat comes from the registry; before it is ready every lookup
+   * misses and the total would be a silent 0. Start a load unless
    * one already failed (that waits for retry), then throw so callers show
    * "unavailable".
    */
@@ -159,64 +143,6 @@ export class CalculationService implements ICalculationService {
   calculateBattleValue = (mech: IEditableMech): number => {
     const input = buildEditableMechBVInput(mech);
     return calculateUnitBV(input, input.id).bv;
-  };
-
-  /**
-   * Calculate C-Bill cost using TechManual formula
-   * Total Cost = (Structure + Engine + Gyro + Cockpit + Armor + Equipment) × Tech Multiplier
-   */
-  calculateCost = (mech: IEditableMech): number => {
-    const structureCost =
-      mech.tonnage *
-      STRUCTURE_COST_BASE *
-      getStructureCostMultiplier(mech.structureType);
-    const engineCost =
-      mech.engineRating *
-      ENGINE_COST_BASE *
-      getEngineCostMultiplier(mech.engineType);
-    const gyroCost =
-      mech.engineRating * GYRO_COST_BASE * getGyroCostMultiplier(mech.gyroType);
-
-    const cockpitCost = getCockpitCost(mech.cockpitType);
-
-    const armorWeight = calculateArmorWeight(
-      calculateTotalArmorPoints(mech),
-      mapArmorType(mech.armorType, mech.techBase),
-    );
-    const armorCost =
-      armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
-
-    const registry = this.requireReadyRegistry('calculateCost');
-    let equipmentCost = 0;
-    for (const slot of mech.equipment) {
-      const result = registry.lookup(slot.equipmentId);
-      if (result.found && result.equipment && 'cost' in result.equipment) {
-        equipmentCost += (result.equipment as { cost: number }).cost;
-      }
-    }
-
-    const integralHeatSinks = Math.floor(
-      mech.engineRating / ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
-    );
-    const externalHeatSinks = Math.max(
-      0,
-      mech.heatSinkCount - integralHeatSinks,
-    );
-    const heatSinkCostPer = isDoubleHeatSink(mech.heatSinkType)
-      ? HEAT_SINK_COST_DOUBLE
-      : HEAT_SINK_COST_SINGLE;
-    const heatSinkCost = externalHeatSinks * heatSinkCostPer;
-
-    const baseCost =
-      structureCost +
-      engineCost +
-      gyroCost +
-      cockpitCost +
-      armorCost +
-      equipmentCost +
-      heatSinkCost;
-
-    return Math.round(baseCost * MECH_CONSTRUCTION_MULTIPLIER);
   };
 
   calculateHeatProfile = (mech: IEditableMech): IHeatProfile => {

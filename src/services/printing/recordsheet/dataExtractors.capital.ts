@@ -86,7 +86,6 @@ function projectCapitalData(source: IUnitContract) {
     rulesLevel: String(source.rulesLevel),
     era: String(source.era),
     battleValue: view.bv.scope === 'complete' ? view.bv.total : 0,
-    cost: 0,
   };
   return {
     unitType: 'capital' as const,

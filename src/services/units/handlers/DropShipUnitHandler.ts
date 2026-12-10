@@ -264,39 +264,6 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
 
     return Math.round(bv);
   }
-
-  /**
-   * Calculate DropShip cost
-   */
-  protected calculateTypeSpecificCost(unit: IDropShip): number {
-    // Base cost per ton varies by design type
-    const baseCostPerTon =
-      unit.designType === DropShipDesignType.MILITARY ? 50000 : 30000;
-
-    let cost = unit.tonnage * baseCostPerTon;
-
-    // Add transport bay costs
-    for (const bay of unit.transportBays) {
-      switch (bay.type) {
-        case BayType.MECH:
-          cost += bay.capacity * 1000000;
-          break;
-        case BayType.FIGHTER:
-          cost += bay.capacity * 500000;
-          break;
-        case BayType.VEHICLE:
-          cost += bay.capacity * 250000;
-          break;
-        case BayType.INFANTRY:
-          cost += bay.capacity * 50000;
-          break;
-        default:
-          cost += bay.capacity * 10000;
-      }
-    }
-
-    return Math.round(cost);
-  }
 }
 
 /**
