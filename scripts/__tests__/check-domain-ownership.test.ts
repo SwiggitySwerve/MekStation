@@ -8,6 +8,7 @@ import {
   IMPORT_BOUNDARY_RULES,
   type IImportBoundaryRule,
   RULES,
+  SINGLE_OWNER_DEFINITION_RULES,
 } from '../qc/check-domain-ownership';
 import { GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS } from '../qc/gameplay-view-boundary.exceptions';
 import { stripComments } from '../qc/source-scanner';
@@ -62,6 +63,10 @@ const PLANTED: Record<string, { file: string; line: string }> = {
   'default-roller-seam': {
     file: 'src/engine/InteractiveSession.commands.ts',
     line: 'const roll = defaultD6Roller();',
+  },
+  'retired-construction-tech-base-validation': {
+    file: 'src/stores/unit/useUnitTechBaseStore.ts',
+    line: "import { getAvailableArmorTypes } from '@/utils/construction/techBaseValidation';",
   },
   'small-support-vehicle-threshold': {
     file: 'src/utils/construction/vehicle/supportWeight.ts',
@@ -894,5 +899,193 @@ describe('battle-facade-no-engine-leak', () => {
 
   it('passes vacuously when src/lib/battle does not exist', () => {
     expect(facadeHits({})).toEqual([]);
+  });
+});
+
+describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
+  const PLANTED_DEFINITIONS: Record<
+    string,
+    { file: string; def: string; call: string; symbol: string }
+  > = {
+    'construction-run-mp-owner': {
+      file: 'src/hooks/useMovementCalculations.ts',
+      def: 'export function calculateRunMP(walkMP: number): number { return Math.ceil(walkMP * 1.5); }',
+      call: "import { calculateRunMP } from '@/utils/construction/movementCalculations';\nexport const r = calculateRunMP(4);",
+      symbol: 'calculateRunMP',
+    },
+    'construction-walk-mp-owner': {
+      file: 'src/hooks/useMovementCalculations.ts',
+      def: 'export const calculateWalkMP = (rating: number, tonnage: number): number => Math.floor(rating / tonnage);',
+      call: "import { calculateWalkMP } from '@/utils/construction/engineCalculations';\nexport const w = calculateWalkMP(200, 50);",
+      symbol: 'calculateWalkMP',
+    },
+    'construction-gyro-weight-owner': {
+      file: 'src/services/units/UnitFactoryService.calculations.ts',
+      def: 'export function calculateGyroWeight(engineRating: number): number { return Math.ceil(engineRating / 100); }',
+      call: "import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';\nexport const g = calculateGyroWeight(300, 'Standard Gyro' as never);",
+      symbol: 'calculateGyroWeight',
+    },
+    'construction-armor-weight-owner': {
+      file: 'src/services/construction/ValidationService.ts',
+      def: 'export class V {\n  private calculateArmorWeight(points: number): number { return Math.ceil((points / 16) * 2) / 2; }\n}',
+      call: "import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';\nexport const a = calculateArmorWeight(160, 'Standard' as never);",
+      symbol: 'calculateArmorWeight',
+    },
+    'construction-franken-structure-owner': {
+      file: 'scripts/validate-bv-unit-derived.ts',
+      def: 'function calcFrankenStructure(ton: number): number { return ton; }',
+      call: "import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';\nexport { calculateFrankenStructurePoints };",
+      symbol: 'calcFrankenStructure',
+    },
+  };
+
+  it('has a planted definition for every construction ownership rule', () => {
+    expect(Object.keys(PLANTED_DEFINITIONS).sort()).toEqual(
+      SINGLE_OWNER_DEFINITION_RULES.map((r) => r.id).sort(),
+    );
+  });
+
+  it.each(Object.entries(PLANTED_DEFINITIONS))(
+    '%s fails when a second definition is planted',
+    (id, p) => {
+      const root = plant({ [p.file]: `export {};\n${p.def}\n` });
+      const hits = audit(root);
+      expect(hits).toEqual([
+        expect.objectContaining({
+          rule: id,
+          file: p.file,
+          why: expect.stringContaining(`defines ${p.symbol}.`),
+        }),
+      ]);
+    },
+  );
+
+  it.each(Object.entries(PLANTED_DEFINITIONS))(
+    '%s allows calls, imports, re-exports, comments and test files',
+    (_id, p) => {
+      const testFile = p.file.replace(/\.ts$/, '.test.ts');
+      const root = plant({
+        [p.file]: `// ${p.def.replace(/\n/g, ' ')}\n${p.call}\n`,
+        [testFile]: `${p.def}\n`,
+      });
+      expect(audit(root)).toEqual([]);
+    },
+  );
+
+  it.each(SINGLE_OWNER_DEFINITION_RULES.map((r) => [r.id, r.allow[0]]))(
+    '%s accepts definitions inside its owner file',
+    (id, owner) => {
+      const root = plant({ [owner]: `${PLANTED_DEFINITIONS[id].def}\n` });
+      expect(audit(root)).toEqual([]);
+    },
+  );
+
+  it('catches multi-line class methods and object-literal copies while ignoring interface signatures', () => {
+    const root = plant({
+      'src/services/construction/Dup.ts': [
+        'export interface ICalc { calculateArmorWeight(p: number): number; }',
+        'export class Dup {',
+        '  calculateArmorWeight(',
+        '    points: number,',
+        '  ): number {',
+        '    return points / 16;',
+        '  }',
+        '}',
+        'export const helpers = {',
+        '  calculateRunMP: (walk: number) => Math.ceil(walk * 1.5),',
+        '};',
+      ].join('\n'),
+    });
+    const hits = audit(root);
+    expect(hits).toEqual([
+      expect.objectContaining({
+        rule: 'construction-run-mp-owner',
+        file: 'src/services/construction/Dup.ts',
+        line: 10,
+      }),
+      expect.objectContaining({
+        rule: 'construction-armor-weight-owner',
+        file: 'src/services/construction/Dup.ts',
+        line: 3,
+      }),
+    ]);
+  });
+
+  it('ignores bodiless declarations and aliases of the owner', () => {
+    const root = plant({
+      'src/types/movement.d.ts':
+        'export declare function calculateWalkMP(rating: number, tonnage: number): number;\n',
+      'src/hooks/useMoves.ts': [
+        "import * as owner from '@/utils/construction/movementCalculations';",
+        "import { calculateWalkMP as walk } from '@/utils/construction/engineCalculations';",
+        'const calculateRunMP = owner.calculateRunMP;',
+        'const calculateWalkMP = walk;',
+        'export abstract class Base { abstract calculateArmorWeight(p: number): number; }',
+        'export function calculateGyroWeight(r: number): number;',
+        'export { calculateRunMP, calculateWalkMP };',
+      ].join('\n'),
+    });
+    expect(audit(root)).toEqual([]);
+  });
+
+  it('flags a second calculateEngineRating under the walk-MP owner rule', () => {
+    // The hook copy r3 folded: walk x tonnage with no primitive-cockpit rule.
+    const file = 'src/hooks/useMovementCalculations.ts';
+    const root = plant({
+      [file]:
+        'export {};\nexport function calculateEngineRating(walkMP: number, tonnage: number): number { return tonnage * walkMP; }\n',
+    });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({
+        rule: 'construction-walk-mp-owner',
+        file,
+        line: 2,
+        why: expect.stringContaining('defines calculateEngineRating.'),
+      }),
+    ]);
+  });
+
+  it.each(['src/hooks/movement.mock.ts', 'src/hooks/__mocks__/movement.ts'])(
+    'treats %s as test support',
+    (file) => {
+      const root = plant({
+        [file]:
+          'export const helpers = { calculateRunMP: (walk: number) => walk };\n',
+      });
+      expect(audit(root)).toEqual([]);
+    },
+  );
+
+  it('still flags an overload whose implementation has a body', () => {
+    const root = plant({
+      'src/hooks/useMoves.ts': [
+        'export function calculateGyroWeight(r: number): number;',
+        'export function calculateGyroWeight(r: number): number { return Math.ceil(r / 100); }',
+      ].join('\n'),
+    });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({
+        rule: 'construction-gyro-weight-owner',
+        file: 'src/hooks/useMoves.ts',
+        line: 2,
+      }),
+    ]);
+  });
+});
+
+describe('retired-construction-tech-base-validation', () => {
+  const file = 'src/stores/unit/useUnitTechBaseStore.ts';
+  it.each([
+    ["const m = require('@/utils/construction/techBaseValidation');", true],
+    ["export * from '../utils/construction/techBaseValidation.ts';", true],
+    ['export function getAvailableEngineTypes() { return []; }', true],
+    ['export const getAvailableArmorTypes = () => [];', true],
+    ['const types = picker.getAvailableEngineTypes();', false],
+    ["throw new Error('moved from construction/techBaseValidation');", false],
+  ])('`%s` fires = %s', (line, fires) => {
+    const root = plant({ [file]: `export {};\n${line}\n` });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(
+      fires ? ['retired-construction-tech-base-validation'] : [],
+    );
   });
 });

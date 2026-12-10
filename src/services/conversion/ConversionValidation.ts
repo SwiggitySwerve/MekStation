@@ -8,6 +8,7 @@
  */
 
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 
 // ============================================================================
 // VALIDATION TYPES
@@ -136,8 +137,12 @@ export function validateConvertedUnit(
     });
   }
 
-  // Calculate expected walk MP from engine rating and tonnage
-  const expectedWalk = Math.floor(unit.engine.rating / unit.tonnage);
+  // Expected walk MP from engine rating, tonnage and cockpit (MegaMek 48fcb2f64 Mek.java:1720-1734)
+  const expectedWalk = calculateWalkMP(
+    unit.engine.rating,
+    unit.tonnage,
+    unit.cockpit,
+  );
   if (unit.movement.walk !== expectedWalk) {
     info.push({
       code: 'WALK_MP_MISMATCH',
