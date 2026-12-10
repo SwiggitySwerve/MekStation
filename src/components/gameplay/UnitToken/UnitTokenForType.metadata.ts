@@ -2,6 +2,7 @@ import type React from 'react';
 
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 
@@ -141,14 +142,18 @@ export function formatTokenAriaLabel({
   readonly isSpotter: boolean;
   readonly isometricVisibilityLabel: string;
 }): string {
+  // An unseen contact's live hex and facing are not the viewer's to know.
+  const visibleToViewer = isTokenVisibleToViewer(token);
   return [
     `Unit ${token.name}`,
     `id ${token.unitId}`,
     `side ${token.side}`,
     `type ${token.unitType}`,
     `position ${formatTokenHex(displayPosition)}`,
-    `source position ${formatTokenHex(sourcePosition)}`,
-    `facing ${token.facing}`,
+    visibleToViewer
+      ? `source position ${formatTokenHex(sourcePosition)}`
+      : null,
+    visibleToViewer ? `facing ${token.facing}` : null,
     ...tokenTypeLabelParts(token),
     token.isActiveUnit && !token.isDestroyed ? 'active unit' : null,
     token.isProne && !token.isDestroyed ? 'prone' : null,
@@ -164,11 +169,14 @@ function tokenWrapperMetadata(
   displayPosition: IHexCoordinate,
   sourcePosition: IHexCoordinate = token.position,
 ): TokenWrapperMetadata {
+  const visibleToViewer = isTokenVisibleToViewer(token);
   return {
     'data-unit-type': token.unitType,
     'data-token-map-position': formatTokenHex(displayPosition),
-    'data-token-source-position': formatTokenHex(sourcePosition),
-    'data-token-facing': token.facing,
+    'data-token-source-position': visibleToViewer
+      ? formatTokenHex(sourcePosition)
+      : undefined,
+    'data-token-facing': visibleToViewer ? token.facing : undefined,
     ...tokenTypeStateMetadata(token),
   };
 }
