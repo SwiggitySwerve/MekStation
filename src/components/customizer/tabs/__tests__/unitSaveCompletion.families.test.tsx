@@ -15,10 +15,8 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 
 import { getCustomizerDraftStorageKey } from '../../shared/customizerDraftStorage';
 import { UnitSaveDetails } from '../../shared/UnitSaveSummary';
-import {
-  serializeCustomLibraryState,
-  useDialogHandlers,
-} from '../useMultiUnitTabsController.dialogs';
+import { serializeCustomLibraryState } from '../unitLibrarySave';
+import { useDialogHandlers } from '../useMultiUnitTabsController.dialogs';
 import {
   clearSaveFamilies,
   SAVE_TEST_ID,

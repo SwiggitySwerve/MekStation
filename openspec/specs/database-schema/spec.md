@@ -41,7 +41,7 @@ The system SHALL store official equipment and units in static JSON files.
 
 Library-save-supported customizer tabs SHALL persist library designs through the custom-unit REST API and server-side UnitRepository, with SQLite `custom_units` and `unit_versions` records. Browser draft storage and remaining IndexedDB services SHALL remain separate from a successful server library save.
 
-**Source**: `src/components/customizer/tabs/MultiUnitTabsUnitState.ts:23-39`, `src/components/customizer/tabs/useMultiUnitTabsController.dialogs.ts:151-320`, `src/services/units/UnitRepository.ts:72-235`, `src/services/persistence/SQLiteService.migrations.ts:77-104`
+**Source**: `src/components/customizer/tabs/MultiUnitTabsUnitState.ts:23-39`, `src/components/customizer/tabs/unitLibrarySave.ts:170-324`, `src/services/units/UnitRepository.ts:72-235`, `src/services/persistence/SQLiteService.migrations.ts:77-104`
 
 #### Scenario: Save a library design
 
