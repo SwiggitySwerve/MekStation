@@ -6,7 +6,7 @@ import { pipeFilteredOutput } from './lib/known-validation-output.mjs';
 const CHANGE_ID = 'add-battlemech-combat-validation-suite';
 const CHANGE_PATH = `openspec/changes/${CHANGE_ID}`;
 const SPEC_ID = 'combat-resolution';
-const OPENSPEC_NPX_ARGS = ['--yes', '@fission-ai/openspec@1.14.0'];
+const OPENSPEC_ARGS = ['tools/openspec/run.mjs', '1.14.0'];
 
 const COMBAT_VALIDATION_TESTS = [
   'src/simulation/runner/__tests__/combatValidationCatalog.contract.test.ts',
@@ -338,17 +338,19 @@ await run(
 );
 
 if (existsSync(CHANGE_PATH)) {
-  await run(
-    'OpenSpec strict validation',
-    'npx',
-    [...OPENSPEC_NPX_ARGS, 'validate', CHANGE_ID, '--strict'],
-    { shellOnWindows: true },
-  );
+  await run('OpenSpec strict validation', process.execPath, [
+    ...OPENSPEC_ARGS,
+    'validate',
+    CHANGE_ID,
+    '--strict',
+  ]);
 } else {
-  await run(
-    'OpenSpec strict validation',
-    'npx',
-    [...OPENSPEC_NPX_ARGS, 'validate', SPEC_ID, '--type', 'spec', '--strict'],
-    { shellOnWindows: true },
-  );
+  await run('OpenSpec strict validation', process.execPath, [
+    ...OPENSPEC_ARGS,
+    'validate',
+    SPEC_ID,
+    '--type',
+    'spec',
+    '--strict',
+  ]);
 }

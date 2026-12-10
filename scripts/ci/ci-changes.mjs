@@ -158,6 +158,8 @@ export const CLOSURE_GATES = {
       /^public\/data\//,
       /^openspec\/(specs|changes)\//,
       /^scripts\/lib\//,
+      // The pinned OpenSpec CLI it spawns.
+      /^tools\/openspec\//,
     ],
   },
   // Corpus Tests: the whole-catalog Jest suites (Lane B's `corpus` project,

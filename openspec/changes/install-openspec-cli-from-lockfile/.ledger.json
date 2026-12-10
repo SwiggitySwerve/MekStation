@@ -1,0 +1,6 @@
+{
+  "name": "install-openspec-cli-from-lockfile",
+  "status": "implemented",
+  "reason": "W1.2-openspecnpx (1.2.20): npx --yes resolved the OpenSpec CLI's dependencies live; a 404 on @posthog/core 1.72.2 turned PR run 48529650026 red. The CLI now installs from tools/openspec/package-lock.json.",
+  "lastReviewed": "2026-12-10"
+}
