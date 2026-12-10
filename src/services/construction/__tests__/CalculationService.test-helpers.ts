@@ -283,6 +283,44 @@ describe('CalculationService', () => {
 
       expect(totals.totalArmorPoints).toBe(0);
     });
+
+    it('uses armorType weight per point via calculateArmorWeight (MegaMek 48fcb2f64 TestEntity.java:588-598)', () => {
+      const allocation160 = createArmorAllocation({
+        head: 9,
+        centerTorso: 30,
+        centerTorsoRear: 10,
+        leftTorso: 20,
+        leftTorsoRear: 7,
+        rightTorso: 20,
+        rightTorsoRear: 8,
+        leftArm: 14,
+        rightArm: 14,
+        leftLeg: 14,
+        rightLeg: 14,
+      }); // 160 points
+      const stdTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.STANDARD,
+          armorAllocation: allocation160,
+        }),
+      );
+      const hardenedTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.HARDENED,
+          armorAllocation: allocation160,
+        }),
+      );
+      const ffTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
+          armorAllocation: allocation160,
+        }),
+      );
+
+      // Standard: 160 / 16 = 10 t; Hardened: 160 / 8 = 20 t (+10 t); IS FF: ceil_0.5(160 / 17.92) = 9.0 t (-1 t).
+      expect(hardenedTotals.totalWeight - stdTotals.totalWeight).toBe(10);
+      expect(ffTotals.totalWeight - stdTotals.totalWeight).toBe(-1);
+    });
   });
 
   // ===========================================================================
@@ -507,15 +545,15 @@ describe('CalculationService', () => {
       expect(compactCost).toBeGreaterThan(standardCost);
     });
 
-    it('should reduce cost with heavy-duty gyro (0.5 multiplier)', () => {
+    it('should increase cost with heavy-duty gyro (MegaMek 48fcb2f64 MekCostCalculator.java:99-102)', () => {
       const standardMech = createTestMech({ gyroType: GyroType.STANDARD });
       const heavyDutyMech = createTestMech({ gyroType: GyroType.HEAVY_DUTY });
 
       const standardCost = service.calculateCost(standardMech);
       const heavyDutyCost = service.calculateCost(heavyDutyMech);
 
-      // Heavy-duty has 0.5x cost multiplier on gyro
-      expect(heavyDutyCost).toBeLessThan(standardCost);
+      // Heavy-duty gyro is 500,000 * 2 * base vs Standard 300,000 * base.
+      expect(heavyDutyCost).toBeGreaterThan(standardCost);
     });
 
     it('should increase cost with small cockpit', () => {

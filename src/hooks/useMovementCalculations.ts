@@ -12,9 +12,10 @@
 import { useMemo } from 'react';
 
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import {
   JumpJetType,
+  calculateRunMP,
   getMaxJumpMP,
   calculateEnhancedMaxRunMP,
 } from '@/utils/construction/movementCalculations';
@@ -82,24 +83,6 @@ export function getWalkMPRange(tonnage: number): { min: number; max: number } {
   const maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
 
   return { min: minWalk, max: maxWalk };
-}
-
-/**
- * Calculate Run MP from Walk MP (ceil of 1.5× walk).
- */
-export function calculateRunMP(walkMP: number): number {
-  return Math.ceil(walkMP * 1.5);
-}
-
-/**
- * Calculate Walk MP from engine rating and tonnage.
- */
-export function calculateWalkMP(
-  engineRating: number,
-  tonnage: number,
-  cockpitType = '',
-): number {
-  return calculateRatedWalkMP(engineRating, tonnage, cockpitType);
 }
 
 /**

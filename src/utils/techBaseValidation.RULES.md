@@ -20,9 +20,8 @@ memory side does not activate memory restoration.
 
 The production consumer is the BattleMech store's technology-switch action
 through `techBaseValidation.ts`, its registry, and selection-memory helpers.
-The separate `construction/techBaseValidation.ts` has a legacy compatibility
-policy that permits IS components on Clan units; it is a different contract
-and is not changed by this extraction.
+The legacy `construction/techBaseValidation.ts` module has been retired and
+deleted (enforced by `check-domain-ownership.ts`).
 
 This selection owner is not a complete construction-legality verifier. MegaMek
 48fcb2f64 `TestEntity.java:1238-1459` also considers the composite technology

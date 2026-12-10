@@ -141,6 +141,54 @@ export function importSpecifiers(
   return found;
 }
 
+/**
+ * Every value-level declaration (function, variable with initializer, class
+ * method/property/accessor, or object-literal function property) with its
+ * identifier name and 1-based line number. Type-only interface signatures,
+ * imports, and re-exports are excluded so callers and barrels do not trigger
+ * single-owner definition checks.
+ */
+export function declaredSymbolNames(
+  sf: ts.SourceFile,
+): { name: string; line: number }[] {
+  const found: { name: string; line: number }[] = [];
+  const record = (nameNode: ts.Node | undefined): void => {
+    if (!nameNode) return;
+    if (ts.isIdentifier(nameNode) || ts.isStringLiteralLike(nameNode)) {
+      const { line } = sf.getLineAndCharacterOfPosition(nameNode.getStart(sf));
+      found.push({ name: nameNode.text, line: line + 1 });
+    }
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionDeclaration(node) && node.name) {
+      record(node.name);
+    } else if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer
+    ) {
+      record(node.name);
+    } else if (
+      ts.isMethodDeclaration(node) ||
+      ts.isPropertyDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node)
+    ) {
+      record(node.name);
+    } else if (
+      ts.isPropertyAssignment(node) &&
+      node.initializer &&
+      (ts.isArrowFunction(node.initializer) ||
+        ts.isFunctionExpression(node.initializer))
+    ) {
+      record(node.name);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
 export function listCodeFiles(root: string, rel: string): string[] {
   const abs = path.join(root, rel);
   if (!fs.existsSync(abs)) return [];

@@ -158,7 +158,7 @@ describe('costCalculations', () => {
 
     it('should have GYRO_COST_MULTIPLIERS defined', () => {
       expect(GYRO_COST_MULTIPLIERS[GyroType.STANDARD]).toBe(1.0);
-      expect(GYRO_COST_MULTIPLIERS[GyroType.COMPACT]).toBe(1.5);
+      expect(GYRO_COST_MULTIPLIERS[GyroType.COMPACT]).toBe(2.0);
     });
   });
 });

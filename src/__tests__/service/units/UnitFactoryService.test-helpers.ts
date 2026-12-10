@@ -402,6 +402,8 @@ describe('UnitFactoryService', () => {
         const result = factory.createFromSerialized(serialized);
 
         expect(result.unit?.gyro.type).toBe(GyroType.XL);
+        // MegaMek 48fcb2f64 TestMek.java:249-263: ceil(300/100)/2 = 1.5 t (half-ton ceiling).
+        expect(result.unit?.gyro.weight).toBe(1.5);
       });
 
       it('should parse COMPACT gyro', () => {
@@ -409,6 +411,8 @@ describe('UnitFactoryService', () => {
         const result = factory.createFromSerialized(serialized);
 
         expect(result.unit?.gyro.type).toBe(GyroType.COMPACT);
+        // MegaMek 48fcb2f64 TestMek.java:249-263: ceil(300/100)*1.5 = 4.5 t (half-ton ceiling).
+        expect(result.unit?.gyro.weight).toBe(4.5);
       });
 
       it('should parse HEAVY_DUTY gyro', () => {

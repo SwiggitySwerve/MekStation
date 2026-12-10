@@ -1,5 +1,4 @@
 import {
-  GyroType,
   HeatSinkType,
   MechLocation,
   IArmorAllocation,
@@ -56,23 +55,6 @@ export function getStructurePoints(
   const table = structureTable[roundedTonnage] || structureTable[100];
   const pointKey = STRUCTURE_POINT_KEY_BY_LOCATION[location];
   return pointKey ? table[pointKey] : 0;
-}
-
-export function calculateGyroWeight(
-  engineRating: number,
-  gyroType: GyroType,
-): number {
-  const baseWeight = Math.ceil(engineRating / 100);
-  switch (gyroType) {
-    case GyroType.XL:
-      return Math.ceil(baseWeight / 2);
-    case GyroType.COMPACT:
-      return Math.ceil(baseWeight * 1.5);
-    case GyroType.HEAVY_DUTY:
-      return baseWeight * 2;
-    default:
-      return baseWeight;
-  }
 }
 
 export function buildStructurePoints(

@@ -8,6 +8,7 @@ import {
   MechConfiguration,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
+import { calculateFrankenStructurePoints } from '@/utils/construction/structureCalculations';
 
 import { IEditableMech } from './MechBuilderService';
 
@@ -15,9 +16,15 @@ import { IEditableMech } from './MechBuilderService';
  * Calculate total structure points for the mech
  */
 export function calculateTotalStructurePoints(mech: IEditableMech): number {
-  return getLocationsForConfig(
-    mech.configuration ?? MechConfiguration.BIPED,
-  ).reduce(
+  const config = mech.configuration ?? MechConfiguration.BIPED;
+  if (mech.frankenStructure?.locationTonnage) {
+    return calculateFrankenStructurePoints(
+      mech.tonnage,
+      config,
+      mech.frankenStructure.locationTonnage,
+    );
+  }
+  return getLocationsForConfig(config).reduce(
     (total, location) => total + getStructurePoints(mech.tonnage, location),
     0,
   );
@@ -56,14 +63,6 @@ export function calculateTotalArmorPoints(mech: IEditableMech): number {
     a.rightLeg +
     (mech.configuration === MechConfiguration.TRIPOD ? (a.centerLeg ?? 0) : 0)
   );
-}
-
-/**
- * Calculate armor weight from total points
- */
-export function calculateArmorWeight(mech: IEditableMech): number {
-  const totalPoints = calculateTotalArmorPoints(mech);
-  return Math.ceil((totalPoints / 16) * 2) / 2;
 }
 
 /**

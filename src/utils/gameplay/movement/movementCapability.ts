@@ -3,14 +3,9 @@ import {
   getHeatMovementPenalty,
   isTSMActive,
 } from '@/types/validation/HeatManagement';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
-/**
- * Calculate running MP from walking MP.
- * Run MP = ceil(walk MP * 1.5)
- */
-export function calculateRunMP(walkMP: number): number {
-  return Math.ceil(walkMP * 1.5);
-}
+export { calculateRunMP };
 
 /**
  * Calculate TacOps Sprint MP from walking MP.

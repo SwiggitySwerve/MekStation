@@ -18,6 +18,7 @@ import {
   type IImportBoundaryExceptionGroup,
 } from './gameplay-view-boundary.exceptions';
 import {
+  declaredSymbolNames,
   importSpecifiers,
   listCodeFiles,
   parseSource,
@@ -44,6 +45,14 @@ export interface IImportBoundaryRule {
   readonly scope: readonly string[];
   readonly forbidden: readonly string[];
   readonly exceptions: readonly IImportBoundaryExceptionGroup[];
+}
+
+export interface IDefinitionOwnershipRule {
+  readonly id: string;
+  readonly why: string;
+  readonly scope: readonly string[];
+  readonly symbols: readonly string[];
+  readonly allow: readonly string[];
 }
 
 export interface IOwnershipViolation {
@@ -119,7 +128,78 @@ export const RULES: readonly IOwnershipRule[] = [
       'src/engine/legacyUnseededRecoveryD6Roller.ts',
     ],
   },
+  {
+    id: 'retired-construction-tech-base-validation',
+    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
+    scope: ['src/'],
+    pattern:
+      /(?:construction\/techBaseValidation|\b(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
+    allow: [],
+  },
 ];
+
+export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] =
+  [
+    {
+      id: 'construction-run-mp-owner',
+      why: 'calculateRunMP has one owner in src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateRunMP'],
+      allow: ['src/utils/construction/movementCalculations.ts'],
+    },
+    {
+      id: 'construction-walk-mp-owner',
+      why: 'calculateWalkMP has one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateWalkMP'],
+      allow: ['src/utils/construction/engineCalculations.ts'],
+    },
+    {
+      id: 'construction-gyro-weight-owner',
+      why: 'calculateGyroWeight has one owner in src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateGyroWeight'],
+      allow: ['src/utils/construction/gyroCalculations.ts'],
+    },
+    {
+      id: 'construction-armor-weight-owner',
+      why: 'calculateArmorWeight has one owner in src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateArmorWeight'],
+      allow: ['src/utils/construction/armorCalculations/weight.ts'],
+    },
+    {
+      id: 'construction-mech-cost-owner',
+      why: 'BattleMech construction cost formulas have one owner in src/utils/construction/costCalculations.ts (MegaMek 48fcb2f64 MekCostCalculator.java); services delegate rather than re-implementing cost multipliers.',
+      scope: ['src/', 'scripts/'],
+      symbols: [
+        'calculateTotalCost',
+        'calculateEngineCost',
+        'calculateGyroCost',
+        'calculateStructureCost',
+        'calculateCockpitCost',
+        'calculateHeatSinkCost',
+        'calculateChassisCost',
+        'getEngineCostMultiplier',
+        'getGyroCostMultiplier',
+        'getCockpitCost',
+        'getStructureCostMultiplier',
+        'getArmorCostMultiplier',
+      ],
+      allow: ['src/utils/construction/costCalculations.ts'],
+    },
+    {
+      id: 'construction-franken-structure-owner',
+      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
+      scope: ['src/', 'scripts/'],
+      symbols: [
+        'calcFrankenStructure',
+        'defaultFrankenTonnage',
+        'calculateFrankenStructurePoints',
+      ],
+      allow: ['src/utils/construction/structureCalculations.ts'],
+    },
+  ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
@@ -234,6 +314,26 @@ export function auditDomainOwnership({
       });
     }
   }
+  for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
+    const allow = new Set(rule.allow);
+    const symbols = new Set(rule.symbols);
+    const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
+    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    for (const rel of files) {
+      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (!quickPattern.test(text(rel))) continue;
+      for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
+        if (symbols.has(name)) {
+          violations.push({
+            rule: rule.id,
+            file: rel,
+            line,
+            why: `defines ${name}. ${rule.why}`,
+          });
+        }
+      }
+    }
+  }
   for (const rule of importBoundaryRules) {
     const unmatched = new Map<string, { file: string; request: string }>();
     for (const group of rule.exceptions) {
@@ -318,6 +418,6 @@ if (require.main === module) {
     process.exit(1);
   }
   console.log(
-    `domain ownership: ${RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
+    `domain ownership: ${RULES.length + SINGLE_OWNER_DEFINITION_RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
   );
 }

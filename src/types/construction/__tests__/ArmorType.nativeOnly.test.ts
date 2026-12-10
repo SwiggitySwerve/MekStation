@@ -22,7 +22,6 @@ import {
 import { mapArmorType } from '@/services/units/unitLoaderService/componentMappers';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
-import { getAvailableArmorTypes } from '@/utils/construction/techBaseValidation';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';
 import {
   getValidArmorTypes,
@@ -257,10 +256,6 @@ describe('behaviour is unchanged: the types can only be named', () => {
       useTechBaseSync(createISComponentTechBases()),
     );
     const offered = result.current.filteredOptions.armors.map((a) => a.type);
-    const available = [
-      ...getAvailableArmorTypes(TechBase.INNER_SPHERE, true),
-      ...getAvailableArmorTypes(TechBase.CLAN, true),
-    ];
     // The mech valid-armor validator (techBaseValidation.filters.ts filterArmorTypes)
     const valid = [
       ...getValidArmorTypes(TechBase.INNER_SPHERE),
@@ -268,7 +263,6 @@ describe('behaviour is unchanged: the types can only be named', () => {
     ];
     for (const type of ALL_NATIVE_ONLY) {
       expect(offered).not.toContain(type);
-      expect(available).not.toContain(type);
       expect(valid).not.toContain(type);
       expect(isArmorTypeValid(type, TechBase.INNER_SPHERE)).toBe(false);
       expect(isArmorTypeValid(type, TechBase.CLAN)).toBe(false);

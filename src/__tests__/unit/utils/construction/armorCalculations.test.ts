@@ -195,8 +195,10 @@ describe('armorCalculations utilities', () => {
   });
 
   describe('calculateArmorCost()', () => {
-    it('should calculate cost for standard armor', () => {
-      expect(calculateArmorCost(10, ArmorTypeEnum.STANDARD)).toBe(10 * 10000);
+    it('should calculate cost for standard armor by weight (MekCostCalculator.java:144)', () => {
+      // 16 pts = 1.0 ton -> 10 000 C-Bills; 10 pts = 1.0 ton (ceil_0.5(10/16)) -> 10 000 C-Bills.
+      expect(calculateArmorCost(16, ArmorTypeEnum.STANDARD)).toBe(10_000);
+      expect(calculateArmorCost(10, ArmorTypeEnum.STANDARD)).toBe(10_000);
     });
   });
 

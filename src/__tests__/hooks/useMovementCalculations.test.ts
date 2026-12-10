@@ -7,8 +7,6 @@ import { renderHook } from '@testing-library/react';
 import {
   useMovementCalculations,
   getWalkMPRange,
-  calculateRunMP,
-  calculateWalkMP,
   calculateEngineRating,
   getEnhancementOptions,
   MAX_ENGINE_RATING,
@@ -39,23 +37,6 @@ describe('useMovementCalculations', () => {
         // Min: ceil(10/50) = 1, Max: min(12, floor(400/50)) = 8
         expect(range.min).toBe(1);
         expect(range.max).toBe(8);
-      });
-    });
-
-    describe('calculateRunMP', () => {
-      it('calculates run MP as ceil of walk * 1.5', () => {
-        expect(calculateRunMP(4)).toBe(6); // 4 * 1.5 = 6
-        expect(calculateRunMP(5)).toBe(8); // 5 * 1.5 = 7.5 -> 8
-        expect(calculateRunMP(6)).toBe(9); // 6 * 1.5 = 9
-        expect(calculateRunMP(7)).toBe(11); // 7 * 1.5 = 10.5 -> 11
-      });
-    });
-
-    describe('calculateWalkMP', () => {
-      it('calculates walk MP from engine rating and tonnage', () => {
-        expect(calculateWalkMP(200, 50)).toBe(4);
-        expect(calculateWalkMP(300, 100)).toBe(3);
-        expect(calculateWalkMP(240, 20)).toBe(12);
       });
     });
 

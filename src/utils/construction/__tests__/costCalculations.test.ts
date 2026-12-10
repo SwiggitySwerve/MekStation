@@ -44,10 +44,13 @@ describe('cost multiplier tables', () => {
     expect(ENGINE_COST_MULTIPLIERS[EngineType.ICE]).toBe(0.3);
   });
 
-  it('gyro multipliers (XL gyro is half-cost; heavy-duty is double)', () => {
+  it('gyro multipliers match MegaMek 48fcb2f64 MekCostCalculator.java:95-103', () => {
     expect(GYRO_COST_MULTIPLIERS[GyroType.STANDARD]).toBe(1.0);
-    expect(GYRO_COST_MULTIPLIERS[GyroType.XL]).toBe(0.5);
-    expect(GYRO_COST_MULTIPLIERS[GyroType.HEAVY_DUTY]).toBe(2.0);
+    expect(GYRO_COST_MULTIPLIERS[GyroType.XL]).toBe(1.25);
+    expect(GYRO_COST_MULTIPLIERS[GyroType.COMPACT]).toBe(2.0);
+    expect(GYRO_COST_MULTIPLIERS[GyroType.HEAVY_DUTY]).toBeCloseTo(
+      1_000_000 / 300_000,
+    );
   });
 
   it('structure cost-per-ton (standard 400, endo-steel 1600, reinforced 6400)', () => {
@@ -103,8 +106,13 @@ describe('calculateGyroCost', () => {
     expect(calculateGyroCost(200, GyroType.STANDARD)).toBe(600_000);
   });
 
-  it('XL gyro halves the standard cost', () => {
-    expect(calculateGyroCost(200, GyroType.XL)).toBe(300_000);
+  it('XL gyro costs 750 000 × 0.5 × base (MekCostCalculator.java:95-96)', () => {
+    expect(calculateGyroCost(200, GyroType.XL)).toBe(750_000);
+  });
+
+  it('Heavy-Duty and Superheavy gyros cost 500 000 × 2 × base (MekCostCalculator.java:99-100)', () => {
+    expect(calculateGyroCost(200, GyroType.HEAVY_DUTY)).toBe(2_000_000);
+    expect(calculateGyroCost(200, GyroType.SUPERHEAVY)).toBe(2_000_000);
   });
 
   it('rounds up the rating/100 (rating 201 → 3 t)', () => {

@@ -136,6 +136,46 @@ describe('ValidationService', () => {
 
       expect(errors.some((e) => e.code === 'OVERWEIGHT')).toBe(true);
     });
+
+    it('should account for armorType points-per-ton (MegaMek 48fcb2f64 TestEntity.java:588-598)', () => {
+      // 50t mech: structure 5 + engine(200)=8.5 + gyro 2 + cockpit 3 + HS 0 = 18.5 t.
+      // Remaining = 31.5 t. 264 points: Standard = 16.5 t (total 35 t, fits);
+      // Hardened (8 pts/t) = 33.0 t (total 51.5 t > 50 t, OVERWEIGHT).
+      const heavyArmor = {
+        head: 9,
+        centerTorso: 40,
+        centerTorsoRear: 15,
+        leftTorso: 30,
+        leftTorsoRear: 10,
+        rightTorso: 30,
+        rightTorsoRear: 10,
+        leftArm: 30,
+        rightArm: 30,
+        leftLeg: 30,
+        rightLeg: 30,
+      };
+      const stdMech = createValidMech({
+        tonnage: 50,
+        engineRating: 200,
+        heatSinkCount: 10,
+        armorType: 'Standard',
+        armorAllocation: heavyArmor,
+      });
+      const hardenedMech = createValidMech({
+        tonnage: 50,
+        engineRating: 200,
+        heatSinkCount: 10,
+        armorType: 'Hardened',
+        armorAllocation: heavyArmor,
+      });
+
+      expect(service.validateWeight(stdMech)).toHaveLength(0);
+      expect(
+        service
+          .validateWeight(hardenedMech)
+          .some((e) => e.code === 'OVERWEIGHT'),
+      ).toBe(true);
+    });
   });
 
   // ============================================================================
