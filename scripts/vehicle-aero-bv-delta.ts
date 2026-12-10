@@ -378,3 +378,11 @@ export async function prepareConstructionValidity(
 }
 export * from './unit-bv-parity';
 export { readJsonLines } from './unit-bv-provenance';
+
+// The CLI moved; a stale caller must fail instead of exiting 0 with no reports.
+if (require.main === module) {
+  process.stderr.write(
+    'vehicle-aero-bv-delta.ts is a library; run scripts/vehicle-aero-bv-delta-cli.ts\n',
+  );
+  process.exitCode = 1;
+}
