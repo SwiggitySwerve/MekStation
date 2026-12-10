@@ -30,6 +30,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
+import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { useGameplayLayoutLensState } from './GameplayLayout.lens';
@@ -99,7 +100,7 @@ export function GameplayLayout({
   commandGate,
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
-  const { currentState, events, config, units } = session;
+  const { currentState, config, units } = session;
   const {
     hoveredHex,
     onHexHover,
@@ -146,15 +147,6 @@ export function GameplayLayout({
     () => buildEventWeaponLookup(unitWeapons),
     [unitWeapons],
   );
-  const visibleEvents = useMemo(
-    () =>
-      filterEventsForMovementAnimations(
-        events,
-        [...activeAnimations, ...queuedAnimations],
-        session.id,
-      ),
-    [activeAnimations, events, queuedAnimations, session.id],
-  );
   const combatGrid = useMemo(
     () => interactiveSession?.getGrid() ?? null,
     [interactiveSession],
@@ -171,6 +163,18 @@ export function GameplayLayout({
   const localFogPlayerId = resolveLocalFogPlayerId(
     session.sideOwners,
     playerSide,
+  );
+  // Every reader of the list (log, record sheet, map effects) gets the
+  // viewer's fog-of-war view; the stored events stay untouched.
+  const fogEvents = useFogRedactedEvents(session, localFogPlayerId, combatGrid);
+  const visibleEvents = useMemo(
+    () =>
+      filterEventsForMovementAnimations(
+        fogEvents,
+        [...activeAnimations, ...queuedAnimations],
+        session.id,
+      ),
+    [activeAnimations, fogEvents, queuedAnimations, session.id],
   );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
   const fogContactMemory = resolveFogContactMemory(
