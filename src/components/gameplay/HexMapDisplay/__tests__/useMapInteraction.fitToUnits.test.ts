@@ -1,7 +1,7 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
-import { hexToPixel, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
+import { HEX_SIZE, hexToPixel, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { projectMapPoint } from '../projection';
@@ -143,6 +143,22 @@ describe('fitCameraToHexes', () => {
     expect(m.top).toBeCloseTo(m.bottom, 6);
   });
 
+  it('never zooms out past the whole board to honour the token cap', () => {
+    // A radius-2 board in a big viewport: at zoom 1 a token is already
+    // larger than the cap, so the cap must not push the camera out.
+    const small = buildMapViewBox(2);
+    const big = { width: 1150, height: 1273 };
+    const camera = fitCameraToHexes({
+      hexes: [{ q: 1, r: 0 }],
+      layers: TOP_DOWN,
+      viewBox: small,
+      viewport: big,
+    })!;
+    const k = Math.min(big.width / small.width, big.height / small.height);
+    expect(MECH_SPRITE_DIAMETER * k).toBeGreaterThan(FIT_MAX_TOKEN_PX);
+    expect(camera.zoom).toBe(1);
+  });
+
   it('still fits units spread across the whole board', () => {
     const corners: IHexCoordinate[] = [
       { q: -7, r: 0 },
@@ -156,11 +172,13 @@ describe('fitCameraToHexes', () => {
       viewBox: BOARD,
       viewport: VIEWPORT,
     })!;
+    // They need the whole board, so they get exactly the whole-board view
+    // (never zoomed out further), with every unit's hex fully on screen.
+    expect(camera).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
     const m = margins(corners, camera);
     for (const side of [m.left, m.right, m.top, m.bottom]) {
-      expect(side).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+      expect(side).toBeGreaterThanOrEqual(HEX_SIZE);
     }
-    expect(camera.zoom).toBeLessThan(1);
   });
 
   it('frames the projected positions in the isometric view', () => {
