@@ -176,6 +176,7 @@ export function useUnitEditorLoadout({
           equipment.filter((candidate) => candidate.instanceId !== instanceId),
           armActuators,
           cockpitType,
+          configuration,
         );
         const allowed = isValidLocationForEquipment(item.equipmentId, location);
         const fits =
@@ -224,6 +225,7 @@ export function useUnitEditorLoadout({
         equipment.filter((candidate) => candidate.instanceId !== instanceId),
         armActuators,
         cockpitType,
+        configuration,
       );
       const start = findContiguousSlotStarts(free, item.criticalSlots)[0];
       if (item.criticalSlots > 0 && start === undefined) return;
@@ -240,6 +242,7 @@ export function useUnitEditorLoadout({
       gyroType,
       armActuators,
       cockpitType,
+      configuration,
       getAvailableLocationsForEquipment,
       updateEquipmentLocation,
     ],

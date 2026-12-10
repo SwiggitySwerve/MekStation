@@ -91,6 +91,7 @@ export function previewCatalogEquipmentPlacement(
           state.equipment,
           state.armActuators,
           state.cockpitType,
+          state.configuration,
         ),
         state.isOmni,
         readOnly,

@@ -18,6 +18,7 @@ import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
+import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabulary';
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { sidedArmorTechBase } from '@/services/units/unitLoaderService/componentMappers';
@@ -61,6 +62,7 @@ import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology'
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
 import {
+  getFixedSlotIdentity,
   getMountedRearSuffix,
   getMountedSourceArmorSuffix,
   preserveSourceSystemCells,
@@ -169,19 +171,37 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
     : undefined;
   const result: Record<string, (string | null)[]> = {};
   const locations = getLocationsForConfig(state.configuration);
-  for (const location of [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
+  // A source-backed save writes every current fixed cell: topology owns the
+  // positions, MTFVocabulary the spelling, and preserveSourceSystemCells keeps
+  // engine cells and same-identity source tokens. Context-free saves keep
+  // their arm-only body, so their library fingerprints do not move.
+  const complete = state.bvContext !== undefined;
+  for (const location of complete
+    ? locations
+    : [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
     if (!locations.includes(location)) continue;
-    const slots: (string | null)[] = Array.from(
-      { length: LOCATION_SLOT_COUNTS[location] },
-      () => null,
-    );
-    getFixedSlotNames(
+    const fixed = getFixedSlotNames(
       location,
       state.engineType,
       state.gyroType,
       state.armActuators,
-    ).forEach((name, index) => {
-      slots[index] = name;
+      state.cockpitType,
+      state.configuration,
+    );
+    if (fixed.size === 0) continue;
+    const slots: (string | null)[] = Array.from(
+      { length: LOCATION_SLOT_COUNTS[location] },
+      () => null,
+    );
+    fixed.forEach((name, index) => {
+      if (!complete) {
+        slots[index] = name;
+        return;
+      }
+      const identity = getFixedSlotIdentity(name, state.gyroType);
+      if (identity === 'engine') return;
+      // A topology name without a vocabulary token stays as topology spells it.
+      slots[index] = getMTFCriticalSlotSystemToken(identity ?? '') ?? name;
     });
     result[location] = slots;
   }
