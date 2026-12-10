@@ -279,6 +279,7 @@ const tacticalMapFogLosUnitInfo = {
 };
 
 function tacticalMapFogLosTokensForGrid(grid: IHexGrid): readonly IUnitToken[] {
+  const target = tacticalMapFogLosCombatState.units[tacticalMapFogLosTargetId];
   return buildGameplayTokens({
     currentState: tacticalMapFogLosCombatState,
     config: tacticalMapFogLosSessionStub.config,
@@ -294,6 +295,14 @@ function tacticalMapFogLosTokensForGrid(grid: IHexGrid): readonly IUnitToken[] {
       sideOwners: fogSideOwners,
       grid,
     },
+    // The viewer last saw the target at its current hex, so behind the
+    // blockers the ghost stays there.
+    fogContactMemory: new Map([
+      [
+        tacticalMapFogLosTargetId,
+        { position: target.position, facing: target.facing },
+      ],
+    ]),
   });
 }
 

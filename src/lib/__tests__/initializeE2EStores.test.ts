@@ -48,6 +48,23 @@ describe('initializeE2EStores', () => {
     expect(exposeStoresForE2E).toHaveBeenCalledTimes(1);
   });
 
+  // _app calls this from its mount effect, the same flush as the page's own
+  // mount effects. Exposure deferred past that flush (a dynamic import
+  // waiting on a chunk) let a test read a rendered page before the stores
+  // existed: the contract market showed an offer card while
+  // `__ZUSTAND_STORES__` was still undefined.
+  it('exposes stores before returning, without waiting on a later task', () => {
+    process.env.NEXT_PUBLIC_E2E_MODE = 'true';
+    // oxlint-disable-next-line @typescript-eslint/no-require-imports
+    const { initializeE2EStores } = require('../initializeE2EStores') as {
+      initializeE2EStores: () => Promise<void>;
+    };
+
+    void initializeE2EStores();
+
+    expect(exposeStoresForE2E).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects when store initialization fails', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     const failure = new Error('store initialization failed');

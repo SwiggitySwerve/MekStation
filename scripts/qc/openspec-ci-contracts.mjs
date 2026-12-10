@@ -36,6 +36,7 @@ export const requiredAggregatorNeeds = [
   'static-checks',
   'unit-test-shards',
   'simulation-checks',
+  'web-build',
   'build-test',
   'build-test-mac-retry',
   'e2e',

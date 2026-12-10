@@ -46,6 +46,21 @@ export function deriveUnitStatus(
   return 'upcoming';
 }
 
+/**
+ * Status of a unit fog hides from the viewer: turn order only. Activation
+ * progress is public (the queue waits on the unit); posture and condition
+ * (destroyed, withdrawn, shut down, ejected, unconscious) are live state.
+ */
+export function deriveHiddenUnitStatus(
+  unitId: string,
+  activeUnitId: string | null,
+  unitStates: TacticalTurnRailProps['unitStates'],
+): UnitRailStatus {
+  if (unitStates[unitId]?.lockState === LockState.Resolved) return 'completed';
+  if (unitId === activeUnitId) return 'active';
+  return 'upcoming';
+}
+
 /** Token text; a prone unit that still owes its turn is flagged Prone. */
 export function railStatusLabel(
   unit: Pick<IRailUnit, 'status' | 'prone'>,

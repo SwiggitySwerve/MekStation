@@ -762,11 +762,14 @@ describe('source ammo identity round trips', () => {
       // The BV projection stopped matching mounts by instanceId, so the library
       // fingerprint now keeps the native ammo tokens the real save writes; only
       // those cells differ from the previous hashes (c67a3ddc…, e28b814b…).
+      // Rows 2.1.3/2.1.5 add only Archer C's stated Clan engine side
+      // (componentTechBases.engine, MtfFile.java:387-392); with that side reset
+      // to Inner Sphere the ammo-token hash (cb444b7c…) reproduces and BV stays.
       const writerFingerprints = {
         'sentinel-stn-3l':
           '68b9fe22a7cc9b66c8742dba97eef9619e33172311b183e931dd5e084a2adf2b',
         'archer-c':
-          'cb444b7ca726495cf8a30160eb70b5f4e8db02add1fb99c4f67fb8be4713e5cc',
+          '8c96f9791537ceb090667d9b655d0ba02bdfbe0f54433b03f8f6dbd766452e9b',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],

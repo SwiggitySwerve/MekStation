@@ -185,7 +185,8 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(contactRing).toHaveAttribute('data-sensor-range-hexes', '2');
     expect(contactRing).toHaveAttribute('data-sensor-radius-px', '120');
     expect(contactRing).toHaveAttribute('data-sensor-display-position', '1,0');
-    expect(contactRing).toHaveAttribute('data-sensor-source-position', '3,0');
+    // Fog: the contact's live hex (3,0) is not the viewer's to know.
+    expect(contactRing).not.toHaveAttribute('data-sensor-source-position');
     expect(contactRing).toHaveAttribute(
       'data-sensor-position-source',
       'last-known',
@@ -194,7 +195,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(contactRing).toHaveAttribute('cx', `${contactDisplayCenter.x}`);
     expect(contactRing).toHaveAttribute('cy', `${contactDisplayCenter.y}`);
     expect(contactRing).toHaveAccessibleName(
-      'Last Contact sensor ring; range 2 hexes; displayed at 1,0; source 3,0; position source last-known; visibility lastKnown',
+      'Last Contact sensor ring; range 2 hexes; displayed at 1,0; position source last-known; visibility lastKnown',
     );
     expect(screen.queryByTestId('sensor-ring-hidden-contact')).toBeNull();
     expect(screen.getByTestId('fog-marker-contact')).toBeInTheDocument();

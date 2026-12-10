@@ -3,7 +3,6 @@ import type { MutableRefObject } from 'react';
 import type {
   GameSide,
   IGameSession,
-  IHexCoordinate,
   IHexGrid,
   IUnitToken,
   IWeaponStatus,
@@ -12,11 +11,14 @@ import type {
 import { GamePhase } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 
-import { buildGameplayTokens } from './GameplayLayout.viewModel';
+import {
+  buildGameplayTokens,
+  type IFogContactObservation,
+} from './GameplayLayout.viewModel';
 
 export interface GameplayFogContactMemory {
   readonly sessionId: string;
-  readonly memory: Map<string, IHexCoordinate>;
+  readonly memory: Map<string, IFogContactObservation>;
 }
 
 export type GameplayVisibilityState = IGameSession['currentState'] & {
@@ -44,7 +46,7 @@ interface BuildGameplayTokenProjectionParams {
   readonly playerSide: GameSide;
   readonly localFogPlayerId: string;
   readonly visibilityState: GameplayVisibilityState;
-  readonly fogContactMemory: Map<string, IHexCoordinate>;
+  readonly fogContactMemory: Map<string, IFogContactObservation>;
   readonly combatGrid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
@@ -75,7 +77,7 @@ export function resolveLocalFogPlayerId(
 export function resolveFogContactMemory(
   ref: MutableRefObject<GameplayFogContactMemory | null>,
   sessionId: string,
-): Map<string, IHexCoordinate> {
+): Map<string, IFogContactObservation> {
   if (ref.current?.sessionId !== sessionId) {
     ref.current = { sessionId, memory: new Map() };
   }
