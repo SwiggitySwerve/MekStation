@@ -7,6 +7,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { isPhaseActivationEligible } from './unitOperability';
+
 export const COMMITTED_DECLARATION_REASON = 'unit-already-committed';
 
 export function isActivationComplete(unit: IUnitGameState): boolean {
@@ -14,19 +16,6 @@ export function isActivationComplete(unit: IUnitGameState): boolean {
     unit.lockState === LockState.Locked ||
     unit.lockState === LockState.Revealed ||
     unit.lockState === LockState.Resolved
-  );
-}
-
-export function isPhaseActivationEligible(
-  unit: IUnitGameState | undefined,
-): unit is IUnitGameState {
-  return Boolean(
-    unit &&
-    !unit.destroyed &&
-    !unit.shutdown &&
-    !unit.hasRetreated &&
-    !unit.hasEjected &&
-    unit.pilotConscious,
   );
 }
 

@@ -6,6 +6,11 @@
 import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  IBattleLaunchLinkage,
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type {
   IIndirectFireResolution,
@@ -46,7 +51,6 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
-import type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 import type { IAdaptedUnit, IAvailableActions } from './types';
 
 import { CombatOutcomeJournal } from './combatOutcomeJournal';
@@ -111,15 +115,6 @@ import {
 } from './InteractiveSession.setup';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
 
-/**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: campaign linkage
- * the orchestrator threads into a session at construction time. The
- * engine never reads these fields itself — they're held verbatim and
- * stamped onto the published `ICombatOutcome` when the session ends so
- * the campaign store knows which contract / scenario / encounter the
- * outcome resolves.
- */
-export type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 export {
   deriveAdaptedUnitsFromSession,
   type ReadCustomCombatDefinition,
@@ -133,7 +128,7 @@ type InteractiveSessionConstructorArgs = [
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
   gameUnits: readonly IGameUnit[],
-  linkage?: IInteractiveSessionLinkage,
+  linkage?: IBattleLaunchLinkage,
   d6Roller?: D6Roller,
   optionalRules?: readonly string[],
   victoryConditions?: readonly string[],
@@ -146,7 +141,9 @@ type InteractiveSessionConstructorArgs = [
   seed?: number,
 ];
 
-export class InteractiveSession {
+export class InteractiveSession
+  implements IGameplaySessionPort, IGameplaySessionIntents
+{
   private session: IGameSession;
   private readonly gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
@@ -190,7 +187,7 @@ export class InteractiveSession {
   private suppressOutcomePublication = false;
   private deferCommandEffects = false;
   private matchLogDiverged = false;
-  private readonly linkage: IInteractiveSessionLinkage;
+  private readonly linkage: IBattleLaunchLinkage;
 
   constructor(...args: InteractiveSessionConstructorArgs) {
     const [
