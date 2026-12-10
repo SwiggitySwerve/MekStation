@@ -20,6 +20,7 @@ import {
 import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { WeightClass } from '@/types/enums/WeightClass';
 
 // Test database path
 const TEST_DB_PATH = './data/test-mekstation.db';
@@ -285,6 +286,25 @@ describe('UnitRepository', () => {
       expect(units.some((u) => u.chassis === 'Atlas')).toBe(true);
       expect(units.some((u) => u.chassis === 'Hunchback')).toBe(true);
     });
+
+    // ROADMAP 3.2.9: vehicles take the vehicle owner's class, never the Mek bands.
+    it.each([
+      ['Vehicle', 37, 'Tracked', WeightClass.LIGHT],
+      ['Vehicle', 150, 'Tracked', WeightClass.SUPERHEAVY],
+      ['Support Vehicle', 60, 'Hover', WeightClass.LARGE_SUPPORT],
+      ['Support Vehicle', 60, 'Tracked', WeightClass.MEDIUM_SUPPORT],
+      ['BattleMech', 50, undefined, WeightClass.MEDIUM],
+    ])(
+      'lists a %s of %s t (%s) as %s',
+      (unitType, tonnage, motionType, cls) => {
+        repository.create({
+          chassis: 'Class',
+          variant: `${unitType}-${tonnage}-${motionType}`,
+          data: { chassis: 'Class', unitType, tonnage, motionType },
+        });
+        expect(repository.list()[0].weightClass).toBe(cls);
+      },
+    );
   });
 
   describe('suggestCloneName', () => {

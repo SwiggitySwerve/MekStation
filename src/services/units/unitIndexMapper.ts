@@ -19,6 +19,10 @@ import {
   getAerospaceWeightClass,
   isAerospaceOrCapitalUnitType,
 } from '@/utils/construction/aerospace/weightClass';
+import {
+  getVehicleWeightClass,
+  isVehicleUnitType,
+} from '@/utils/construction/vehicle/weightClass';
 import { logger } from '@/utils/logger';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
@@ -62,6 +66,8 @@ export interface RawUnitIndexEntry {
   year?: number;
   unitType?: string;
   subType?: string;
+  /** Support-vehicle rows only: their size class depends on the movement mode. */
+  motionType?: string;
   role?: string;
   rulesLevel?: string;
   cost?: number;
@@ -109,9 +115,14 @@ export function mapRawIndexEntry(
     throw new Error('Invalid unit index row');
   }
   const unitType = unitTypeFromRaw(raw);
+  if (unitType === UnitType.SUPPORT_VEHICLE && !raw.motionType) {
+    throw new Error(`Support vehicle index row "${raw.id}" has no motionType`);
+  }
   const weightClass = isAerospaceOrCapitalUnitType(unitType)
     ? getAerospaceWeightClass(raw.tonnage, { unitType, subType: raw.subType })
-    : getUnitIndexWeightClass(raw.tonnage);
+    : isVehicleUnitType(unitType)
+      ? getVehicleWeightClass(raw.tonnage, unitType, raw.motionType ?? '')
+      : getUnitIndexWeightClass(raw.tonnage);
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,

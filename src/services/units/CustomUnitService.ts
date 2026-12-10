@@ -15,6 +15,7 @@ import {
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { getWeightClass } from '@/types/enums/WeightClass';
+import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { NotFoundError } from '../common/errors';
 import { IUnitIndexEntry } from '../common/types';
@@ -186,6 +187,7 @@ export class CustomUnitService implements ICustomUnitService {
    */
   private toIndexEntry(unit: IFullUnit): IUnitIndexEntry {
     const tonnage = typeof unit.tonnage === 'number' ? unit.tonnage : 0;
+    const { motionType } = unit as { motionType?: unknown };
 
     return {
       id: unit.id,
@@ -195,7 +197,9 @@ export class CustomUnitService implements ICustomUnitService {
       tonnage,
       techBase: (unit.techBase as TechBase) || TechBase.INNER_SPHERE,
       era: (unit.era as Era) || Era.LATE_SUCCESSION_WARS,
-      weightClass: getWeightClass(tonnage),
+      weightClass:
+        getSavedVehicleWeightClass(tonnage, unit.unitType, motionType) ??
+        getWeightClass(tonnage),
       unitType: (unit.unitType as IUnitIndexEntry['unitType']) || 'BattleMech',
       filePath: '', // Custom units don't have file paths
     };

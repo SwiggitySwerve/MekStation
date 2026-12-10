@@ -127,6 +127,13 @@ export const RULES: readonly IOwnershipRule[] = [
     allow: ['src/utils/construction/aerospace/weightClass.ts'],
   },
   {
+    id: 'vehicle-weight-class-owner',
+    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
+    scope: ['src/'],
+    pattern: /\bfunction\s+getVehicleWeightClass\b/,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+  },
+  {
     id: 'small-support-vehicle-threshold',
     why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
     scope: [

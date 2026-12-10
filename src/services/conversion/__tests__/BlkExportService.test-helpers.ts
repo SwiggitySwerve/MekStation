@@ -68,7 +68,6 @@ export const createMockVehicleState = (
   year: 3050,
   rulesLevel: RulesLevel.STANDARD,
   tonnage: 50,
-  weightClass: WeightClass.MEDIUM,
   techBase: TechBase.INNER_SPHERE,
   unitType: UnitType.VEHICLE,
   motionType: GroundMotionType.TRACKED,

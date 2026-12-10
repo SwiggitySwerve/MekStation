@@ -57,7 +57,8 @@ type MountedFamily = 'vehicle' | 'aerospace' | 'battlearmor' | 'protomech';
 /**
  * A vehicle's crew is derived, not a design fact (3.2-vd 4a-1, F1 crew half): the
  * fingerprints leave it out (draft root `crewSize`, library `vehicleEditor.crewSize`),
- * so a captured legacy fingerprint is compared without that one key.
+ * so a captured legacy fingerprint is compared without that one key. The weight class
+ * is derived too (3.2.7, A5), so library `vehicleEditor.weightClass` is left out alike.
  */
 function capturedFingerprints(sample: {
   family: string;
@@ -77,7 +78,11 @@ function capturedFingerprints(sample: {
     draft: stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
     library: stringifyUnitSaveFingerprint({
       ...library,
-      vehicleEditor: { ...library.vehicleEditor, crewSize: undefined },
+      vehicleEditor: {
+        ...library.vehicleEditor,
+        crewSize: undefined,
+        weightClass: undefined,
+      },
     }),
   };
 }

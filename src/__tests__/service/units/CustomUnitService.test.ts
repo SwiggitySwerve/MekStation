@@ -302,6 +302,28 @@ describe('CustomUnitService', () => {
       expect(result[2].weightClass).toBe(WeightClass.HEAVY);
       expect(result[3].weightClass).toBe(WeightClass.ASSAULT);
     });
+
+    it('classes vehicles through the vehicle owner (ROADMAP 3.2.9)', async () => {
+      const unit = (id: string, extra: Record<string, unknown>) =>
+        ({ ...createMockUnit({ id }), ...extra }) as IFullUnit;
+      mockIndexedDB.getAll.mockResolvedValueOnce([
+        unit('1', { unitType: 'Vehicle', tonnage: 37, motionType: 'Tracked' }),
+        unit('2', {
+          unitType: 'Support Vehicle',
+          tonnage: 4.5,
+          motionType: 'Wheeled',
+        }),
+        unit('3', { unitType: 'VTOL', tonnage: 8, motionType: 'VTOL' }),
+      ]);
+
+      const result = await service.list();
+
+      expect(result.map((entry) => entry.weightClass)).toEqual([
+        WeightClass.LIGHT,
+        WeightClass.SMALL_SUPPORT,
+        WeightClass.LIGHT,
+      ]);
+    });
   });
 
   // ============================================================================

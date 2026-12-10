@@ -16,6 +16,7 @@ import {
   getAerospaceWeightClass,
   isAerospaceOrCapitalUnitType,
 } from '@/utils/construction/aerospace/weightClass';
+import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
 import type { UnitData } from './detail.types';
@@ -174,5 +175,11 @@ export function resolveWeightClass(unit: UnitData): WeightClass {
       subType: typeof parsed?.subType === 'string' ? parsed.subType : undefined,
     });
   }
-  return getWeightClass(unit.tonnage);
+  return (
+    getSavedVehicleWeightClass(
+      unit.tonnage,
+      unit.unitType,
+      asDict(unit.parsedData)?.motionType,
+    ) ?? getWeightClass(unit.tonnage)
+  );
 }

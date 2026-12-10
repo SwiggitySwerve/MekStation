@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { toAerospaceCatalogWeightClassToken } from '@/utils/construction/aerospace/weightClass';
+import { toVehicleCatalogWeightClassToken } from '@/utils/construction/vehicle/weightClass';
 
 import { mapRawIndexEntry, type RawUnitIndexEntry } from '../unitIndexMapper';
 
@@ -54,5 +55,18 @@ it('maps every capital index row to the class its catalog file derives', () => {
     ).weightClass,
   ]);
   expect(found).toHaveLength(394);
+  expect(mismatches(found)).toEqual([]);
+});
+
+it('maps every vehicle index row to its catalog weightClass', () => {
+  // Support vehicles size by movement mode, so their rows carry motionType.
+  const found = rows('vehicles').map(({ row, unit }) => [
+    row.id,
+    toVehicleCatalogWeightClassToken(
+      mapRawIndexEntry(row, 'vehicles').weightClass,
+    ),
+    unit.weightClass,
+  ]);
+  expect(found).toHaveLength(1444);
   expect(mismatches(found)).toEqual([]);
 });

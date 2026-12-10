@@ -72,6 +72,11 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     // The store copy this rule retired (Mek-like 19/39/69 bands with Assault).
     line: 'function getAerospaceWeightClass(tonnage: number): WeightClass {',
   },
+  'vehicle-weight-class-owner': {
+    file: 'src/stores/vehicleState.ts',
+    // The store copy this rule retired (≤19 Light / ≤39 Medium bands).
+    line: 'function getVehicleWeightClass(tonnage: number): WeightClass {',
+  },
 };
 
 function plant(files: Record<string, string>): string {

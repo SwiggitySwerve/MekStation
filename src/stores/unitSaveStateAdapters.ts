@@ -130,9 +130,13 @@ const DRAFT_METADATA = new Set([
 /**
  * STEP-4-ACCEPTANCE F1 (crew half, 3.2-vd 4a-1): vehicle crew is derived from
  * the design, so neither vehicle save fingerprint compares it (draft root
- * `crewSize`, library `vehicleEditor.crewSize`). Every other key still counts.
+ * `crewSize`, library `vehicleEditor.crewSize`). The weight class is derived
+ * too (3.2.7) and never read back, so `vehicleEditor.weightClass`, present,
+ * absent or stale, never marks a save as older (lead's A5 call). Every other
+ * key still counts.
  */
 const VEHICLE_DRAFT_CREW_KEY = 'crewSize';
+const VEHICLE_EDITOR_DERIVED = { crewSize: undefined, weightClass: undefined };
 
 /**
  * A stored vehicle receipt keeps its literal bytes; comparison reads it without
@@ -157,7 +161,7 @@ function withoutVehicleCrew(fingerprint: string, library: boolean): string {
   return editor && typeof editor === 'object' && !Array.isArray(editor)
     ? stringifyUnitSaveFingerprint({
         ...record,
-        vehicleEditor: { ...editor, crewSize: undefined },
+        vehicleEditor: { ...editor, ...VEHICLE_EDITOR_DERIVED },
       })
     : fingerprint;
 }
@@ -217,7 +221,7 @@ export function getEditorLibraryFingerprint(editor: UnitSaveEditor): string {
     id: '',
     sourceDefinition: undefined,
     ...('vehicleEditor' in data && data.vehicleEditor
-      ? { vehicleEditor: { ...data.vehicleEditor, crewSize: undefined } }
+      ? { vehicleEditor: { ...data.vehicleEditor, ...VEHICLE_EDITOR_DERIVED } }
       : {}),
   });
 }
