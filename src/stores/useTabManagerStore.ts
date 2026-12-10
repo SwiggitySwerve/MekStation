@@ -14,6 +14,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { parseTechBase, TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -279,6 +280,19 @@ function sanitizeTabsOnHydration(
   };
 }
 
+/**
+ * Hydrate the mech store for a BattleMech tab. Other families' editor shells
+ * hydrate their own stores, so a non-mech tab never gets a mech store.
+ */
+function hydrateMechTabStore(tab: TabInfo): void {
+  if (getStoreForUnitType(tab.unitType) !== 'battlemech') return;
+  hydrateOrCreateUnit(tab.id, {
+    name: tab.name,
+    tonnage: tab.tonnage,
+    techBase: tab.techBase,
+  });
+}
+
 // =============================================================================
 // Store Implementation
 // =============================================================================
@@ -382,13 +396,7 @@ export const useTabManagerStore = create<TabManagerState>()(
         // Ensure the unit store is hydrated when selecting
         const state = get();
         const tab = state.tabs.find((t) => t.id === tabId);
-        if (tab) {
-          hydrateOrCreateUnit(tabId, {
-            name: tab.name,
-            tonnage: tab.tonnage,
-            techBase: tab.techBase,
-          });
-        }
+        if (tab) hydrateMechTabStore(tab);
 
         set({ activeTabId: tabId });
       },
@@ -502,11 +510,7 @@ export const useTabManagerStore = create<TabManagerState>()(
           );
           if (activeTab) {
             try {
-              hydrateOrCreateUnit(activeTab.id, {
-                name: activeTab.name,
-                tonnage: activeTab.tonnage,
-                techBase: activeTab.techBase,
-              });
+              hydrateMechTabStore(activeTab);
             } catch (error) {
               logger.error(
                 `[TabManager] Error hydrating active unit "${activeTab.id}":`,
