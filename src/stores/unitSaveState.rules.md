@@ -73,6 +73,8 @@ as saved-older-writer, not changed. Version 1 (S1) keeps the loaded BattleMech
 quirks, weapon quirks and publication source. Version 2 (PR-D1) keeps the
 crit-only CASE and electronics mounts the loader now recovers. Version 3 (S2)
 writes every current fixed-system cell in source-backed BattleMech saves.
+Version 4 (W2.2-ruleowner) writes the primitive-cockpit walk MP (MegaMek
+48fcb2f64 Mek.java:1720-1734) where earlier writers wrote rating / tonnage.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted
