@@ -307,8 +307,11 @@ export function serializeCustomVehicleState(
     if (!key) throw new TypeError(`Unknown vehicle location: ${location}`);
     return key;
   };
+  const { crewSize, ...editorState } = state;
   const vehicleEditor = vehicleEditorSchema.parse({
-    ...state,
+    ...editorState,
+    // Unknown crew (null) is omitted, never saved as a count.
+    ...(crewSize === null ? {} : { crewSize }),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
     mounts: state.equipment,
   });

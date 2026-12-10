@@ -17,6 +17,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -43,6 +44,7 @@ import {
 import { defaultSI } from '@/utils/construction/aerospace/siCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
+import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -398,6 +400,20 @@ export interface CreateAerospaceOptions {
 }
 
 /**
+ * Heat dissipation capacity of the unit's sinks, via the shared per-sink rule
+ * (MegaMek Aero.getHeatCapacity: activeSinks × (heatType + 1)).
+ */
+export function aerospaceHeatSinkPool(
+  heatSinks: number,
+  doubleHeatSinks: boolean,
+): number {
+  return calculateHeatDissipation(
+    doubleHeatSinks ? HeatSinkType.DOUBLE_IS : HeatSinkType.SINGLE,
+    heatSinks,
+  );
+}
+
+/**
  * Unit type for an aerospace Sub-Type, matching MegaMek's entity types:
  * AeroSpaceFighter → ETYPE_AEROSPACE_FIGHTER, ConvFighter → ETYPE_CONV_FIGHTER,
  * SmallCraft → ETYPE_SMALL_CRAFT (megamek/common/units/*.java getEntityType).
@@ -493,7 +509,7 @@ export function createDefaultAerospaceState(
     }),
     cockpitType: AerospaceCockpitType.STANDARD,
     heatSinks: 10, // Default 10 heat sinks
-    heatSinkPool: 10,
+    heatSinkPool: aerospaceHeatSinkPool(10, false),
     doubleHeatSinks: false,
 
     // Armor

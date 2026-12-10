@@ -8,6 +8,7 @@ import {
   getVehicleMaxTonnage,
   getVehicleMinTonnage,
 } from '@/services/construction/constructionConstants';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -135,3 +136,44 @@ it.each([
     expect(store.getState().tonnage).toBe(ordinaryMaximum);
   },
 );
+
+// 3.2-vd 4a-1 review: crew is derived and display-only. While it cannot be derived
+// (catalog not ready or a mount unresolved) the tab reads "Unknown", never a stored
+// count shown as required by the design.
+describe('derived crew display', () => {
+  it('shows the derived count as required by the design', () => {
+    mountVehicle(GroundMotionType.TRACKED, false, false, 20);
+    expect(screen.getByTestId('vehicle-crew-size').textContent).toBe('2');
+    expect(screen.queryByText('required by the design')).not.toBeNull();
+  });
+
+  it('shows Unknown, never a stored count, while crew cannot be derived', () => {
+    const store = createVehicleStore({
+      ...createDefaultVehicleState({
+        name: 'Unresolved Crew',
+        tonnage: 50,
+        techBase: TechBase.INNER_SPHERE,
+      }),
+      crewSize: 12,
+      equipment: [
+        {
+          id: 'pending-mount',
+          equipmentId: 'no-such-equipment',
+          name: 'Pending',
+          location: VehicleLocation.FRONT,
+          isRearMounted: false,
+          isTurretMounted: false,
+          isSponsonMounted: false,
+        },
+      ],
+    });
+    render(
+      <VehicleStoreContext.Provider value={store}>
+        <VehicleStructureTab />
+      </VehicleStoreContext.Provider>,
+    );
+    expect(store.getState().crewSize).toBeNull();
+    expect(screen.getByTestId('vehicle-crew-size').textContent).toBe('Unknown');
+    expect(screen.queryByText('required by the design')).toBeNull();
+  });
+});

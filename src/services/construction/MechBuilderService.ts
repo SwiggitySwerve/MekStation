@@ -1,5 +1,6 @@
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
@@ -106,6 +107,8 @@ export interface IEquipmentSlot {
   readonly instanceId?: string;
   readonly name?: string;
   readonly slots?: readonly number[];
+  readonly splitSlots?: IMountedEquipmentInstance['splitSlots'];
+  readonly spreadSlots?: IMountedEquipmentInstance['spreadSlots'];
   readonly criticalSlots?: number;
   readonly isRearMounted?: boolean;
   readonly equipmentId: string;

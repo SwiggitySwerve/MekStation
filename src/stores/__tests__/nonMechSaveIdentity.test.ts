@@ -31,6 +31,7 @@ import {
   createProtoMechFromFullState,
   duplicateProtoMech,
 } from '../protoMechStoreRegistry';
+import { stringifyUnitSaveFingerprint } from '../unitSaveFingerprints';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
@@ -48,6 +49,34 @@ import {
 } from './nonMechSaveState.test-support';
 
 type MountedFamily = 'vehicle' | 'aerospace' | 'battlearmor' | 'protomech';
+
+/**
+ * A vehicle's crew is derived, not a design fact (3.2-vd 4a-1, F1 crew half): the
+ * fingerprints leave it out (draft root `crewSize`, library `vehicleEditor.crewSize`),
+ * so a captured legacy fingerprint is compared without that one key.
+ */
+function capturedFingerprints(sample: {
+  family: string;
+  draftFingerprint: string;
+  libraryFingerprint: string;
+}): { draft: string; library: string } {
+  if (sample.family !== 'vehicle')
+    return {
+      draft: sample.draftFingerprint,
+      library: sample.libraryFingerprint,
+    };
+  const draft = JSON.parse(sample.draftFingerprint) as Record<string, unknown>;
+  const library = JSON.parse(sample.libraryFingerprint) as {
+    vehicleEditor: Record<string, unknown>;
+  };
+  return {
+    draft: stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
+    library: stringifyUnitSaveFingerprint({
+      ...library,
+      vehicleEditor: { ...library.vehicleEditor, crewSize: undefined },
+    }),
+  };
+}
 function mountedEditor(
   family: MountedFamily,
   suffix: string,
@@ -171,10 +200,9 @@ describe('non-mech technology identity compatibility', () => {
         store: sample.family,
         state: envelope.state,
       } as UnitSaveEditor;
-      expect(getEditorDraftFingerprint(editor)).toBe(sample.draftFingerprint);
-      expect(getEditorLibraryFingerprint(editor)).toBe(
-        sample.libraryFingerprint,
-      );
+      const captured = capturedFingerprints(sample);
+      expect(getEditorDraftFingerprint(editor)).toBe(captured.draft);
+      expect(getEditorLibraryFingerprint(editor)).toBe(captured.library);
       const absent = {
         ...editor,
         state: {
@@ -183,10 +211,8 @@ describe('non-mech technology identity compatibility', () => {
           chassisTechBase: undefined,
         },
       } as UnitSaveEditor;
-      expect(getEditorDraftFingerprint(absent)).toBe(sample.draftFingerprint);
-      expect(getEditorLibraryFingerprint(absent)).toBe(
-        sample.libraryFingerprint,
-      );
+      expect(getEditorDraftFingerprint(absent)).toBe(captured.draft);
+      expect(getEditorLibraryFingerprint(absent)).toBe(captured.library);
     },
   );
 

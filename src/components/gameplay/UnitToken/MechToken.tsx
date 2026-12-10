@@ -40,7 +40,11 @@ import { HEX_SIZE } from '@/constants/hexMap';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
-import { DestroyedCrossOverlay } from './tokenVisuals';
+import {
+  ACTIVE_TARGET_RING_COLOR,
+  DestroyedCrossOverlay,
+  SECONDARY_TARGET_RING_COLOR,
+} from './tokenVisuals';
 
 // =============================================================================
 // Token radius constants — re-exported so callers (dispatcher, tests) can
@@ -92,7 +96,7 @@ export const MechToken = React.memo(function MechToken({
           data-testid="unit-active-target-pulse"
           r={MECH_RING_RADIUS + 2}
           fill="none"
-          stroke="#dc2626"
+          stroke={ACTIVE_TARGET_RING_COLOR}
           strokeWidth={3}
           pointerEvents="none"
           aria-hidden="true"
@@ -121,7 +125,7 @@ export const MechToken = React.memo(function MechToken({
           data-testid="unit-secondary-target-ring"
           r={MECH_RING_RADIUS + 2}
           fill="none"
-          stroke="#fbbf24"
+          stroke={SECONDARY_TARGET_RING_COLOR}
           strokeWidth={3}
           strokeDasharray="6 4"
           pointerEvents="none"

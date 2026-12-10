@@ -244,3 +244,56 @@ test('an owner-authored count-only raise passes as count-report-only and never r
   assert.equal(f.calls.at(-1).state, 'success');
   assert.match(f.calls.at(-1).description, /^count-report-only: /);
 });
+
+test('an owner-authored new budget key passes only on a matching from: null base record', async () => {
+  const newBudgetRecord = {
+    schema: 'mekstation/ci-budget-raise-approvals/v1',
+    approvals: [
+      {
+        pr: 3490,
+        key: 'timeouts.web-build.minutes',
+        from: null,
+        to: 4,
+        ruling: {
+          section: 'D-prb-producer',
+          quote:
+            'Add desktop-gated web-build producer with a 4-minute timeout.',
+        },
+      },
+    ],
+  };
+  for (const [recordAt, expectedAllowed, expectedCode] of [
+    ['base', true, 'owner-ruling-record'],
+    ['head', false, 'self-approval'],
+  ]) {
+    const f = ownerFixture({ recordAt });
+    f.pr.number = 3490;
+    f.input.number = 3490;
+    f.input.budgetRaises = () => [
+      { id: 'timeouts.web-build.minutes', before: null, after: 4 },
+    ];
+    const read = f.input.github.rest.repos.getContent;
+    f.input.github.rest.repos.getContent = async (args) => {
+      if (args.path !== RECORD_PATH) return read(args);
+      const at = { base: f.pr.base.sha, head: f.pr.head.sha }[recordAt];
+      if (args.ref !== at)
+        throw Object.assign(new Error('Not Found'), { status: 404 });
+      return {
+        data: {
+          encoding: 'base64',
+          content: Buffer.from(JSON.stringify(newBudgetRecord)).toString(
+            'base64',
+          ),
+        },
+      };
+    };
+    const result = await checkBudgetRaise(f.input);
+    assert.equal(result.allowed, expectedAllowed, recordAt);
+    assert.equal(result.code, expectedCode, recordAt);
+    assert.equal(
+      f.calls.at(-1).state,
+      expectedAllowed ? 'success' : 'failure',
+      recordAt,
+    );
+  }
+});

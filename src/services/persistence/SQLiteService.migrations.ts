@@ -413,4 +413,19 @@ export const MIGRATIONS: readonly IMigration[] = [
   EVENT_HISTORY_BRANCH_INTEGRITY_MIGRATION,
   CAMPAIGN_PUBLIC_APPLIED_VIEWS_MIGRATION,
   LOCAL_SEAT_CREDENTIALS_MIGRATION,
+  {
+    version: 34,
+    name: 'pilot_awards',
+    // IPilot.awards is the authoritative award record (advisor ruling Q2,
+    // 2026-12-09). JSON array of IPilotAward; rows saved before this column
+    // read as no awards. Guarded so a half-applied run re-runs cleanly.
+    up: (db: Database.Database): void => {
+      addColumnIfMissing(
+        db,
+        'pilots',
+        'awards',
+        "awards TEXT NOT NULL DEFAULT '[]'",
+      );
+    },
+  },
 ];
