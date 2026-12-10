@@ -99,31 +99,19 @@ export async function persistInitialEvents(ctx: {
   const events = ctx.events.map((event) =>
     prepareEventForSerialization(event, 'match-broadcast'),
   );
-  let persisted = 0;
+  // The first refused append rejects the whole save: a log missing
+  // GameCreated, or holding GameStarted behind a gap, is not a match.
   for (const evt of events) {
-    try {
-      await ctx.store.appendEvent(ctx.matchId, evt);
-      ctx.setLastBroadcastSeq(evt.sequence);
-      persisted += 1;
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[ServerMatchHost ${ctx.matchId}] failed to persist initial event seq=${evt.sequence}`,
-        e,
-      );
-    }
+    await ctx.store.appendEvent(ctx.matchId, evt);
+    ctx.setLastBroadcastSeq(evt.sequence);
   }
   // Seed the journal from the SAME opening log the store just took
-  // (task 1.7 preparation, S7-a). Only when every event landed: a head
-  // installed over a partial log would claim events the store does not
-  // hold, which is the one thing worse than having no head at all.
-  // A store with no journal does not offer the capability, and the
-  // store's own mode gate decides whether a seed is mirrored, so this
-  // call is inert at the shipped cutover mode.
-  if (
-    persisted === ctx.events.length &&
-    ctx.store.seedJournalFromInitialEvents
-  ) {
+  // (task 1.7 preparation, S7-a). Reached only when every event landed:
+  // a head installed over a partial log would claim events the store
+  // does not hold. A store with no journal does not offer the
+  // capability, and the store's own mode gate decides whether a seed is
+  // mirrored, so this call is inert at the shipped cutover mode.
+  if (ctx.store.seedJournalFromInitialEvents) {
     await ctx.store.seedJournalFromInitialEvents(ctx.matchId, events);
   }
 }

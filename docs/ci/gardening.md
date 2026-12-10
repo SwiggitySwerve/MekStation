@@ -142,7 +142,8 @@ owner-authored raise instead passes on a committed owner ruling
 `mekstation/ci-budget-raise-approvals/v1`, holds
 `approvals: [{ pr, key, from, to, ruling: { section, quote } }]`. `key` is the
 G1 raise id (for example `timeouts.e2e.minutes`); `section` matches
-`PARITY-PLAN §N` or `§N.M`; `quote` is the owner's words, non-empty. Every
+`PARITY-PLAN §N`, `PARITY-PLAN §N.M`, or a program decision ID `D-<slug>`;
+`quote` is the owner's words, non-empty. Every
 non-count raise in the PR's delta needs this PR's entry with the same key and the same `from`
 and `to`, and the `ci-budget-raise` label is still required. A missing entry
 (`missing-approval-record`), a different value (`approval-record-mismatch`) or
@@ -158,19 +159,24 @@ removing an entry from main stops it approving an open PR only after that PR's
 next push.
 
 An entry reaches main only through its own separate, reviewed PR, and that PR
-must cite an owner ruling in the parity plan (section and quote); an entry
-without one is not added. The code checks only the citation's form
-(`PARITY-PLAN §N` or `§N.M` and a non-blank quote); the plan is not in this
-repo. The reviewer of an entry PR must therefore check the cited section and
-quote against PARITY-PLAN. The same actor must never both author and merge an
-entry and its raise without that review.
+must cite an owner ruling (a parity-plan section or program decision ID and
+quote); an entry without one is not added. The code checks only the citation's
+form (`PARITY-PLAN §N`, `§N.M`, or `D-<slug>`, and a non-blank quote); the
+external plan and decision ledger are not in this repo. The reviewer of an entry
+PR must therefore check the cited ruling and quote against the owner record. The
+same actor must never both author and merge an entry and its raise without that
+review.
 
-The record cannot approve a raise whose before or after value is `null`: a
-removed key, a newly capped key or a dropped typical profile. Entries hold
-numbers only, so these always refuse as `approval-record-mismatch` (or
-`missing-approval-record`). They need the non-record path: the label and the
-owner's exact-head `APPROVED` review. A non-owner author always uses that path;
-the record plays no part there.
+A brand-new budget key (`before: null`, positive finite `after`, such as a new
+job's `timeouts.<id>.minutes`) may use the record with `from: null` and a
+positive numeric `to`. Strict equality on `from` keeps `from: null` from ever
+approving a real raise on an existing key, and numeric `from` from matching a
+new key. The record still cannot approve a raise whose `after` value is `null`:
+a removed key or a dropped typical profile. Entries require a finite numeric
+`to`, so these always refuse as `invalid-approval-record` or
+`approval-record-mismatch` (or `missing-approval-record`). They need the
+non-record path: the label and the owner's exact-head `APPROVED` review. A
+non-owner author always uses that path; the record plays no part there.
 
 The adapter writes `CI Budget Raise Approval` only to the head it evaluated,
 which `checkBudgetPolicy` binds to the head its run is for (it never writes to

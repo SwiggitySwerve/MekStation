@@ -55,7 +55,6 @@ it.each([
         secondaryTurretStructureWeight: 0,
         armorType: ArmorTypeEnum.STANDARD,
         armorAllocation: {},
-        crewSize: 4,
         energyWeaponWeight: 0,
         powerAmpWeight: 0,
         structureType: VehicleStructureType.STANDARD,

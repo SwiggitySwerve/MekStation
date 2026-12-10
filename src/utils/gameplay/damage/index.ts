@@ -21,7 +21,6 @@ export {
 export {
   FATAL_LOCATION_DESTRUCTION,
   PILOT_DEATH_WOUND_THRESHOLD,
-  STANDARD_STRUCTURE_TABLE,
 } from './constants';
 export {
   clusterHitStats,

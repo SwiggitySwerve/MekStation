@@ -64,12 +64,13 @@ import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
  */
 function setupInteraction(radius: number, size = 800) {
   const result = renderHook(() => useMapInteraction(radius));
-  // Patch the svg ref so zoomTo's rect check doesn't early-return.
+  // Patch the viewport sizer ref (the element the camera measures the
+  // viewport on) so zoomTo's rect check doesn't early-return.
   // Using Object.defineProperty to shadow getBoundingClientRect only
   // on the ref target — other DOM nodes keep jsdom defaults.
-  if (!result.result.current.svgRef.current) {
-    // Manually assign a fake SVG element so the hook's .svgRef.current
-    // is a truthy DOMRect-provider. We can do this because `svgRef`
+  if (!result.result.current.viewportSizerRef.current) {
+    // Manually assign a fake SVG element so the hook's ref .current
+    // is a truthy DOMRect-provider. We can do this because the ref
     // is a RefObject and React never overwrites `.current` once we
     // set it externally outside of ref-callback lifecycle.
     const fakeSvg = {
@@ -86,7 +87,8 @@ function setupInteraction(radius: number, size = 800) {
       }),
     } as unknown as SVGSVGElement;
     (
-      result.result.current.svgRef as React.MutableRefObject<SVGSVGElement>
+      result.result.current
+        .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
     ).current = fakeSvg;
   }
   return result;
@@ -139,22 +141,27 @@ describe('zoomTo cursor anchor (task 10.1)', () => {
     // rendered viewBox (see `transformedViewBox`) is:
     //   x = vb.x - pan.x*scale + (vb.width - vb.width*scale)/2
     //   width = vb.width * scale   where scale = 1/zoom
-    // so worldAtCursor = x + (cursor.x/rectW) * width.
+    // and the svg draws it xMidYMid meet: k = min(rectW/width,
+    // rectH/height) screen px per world unit, letterboxed on one axis,
+    // so worldAtCursor = x + (cursor.x - (rectW - width*k)/2) / k.
     const vb = result.current.viewBox;
     const cursorX = 600;
     const rectW = 800;
+    const rectH = 800;
+    const fit = (zoom: number): number =>
+      Math.min((rectW * zoom) / vb.width, (rectH * zoom) / vb.height);
     const worldAt = (zoom: number, panX: number): number => {
       const scale = 1 / zoom;
       const width = vb.width * scale;
       const x = vb.x - panX * scale + (vb.width - width) / 2;
-      return x + (cursorX / rectW) * width;
+      const k = fit(zoom);
+      return x + (cursorX - (rectW - width * k) / 2) / k;
     };
     const worldBefore = worldAt(before.zoom, before.pan.x);
     const worldAfter = worldAt(after.zoom, after.pan.x);
-    // Convert world delta → screen pixels at the final zoom. One
-    // screen pixel = vb.width/(rectW*zoom) world units. Spec
+    // Convert world delta → screen pixels at the final zoom. Spec
     // "within 1px" refers to screen-space, which is what users see.
-    const worldPerPx = vb.width / (rectW * after.zoom);
+    const worldPerPx = 1 / fit(after.zoom);
     const screenDelta = Math.abs(worldAfter - worldBefore) / worldPerPx;
     expect(screenDelta).toBeLessThan(1);
     // Zoom actually changed.
