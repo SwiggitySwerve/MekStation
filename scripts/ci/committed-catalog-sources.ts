@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import folders from '../megameklab-conversion/strict-families.json';
 import { familyOf, sourceKey } from '../unit-bv-parity';
-import { writeSourceManifest } from '../unit-bv-provenance';
+import { writeSourceManifest } from '../unit-bv-source-manifest';
 import {
   catalogFamily,
   readCatalog,
