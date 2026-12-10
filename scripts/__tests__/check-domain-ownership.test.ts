@@ -77,6 +77,11 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     // The store copy this rule retired (≤19 Light / ≤39 Medium bands).
     line: 'function getVehicleWeightClass(tonnage: number): WeightClass {',
   },
+  'vehicle-weight-class-bands': {
+    file: 'src/stores/vehicleState.ts',
+    // A renamed copy of the owner's bands (review r1 probe P1).
+    line: 'if (tonnage <= 39) return WeightClass.LIGHT;',
+  },
 };
 
 function plant(files: Record<string, string>): string {
@@ -132,6 +137,85 @@ describe('check-domain-ownership', () => {
     expect(audit(root).map((hit) => hit.rule)).toEqual(
       fires ? ['small-support-vehicle-threshold'] : [],
     );
+  });
+
+  // Review r1 probes: copies the name-only rule missed (P1 renamed, P3 arrow,
+  // P4 under scripts/), plus per-mode support ceiling tables.
+  it.each([
+    [
+      'renamed function',
+      'src/stores/vehicleState.ts',
+      [
+        'export function vehicleClassForTonnage(tonnage: number): string {',
+        "  if (tonnage <= 39) return 'Light';",
+        "  if (tonnage <= 59) return 'Medium';",
+        "  if (tonnage <= 79) return 'Heavy';",
+        "  return 'Assault';",
+        '}',
+      ],
+      [
+        'vehicle-weight-class-bands',
+        'vehicle-weight-class-bands',
+        'vehicle-weight-class-bands',
+      ],
+    ],
+    [
+      'arrow function',
+      'src/stores/vehicleState.ts',
+      [
+        "export const getVehicleWeightClass = (t: number) => t <= 39 ? 'Light' : t <= 59 ? 'Medium' : t <= 79 ? 'Heavy' : 'Assault';",
+      ],
+      ['vehicle-weight-class-owner', 'vehicle-weight-class-bands'],
+    ],
+    [
+      'arrow alias without bands',
+      'src/stores/vehicleState.ts',
+      ['export const getVehicleWeightClass = classify;'],
+      ['vehicle-weight-class-owner'],
+    ],
+    [
+      'copy under scripts/',
+      'scripts/tools/vehicleClass.ts',
+      [
+        'export function getVehicleWeightClass(tons: number): string {',
+        "  return tons <= 39 ? 'LIGHT' : tons <= 59 ? 'MEDIUM' : 'HEAVY';",
+        '}',
+      ],
+      ['vehicle-weight-class-owner', 'vehicle-weight-class-bands'],
+    ],
+    [
+      'band table',
+      'src/services/units/vehicleBands.ts',
+      ['const LIMITS = [[39, WeightClass.LIGHT]];'],
+      ['vehicle-weight-class-bands'],
+    ],
+    [
+      'support ceiling map',
+      'src/services/units/supportCeilings.ts',
+      ['const CEILINGS = { Wheeled: 80, Tracked: 100, Hover: 50, VTOL: 30 };'],
+      ['vehicle-weight-class-bands'],
+    ],
+    [
+      'support ceiling enum map',
+      'src/services/units/supportCeilings.ts',
+      ['const CEILINGS = { [GroundMotionType.HOVER]: 50 };'],
+      ['vehicle-weight-class-bands'],
+    ],
+  ])('vehicle bands: a %s is caught', (_name, file, lines, rules) => {
+    const root = plant({ [file]: `${lines.join('\n')}\n` });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(rules);
+  });
+
+  it.each([
+    'if (heat >= 39) return 10;',
+    'isSuperheavy: tonnage > 100,',
+    'const light = tonnage <= 35;',
+    'const small = tonnage < 50;',
+    'const pixels = [39, 40];',
+    'const tonnage39 = 1;',
+  ])('vehicle bands: `%s` does not fire', (line) => {
+    const root = plant({ 'src/stores/other.ts': `${line}\n` });
+    expect(audit(root)).toEqual([]);
   });
 
   it.each(

@@ -17,6 +17,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
+  getSavedVehicleWeightClass,
   getVehicleWeightClass,
   isVehicleUnitType,
   toVehicleCatalogWeightClassToken,
@@ -105,6 +106,40 @@ describe('getVehicleWeightClass support sizes (EntityWeightClass.java:76,80-97)'
       expect(cls(ceiling + 0.5)).toBe(WeightClass.LARGE_SUPPORT);
     },
   );
+
+  // blk_vehicle_converter.py:get_weight_class raises before the small cut;
+  // Java's default case returns class 0. Neither is a size, so TS refuses too.
+  it.each([[''], ['Unknown'], ['tracked'], ['toString']])(
+    'refuses a support vehicle with motion type %j at any tonnage',
+    (motion) => {
+      for (const tonnage of [4, 20, 400]) {
+        expect(() =>
+          getVehicleWeightClass(tonnage, UnitType.SUPPORT_VEHICLE, motion),
+        ).toThrow(/has no pinned size table/);
+      }
+    },
+  );
+
+  it('refuses a saved support record without a motion type', () => {
+    expect(() =>
+      getSavedVehicleWeightClass(20, UnitType.SUPPORT_VEHICLE, undefined),
+    ).toThrow(/has no pinned size table/);
+    expect(getSavedVehicleWeightClass(37, UnitType.VEHICLE, undefined)).toBe(
+      WeightClass.LIGHT,
+    );
+    expect(
+      getSavedVehicleWeightClass(37, UnitType.BATTLEMECH, undefined),
+    ).toBeUndefined();
+  });
+
+  it('ignores the motion type for combat vehicles and VTOLs', () => {
+    expect(getVehicleWeightClass(37, UnitType.VEHICLE, '')).toBe(
+      WeightClass.LIGHT,
+    );
+    expect(getVehicleWeightClass(37, UnitType.VTOL, '')).toBe(
+      WeightClass.LIGHT,
+    );
+  });
 });
 
 describe('isVehicleUnitType', () => {

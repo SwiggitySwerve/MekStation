@@ -142,4 +142,39 @@ describe('TypeScript <-> Python vehicle weightClass parity', () => {
       ),
     ).toEqual([]);
   });
+
+  it('both refuse a support vehicle whose motion type has no size table', () => {
+    const motions = ['', 'Unknown', 'tracked'];
+    const converterDir = path.resolve(
+      process.cwd(),
+      'scripts/megameklab-conversion',
+    );
+    const script = [
+      'import json, sys',
+      `sys.path.insert(0, ${JSON.stringify(converterDir)})`,
+      'from blk_vehicle_converter import get_weight_class',
+      'out = []',
+      'for m in json.loads(sys.stdin.read()):',
+      '    try:',
+      '        out.append(get_weight_class(20.0, "SupportTank", m))',
+      '    except ValueError:',
+      '        out.append("REFUSED")',
+      'print(json.dumps(out))',
+    ].join('\n');
+    const python = JSON.parse(
+      execFileSync(resolvePythonExecutable(), ['-B', '-c', script], {
+        input: JSON.stringify(motions),
+        encoding: 'utf8',
+      }),
+    ) as string[];
+    const ts = motions.map((motion) => {
+      try {
+        return getVehicleWeightClass(20, UnitType.SUPPORT_VEHICLE, motion);
+      } catch {
+        return 'REFUSED';
+      }
+    });
+    expect(python).toEqual(['REFUSED', 'REFUSED', 'REFUSED']);
+    expect(ts).toEqual(python);
+  });
 });

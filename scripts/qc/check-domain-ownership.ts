@@ -129,8 +129,17 @@ export const RULES: readonly IOwnershipRule[] = [
   {
     id: 'vehicle-weight-class-owner',
     why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
-    scope: ['src/'],
-    pattern: /\bfunction\s+getVehicleWeightClass\b/,
+    scope: ['src/', 'scripts/'],
+    pattern:
+      /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+  },
+  {
+    id: 'vehicle-weight-class-bands',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    scope: ['src/', 'scripts/'],
+    pattern:
+      /\b\w*(?:[Tt]onnage|[Tt]ons|[Ww]eight|[Mm]ass)\s*[<>]=?\s*39(?:\.0+)?(?![\d.])|[<>]=?\s*(?:59|79)(?:\.0+)?(?![\d.])|\[\s*(?:39|59|79)\s*,\s*(?:WeightClass\.|['"])|\b39\s*,\s*59\s*,\s*79\b|\b(?:HOVER|Hover)\b['"\]]*\s*:\s*50(?![\d.])|\bVTOL\b['"\]]*\s*:\s*30(?![\d.])|\b(?:WHEELED|Wheeled|WIGE|WiGE)\b['"\]]*\s*:\s*80(?![\d.])|\b(?:TRACKED|Tracked)\b['"\]]*\s*:\s*100(?![\d.])/,
     allow: ['src/utils/construction/vehicle/weightClass.ts'],
   },
   {

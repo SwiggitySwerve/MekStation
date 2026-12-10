@@ -1,6 +1,8 @@
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { useUnitInspectorProjection } from '../useUnitInspectorProjection';
 
@@ -35,7 +37,7 @@ function makeUnitState(
   } as IUnitGameState;
 }
 
-function makeSession(): IGameSession {
+function makeSession(opponentOverrides: Partial<IGameUnit> = {}): IGameSession {
   const player = makeUnit({ id: 'player-1', side: GameSide.Player });
   const opponent = makeUnit({
     id: 'opponent-1',
@@ -43,6 +45,7 @@ function makeSession(): IGameSession {
     side: GameSide.Opponent,
     unitRef: 'stalker-stk-3f',
     pilotRef: 'pilot-2',
+    ...opponentOverrides,
   });
 
   return {
@@ -111,5 +114,47 @@ describe('useUnitInspectorProjection', () => {
       unitId: 'opponent-1',
       contactLabel: 'Unknown Contact',
     });
+  });
+});
+
+describe('useUnitInspectorProjection silhouette chassis class', () => {
+  function silhouetteClass(opponent: Partial<IGameUnit>): unknown {
+    const projection = useUnitInspectorProjection({
+      unitId: 'opponent-1',
+      session: makeSession(opponent),
+      viewerPlayerId: 'player-owner',
+      viewerSide: GameSide.Player,
+      fogContact: null,
+      opponentVisibilityScopes: { 'opponent-owner': 'silhouette' },
+    });
+    expect(projection?.kind).toBe('target');
+    return projection && 'chassisClass' in projection
+      ? projection.chassisClass
+      : undefined;
+  }
+
+  // Vehicles take the vehicle owner's class (3.2.9); the Mek bands said
+  // Medium for 39 t and Assault for 76-79 t.
+  it.each([
+    [39, UnitType.VEHICLE, GroundMotionType.TRACKED, 'Light'],
+    [75, UnitType.VEHICLE, GroundMotionType.TRACKED, 'Heavy'],
+    [79, UnitType.VEHICLE, GroundMotionType.TRACKED, 'Heavy'],
+    [150, UnitType.VEHICLE, GroundMotionType.TRACKED, 'Assault'],
+    [39, UnitType.VTOL, GroundMotionType.VTOL, 'Light'],
+    [60, UnitType.SUPPORT_VEHICLE, GroundMotionType.HOVER, 'Heavy'],
+    [60, UnitType.SUPPORT_VEHICLE, GroundMotionType.TRACKED, 'Medium'],
+  ])('a %s t %s (%s) is %s', (tonnage, unitType, motionType, expected) => {
+    expect(silhouetteClass({ tonnage, unitType, motionType })).toBe(expected);
+  });
+
+  it.each([
+    [39, 'Medium'],
+    [75, 'Heavy'],
+    [76, 'Assault'],
+  ])('a %s t BattleMech keeps the Mek bands: %s', (tonnage, expected) => {
+    expect(silhouetteClass({ tonnage, unitType: UnitType.BATTLEMECH })).toBe(
+      expected,
+    );
+    expect(silhouetteClass({ tonnage })).toBe(expected);
   });
 });

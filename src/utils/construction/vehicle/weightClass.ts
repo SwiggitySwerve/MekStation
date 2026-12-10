@@ -22,7 +22,10 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { getSupportVehicleSizeIndex } from './engine';
+import {
+  getSupportVehicleSizeIndex,
+  hasSupportVehicleSizeTable,
+} from './engine';
 
 /** Pinned `vehicleWeightLimits` upper ceilings (`EntityWeightClass.java:79`). */
 const VEHICLE_WEIGHT_CLASS_LIMITS: readonly (readonly [number, WeightClass])[] =
@@ -58,6 +61,13 @@ export function getVehicleWeightClass(
   motionType: GroundMotionType | string,
 ): WeightClass {
   if (unitType === UnitType.SUPPORT_VEHICLE) {
+    // Like the Python mirror, refuse rather than guess: Java's default case
+    // returns class 0, and engine.ts would fall back to a 300 t ceiling.
+    if (!hasSupportVehicleSizeTable(motionType)) {
+      throw new Error(
+        `Support vehicle motion type ${JSON.stringify(motionType)} has no pinned size table`,
+      );
+    }
     return SUPPORT_WEIGHT_CLASSES[
       getSupportVehicleSizeIndex(tonnage, motionType as GroundMotionType)
     ];
@@ -71,7 +81,8 @@ export function getVehicleWeightClass(
 /**
  * The class of a saved unit record (custom library rows, API records) whose
  * motion type is untyped JSON; undefined when the record is not a vehicle, so
- * the caller keeps its own family's rule.
+ * the caller keeps its own family's rule. A support record without a known
+ * motion type throws, as `getVehicleWeightClass` does.
  */
 export function getSavedVehicleWeightClass(
   tonnage: number,
