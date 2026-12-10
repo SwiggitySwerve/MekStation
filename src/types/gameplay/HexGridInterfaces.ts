@@ -140,7 +140,7 @@ export type MovementStandUpArmActuator =
   | 'upper_arm'
   | 'shoulder';
 
-export type MovementStandUpLegProfile = 'biped' | 'quad';
+export type MovementStandUpLegProfile = 'biped' | 'quad' | 'tripod';
 
 /**
  * BattleMech leg profile used by movement rules that distinguish ordinary

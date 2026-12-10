@@ -176,7 +176,12 @@ export function applyMASCFailureCriticalDamage(options: {
   let currentDamage = componentDamage;
   const criticalEvents: CriticalHitEvent[] = [];
 
-  for (const location of MASC_FAILURE_LEG_CRITICAL_LOCATIONS) {
+  // MegaMek 48fcb2f64 `TWRulesEquipment.doMascFailureCrits` (L299-L312) iterates `locationIsLeg(loc)`.
+  const legLocations = unit.isTripod
+    ? ([...MASC_FAILURE_LEG_CRITICAL_LOCATIONS, 'center_leg'] as const)
+    : MASC_FAILURE_LEG_CRITICAL_LOCATIONS;
+
+  for (const location of legLocations) {
     const slot = selectCriticalSlot(currentManifest, location, slotRoller);
     if (!slot) continue;
 

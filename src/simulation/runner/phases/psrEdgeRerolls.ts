@@ -124,6 +124,8 @@ export function resolveRunnerPSRs(options: {
         neuralInterfaceMode: currentUnit.neuralInterfaceMode,
         hasDNICockpitMod: currentUnit.hasDNICockpitMod,
         isQuadMek: currentUnit.isQuad ?? false,
+        isTripodMek: currentUnit.isTripod,
+        destroyedLocations: currentUnit.destroyedLocations,
         unitType: currentUnit.unitType,
       },
     );
@@ -161,6 +163,8 @@ export function resolveRunnerPSRs(options: {
             neuralInterfaceMode: currentUnit.neuralInterfaceMode,
             hasDNICockpitMod: currentUnit.hasDNICockpitMod,
             isQuadMek: currentUnit.isQuad ?? false,
+            isTripodMek: currentUnit.isTripod,
+            destroyedLocations: currentUnit.destroyedLocations,
             unitType: currentUnit.unitType,
           },
         ),

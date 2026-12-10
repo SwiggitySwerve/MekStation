@@ -9,7 +9,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3048,
   "tonnage": 75,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 6,

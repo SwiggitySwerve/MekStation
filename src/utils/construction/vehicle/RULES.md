@@ -393,10 +393,21 @@ The converter's support-VTOL discriminator and broader BLK engine ordinal
 semantics remain separate work; this slice adds no engine-code table.
 
 `supportSizeClass.json` holds the support size facts `engine.ts` owns
-(`isSmallSupportVehicle` / `getSupportVehicleSizeIndex`): the under-5 t small cut
-and the Medium ceiling per movement mode, EntityWeightClass.java:76-97.
+(`isSmallSupportVehicle` / `getSupportVehicleSizeIndex` /
+`FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`): the under-5 t small cut, the Medium ceiling
+per movement mode, and the fixed-wing support Medium ceiling
+(`fixedWingMediumMaxTons`, 100 t), EntityWeightClass.java:76-97.
 `blk_vehicle_converter.py:get_weight_class` reads the same table to write the
-catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`.
+catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`. Fixed-wing support
+reads both of its cuts there too:
+
+- `aerospace/weightClass.ts` (`getAerospaceWeightClass`) calls
+  `isSmallSupportVehicle` and reads `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
+- `aerospace/fixedWingSupport.ts` (`getFixedWingSupportLimits().largeThreshold`,
+  shown by the FWS editor) and `FixedWingSupportUnitHandler` (`isSupportVehicle`
+  above the ceiling) read `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
+- `blk_aerospace_converter.py:get_weight_class` imports the vehicle converter's
+  `SUPPORT_SMALL_BELOW_TONS` and `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
 
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.

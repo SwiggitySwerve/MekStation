@@ -13,6 +13,7 @@ import {
   RangeBracket,
   FiringArc,
   CombatLocation,
+  type CombatLocationValues,
 } from '@/types/gameplay';
 // Cluster Weapons
 import {
@@ -328,7 +329,7 @@ describe('Hit Location', () => {
 
 describe('Damage Application', () => {
   const createTestState = () => {
-    const armor: Record<CombatLocation, number> = {
+    const armor: CombatLocationValues = {
       head: 9,
       center_torso: 30,
       center_torso_rear: 10,

@@ -24,7 +24,8 @@
  * MegaMek reference: `Mek.getTransferLocation`.
  */
 
-import { CombatLocation } from '@/types/gameplay';
+import type { CombatLocationValues } from '@/types/gameplay';
+
 import { applyDamageWithTransfer } from '@/utils/gameplay/damage';
 import {
   IUnitDamageState,
@@ -42,7 +43,7 @@ import {
  * next location in the transfer chain absorbs the residual.
  */
 function makeBaselineState(): IUnitDamageState {
-  const armor: Record<CombatLocation, number> = {
+  const armor: CombatLocationValues = {
     head: 1,
     center_torso: 1,
     center_torso_rear: 0,
@@ -60,7 +61,7 @@ function makeBaselineState(): IUnitDamageState {
     left_torso: 1,
     right_torso: 1,
   };
-  const structure: Record<CombatLocation, number> = {
+  const structure: CombatLocationValues = {
     head: 1,
     center_torso: 1,
     center_torso_rear: 0, // unused; structure is keyed off front

@@ -6,7 +6,7 @@ import type { IChassisIndex } from '@/types/unit/ChassisIndex';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
 import { searchChassisIndex } from '@/services/units/chassis/chassisIndex';
-import { WeightClass } from '@/types/enums/WeightClass';
+import { MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
 import { CHASSIS_TECH_LABELS } from './ChassisDetail';
 
@@ -49,7 +49,7 @@ export function ChassisBrowser({
           }}
           options={[
             { value: '', label: 'All classes' },
-            ...Object.values(WeightClass).map((value) => ({
+            ...MECH_WEIGHT_CLASSES.map((value) => ({
               value,
               label: value,
             })),

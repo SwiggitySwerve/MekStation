@@ -135,7 +135,25 @@ function workerHarness(build: string | null) {
     open: jest.fn(async (name: string) => cacheNamed(name)),
     keys: jest.fn(async () => [...named.keys()]),
     delete: jest.fn(async (name: string) => named.delete(name)),
-    match: async () => response('OFFLINE'),
+    // Like CacheStorage.match: a named lookup reads only that cache and never
+    // creates it; without a name, every cache is searched in order. The other
+    // options (ignoreVary) reach the per-cache lookup, as in the spec.
+    match: jest.fn(
+      async (
+        req: FakeRequest,
+        options?: { cacheName?: string; ignoreVary?: boolean },
+      ) => {
+        const { cacheName, ...matchOptions } = options ?? {};
+        if (cacheName !== undefined) {
+          return named.get(cacheName)?.match(req, matchOptions);
+        }
+        for (const entry of named.values()) {
+          const found = await entry.match(req, matchOptions);
+          if (found) return found;
+        }
+        return undefined;
+      },
+    ),
   };
   const network = jest.fn<Promise<FakeResponse>, [FakeRequest]>();
   runInNewContext(
@@ -259,6 +277,8 @@ describe.each([
       const opened = worker.caches.open.mock.calls.map(([name]) => name);
       expect(opened.length).toBeGreaterThan(0);
       expect(opened.every((name) => name === worker.runtimeName)).toBe(true);
+      // Covers both read paths: older.match after caches.open, and
+      // caches.match(request, { cacheName }) as matchOldAsset reads.
       expect(older.matchCalls).toHaveLength(0);
     });
 

@@ -25,6 +25,7 @@ export function combatLocationToMechLocation(
     right_arm: MechLocation.RIGHT_ARM,
     left_leg: MechLocation.LEFT_LEG,
     right_leg: MechLocation.RIGHT_LEG,
+    center_leg: MechLocation.CENTER_LEG,
   };
   return map[loc];
 }

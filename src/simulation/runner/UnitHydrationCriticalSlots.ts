@@ -37,6 +37,7 @@ const CRITICAL_SLOT_LOCATION_COUNTS: Readonly<Record<string, number>> = {
   right_arm: 12,
   left_leg: 6,
   right_leg: 6,
+  center_leg: 6,
 };
 
 function criticalSlotEntryFromText(

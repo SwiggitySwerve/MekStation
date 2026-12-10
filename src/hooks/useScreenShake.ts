@@ -15,7 +15,9 @@ export const SCREEN_SHAKE_DURATION_MS = 300;
 const DAMAGE_TO_INTENSITY_SCALE =
   SCREEN_SHAKE_MAX_INTENSITY / (SCREEN_SHAKE_DAMAGE_THRESHOLD * 2);
 const ZERO_OFFSET: ShakeOffset = { x: 0, y: 0 };
-const ZERO_TRANSFORM = 'translate3d(0px, 0px, 0)';
+// At rest the map gets no transform at all: any transform, even a zero
+// translate3d, keeps the container on its own compositor layer all game.
+const REST_TRANSFORM = 'none';
 const NO_TOKENS: readonly IUnitToken[] = [];
 
 interface ShakeOffset {
@@ -137,14 +139,14 @@ export function useScreenShake(
   const transform = useMemo(
     () =>
       offset.x === 0 && offset.y === 0
-        ? ZERO_TRANSFORM
+        ? REST_TRANSFORM
         : `translate3d(${offset.x}px, ${offset.y}px, 0)`,
     [offset.x, offset.y],
   );
 
   const style = useMemo<CSSProperties>(
     () => ({
-      transform,
+      ...(transform === REST_TRANSFORM ? {} : { transform }),
       transition: prefersReducedMotion
         ? 'transform 80ms ease-out'
         : 'transform 40ms linear',

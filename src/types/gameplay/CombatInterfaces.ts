@@ -7,7 +7,11 @@
 
 export { MechLocation } from '../construction/CriticalSlotAllocation';
 export { WeaponCategory } from '../equipment/weapons/interfaces';
-export type { CombatLocation } from './CombatLocationTypes';
+export type {
+  BipedCombatLocation,
+  CombatLocation,
+  CombatLocationValues,
+} from './CombatLocationTypes';
 export * from './CombatAttackTypes';
 export * from './CombatDamageTypes';
 export * from './CombatContextTypes';
