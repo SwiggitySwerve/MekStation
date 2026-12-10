@@ -192,3 +192,42 @@ test('an unwritable step summary is a notice, not a failure', (t) => {
     /^::notice title=E2E retry-pass report::Cannot write the step summary/m,
   );
 });
+
+test('a line break in a test title cannot start a log command', (t) => {
+  const out = run(t, {
+    'data.json': [
+      [
+        'multi\n::error::injected',
+        60,
+        'flaky',
+        ['failed', 'Error: x'],
+        ['passed'],
+      ],
+    ],
+  });
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(
+    out.stdout.split('\n').filter((l) => l.startsWith('::error')),
+    [],
+  );
+  const rows = out.summary.split('\n').filter((l) => l.startsWith('| data'));
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /multi ::error::injected/);
+});
+
+test('counts only the attempts that failed, not skipped ones', (t) => {
+  const out = run(t, {
+    'data.json': [
+      [
+        'skips once',
+        70,
+        'flaky',
+        ['failed', 'Error: x'],
+        ['skipped'],
+        ['passed'],
+      ],
+    ],
+  });
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.warnings[0], /skips once failed 1 time\(s\) before passing/);
+});

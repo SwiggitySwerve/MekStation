@@ -14,7 +14,9 @@ const escapeData = (text) =>
   text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 const escapeProperty = (text) =>
   escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
-const cell = (text) => text.replaceAll('|', '\\|');
+// The table is echoed to the log too, where a line break would start a new
+// (possibly command) line.
+const cell = (text) => text.replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
 
 function firstError(results) {
   const failed = results.find(({ status }) => status !== 'passed');
@@ -46,7 +48,10 @@ function retryPasses(report, suite) {
           line: spec.line,
           title: [...titles, spec.title].join(' › '),
           attempts: results.length,
-          failures: results.findIndex(({ status }) => status === 'passed'),
+          failures: results.filter(
+            ({ status }) =>
+              status !== test.expectedStatus && status !== 'skipped',
+          ).length,
           error: firstError(results),
         });
       }
