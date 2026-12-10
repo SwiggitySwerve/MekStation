@@ -19,14 +19,6 @@ const G = 'src/components/gameplay';
 export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptionGroup[] =
   [
     {
-      request: 'VM-R1',
-      why: 'Spectator playback drives the live session (runAITurn, advancePhase); needs the stepSpectatorTurn store action backed by an engine runSpectatorTurn.',
-      imports: {
-        [`${G}/SpectatorView.logic.ts`]: ['src/engine/GameEngine'],
-        [`${G}/useSpectatorPlayback.ts`]: ['src/engine/GameEngine'],
-      },
-    },
-    {
       request: 'VM-R3',
       why: 'The launcher takes IQuickResolveBattleConfig, which carries engine types (IAdaptedUnit, IGameEngineConfig), so it cannot move to src/types; needs a launch-side home that keeps adapted units out of the view.',
       imports: {

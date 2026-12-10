@@ -30,8 +30,8 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
 import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
