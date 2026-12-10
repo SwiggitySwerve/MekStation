@@ -1121,6 +1121,7 @@ jobs:
     timeout-minutes: 1
     permissions:
       contents: read
+      actions: read
       pull-requests: read
     steps:
       - name: Checkout aggregator contract
@@ -1137,6 +1138,7 @@ jobs:
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
           GATES_JSON: '{"simulation-checks":["code","ready"],"e2e":["ready"],"build-test":["pr-desktop","ready"]}'
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/budget-aggregate.mjs
 
       - name: Checkout current main budget validator
