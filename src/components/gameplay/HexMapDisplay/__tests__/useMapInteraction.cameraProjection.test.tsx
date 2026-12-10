@@ -24,8 +24,9 @@ import { projectMapPoint } from '../projection';
 import { useMapInteraction } from '../useMapInteraction';
 
 /**
- * Mount the hook with a patched SVG rect so zoom/center math that
- * reads getBoundingClientRect executes (jsdom returns 0x0 rects).
+ * Mount the hook with a patched viewport rect (the sizer svg the camera
+ * measures) so zoom/center math that reads getBoundingClientRect
+ * executes (jsdom returns 0x0 rects).
  */
 function setupInteraction(
   radius: number,
@@ -33,7 +34,7 @@ function setupInteraction(
   size = 800,
 ) {
   const result = renderHook(() => useMapInteraction(radius, mode));
-  if (!result.result.current.svgRef.current) {
+  if (!result.result.current.viewportSizerRef.current) {
     const fakeSvg = {
       getBoundingClientRect: () => ({
         x: 0,
@@ -48,7 +49,8 @@ function setupInteraction(
       }),
     } as unknown as SVGSVGElement;
     (
-      result.result.current.svgRef as React.MutableRefObject<SVGSVGElement>
+      result.result.current
+        .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
     ).current = fakeSvg;
   }
   return result;
@@ -163,7 +165,10 @@ describe('camera handler identity stability (audit G: interaction churn)', () =>
       panBy: result.current.panBy,
       zoomTo: result.current.zoomTo,
       centerOn: result.current.centerOn,
+      setZoom: result.current.setZoom,
+      setPan: result.current.setPan,
       handleWheel: result.current.handleWheel,
+      handlePointerDown: result.current.handlePointerDown,
       handleMouseDown: result.current.handleMouseDown,
       handleMouseMove: result.current.handleMouseMove,
       handleTouchStart: result.current.handleTouchStart,
@@ -187,7 +192,10 @@ describe('camera handler identity stability (audit G: interaction churn)', () =>
     expect(result.current.panBy).toBe(first.panBy);
     expect(result.current.zoomTo).toBe(first.zoomTo);
     expect(result.current.centerOn).toBe(first.centerOn);
+    expect(result.current.setZoom).toBe(first.setZoom);
+    expect(result.current.setPan).toBe(first.setPan);
     expect(result.current.handleWheel).toBe(first.handleWheel);
+    expect(result.current.handlePointerDown).toBe(first.handlePointerDown);
     expect(result.current.handleMouseDown).toBe(first.handleMouseDown);
     expect(result.current.handleMouseMove).toBe(first.handleMouseMove);
     expect(result.current.handleTouchStart).toBe(first.handleTouchStart);

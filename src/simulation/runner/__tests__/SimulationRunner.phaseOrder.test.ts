@@ -8,8 +8,7 @@
  * output.
  */
 
-import { GamePhase } from '@/types/gameplay';
-import { GAME_PHASE_ORDER } from '@/utils/gameplay/gamePhaseTransitions';
+import { GAME_PHASE_ORDER, GamePhase } from '@/types/gameplay';
 
 import { SimulationRunner } from '../SimulationRunner';
 import { makeConfig } from './SimulationRunner.gameCreated.test-helpers';

@@ -28,8 +28,8 @@
 
 import React, { useCallback, useMemo } from 'react';
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type { MovementHeatProfile } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import {
   useGameplaySelector,
