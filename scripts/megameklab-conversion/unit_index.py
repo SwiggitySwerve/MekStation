@@ -4,7 +4,11 @@ unit_index.py — per-family ``index.json`` generator for converted unit catalog
 Writes ``<units-dir>/<family>/index.json`` in the same shape as
 ``public/data/units/battlemechs/index.json`` (``version``, ``generatedAt``,
 ``totalUnits``, ``units[]``), with one addition: each entry carries ``unitType``,
-because the loader must not assume every catalog is BattleMechs.
+because the loader must not assume every catalog is BattleMechs. Aerospace-family
+entries also carry ``subType``: a Fixed-Wing Support unit is a "Conventional
+Fighter" by ``unitType`` but takes support-vehicle weight classes
+(EntityWeightClass.java:302-309 at 48fcb2f64), and the list reads weight class
+from the index.
 
 A unit's identity is (family, id) (owner ruling 2026-11-01), so ids must be
 unique within a family and may repeat across families: ``tomahawk-c`` is both a
@@ -41,6 +45,8 @@ LEGACY_FIXTURES = {family: frozenset(files) for family, files in _INDEX_RULES["f
 # BattleMech index) uses these too; family indexes add `unitType` after `model`.
 INDEX_VERSION = "1.0.0"
 INDEX_COLUMNS = ("id", "chassis", "model", "tonnage", "techBase", "year", "role", "rulesLevel", "path")
+# Unit types whose index entries add the catalog `subType` after `unitType`.
+SUBTYPE_UNIT_TYPES = frozenset(("Aerospace", "Conventional Fighter", "Small Craft"))
 
 
 def index_envelope(units: List[Dict[str, Any]], generated_at: Optional[str] = None) -> Dict[str, Any]:
@@ -66,6 +72,8 @@ def build_index_entry(unit: Dict[str, Any], path: str) -> Dict[str, Any]:
             entry[column] = unit[column]
         if column == "model":
             entry["unitType"] = unit["unitType"]
+            if unit["unitType"] in SUBTYPE_UNIT_TYPES:
+                entry["subType"] = unit["subType"]
     return entry
 
 

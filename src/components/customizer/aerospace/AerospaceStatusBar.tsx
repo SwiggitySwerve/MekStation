@@ -17,7 +17,6 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
-import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { formatTons } from '@/utils/formatting';
@@ -67,11 +66,7 @@ export function AerospaceStatusBar({
   const techBase = useAerospaceStore((s) => s.techBase);
   const year = useAerospaceStore((s) => s.year);
 
-  const weightClass = getAerospaceWeightClass(tonnage, {
-    unitType,
-    subType: aerospaceSubType,
-    isFixedWingSupport,
-  });
+  const weightClass = useAerospaceStore((s) => s.weightClass);
 
   // Calculate weight breakdown
   const weightBreakdown = useMemo(() => {
