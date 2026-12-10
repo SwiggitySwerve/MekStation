@@ -725,7 +725,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.
-    const { pitch, candidates } = await clearReachableHexes(page, unitId);
+    const { candidates } = await clearReachableHexes(page, unitId);
     const [{ hex, point }] = candidates;
     await page.mouse.click(point.x, point.y);
     await expect
@@ -793,17 +793,28 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         { timeout: 10_000 },
       )
       .toEqual(hex);
-    const drawnAt = await projectUnit(page, unitId);
-    const hexAt = await page.evaluate(
-      ({ q, r }) =>
-        window.__MEKSTATION_BATTLE_VIEW_3D__?.projectHex(q, r) ?? null,
-      hex,
+    // One read: Lock In unmounts the composer, the dock shrinks and the canvas
+    // grows a moment later (R3F resizes on its own render). Token, hex and
+    // pitch must come from the same canvas size and camera, or a resize
+    // between two reads moves one point and not the other.
+    const onScreen = await page.evaluate(
+      ({ id, q, r }) => {
+        const probe = window.__MEKSTATION_BATTLE_VIEW_3D__;
+        const drawn = probe?.projectUnit(id);
+        const at = probe?.projectHex(q, r);
+        const next = probe?.projectHex(q + 1, r);
+        if (!drawn || !at || !next) return null;
+        return {
+          offset: Math.hypot(drawn.x - at.x, drawn.y - at.y),
+          pitch: Math.hypot(next.x - at.x, next.y - at.y),
+        };
+      },
+      { id: unitId, ...hex },
     );
-    if (!drawnAt || !hexAt) throw new Error('3D probe lost the unit or hex');
-    expect(
-      Math.hypot(drawnAt.x - hexAt.x, drawnAt.y - hexAt.y),
-      '3D token drawn on the clicked hex',
-    ).toBeLessThan(pitch);
+    if (!onScreen) throw new Error('3D probe lost the unit or hex');
+    expect(onScreen.offset, '3D token drawn on the clicked hex').toBeLessThan(
+      onScreen.pitch,
+    );
   });
 
   test('every map control, 3D View included, can be clicked in a 1280x720 Movement phase', async ({
