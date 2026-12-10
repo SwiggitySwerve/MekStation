@@ -560,9 +560,10 @@ if (
     console.log(`  flow ${id} selected by ${file}`);
   for (const spec of flows.dropped)
     console.log(`  ${spec}: this map change takes it off PR selection`);
+  // An annotation, so the PR checks page shows it, not only this job's log.
   for (const { id, file } of flows.nightly)
     console.log(
-      `  nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+      `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
     );
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).
