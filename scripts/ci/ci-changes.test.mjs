@@ -280,6 +280,17 @@ test('e2e-only changes run the browser gates but no code gate', () => {
   assert.equal(gates.storybook, false);
 });
 
+test('a change to the pinned tsrs runs the code gate', () => {
+  for (const file of [
+    'tools/tsrs/package.json',
+    'tools/tsrs/package-lock.json',
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.equal(gates.code, true, file);
+    assert.equal(gates.storybook, false, file);
+  }
+});
+
 test('a source file no check imports runs code but no closure gate', () => {
   const { gates } = decide(root, ['src/not-imported-by-any-check.ts']);
   assert.equal(gates.code, true);

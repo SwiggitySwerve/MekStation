@@ -9,7 +9,6 @@ import {
   calculateArmorPoints,
   getArmorCriticalSlots,
   calculateOptimalArmorAllocation,
-  calculateArmorCost,
   getExpectedArmorCapacity,
   getArmorFillPercent,
 } from '@/utils/construction/armorCalculations';
@@ -191,12 +190,6 @@ describe('armorCalculations utilities', () => {
       const max = getMaxTotalArmor(50);
       const result = calculateOptimalArmorAllocation(1000, 50);
       expect(result.totalAllocated).toBe(max);
-    });
-  });
-
-  describe('calculateArmorCost()', () => {
-    it('should calculate cost for standard armor', () => {
-      expect(calculateArmorCost(10, ArmorTypeEnum.STANDARD)).toBe(10 * 10000);
     });
   });
 

@@ -11,7 +11,7 @@ MekStation is a comprehensive unit construction application that implements offi
 - Armor allocation with visual diagram and auto-allocation
 - Record sheet live preview and PDF export using MegaMek templates
 - SQLite-backed custom unit persistence with version history and JSON export
-- Unit metrics: BV 2.0, C-Bill cost, rules level
+- Unit metrics: BV 2.0, rules level (unit C-Bill cost is not computed until the MegaMek cost calculators are ported)
 - Tech base support: Inner Sphere, Clan, Mixed
 - Era filtering across all canonical eras
 
@@ -33,7 +33,7 @@ MekStation is a comprehensive unit construction application that implements offi
 ### Unit Metrics System (December 2025)
 
 - Battle Value 2.0 calculations
-- C-Bill cost formulas per TechManual
+- Unit C-Bill cost is not computed (retired pending the MegaMek cost calculator port)
 - Rules level classification (Intro, Standard, Advanced, Experimental)
 
 ## Architecture
@@ -82,14 +82,17 @@ megamek-web/
 This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # List all specifications
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # View a specific spec
-npx openspec show engine-system --type spec
+node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 
 # List active changes
-npx openspec list
+node tools/openspec/run.mjs 1.5.0 list
 ```
 
 ### Specification Categories

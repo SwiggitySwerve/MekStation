@@ -27,11 +27,17 @@ const failsAtPreview = (fn) => {
   return caught;
 };
 
-test('a calculation that succeeded and produced the sheet BV is a value, including a real 0', () => {
+test('a calculation that succeeded and produced the sheet BV is a value, including a real 0 and absent cost', () => {
   assert.deepEqual(checkSheetCalculation(header(1500), succeeded(1500)), {
     bv: 1500,
     cost: 1234,
   });
+  assert.deepEqual(
+    checkSheetCalculation({ battleValue: 1897 }, succeeded(1897)),
+    {
+      bv: 1897,
+    },
+  );
   assert.deepEqual(checkSheetCalculation(header(0, 0), succeeded(0)), {
     bv: 0,
     cost: 0,

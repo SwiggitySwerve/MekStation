@@ -60,8 +60,6 @@ function assertBVInvariants(bv: number, label: string): void {
 //
 // Formula (calculateTypeSpecificBV):
 //   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-// Cost (calculateTypeSpecificCost):
-//   cost = round(tonnage*10000 + mp*tonnage*5000 + armorPts*10000)
 //
 
 describe('DropShipUnitHandler Tier 1 Invariants', () => {
@@ -121,14 +119,6 @@ describe('DropShipUnitHandler Tier 1 Invariants', () => {
     const fast = handler.parse(makeDoc({ safeThrust: 5 }));
     expect(handler.calculateBV(fast.data!.unit)).toBeGreaterThan(
       handler.calculateBV(slow.data!.unit),
-    );
-  });
-
-  it('military design type costs more than civilian (same hull)', () => {
-    const military = handler.parse(makeDoc({ designType: 1 })); // Military
-    const civilian = handler.parse(makeDoc({ designType: 0 })); // Civilian
-    expect(handler.calculateCost(military.data!.unit)).toBeGreaterThan(
-      handler.calculateCost(civilian.data!.unit),
     );
   });
 });
@@ -227,7 +217,7 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
     expect(handler.calculateWeight(result.data!.unit)).toBe(152000);
   });
 
-  it('lithium-fusion increases cost without changing BV', () => {
+  it('lithium-fusion does not change BV', () => {
     const docNoLF = makeDoc({
       rawTags: { ...makeDoc().rawTags, lithiumfusion: 'false' },
     });
@@ -240,10 +230,6 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
     // BV unchanged
     expect(handler.calculateBV(noLF.data!.unit)).toBe(
       handler.calculateBV(withLF.data!.unit),
-    );
-    // Cost increases
-    expect(handler.calculateCost(withLF.data!.unit)).toBeGreaterThan(
-      handler.calculateCost(noLF.data!.unit),
     );
   });
 });

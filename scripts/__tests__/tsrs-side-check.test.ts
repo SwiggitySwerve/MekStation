@@ -290,9 +290,19 @@ describe('advisory tsrs side-check', () => {
       (step: { run?: string }) => step.run?.includes('tsrs') ?? false,
     );
     expect(tsrsSteps.map((step: { run: string }) => step.run)).toEqual([
-      `npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tsrs" tsrs@${version}`,
-      'node scripts/qc/tsrs-side-check.mjs "$RUNNER_TEMP/tsrs"',
+      'npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund',
+      'node scripts/qc/tsrs-side-check.mjs tools/tsrs',
     ]);
+    // The lockfile, not the workflow, pins the installed tree.
+    const readJson = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+    const manifest = readJson('tools/tsrs/package.json');
+    const lock = readJson('tools/tsrs/package-lock.json');
+    expect(manifest.dependencies).toEqual({ tsrs: version });
+    expect(lock.packages['node_modules/tsrs'].version).toBe(version);
+    expect(lock.packages['node_modules/@tsrs/linux-x64-gnu'].version).toBe(
+      version,
+    );
     for (const step of tsrsSteps) {
       expect(step['continue-on-error']).toBe(true);
       expect(step['timeout-minutes']).toBeGreaterThan(0);
