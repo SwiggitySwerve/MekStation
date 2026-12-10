@@ -163,8 +163,22 @@ writes; the v2 campaign becomes invisible in that profile) and
 stands and keeps the slot byte for byte). S7 SHALL re-run the pair and extend
 `local-c-after` to assert the orphan is listed and survives a later v2 write.
 
+The same gate covers the cold load. Today a campaign page opened with no local
+copy whose first load is refused with 426 shows "Campaign not found", because
+the not-found state is the one rendered when no campaign is loaded. It cannot
+happen while the writer is 1 (nothing stores a version 2 contract). Before any
+build writes version 2, that refused cold load SHALL show the server's refusal
+sentence and the Reload action (the desktop form on the desktop shell), the same
+as a refused load of a campaign already on screen, and never "Campaign not found".
+
 #### Scenario: Orphan after an old-client write
 
 - **GIVEN** an older client wrote over a tombstoned slot holding a v2 campaign
 - **WHEN** S7 is proposed
 - **THEN** orphan-slot recovery lists that campaign and a later v2 write for another campaign leaves its slot intact
+
+#### Scenario: Cold load refused with 426
+
+- **GIVEN** a stored campaign holds a contract above the reader level and the browser has no local copy of it
+- **WHEN** S7 is proposed and the campaign page's first load is refused with 426
+- **THEN** the page shows the server's refusal sentence and Reload, not "Campaign not found"

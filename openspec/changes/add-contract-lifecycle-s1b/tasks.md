@@ -23,4 +23,9 @@
 ## 5. Proof
 
 - [x] 5.1 Focused tests, 18 mutants killed and restored, typecheck, format, lint, strict OpenSpec validation.
-- [x] 5.2 Frozen-client witnesses written and run (server and local storage); the Playwright service-worker spec is written and listed, not run.
+- [x] 5.2 Frozen-client witnesses written and run (server and local storage); the Playwright service-worker spec `e2e/campaign-lifecycle-sw-vary.spec.ts` ran on an E2E-mode production build (S1b land run, group A 20/20 on 3e71f9e3a).
+
+## 6. Gates recorded for S7 (the first stage that writes version 2; not implemented here)
+
+- Orphan-slot recovery for `.lifecycle` slots, and a slot scheme that cannot drop an orphan (spec: "Gate on the first stage that writes version 2").
+- A cold load refused with 426 shows the server's refusal sentence and Reload, not "Campaign not found" (same requirement, scenario "Cold load refused with 426").
