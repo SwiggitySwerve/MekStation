@@ -101,6 +101,7 @@ export function buildPhysicalAttackInput(options: {
       attackerIsAirborne: unit.isAirborne,
       attackerArmsFlipped: unit.armsFlipped,
       targetUnitType: target.unitType,
+      targetIsTripod: target.isTripod,
       targetPilotingSkill: target.piloting,
       attackerEvading: unit.isEvading,
       attackerLoadingOrUnloadingCargo: unit.isLoadingOrUnloadingCargo,

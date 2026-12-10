@@ -158,6 +158,7 @@ function buildTargetStateFields(
   return {
     targetUnitType:
       context.targetUnitType ?? targetState?.unitType ?? targetUnit?.unitType,
+    targetIsTripod: targetState?.isTripod ?? targetUnit?.isTripod,
     targetPilotingSkill: targetState?.piloting,
     targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,
