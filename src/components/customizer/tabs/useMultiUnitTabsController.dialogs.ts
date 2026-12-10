@@ -166,7 +166,8 @@ export function useDialogHandlers(
               variant: 'success',
             });
             setSaveDialog(INITIAL_SAVE_DIALOG);
-            if (saveDialog.closeAfterSave && getTabById(targetId)) {
+            // The toast or dialog update may edit or close the draft first.
+            if (saveDialog.closeAfterSave && outcome.stillSaved()) {
               performCloseTab(targetId);
             }
             return;

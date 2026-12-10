@@ -204,6 +204,7 @@ describe('saveUnitToLibrary', () => {
     mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
     await expect(save()).resolves.toEqual({
       kind: 'saved',
+      stillSaved: expect.any(Function),
       unitName: NAME,
       version: 1,
     });
@@ -217,11 +218,35 @@ describe('saveUnitToLibrary', () => {
     expect(renameTab).toHaveBeenCalledWith(UNIT_ID, NAME);
   });
 
+  it('re-checks the saved content and the open tab after saving', async () => {
+    const store = mechStore();
+    mockGetUnitStore.mockReturnValue(store);
+    mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
+    const outcome = await save();
+    if (outcome.kind !== 'saved') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.stillSaved()).toBe(true);
+    store.setState({
+      name: 'Edited After Save',
+      lastModifiedAt: Date.now() + 1,
+    });
+    expect(outcome.stillSaved()).toBe(false);
+  });
+
+  it('reports the target closed after saving', async () => {
+    mockGetUnitStore.mockReturnValue(mechStore());
+    mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
+    const outcome = await save();
+    if (outcome.kind !== 'saved') throw new Error(`unexpected ${outcome.kind}`);
+    tabState.open = false;
+    expect(outcome.stillSaved()).toBe(false);
+  });
+
   it('overwrites under the given library id', async () => {
     mockGetUnitStore.mockReturnValue(mechStore());
     mockSave.mockResolvedValue({ success: true, id: 'lib-9', version: 4 });
     await expect(save('lib-9')).resolves.toEqual({
       kind: 'saved',
+      stillSaved: expect.any(Function),
       unitName: NAME,
       version: 4,
     });

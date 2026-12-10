@@ -59,6 +59,8 @@ export type LibrarySaveOutcome =
       readonly kind: 'saved';
       readonly unitName: string;
       readonly version: number;
+      /** Re-checks that the tab still holds this store and the saved content; close-after-save calls it last. */
+      readonly stillSaved: () => boolean;
     }
   /** Saved, but the source tab closed, newer draft edits remain, or the browser draft or tab write failed. */
   | {
@@ -307,7 +309,12 @@ export async function saveUnitToLibrary(request: {
       );
     }
 
-    return { kind: 'saved', unitName, version: reference.version };
+    return {
+      kind: 'saved',
+      unitName,
+      version: reference.version,
+      stillSaved: () => targetStillOpen() && contentStillSaved(),
+    };
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : 'Unknown save error';
