@@ -2,20 +2,21 @@
  * S1b matrix row E: the REAL service worker must not hand a campaign body
  * fetched for a newer reader level to a client that did not ask for it.
  *
- * The worker caches every ok same-origin GET in a runtime cache shared by old
- * and new bundles and replays it when the network fails. The server marks
- * `GET /api/campaigns/[id]` with `Vary: X-MekStation-Lifecycle-Rules`, which is
- * the only thing that keys that cache by reader level. This spec drives a
- * production build with the worker controlling the page:
+ * One worker controls every tab, so old and new bundles share its caches. The
+ * worker used to store every ok same-origin GET and replay it offline, and the
+ * server's `Vary: X-MekStation-Lifecycle-Rules` on `GET /api/campaigns/[id]`
+ * was the only thing keying that copy by reader level. API GETs are now
+ * network-only (W1.2-swapicache): the worker leaves them to the browser. This
+ * spec drives a production build with the worker controlling the page:
  *
  *   1. a campaign row holding a version 2 contract is stored (header 2);
- *   2. the page, under the worker, fetches it with header 2 (cached);
- *   3. offline, a HEADER-LESS fetch (an older bundle) must NOT get that body,
- *      while the header-2 fetch still gets its own cached copy;
+ *   2. the page, under the worker, fetches it with header 2;
+ *   3. offline, neither a HEADER-LESS fetch (an older bundle) nor the header-2
+ *      fetch gets that body, and no cache holds the campaign URL;
  *   4. online, a header-less fetch is refused 426, never served the body.
  *
- * Mutant for the coordinator: drop `varyByLifecycleRules(res)` from the GET
- * branch of `src/pages/api/campaigns/[id].ts`; step 3 must then fail.
+ * Mutant: send `/api/` GETs to `networkFirst` again in
+ * `public/service-worker.js`; step 3 must then fail.
  *
  * Runs with the other campaign specs against an E2E-mode production build
  * (S1b land run: 20/20 in its group on 3e71f9e3a).
@@ -146,29 +147,30 @@ test('the worker never replays a level 2 campaign body to a header-less request 
   expect(online.status).toBe(200);
   expect(online.text).toContain('lifecycleRulesVersion');
 
-  // 3. Offline: the older bundle's header-less fetch must not leak the body.
+  // 3. Offline: no reader level gets the body back from a worker cache.
   await context.setOffline(true);
   try {
-    const olderBundle = await page.evaluate(async (target) => {
-      try {
-        const res = await fetch(target);
-        return { served: true, text: await res.text() };
-      } catch {
-        return { served: false, text: '' };
-      }
-    }, url);
-    expect(olderBundle.text).not.toContain('lifecycleRulesVersion');
-
-    // The header-2 fetch still gets its own cached copy.
-    const sameLevel = await page.evaluate(
+    const offline = await page.evaluate(
       async ({ target, header }) => {
-        const res = await fetch(target, { headers: { [header]: '2' } });
-        return { status: res.status, text: await res.text() };
+        const attempt = async (headers: Record<string, string>) => {
+          try {
+            const res = await fetch(target, { headers });
+            return { served: true, text: await res.text() };
+          } catch {
+            return { served: false, text: '' };
+          }
+        };
+        return {
+          olderBundle: await attempt({}),
+          sameLevel: await attempt({ [header]: '2' }),
+          cached: Boolean(await caches.match(target, { ignoreVary: true })),
+        };
       },
       { target: url, header: HEADER },
     );
-    expect(sameLevel.status).toBe(200);
-    expect(sameLevel.text).toContain('lifecycleRulesVersion');
+    expect(offline.olderBundle.text).not.toContain('lifecycleRulesVersion');
+    expect(offline.sameLevel).toEqual({ served: false, text: '' });
+    expect(offline.cached).toBe(false);
   } finally {
     await context.setOffline(false);
   }

@@ -20,6 +20,12 @@
  *   node scripts/jest/jest-dom-usage.js --write    # rewrite config/jest/no-jest-dom-tests.json
  *   node scripts/jest/jest-dom-usage.js --check    # reject unsafe listed entries without writing
  *
+ * Run --write only inside a PR that already invalidates the whole Jest cache
+ * (any GLOBAL_FILES / GLOBAL_PREFIXES / SETUP_ROOTS change in
+ * scripts/jest/cached-tests.js, e.g. the lockfile, jest.setup.js,
+ * jest.config.js or config/jest/*): this list is part of every unit test's
+ * cache key, and an edit alone forces a full uncached unit run.
+ *
  * --check fails for listed files that disappeared, left the unit project, or
  * now need jest-dom. Unlisted free tests only produce an advisory count: new
  * tests safely load jest-dom by default and never require list regeneration.
