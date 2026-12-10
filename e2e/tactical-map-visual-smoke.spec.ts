@@ -1120,19 +1120,72 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'large top-down tactical map after pan',
     );
 
-    await page.getByTestId('zoom-out-btn').click();
-    await page.getByTestId('zoom-out-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toHaveCount(0);
+    // The default camera fits the units (#3528), so its zoom depends on the
+    // board and viewport. Read the camera zoom from the viewport sizer (board
+    // width / camera width) and, at every step, check the badge is shown
+    // exactly when that zoom is at or above the badge threshold.
+    const viewportSizer = page.getByTestId('map-viewport-sizer');
+    const cameraWidth = async (): Promise<number> =>
+      Number((await viewportSizer.getAttribute('viewBox'))?.split(' ')[2]);
+    // The harness exposes the badge threshold and board width, so this spec
+    // reads them from the page instead of importing app modules.
+    const harness = page.getByTestId('tactical-map-e2e-harness');
+    const ELEVATION_BADGE_MIN_ZOOM = Number(
+      await harness.getAttribute('data-badge-min-zoom'),
+    );
+    const boardWidth = Number(await harness.getAttribute('data-board-width'));
+    expect(
+      Number.isFinite(ELEVATION_BADGE_MIN_ZOOM) && ELEVATION_BADGE_MIN_ZOOM > 0,
+      `harness data-badge-min-zoom should be a positive number, got ${ELEVATION_BADGE_MIN_ZOOM}`,
+    ).toBe(true);
+    expect(
+      Number.isFinite(boardWidth) && boardWidth > 0,
+      `harness data-board-width should be a positive number, got ${boardWidth}`,
+    ).toBe(true);
+    const cameraZoom = async (): Promise<number> =>
+      boardWidth / (await cameraWidth());
+    const expectBadgeMatchesZoom = async (step: string): Promise<void> => {
+      const zoom = await cameraZoom();
+      const message = `${step}: zoom ${zoom.toFixed(4)} vs badge threshold ${ELEVATION_BADGE_MIN_ZOOM}`;
+      if (zoom >= ELEVATION_BADGE_MIN_ZOOM) {
+        await expect(centralElevationLabel, message).toContainText('+4');
+      } else {
+        await expect(centralElevationLabel, message).toHaveCount(0);
+      }
+    };
+    const clickZoom = async (
+      button: 'zoom-out-btn' | 'zoom-in-btn',
+    ): Promise<void> => {
+      const widthBefore = await cameraWidth();
+      await page.getByTestId(button).click();
+      const poll = expect.poll(cameraWidth, {
+        message: `${button} should change the camera width`,
+      });
+      await (button === 'zoom-out-btn'
+        ? poll.toBeGreaterThan(widthBefore)
+        : poll.toBeLessThan(widthBefore));
+    };
+
+    await expectBadgeMatchesZoom('default zoom');
+    // Each click must widen the camera, so this loop ends: the zoom-out
+    // button stops widening at its zoom floor, and a threshold at or below
+    // that floor fails the widen poll instead of looping.
+    let zoomOutClicks = 0;
+    while ((await cameraZoom()) >= ELEVATION_BADGE_MIN_ZOOM) {
+      await clickZoom('zoom-out-btn');
+      zoomOutClicks += 1;
+      await expectBadgeMatchesZoom(`after zoom-out ${zoomOutClicks}`);
+    }
     await expectNonBlankRender(
       page.getByTestId('hex-map-container'),
       'large top-down tactical map below badge readability zoom',
     );
 
-    await page.getByTestId('zoom-in-btn').click();
-    await page.getByTestId('zoom-in-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toContainText(
-      '+4',
-    );
+    for (let click = 1; click <= zoomOutClicks; click += 1) {
+      await clickZoom('zoom-in-btn');
+      await expectBadgeMatchesZoom(`after zoom-in ${click}`);
+    }
+    await expect(centralElevationLabel).toContainText('+4');
     await expectNonBlankRender(
       page.getByTestId('hex-map-container'),
       'large top-down tactical map after zoom',
