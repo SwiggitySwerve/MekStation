@@ -172,6 +172,42 @@ describe('vault import opens each unit in its own family store (W2.2-vaultimport
     expect(getCustomizerDescriptor(tab!.unitType).label).toBe('BattleMech');
   });
 
+  it('opens an old bundle item with no unit type as a BattleMech', async () => {
+    const { unitType: _unitType, ...legacy } = createDefaultUnitState({
+      ...base,
+      name: 'Old Bundle Mech',
+    });
+
+    const { newId, tab } = await importItem({
+      id: 'bundle-item',
+      name: legacy.name,
+      chassis: legacy.name,
+      model: '',
+      data: JSON.parse(JSON.stringify(legacy)) as unknown,
+    });
+
+    expect(getUnitStore(newId)?.getState()).toMatchObject({
+      id: newId,
+      name: 'Old Bundle Mech',
+      unitType: UnitType.BATTLEMECH,
+    });
+    expect(tab).toMatchObject({ id: newId, unitType: UnitType.BATTLEMECH });
+  });
+
+  // Catalog spellings the family table admits, which the editor picker does
+  // not know: opening them would fall back to the BattleMech editor.
+  it.each(['SupportVehicle', 'BattleArmor', 'BATTLEARMOR', 'SmallCraft'])(
+    'rejects a %s item instead of opening it in the BattleMech editor',
+    async (unitType) => {
+      await expect(
+        importItem(vaultItem({ ...createDefaultUnitState(base), unitType })),
+      ).rejects.toThrow(unitType);
+
+      expect(getStoreCount()).toBe(0);
+      expect(useTabManagerStore.getState().tabs).toEqual([]);
+    },
+  );
+
   it.each([UnitType.DROPSHIP, 'Hovercraft Thing'])(
     'rejects a %s item instead of opening it as a mech',
     async (unitType) => {

@@ -211,6 +211,8 @@ export function buildActiveUnitExportData(
   };
 }
 
+const EDITOR_UNIT_TYPES: ReadonlySet<string> = new Set(Object.values(UnitType));
+
 /** Open vault editor state under a new id, in the store its unit type owns. */
 function openImportedState(data: unknown): LoadedTab {
   const imported = data as { readonly unitType?: string };
@@ -221,7 +223,11 @@ function openImportedState(data: unknown): LoadedTab {
     id: generateUUID(),
     isModified: false,
   };
-  const store = getStoreForUnitType(unitType);
+  // Editor state and the editor picker use UnitType names only; a catalog
+  // spelling such as 'BattleArmor' would open the BattleMech editor.
+  const store = EDITOR_UNIT_TYPES.has(unitType)
+    ? getStoreForUnitType(unitType)
+    : null;
   if (store === 'battlemech') return openBattleMechState(state as UnitState);
   if (store === null || store === 'capital') {
     throw new Error(`Vault import cannot open ${unitType} units in the editor`);
