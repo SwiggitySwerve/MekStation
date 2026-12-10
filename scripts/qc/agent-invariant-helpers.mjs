@@ -79,6 +79,7 @@ export const E2E_APP_IMPORT_ALLOWLIST = new Set([
   'e2e/gm-two-player-privacy.pack.spec.ts',
   'e2e/helpers/campaignJournalDrive.ts',
   'e2e/helpers/campaignJournalSocket.ts',
+  'e2e/helpers/campaignJournalTwoProcess.ts',
   'e2e/helpers/matchLogSeeding.ts',
   'e2e/helpers/scenarioPackLoading.ts',
   'e2e/helpers/sweepViewports.ts',

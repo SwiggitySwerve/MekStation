@@ -469,7 +469,7 @@ test.describe('browser cases standing in for engines without static routing', ()
         expect(controller.afterFetch).toEqual(controller.beforeFetch);
         expect(controller.afterFetch.state).toBe('activated');
         expect(controller.afterFetch.scriptURL).toMatch(
-          /\/service-worker\.js$/,
+          /\/service-worker\.js\?build=[^&#]+$/,
         );
         expect(controller.warmFetchStatus).toBe(200);
         expect(controller.activeState).toBe('activated');

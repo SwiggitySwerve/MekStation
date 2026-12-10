@@ -1,0 +1,5 @@
+{
+  "ubuntu-latest": { "imageOS": "ubuntu26" },
+  "windows-latest": { "imageOS": "win25-vs2026", "git": "camp01" },
+  "macos-15": { "imageOS": "macos15" }
+}

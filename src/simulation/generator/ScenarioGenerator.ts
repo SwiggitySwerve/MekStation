@@ -4,6 +4,10 @@ import type {
 } from '@/types/scenario/ScenarioInterfaces';
 
 import {
+  type IUnitTemplate,
+  UNIT_TEMPLATES,
+} from '@/constants/scenario/unitTemplates';
+import {
   IGameSession,
   IGameState,
   IGameConfig,
@@ -38,8 +42,7 @@ import {
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { WeightedTable } from '../core/WeightedTable';
-import { UNIT_TEMPLATES } from './templates';
-import { IUnitTemplate, DEFAULT_GENERATION_OPTIONS } from './types';
+import { DEFAULT_GENERATION_OPTIONS } from './types';
 
 /**
  * Per `polish-wave-6.2-gaps` (gap #12, closes PT-003): the default turn

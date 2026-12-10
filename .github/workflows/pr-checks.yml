@@ -5,11 +5,12 @@ on:
     branches:
       - main
     # Drafts run the cheap checks only (Detect Changes, Static Checks, the
-    # unit shards, Lint and Test); E2E, Simulation/Linux Pack and win/mac
-    # Build Test skip on the `ready` gate below, so a draft takes 7 runners
-    # where a full run takes 12 (14 with win/mac Build Test). Marking the
-    # PR ready runs the full set on the same head, and so does every later
-    # push. That ready run is no repeat: the draft never ran those jobs.
+    # unit shards, Lint and Test); E2E, Simulation/Linux Pack, Web Build and
+    # win/mac Build Test skip on the `ready` gate below, so a draft takes 7
+    # runners where a full run takes 12 (15 with Web Build and win/mac Build
+    # Test, 16 when the mac leg is retried). Marking the PR ready runs the full
+    # set on the same head, and so does every later push. That ready run is no
+    # repeat: the draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
   # Pushes to main, the nightly schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
@@ -55,8 +56,9 @@ jobs:
   # pushes, nightly and manual runs pack win/mac in Desktop Packs
   # (desktop-packs.yml), outside this workflow's concurrency group.
   # `ready` is 'false' only on a draft pull request's run; E2E, Simulation
-  # and Linux Pack, and Build Test wait for it, so drafts take few of the 20
-  # hosted runners. Lint and Test accepts those skips by the same gate proof.
+  # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
+  # of the 20 hosted runners. Lint and Test accepts those skips by the same
+  # gate proof.
   # `equipment`, `combat`, `corpus`, `roadmap` and `storybook` run their check
   # only when a changed file is in the check's import closure or is a
   # data file it reads. Detection fails open, and every gate is on outside
@@ -391,8 +393,8 @@ jobs:
   # alongside other work, so the perf budgets measure an idle runner),
   # then builds the production app and packs the Linux Electron app from
   # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
-  # runs after the budgets, so they still measure an idle runner). It
-  # uploads `web-build` only when win/mac pack too. Code-only; the
+  # runs after the budgets, so they still measure an idle runner). The
+  # win/mac legs pack the `web-build` job's build instead. Code-only; the
   # 100-game proof runs only outside pull requests. Last, the advisory
   # budget reporter and tsrs side-check run here, off Static's path.
   # ---------------------------------------------------------------
@@ -536,21 +538,6 @@ jobs:
           path: ${{ runner.temp }}/budget-output/web.json
           if-no-files-found: error
           retention-days: 7
-
-      - name: Upload web build artifacts
-        if: ${{ !cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-build
-          path: |
-            .next/standalone
-            .next/static
-            desktop/dist
-            public/record-sheets
-          retention-days: 1
-          # The standalone server lives in .next/standalone/.next; without
-          # this the artifact silently drops it (Lane C, run 41790472413).
-          include-hidden-files: true
 
       # The rebuild script keeps its own content-keyed cache in
       # desktop/.electron-native-cache (Electron and Node versions, runner
@@ -1114,7 +1101,9 @@ jobs:
         static-checks,
         unit-test-shards,
         simulation-checks,
+        web-build,
         build-test,
+        build-test-mac-retry,
         e2e,
       ]
     runs-on: ubuntu-latest
@@ -1137,7 +1126,11 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["code","ready"],"e2e":["ready"],"build-test":["pr-desktop","ready"]}'
+          GATES_JSON: '{"simulation-checks":["code","ready"],"e2e":["ready"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          # Retry job id -> the job it retries. The pair passes when the job
+          # succeeds and its retry skips, or when the job was cancelled and
+          # the retry succeeds; nothing else.
+          RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/budget-aggregate.mjs
 
@@ -1175,6 +1168,55 @@ jobs:
             core.info(JSON.stringify(result));
             if (!result.allowed) throw new Error(result.message);
 
+  # web-build builds the production app and the Electron TypeScript for the
+  # win/mac Build Test legs, gated exactly like them, so they wait for this
+  # build alone instead of the whole Simulation job (D-prb-producer,
+  # 2026-12-09). It is Desktop Packs' Web Build job; Linux packs its own build
+  # in simulation-checks.
+  web-build:
+    name: Web Build
+    needs: detect-changes
+    if: needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node + caches + install deps
+        uses: ./.github/actions/setup-node-and-install
+        with:
+          node-version: '22'
+          fetch-assets: 'true'
+
+      - name: Validate assets
+        run: npm run validate:assets:strict
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Build Electron TypeScript
+        working-directory: desktop
+        run: npm run build
+
+      - name: Upload web build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-build
+          path: |
+            .next/standalone
+            .next/static
+            desktop/dist
+            public/record-sheets
+          retention-days: 1
+          # The standalone server lives in .next/standalone/.next; without
+          # this the artifact silently drops it (Lane C, run 41790472413).
+          include-hidden-files: true
+
   # build-test packs Windows and macOS (native module rebuild, the slowest
   # legs) on a pull request whose changes reach desktop packaging inputs;
   # otherwise neither leg takes a runner. Linux packs in simulation-checks
@@ -1184,7 +1226,7 @@ jobs:
   # behind it and was replaced (run 41923023147, 2026-11-04).
   build-test:
     name: Build Test / ${{ matrix.platform }}
-    needs: [detect-changes, simulation-checks]
+    needs: [detect-changes, web-build]
     if: needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
@@ -1203,9 +1245,19 @@ jobs:
       electron_config_cache: ${{ github.workspace }}/.cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
 
-    steps:
+    # build-test-mac-retry reuses these steps through the anchor.
+    steps: &build-test-steps
       - name: Checkout code
         uses: actions/checkout@v6
+
+      # Only in build-test-mac-retry: it may pack only when Build Test / win
+      # passed and Build Test / mac was never acquired by a runner.
+      - name: Confirm Build Test / mac was never acquired
+        if: github.job == 'build-test-mac-retry'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/mac-retry-gate.mjs
 
       - name: Restore Electron downloads
         id: electron-cache
@@ -1302,3 +1354,34 @@ jobs:
             mac_apps="$(compgen -G "release/mac*/MekStation.app")"
             [ -n "$mac_apps" ] || exit 1
           fi
+
+  # D-macretry option 1 (2026-12-09): GitHub's hosted macOS arm64 pool
+  # sometimes assigns a machine that never comes online; the leg is
+  # cancelled about 15 minutes later with no runner and no steps
+  # (actions/runner-images#15291). This job packs the macOS leg once more in
+  # the same run, on the same arm64 image, only when Build Test was cancelled
+  # (GitHub reports an unacquired leg's matrix job as `abandoned`, run
+  # 48351185634) and its first step proves through the jobs API that Build
+  # Test / win passed and Build Test / mac never got a runner. A real failure, a
+  # timeout or a superseded run never retries. Lint and Test accepts a
+  # cancelled or abandoned build-test only with this job's success, so every
+  # merge is still arm64-tested. Its 4 minutes follow the budget rule
+  # ceil(2 x median / 60) over 10 acquired mac legs (median 98 s).
+  build-test-mac-retry:
+    name: Build Test / ${{ matrix.platform }} retry
+    needs: [detect-changes, build-test]
+    if: "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            platform: mac
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: read
+    env:
+      electron_config_cache: ${{ github.workspace }}/.cache/electron
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+    steps: *build-test-steps
