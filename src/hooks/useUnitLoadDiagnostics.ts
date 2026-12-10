@@ -52,8 +52,11 @@ function refreshLegacyDiagnostics(
           };
       }
       if (loaded.entries === undefined && source.bvContext?.source) {
+        const outcome = await getEquipmentRegistry().initialize();
+        if (outcome !== 'ready') {
+          return undefined;
+        }
         await getEquipmentLookupService().initialize();
-        await getEquipmentRegistry().initialize();
         const state = unitLoaderService.mapToUnitState(
           source.bvContext.source,
           false,

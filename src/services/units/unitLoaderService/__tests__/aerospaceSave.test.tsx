@@ -50,6 +50,11 @@ import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
 import { UnitLoaderService } from '../unitLoader';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
+}));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));

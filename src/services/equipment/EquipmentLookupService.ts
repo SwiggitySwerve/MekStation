@@ -147,9 +147,17 @@ export class EquipmentLookupService implements IEquipmentLookupService {
       };
     }
 
-    this.initialized = true;
-    // Clear cache so next access rebuilds with correct source
+    const loaded = getEquipmentLoader().getIsLoaded();
+    this.initialized = loaded;
+    if (!loaded) {
+      // Allow subsequent initialize() calls to retry after a failed or
+      // interrupted load rather than latching the failed promise forever.
+      this.initPromise = null;
+    }
+    // Clear caches so next access rebuilds with the live source.
     this.equipmentCache = null;
+    this.browserEquipmentCache = null;
+    this.lookupOnlyEquipment.clear();
   }
 
   /**

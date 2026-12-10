@@ -122,8 +122,8 @@ export function buildPreviewUnitConfig(
   state: PreviewUnitState,
   walkMP: number,
   runMP: number,
-  battleValue: number,
-  cost: number,
+  battleValue: number | undefined,
+  cost: number | undefined,
 ): IUnitConfig {
   const crew = buildMechCrew(
     state.configuration,

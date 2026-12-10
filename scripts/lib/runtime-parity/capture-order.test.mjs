@@ -5,11 +5,14 @@
 //   node --test scripts/lib/runtime-parity/capture-order.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '../../..');
+const require = createRequire(import.meta.url);
 const importsOf = (file) =>
   [
     ...fs
@@ -38,6 +41,23 @@ test('preview-observer imports ./install-mocks first and carries no product impo
   const relative = imports.filter((s) => s.startsWith('./'));
   assert.deepEqual(relative, [...relative].sort());
   assert.ok(importsOf('preview-view.js').some((s) => s.startsWith('@/')));
+});
+
+// The capture files' own import order belongs to the formatter, which sorts `@/` imports above the relative
+// observer import; a product import that reaches the mechBV calculator would then load it before the probe
+// (#3493 r5: every reopen BV came back null). So both capture configs run install-mocks before anything else.
+test('both capture configs register install-mocks first in setupFilesAfterEnv', () => {
+  for (const config of [
+    'config/jest/runtime-path-bv.config.js',
+    'config/jest/runtime-roundtrip.config.js',
+  ]) {
+    const { setupFilesAfterEnv } = require(path.join(repoRoot, config));
+    assert.equal(
+      setupFilesAfterEnv?.[0],
+      '<rootDir>/scripts/lib/runtime-parity/install-mocks.js',
+      `${config} runs install-mocks first`,
+    );
+  }
 });
 
 test('the install-mocks module is imported by both observers and registers the mechBV calculator probe', () => {

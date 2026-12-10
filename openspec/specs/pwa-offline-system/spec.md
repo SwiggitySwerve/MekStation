@@ -217,8 +217,8 @@ The service worker SHALL manage cache versions and clean up old caches.
 - **WHEN** service worker activates
 - **THEN** self.clients.claim() takes control of pages
 - **AND** pages open at activation are marked as retiring
-- **AND** the worker posts REPORT_BUILD to every open page and finishes activating without waiting for answers
-- **AND** with no open page it deletes old caches during activation
+- **AND** with a usable build id, the worker posts REPORT_BUILD to every open page and finishes activating without waiting for answers
+- **AND** with no open page, or without a usable build id, it deletes old caches during activation
 - **AND** caches starting with `mekstation-` other than CACHE_NAME and RUNTIME_CACHE are deleted only when no live page has reported a different build
 - **AND** whenever a page reports the worker's own build, the worker posts REPORT_BUILD to each page that has not reported, waits until all of them answer or two seconds pass, and then decides from the pages still open
 - **AND** a page that never answers does not keep old caches alive

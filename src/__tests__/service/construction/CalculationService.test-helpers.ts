@@ -23,13 +23,21 @@ import {
   getDefensiveSpeedFactor,
 } from '@/types/validation/BattleValue';
 
+// Load real official equipment JSON from disk in jsdom so initialize()
+// completes instead of failing fetch against an absent HTTP server.
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
+}));
+
 describe('CalculationService', () => {
   let service: CalculationService;
 
   // Heat reads need weapon data; calculateHeatProfile throws before the
   // registry hydrates instead of reporting a silent 0.
   beforeAll(async () => {
-    await getEquipmentRegistry().initialize();
+    expect(await getEquipmentRegistry().initialize()).toBe('ready');
   });
 
   beforeEach(() => {

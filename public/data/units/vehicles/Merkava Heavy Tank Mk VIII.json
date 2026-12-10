@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2465,
   "tonnage": 75,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 4,

@@ -79,10 +79,11 @@ describe('UnitLoaderService', () => {
     // Setup mock equipment registry (partial mock requires type assertion)
     mockRegistry = {
       isReady: jest.fn().mockReturnValue(false),
+      getError: jest.fn().mockReturnValue(null),
       lookup: jest
         .fn()
         .mockReturnValue({ found: false, equipment: null, category: null }),
-      initialize: jest.fn().mockResolvedValue(undefined),
+      initialize: jest.fn().mockResolvedValue('ready'),
     } as unknown as jest.Mocked<EquipmentRegistry>;
     mockGetEquipmentRegistry.mockReturnValue(mockRegistry);
 

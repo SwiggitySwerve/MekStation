@@ -133,7 +133,12 @@ function workerHarness(
     open: jest.fn(async (name: string) => cacheFor(name)),
     keys: jest.fn(async () => [...storage.keys()]),
     delete: jest.fn(async (name: string) => storage.delete(name)),
-    match: jest.fn(async () => assetResponse('OFFLINE_DOCUMENT')),
+    // Only the named lookup is modelled; like CacheStorage.match, it never
+    // creates the cache.
+    match: jest.fn(
+      async (request: WorkerRequest, { cacheName }: { cacheName: string }) =>
+        storage.has(cacheName) ? cacheFor(cacheName).match(request) : undefined,
+    ),
   };
   const claim = jest.fn(async () => undefined);
   const skipWaiting = jest.fn(async () => undefined);
@@ -686,6 +691,67 @@ describe('build-scoped chunk caching and deployment', () => {
     );
     expect(next.reportWaits).toEqual([2_000]);
     expect(storage.has('mekstation-static-build-A')).toBe(false);
+  });
+
+  it('ends the report wait when an asked tab reports the current build', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(
+      null,
+      'build-B',
+      storage,
+      ['new-tab', 'other-new-tab'],
+      {
+        reportedBuilds: { 'other-new-tab': 'build-B' },
+        holdTimers: true,
+      },
+    );
+    const settled = await Promise.race([
+      next
+        .lifecycle(
+          'message',
+          { type: 'BUILD_READY', build: 'build-B' },
+          'new-tab',
+        )
+        .then(() => 'SETTLED'),
+      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+    ]);
+    expect(settled).toBe('SETTLED');
+    expect(storage.has('mekstation-static-build-A')).toBe(false);
+  });
+
+  it('retires old caches on activation without a usable build id while a page is open', async () => {
+    const storage: Storage = new Map([
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const dev = workerHarness(null, 'development', storage, ['dev-tab'], {
+      reportedBuilds: { 'dev-tab': 'development' },
+      holdTimers: true,
+    });
+    await dev.lifecycle('install');
+    const settled = await Promise.race([
+      dev.lifecycle('activate').then(() => 'SETTLED'),
+      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+    ]);
+    expect(settled).toBe('SETTLED');
+    expect(dev.reportWaits).toEqual([]);
+    expect([...storage.keys()]).toEqual(['mekstation-static-unversioned']);
+  });
+
+  it('does not recreate an old cache that a cleanup deleted during the lookup', async () => {
+    const old = workerHarness(null, 'build-A');
+    await old.dispatch(chunk);
+    const next = workerHarness(null, 'build-B', old.storage, ['old-tab']);
+    await next.lifecycle('activate');
+    next.caches.keys.mockImplementationOnce(async () => {
+      const names = [...old.storage.keys()];
+      old.storage.delete('mekstation-static-build-A');
+      return names;
+    });
+    const response = await next.dispatch(chunk, 'script', {}, 'old-tab');
+    expect(await response?.text()).toBe('CURRENT_BUILD');
+    expect(old.storage.has('mekstation-static-build-A')).toBe(false);
   });
 
   it('returns a first-load asset before its cache write finishes', async () => {

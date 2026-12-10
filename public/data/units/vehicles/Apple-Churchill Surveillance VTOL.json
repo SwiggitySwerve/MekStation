@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2971,
   "tonnage": 20,
-  "weightClass": "LIGHT",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 7,
