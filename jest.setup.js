@@ -44,6 +44,12 @@ jest.setTimeout(30000);
 import { installUnownedAppendGuard } from './src/__tests__/helpers/unownedAppendGuard';
 installUnownedAppendGuard();
 
+// Deep-freeze every folded game state (gameState/foldRevision.ts): appendEvent
+// applies each new event onto the held fold, so an in-place edit would ride
+// along instead of being refolded away. Frozen, it throws at the edit site.
+// Jest only; dev and production builds never set it.
+globalThis.__MEKSTATION_FREEZE_FOLDED_STATE__ = true;
+
 // Mock Next.js modules that might not be available in test environment
 jest.mock('next/router', () => ({
   useRouter() {

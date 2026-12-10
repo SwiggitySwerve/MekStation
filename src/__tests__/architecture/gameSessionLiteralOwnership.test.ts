@@ -88,7 +88,16 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       reason:
         'tactical-map scenario harness: overlays a hand-built combat state',
       shapes: [
-        '{...session,currentState:{...session.currentState,...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
+        '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,combatState.units),...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
+      ],
+    },
+  'src/testing/tactical-map.target-terrain-scenarios.ts#tacticalMapTargetTerrainCombatSession':
+    {
+      kind: 'test-or-fixture',
+      reason:
+        'tactical-map target-terrain harness: overlays a hand-built combat state',
+      shapes: [
+        '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,tacticalMapTargetTerrainModifierCombatState.units,),},}',
       ],
     },
   [MATCH_PROJECTOR]: {
