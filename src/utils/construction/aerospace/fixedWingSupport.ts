@@ -11,13 +11,16 @@ import {
   getAmmunitionWeightEntry,
 } from '../equipmentBVResolver';
 import { getSupportVehicleBarRatings } from '../vehicle/armor';
-import { isSmallSupportVehicle } from '../vehicle/engine';
+import {
+  FIXED_WING_SUPPORT_MEDIUM_MAX_TONS,
+  isSmallSupportVehicle,
+} from '../vehicle/engine';
 import { supportFireControlFactor } from '../vehicle/vehicleBVOffensive';
 
 /** MegaMek 48fcb2f6 FixedWingSupport:325-349; TestSupportVehicle.SVType:90.
  * Small <5 t, medium <=100 t, large <=200 t. Positive source mass is required.
+ * The small and medium cuts come from supportSizeClass.json through engine.ts.
  */
-export const FWS_LARGE_THRESHOLD = 100;
 export const FWS_MAX_TONNAGE = 200;
 const FWS_MIN_TONNAGE = 0;
 
@@ -32,7 +35,7 @@ export function getFixedWingSupportLimits(tonnage: number): {
   return {
     minTonnageExclusive: FWS_MIN_TONNAGE,
     maxTonnage: FWS_MAX_TONNAGE,
-    largeThreshold: FWS_LARGE_THRESHOLD,
+    largeThreshold: FIXED_WING_SUPPORT_MEDIUM_MAX_TONS,
     itemSlots: 5 + Math.floor(tonnage / 10),
     barRatings: getSupportVehicleBarRatings(),
   };

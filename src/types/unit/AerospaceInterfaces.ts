@@ -210,6 +210,9 @@ export interface IConventionalFighter extends IAerospaceUnit {
   /** Loaded engine technology, independent of chassis technology. */
   readonly clanEngine?: boolean;
 
+  /** Fixed-Wing Support source (uses support vehicle weight class and SI rules). */
+  readonly isFixedWingSupport?: boolean;
+
   /** Cockpit type */
   readonly cockpitType: AerospaceCockpitType;
 

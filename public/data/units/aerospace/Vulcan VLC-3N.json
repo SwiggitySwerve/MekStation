@@ -9,7 +9,7 @@
   "era": "AGE_OF_WAR",
   "year": 2525,
   "tonnage": 80,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 5,

@@ -21,6 +21,8 @@ import {
 import {
   isMekUnitType,
   isQuadMekStandUpUnitType,
+  isTripodMekUnitType,
+  isTripodUnitData,
   normalizedUnitTypeKeys,
 } from './CompendiumAdapter.unitIdentity';
 
@@ -232,7 +234,11 @@ export function standUpCapabilityFromUnitData(
   const unitTypeKeys = normalizedUnitTypeKeys(unitData);
   const standUpLegProfile =
     explicitStandUpLegProfile ??
-    (unitTypeKeys.some(isQuadMekStandUpUnitType) ? 'quad' : undefined);
+    (unitTypeKeys.some(isQuadMekStandUpUnitType)
+      ? 'quad'
+      : isTripodUnitData(unitData)
+        ? 'tripod'
+        : undefined);
 
   const standUpCapability: IMovementStandUpCapability = {
     ...(standUpLegProfile ? { standUpLegProfile } : {}),
@@ -266,7 +272,7 @@ function standUpLegProfileFromSource(
     case 'quadmech':
       return 'quad';
     default:
-      return undefined;
+      return isTripodMekUnitType(normalized) ? 'tripod' : undefined;
   }
 }
 

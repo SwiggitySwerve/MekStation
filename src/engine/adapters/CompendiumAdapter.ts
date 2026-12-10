@@ -23,6 +23,7 @@ import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationM
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   formatUnitReference,
   parseUnitReference,
@@ -44,6 +45,7 @@ import {
   type AdaptedMovementState,
   calculateMovement,
 } from './CompendiumAdapter.movement';
+import { isTripodUnitData } from './CompendiumAdapter.unitIdentity';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -117,6 +119,7 @@ export function adaptUnitFromData(
     : undefined;
 
   const unitData = fullUnit as Record<string, unknown>;
+  const isTripod = !vehicle && isTripodUnitData(unitData);
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const armorAllocation = recordField(unitData.armor)?.allocation as
@@ -127,7 +130,10 @@ export function adaptUnitFromData(
 
   const structure =
     vehicle?.structure ??
-    mechStructureByLocation(tonnage, unitData.configuration);
+    mechStructureByLocation(
+      tonnage,
+      isTripod ? MechConfiguration.TRIPOD : unitData.configuration,
+    );
   const rawEquipment =
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
@@ -160,6 +166,7 @@ export function adaptUnitFromData(
     ...nativeHardware,
     id: fullUnit.id,
     unitType: vehicle?.unitType ?? fullUnit.unitType,
+    ...(isTripod ? { isTripod: true } : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
     side,
     position,
