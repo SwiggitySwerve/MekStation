@@ -93,7 +93,8 @@ test('a change hitting every flow, nightly tier included, selects no nightly-onl
   };
   const changed = [
     ...tracked.filter((file) => /^e2e\/.*\.spec\.ts$/.test(file)),
-    ...map.flows.flatMap(({ paths }) => paths.map(appFile)),
+    // A glob naming only a unit test has no app file.
+    ...map.flows.flatMap(({ paths }) => paths.map(appFile).filter(Boolean)),
   ];
   const { flows, specs } = flowSpecsForChanges(map, changed);
   assert.deepEqual(

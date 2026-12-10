@@ -75,6 +75,11 @@ export interface TacticalTurnRailProps {
   readonly turn: number;
   /** Current phase (displayed in the header). */
   readonly phase: GamePhase;
+  /**
+   * True when fog hides the unit from the viewer right now (the map token's
+   * rule). Its token then shows turn order only, no live posture or condition.
+   */
+  readonly isHiddenFromViewer: (unitId: string) => boolean;
   /** Currently selected unit id (drives map highlight — NOT activeUnit). */
   readonly selectedUnitId: string | null;
   /**

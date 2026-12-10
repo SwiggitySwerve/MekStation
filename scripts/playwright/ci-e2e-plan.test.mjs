@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 import {
   CI_SUITES,
@@ -26,6 +27,7 @@ import {
   prCensusArgs,
   prTaskArgs,
   recordDurations,
+  retryAccounting,
   shardTestLists,
   suitesForDataSpecs,
   testDescription,
@@ -356,10 +358,9 @@ test('retry and trace contracts are unchanged', () => {
     '--trace=retain-on-failure',
   ]);
   assert.deepEqual(
-    CI_SUITES.find(({ name }) => name === 'library').options,
+    CI_SUITES.find(({ name }) => name === 'library-smoke').options,
     [],
   );
-  assert.deepEqual(CI_SUITES.find(({ name }) => name === 'smoke').options, []);
 });
 
 test('the workflow command cannot drop a spec, shard, retry contract or worker limit', () => {
@@ -479,16 +480,21 @@ function rows(files, count = 2) {
   );
 }
 
-test('suite fields pin gates, library and smoke per-test splitting, workers, and data per-file weights', () => {
+test('suite fields pin gates and library-smoke per-test splitting, workers, and data per-file weights', () => {
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   assert.equal(gates.split, 'test');
   assert.equal(gates.workers, 1);
-  const library = CI_SUITES.find(({ name }) => name === 'library');
-  assert.equal(library.split, 'test');
-  assert.equal(library.workers, 4);
-  const smoke = CI_SUITES.find(({ name }) => name === 'smoke');
-  assert.equal(smoke.split, 'test');
-  assert.equal(smoke.workers, 4);
+  const librarySmoke = CI_SUITES.find(({ name }) => name === 'library-smoke');
+  assert.equal(librarySmoke.split, 'test');
+  assert.equal(librarySmoke.workers, 4);
+  assert.deepEqual(librarySmoke.files, [
+    'customizer-library-open.spec.ts',
+    'tactical-map-visual-smoke.spec.ts',
+  ]);
+  assert.deepEqual(
+    CI_SUITES.map(({ name }) => name),
+    ['gates', 'library-smoke'],
+  );
   const data = suitesForDataSpecs(['e2e/zz-data.spec.ts']).find(
     ({ name }) => name === 'data',
   );
@@ -499,28 +505,17 @@ test('suite fields pin gates, library and smoke per-test splitting, workers, and
   // tests land on different shards, and a data file weighs its measured file duration.
   const tests = [...census(), ...rows(['zz-data.spec.ts'])];
   const timing = seed(tests);
-  for (const row of tests) {
-    timing.milliseconds[row.key] =
-      row.file === gates.files[0] ||
-      row.file === library.files[0] ||
-      row.file === smoke.files[0]
-        ? 1_000_000
-        : 1;
-  }
+  const heavy = [gates.files[0], ...librarySmoke.files];
+  for (const row of tests)
+    timing.milliseconds[row.key] = heavy.includes(row.file) ? 1_000_000 : 1;
   timing.fileMilliseconds = { 'zz-data.spec.ts': 60_000 };
   const plan = planShards(tests, timing, 2, ['e2e/zz-data.spec.ts']);
-  const gatesShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'gates'),
-  );
-  assert.equal(gatesShards.length, 2);
-  const libraryShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'library'),
-  );
-  assert.equal(libraryShards.length, 2);
-  const smokeShards = plan.shards.filter(({ tasks }) =>
-    tasks.some(({ suite }) => suite === 'smoke'),
-  );
-  assert.equal(smokeShards.length, 2);
+  for (const file of heavy) {
+    const shards = plan.shards.filter(({ tasks }) =>
+      tasks.some(({ tests: list }) => list.some((row) => row.file === file)),
+    );
+    assert.equal(shards.length, 2, file);
+  }
   const dataTask = plan.shards
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
@@ -583,16 +578,17 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     );
   assert.deepEqual(
     prTaskArgs(
-      suites.find(({ name }) => name === 'library'),
+      suites.find(({ name }) => name === 'library-smoke'),
       'l.txt',
     ),
     [
       'e2e/customizer-library-open.spec.ts',
+      'e2e/tactical-map-visual-smoke.spec.ts',
       '--test-list=l.txt',
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
-      '--output=test-results/library',
+      '--output=test-results/library-smoke',
     ],
   );
   assert.deepEqual(
@@ -632,11 +628,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       plans.push(wrapped);
     }
   }
-  // Pinned from the planner with gates at 1 worker, library/smoke at 4 workers,
-  // per-test split on gates/library/smoke, and worker-adjusted effective wall-clock weights.
+  // Pinned from the planner with gates at 1 worker, library-smoke at 4 workers,
+  // per-test split on both, and worker-adjusted effective wall-clock weights.
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '1dfe05ab90a3faf892fb03217ecb3fa62a08f156abfe5a89d063d549a64938ee',
+    'efc622e65c689727569f7bd39cc1a4ae3b9d42a7ba06f0fc6ab877f2a1211b50',
   );
 });
 
@@ -843,4 +839,191 @@ test('only the recorder writes nightly-durations.json', (t) => {
         name,
       );
   }
+});
+
+// ---- Nightly Full E2E shards (E1) ----
+
+test('test.fail() rows record their expected failure; census-skipped rows weigh nothing', () => {
+  const report = (expectedStatus, status) => ({
+    suites: [
+      {
+        title: 'r.spec.ts',
+        specs: [
+          {
+            title: 'case',
+            file: 'r.spec.ts',
+            tests: [
+              {
+                projectName: 'chromium',
+                expectedStatus,
+                results: [{ duration: 4000, retry: 0, status }],
+              },
+            ],
+          },
+        ],
+        suites: [],
+      },
+    ],
+    errors: [],
+  });
+  const suites = nightlySuites(collectTests(report('failed', 'failed')));
+  assert.deepEqual(
+    Object.values(
+      recordDurations([report('failed', 'failed')], ['1'], suites).milliseconds,
+    ),
+    [4000],
+  );
+  // An ordinary test's unexpected failure is still never a weight.
+  assert.throws(
+    () => recordDurations([report('passed', 'failed')], ['1'], suites),
+    /No first-attempt/,
+  );
+  // A test the census lists as skipped and the seed cannot time weighs 0 and
+  // is not unknown; an unweighted runnable test still takes the largest.
+  const tests = [
+    ['a.spec.ts', 'passed'],
+    ['b.spec.ts', 'skipped'],
+    ['c.spec.ts', 'passed'],
+  ].map(([file, expectedStatus]) => {
+    const row = { file, titles: ['case'], project: 'chromium', expectedStatus };
+    return { ...row, key: testDescription(row) };
+  });
+  const plan = planSuiteShards(
+    tests,
+    { version: 1, milliseconds: { [tests[0].key]: 5000 } },
+    3,
+    nightlySuites(tests),
+  );
+  assert.equal(plan.unknown, 1);
+  assert.deepEqual(
+    plan.shards.map(({ milliseconds }) => milliseconds),
+    [5000, 5000, 0],
+  );
+});
+
+test('retry accounting names retry-only passes and keeps expected failures first-attempt', () => {
+  const row = (title, expectedStatus, ...statuses) => {
+    const test = {
+      file: 'a.spec.ts',
+      titles: [title],
+      project: 'chromium',
+      expectedStatus,
+      results: statuses.map((status, retry) => ({
+        status,
+        retry,
+        duration: 1,
+      })),
+    };
+    return { ...test, key: testDescription(test) };
+  };
+  assert.deepEqual(
+    retryAccounting([
+      row('pass', 'passed', 'passed'),
+      row('flaky', 'passed', 'failed', 'passed'),
+      row('red', 'passed', 'failed', 'failed', 'timedOut'),
+      row('xfail', 'failed', 'failed'),
+      row('skip', 'skipped', 'skipped'),
+      // Playwright reports the last attempt's expectedStatus; a failure then a
+      // runtime skip on the retry is flaky there, so it is retry-only here.
+      row('fail-then-skip', 'skipped', 'failed', 'skipped'),
+    ]),
+    {
+      firstAttempt: [
+        '[chromium] › a.spec.ts › pass',
+        '[chromium] › a.spec.ts › xfail',
+      ],
+      retryOnly: [
+        { key: '[chromium] › a.spec.ts › fail-then-skip', attempts: 2 },
+        { key: '[chromium] › a.spec.ts › flaky', attempts: 2 },
+      ],
+      failed: ['[chromium] › a.spec.ts › red'],
+      skipped: ['[chromium] › a.spec.ts › skip'],
+    },
+  );
+});
+
+const nightlyJobs = () =>
+  parse(
+    fs.readFileSync(
+      fileURLToPath(
+        new URL(
+          '../../.github/workflows/nightly-validation.yml',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    ),
+  ).jobs;
+const ARMED_STEP = 'Run journal-armed privacy rows (E2E-19, E2E-25)';
+
+test('NIGHTLY_GREP_INVERT is the armed step --grep, and the armed rows run once', () => {
+  const jobs = nightlyJobs();
+  const armed = jobs['e2e-full-shard'].steps.filter(
+    ({ name }) => name === ARMED_STEP,
+  );
+  assert.equal(armed.length, 1);
+  assert.equal(/--grep "([^"]+)"/.exec(armed[0].run)?.[1], NIGHTLY_GREP_INVERT);
+  assert.ok(armed[0].run.includes('e2e/gm-two-player-privacy.pack.spec.ts'));
+  assert.equal(
+    armed[0].env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
+    'enabled',
+  );
+  // One matrix leg only, and no other step anywhere runs the armed rows.
+  assert.equal(armed[0].if, '${{ !cancelled() && matrix.shard == 1 }}');
+  const steps = Object.values(jobs).flatMap(({ steps = [] }) => steps);
+  assert.equal(
+    steps.filter(({ run = '' }) =>
+      run.includes(`--grep "${NIGHTLY_GREP_INVERT}"`),
+    ).length,
+    1,
+  );
+});
+
+test('the Nightly Full E2E is three run-ci-e2e shards and a summary under the old name', () => {
+  const jobs = nightlyJobs();
+  const shard = jobs['e2e-full-shard'];
+  assert.equal(shard.name, 'Full E2E Shard (chromium, ${{ matrix.shard }}/3)');
+  assert.deepEqual(shard.strategy, {
+    'fail-fast': false,
+    matrix: { shard: [1, 2, 3] },
+  });
+  assert.equal(shard['timeout-minutes'], 180);
+  const run = shard.steps.find(
+    ({ name }) => name === 'Run full Playwright e2e suite',
+  );
+  assert.equal(
+    run.run,
+    'node scripts/playwright/run-ci-e2e.mjs --suite-set nightly --shard=${{ matrix.shard }}/3',
+  );
+  assert.deepEqual(run.env, {
+    MEKSTATION_E2E_SERVER_COMMAND:
+      'cd .next/standalone && node ../../scripts/e2e/relaunching-server.mjs',
+    HOSTNAME: '127.0.0.1',
+    MEKSTATION_E2E_REPLAY_FIXTURE_ROOT:
+      '${{ github.workspace }}/.next/standalone',
+  });
+  assert.deepEqual(
+    shard.steps
+      .filter(({ uses = '' }) => uses.startsWith('actions/upload-artifact@'))
+      .map((step) => [step.if, step.with.name]),
+    [
+      ['always()', 'nightly-playwright-report-${{ matrix.shard }}'],
+      ['always()', 'nightly-e2e-timings-${{ matrix.shard }}'],
+    ],
+  );
+  const summary = jobs['e2e-full'];
+  assert.equal(summary.name, 'Full E2E Suite (chromium)');
+  assert.equal(summary.needs, 'e2e-full-shard');
+  assert.equal(summary.if, '${{ !cancelled() }}');
+  assert.ok(summary['timeout-minutes'] <= 10);
+  const check = summary.steps.at(-1);
+  assert.equal(
+    check.run,
+    'node scripts/playwright/summarize-nightly-shards.mjs 3 e2e-shards',
+  );
+  assert.equal(
+    check.env.NIGHTLY_SHARD_RESULT,
+    '${{ needs.e2e-full-shard.result }}',
+  );
+  assert.ok(jobs['notify-on-failure'].needs.includes('e2e-full'));
 });

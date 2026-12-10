@@ -11,7 +11,6 @@ export {
   canAdvancePhase,
   getPhaseActivationOrder,
   getActivePhaseUnitId,
-  isPhaseActivationEligible,
   roll2d6,
   rollInitiative,
   declareMovement,
@@ -26,6 +25,8 @@ export {
   assertGameEventBatchAdmissible,
   GameEventIdCollisionError,
   GameEventSequenceError,
+  GameStateRevisionError,
+  isOwnedGameSession,
 } from './gameSessionEvents';
 
 export {

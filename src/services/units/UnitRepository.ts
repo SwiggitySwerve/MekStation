@@ -71,6 +71,17 @@ export interface IUnitRepository {
   suggestCloneName(chassis: string, variant: string): ICloneNameSuggestion;
 }
 
+/** Shared error result when stored unit or version JSON cannot be parsed. */
+export function malformedStoredUnitDataResult(): IUnitOperationResult {
+  return {
+    success: false,
+    error: {
+      message: 'Stored unit data is malformed; update is not allowed.',
+      errorCode: UnitErrorCode.VALIDATION_ERROR,
+    },
+  };
+}
+
 /**
  * Unit Repository implementation
  */
@@ -80,11 +91,18 @@ export class UnitRepository implements IUnitRepository {
     current: ICustomUnitRecord,
     proposedData: unknown,
   ): IUnitOperationResult => {
-    if (
+    const knownReadOnly =
       isReadOnlyUnitDefinition(current) ||
-      isReadOnlyUnitDefinition(JSON.parse(current.data)) ||
-      isReadOnlyUnitDefinition(proposedData)
-    ) {
+      isReadOnlyUnitDefinition(proposedData);
+    let storedData: unknown;
+    if (!knownReadOnly) {
+      try {
+        storedData = JSON.parse(current.data);
+      } catch {
+        return malformedStoredUnitDataResult();
+      }
+    }
+    if (knownReadOnly || isReadOnlyUnitDefinition(storedData)) {
       return {
         success: false,
         error: {

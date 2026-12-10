@@ -135,6 +135,68 @@ describe('UnitRepository', () => {
   });
 
   describe('update', () => {
+    it.each([
+      ['BattleMech', 'VALIDATION_ERROR'],
+      ['DropShip', 'READ_ONLY'],
+    ])(
+      'refuses malformed stored %s data without writes',
+      (unitType, errorCode) => {
+        const created = repository.create({
+          chassis: 'Malformed',
+          variant: 'A',
+          data: { unitType, tonnage: 50 },
+        });
+        if (!created.success) throw new Error(created.error.message);
+        const id = created.data.id;
+        const db = getSQLiteService().getDatabase();
+        db.prepare('UPDATE custom_units SET data = ? WHERE id = ?').run(
+          '{broken',
+          id,
+        );
+        const before = repository.getById(id);
+        const versions = () =>
+          db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
+        const history = versions();
+
+        expect(repository.update(id, { data: { tonnage: 55 } })).toMatchObject({
+          success: false,
+          error: { errorCode },
+        });
+        expect(repository.getById(id)).toEqual(before);
+        expect(versions()).toEqual(history);
+      },
+    );
+
+    it('returns READ_ONLY when non-capital stored data is malformed and proposed data is capital', () => {
+      const created = repository.create({
+        chassis: 'MalformedCapitalProposal',
+        variant: 'A',
+        data: { unitType: 'BattleMech', tonnage: 50 },
+      });
+      if (!created.success) throw new Error(created.error.message);
+      const id = created.data.id;
+      const db = getSQLiteService().getDatabase();
+      db.prepare('UPDATE custom_units SET data = ? WHERE id = ?').run(
+        '{broken',
+        id,
+      );
+      const before = repository.getById(id);
+      const versions = () =>
+        db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
+      const history = versions();
+
+      expect(
+        repository.update(id, {
+          data: { unitType: 'DropShip', tonnage: 3600 },
+        }),
+      ).toMatchObject({
+        success: false,
+        error: { errorCode: 'READ_ONLY' },
+      });
+      expect(repository.getById(id)).toEqual(before);
+      expect(versions()).toEqual(history);
+    });
+
     it('should increment version on update', () => {
       // Create unit
       const createResult = repository.create({

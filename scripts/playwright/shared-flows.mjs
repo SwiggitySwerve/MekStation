@@ -77,6 +77,7 @@ const ENV_GATED_TOOLING = new Set([
 ]);
 const isSpec = (value) =>
   typeof value === 'string' && /^e2e\/.*\.spec\.ts$/.test(value);
+const LINUX_CASE = !['win32', 'darwin'].includes(process.platform);
 const nonEmpty = (value) =>
   typeof value === 'string' && value.trim().length > 0;
 const checkOwner = (owner) =>
@@ -144,7 +145,9 @@ export function checkSharedFlows(root) {
       // Neither dialect can match a file outside the glob's literal prefix.
       const prefix = glob.slice(0, glob.search(/[*?[{}()!+@\\]|$/));
       const candidates = tracked.filter((file) => file.startsWith(prefix));
-      const matches = picomatch(glob, { dot: true });
+      // Node's matcher ignores case on Windows and macOS. Selection runs on
+      // Linux CI, where neither matcher does.
+      const matches = picomatch(glob, { dot: true, nocase: !LINUX_CASE });
       const documented = candidates.filter((file) => matches(file));
       assert.ok(
         documented.length > 0,

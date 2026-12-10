@@ -6,7 +6,7 @@ The oracle remains outside the repository. From the repository root:
 
 ```text
 python -B scripts/megameklab-conversion/export_vehicle_aero_json.py <mekfiles> <scratch> --strict
-node node_modules/tsx/dist/cli.mjs scripts/vehicle-aero-bv-delta.ts --converted <scratch>/sources.ndjson --mekfiles <mekfiles> --reference <reference-full.jsonl> --reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json --out <report-dir>
+node node_modules/tsx/dist/cli.mjs scripts/vehicle-aero-bv-delta-cli.ts --converted <scratch>/sources.ndjson --mekfiles <mekfiles> --reference <reference-full.jsonl> --reference-trust blocking --reference-policy config/reference-policy/expected-reference-policy.json --out <report-dir>
 ```
 
 For proof, `<reference-full.jsonl>` must be the accepted P1 `run-1/full.jsonl`

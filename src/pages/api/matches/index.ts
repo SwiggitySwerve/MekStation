@@ -58,7 +58,7 @@ export default async function handler(
 
   // Pull the body and validate the shape we care about. We don't
   // enforce a full schema check — Phase 1 trusts the caller (the
-  // gameplay page or the ACAR finalize hook) — but we DO check the
+  // gameplay page's finalize hook) — but we DO check the
   // version field both because it's the authoritative read-time
   // gate and because storing an unversioned blob would silently
   // brick the GET endpoint per spec.

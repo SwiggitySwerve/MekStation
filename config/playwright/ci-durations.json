@@ -1,11 +1,17 @@
 {
   "version": 1,
-  "fileDurationSourceRunIds": ["42814541429", "48273182190"],
+  "fileDurationSourceRunIds": [
+    "42814541429",
+    "48273182190",
+    "48401834563",
+    "48476967629"
+  ],
   "fileMilliseconds": {
     "armor-capacity.spec.ts": 16371,
     "armor-design-consistency.spec.ts": 15521,
     "attack-intent-composer-journey.spec.ts": 2608,
     "audit-capture.spec.ts": 153118,
+    "battle-view-3d.spec.ts": 29604,
     "campaign-acquisition-browser.spec.ts": 7252,
     "campaign-crash-window-flush.spec.ts": 14087,
     "campaign-customizer-handoff.spec.ts": 9910,
@@ -23,6 +29,7 @@
     "customizer-design-revamp.spec.ts": 14490,
     "customizer-equipment-unit-types.spec.ts": 11147,
     "customizer-equipment-workbench.spec.ts": 5886,
+    "customizer-export-session.spec.ts": 4311,
     "customizer-family-loading.spec.ts": 41870,
     "customizer-header-icons.spec.ts": 4043,
     "customizer-loading.spec.ts": 14106,
@@ -55,6 +62,7 @@
     "small-craft-armor.spec.ts": 59851,
     "tactical-action-menu.spec.ts": 11069,
     "tactical-command-journey.spec.ts": 6163,
+    "unit-detail-lazy-loader.spec.ts": 9337,
     "unit-library-import.spec.ts": 3642,
     "ux-deep-play-audit.spec.ts": 62822
   },

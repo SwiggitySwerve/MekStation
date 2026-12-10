@@ -5,6 +5,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import { hexToPixel } from '@/constants/hexMap';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 
+import { tokenDisplayPosition } from '../UnitToken/UnitTokenForType.state';
 import {
   MINIMAP_SIZE,
   type IWorldBounds,
@@ -82,7 +83,9 @@ export function buildMinimapDots(
   return tokens
     .filter((token) => !token.isDestroyed)
     .map((token) => {
-      const world = hexToPixel(token.position.q, token.position.r);
+      // A last-known contact shows at its ghost hex, never its live one.
+      const { q, r } = tokenDisplayPosition(token);
+      const world = hexToPixel(q, r);
       const { x, y } = worldToMinimapPixel(world, bounds, MINIMAP_SIZE);
       return {
         unitId: token.unitId,

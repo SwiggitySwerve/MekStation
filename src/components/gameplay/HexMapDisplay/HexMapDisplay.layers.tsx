@@ -10,6 +10,7 @@ import type {
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { GameSide } from '@/types/gameplay';
@@ -59,10 +60,14 @@ function describeSensorRing(
     `${token.name} sensor ring`,
     `range ${sensorRange} hexes`,
     `displayed at ${coordToKey(projection.displayPosition)}`,
-    `source ${coordToKey(token.position)}`,
+    isTokenVisibleToViewer(token)
+      ? `source ${coordToKey(token.position)}`
+      : null,
     `position source ${projection.positionSource}`,
     `visibility ${projection.fogStatus}`,
-  ].join('; ');
+  ]
+    .filter((part): part is string => part !== null)
+    .join('; ');
 }
 
 export function SensorRingsLayer({
@@ -98,7 +103,11 @@ export function SensorRingsLayer({
               data-sensor-display-position={coordToKey(
                 projection.displayPosition,
               )}
-              data-sensor-source-position={coordToKey(token.position)}
+              data-sensor-source-position={
+                isTokenVisibleToViewer(token)
+                  ? coordToKey(token.position)
+                  : undefined
+              }
               data-sensor-position-source={projection.positionSource}
               data-sensor-fog-status={projection.fogStatus}
               cx={center.x}

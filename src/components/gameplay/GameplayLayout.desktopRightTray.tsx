@@ -3,6 +3,8 @@ import React from 'react';
 import type { IInspectorSupplementalData } from '@/hooks/gameplay/useUnitInspectorProjection';
 import type { GameSide, IGameSession } from '@/types/gameplay';
 
+import type { IFoggedContact } from './fogVisibility';
+
 import { ShellSlot, useTacticalShell } from './TacticalCommandShell';
 import { TacticalUnitInspector } from './TacticalUnitInspector';
 
@@ -11,6 +13,8 @@ interface DesktopRightTrayProps {
   readonly session: IGameSession;
   readonly viewerPlayerId: string;
   readonly viewerSide: GameSide;
+  /** Non-null when fog hides that unit from the viewer right now. */
+  readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly mapPanelWidth: number;
   readonly supplemental: IInspectorSupplementalData;
   /**
@@ -26,6 +30,7 @@ export function DesktopRightTray({
   session,
   viewerPlayerId,
   viewerSide,
+  fogContactFor,
   mapPanelWidth,
   supplemental,
   friendlyRecordSheet,
@@ -59,6 +64,7 @@ export function DesktopRightTray({
             viewerSide={viewerSide}
             opponentVisibilityScopes={state.opponentVisibilityScopes}
             supplemental={supplemental}
+            fogContact={fogContactFor(inspectedUnitId)}
           />
         )}
       </div>

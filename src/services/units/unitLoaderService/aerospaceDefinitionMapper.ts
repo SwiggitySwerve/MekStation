@@ -17,6 +17,7 @@ import {
 import {
   AerospaceState,
   IAerospaceArmorAllocation,
+  aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createEmptyAerospaceArmorAllocation,
 } from '@/stores/aerospaceState';
@@ -317,7 +318,7 @@ export function mapAerospaceDefinitionToState(
       COCKPIT_BY_CONTRACT[definition.cockpit ?? 'STANDARD'] ??
       AerospaceCockpitType.STANDARD,
     heatSinks,
-    heatSinkPool: heatSinks * (doubleHeatSinks ? 2 : 1),
+    heatSinkPool: aerospaceHeatSinkPool(heatSinks, doubleHeatSinks ?? false),
     doubleHeatSinks: doubleHeatSinks ?? false,
     armorType,
     ...(isSmallCraft ? { smallCraftArmorType } : {}),

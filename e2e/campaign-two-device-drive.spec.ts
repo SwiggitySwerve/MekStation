@@ -38,6 +38,8 @@ import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
+import { assertPortNotReserved } from '../src/lib/server/reservedPorts.js';
+
 /** The consuming device's server. Playwright's own webServer is the source. */
 interface ISecondServer {
   readonly origin: string;
@@ -45,7 +47,12 @@ interface ISecondServer {
   readonly process: ChildProcess;
 }
 
-const SECOND_PORT = Number(process.env.MEKSTATION_E2E_SECOND_PORT ?? 3617);
+const SECOND_PORT = Number(
+  assertPortNotReserved(
+    process.env.MEKSTATION_E2E_SECOND_PORT ?? 3617,
+    'MEKSTATION_E2E_SECOND_PORT',
+  ),
+);
 
 /**
  * Boots a second app process on its own port with its own database file.

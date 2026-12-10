@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
@@ -171,10 +172,14 @@ export function IsometricSceneLayer({
             }
             data-isometric-token-unit-type={item.token.unitType}
             data-isometric-token-map-position={coordToKey(displayPosition)}
-            data-isometric-token-source-position={coordToKey(
-              item.token.position,
-            )}
-            data-isometric-token-facing={item.token.facing}
+            data-isometric-token-source-position={
+              isTokenVisibleToViewer(item.token)
+                ? coordToKey(item.token.position)
+                : undefined
+            }
+            data-isometric-token-facing={
+              isTokenVisibleToViewer(item.token) ? item.token.facing : undefined
+            }
             data-isometric-vehicle-motion-type={
               item.token.unitType === TokenUnitType.Vehicle
                 ? item.token.vehicleMotionType

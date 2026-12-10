@@ -15,6 +15,7 @@ import {
 } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
+import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
@@ -37,7 +38,6 @@ import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
 import {
   applyInitialDamageToArmor,
   extractArmor,
-  getStructureForTonnage,
 } from './CompendiumAdapter.armor';
 import { recordField, stringField } from './CompendiumAdapter.fields';
 import {
@@ -125,7 +125,9 @@ export function adaptUnitFromData(
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
 
-  const structure = vehicle?.structure ?? getStructureForTonnage(tonnage);
+  const structure =
+    vehicle?.structure ??
+    mechStructureByLocation(tonnage, unitData.configuration);
   const rawEquipment =
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??

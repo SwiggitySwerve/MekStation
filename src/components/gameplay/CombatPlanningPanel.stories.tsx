@@ -3,7 +3,7 @@ import type { Decorator, Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { useEffect } from 'react';
 
-import type { IWeapon } from '@/simulation/ai/types';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {

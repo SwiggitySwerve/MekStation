@@ -1,18 +1,18 @@
 import {
   useCallback,
-  type Dispatch,
   type MutableRefObject,
-  type RefObject,
-  type SetStateAction,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 
+import type { CameraTarget } from './useMapInteraction.actions';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type {
   ITouchEventLike,
   IWheelEventLike,
 } from './useMapInteraction.events';
+import type { MapGesturePreview } from './useMapInteraction.gesturePreview';
 import type { MapDragRefs } from './useMapInteraction.refs';
 import type { IMapLayerInteractionState } from './useMapLayerState';
 
@@ -23,57 +23,76 @@ import {
 } from './mapTouchGestures';
 import { clamp } from './useMapInteraction.camera';
 import { ZOOM_MAX, ZOOM_MIN } from './useMapInteraction.constants';
+import { usePointerHandlers } from './useMapInteraction.pointer';
+
+type ZoomedCamera = (
+  nextZoom: number,
+  cursorPoint?: { x: number; y: number },
+) => { readonly pan: CameraPoint; readonly zoom: number };
 
 export interface MapInteractionHandlers {
   readonly handleWheel: (e: IWheelEventLike) => void;
+  readonly handlePointerDown: (e: ReactPointerEvent) => void;
   readonly handleMouseDown: (e: ReactMouseEvent) => void;
   readonly handleMouseMove: (e: ReactMouseEvent) => void;
   readonly handleMouseUp: () => void;
+  /** Ends an uncaptured drag; a captured one continues off the map. */
+  readonly handleMouseLeave: () => void;
+  /** pointercancel / lostpointercapture: end the mouse or pen gesture. */
+  readonly handlePointerEnd: (e: ReactPointerEvent) => void;
   readonly handleKeyDown: (e: ReactKeyboardEvent) => void;
   readonly handleTouchStart: (e: ITouchEventLike) => void;
   readonly handleTouchMove: (e: ITouchEventLike) => void;
   readonly handleTouchEnd: () => void;
 }
 
+// Gestures move the live camera (panRef/zoomRef) and show it through
+// the preview; React state changes once, at gesture end (commit).
 export function useMapInteractionHandlers({
-  svgRef,
-  setPan,
-  setZoom,
+  preview,
   panRef,
   zoomRef,
   layerInteractionRef,
   dragRefs,
   clampPan,
-  zoomTo,
+  zoomedCamera,
+  moveLiveCamera,
 }: {
-  readonly svgRef: RefObject<SVGSVGElement | null>;
-  readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
-  readonly setZoom: Dispatch<SetStateAction<number>>;
+  readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
   readonly layerInteractionRef: MutableRefObject<IMapLayerInteractionState>;
   readonly dragRefs: MapDragRefs;
   readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
-  readonly zoomTo: (
-    nextZoom: number,
-    cursorPoint?: { x: number; y: number },
-  ) => void;
+  readonly zoomedCamera: ZoomedCamera;
+  readonly moveLiveCamera: (next: CameraTarget) => void;
 }): MapInteractionHandlers {
-  const handleWheel = useWheelHandler({ svgRef, setZoom, zoomRef, zoomTo });
-  const { handleMouseDown, handleMouseMove, handleMouseUp } =
-    usePointerHandlers({
-      setPan,
-      panRef,
-      zoomRef,
-      isPanningRef: dragRefs.isPanningRef,
-      panStartRef: dragRefs.panStartRef,
-      clampPan,
-    });
+  const handleWheel = useWheelHandler({
+    preview,
+    zoomRef,
+    isPanningRef: dragRefs.isPanningRef,
+    zoomedCamera,
+    moveLiveCamera,
+  });
+  const {
+    handlePointerDown,
+    handleMouseDown,
+    handleMouseMove,
+    handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
+  } = usePointerHandlers({
+    preview,
+    panRef,
+    zoomRef,
+    isPanningRef: dragRefs.isPanningRef,
+    panStartRef: dragRefs.panStartRef,
+    clampPan,
+  });
   const handleKeyDown = useKeyboardHandler(layerInteractionRef);
   const { handleTouchStart, handleTouchMove, handleTouchEnd } =
     useTouchHandlers({
-      setPan,
-      setZoom,
+      preview,
       panRef,
       zoomRef,
       layerInteractionRef,
@@ -85,9 +104,12 @@ export function useMapInteractionHandlers({
 
   return {
     handleWheel,
+    handlePointerDown,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
+    handleMouseLeave,
+    handlePointerEnd,
     handleKeyDown,
     handleTouchStart,
     handleTouchMove,
@@ -96,90 +118,35 @@ export function useMapInteractionHandlers({
 }
 
 function useWheelHandler({
-  svgRef,
-  setZoom,
+  preview,
   zoomRef,
-  zoomTo,
+  isPanningRef,
+  zoomedCamera,
+  moveLiveCamera,
 }: {
-  readonly svgRef: RefObject<SVGSVGElement | null>;
-  readonly setZoom: Dispatch<SetStateAction<number>>;
+  readonly preview: MapGesturePreview;
   readonly zoomRef: MutableRefObject<number>;
-  readonly zoomTo: (
-    nextZoom: number,
-    cursorPoint?: { x: number; y: number },
-  ) => void;
+  readonly isPanningRef: MutableRefObject<boolean>;
+  readonly zoomedCamera: ZoomedCamera;
+  readonly moveLiveCamera: (next: CameraTarget) => void;
 }): (e: IWheelEventLike) => void {
   return useCallback(
     (e: IWheelEventLike) => {
       e.preventDefault();
-      const svg = svgRef.current;
-      if (!svg) {
-        setZoom((z) =>
-          clamp(z * (e.deltaY > 0 ? 0.9 : 1.1), ZOOM_MIN, ZOOM_MAX),
-        );
-        return;
-      }
-      const rect = svg.getBoundingClientRect();
-      const cursor = {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      };
+      const rect = preview.viewportRect();
+      const cursor = rect
+        ? { x: e.clientX - rect.left, y: e.clientY - rect.top }
+        : undefined;
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      zoomTo(zoomRef.current * delta, cursor);
+      moveLiveCamera(zoomedCamera(zoomRef.current * delta, cursor));
+      const committed = preview.show();
+      // A wheel burst has no end event: commit once the ticks stop. A
+      // tick that already committed (overscan rebase) needs no second
+      // commit, and a drag in progress commits when it ends.
+      if (!committed && !isPanningRef.current) preview.commitSoon();
     },
-    [setZoom, svgRef, zoomRef, zoomTo],
+    [isPanningRef, moveLiveCamera, preview, zoomRef, zoomedCamera],
   );
-}
-
-function usePointerHandlers({
-  setPan,
-  panRef,
-  zoomRef,
-  isPanningRef,
-  panStartRef,
-  clampPan,
-}: {
-  readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
-  readonly panRef: MutableRefObject<CameraPoint>;
-  readonly zoomRef: MutableRefObject<number>;
-  readonly isPanningRef: MutableRefObject<boolean>;
-  readonly panStartRef: MutableRefObject<CameraPoint>;
-  readonly clampPan: (next: CameraPoint, currentZoom: number) => CameraPoint;
-}): Pick<
-  MapInteractionHandlers,
-  'handleMouseDown' | 'handleMouseMove' | 'handleMouseUp'
-> {
-  const handleMouseDown = useCallback(
-    (e: ReactMouseEvent) => {
-      if (e.button === 1 || (e.button === 0 && e.altKey) || e.button === 0) {
-        isPanningRef.current = true;
-        panStartRef.current = {
-          x: e.clientX - panRef.current.x,
-          y: e.clientY - panRef.current.y,
-        };
-      }
-    },
-    [isPanningRef, panRef, panStartRef],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: ReactMouseEvent) => {
-      if (isPanningRef.current) {
-        const next = {
-          x: e.clientX - panStartRef.current.x,
-          y: e.clientY - panStartRef.current.y,
-        };
-        setPan(clampPan(next, zoomRef.current));
-      }
-    },
-    [clampPan, isPanningRef, panStartRef, setPan, zoomRef],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    isPanningRef.current = false;
-  }, [isPanningRef]);
-
-  return { handleMouseDown, handleMouseMove, handleMouseUp };
 }
 
 function useKeyboardHandler(
@@ -205,8 +172,7 @@ function useKeyboardHandler(
 }
 
 function useTouchHandlers({
-  setPan,
-  setZoom,
+  preview,
   panRef,
   zoomRef,
   layerInteractionRef,
@@ -215,8 +181,7 @@ function useTouchHandlers({
   touchStartRef,
   clampPan,
 }: {
-  readonly setPan: Dispatch<SetStateAction<CameraPoint>>;
-  readonly setZoom: Dispatch<SetStateAction<number>>;
+  readonly preview: MapGesturePreview;
   readonly panRef: MutableRefObject<CameraPoint>;
   readonly zoomRef: MutableRefObject<number>;
   readonly layerInteractionRef: MutableRefObject<IMapLayerInteractionState>;
@@ -267,7 +232,8 @@ function useTouchHandlers({
       if (e.touches.length === 2 && touchStart) {
         const dist = touchDistance(e.touches[0], e.touches[1]);
         const scale = dist / touchStart.dist;
-        setZoom(clamp(touchStart.zoom * scale, ZOOM_MIN, ZOOM_MAX));
+        zoomRef.current = clamp(touchStart.zoom * scale, ZOOM_MIN, ZOOM_MAX);
+        preview.show();
 
         const layers = layerInteractionRef.current;
         if (layers.projectionMode === 'isometric2d') {
@@ -284,16 +250,17 @@ function useTouchHandlers({
           x: e.touches[0].clientX - panStartRef.current.x,
           y: e.touches[0].clientY - panStartRef.current.y,
         };
-        setPan(clampPan(next, zoomRef.current));
+        panRef.current = clampPan(next, zoomRef.current);
+        preview.show();
       }
     },
     [
       clampPan,
       isPanningRef,
       layerInteractionRef,
+      panRef,
       panStartRef,
-      setPan,
-      setZoom,
+      preview,
       touchStartRef,
       zoomRef,
     ],
@@ -302,7 +269,8 @@ function useTouchHandlers({
   const handleTouchEnd = useCallback(() => {
     touchStartRef.current = null;
     isPanningRef.current = false;
-  }, [isPanningRef, touchStartRef]);
+    preview.commit();
+  }, [isPanningRef, preview, touchStartRef]);
 
   return { handleTouchStart, handleTouchMove, handleTouchEnd };
 }

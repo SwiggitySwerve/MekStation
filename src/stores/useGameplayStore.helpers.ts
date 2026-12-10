@@ -7,15 +7,18 @@ import {
   IGameplayUIState,
   IUnitToken,
   IWeaponStatus,
+  GAME_PHASE_ORDER,
   GamePhase,
   GameSide,
   type IAttackIntentState,
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
-import { GAME_PHASE_ORDER } from '@/utils/gameplay/gamePhaseTransitions';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-import { useAnimationQueue } from './useAnimationQueue';
+import {
+  hasPhaseHoldingAnimation,
+  useAnimationQueue,
+} from './useAnimationQueue';
 // Benign module cycle: `useGameplayStore.attackIntent` imports the
 // InteractivePhase enum from this file; both references resolve at call
 // time (never during module evaluation), so ES live bindings keep this safe.
@@ -378,7 +381,7 @@ export function skipPhaseLogic(
 }
 
 function shouldWaitForAnimations(): boolean {
-  const isActive = useAnimationQueue.getState().isActive;
+  const isActive = hasPhaseHoldingAnimation(useAnimationQueue.getState());
   if (!isActive || getPrefersReducedMotion()) {
     pendingPhaseAdvance = false;
     return false;
@@ -400,7 +403,7 @@ function waitForAnimationQueueDrain(callback: () => void): void {
 
   unsubscribeReset = useAnimationQueue.getState().onReset(releaseWait);
   unsubscribeComplete = useAnimationQueue.getState().onComplete(() => {
-    if (useAnimationQueue.getState().isActive) return;
+    if (hasPhaseHoldingAnimation(useAnimationQueue.getState())) return;
 
     releaseWait();
     callback();

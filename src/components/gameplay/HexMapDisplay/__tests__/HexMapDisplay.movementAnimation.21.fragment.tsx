@@ -105,9 +105,8 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-isometric-token-map-position',
       '0,0',
     );
-    expect(hiddenSceneToken).toHaveAttribute(
+    expect(hiddenSceneToken).not.toHaveAttribute(
       'data-isometric-token-source-position',
-      '0,0',
     );
     expect(hiddenSceneToken).toHaveAttribute(
       'aria-label',
@@ -143,13 +142,12 @@ describe('HexMapDisplay tactical visual layers', () => {
       'data-isometric-token-map-position',
       '-1,0',
     );
-    expect(lastKnownSceneToken).toHaveAttribute(
+    // Fog: the live hex (2,0) and facing are not the viewer's to know.
+    expect(lastKnownSceneToken).not.toHaveAttribute(
       'data-isometric-token-source-position',
-      '2,0',
     );
-    expect(lastKnownSceneToken).toHaveAttribute(
+    expect(lastKnownSceneToken).not.toHaveAttribute(
       'data-isometric-token-facing',
-      `${Facing.North}`,
     );
     expect(lastKnownSceneToken).toHaveAttribute(
       'aria-label',
@@ -159,9 +157,8 @@ describe('HexMapDisplay tactical visual layers', () => {
       'aria-label',
       expect.stringContaining('map position -1,0'),
     );
-    expect(lastKnownSceneToken).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('source position 2,0'),
+    expect(lastKnownSceneToken.getAttribute('aria-label')).not.toContain(
+      'source position',
     );
     expect(lastKnownSceneToken).toHaveAttribute(
       'aria-label',

@@ -21,6 +21,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
+import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
+
 export interface CritHitOverlayProps {
   /**
    * Monotonic counter of critical hits to render. Each increment
@@ -56,6 +58,8 @@ export function CritHitOverlay({
   critCount,
   radius = 30,
 }: CritHitOverlayProps): React.ReactElement | null {
+  // SMIL ignores prefers-reduced-motion; gate the burst here.
+  const reducedMotion = usePrefersReducedMotion();
   // Track which crit indices are currently animating. Each entry is a
   // unique id derived from `critCount` so React's key reconciliation
   // re-mounts the burst SVG (re-triggering the CSS animation) on every
@@ -123,64 +127,73 @@ export function CritHitOverlay({
       aria-hidden="true"
     >
       {activeBursts.map((id) => (
-        <g key={id} data-testid="crit-hit-burst">
-          {/* Ring-burst: stroke-only circle that scales out and fades.
+        <g
+          key={id}
+          data-testid="crit-hit-burst"
+          data-reduced-motion={reducedMotion ? 'true' : undefined}
+        >
+          {/* Under reduced motion only the static glyph shows: no expanding rings. */}
+          {!reducedMotion && (
+            <>
+              {/* Ring-burst: stroke-only circle that scales out and fades.
               Red/orange color reinforces severity. */}
-          <circle
-            r={radius * 0.4}
-            fill="none"
-            stroke="#dc2626"
-            strokeWidth={3}
-            opacity={0.9}
-            pointerEvents="none"
-          >
-            <animate
-              attributeName="r"
-              from={radius * 0.4}
-              to={radius * 1.2}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
-            <animate
-              attributeName="opacity"
-              from={0.9}
-              to={0}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
-            <animate
-              attributeName="stroke-width"
-              from={4}
-              to={1}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
-          </circle>
-          {/* Outer warning ring in orange — second color stop helps the
+              <circle
+                r={radius * 0.4}
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth={3}
+                opacity={0.9}
+                pointerEvents="none"
+              >
+                <animate
+                  attributeName="r"
+                  from={radius * 0.4}
+                  to={radius * 1.2}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="opacity"
+                  from={0.9}
+                  to={0}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="stroke-width"
+                  from={4}
+                  to={1}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+              </circle>
+              {/* Outer warning ring in orange — second color stop helps the
               burst read on dark or matching map tiles. */}
-          <circle
-            r={radius * 0.55}
-            fill="none"
-            stroke="#f97316"
-            strokeWidth={2}
-            opacity={0.7}
-            pointerEvents="none"
-          >
-            <animate
-              attributeName="r"
-              from={radius * 0.55}
-              to={radius * 1.5}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
-            <animate
-              attributeName="opacity"
-              from={0.7}
-              to={0}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
-          </circle>
+              <circle
+                r={radius * 0.55}
+                fill="none"
+                stroke="#f97316"
+                strokeWidth={2}
+                opacity={0.7}
+                pointerEvents="none"
+              >
+                <animate
+                  attributeName="r"
+                  from={radius * 0.55}
+                  to={radius * 1.5}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="opacity"
+                  from={0.7}
+                  to={0}
+                  dur={`${BURST_MS}ms`}
+                  fill="freeze"
+                />
+              </circle>
+            </>
+          )}
           {/* ⚠ glyph: colorblind-safe shape reinforcement (task 9.2). */}
           <text
             y={5}
@@ -194,13 +207,15 @@ export function CritHitOverlay({
             data-testid="crit-hit-glyph"
           >
             ⚠
-            <animate
-              attributeName="opacity"
-              from={1}
-              to={0}
-              dur={`${BURST_MS}ms`}
-              fill="freeze"
-            />
+            {!reducedMotion && (
+              <animate
+                attributeName="opacity"
+                from={1}
+                to={0}
+                dur={`${BURST_MS}ms`}
+                fill="freeze"
+              />
+            )}
           </text>
         </g>
       ))}

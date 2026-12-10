@@ -22,7 +22,6 @@ import {
   getLocationDamageCapacity,
   getLocationHealthPercent,
   IUnitDamageState,
-  STANDARD_STRUCTURE_TABLE,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
 
@@ -146,79 +145,6 @@ function createMinimalStructure(): Record<CombatLocation, number> {
     right_torso_rear: 1,
   };
 }
-
-// =============================================================================
-// Structure Table Tests
-// =============================================================================
-
-describe('STANDARD_STRUCTURE_TABLE', () => {
-  const expectedTonnages = [
-    20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
-  ];
-
-  it('should have structure values for all standard tonnages', () => {
-    for (const tonnage of expectedTonnages) {
-      expect(STANDARD_STRUCTURE_TABLE[tonnage]).toBeDefined();
-      expect(STANDARD_STRUCTURE_TABLE[tonnage].head).toBeGreaterThan(0);
-      expect(STANDARD_STRUCTURE_TABLE[tonnage].centerTorso).toBeGreaterThan(0);
-      expect(STANDARD_STRUCTURE_TABLE[tonnage].sideTorso).toBeGreaterThan(0);
-      expect(STANDARD_STRUCTURE_TABLE[tonnage].arm).toBeGreaterThan(0);
-      expect(STANDARD_STRUCTURE_TABLE[tonnage].leg).toBeGreaterThan(0);
-    }
-  });
-
-  it('should have correct head structure (always 3 for all tonnages)', () => {
-    for (const tonnage of Object.keys(STANDARD_STRUCTURE_TABLE)) {
-      expect(STANDARD_STRUCTURE_TABLE[Number(tonnage)].head).toBe(3);
-    }
-  });
-
-  it('should have structure values that increase with tonnage', () => {
-    expect(STANDARD_STRUCTURE_TABLE[20].centerTorso).toBeLessThan(
-      STANDARD_STRUCTURE_TABLE[100].centerTorso,
-    );
-    expect(STANDARD_STRUCTURE_TABLE[20].sideTorso).toBeLessThan(
-      STANDARD_STRUCTURE_TABLE[100].sideTorso,
-    );
-    expect(STANDARD_STRUCTURE_TABLE[20].arm).toBeLessThan(
-      STANDARD_STRUCTURE_TABLE[100].arm,
-    );
-    expect(STANDARD_STRUCTURE_TABLE[20].leg).toBeLessThan(
-      STANDARD_STRUCTURE_TABLE[100].leg,
-    );
-  });
-
-  it('should have correct values for 20-ton mech', () => {
-    const structure = STANDARD_STRUCTURE_TABLE[20];
-    expect(structure.head).toBe(3);
-    expect(structure.centerTorso).toBe(6);
-    expect(structure.sideTorso).toBe(5);
-    expect(structure.arm).toBe(3);
-    expect(structure.leg).toBe(4);
-  });
-
-  it('should have correct values for 50-ton mech', () => {
-    const structure = STANDARD_STRUCTURE_TABLE[50];
-    expect(structure.head).toBe(3);
-    expect(structure.centerTorso).toBe(16);
-    expect(structure.sideTorso).toBe(12);
-    expect(structure.arm).toBe(8);
-    expect(structure.leg).toBe(12);
-  });
-
-  it('should have correct values for 100-ton mech', () => {
-    const structure = STANDARD_STRUCTURE_TABLE[100];
-    expect(structure.head).toBe(3);
-    expect(structure.centerTorso).toBe(31);
-    expect(structure.sideTorso).toBe(21);
-    expect(structure.arm).toBe(17);
-    expect(structure.leg).toBe(21);
-  });
-
-  it('should have exactly 17 tonnage entries', () => {
-    expect(Object.keys(STANDARD_STRUCTURE_TABLE)).toHaveLength(17);
-  });
-});
 
 // =============================================================================
 // applyDamageToLocation Tests

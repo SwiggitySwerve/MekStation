@@ -18,8 +18,10 @@ import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
+import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabulary';
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
+import { sidedArmorTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
@@ -33,6 +35,7 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import {
+  TechBaseComponent,
   TechBaseMode,
   applyUnitTechBaseIdentity,
   serializeComponentTechBases,
@@ -59,6 +62,7 @@ import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology'
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
 import {
+  getFixedSlotIdentity,
   getMountedRearSuffix,
   getMountedSourceArmorSuffix,
   preserveSourceSystemCells,
@@ -167,19 +171,37 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
     : undefined;
   const result: Record<string, (string | null)[]> = {};
   const locations = getLocationsForConfig(state.configuration);
-  for (const location of [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
+  // A source-backed save writes every current fixed cell: topology owns the
+  // positions, MTFVocabulary the spelling, and preserveSourceSystemCells keeps
+  // engine cells and same-identity source tokens. Context-free saves keep
+  // their arm-only body, so their library fingerprints do not move.
+  const complete = state.bvContext !== undefined;
+  for (const location of complete
+    ? locations
+    : [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
     if (!locations.includes(location)) continue;
-    const slots: (string | null)[] = Array.from(
-      { length: LOCATION_SLOT_COUNTS[location] },
-      () => null,
-    );
-    getFixedSlotNames(
+    const fixed = getFixedSlotNames(
       location,
       state.engineType,
       state.gyroType,
       state.armActuators,
-    ).forEach((name, index) => {
-      slots[index] = name;
+      state.cockpitType,
+      state.configuration,
+    );
+    if (fixed.size === 0) continue;
+    const slots: (string | null)[] = Array.from(
+      { length: LOCATION_SLOT_COUNTS[location] },
+      () => null,
+    );
+    fixed.forEach((name, index) => {
+      if (!complete) {
+        slots[index] = name;
+        return;
+      }
+      const identity = getFixedSlotIdentity(name, state.gyroType);
+      if (identity === 'engine') return;
+      // A topology name without a vocabulary token stays as topology spells it.
+      slots[index] = getMTFCriticalSlotSystemToken(identity ?? '') ?? name;
     });
     result[location] = slots;
   }
@@ -306,11 +328,18 @@ export function serializeCustomVehicleState(
     if (!key) throw new TypeError(`Unknown vehicle location: ${location}`);
     return key;
   };
+  const { crewSize, ...editorState } = state;
   const vehicleEditor = vehicleEditorSchema.parse({
-    ...state,
+    ...editorState,
+    // Unknown crew (null) is omitted, never saved as a count.
+    ...(crewSize === null ? {} : { crewSize }),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
     mounts: state.equipment,
   });
+  const armorSide =
+    state.techBaseMode === TechBaseMode.MIXED && !state.usesBarArmor
+      ? sidedArmorTechBase(state.armorType)
+      : undefined;
   const definition = UnitContract.parse({
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
@@ -362,6 +391,15 @@ export function serializeCustomVehicleState(
         ? `mount-${state.equipment.findIndex((mount) => mount.id === item.linkedAmmoId)}`
         : item.linkedAmmoId,
     })),
+    // A Mixed save states the armor side it was weighed on (row 2.1.5), so a
+    // reopen never has to infer it; side-neutral armor states none.
+    ...(armorSide === undefined
+      ? {}
+      : {
+          componentTechBases: serializeComponentTechBases({
+            [TechBaseComponent.ARMOR]: armorSide,
+          }),
+        }),
     vehicleEditor,
   });
   return {

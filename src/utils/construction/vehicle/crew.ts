@@ -1,137 +1,246 @@
 /**
- * Vehicle Crew Size Calculation
+ * Vehicle required crew: the one owner.
  *
- * Derives minimum crew from tonnage and motion type per BattleTech TechManual.
+ * Contract of MegaMek `Compute.getFullCrewSize` at pin 48fcb2f64
+ * (megamek/src/megamek/common/compute/Compute.java:7751-7766), with its helpers
+ * getSVBaseCrewNeeds (:7474-7507), getSupportVehicleGunnerNeeds (:7561-7609),
+ * getAdditionalNonGunner and the crew-type helpers (:7647-7747), and
+ * Tank.defaultCrewType (megamek/src/megamek/common/units/Tank.java:276-284).
+ * Parity: crew-oracle.jsonl (a454ee6e), 1,444 vehicle sources joined by path + sha.
  *
- * Crew slots:
- * - All vehicles > 5t require a commander slot
- * - Driver is always required
- * - Gunner required when weapons are present (assumed for combat vehicles)
- * - VTOL: pilot + gunner minimum (2)
- *
- * Tonnage-based minimums (Tracked/Wheeled/Hover ground vehicles):
- *   1–10t  : 1 (driver only)
- *   11–20t : 2 (driver + gunner)
- *   21–40t : 3 (driver + gunner + commander)
- *   41–80t : 4
- *   81–100t: 5
- *   >100t  : 6
- *
- * Naval/Submarine/Hydrofoil add +1 per 100t above 100.
- * VTOL minimum is always 2 regardless of tonnage.
+ * Crew is derived, never configured: pinned Java validates no stated vehicle
+ * headcount (STEP-4-ACCEPTANCE A). Mount classification and mass come from the
+ * mounted-weight owner's per-mount figures; nothing is weighed twice here.
  */
 
+import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 
-// =============================================================================
-// Minimum Crew Table
-// =============================================================================
+import { getSupportVehicleSizeClass } from './engine';
+import {
+  computeVehicleMountedWeightFigures,
+  type EquipmentResolver,
+  type VehicleMountFigure,
+  type VehicleMountedWeightState,
+} from './mountedWeight';
+import { getMountSourceSize } from './variableEquipmentMass';
+
+export interface VehicleCrewState extends VehicleMountedWeightState {
+  readonly tonnage: number;
+  readonly motionType: GroundMotionType;
+  readonly isTrailer?: boolean;
+  /** Structural TechRating index, A = 0 to F = 5 (support gunners use E and F). */
+  readonly structuralTechRating?: number;
+}
+
+export interface VehicleCrewFigures {
+  /** Compute.getFullCrewSize; null while a mount it depends on is unresolved. */
+  readonly requiredCrew: number | null;
+  readonly hasDroneOs: boolean;
+  /** Tank.defaultCrewType() == CrewType.NONE (Entity.isNotCrewedEntityType). */
+  readonly isNotCrewed: boolean;
+  readonly baseSupportCrew: number | null;
+  readonly gunnerNeeds: number | null;
+  readonly additionalNonGunner: number | null;
+}
+
+const NAVAL: ReadonlySet<GroundMotionType> = new Set([
+  GroundMotionType.NAVAL,
+  GroundMotionType.HYDROFOIL,
+  GroundMotionType.SUBMARINE,
+]);
+
+const isMisc = (mount: VehicleMountFigure) =>
+  !mount.weapon && !mount.isAmmunition;
+const hasMisc = (mounts: readonly VehicleMountFigure[], id: string) =>
+  mounts.some((mount) => isMisc(mount) && mount.id === id);
 
 /**
- * Crew breakpoints for standard ground vehicles (Tracked/Wheeled/Hover/WiGE)
+ * Compute.getAdditionalNonGunner (:7647-7673) for vehicles: communications
+ * (int tonnage each, :7682-7694), MASH doctors and medics (size and 4 x size,
+ * :7696-7722), mobile field base combat tech and astechs (1 + 4 each,
+ * :7724-7747) and field kitchens (3 each). Null when a mass it needs is unknown.
+ * MASH size is Mounted.getSize(), 1 when the source names none (the same reader
+ * the mass owner uses). Tank extra crew seats (:7664-7666, BLK `extra_seats`) are
+ * omitted: the converter carries no such fact and no pinned mm-data 50f7efef unit
+ * uses the tag.
  */
-const GROUND_CREW_BREAKPOINTS: Array<{ maxTonnage: number; crew: number }> = [
-  { maxTonnage: 10, crew: 1 },
-  { maxTonnage: 20, crew: 2 },
-  { maxTonnage: 40, crew: 3 },
-  { maxTonnage: 80, crew: 4 },
-  { maxTonnage: 100, crew: 5 },
-  { maxTonnage: Infinity, crew: 6 },
-];
-
-/**
- * Compute minimum crew for standard ground vehicles
- */
-function groundVehicleMinCrew(tonnage: number): number {
-  for (const { maxTonnage, crew } of GROUND_CREW_BREAKPOINTS) {
-    if (tonnage <= maxTonnage) return crew;
+function additionalNonGunner(
+  mounts: readonly VehicleMountFigure[],
+): number | null {
+  let crew = 0;
+  for (const mount of mounts.filter(isMisc)) {
+    if (mount.id.startsWith('communications-equipment')) {
+      if (mount.weight === null) return null;
+      crew += Math.trunc(mount.weight);
+    } else if (mount.id.startsWith('mash-equipment')) {
+      crew += 5 * Math.trunc(getMountSourceSize(mount.sourceId));
+    } else if (/mobilefieldbase$/.test(mount.id)) {
+      crew += 5;
+    } else if (/fieldkitchen$/.test(mount.id)) {
+      crew += 3;
+    }
   }
-  return 6;
+  return crew;
+}
+
+/** Compute.getSupportVehicleGunnerNeeds (:7561-7609). */
+function supportGunnerNeeds(
+  mounts: readonly VehicleMountFigure[],
+  weightClass: SupportVehicleSizeClass,
+  structuralTechRating: number | undefined,
+): number | null {
+  const weapons = mounts.filter((mount) => mount.weapon);
+  const advanced = hasMisc(mounts, 'advanced-fire-control');
+  const basic = !advanced && hasMisc(mounts, 'basic-fire-control');
+  if (weightClass === SupportVehicleSizeClass.SMALL) {
+    if (!advanced && !basic) return weapons.length;
+    const facings = new Set<string>();
+    const pintles = new Set<string>();
+    for (const mount of weapons)
+      (mount.pintleMounted ? pintles : facings).add(mount.location);
+    const gunners = facings.size + pintles.size;
+    return advanced ? Math.max(0, gunners - 1) : gunners;
+  }
+  let tonnage = 0;
+  for (const mount of weapons) {
+    if (AMS_WEAPON_IDS.includes(mount.id)) continue;
+    if (mount.weight === null) return null;
+    tonnage += mount.weight;
+  }
+  if (advanced) {
+    if (structuralTechRating === 5) return Math.ceil(tonnage / 6);
+    if (structuralTechRating === 4) return Math.ceil(tonnage / 5);
+    return Math.ceil(tonnage / 4);
+  }
+  return Math.ceil(tonnage / (basic ? 3 : 2));
 }
 
 /**
- * Compute minimum crew for naval vehicles (Naval, Submarine, Hydrofoil)
- * Base crew follows ground table; add 1 per 100t above 100t.
+ * Entity.isTrailer: a combat Tank's own trailer flag (Tank.java); a support
+ * vehicle is a trailer when it mounts the trailer chassis modification
+ * (SupportTank.java:422-424, hasWorkingMisc(F_TRAILER_MODIFICATION)).
  */
-function navalVehicleMinCrew(tonnage: number): number {
-  const base = groundVehicleMinCrew(Math.min(tonnage, 100));
-  const extraHundreds = Math.max(0, Math.floor((tonnage - 100) / 100));
-  return base + extraHundreds;
+function isTrailer(
+  state: VehicleCrewState,
+  mounts: readonly VehicleMountFigure[],
+): boolean {
+  if (state.unitType !== UnitType.SUPPORT_VEHICLE)
+    return state.isTrailer === true;
+  return mounts.some(
+    (mount) =>
+      isMisc(mount) &&
+      (mount.id === 'sv-chassis-mod-trailer' ||
+        /chassis-mod-\[?trailer\]?$/i.test(mount.sourceId)),
+  );
 }
 
-type CrewResolver = (tonnage: number) => number;
-
-const SPECIALIZED_CREW_RESOLVERS: Partial<
-  Record<GroundMotionType, CrewResolver>
-> = {
-  [GroundMotionType.VTOL]: () => 2,
-  [GroundMotionType.NAVAL]: navalVehicleMinCrew,
-  [GroundMotionType.SUBMARINE]: navalVehicleMinCrew,
-  [GroundMotionType.HYDROFOIL]: navalVehicleMinCrew,
-};
-
-function resolveCrewCalculator(motionType: GroundMotionType): CrewResolver {
-  return SPECIALIZED_CREW_RESOLVERS[motionType] ?? groundVehicleMinCrew;
-}
-
-// =============================================================================
-// Public API
-// =============================================================================
-
-/**
- * Compute minimum crew for a vehicle given tonnage and motion type
- */
-export function computeMinimumCrew(
-  tonnage: number,
-  motionType: GroundMotionType,
+/** Compute.getSVBaseCrewNeeds (:7474-7507); the drone case is handled by the caller. */
+function supportBaseCrew(
+  state: VehicleCrewState,
+  weightClass: SupportVehicleSizeClass,
+  trailer: boolean,
 ): number {
-  return resolveCrewCalculator(motionType)(tonnage);
+  if (trailer && state.engineType === VehicleOnlyEngineType.NONE) return 0;
+  const naval = NAVAL.has(state.motionType);
+  if (weightClass === SupportVehicleSizeClass.SMALL) return 1;
+  if (weightClass === SupportVehicleSizeClass.MEDIUM) return naval ? 4 : 2;
+  return 3 + (naval ? Math.ceil(state.tonnage / 5000) : 0);
+}
+
+export function computeVehicleCrewFigures(
+  state: VehicleCrewState,
+  resolve: EquipmentResolver,
+): VehicleCrewFigures {
+  const { mounts } = computeVehicleMountedWeightFigures(state, resolve);
+  // An unresolved definition has unknown classification (weapon, crew misc or
+  // drone OS), so the crew is unknown, never computed as if the mount were inert.
+  if (mounts.some((mount) => mount.item === undefined && !mount.isAmmunition))
+    return {
+      requiredCrew: null,
+      hasDroneOs: false,
+      isNotCrewed: false,
+      baseSupportCrew: null,
+      gunnerNeeds: null,
+      additionalNonGunner: null,
+    };
+  const hasDroneOs = mounts.some(
+    (mount) => isMisc(mount) && mount.id === 'droneoperatingsystem',
+  );
+  if (hasDroneOs)
+    return {
+      requiredCrew: 0,
+      hasDroneOs,
+      isNotCrewed: false,
+      baseSupportCrew: 0,
+      gunnerNeeds: 0,
+      additionalNonGunner: 0,
+    };
+  const additional = additionalNonGunner(mounts);
+  const trailer = isTrailer(state, mounts);
+  const isNotCrewed =
+    trailer &&
+    !mounts.some((mount) => mount.weapon) &&
+    state.engineType === VehicleOnlyEngineType.NONE &&
+    additional === 0;
+  if (isNotCrewed)
+    return {
+      requiredCrew: 0,
+      hasDroneOs,
+      isNotCrewed,
+      baseSupportCrew: 0,
+      gunnerNeeds: 0,
+      additionalNonGunner: 0,
+    };
+  if (state.unitType !== UnitType.SUPPORT_VEHICLE)
+    return {
+      requiredCrew:
+        additional === null ? null : Math.ceil(state.tonnage / 15) + additional,
+      hasDroneOs,
+      isNotCrewed,
+      baseSupportCrew: null,
+      gunnerNeeds: null,
+      additionalNonGunner: additional,
+    };
+  const weightClass = getSupportVehicleSizeClass(
+    state.tonnage,
+    state.motionType,
+  );
+  const base = supportBaseCrew(state, weightClass, trailer);
+  const gunners = supportGunnerNeeds(
+    mounts,
+    weightClass,
+    state.structuralTechRating,
+  );
+  const crew =
+    gunners === null || additional === null
+      ? null
+      : base + gunners + additional;
+  return {
+    requiredCrew: crew === null || crew < 4 ? crew : crew + Math.ceil(crew / 6),
+    hasDroneOs,
+    isNotCrewed,
+    baseSupportCrew: base,
+    gunnerNeeds: gunners,
+    additionalNonGunner: additional,
+  };
 }
 
 /**
- * Compute total crew weight
- *
- * Each crew member weighs 0 tons (crew weight is baked into the vehicle
- * per BattleTech TechManual — no separate tonnage entry for crew).
- * This function is a no-op but is kept for API symmetry and future extension.
+ * Crew carries no separate tonnage entry; its mass is part of the vehicle's
+ * construction (unchanged no-op kept for API symmetry).
  */
 export function computeCrewWeight(_crewSize: number): number {
   return 0;
 }
 
-// =============================================================================
-// Validation
-// =============================================================================
-
-export interface CrewValidationResult {
-  isValid: boolean;
-  minimumCrew: number;
-  errors: Array<{ ruleId: string; message: string }>;
-}
-
-/**
- * Validate that a vehicle has at least the minimum required crew.
- *
- * Emits VAL-VEHICLE-CREW when configured crew < minimum.
- */
-export function validateVehicleCrew(
-  tonnage: number,
-  motionType: GroundMotionType,
-  configuredCrew: number,
-): CrewValidationResult {
-  const minimumCrew = computeMinimumCrew(tonnage, motionType);
-  const errors: Array<{ ruleId: string; message: string }> = [];
-
-  if (configuredCrew < minimumCrew) {
-    errors.push({
-      ruleId: 'VAL-VEHICLE-CREW',
-      message: `Vehicle requires at least ${minimumCrew} crew members for a ${tonnage}t ${motionType} vehicle — only ${configuredCrew} configured`,
-    });
-  }
-
-  return {
-    isValid: errors.length === 0,
-    minimumCrew,
-    errors,
-  };
+/** The derived crew every read point uses; null while it cannot be derived. */
+export function deriveVehicleCrew(
+  state: VehicleCrewState,
+  resolve: EquipmentResolver,
+): number | null {
+  return computeVehicleCrewFigures(state, resolve).requiredCrew;
 }
