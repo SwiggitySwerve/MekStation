@@ -5,6 +5,8 @@
  * every frozen A2M matrix row once, then the rows owned here: concurrent first
  * sockets (CF-MPHD-5) and a real co-op mission restarted on the same image and
  * private DB with its first captured post-restart rolls (CF-MPRU2-3).
+ * Amended 2026-12-10 (W1.2-l1proofrot): the co-op record carries the roster projection a8734e7e2's launch-boundary
+ * readiness reads: both deploying units, each with an active assigned pilot.
  */
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -155,15 +157,13 @@ async function concurrentFirstSockets(ctx) {
   await ctx.restart();
 }
 
-/** Ordinary co-op path: campaign record, session, campaign-channel joins, participation, head, mission. */
-async function provisionCoop(ctx) {
-  const who = await Promise.all(
-    ['gm', 'one', 'two'].map((n) => issueIdentity(ctx, `coop-${n}`)),
-  );
-  const [gm, one, two] = who;
-  const [campaignId, missionId] = [`a2-${randomUUID()}`, 'a2-mission'];
-  const now = new Date().toISOString();
-  const body = {
+/**
+ * The ordinary co-op campaign record the GM saves before the session. Since a8734e7e2 a co-op mission admits a
+ * deploying unit only from the stored roster projection, ready in the journal genesis and with an active pilot.
+ */
+export function coopCampaignBody(campaignId, missionId, now) {
+  const units = ['a2-u1', 'a2-u2'];
+  return {
     campaignId,
     name: 'A2 co-op smoke',
     factionId: 'mercenary',
@@ -173,7 +173,47 @@ async function provisionCoop(ctx) {
     forces: [],
     missions: [[missionId, { id: missionId, name: 'A2 mission' }]],
     factionStandings: {},
+    rosterProjection: {
+      campaignId,
+      units: units.map((unitId) => ({
+        unitId,
+        unitRef: 'atlas-as7-d',
+        unitSource: 'canonical',
+        unitName: unitId,
+        pilotId: `pilot-${unitId}`,
+        chassisVariant: 'AS7-D',
+        readiness: 'Ready',
+      })),
+      pilots: units.map((unitId) => ({
+        pilotId: `pilot-${unitId}`,
+        pilotName: unitId,
+        status: 'active',
+        primaryRole: 'Pilot',
+        rankIndex: 0,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: now,
+      })),
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
   };
+}
+
+/** Ordinary co-op path: campaign record, session, campaign-channel joins, participation, head, mission. */
+async function provisionCoop(ctx) {
+  const who = await Promise.all(
+    ['gm', 'one', 'two'].map((n) => issueIdentity(ctx, `coop-${n}`)),
+  );
+  const [gm, one, two] = who;
+  const [campaignId, missionId] = [`a2-${randomUUID()}`, 'a2-mission'];
+  const now = new Date().toISOString();
+  const body = coopCampaignBody(campaignId, missionId, now);
   const put = await api(ctx, 'PUT', `/api/campaigns/${campaignId}`, gm, {
     envelope: {
       campaignId,
