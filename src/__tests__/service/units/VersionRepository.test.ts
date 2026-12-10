@@ -175,6 +175,68 @@ describe('VersionRepository', () => {
       },
     );
 
+    it.each([
+      ['BattleMech', 'VALIDATION_ERROR'],
+      ['DropShip', 'READ_ONLY'],
+    ])(
+      'refuses malformed stored target version for %s without writes',
+      (unitType, errorCode) => {
+        const repository = getUnitRepository();
+        const created = repository.create({
+          chassis: 'MalformedTarget',
+          variant: 'A',
+          data: { unitType, tonnage: 50 },
+        });
+        if (!created.success) throw new Error(created.error.message);
+        const id = created.data.id;
+        const db = getSQLiteService().getDatabase();
+        db.prepare(
+          'UPDATE unit_versions SET data = ? WHERE unit_id = ? AND version = 1',
+        ).run('{broken', id);
+        const before = repository.getById(id);
+        const versions = () =>
+          db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
+        const history = versions();
+
+        expect(versionRepository.revert(id, 1)).toMatchObject({
+          success: false,
+          error: { errorCode },
+        });
+        expect(repository.getById(id)).toEqual(before);
+        expect(versions()).toEqual(history);
+      },
+    );
+
+    it('returns READ_ONLY when non-capital stored data is malformed and revert target is capital', () => {
+      const repository = getUnitRepository();
+      const created = repository.create({
+        chassis: 'MalformedCapitalTarget',
+        variant: 'A',
+        data: { unitType: 'BattleMech', tonnage: 50 },
+      });
+      if (!created.success) throw new Error(created.error.message);
+      const id = created.data.id;
+      const db = getSQLiteService().getDatabase();
+      db.prepare('UPDATE custom_units SET data = ? WHERE id = ?').run(
+        '{broken',
+        id,
+      );
+      db.prepare(
+        'UPDATE unit_versions SET data = ? WHERE unit_id = ? AND version = 1',
+      ).run(JSON.stringify({ unitType: 'DropShip', tonnage: 3600 }), id);
+      const before = repository.getById(id);
+      const versions = () =>
+        db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
+      const history = versions();
+
+      expect(versionRepository.revert(id, 1)).toMatchObject({
+        success: false,
+        error: { errorCode: 'READ_ONLY' },
+      });
+      expect(repository.getById(id)).toEqual(before);
+      expect(versions()).toEqual(history);
+    });
+
     it('should create new version with old data', () => {
       const unitId = createTestUnit();
       updateTestUnit(unitId);

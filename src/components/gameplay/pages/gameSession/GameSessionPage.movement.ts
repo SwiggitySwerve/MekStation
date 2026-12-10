@@ -5,7 +5,7 @@ import type {
   MapMovementKind,
   MapMovementPointLegendState,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
-import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
@@ -15,6 +15,7 @@ import {
   type IGameSession,
   type IHexCoordinate,
   type ILocomotionLeg,
+  type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
@@ -51,16 +52,14 @@ const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 
 interface MovementPlanningParams {
   readonly session: IGameSession | null;
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly selectedUnitId: string | null;
   readonly phase: GamePhase | undefined;
   readonly handleInteractiveHexClick: (hex: IHexCoordinate) => void;
 }
 
 interface MovementPlanningResult {
-  readonly capability: ReturnType<
-    InteractiveSession['getMovementCapability']
-  > | null;
+  readonly capability: IMovementCapability | null;
   readonly effectiveMovementMps: IEffectiveMovementMps | null;
   readonly isPlayerControlled: boolean;
   /**

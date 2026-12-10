@@ -1,32 +1,32 @@
 import { useEffect } from 'react';
 
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-interface RecoverSpectatorModeParams {
+interface RecoverSpectatorModeParams<TSession extends IGameplaySessionPort> {
   readonly isSpectatorRoute: boolean;
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: TSession | null;
   readonly isSpectatorMode: boolean;
   readonly setSpectatorMode: (
-    interactiveSession: InteractiveSession,
+    interactiveSession: TSession,
     spectatorMode: SpectatorMode,
   ) => void;
 }
 
 export function shouldBlockForSpectatorRecovery(
   isSpectatorRoute: boolean,
-  interactiveSession: InteractiveSession | null,
+  interactiveSession: IGameplaySessionPort | null,
   isSpectatorMode: boolean,
 ): boolean {
   return isSpectatorRoute && Boolean(interactiveSession) && !isSpectatorMode;
 }
 
-export function useRecoverSpectatorMode({
+export function useRecoverSpectatorMode<TSession extends IGameplaySessionPort>({
   isSpectatorRoute,
   interactiveSession,
   isSpectatorMode,
   setSpectatorMode,
-}: RecoverSpectatorModeParams): void {
+}: RecoverSpectatorModeParams<TSession>): void {
   useEffect(() => {
     if (!isSpectatorRoute || !interactiveSession || isSpectatorMode) {
       return;

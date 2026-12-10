@@ -1,4 +1,3 @@
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
   GameSide,
   IGameSession,
@@ -9,6 +8,7 @@ import type {
   IMovementRangeHex,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement';
@@ -77,7 +77,7 @@ export function resolveSelectedMovementCapability({
   selectedUnit,
   selectedUnitId,
 }: {
-  readonly interactiveSession: InteractiveSession | undefined;
+  readonly interactiveSession: IGameplaySessionPort | undefined;
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitId: string | null;
 }): IMovementCapability | null {
