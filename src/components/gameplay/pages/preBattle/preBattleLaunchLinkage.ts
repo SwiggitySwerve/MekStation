@@ -1,5 +1,5 @@
-import type { IInteractiveSessionLinkage } from '@/engine/InteractiveSession.types';
 import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import { isReplayBvTotal } from '@/replay-library/eventMetadata';
 import { calculateForceTotals } from '@/types/quickgame/QuickGameInterfaces';
@@ -42,7 +42,7 @@ export function buildPreBattleLaunchLinkage({
   encounter,
   campaignId,
   missionId,
-}: IPreBattleLaunchLinkageInput): IInteractiveSessionLinkage & {
+}: IPreBattleLaunchLinkageInput): IBattleLaunchLinkage & {
   readonly missionId?: string | null;
 } {
   const routeCampaignId = queryValue(campaignId);

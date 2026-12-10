@@ -1,7 +1,7 @@
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponStatus } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
-import { resolveCatalogDamage } from '@/simulation/runner/UnitHydrationWeapons';
+import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { missileRackSize } from '@/utils/gameplay/clusterWeapons';
 
 /**

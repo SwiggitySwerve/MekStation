@@ -1,4 +1,5 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { calculateGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
@@ -10,13 +11,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { endGame } from '@/utils/gameplay/gameSession';
 
-import type { IInteractiveSessionLinkage } from './InteractiveSession.types';
-
 export interface IFinalizeSessionOutcomeInput {
   readonly session: IGameSession;
   readonly gameConfig: IGameConfig;
   readonly startedAt: string;
-  readonly linkage: IInteractiveSessionLinkage;
+  readonly linkage: IBattleLaunchLinkage;
 }
 
 export interface IFinalizeSessionOutcomeResult {
