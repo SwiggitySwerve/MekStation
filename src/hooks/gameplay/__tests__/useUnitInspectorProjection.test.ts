@@ -147,6 +147,31 @@ describe('useUnitInspectorProjection silhouette chassis class', () => {
     expect(silhouetteClass({ tonnage, unitType, motionType })).toBe(expected);
   });
 
+  // The replay schema keeps the top-level motionType optional; the vehicle
+  // seed's motionType is required, so a support unit without the top-level
+  // field still sizes by its mode instead of throwing in render.
+  it.each([
+    [GroundMotionType.HOVER, 'Heavy'],
+    [GroundMotionType.TRACKED, 'Medium'],
+  ])(
+    'a 60 t support vehicle with only vehicleInit.motionType %s is %s',
+    (motionType, expected) => {
+      const vehicleInit = {
+        motionType,
+        originalCruiseMP: 4,
+        armor: {},
+        structure: {},
+      };
+      expect(
+        silhouetteClass({
+          tonnage: 60,
+          unitType: UnitType.SUPPORT_VEHICLE,
+          vehicleInit,
+        }),
+      ).toBe(expected);
+    },
+  );
+
   it.each([
     [39, 'Medium'],
     [75, 'Heavy'],

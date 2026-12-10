@@ -190,21 +190,68 @@ describe('check-domain-ownership', () => {
       ['vehicle-weight-class-bands'],
     ],
     [
-      'support ceiling map',
+      'one-line support ceiling map',
       'src/services/units/supportCeilings.ts',
       ['const CEILINGS = { Wheeled: 80, Tracked: 100, Hover: 50, VTOL: 30 };'],
       ['vehicle-weight-class-bands'],
     ],
     [
-      'support ceiling enum map',
+      'short tonnage name',
+      'src/stores/vehicleState.ts',
+      ["const light = t <= 39 ? 'Light' : null;"],
+      ['vehicle-weight-class-bands'],
+    ],
+    [
+      'property and suffixed tonnage names',
+      'src/stores/vehicleState.ts',
+      [
+        "if (unit.tonnage <= 59) return 'Medium';",
+        "if (maxTonnage <= 79) return 'Heavy';",
+        'const light = weight <= 39;',
+      ],
+      [
+        'vehicle-weight-class-bands',
+        'vehicle-weight-class-bands',
+        'vehicle-weight-class-bands',
+      ],
+    ],
+    [
+      'per-mode switch case',
       'src/services/units/supportCeilings.ts',
-      ['const CEILINGS = { [GroundMotionType.HOVER]: 50 };'],
+      ['  case GroundMotionType.HOVER: return 50;'],
       ['vehicle-weight-class-bands'],
     ],
   ])('vehicle bands: a %s is caught', (_name, file, lines, rules) => {
     const root = plant({ [file]: `${lines.join('\n')}\n` });
     expect(audit(root).map((hit) => hit.rule)).toEqual(rules);
   });
+
+  // One case per mode, so each ceiling literal in the pattern is pinned alone
+  // (review r2 F2: VTOL 30 -> 31 and Tracked 100 -> 101 survived one shared line).
+  it.each([
+    ['HOVER', 50],
+    ['VTOL', 30],
+    ['WHEELED', 80],
+    ['WIGE', 80],
+    ['TRACKED', 100],
+  ])(
+    'vehicle bands: the %s support ceiling %d is caught alone',
+    (mode, ceiling) => {
+      const root = plant({
+        'src/services/units/supportCeilings.ts': [
+          `  [GroundMotionType.${mode}]: ${ceiling},`,
+          `  [GroundMotionType.${mode}]: ${ceiling + 1},`,
+          `  ${mode}: ${ceiling}, NAVAL: 300,`,
+          `  ${mode}: ${ceiling + 1}, NAVAL: 300,`,
+          '',
+        ].join('\n'),
+      });
+      expect(audit(root).map((hit) => [hit.rule, hit.line])).toEqual([
+        ['vehicle-weight-class-bands', 1],
+        ['vehicle-weight-class-bands', 3],
+      ]);
+    },
+  );
 
   it.each([
     'if (heat >= 39) return 10;',
@@ -213,6 +260,23 @@ describe('check-domain-ownership', () => {
     'const small = tonnage < 50;',
     'const pixels = [39, 40];',
     'const tonnage39 = 1;',
+    // Review r2 F1 false positives: no tonnage-like name, or no motion map.
+    'if (line.length > 79) warn();',
+    'const pass = score >= 59;',
+    'if (seconds > 59) minutes++;',
+    'if (pct < 79) return;',
+    'const badge = count > 59 && show;',
+    'if (z >= 79) {}',
+    'if (fontWeight <= 39) return;',
+    'if (buttons > 59) return;',
+    'if (elapsed < 60) return;',
+    // Mek band edges (5 t steps), e.g. initiativeModifiers' heavy-or-larger gate.
+    'if (profile?.tonnage !== undefined) return profile.tonnage >= 60;',
+    'if (tonnage < 40) return WeightClass.LIGHT;',
+    'Hover: 50, // ms',
+    'VTOL: 30, // cruise kph',
+    'Tracked: 100,',
+    'const progress = { Tracked: 100 };',
   ])('vehicle bands: `%s` does not fire', (line) => {
     const root = plant({ 'src/stores/other.ts': `${line}\n` });
     expect(audit(root)).toEqual([]);
