@@ -20,6 +20,7 @@ import {
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { nonPositiveTonnageErrors } from '@/utils/validation/unitTonnage';
 import { unitOverweightErrors } from '@/utils/validation/unitWeight';
 
 import {
@@ -351,9 +352,8 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     // Tonnage validation
     if (unit.nativeAerospaceConstruction)
       errors.push(...validateAerospaceSource(unit.nativeAerospaceConstruction));
-    if (this.requiresUnitTonnage && unit.tonnage <= 0) {
-      errors.push('Tonnage must be greater than 0');
-    }
+    if (this.requiresUnitTonnage)
+      errors.push(...nonPositiveTonnageErrors(unit.tonnage));
 
     // Check total weight doesn't exceed tonnage
     if (this.requiresUnitTonnage)

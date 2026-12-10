@@ -163,6 +163,7 @@ describe('mm-data browser manifest synchronization', () => {
       },
       build: {
         afterSync: [
+          'node scripts/next/set-aside-previous-build.mjs',
           'node scripts/next/run-next.mjs build --turbopack',
           'node scripts/hydrate-next-standalone-multiplayer-server.mjs',
         ],

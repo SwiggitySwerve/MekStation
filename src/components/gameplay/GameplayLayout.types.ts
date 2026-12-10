@@ -4,7 +4,6 @@ import type {
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGmTacticalInterventionSurface } from '@/components/gameplay/TacticalActionDock';
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   Facing,
@@ -17,6 +16,10 @@ import type {
   TacticalActionHandler,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
@@ -106,7 +109,7 @@ export interface GameplayLayoutProps {
   ) => IGameplayMovementHover;
   /** Intent-first composer map surface (tactical-movement-intent-composer). */
   intentComposer?: IntentComposerMapProps;
-  interactiveSession?: InteractiveSession;
+  interactiveSession?: IGameplaySessionPort & IGameplaySessionIntents;
   physicalAttackIntent?: PhysicalAttackIntent | null;
   /** Player side controlling this UI (defaults to GameSide.Player). */
   playerSide?: GameSide;

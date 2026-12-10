@@ -88,6 +88,7 @@ export function buildCriticalSlotsFromEquipment(
       gyroType,
       armActuators,
       cockpitType,
+      configuration,
     ).forEach((name, index) => {
       slots[index] = { content: name, isSystem: true };
     });
@@ -121,7 +122,7 @@ export function buildPreviewUnitConfig(
   state: PreviewUnitState,
   walkMP: number,
   runMP: number,
-  battleValue: number,
+  battleValue: number | undefined,
 ): IUnitConfig {
   const crew = buildMechCrew(
     state.configuration,

@@ -3,6 +3,7 @@ import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { getCalculationService } from '@/services/construction/CalculationService';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
@@ -28,7 +29,7 @@ export interface BattleMechPreviewProjection {
   readonly unitConfig: IUnitConfig;
   readonly walkMP: number;
   readonly runMP: number;
-  readonly battleValue: number;
+  readonly battleValue: number | undefined;
 }
 
 export function getMovementProfile(
@@ -42,16 +43,17 @@ export function getMovementProfile(
       : 0;
   return {
     walkMP,
-    runMP: Math.ceil(walkMP * 1.5),
+    runMP: calculateRunMP(walkMP),
   };
 }
 
-function calculateBattleValue(editableMech: IEditableMech): number {
+/** A failed calculation is unavailable (undefined), never a silent 0. */
+function calculateBattleValue(editableMech: IEditableMech): number | undefined {
   try {
     return getCalculationService().calculateBattleValue(editableMech);
   } catch (error) {
     logger.warn('Failed to calculate BV:', error);
-    return 0;
+    return undefined;
   }
 }
 
@@ -66,17 +68,21 @@ function calculateBattleValue(editableMech: IEditableMech): number {
  */
 export function buildBattleMechPreviewProjection(
   state: PreviewUnitState,
-  _equipmentDefinitionsReady = true,
+  equipmentDefinitionsReady = true,
 ): BattleMechPreviewProjection {
   // Readiness is an explicit projection input because the singleton calculation
   // service's equipment-definition results change when its registry hydrates.
+  // Before readiness (or after a load failure), leave BV undefined rather than
+  // projecting a misleading 0.
   const { walkMP, runMP } = getMovementProfile(
     state.engineRating,
     state.tonnage,
     state.cockpitType,
   );
   const editableMech = buildEditableMech(state, walkMP);
-  const battleValue = calculateBattleValue(editableMech);
+  const battleValue = equipmentDefinitionsReady
+    ? calculateBattleValue(editableMech)
+    : undefined;
   const unitConfig = buildPreviewUnitConfig(state, walkMP, runMP, battleValue);
 
   return {

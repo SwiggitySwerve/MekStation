@@ -37,10 +37,12 @@ class UnitIndexShapeTest(unittest.TestCase):
         index = generate_index(FIXTURES / 'vehicles', generated_at='2026-10-31T00:00:00')
         self.assertEqual(list(index), top)
         # Mech entries carry no unitType; the family indexes add it directly after `model`
-        # (the only difference), because the loader reads the type from the index.
+        # (the only difference), because the loader reads the type from the index. Support
+        # vehicles also carry motionType: their weight class depends on it.
         expected = entry[:3] + ['unitType'] + entry[3:]
+        support = entry[:3] + ['unitType', 'motionType'] + entry[3:]
         for unit in index['units']:
-            self.assertEqual(list(unit), expected)
+            self.assertEqual(list(unit), support if unit['unitType'] == 'Support Vehicle' else expected)
 
     def test_entries_come_from_the_unit_files(self):
         index = generate_index(FIXTURES / 'vehicles', generated_at='x')
@@ -53,6 +55,7 @@ class UnitIndexShapeTest(unittest.TestCase):
                 'chassis': 'Boreas Cavalry Hovercraft',
                 'model': '(Prime)',
                 'unitType': 'Support Vehicle',
+                'motionType': 'Hover',
                 'tonnage': 0.75,
                 'techBase': 'INNER_SPHERE',
                 'year': 3015,
@@ -62,6 +65,8 @@ class UnitIndexShapeTest(unittest.TestCase):
             },
         )
         self.assertEqual(by_id['ferret-light-scout-vtol']['unitType'], 'VTOL')
+        # Only support vehicles size by movement mode (EntityWeightClass.java:80-97 at 48fcb2f64).
+        self.assertNotIn('motionType', by_id['ferret-light-scout-vtol'])
         for unit in index['units']:
             self.assertTrue((FIXTURES / 'vehicles' / unit['path']).is_file())
 
@@ -80,6 +85,35 @@ class UnitIndexShapeTest(unittest.TestCase):
         self.assertEqual(index['totalUnits'], 5)
         paths = {u['id']: u['path'] for u in index['units']}
         self.assertEqual(paths['ferret-light-scout-vtol'], '3075/sub/Ferret Light Scout VTOL.json')
+
+    def test_aerospace_entries_add_the_catalog_subtype_after_unit_type(self):
+        # A Fixed-Wing Support unit is a "Conventional Fighter" by unitType but takes
+        # support-vehicle weight classes, so the index carries the catalog subType.
+        _, entry = mech_index_shape()
+        index = generate_index(FIXTURES / 'aerospace', generated_at='x')
+        expected = entry[:3] + ['unitType', 'subType'] + entry[3:]
+        for unit in index['units']:
+            self.assertEqual(list(unit), expected)
+        self.assertEqual(
+            {u['id']: u['subType'] for u in index['units']}['boeing-jump-bomber'], 'ConventionalFighter'
+        )
+        fws = build_index_entry(
+            {'id': 'f', 'chassis': 'F', 'model': '', 'unitType': 'Conventional Fighter',
+             'subType': 'FixedWingSupport', 'tonnage': 200, 'techBase': 'INNER_SPHERE',
+             'year': 3000, 'role': '', 'rulesLevel': 'STANDARD'},
+            'f.json',
+        )
+        self.assertEqual(fws['subType'], 'FixedWingSupport')
+
+    def test_committed_family_indexes_are_fresh(self):
+        for name in ('vehicles', 'aerospace', 'capital'):
+            family = REPO_ROOT / 'public/data/units' / name
+            with self.subTest(family=name):
+                committed = (family / 'index.json').read_bytes()
+                index = json.loads(committed)
+                fresh = generate_index(family, generated_at=index['generatedAt'])
+                self.assertEqual(fresh, index)
+                self.assertEqual(json.dumps(fresh, indent=2, ensure_ascii=False).encode('utf-8'), committed.rstrip(b'\n'))
 
     def test_missing_role_is_an_empty_string_like_the_mech_index(self):
         entry = build_index_entry(

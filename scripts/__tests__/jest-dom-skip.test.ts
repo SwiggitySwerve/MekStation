@@ -193,14 +193,15 @@ describe('jest-dom usage --check', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
   };
-  const check = (listed: string[]) => {
+  const check = (listed: string[], prelude = '') => {
     const original = JSON.stringify(listed);
     fs.writeFileSync(listFile, original);
     const result = spawnSync(
       process.execPath,
       [
         '-e',
-        'process.exitCode = require(process.argv[1]).run(["--check"], process.argv[2]);',
+        prelude +
+          'process.exitCode = require(process.argv[1]).run(["--check"], process.argv[2]);',
         path.join(ROOT, 'scripts/jest/jest-dom-usage.js'),
         root,
       ],
@@ -276,6 +277,23 @@ describe('jest-dom usage --check', () => {
     expect(result.stdout.trim()).toBe(
       '1 unlisted test files could skip jest-dom (run --write)',
     );
+  });
+
+  // Without the parser the keyer keeps type-only edges and skips the extra
+  // call-argument edges, so the closure differs in both directions and a
+  // verdict from such a host is wrong (a trial worktree with no node_modules
+  // once reported a false "needs jest-dom" here).
+  it('refuses to classify when @swc/core does not load', () => {
+    write('src/plain.test.ts', 'expect(1).toBe(1);');
+    const blockSwc =
+      "const M = require('node:module'); const load = M._load;" +
+      "M._load = function (request, ...rest) { if (request === '@swc/core') throw new Error('binding missing'); return load.call(this, request, ...rest); };";
+    const result = check(['src/plain.test.ts'], blockSwc);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(
+      'cannot classify: @swc/core did not load (binding missing)',
+    );
+    expect(result.stdout).toBe('');
   });
 
   it('succeeds with count zero for a clean list', () => {

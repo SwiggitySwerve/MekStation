@@ -61,6 +61,7 @@ import {
   resetCapturedPuts,
   type CampaignRecord,
 } from './helpers/unloadFlushEvidence';
+import { WARM_PROBE_PATH } from './helpers/unloadObservation';
 
 // The original four cases isolate adoption from service-worker behavior.
 // The nested warm-worker group explicitly overrides this setting.
@@ -463,13 +464,13 @@ test.describe('browser cases standing in for engines without static routing', ()
         await waitForCleanCampaign(page);
         const controller = await probeController(
           page,
-          `/api/campaigns/${campaignId}?warm=${Date.now()}`,
+          `${WARM_PROBE_PATH}?warm=${Date.now()}`,
         );
         expect(controller.beforeFetch.controlled).toBe(true);
         expect(controller.afterFetch).toEqual(controller.beforeFetch);
         expect(controller.afterFetch.state).toBe('activated');
         expect(controller.afterFetch.scriptURL).toMatch(
-          /\/service-worker\.js$/,
+          /\/service-worker\.js\?build=[^&#]+$/,
         );
         expect(controller.warmFetchStatus).toBe(200);
         expect(controller.activeState).toBe('activated');

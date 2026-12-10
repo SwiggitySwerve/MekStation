@@ -81,7 +81,7 @@ Converts canonical unit data to game engine format (`src/engine/adapters/Compend
 
 - **Weapon resolution**: `getWeaponData` prefers official catalog lookup, then the static 16-weapon `WEAPON_DATABASE` fallback
 - **Location Mapping**: `LOCATION_KEY_MAP` in `CompendiumAdapter.armor.ts` converts uppercase keys (HEAD, CENTER_TORSO) to lowercase (head, center_torso)
-- **Structure Lookup**: `getStructureForTonnage` uses `STANDARD_STRUCTURE_TABLE` from `src/utils/gameplay/damage`
+- **Structure Lookup**: `mechStructureByLocation` in `src/simulation/runner/UnitHydrationArmor.ts` (shared with the simulation runner) reads `getStructurePoints` / `STRUCTURE_POINTS_TABLE` from `src/types/construction/InternalStructureType.ts`
 - **Armor Extraction**: Handles both simple (number) and complex (front/rear) armor values
 - **Movement Calculation**: `calculateMovement` in `CompendiumAdapter.movement.ts` derives runMP (ceil(walk × 1.5)) and jumpMP
 - **Async/Sync Adaptation**: `adaptUnit` (async; canonical miss returns null; unsupported `custom-*` refs throw) and `adaptUnitFromData` (sync)
@@ -611,19 +611,32 @@ The CompendiumAdapter SHALL convert uppercase location keys to lowercase with un
 
 ### Requirement: CompendiumAdapter Structure Lookup
 
-The CompendiumAdapter SHALL use STANDARD_STRUCTURE_TABLE to determine hit points by tonnage.
+The CompendiumAdapter SHALL build BattleMech internal structure with `mechStructureByLocation(tonnage, configuration)`, the builder the simulation runner also uses, which reads the `STRUCTURE_POINTS_TABLE` owner (MegaMek `Mek.autoSetInternal`, 10-200 tons).
 
 #### Scenario: Structure lookup for 50-ton mech
 
 - **GIVEN** CompendiumAdapter is processing a 50-ton unit
-- **WHEN** `getStructureForTonnage(50)` is called
+- **WHEN** `mechStructureByLocation(50, 'Biped')` is called
 - **THEN** structure object is returned with head = 3, center_torso = 16, left_torso = 12, right_torso = 12, left_arm = 8, right_arm = 8, left_leg = 12, right_leg = 12
 
 #### Scenario: Structure lookup for invalid tonnage
 
 - **GIVEN** CompendiumAdapter is processing a unit with invalid tonnage (e.g., 37)
-- **WHEN** `getStructureForTonnage(37)` is called
+- **WHEN** `mechStructureByLocation(37, 'Biped')` is called
 - **THEN** fallback structure for 50 tons is returned
+
+#### Scenario: Quad and tripod legs take leg structure
+
+- **GIVEN** an 80-ton Quad or QuadVee, or a Tripod
+- **WHEN** its structure is built
+- **THEN** the quad front legs (left_arm/right_arm) get the leg value, 17 at 80 tons, per `QuadMek.setInternal`
+- **AND** a tripod also gets `center_leg` at the leg value, per `TripodMek.setInternal`
+
+#### Scenario: Superheavy structure
+
+- **GIVEN** a 200-ton BattleMech
+- **WHEN** its structure is built
+- **THEN** head = 4, center_torso = 60, side torsos = 42, arms = 33, legs = 42
 
 ### Requirement: CompendiumAdapter Armor Extraction
 
@@ -1186,7 +1199,7 @@ console.log(mediumLaser?.shortRange); // 3
 - **Unit Services**: Uses `CanonicalUnitService` (`GET /api/catalog`, `GET /api/units?id=`) for unit index and detail
 - **Equipment Services**: Uses `EquipmentLookupService` (`GET /api/equipment/catalog`, `GET /api/equipment?id=`) for catalog definitions
 - **Game Session Interfaces**: Uses `GameSide`, `LockState`, `Facing`, `MovementType` enums
-- **Damage System**: Uses `STANDARD_STRUCTURE_TABLE` for structure lookup
+- **Construction Types**: Uses `STRUCTURE_POINTS_TABLE` (via `mechStructureByLocation`) for structure lookup
 
 ### Used By
 

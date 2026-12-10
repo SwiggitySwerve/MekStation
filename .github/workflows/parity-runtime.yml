@@ -116,7 +116,8 @@ jobs:
           start=$(date -u +%s)
           status=0
           # A run measures exactly one family; the gate below gets the same --family.
-          node "$entry" --out "$PARITY_RUNTIME_OUTPUT" --family "$FAMILY" || status=$?
+          # --shards 2 splits each concurrent capture across 2 Jest processes (4 total on the 4-vCPU runner).
+          node "$entry" --out "$PARITY_RUNTIME_OUTPUT" --family "$FAMILY" --shards 2 || status=$?
           end=$(date -u +%s)
           # What the ports' acceptance compares against the local run: the
           # checked-out SHA, Node version and runner image, written even when

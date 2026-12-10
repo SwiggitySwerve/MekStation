@@ -6,6 +6,10 @@
  * Evidence: contract-lifecycle/S1B-EDIT-PATH-TIMING.md, "Follow-up Task 1"
  * and "Task 1b": eight replacement cases red on 995a870a3, all twelve
  * legacy cases green on 1b13a167c. Matching caches remain controls.
+ *
+ * S1b adds the v2-slot cases: a campaign whose contract needs newer rules
+ * rehydrates from its local lifecycle slot, and the server refuses the load
+ * (426). The refusal is shown once; it is not retried, edited or written.
  */
 import { act, renderHook } from '@testing-library/react';
 import { readFileSync } from 'fs';
@@ -15,7 +19,12 @@ import { useStore } from 'zustand';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  LIFECYCLE_UNSUPPORTED_CODE,
+  lifecycleRefusalBody,
+} from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
@@ -31,18 +40,26 @@ import {
 import { createCampaign } from '@/types/campaign/Campaign';
 
 type Shape = 'sweep' | 'populated';
-type Version = 'unversioned' | 'v1';
+type Version = 'unversioned' | 'v1' | 'v2-slot';
 type CacheKey = 'matching' | 'unkeyed' | 'stale';
 
-const cases = (['sweep', 'populated'] as const).flatMap((shape) =>
-  (['unversioned', 'v1'] as const).flatMap((version) =>
-    (['matching', 'unkeyed', 'stale'] as const).map((cache) => ({
-      shape,
-      version,
-      cache,
-    })),
+const cases: Array<{ shape: Shape; version: Version; cache: CacheKey }> = [
+  ...(['sweep', 'populated'] as const).flatMap((shape) =>
+    (['unversioned', 'v1'] as const).flatMap((version) =>
+      (['matching', 'unkeyed', 'stale'] as const).map((cache) => ({
+        shape,
+        version,
+        cache,
+      })),
+    ),
   ),
-);
+  // S1b: the browser holds the newer-rules campaign in its lifecycle slot.
+  ...(['sweep', 'populated'] as const).map((shape) => ({
+    shape,
+    version: 'v2-slot' as const,
+    cache: 'matching' as const,
+  })),
+];
 
 function campaignFixture(shape: Shape, version: Version) {
   const pack = JSON.parse(
@@ -88,6 +105,10 @@ function campaignFixture(shape: Shape, version: Version) {
       ]),
     };
   }
+  if (version === 'v2-slot') {
+    const contract = stagedContract();
+    campaign = { ...campaign, missions: new Map([[contract.id, contract]]) };
+  }
 
   return {
     campaign,
@@ -97,6 +118,24 @@ function campaignFixture(shape: Shape, version: Version) {
 
 function savedResponse(record: SerializedCampaign): Response {
   return { ok: true, status: 200, json: async () => record } as Response;
+}
+
+/** The server's reader gate: this build reads rules 1, the record needs 2. */
+function refusedResponse(): Response {
+  return {
+    ok: false,
+    status: 426,
+    json: async () =>
+      lifecycleRefusalBody({
+        kind: 'refuse',
+        status: 426,
+        code: LIFECYCLE_UNSUPPORTED_CODE,
+        reason: 'lifecycle-rules-unsupported',
+        requiredLifecycleRules: 2,
+        readerLifecycleRules: 1,
+        source: 'stored',
+      }),
+  } as Response;
 }
 
 function setCacheKey(
@@ -145,17 +184,31 @@ test.each(cases)(
         if (String(input) !== endpoint) {
           throw new Error(`Unexpected network request: ${String(input)}`);
         }
+        if (version === 'v2-slot') return refusedResponse();
         return savedResponse(record);
       });
 
-    // Save through production code before simulating a document reload.
     const initial = useCampaignStore();
     initial.setState({ campaign });
-    const saved = await useCampaignPersistenceStore.getState().saveCampaign();
-    expect(saved.status).toBe('saved');
-    expect(fetchSpy.mock.calls.map(([, init]) => init?.method)).toEqual([
-      'PUT',
-    ]);
+    if (version === 'v2-slot') {
+      // Written by a newer build: the persist storage keeps it in the slot,
+      // and the cache key names the row that build saved. This build never
+      // fabricates a successful v2 save.
+      expect(localStorage.getItem('campaign-store.lifecycle')).toContain(
+        'lifecycleRulesVersion',
+      );
+      initial.getState().setCachedCampaignKey({
+        instanceId: record.instanceId,
+        revision: record.version,
+      });
+    } else {
+      // Save through production code before simulating a document reload.
+      const saved = await useCampaignPersistenceStore.getState().saveCampaign();
+      expect(saved.status).toBe('saved');
+      expect(fetchSpy.mock.calls.map(([, init]) => init?.method)).toEqual([
+        'PUT',
+      ]);
+    }
     setCacheKey(initial, cache, record);
 
     useCampaignPersistenceStore.getState().reset();
@@ -163,6 +216,7 @@ test.each(cases)(
     fetchSpy.mockClear();
     const store = useCampaignStore();
     expect(store.getState().rehydratedCampaignId).toBe(campaign.id);
+    const rehydrated = store.getState().campaign;
     expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
 
     const timerSpy = jest.spyOn(globalThis, 'setTimeout');
@@ -202,7 +256,13 @@ test.each(cases)(
         await jest.advanceTimersByTimeAsync(3000);
       });
 
-      expect(afterLoad.saveState).toBe('saved');
+      if (version === 'v2-slot') {
+        expect(afterLoad.saveState).toBe('error');
+        expect(afterLoad.saveRefusal?.code).toBe(LIFECYCLE_UNSUPPORTED_CODE);
+        expect(store.getState().campaign).toBe(rehydrated);
+      } else {
+        expect(afterLoad.saveState).toBe('saved');
+      }
       expect(afterLoad.dirty).toBe(false);
       expect(afterLoad.editSeq).toBe(0);
       expect(transitions.length).toBeGreaterThan(0);

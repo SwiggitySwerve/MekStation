@@ -9,7 +9,7 @@
   "era": "AGE_OF_WAR",
   "year": 2536,
   "tonnage": 200,
-  "weightClass": "ASSAULT",
+  "weightClass": "SMALL_CRAFT",
   "motionType": "SPHEROID",
   "movement": {
     "safeThrust": 4,

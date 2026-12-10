@@ -10,18 +10,24 @@
 import React, { useMemo, useState } from 'react';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { getInstalledArmorAllocation } from '@/utils/construction/vehicle/armor';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { getVehicleArmorEditorFigures } from '@/utils/construction/vehicle/editorArmor';
+import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 import { formatTons } from '@/utils/formatting';
 
+import {
+  EQUIPMENT_DATA_UNAVAILABLE_TEXT,
+  getBattleValueReadout,
+  getEquipmentDataUnavailableReason,
+} from '../shared/unitStatStatus';
 import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
 import { VehicleBVBreakdownDialog } from './VehicleBVBreakdownDialog';
 import {
@@ -71,7 +77,9 @@ type VehicleStatusStoreState = Pick<
   | 'secondaryTurret'
   | 'barRating'
   | 'equipment'
-  | 'crewSize'
+  | 'isTrailer'
+  | 'techBaseMode'
+  | 'chassisTechBase'
   | 'structureType'
   | 'powerAmpWeight'
 >;
@@ -112,7 +120,7 @@ function getCompactStatusClass(status: StatusLevel): string {
   return 'text-text-theme-secondary';
 }
 
-function calculateWeightBreakdown(
+export function calculateWeightBreakdown(
   state: Pick<
     VehicleStatusStoreState,
     | 'unitType'
@@ -141,11 +149,8 @@ function calculateWeightBreakdown(
   catalogReady: boolean,
 ): VehicleWeightBreakdown {
   // Before catalog readiness, mounted definitions remain unresolved.
-  const lookup = getEquipmentLookupService();
   return computeVehicleWeightBreakdown(state, (equipmentId, isAmmo) =>
-    catalogReady
-      ? lookup.getMountedById(equipmentId, isAmmo === true)
-      : undefined,
+    resolveCatalogMountedEquipment(equipmentId, isAmmo, catalogReady),
   );
 }
 
@@ -220,7 +225,8 @@ function computeBvBreakdown(
   }
 }
 
-function validateStatusBarState(
+/** The status bar's validation of current store facts (exported for its tests). */
+export function validateStatusBarState(
   state: Pick<
     VehicleStatusStoreState,
     | 'unitType'
@@ -237,12 +243,30 @@ function validateStatusBarState(
     | 'baseChassisSecondaryTurretWeight'
     | 'armorType'
     | 'armorAllocation'
-    | 'crewSize'
     | 'structureType'
+    | 'year'
+    | 'techBase'
+    | 'techBaseMode'
+    | 'chassisTechBase'
+    | 'engineRating'
+    | 'equipment'
+    | 'isTrailer'
+    | 'transporters'
+    | 'barRating'
+    | 'usesBarArmor'
+    | 'armorTechRating'
   >,
   weights: VehicleWeightBreakdown,
 ): VehicleValidation {
   return validateVehicleConstruction({
+    // The shared source rules and total-mass rule (3.2-vd 4a-1), read from the
+    // current store facts; crew is derived and is not validated.
+    sourceRules: projectEditorVehicleSourceRuleInput({
+      ...state,
+      armorAllocation: state.armorAllocation as Record<string, number>,
+    }),
+    totalWeight:
+      weights.remaining === null ? null : state.tonnage - weights.remaining,
     weightCalculationComplete: weights.isComplete,
     unitType: state.unitType,
     hasNoControlSystems: state.hasNoControlSystems,
@@ -264,7 +288,6 @@ function validateStatusBarState(
     secondaryTurretStructureWeight: weights.secondaryTurret,
     armorType: state.armorType,
     armorAllocation: state.armorAllocation as Record<string, number>,
-    crewSize: state.crewSize,
     energyWeaponWeight: weights.energyWeapons,
     // Derived like the turret weight: the bar installs (and charges) the
     // amplifiers the energy weapons require.
@@ -303,7 +326,9 @@ function useVehicleStatusStoreState(): VehicleStatusStoreState {
     armorTechRating: useVehicleStore((s) => s.armorTechRating),
     usesBarArmor: useVehicleStore((s) => s.usesBarArmor),
     equipment: useVehicleStore((s) => s.equipment),
-    crewSize: useVehicleStore((s) => s.crewSize),
+    isTrailer: useVehicleStore((s) => s.isTrailer),
+    techBaseMode: useVehicleStore((s) => s.techBaseMode),
+    chassisTechBase: useVehicleStore((s) => s.chassisTechBase),
     structureType: useVehicleStore((s) => s.structureType),
     powerAmpWeight: useVehicleStore((s) => s.powerAmpWeight),
   };
@@ -337,11 +362,18 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     armorTechRating,
     usesBarArmor,
     equipment,
-    crewSize,
+    isTrailer,
+    techBaseMode,
+    chassisTechBase,
     structureType,
     powerAmpWeight,
   } = storeState;
-  const { isReady: catalogReady } = useEquipmentRegistry();
+  const {
+    isReady: catalogReady,
+    status: catalogStatus,
+    error: catalogError,
+  } = useEquipmentRegistry();
+  const catalogFailed = catalogStatus === 'failed';
 
   const weightBreakdown = useMemo(
     () =>
@@ -433,22 +465,25 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
   // @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
   const bvBreakdown = useMemo(
     () =>
-      computeBvBreakdown({
-        unitType,
-        hasEnvironmentalSealing,
-        hasFlotationHull,
-        motionType,
-        tonnage,
-        cruiseMP,
-        armorType,
-        armorAllocation,
-        structureType,
-        turret,
-        secondaryTurret,
-        barRating,
-        equipment,
-      }),
+      catalogFailed
+        ? null
+        : computeBvBreakdown({
+            unitType,
+            hasEnvironmentalSealing,
+            hasFlotationHull,
+            motionType,
+            tonnage,
+            cruiseMP,
+            armorType,
+            armorAllocation,
+            structureType,
+            turret,
+            secondaryTurret,
+            barRating,
+            equipment,
+          }),
     [
+      catalogFailed,
       unitType,
       hasEnvironmentalSealing,
       hasFlotationHull,
@@ -484,8 +519,18 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
           baseChassisSecondaryTurretWeight,
           armorType,
           armorAllocation,
-          crewSize,
           structureType,
+          year,
+          techBase,
+          techBaseMode,
+          chassisTechBase,
+          engineRating,
+          equipment,
+          isTrailer,
+          transporters,
+          barRating,
+          usesBarArmor,
+          armorTechRating,
         },
         weightBreakdown,
       ),
@@ -503,15 +548,29 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       baseChassisSecondaryTurretWeight,
       armorType,
       armorAllocation,
-      crewSize,
       structureType,
       weightBreakdown,
       engineTechRating,
+      year,
+      techBase,
+      techBaseMode,
+      chassisTechBase,
+      engineRating,
+      equipment,
+      isTrailer,
+      transporters,
+      barRating,
+      usesBarArmor,
+      armorTechRating,
     ],
   );
 
   const massPending =
-    !catalogReady && weightBreakdown.unresolvedMountIds.length > 0;
+    !catalogReady &&
+    !catalogFailed &&
+    weightBreakdown.unresolvedMountIds.length > 0;
+  const massUnavailable =
+    catalogFailed && weightBreakdown.unresolvedMountIds.length > 0;
   const validationStatus: StatusLevel = validationResult.isValid
     ? 'success'
     : validationResult.errors.length
@@ -522,6 +581,8 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     armorStats,
     armorStatus: getArmorStatus(armorStats.unallocated),
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage: catalogError?.message,
     flankMP: computeFlankMP(storeState.cruiseMP),
     motionLabel: MOTION_LABELS[storeState.motionType],
     validationResult,
@@ -530,16 +591,26 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       ? 'OK'
       : validationResult.errors.length
         ? `${validationResult.errors.length} err`
-        : massPending
-          ? 'Loading'
-          : 'Incomplete',
+        : massUnavailable
+          ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
+          : massPending
+            ? 'Loading'
+            : 'Incomplete',
     validationHint: validationResult.isValid
       ? 'passes'
-      : (validationResult.errors[0]?.ruleId ?? 'Mass unavailable'),
-    weightText: formatVehicleWeight(weightBreakdown.remaining, massPending),
+      : (validationResult.errors[0]?.ruleId ??
+        (massUnavailable
+          ? getEquipmentDataUnavailableReason(catalogError?.message)
+          : 'Mass unavailable')),
+    weightText: formatVehicleWeight(
+      weightBreakdown.remaining,
+      massPending,
+      massUnavailable,
+    ),
     turretMountedText: formatVehicleWeight(
       weightBreakdown.turretMounted,
       massPending,
+      massUnavailable,
     ),
     weightBreakdown,
     weightStatus: getWeightStatus(weightBreakdown.remaining),
@@ -564,6 +635,8 @@ export function VehicleStatusBar({
     armorStats,
     armorStatus,
     bvBreakdown,
+    catalogFailed,
+    catalogErrorMessage,
     cruiseMP,
     equipment,
     flankMP,
@@ -577,6 +650,11 @@ export function VehicleStatusBar({
     weightBreakdown,
     weightStatus,
   } = viewState;
+  const bvReadout = getBattleValueReadout(
+    bvBreakdown?.final,
+    catalogFailed,
+    catalogErrorMessage,
+  );
 
   // Run full VAL-VEHICLE-* validation — result surfaced in status bar
   if (compact) {
@@ -596,14 +674,18 @@ export function VehicleStatusBar({
         <span className={getCompactStatusClass(weightStatus)}>
           {weightText} free
         </span>
-        {bvBreakdown && (
+        {bvBreakdown ? (
           <span
             className="text-text-theme-primary font-medium"
             title="Battle Value"
           >
-            BV {bvBreakdown.final}
+            BV {bvReadout.text}
           </span>
-        )}
+        ) : bvReadout.unavailableReason ? (
+          <span className="text-warning font-medium" title={bvReadout.detail}>
+            BV {bvReadout.text}
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -658,7 +740,7 @@ export function VehicleStatusBar({
       <StatusItem label="Equipment" value={equipment.length} subValue="items" />
 
       {/* Battle Value — final + defensive/offensive split; click opens dialog */}
-      {bvBreakdown && (
+      {bvBreakdown ? (
         <button
           type="button"
           onClick={() => setBvDialogOpen(true)}
@@ -668,11 +750,18 @@ export function VehicleStatusBar({
         >
           <StatusItem
             label="BV"
-            value={bvBreakdown.final}
+            value={bvReadout.text}
             subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
           />
         </button>
-      )}
+      ) : bvReadout.unavailableReason ? (
+        <StatusItem
+          label="BV"
+          value={bvReadout.text}
+          subValue={bvReadout.unavailableReason}
+          status={bvReadout.status}
+        />
+      ) : null}
 
       <StatusItem
         label="Valid"

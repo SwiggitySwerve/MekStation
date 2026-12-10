@@ -1,11 +1,9 @@
 ﻿import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IConventionalFighter } from '@/types/unit/AerospaceInterfaces';
 
-import {
-  FWS_LARGE_THRESHOLD,
-  validateFixedWingSupport,
-} from '@/utils/construction/aerospace/fixedWingSupport';
+import { validateFixedWingSupport } from '@/utils/construction/aerospace/fixedWingSupport';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { FIXED_WING_SUPPORT_MEDIUM_MAX_TONS } from '@/utils/construction/vehicle/engine';
 
 import { ConventionalFighterUnitHandler } from './ConventionalFighterUnitHandler';
 import {
@@ -31,7 +29,9 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
       isFixedWingSupport: true,
       // Preserve published BV for already-loadable small/medium FWS sources.
       isSupportVehicle:
-        document.tonnage > FWS_LARGE_THRESHOLD ? true : undefined,
+        document.tonnage > FIXED_WING_SUPPORT_MEDIUM_MAX_TONS
+          ? true
+          : undefined,
     };
     return fields;
   }

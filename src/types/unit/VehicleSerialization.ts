@@ -15,7 +15,8 @@ const turretSchema = z
   .nullable();
 export const vehicleEditorSchema = z.object({
   name: z.string(),
-  weightClass: z.enum(WeightClass),
+  // Written from the owner for older builds, which require it; never read back (3.2.7).
+  weightClass: z.enum(WeightClass).optional(),
   flankMP: z.number().nonnegative(),
   armorTonnage: z.number().nonnegative(),
   turret: turretSchema,
@@ -27,7 +28,8 @@ export const vehicleEditorSchema = z.object({
   isAmphibious: z.boolean(),
   hasTrailerHitch: z.boolean(),
   structureType: z.enum(VehicleStructureType),
-  crewSize: z.number().int().nonnegative(),
+  // Derived crew (3.2-vd 4a-1); omitted while unknown. Restore re-derives it.
+  crewSize: z.number().int().nonnegative().optional(),
   passengerSlots: z.number().int().nonnegative(),
   barRating: z.number().nullable(),
   powerAmpWeight: z.number().nonnegative(),

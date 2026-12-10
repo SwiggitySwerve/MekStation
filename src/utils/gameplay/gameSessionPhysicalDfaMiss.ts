@@ -47,6 +47,7 @@ export function appendDfaMissFallDamage(
     attackerTonnage,
     attackerFacing,
     d6Roller,
+    { isTripod: session.currentState.units[attackerId]?.isTripod },
   );
 
   let currentSession = session;

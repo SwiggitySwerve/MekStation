@@ -22,7 +22,6 @@ import {
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -170,9 +169,6 @@ export interface VehicleState
   /** Vehicle tonnage */
   tonnage: number;
 
-  /** Weight class (derived from tonnage) */
-  readonly weightClass: WeightClass;
-
   /** Tech base */
   readonly techBase: TechBase;
 
@@ -269,8 +265,11 @@ export interface VehicleState
   /** Internal structure type */
   structureType: VehicleStructureType;
 
-  /** Crew size (at least the computed minimum) */
-  crewSize: number;
+  /**
+   * Required crew, derived from the design (Compute.getFullCrewSize); never an
+   * input. Null is unknown: the catalog is not ready or a mount is unresolved.
+   */
+  crewSize: number | null;
 
   /** Passenger slots (beyond minimum crew) */
   passengerSlots: number;
@@ -349,7 +348,6 @@ export interface VehicleActions
 
   // Construction fields
   setStructureType: (structureType: VehicleStructureType) => void;
-  setCrewSize: (crewSize: number) => void;
   setPassengerSlots: (passengerSlots: number) => void;
   setBarRating: (barRating: number | null) => void;
   /**
@@ -405,17 +403,6 @@ export function generateVehicleId(): string {
 }
 
 /**
- * Determine weight class from tonnage for vehicles
- */
-function getVehicleWeightClass(tonnage: number): WeightClass {
-  if (tonnage <= 19) return WeightClass.LIGHT;
-  if (tonnage <= 39) return WeightClass.MEDIUM;
-  if (tonnage <= 59) return WeightClass.HEAVY;
-  if (tonnage <= 100) return WeightClass.ASSAULT;
-  return WeightClass.SUPERHEAVY;
-}
-
-/**
  * Create default vehicle state
  */
 export function createDefaultVehicleState(
@@ -454,7 +441,6 @@ export function createDefaultVehicleState(
     year: 3145,
     rulesLevel: RulesLevel.STANDARD,
     tonnage: options.tonnage,
-    weightClass: getVehicleWeightClass(options.tonnage),
     techBase: options.techBase,
 
     // Unit Type & Configuration

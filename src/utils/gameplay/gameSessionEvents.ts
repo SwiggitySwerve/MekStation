@@ -1,15 +1,16 @@
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameEvent, IGameSession, IGameState } from '@/types/gameplay';
 
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { logger } from '@/utils/logger';
 
-import { deriveFoldedState, deriveState } from './gameState';
+import { applyEvent, deriveFoldedState, deriveState } from './gameState';
 import {
   describeEventLog,
   describeFoldRevision,
   foldRevisionMatches,
   NOT_FOLDED,
   readFoldRevision,
+  stampFoldRevision,
 } from './gameState/foldRevision';
 
 export class GameEventIdCollisionError extends Error {
@@ -92,8 +93,10 @@ function reportUnownedAppend(session: IGameSession): void {
  * Identical redelivery is a no-op, including JSON-transported events with
  * reordered keys. Conflicting ids and non-increasing new sequences are
  * corruption, not retries. Gaps are allowed; only ordering is enforced here.
- * The new state is always the full fold of the extended log; a session the
- * owner did not produce is reported first (isOwnedGameSession). A state
+ * On a session the owner produced (isOwnedGameSession), the new state is the
+ * held fold with only the new event applied: the reducer is a left fold, and
+ * the stamp ties the held state to this very log. A session the owner did not
+ * produce is reported, then refolded from its full event log. A state
  * marked as set outside the fold (markNotFolded) is refused, in every build:
  * refolding its events would silently drop whatever set it.
  * @spec openspec/changes/fix-p2p-guest-reconnect-baseline/specs/multiplayer-sync/spec.md
@@ -121,9 +124,20 @@ export function appendEvent(
       describeEventLog(session.events),
     );
   }
-  if (!isOwnedGameSession(session)) reportUnownedAppend(session);
   const events = [...session.events, event];
-  const currentState = deriveFoldedState(session.id, events);
+  let currentState: IGameState;
+  if (isOwnedGameSession(session)) {
+    currentState = applyEvent(session.currentState, event);
+    // A no-op handler returns its input: copy it, so the held state keeps
+    // its own stamp for any other append from the same session.
+    if (currentState === session.currentState) {
+      currentState = { ...currentState };
+    }
+    stampFoldRevision(currentState, events);
+  } else {
+    reportUnownedAppend(session);
+    currentState = deriveFoldedState(session.id, events);
+  }
 
   return {
     ...session,

@@ -13,6 +13,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
@@ -41,7 +42,7 @@ import { SpaceStationType } from './SpaceStationUnitHandler.types';
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
@@ -158,11 +159,14 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<ISpaceStation>,
   ): ISpaceStation {
-    return combineAssaultUnitFields<ISpaceStation>({
+    return combineCommonUnitFields<ISpaceStation>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'space-station',
       unitType: UnitType.SPACE_STATION,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.SPACE_STATION,
+      }),
     });
   }
 

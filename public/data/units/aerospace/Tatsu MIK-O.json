@@ -9,7 +9,7 @@
   "era": "CLAN_INVASION",
   "year": 3063,
   "tonnage": 70,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 5,

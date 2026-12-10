@@ -455,7 +455,7 @@ describe('delegated site: gameStateReducer getSurvivingUnitsForSide', () => {
     }
   });
 
-  it('checkVictoryConditions: the turn-limit force count follows the frozen formula', () => {
+  it('checkVictoryConditions: the turn limit is a draw while both sides keep a unit', () => {
     const config: IGameConfig = {
       mapRadius: 5,
       turnLimit: 1,
@@ -478,7 +478,7 @@ describe('delegated site: gameStateReducer getSurvivingUnitsForSide', () => {
         v: checkVictoryConditions(state, config),
       }).toEqual({
         at: label(flags),
-        v: beforeSurvives(flags) ? 'draw' : GameSide.Opponent,
+        v: 'draw',
       });
     }
   });

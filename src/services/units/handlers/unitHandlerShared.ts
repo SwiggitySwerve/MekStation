@@ -5,10 +5,6 @@ import type {
 } from '@/types/unit/BaseUnitInterfaces';
 import type { IUnitValidateResult } from '@/types/unit/UnitTypeHandler';
 
-import {
-  getThresholdWeightClass,
-  getUnitIndexWeightClass,
-} from '@/services/units/unitWeightClass';
 import { Era, TechBase, RulesLevel, WeightClass } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -187,30 +183,6 @@ export function combineCommonUnitFields<TUnit>({
     }),
     ...typeSpecificFields,
   } as TUnit;
-}
-
-export function combineAssaultUnitFields<TUnit>(
-  options: Omit<CombinedCommonUnitFieldOptions, 'weightClass'>,
-): TUnit {
-  return combineCommonUnitFields<TUnit>({
-    ...options,
-    weightClass: WeightClass.ASSAULT,
-  });
-}
-
-export function getAerospaceWeightClass(tonnage: number): WeightClass {
-  return getThresholdWeightClass(
-    tonnage,
-    [
-      { maxTonnage: 45, weightClass: WeightClass.LIGHT },
-      { maxTonnage: 70, weightClass: WeightClass.MEDIUM },
-    ],
-    WeightClass.HEAVY,
-  );
-}
-
-export function getVehicleWeightClass(tonnage: number): WeightClass {
-  return getUnitIndexWeightClass(tonnage);
 }
 
 export { pushTonnageRangeErrors } from '@/utils/validation/unitTonnage';

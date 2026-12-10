@@ -10,7 +10,7 @@
  * nothing that computes BV is mocked, spied results are returned unchanged, and nothing here changes the status read.
  *
  * A failed sheet calculation is NEVER recorded as a value. recordSheetPreview.logic's calculateBattleValue
- * catches a throw and returns 0, and extractHeader does `battleValue || 0`, so a calculation
+ * catches a throw and returns undefined, and extractHeader does `battleValue || 0`, so a calculation
  * failure (or a registry that is not ready) reaches the sheet as a plain 0. The mechBV probe from ./install-mocks (the one
  * the status observer uses) sees the calculation the preview made: a missing call, a thrown call, or a BV that is not the
  * one the sheet was handed is a harness failure (ObservationError, stage 'preview'), so the unit becomes an
@@ -75,8 +75,9 @@ export function createPreviewObserver() {
       return checkSheetCalculation(header, probe.bv);
     } finally {
       cleanup();
-      // The getContext jest.fn from jest.setup.js records every canvas, which keeps this unit's unmounted PreviewTab
-      // tree reachable. Setup's beforeEach clear runs once for the capture's one test, so clear it per unit.
+      // A getContext mock records every canvas, which keeps this unit's unmounted PreviewTab tree reachable, and
+      // setup's beforeEach clear runs once for the capture's one test. jest.setup.js's stub is a plain function
+      // (§187), so this clear only matters if a mock is installed over it.
       HTMLCanvasElement.prototype.getContext.mockClear?.();
     }
   }

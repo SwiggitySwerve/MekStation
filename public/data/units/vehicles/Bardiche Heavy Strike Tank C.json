@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3143,
   "tonnage": 70,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 5,
@@ -136,6 +136,7 @@
       "location": "BODY"
     }
   ],
+  "clanEngine": false,
   "armorTechRating": 0,
   "mulId": 8049,
   "role": "Missile Boat",
@@ -160,6 +161,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "INNER_SPHERE"
+    "chassis": "INNER_SPHERE",
+    "armor": "INNER_SPHERE"
   }
 }

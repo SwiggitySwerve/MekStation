@@ -19,6 +19,7 @@ export function GameplayTopBand({
   session,
   shellMode,
   playerSide,
+  isHiddenFromViewer,
   selectedUnitId,
   onUnitSelect,
   isNarrow,
@@ -30,6 +31,7 @@ export function GameplayTopBand({
   readonly session: IGameSession;
   readonly shellMode: ShellMode;
   readonly playerSide: GameSide;
+  readonly isHiddenFromViewer: (unitId: string) => boolean;
   readonly selectedUnitId: string | null;
   readonly onUnitSelect: (unitId: string | null) => void;
   readonly isNarrow: boolean;
@@ -47,6 +49,7 @@ export function GameplayTopBand({
         playerSide={playerSide}
         turn={session.currentState.turn}
         phase={session.currentState.phase}
+        isHiddenFromViewer={isHiddenFromViewer}
         selectedUnitId={selectedUnitId}
         onUnitSelect={onUnitSelect}
         drawer={

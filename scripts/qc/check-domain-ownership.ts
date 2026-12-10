@@ -18,6 +18,7 @@ import {
   type IImportBoundaryExceptionGroup,
 } from './gameplay-view-boundary.exceptions';
 import {
+  declaredSymbolNames,
   importSpecifiers,
   listCodeFiles,
   parseSource,
@@ -46,6 +47,14 @@ export interface IImportBoundaryRule {
   readonly exceptions: readonly IImportBoundaryExceptionGroup[];
 }
 
+export interface IDefinitionOwnershipRule {
+  readonly id: string;
+  readonly why: string;
+  readonly scope: readonly string[];
+  readonly symbols: readonly string[];
+  readonly allow: readonly string[];
+}
+
 export interface IOwnershipViolation {
   readonly rule: string;
   readonly file: string;
@@ -58,10 +67,32 @@ const EXCEPTIONS_FILE = 'scripts/qc/gameplay-view-boundary.exceptions.ts';
 export function isTestFile(rel: string): boolean {
   return (
     /(^|\/)__tests__\//.test(rel) ||
+    /(^|\/)__mocks__\//.test(rel) ||
+    /\.mock\.[cm]?[jt]sx?$/.test(rel) ||
     /\.(test|spec)\.[cm]?[jt]sx?$/.test(rel) ||
     /\.test-helpers\.[cm]?[jt]sx?$/.test(rel)
   );
 }
+
+// Each per-mode support Medium ceiling is written once here, so the bare-key and
+// enum-key forms of the band rule below can't drift apart.
+const MODE_KEY = String.raw`(?:HOVER|Hover|VTOL|WHEELED|Wheeled|WIGE|WiGE|TRACKED|Tracked|NAVAL|Naval|HYDROFOIL|Hydrofoil|SUBMARINE|Submarine|RAIL|Rail|MAGLEV|Maglev)`;
+const CEILING_SEP = String.raw`['"\]]*\s*:\s*(?:return\s+)?`;
+const MODE_CEILING = String.raw`(?:(?:HOVER|Hover)${CEILING_SEP}50|VTOL${CEILING_SEP}30|(?:WHEELED|Wheeled|WIGE|WiGE)${CEILING_SEP}80|(?:TRACKED|Tracked)${CEILING_SEP}100)(?![\d.])`;
+const VEHICLE_BAND_PATTERN = new RegExp(
+  [
+    // A tonnage-like name at a band edge (39/59/79). The strict cuts < 40/60/80
+    // are left out: Meks step by 5 t, so they are also Mek band edges.
+    String.raw`\b(?:\w*(?:Tonnage|Tons|Mass)|tonnage|tons|mass|weight|t)\s*[<>]=?\s*(?:39|59|79)(?:\.0+)?(?![\d.])`,
+    String.raw`\[\s*(?:39|59|79)\s*,\s*(?:WeightClass\.|['"])`,
+    String.raw`\b39\s*,\s*59\s*,\s*79\b`,
+    // A ceiling keyed by the motion enum (map entry or switch case) ...
+    String.raw`\b(?:Ground)?MotionType\.${MODE_CEILING}`,
+    // ... or a bare-key ceiling beside another mode key on the same line.
+    String.raw`\b${MODE_CEILING}.*\b${MODE_KEY}['"]?\s*:`,
+    String.raw`\b${MODE_KEY}['"]?\s*:.*\b${MODE_CEILING}`,
+  ].join('|'),
+);
 
 export const RULES: readonly IOwnershipRule[] = [
   {
@@ -96,6 +127,13 @@ export const RULES: readonly IOwnershipRule[] = [
     allow: [],
   },
   {
+    id: 'unit-library-writes',
+    why: 'Library saves go through unitLibrarySave so receipts, stale-target checks and tab identity stay in one place; importUnit is the separate parse-owning import path.',
+    scope: ['src/'],
+    pattern: /\bcustomUnitApiService(?:\?\.|\.)(save|create|revert)\s*\(/,
+    allow: ['src/components/customizer/tabs/unitLibrarySave.ts'],
+  },
+  {
     id: 'retired-mtf-importer',
     why: 'IMTFImporter and MTFImportService are retired; MTF source import goes through importMTFDefinition.',
     scope: ['src/'],
@@ -119,7 +157,101 @@ export const RULES: readonly IOwnershipRule[] = [
       'src/engine/legacyUnseededRecoveryD6Roller.ts',
     ],
   },
+  {
+    id: 'retired-construction-tech-base-validation',
+    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
+    scope: ['src/'],
+    pattern:
+      // A module specifier naming the retired file, or a new definition of one of its exports.
+      /(?:['"][^'"\s]*construction\/techBaseValidation(?:\.[cm]?[jt]sx?)?['"]|\b(?:function|const|let|var|class)\s+(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
+    allow: [],
+  },
+  {
+    id: 'aerospace-weight-class-owner',
+    why: 'Aerospace and capital weight class derivation has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_aerospace_converter.py and pinned by weightClass.parity.test.ts).',
+    scope: ['src/'],
+    pattern: /\bfunction\s+getAerospaceWeightClass\b/,
+    allow: ['src/utils/construction/aerospace/weightClass.ts'],
+  },
+  {
+    id: 'vehicle-weight-class-owner',
+    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
+    scope: ['src/', 'scripts/'],
+    pattern:
+      /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+  },
+  {
+    id: 'vehicle-weight-class-bands',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    scope: ['src/', 'scripts/'],
+    pattern: VEHICLE_BAND_PATTERN,
+    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+  },
+  {
+    id: 'small-support-vehicle-threshold',
+    why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
+    scope: [
+      'src/utils/construction/vehicle/',
+      'src/utils/construction/aerospace/',
+      'src/services/units/',
+      'src/stores/',
+      'src/components/customizer/vehicle/',
+    ],
+    pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/engine.ts'],
+  },
+  {
+    id: 'vehicle-crew-formula',
+    why: 'Vehicle crew (Compute.getFullCrewSize, ceil(tonnage / 15) for combat vehicles) has one owner: utils/construction/vehicle/crew.ts.',
+    scope: ['src/'],
+    pattern: /\btonnage\s*\/\s*15(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/crew.ts'],
+  },
 ];
+
+export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] =
+  [
+    {
+      id: 'construction-run-mp-owner',
+      why: 'calculateRunMP has one owner in src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateRunMP'],
+      allow: ['src/utils/construction/movementCalculations.ts'],
+    },
+    {
+      id: 'construction-walk-mp-owner',
+      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateWalkMP', 'calculateEngineRating'],
+      allow: ['src/utils/construction/engineCalculations.ts'],
+    },
+    {
+      id: 'construction-gyro-weight-owner',
+      why: 'calculateGyroWeight has one owner in src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateGyroWeight'],
+      allow: ['src/utils/construction/gyroCalculations.ts'],
+    },
+    {
+      id: 'construction-armor-weight-owner',
+      why: 'calculateArmorWeight has one owner in src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
+      scope: ['src/', 'scripts/'],
+      symbols: ['calculateArmorWeight'],
+      allow: ['src/utils/construction/armorCalculations/weight.ts'],
+    },
+    {
+      id: 'construction-franken-structure-owner',
+      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
+      scope: ['src/', 'scripts/'],
+      symbols: [
+        'calcFrankenStructure',
+        'defaultFrankenTonnage',
+        'calculateFrankenStructurePoints',
+      ],
+      allow: ['src/utils/construction/structureCalculations.ts'],
+    },
+  ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
@@ -234,6 +366,26 @@ export function auditDomainOwnership({
       });
     }
   }
+  for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
+    const allow = new Set(rule.allow);
+    const symbols = new Set(rule.symbols);
+    const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
+    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    for (const rel of files) {
+      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (!quickPattern.test(text(rel))) continue;
+      for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
+        if (symbols.has(name)) {
+          violations.push({
+            rule: rule.id,
+            file: rel,
+            line,
+            why: `defines ${name}. ${rule.why}`,
+          });
+        }
+      }
+    }
+  }
   for (const rule of importBoundaryRules) {
     const unmatched = new Map<string, { file: string; request: string }>();
     for (const group of rule.exceptions) {
@@ -318,6 +470,6 @@ if (require.main === module) {
     process.exit(1);
   }
   console.log(
-    `domain ownership: ${RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
+    `domain ownership: ${RULES.length + SINGLE_OWNER_DEFINITION_RULES.length + IMPORT_BOUNDARY_RULES.length + 1} rules, 0 violations`,
   );
 }

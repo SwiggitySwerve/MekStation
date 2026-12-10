@@ -106,6 +106,7 @@ export function duplicateAerospace(
     techBase: sourceState.techBase,
     isConventional: sourceState.unitType === UnitType.CONVENTIONAL_FIGHTER,
     isSmallCraft,
+    isFixedWingSupport: sourceState.isFixedWingSupport,
   });
 
   const mergedState: AerospaceState = {

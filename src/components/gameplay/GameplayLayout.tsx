@@ -5,7 +5,7 @@
  * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
@@ -27,9 +27,11 @@ import type { GameplayFogContactMemory } from './GameplayLayout.tokens';
 import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
+import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
+import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { useGameplayLayoutLensState } from './GameplayLayout.lens';
@@ -56,6 +58,7 @@ import {
   buildEventActorLookup,
   buildEventWeaponLookup,
   buildUnitInfoLookup,
+  isUnitHiddenFromViewer,
 } from './GameplayLayout.viewModel';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
@@ -99,7 +102,7 @@ export function GameplayLayout({
   commandGate,
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
-  const { currentState, events, config, units } = session;
+  const { currentState, config, units } = session;
   const {
     hoveredHex,
     onHexHover,
@@ -146,15 +149,6 @@ export function GameplayLayout({
     () => buildEventWeaponLookup(unitWeapons),
     [unitWeapons],
   );
-  const visibleEvents = useMemo(
-    () =>
-      filterEventsForMovementAnimations(
-        events,
-        [...activeAnimations, ...queuedAnimations],
-        session.id,
-      ),
-    [activeAnimations, events, queuedAnimations, session.id],
-  );
   const combatGrid = useMemo(
     () => interactiveSession?.getGrid() ?? null,
     [interactiveSession],
@@ -172,22 +166,54 @@ export function GameplayLayout({
     session.sideOwners,
     playerSide,
   );
+  // Every reader of the list (log, record sheet, map effects) gets the
+  // viewer's fog-of-war view; the stored events stay untouched.
+  const fogEvents = useFogRedactedEvents(session, localFogPlayerId, combatGrid);
+  const visibleEvents = useMemo(
+    () =>
+      filterEventsForMovementAnimations(
+        fogEvents,
+        [...activeAnimations, ...queuedAnimations],
+        session.id,
+      ),
+    [activeAnimations, fogEvents, queuedAnimations, session.id],
+  );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
   const fogContactMemory = resolveFogContactMemory(
     fogContactMemoryRef,
     session.id,
   );
+  const isHiddenFromViewer = useCallback(
+    (unitId: string) =>
+      isUnitHiddenFromViewer(
+        {
+          config,
+          playerSide,
+          localFogPlayerId,
+          visibilityState,
+          unitInfoLookup,
+        },
+        unitId,
+      ),
+    [config, localFogPlayerId, playerSide, unitInfoLookup, visibilityState],
+  );
+  // A fogged enemy stays selected for inspection, but no command, preview or
+  // target marker is derived from its live state.
+  const actingUnitId =
+    selectedUnitId && isHiddenFromViewer(selectedUnitId)
+      ? null
+      : selectedUnitId;
 
   const physicalAttackOptionsByTargetId = useMemo(
     () =>
       buildPhysicalAttackOptionsByTargetId({
         currentState,
         unitBindings: units,
-        selectedUnitId,
+        selectedUnitId: actingUnitId,
         optionalRules: config.optionalRules,
         combatGrid,
       }),
-    [combatGrid, config.optionalRules, currentState, selectedUnitId, units],
+    [actingUnitId, combatGrid, config.optionalRules, currentState, units],
   );
   const validPhysicalTargetIds = useMemo(
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
@@ -202,7 +228,7 @@ export function GameplayLayout({
   const attackComposerActive =
     currentState.phase === GamePhase.WeaponAttack &&
     isPlayerTurn &&
-    Boolean(selectedUnitId);
+    Boolean(actingUnitId);
   const composerPrimaryTargetId = attackComposerActive
     ? selectPrimaryTargetId(attackIntent)
     : null;
@@ -214,9 +240,9 @@ export function GameplayLayout({
   // weapon of the composing unit can engage. Consumed verbatim from the
   // phase-1 legality derivation; recomputes live on twist change.
   const attackInfeasibleReasonByUnitId = useMemo(() => {
-    if (!attackComposerActive || !combatGrid || !selectedUnitId) return {};
-    const attackerState = currentState.units[selectedUnitId];
-    const weapons = unitWeapons[selectedUnitId] ?? [];
+    if (!attackComposerActive || !combatGrid || !actingUnitId) return {};
+    const attackerState = currentState.units[actingUnitId];
+    const weapons = unitWeapons[actingUnitId] ?? [];
     if (!attackerState || weapons.length === 0) return {};
     const reasons: Record<string, string> = {};
     for (const [unitId, state] of Object.entries(currentState.units)) {
@@ -243,7 +269,7 @@ export function GameplayLayout({
   }, [
     attackComposerActive,
     combatGrid,
-    selectedUnitId,
+    actingUnitId,
     currentState.units,
     unitWeapons,
     unitInfoLookup,
@@ -326,7 +352,7 @@ export function GameplayLayout({
     () =>
       buildCommandPreviewInputs({
         currentState,
-        selectedUnitId,
+        selectedUnitId: actingUnitId,
         activeTargetId,
         tokens,
         unitBindings: units,
@@ -347,6 +373,7 @@ export function GameplayLayout({
         tacticalProjectionFrame,
       }),
     [
+      actingUnitId,
       activeTargetId,
       combatGrid,
       config.mapRadius,
@@ -361,13 +388,19 @@ export function GameplayLayout({
       physicalAttackPlan.attackType,
       physicalAttackPlan.limb,
       physicalAttackPlan.targetUnitId,
-      selectedUnitId,
       selectedWeaponIds,
       tacticalProjectionFrame,
       tokens,
       unitWeapons,
       units,
     ],
+  );
+  const fogContactFor = useCallback(
+    (unitId: string) =>
+      isHiddenFromViewer(unitId)
+        ? fogContactFromToken(tokens.find((token) => token.unitId === unitId))
+        : null,
+    [isHiddenFromViewer, tokens],
   );
   const selectedUnitModel = useMemo(
     () =>
@@ -377,17 +410,27 @@ export function GameplayLayout({
         unitInfoLookup,
         units,
         combatGrid,
+        selectedUnitFogContact: selectedUnitId
+          ? fogContactFor(selectedUnitId)
+          : null,
       }),
-    [combatGrid, currentState, selectedUnitId, unitInfoLookup, units],
+    [
+      combatGrid,
+      currentState,
+      fogContactFor,
+      selectedUnitId,
+      unitInfoLookup,
+      units,
+    ],
   );
   const selectedMovementCapability = useMemo(
     () =>
       resolveSelectedMovementCapability({
         interactiveSession,
         selectedUnit: selectedUnitModel.selectedUnit,
-        selectedUnitId,
+        selectedUnitId: actingUnitId,
       }),
-    [interactiveSession, selectedUnitId, selectedUnitModel.selectedUnit],
+    [actingUnitId, interactiveSession, selectedUnitModel.selectedUnit],
   );
   const selectedStandUpImpossibleReason =
     resolveSelectedStandUpImpossibleReason({
@@ -441,8 +484,7 @@ export function GameplayLayout({
     [actionContext, onAction, phaseQueueProjection, shellMode, units],
   );
   const controls = useGameplayLayoutControls({
-    currentState,
-    selectedUnit: selectedUnitModel.selectedUnit,
+    tokens,
     selectedUnitId,
     mapInteraction,
     onUnitSelect,
@@ -543,6 +585,8 @@ export function GameplayLayout({
       eventActorLookup={eventActorLookup}
       eventWeaponLookup={eventWeaponLookup}
       selectedUnitModel={selectedUnitModel}
+      fogContactFor={fogContactFor}
+      isHiddenFromViewer={isHiddenFromViewer}
       hexTerrain={hexTerrain}
       tacticalProjectionFrame={tacticalProjectionFrame}
       movementRange={movementRange}

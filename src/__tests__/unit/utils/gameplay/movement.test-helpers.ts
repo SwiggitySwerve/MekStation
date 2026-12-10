@@ -66,6 +66,11 @@ describe('movement', () => {
       expect(calculateRunMP(6)).toBe(9); // 6 * 1.5 = 9
       expect(calculateRunMP(3)).toBe(5); // 3 * 1.5 = 4.5 -> 5
     });
+
+    it('clamps nonpositive walk MP to 0 (MegaMek 48fcb2f64 Mek.java:1761)', () => {
+      expect(calculateRunMP(0)).toBe(0);
+      expect(calculateRunMP(-1)).toBe(0);
+    });
   });
 
   describe('applyActiveMPBoosters()', () => {

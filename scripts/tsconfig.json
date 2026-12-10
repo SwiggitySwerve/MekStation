@@ -24,6 +24,7 @@
     "ci/committed-catalog-*.ts",
     "e2e/pin-mech-crew-save-losses.ts",
     "vehicle-aero-bv-delta.ts",
+    "vehicle-aero-bv-delta-cli.ts",
     "unit-bv-parity.ts",
     "unit-bv-pipeline.ts",
     "perf/**/*.ts"

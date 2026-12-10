@@ -15,9 +15,9 @@ import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
-import { getThresholdWeightClass } from '@/services/units/unitWeightClass';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -43,6 +43,8 @@ import {
 } from '@/utils/construction/aerospace/fuelCalculations';
 import { defaultSI } from '@/utils/construction/aerospace/siCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
+import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -394,6 +396,21 @@ export interface CreateAerospaceOptions {
   techBase: TechBase;
   isConventional?: boolean;
   isSmallCraft?: boolean;
+  isFixedWingSupport?: boolean;
+}
+
+/**
+ * Heat dissipation capacity of the unit's sinks, via the shared per-sink rule
+ * (MegaMek Aero.getHeatCapacity: activeSinks × (heatType + 1)).
+ */
+export function aerospaceHeatSinkPool(
+  heatSinks: number,
+  doubleHeatSinks: boolean,
+): number {
+  return calculateHeatDissipation(
+    doubleHeatSinks ? HeatSinkType.DOUBLE_IS : HeatSinkType.SINGLE,
+    heatSinks,
+  );
 }
 
 /**
@@ -418,21 +435,6 @@ export function generateAerospaceId(): string {
 }
 
 /**
- * Determine weight class from tonnage for aerospace
- */
-function getAerospaceWeightClass(tonnage: number): WeightClass {
-  return getThresholdWeightClass(
-    tonnage,
-    [
-      { maxTonnage: 19, weightClass: WeightClass.LIGHT },
-      { maxTonnage: 39, weightClass: WeightClass.MEDIUM },
-      { maxTonnage: 69, weightClass: WeightClass.HEAVY },
-    ],
-    WeightClass.ASSAULT,
-  );
-}
-
-/**
  * Create default aerospace state
  */
 export function createDefaultAerospaceState(
@@ -442,6 +444,7 @@ export function createDefaultAerospaceState(
   const now = Date.now();
   const isConventional = options.isConventional ?? false;
   const isSmallCraft = options.isSmallCraft ?? false;
+  const isFixedWingSupport = options.isFixedWingSupport ?? false;
 
   // Default thrust: larger fighters have lower thrust
   const safeThrust = options.tonnage <= 30 ? 6 : options.tonnage <= 60 ? 5 : 4;
@@ -473,12 +476,17 @@ export function createDefaultAerospaceState(
     year: 3025,
     rulesLevel: RulesLevel.STANDARD,
     tonnage: options.tonnage,
-    weightClass: getAerospaceWeightClass(options.tonnage),
+    weightClass: getAerospaceWeightClass(options.tonnage, {
+      unitType: unitTypeForAerospaceSubType(aerospaceSubType),
+      subType: aerospaceSubType,
+      isFixedWingSupport,
+    }),
     techBase: options.techBase,
 
     // Unit Type & Configuration
     unitType: unitTypeForAerospaceSubType(aerospaceSubType),
     aerospaceSubType,
+    ...(isFixedWingSupport ? { isFixedWingSupport: true } : {}),
     motionType: AerospaceMotionType.AERODYNE,
     isOmni: false,
 
@@ -501,7 +509,7 @@ export function createDefaultAerospaceState(
     }),
     cockpitType: AerospaceCockpitType.STANDARD,
     heatSinks: 10, // Default 10 heat sinks
-    heatSinkPool: 10,
+    heatSinkPool: aerospaceHeatSinkPool(10, false),
     doubleHeatSinks: false,
 
     // Armor

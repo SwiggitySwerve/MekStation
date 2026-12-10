@@ -24,6 +24,7 @@ import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { aerospaceEngineTons } from '@/utils/construction/aerospace/sourceWeight';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -41,7 +42,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
-  getAerospaceWeightClass,
   getRawTagBoolean,
   pushSafeThrustAndStructureErrors,
   pushTonnageRangeErrors,
@@ -117,7 +117,9 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IAerospace>,
   ): IAerospace {
-    const weightClass = getAerospaceWeightClass(commonFields.tonnage);
+    const weightClass = getAerospaceWeightClass(commonFields.tonnage, {
+      unitType: UnitType.AEROSPACE,
+    });
 
     return combineCommonUnitFields<IAerospace>({
       commonFields,
@@ -200,8 +202,14 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     let weight = 0;
 
     const native = unit.nativeAerospaceConstruction;
+    // Aero and AeroSpaceFighter both load through BLKAeroSpaceFighterFile
+    // (MekFileParser.java:248).
     const clan = native
-      ? isClanBlkEngine(native.type, native.rawTags.clan_engine)
+      ? isClanBlkEngine(
+          'AeroSpaceFighter',
+          native.type,
+          native.rawTags.clan_engine,
+        )
       : unit.techBase === TechBase.CLAN;
     const engine = aerospaceEngineTons({
       family: 'aerospaceFighter',

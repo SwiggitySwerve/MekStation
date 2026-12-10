@@ -65,6 +65,7 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
   EquipmentLoaderService: jest.fn(),
   getEquipmentLoader: jest.fn(() => ({
     getIsLoaded: jest.fn().mockReturnValue(true),
+    getLoadErrors: jest.fn().mockReturnValue([]),
     loadOfficialEquipment: jest.fn().mockResolvedValue({ success: true }),
     getAllWeapons: jest.fn().mockReturnValue(mockWeapons),
     getAllAmmunition: jest.fn().mockReturnValue(mockAmmunition),

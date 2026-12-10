@@ -46,6 +46,7 @@ import {
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -57,7 +58,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,
-  getVehicleWeightClass,
   mapLocationEquipment,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -162,7 +162,9 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
 
     // Engine
     const engineType = document.engineType ?? 0;
+    // Tank and Naval both load through BLKTankFile (MekFileParser.java:233).
     const clanEngine = isClanBlkEngine(
+      'Tank',
       document.type,
       document.rawTags?.clan_engine,
     );
@@ -365,7 +367,11 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       typeSpecificFields,
       idPrefix: 'vehicle',
       unitType: UnitType.VEHICLE,
-      weightClass: getVehicleWeightClass(commonFields.tonnage),
+      weightClass: getVehicleWeightClass(
+        commonFields.tonnage,
+        UnitType.VEHICLE,
+        typeSpecificFields.motionType ?? '',
+      ),
     });
     return withConstructionDiagnostics(unit, this.validate(unit));
   }

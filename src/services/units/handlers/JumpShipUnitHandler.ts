@@ -13,6 +13,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { IJumpShip } from './JumpShipUnitHandler.types';
 
@@ -40,7 +41,7 @@ import {
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
@@ -145,11 +146,14 @@ export class JumpShipUnitHandler extends AbstractUnitTypeHandler<IJumpShip> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IJumpShip>,
   ): IJumpShip {
-    return combineAssaultUnitFields<IJumpShip>({
+    return combineCommonUnitFields<IJumpShip>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'jumpship',
       unitType: UnitType.JUMPSHIP,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.JUMPSHIP,
+      }),
     });
   }
 

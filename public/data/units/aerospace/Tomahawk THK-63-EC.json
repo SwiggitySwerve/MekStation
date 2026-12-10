@@ -9,7 +9,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2818,
   "tonnage": 45,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 8,
@@ -66,6 +66,7 @@
     "primaryFactory": "Various"
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "CLAN"
   }
 }

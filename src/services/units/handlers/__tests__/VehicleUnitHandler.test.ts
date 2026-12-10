@@ -7,6 +7,7 @@
  */
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { WeightClass } from '@/types/enums/WeightClass';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -491,5 +492,20 @@ describe('VehicleUnitHandler', () => {
       expect(serializeResult.data?.serialized?.chassis).toBe('Scorpion');
       expect(serializeResult.data?.serialized?.model).toBe('Light Tank');
     });
+  });
+
+  // EntityWeightClass.java:79 at MegaMek 48fcb2f64, Super Heavy above 100 t;
+  // the 36-39 t band is where the mech bands (<=35 Light) used to bite.
+  it.each([
+    [37, WeightClass.LIGHT],
+    [40, WeightClass.MEDIUM],
+    [79, WeightClass.HEAVY],
+    [100, WeightClass.ASSAULT],
+    [150, WeightClass.SUPERHEAVY],
+  ])('classifies a %s t tank as %s', (tonnage, cls) => {
+    const result = handler.parse(
+      createMockBlkDocument({ tonnage, motionType: 'Tracked' }),
+    );
+    expect(result.data?.unit.weightClass).toBe(cls);
   });
 });

@@ -26,6 +26,13 @@ import { fileURLToPath } from 'node:url';
 
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 import {
+  ENV_GATED_TOOLING,
+  SHARED_FLOWS,
+  flowSpecsForChanges,
+  nightlyFlowHits,
+  nightlyOnlySpecs,
+} from '../playwright/shared-flows.mjs';
+import {
   LIMIT,
   changedUnitFiles,
   refsForFiles,
@@ -151,6 +158,8 @@ export const CLOSURE_GATES = {
       /^public\/data\//,
       /^openspec\/(specs|changes)\//,
       /^scripts\/lib\//,
+      // The pinned OpenSpec CLI it spawns.
+      /^tools\/openspec\//,
     ],
   },
   // Corpus Tests: the whole-catalog Jest suites (Lane B's `corpus` project,
@@ -385,6 +394,11 @@ function allGates(value, reason) {
 
 const matchesAny = (file, rules) => rules.some((rule) => rule.test(file));
 
+// Whether a changed path turns on the code or e2e gate, which the E2E job's
+// checkout needs. A flow path outside them would run the data step uncloned.
+export const opensE2eCheckout = (file) =>
+  matchesAny(file, CODE) || matchesAny(file, E2E);
+
 // Files server.js imports outside src/ and public/ (hydrate copies them into
 // the packed server). Walking that closure on every PR would add seconds to
 // Detect Changes, so Detect reads a committed list and ci-changes.test.mjs
@@ -483,15 +497,49 @@ export function detect(root, env, base = 'HEAD^1', head = 'HEAD') {
 
 // The merge ref's first parent is the PR base. Depth 2 supplies both ends
 // and their merge base, so base...head needs no unbounded history fetch.
+// Env-gated tooling specs have no tests in the PR census, so the planner
+// would throw on them. Nightly-only specs never run on PRs; they come back in
+// `nightly` so the log can ask for a branch Nightly (§69).
 export function dataSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
   const range = `${base}...${head}`;
   const files = changedUnitFiles(range, { repo: root });
-  return refsForFiles(root, files, {
+  const { specs } = refsForFiles(root, files, {
     range,
-    exclude: CI_SUITES.flatMap(({ files }) =>
-      files.map((file) => `e2e/${file}`),
-    ),
-  }).specs;
+    exclude: [
+      ...CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+      ...ENV_GATED_TOOLING,
+    ],
+  });
+  if (!specs.length) return { specs, nightly: [] };
+  const map = JSON.parse(
+    execFileSync('git', ['show', `${head}:${SHARED_FLOWS}`], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    }),
+  );
+  const nightlyOnly = nightlyOnlySpecs(map);
+  return {
+    specs: specs.filter((spec) => !nightlyOnly.has(spec)),
+    nightly: specs.filter((spec) => nightlyOnly.has(spec)),
+  };
+}
+
+// The flow-keyed trigger: changed paths to PR-tier flows in the shared-flow
+// map, flows to specs. A map change reads the base map too (see the selector).
+export function flowSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  const map = (rev) => JSON.parse(git('show', `${rev}:${SHARED_FLOWS}`));
+  const changed = changedFiles(root, base, head);
+  return {
+    ...flowSpecsForChanges(map(head), changed, map(base)),
+    nightly: nightlyFlowHits(map(head), changed),
+  };
 }
 
 if (
@@ -510,16 +558,39 @@ if (
   const { gates, reason } = detect(root, process.env, base, head);
   // Selection errors fail Detect Changes: a broken lookup must not report
   // a successful empty selection. Existing path-gate failure policy is unchanged.
-  const dataSpecs =
-    process.env.GITHUB_EVENT_NAME === 'pull_request'
-      ? dataSpecsForDiff(root, base, head)
-      : [];
+  // The data suite runs both triggers' specs; the fixed PR suites keep theirs.
+  const pr = process.env.GITHUB_EVENT_NAME === 'pull_request';
+  const flows = pr
+    ? flowSpecsForDiff(root, base, head)
+    : { flows: [], specs: [], dropped: [], nightly: [] };
+  const fixed = new Set(
+    CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+  );
+  const data = pr
+    ? dataSpecsForDiff(root, base, head)
+    : { specs: [], nightly: [] };
+  const dataSpecs = [...new Set([...data.specs, ...flows.specs])]
+    .filter((spec) => !fixed.has(spec))
+    .sort();
   const lines = GATES.map(
     (gate) => `${gate}=${gates[gate] ? 'true' : 'false'}`,
   );
   lines.push(`data-specs=${JSON.stringify(dataSpecs)}`);
   console.log(`ci-changes: ${reason}`);
   for (const line of lines) console.log(`  ${line}`);
+  for (const { id, file } of flows.flows)
+    console.log(`  flow ${id} selected by ${file}`);
+  for (const spec of flows.dropped)
+    console.log(`  ${spec}: this map change takes it off PR selection`);
+  // An annotation, so the PR checks page shows it, not only this job's log.
+  for (const { id, file } of flows.nightly)
+    console.log(
+      `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+    );
+  if (data.nightly.length)
+    console.log(
+      `::warning title=Branch Nightly required::changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
+    );
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).
   if (process.env.GITHUB_EVENT_NAME === 'pull_request') console.log(LIMIT);

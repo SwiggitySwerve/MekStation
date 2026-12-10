@@ -22,7 +22,7 @@ const previewFailure = (message, cause) => {
 /**
  * The record sheet's BV (and optional cost), accepted only if the preview's own calculation succeeded and produced that BV.
  *
- * recordSheetPreview.logic's calculateBattleValue catches a throwing calculation and returns 0, and the
+ * recordSheetPreview.logic's calculateBattleValue catches a throwing calculation and returns undefined, and the
  * sheet extractor does `battleValue || 0`, so a failure reaches the sheet as a plain 0. `calculation` is what the mechBV
  * calculator probe saw during the preview render: `{ result, error }`, or null if no calculation ran. Each of these is a
  * harness failure (ObservationError, stage 'preview', infrastructure), never a value:
@@ -53,8 +53,9 @@ function checkSheetCalculation(header, calculation) {
 /**
  * The canvas mock holds no recorded call before the next preview render.
  *
- * jest.setup.js makes HTMLCanvasElement.prototype.getContext one module-level jest.fn. Its mock state (calls, contexts,
- * results) keeps every canvas the sheet drew on and, through it, that unit's whole unmounted PreviewTab tree. Setup
+ * jest.setup.js stubs HTMLCanvasElement.prototype.getContext with a plain function (§187), but a jest.fn installed over
+ * it keeps, in its mock state (calls, contexts, results), every canvas the sheet drew on and, through it, that unit's
+ * whole unmounted PreviewTab tree. Setup
  * clears mocks per test, but the load capture is one test over every unit, so the preview observer clears this mock
  * after each unit (measured: 0.4 MB of heap per unit otherwise, about 2.9 GB per full capture). A recorded call here
  * means that clear did not run: a harness failure, never silent retention. A getContext that is not a mock records

@@ -42,7 +42,7 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
 - `preview` (optional; `null` = not captured): `{bv, cost?}`, the BV (and optional cost when present) the real `PreviewTab` hands to the record-sheet renderer, i.e. the
   `header.battleValue` and optional `header.cost` of the real `getRecordSheetService().extractData(unitConfig)` result, read after the status bar in
   the same store. Only canvas drawing is replaced. Rows written before this field existed (and historical rows carrying `cost`) still parse.
-  **A failed sheet calculation is never recorded as a value.** The sheet code catches a throw and falls back to `0`,
+  **A failed sheet calculation is never recorded as a value.** The sheet code catches a throw and returns `undefined`,
   and the extractor does `battleValue || 0`, so a failure reaches the sheet as a plain 0. The capture reads the same mechBV calculator probe
   the status observer uses, and a missing or thrown preview calculation, or a BV that is not the one the sheet was handed, is a harness
   failure at stage `preview` (infrastructure: the run fails with `CAPTURE_INFRASTRUCTURE_FAILURE`, the unit's record is an `error` row).
@@ -129,7 +129,7 @@ and no `documentLosses` path is an editor-owned key.
 
 ## Facts (`facts.ndjson`), derived, not part of the row
 
-The nightly gate's per-unit facts are derived from a row and the Java reference (`facts.mjs`) and written beside the rows; no field is
+The nightly gate's per-unit facts are derived from a row and the Java reference (the family's deriver `facts-<family>.mjs` on the shared core `facts-core.mjs`, imported by the port directly; the gate reads the fact tables through the `facts.mjs` registry) and written beside the rows; no field is
 added to a row. See `BASELINE-SCHEMA.md`.
 
 ## Run receipt (`receipt.json`)

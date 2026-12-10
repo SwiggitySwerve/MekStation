@@ -1,7 +1,7 @@
 /**
  * Version History Dialog Component
  *
- * Dialog for viewing unit version history and reverting to previous versions.
+ * Dialog for viewing unit version history and restoring a version into the draft.
  *
  * @spec openspec/specs/unit-versioning/spec.md
  */
@@ -31,12 +31,10 @@ export interface VersionHistoryDialogProps {
   unitName: string;
   /** Current version number */
   currentVersion: number;
-  /** Called when a version is selected for revert */
-  onRevert: (version: number) => void;
   /** Called when dialog is closed */
   onClose: () => void;
-  /** Restore into the bound draft instead of calling the library revert API. */
-  onRestoreDraft?: (version: number) => Promise<void>;
+  /** Restore the selected version into the bound draft; library versions stay immutable. */
+  onRestoreDraft: (version: number) => Promise<void>;
 }
 
 function formatDate(isoString: string) {
@@ -291,26 +289,16 @@ function PreviewSummaryItem({
 }
 
 function ConfirmVersionButton({
-  currentVersion,
   isRestoring,
   onConfirm,
-  restoreMode,
   selectedVersion,
 }: {
-  currentVersion: number;
   isRestoring: boolean;
   onConfirm: () => void;
-  restoreMode: boolean;
   selectedVersion: number | null;
 }) {
-  const canConfirm = restoreMode
-    ? Boolean(selectedVersion) && !isRestoring
-    : Boolean(selectedVersion) &&
-      selectedVersion !== currentVersion &&
-      !isRestoring;
-  const actionLabel = restoreMode
-    ? `Restore v${selectedVersion || '?'} into Draft`
-    : `Revert to v${selectedVersion || '?'}`;
+  const canConfirm = Boolean(selectedVersion) && !isRestoring;
+  const actionLabel = `Restore v${selectedVersion || '?'} into Draft`;
 
   return (
     <button
@@ -324,7 +312,7 @@ function ConfirmVersionButton({
       {isRestoring ? (
         <span className="flex items-center gap-2">
           <SpinnerIcon size="inline" />
-          {restoreMode ? 'Restoring...' : 'Reverting...'}
+          Restoring...
         </span>
       ) : (
         actionLabel
@@ -338,7 +326,6 @@ export function VersionHistoryDialog({
   unitId,
   unitName,
   currentVersion,
-  onRevert,
   onClose,
   onRestoreDraft,
 }: VersionHistoryDialogProps): React.ReactElement {
@@ -350,15 +337,13 @@ export function VersionHistoryDialog({
     previewError,
     isLoading,
     isLoadingPreview,
-    isReverting,
+    isRestoring,
     error,
     confirmError,
     handleConfirm,
   } = useVersionHistoryDialog({
     isOpen,
     unitId,
-    currentVersion,
-    onRevert,
     onClose,
     onRestoreDraft,
   });
@@ -367,7 +352,6 @@ export function VersionHistoryDialog({
     <ModalOverlay
       isOpen={isOpen}
       onClose={onClose}
-      preventClose={isReverting && !onRestoreDraft}
       className="mx-4 flex max-h-[80vh] w-full max-w-4xl min-w-0 flex-col"
     >
       <div className={cs.dialog.header}>
@@ -381,7 +365,7 @@ export function VersionHistoryDialog({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sm:flex-row">
         <div className="border-border-theme-subtle max-h-48 overflow-auto border-b sm:max-h-none sm:w-1/3 sm:border-r sm:border-b-0">
           <VersionList
-            currentLabel={onRestoreDraft ? 'Last Saved' : 'Current'}
+            currentLabel="Last Saved"
             currentVersion={currentVersion}
             error={error}
             isLoading={isLoading}
@@ -407,12 +391,9 @@ export function VersionHistoryDialog({
             {versions.length} version{versions.length !== 1 ? 's' : ''}{' '}
             available
           </span>
-          {onRestoreDraft && (
-            <p className="text-text-theme-muted text-xs">
-              Restore changes this draft. Save to library to create a new
-              version.
-            </p>
-          )}
+          <p className="text-text-theme-muted text-xs">
+            Restore changes this draft. Save to library to create a new version.
+          </p>
           {confirmError && (
             <p className="text-sm text-red-400" role="alert">
               {confirmError}
@@ -424,17 +405,14 @@ export function VersionHistoryDialog({
             type="button"
             onClick={onClose}
             className={cs.dialog.btnGhost}
-            disabled={isReverting && !onRestoreDraft}
           >
             Close
           </button>
           <ConfirmVersionButton
-            currentVersion={currentVersion}
-            isRestoring={isReverting}
+            isRestoring={isRestoring}
             onConfirm={() => {
               void handleConfirm();
             }}
-            restoreMode={Boolean(onRestoreDraft)}
             selectedVersion={selectedVersion}
           />
         </div>

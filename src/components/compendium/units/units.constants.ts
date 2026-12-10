@@ -27,6 +27,15 @@ export const WEIGHT_CLASS_ORDER: Record<string, number> = {
   [WeightClass.HEAVY]: 3,
   [WeightClass.ASSAULT]: 4,
   [WeightClass.SUPERHEAVY]: 5,
+  [WeightClass.SMALL_CRAFT]: 6,
+  [WeightClass.SMALL_DROPSHIP]: 7,
+  [WeightClass.MEDIUM_DROPSHIP]: 8,
+  [WeightClass.LARGE_DROPSHIP]: 9,
+  [WeightClass.SMALL_CAPITAL]: 10,
+  [WeightClass.LARGE_CAPITAL]: 11,
+  [WeightClass.SMALL_SUPPORT]: 12,
+  [WeightClass.MEDIUM_SUPPORT]: 13,
+  [WeightClass.LARGE_SUPPORT]: 14,
 };
 
 /** Short table labels, keyed by level (decode a stored value with parseRulesLevel). */

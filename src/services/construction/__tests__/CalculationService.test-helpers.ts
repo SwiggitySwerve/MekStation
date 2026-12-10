@@ -1,12 +1,13 @@
 /**
  * CalculationService Tests
  *
- * Tests for mech calculation service covering totals, battle value, cost,
- * heat profiles, and movement calculations.
+ * Tests for mech calculation service covering totals, battle value, heat
+ * profiles, and movement calculations.
  *
  * @spec openspec/specs/construction-services/spec.md
  */
 
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -16,19 +17,16 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { TechBase } from '@/types/enums/TechBase';
 import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
 
+import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
 import {
   CalculationService,
-  EquipmentRegistryNotReadyError,
   getCalculationService,
   _resetCalculationService,
   IMechTotals,
   IHeatProfile,
   IMovementProfile,
 } from '../CalculationService';
-import {
-  calculateTotalArmorPoints,
-  calculateTotalStructurePoints,
-} from '../CalculationService.calculations';
+import { calculateTotalArmorPoints } from '../CalculationService.calculations';
 import {
   IEditableMech,
   IArmorAllocation,
@@ -75,11 +73,13 @@ const mockEquipment: Map<
 ]);
 
 let mockRegistryReady = true;
+const mockInitialize = jest.fn().mockResolvedValue('ready');
 
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
-    initialize: jest.fn().mockResolvedValue(undefined),
+    getError: () => null,
+    initialize: mockInitialize,
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());
       if (equipment) {
@@ -164,6 +164,7 @@ describe('CalculationService', () => {
     _resetCalculationService();
     service = getCalculationService();
     mockRegistryReady = true;
+    mockInitialize.mockClear();
   });
 
   afterEach(() => {
@@ -283,6 +284,80 @@ describe('CalculationService', () => {
 
       expect(totals.totalArmorPoints).toBe(0);
     });
+
+    it('uses armorType weight per point via calculateArmorWeight (MegaMek 48fcb2f64 TestEntity.java:588-598)', () => {
+      const allocation160 = createArmorAllocation({
+        head: 9,
+        centerTorso: 30,
+        centerTorsoRear: 10,
+        leftTorso: 20,
+        leftTorsoRear: 7,
+        rightTorso: 20,
+        rightTorsoRear: 8,
+        leftArm: 14,
+        rightArm: 14,
+        leftLeg: 14,
+        rightLeg: 14,
+      }); // 160 points
+      const stdTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.STANDARD,
+          armorAllocation: allocation160,
+        }),
+      );
+      const hardenedTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.HARDENED,
+          armorAllocation: allocation160,
+        }),
+      );
+      const ffTotals = service.calculateTotals(
+        createTestMech({
+          armorType: ArmorTypeEnum.FERRO_FIBROUS_IS,
+          armorAllocation: allocation160,
+        }),
+      );
+
+      // Standard: 160 / 16 = 10 t; Hardened: 160 / 8 = 20 t (+10 t); IS FF: ceil_0.5(160 / 17.92) = 9.0 t (-1 t).
+      expect(hardenedTotals.totalWeight - stdTotals.totalWeight).toBe(10);
+      expect(ffTotals.totalWeight - stdTotals.totalWeight).toBe(-1);
+    });
+
+    // Rating 300: Standard fusion 19.0 t (MegaMek 48fcb2f64 Engine.java:409 table);
+    // XL /2 -> 9.5 t, XXL /3 -> 6.5 t after the half-ton ceiling (Engine.java:416-423).
+    it.each([
+      [EngineType.XL_IS, -9.5],
+      [EngineType.XL_CLAN, -9.5],
+      [EngineType.XXL, -12.5],
+    ])(
+      'engine weight for %s at rating 300 follows Engine.java:416-423',
+      (engineType, deltaFromStandard) => {
+        const std = service.calculateTotals(createTestMech()).totalWeight;
+        const typed = service.calculateTotals(
+          createTestMech({ engineType }),
+        ).totalWeight;
+        expect(typed - std).toBe(deltaFromStandard);
+      },
+    );
+
+    // Rating 300: base 3 t; XL /2, Compact x1.5, Heavy-Duty/Superheavy x2, None 0
+    // (MegaMek 48fcb2f64 TestMek.java:249-263).
+    it.each([
+      [GyroType.XL, -1.5],
+      [GyroType.COMPACT, 1.5],
+      [GyroType.HEAVY_DUTY, 3],
+      [GyroType.SUPERHEAVY, 3],
+      [GyroType.NONE, -3],
+    ])(
+      'gyro weight for %s at rating 300 follows TestMek.java:249-263',
+      (gyroType, deltaFromStandard) => {
+        const std = service.calculateTotals(createTestMech()).totalWeight;
+        const typed = service.calculateTotals(
+          createTestMech({ gyroType }),
+        ).totalWeight;
+        expect(typed - std).toBe(deltaFromStandard);
+      },
+    );
   });
 
   // ===========================================================================
@@ -389,7 +464,7 @@ describe('CalculationService', () => {
       const bvWithRunMP = (runMP: number): number =>
         calculateTotalBV({
           totalArmorPoints: calculateTotalArmorPoints(mech),
-          totalStructurePoints: calculateTotalStructurePoints(mech),
+          totalStructurePoints: calcTotalStructure(mech.tonnage),
           tonnage: mech.tonnage,
           heatSinkCapacity: mech.heatSinkCount,
           walkMP: 5,
@@ -556,6 +631,7 @@ describe('CalculationService', () => {
       expect(() => service.calculateHeatProfile(mech)).toThrow(
         EquipmentRegistryNotReadyError,
       );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
     });
 
     it('should handle improved jump jets', () => {

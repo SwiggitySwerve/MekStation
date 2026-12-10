@@ -8,7 +8,7 @@
   "era": "CIVIL_WAR",
   "year": 3079,
   "tonnage": 65,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 4,

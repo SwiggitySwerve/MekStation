@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3067,
   "tonnage": 30,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 6,

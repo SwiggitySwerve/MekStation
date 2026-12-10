@@ -9,7 +9,8 @@ import {
 } from '@/types/gameplay';
 
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
-import { createInitialUnitState, deployPlacementsFor } from './initialization';
+import { deployPlacementsFor } from '../deployPlacement';
+import { createInitialUnitState } from './initialization';
 
 /**
  * Seeds every GameCreated unit at the placement deployPlacementsFor

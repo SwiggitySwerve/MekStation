@@ -19,6 +19,11 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
+}));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: jest.fn() },
 }));

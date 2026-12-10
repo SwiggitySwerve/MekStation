@@ -1,5 +1,6 @@
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
@@ -20,6 +21,7 @@ import {
   STRUCTURE_POINTS_TABLE,
 } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 
 import type { IMechBVContext } from './editableMechProjection';
 
@@ -106,6 +108,8 @@ export interface IEquipmentSlot {
   readonly instanceId?: string;
   readonly name?: string;
   readonly slots?: readonly number[];
+  readonly splitSlots?: IMountedEquipmentInstance['splitSlots'];
+  readonly spreadSlots?: IMountedEquipmentInstance['spreadSlots'];
   readonly criticalSlots?: number;
   readonly isRearMounted?: boolean;
   readonly equipmentId: string;
@@ -249,7 +253,7 @@ export class MechBuilderService implements IMechBuilderService {
     if (changes.engineType !== undefined || changes.walkMP !== undefined) {
       const walkMP = changes.walkMP ?? result.walkMP;
       const engineType = changes.engineType ?? result.engineType;
-      const engineRating = walkMP * result.tonnage;
+      const engineRating = calculateEngineRating(result.tonnage, walkMP);
 
       result = { ...result, engineType, walkMP, engineRating };
     }

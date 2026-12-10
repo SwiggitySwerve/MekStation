@@ -45,6 +45,7 @@ import {
 import {
   captureContextCampaignWrites,
   startCampaignPoll,
+  WARM_PROBE_PATH,
 } from './helpers/unloadObservation';
 import { startUnloadPositiveControl } from './helpers/unloadPositiveControl';
 import { judgeReloadTiming } from './helpers/unloadTiming';
@@ -219,7 +220,7 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
         await controlPage.goto(control.origin);
         const workerTrafficStart = contextCapture.workerTraffic.length;
         const [appController, controlController] = await Promise.all([
-          probeController(page, `/api/campaigns/${campaignId}?warm=${index}`),
+          probeController(page, `${WARM_PROBE_PATH}?warm=${index}`),
           probeController(controlPage, `/warm-fetch?trial=${index}`),
         ]);
         for (const [arm, probe, script] of [
@@ -229,7 +230,9 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
           if (
             !probe.beforeFetch.controlled ||
             !probe.afterFetch.controlled ||
-            !probe.afterFetch.scriptURL?.endsWith(script) ||
+            // The app registers /service-worker.js?build=<id>.
+            new URL(probe.afterFetch.scriptURL ?? 'about:blank').pathname !==
+              script ||
             probe.beforeFetch.scriptURL !== probe.afterFetch.scriptURL ||
             probe.afterFetch.state !== 'activated' ||
             probe.warmFetchStatus !== 200 ||
@@ -244,7 +247,7 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
           .slice(workerTrafficStart)
           .some(
             (entry) =>
-              new URL(entry.url).pathname === `/api/campaigns/${campaignId}` &&
+              new URL(entry.url).pathname === WARM_PROBE_PATH &&
               new URL(entry.url).searchParams.get('warm') === String(index),
           );
         if (!warmWorkerObserved)

@@ -9,7 +9,7 @@
   "era": "STAR_LEAGUE",
   "year": 2680,
   "tonnage": 45,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 8,

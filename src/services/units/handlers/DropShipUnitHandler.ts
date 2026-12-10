@@ -18,6 +18,7 @@ import {
 } from '@/types/unit/CapitalShipInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -37,7 +38,7 @@ import { type ITransportBayTypeRule } from './transportBayParsing';
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
   getOptionalRawTagBoolean,
@@ -160,11 +161,14 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IDropShip>,
   ): IDropShip {
-    return combineAssaultUnitFields<IDropShip>({
+    return combineCommonUnitFields<IDropShip>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'dropship',
       unitType: UnitType.DROPSHIP,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.DROPSHIP,
+      }),
     });
   }
 

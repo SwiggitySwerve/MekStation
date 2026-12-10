@@ -20,7 +20,6 @@ export const HEAT_SINK_MINIMUM = 10;
 
 // Weight calculation
 export const STRUCTURE_WEIGHT_PERCENT = 0.1;
-export const GYRO_WEIGHT_DIVISOR = 100;
 export const COCKPIT_WEIGHT_STANDARD = 3;
 
 // Armor limits

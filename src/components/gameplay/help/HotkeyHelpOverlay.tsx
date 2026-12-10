@@ -238,6 +238,7 @@ export function HotkeyHintBadge(): React.ReactElement | null {
     <div
       className="border-border-theme bg-surface-deep/90 text-text-theme-primary pointer-events-auto absolute top-2 right-auto bottom-auto left-2 flex items-center justify-center gap-2 rounded-full border px-2 py-1 text-[11px] whitespace-nowrap shadow-lg lg:top-auto lg:right-auto lg:bottom-4 lg:left-1/2 lg:-translate-x-1/2 lg:px-3 lg:py-1.5 lg:text-xs"
       data-testid="hotkey-hint-badge"
+      data-map-fit-inset
       role="status"
     >
       <span className="lg:hidden">
