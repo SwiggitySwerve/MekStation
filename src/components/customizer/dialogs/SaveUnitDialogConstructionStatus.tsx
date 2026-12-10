@@ -7,9 +7,12 @@ export interface ConstructionValidationState {
   isLoading: boolean;
   isValidating: boolean;
   errorCount: number;
+  /** A settled reason the unit can't be saved that isn't a construction error. */
+  blockedReason?: string;
 }
 
 export function SaveUnitDialogConstructionStatus({
+  blockedReason,
   errorCount,
   isLoading,
   isValid,
@@ -20,6 +23,15 @@ export function SaveUnitDialogConstructionStatus({
       <div className="text-text-theme-secondary flex items-center gap-2">
         <SpinnerIcon size="inline" />
         <span className="text-sm">Checking construction readiness...</span>
+      </div>
+    );
+  }
+
+  if (blockedReason) {
+    return (
+      <div className="flex items-start gap-2 text-red-400" role="alert">
+        <ErrorIcon />
+        <span className="text-sm">{blockedReason}</span>
       </div>
     );
   }

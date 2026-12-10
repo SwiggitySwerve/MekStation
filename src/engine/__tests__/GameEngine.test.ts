@@ -4,6 +4,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { Faction } from '@/constants/scenario/rats';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
@@ -256,6 +257,8 @@ describe('GameEngine', () => {
         };
         // Captured twice on origin/main bfbf2b239 before the declaration guards;
         // rebaselined for the runToCompletion End-phase PSR drain (terrain PR5).
+        // Seed 12345 rebaselined for the turn-limit draw rule (gap #6): only its
+        // GameEnded winner changed; restoring it reproduces the prior digest.
         // To rebaseline after an approved rule change, on a clean tree run
         //   npx jest src/engine/__tests__/GameEngine.test.ts -t "C4 auto-resolve baseline" --no-color
         // and copy the Received values from the toEqual diff. Capture twice; both
@@ -279,9 +282,9 @@ describe('GameEngine', () => {
               seed: 12345,
               declarations: 12,
               events:
-                'b0d824117f9c7cdff7f78ff4a1d9aa54d1a6139a5557a85b7bb31f55c3f9399a',
+                'ea0c95e235a4bcdaddaf5e2e2f8da5c4383decb0d2b512d68d69967775821036',
               outcome: {
-                winner: 'opponent',
+                winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
@@ -576,6 +579,38 @@ describe('GameEngine', () => {
       expect(ended.turns).toBeGreaterThanOrEqual(session.config.turnLimit);
       expect(outcome.reason).toBe('turn_limit');
       expect(outcome.turnsPlayed).toBe(ended.turns);
+    });
+
+    it('ends a turn-limit battle with both sides standing in a draw, whatever the damage', () => {
+      const engine = new GameEngine({ seed: 2468, turnLimit: 2, mapRadius: 5 });
+      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -1 });
+      const o1: IAdaptedUnit = {
+        ...createTestUnit('opponent-1', GameSide.Opponent, { q: 0, r: 1 }),
+        weapons: [],
+      };
+      const gameUnits = [
+        createGameUnit('player-1', GameSide.Player),
+        createGameUnit('opponent-1', GameSide.Opponent),
+      ];
+
+      const session = engine.runToCompletion([p1], [o1], gameUnits);
+      const outcome = calculateGameOutcome({
+        state: session.currentState,
+        events: session.events,
+        config: session.config,
+        startedAt: session.createdAt,
+        endedAt: session.updatedAt,
+      });
+
+      expect(outcome.playerDamageDealt).toBeGreaterThan(0);
+      expect(outcome.opponentDamageDealt).toBe(0);
+      expect(outcome.playerUnitsSurviving).toBe(1);
+      expect(outcome.opponentUnitsSurviving).toBe(1);
+      expect(getGameEndedPayload(session)).toMatchObject({
+        winner: 'draw',
+        reason: 'turn_limit',
+      });
+      expect(outcome.winner).toBe('draw');
     });
 
     it('reports early elimination from the session record instead of turn_limit', () => {
@@ -971,12 +1006,15 @@ it.each([GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(
     interactive.advancePhase();
     interactive.advancePhase();
     if (phase === GamePhase.PhysicalAttack) interactive.advancePhase();
-    const session = interactive.getSession();
-    for (const [unitId, unit] of Object.entries(session.currentState.units))
-      session.currentState.units[unitId] = {
-        ...unit,
-        lockState: LockState.Locked,
-      };
+    const session = replaceInteractiveState(interactive, (state) => ({
+      ...state,
+      units: Object.fromEntries(
+        Object.entries(state.units).map(([unitId, unit]) => [
+          unitId,
+          { ...unit, lockState: LockState.Locked },
+        ]),
+      ),
+    }));
     const before = JSON.stringify(session);
     const bot = new BotPlayer(new SeededRandom(42));
     const ranged = jest.spyOn(bot, 'playAttackPhase');

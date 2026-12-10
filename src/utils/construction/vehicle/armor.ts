@@ -16,6 +16,7 @@ import {
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import {
   BLK_DUAL_TURRET_ARMOR_LOCATIONS,
   BLK_SUPERHEAVY_ARMOR_LOCATIONS,
@@ -27,13 +28,9 @@ import {
 } from '@/utils/physical/weightUtils';
 
 import {
-  getMaxVehicleArmor,
   getMaxVehicleArmorForLocation,
   type IVehicleArmorProfile,
 } from './armorLimits';
-
-/** TechConstants.isClan:394-398 at MegaMek 48fcb2f64. */
-const CLAN_TECH_LEVELS = new Set([2, 6, 8, 10, 12]);
 
 /** Only an absent source tag inherits the chassis side (BLKTankFile:291-298). */
 export function resolveVehicleClanArmor(
@@ -42,7 +39,7 @@ export function resolveVehicleClanArmor(
 ): boolean {
   return armorTechLevel === undefined
     ? clanChassis
-    : CLAN_TECH_LEVELS.has(armorTechLevel);
+    : isClanTechLevel(armorTechLevel);
 }
 
 /** Exclude armor belonging to turrets that are not installed. */
@@ -213,7 +210,7 @@ export interface ArmorLocationViolation {
   message: string;
 }
 
-/** Check actual location maxima and the separate class-total limit. */
+/** Check actual location maxima (the class total is the source rule's). */
 export function validateVehicleArmorLocations(
   tonnage: number,
   allocation: Record<string, number>,
@@ -239,20 +236,9 @@ export function validateVehicleArmorLocations(
       });
     }
   }
-  const maximum = getMaxVehicleArmor({ tonnage, profile: context });
-  const allocated = getTotalVehicleArmor(
-    allocation,
-    hasTurret,
-    context.hasSecondaryTurret,
-  );
-  if (allocated > maximum)
-    violations.push({
-      ruleId: 'VAL-VEHICLE-ARMOR-TOTAL',
-      location: 'Total',
-      allocated,
-      maximum,
-      message: `Total armor ${allocated} exceeds maximum ${maximum}`,
-    });
+  // The class total is the shared source rule's (validateVehicleSourceRules:
+  // "Total armor (N) exceeds maximum (M)"), one owner for the editor and the
+  // handlers (3.2-vd 4a-1).
   return violations;
 }
 

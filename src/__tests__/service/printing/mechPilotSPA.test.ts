@@ -94,7 +94,9 @@ describe('single-pilot native Mech SPA output', () => {
     };
     jest
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+      .mockReturnValue(
+        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+      );
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -203,7 +205,9 @@ describe('single-pilot native Mech SPA output', () => {
     };
     jest
       .mocked(HTMLCanvasElement.prototype.getContext)
-      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+      .mockReturnValue(
+        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+      );
     const doc = await render();
     const lines = doc.querySelectorAll('#specialAbilitiesBlock text');
     expect(lines).toHaveLength(1);
@@ -237,7 +241,9 @@ describe('single-pilot native Mech SPA output', () => {
     };
     jest
       .mocked(HTMLCanvasElement.prototype.getContext)
-      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+      .mockReturnValue(
+        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+      );
     const doc = await render();
     expect(
       Number(

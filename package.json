@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "node scripts/next/run-dev.mjs",
     "dev:e2e": "node scripts/next/run-dev.mjs --next",
-    "build": "npm run sync:mm-data-config && node scripts/next/run-next.mjs build --turbopack && node scripts/hydrate-next-standalone-multiplayer-server.mjs",
+    "build": "npm run sync:mm-data-config && node scripts/next/set-aside-previous-build.mjs && node scripts/next/run-next.mjs build --turbopack && node scripts/hydrate-next-standalone-multiplayer-server.mjs",
     "build:analyze": "npm run sync:mm-data-config && ANALYZE=true next build --webpack",
     "start": "node .next/standalone/server.js",
     "lint": "oxlint",
@@ -125,7 +125,7 @@
     "package:docker": "npm run docker:build",
     "package:desktop": "npm run electron:dist:all",
     "prepare": "husky",
-    "postinstall": "node scripts/mm-data/check-assets.js || true",
+    "postinstall": "node scripts/mm-data/check-assets.mjs || true",
     "validate:assets": "npx tsx scripts/mm-data/validate-assets.ts",
     "validate:assets:strict": "npx tsx scripts/mm-data/validate-assets.ts --strict",
     "schema:gen": "node scripts/generate-zod-schemas.mjs",
@@ -250,6 +250,7 @@
     "simulate:batch": "npx tsx scripts/run-simulation.ts --count=100"
   },
   "dependencies": {
+    "@react-three/fiber": "9.8.2",
     "@tailwindcss/postcss": "^4.1.18",
     "better-sqlite3": "^12.6.2",
     "js-sha256": "^0.11.1",
@@ -264,6 +265,7 @@
     "react-konva": "^19.2.1",
     "react-window": "^2.2.6",
     "tailwindcss": "^4.1.8",
+    "three": "0.182.0",
     "tsx": "4.22.4",
     "uuid": "^11.1.1",
     "ws": "^8.21.1",
@@ -294,6 +296,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "0.182.0",
     "@types/webpack-bundle-analyzer": "^4.7.0",
     "@types/ws": "^8.18.1",
     "@xmldom/xmldom": "^0.8.13",

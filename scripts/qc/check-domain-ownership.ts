@@ -119,6 +119,33 @@ export const RULES: readonly IOwnershipRule[] = [
       'src/engine/legacyUnseededRecoveryD6Roller.ts',
     ],
   },
+  {
+    id: 'aerospace-weight-class-owner',
+    why: 'Aerospace and capital weight class derivation has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_aerospace_converter.py and pinned by weightClass.parity.test.ts).',
+    scope: ['src/'],
+    pattern: /\bfunction\s+getAerospaceWeightClass\b/,
+    allow: ['src/utils/construction/aerospace/weightClass.ts'],
+  },
+  {
+    id: 'small-support-vehicle-threshold',
+    why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
+    scope: [
+      'src/utils/construction/vehicle/',
+      'src/utils/construction/aerospace/',
+      'src/services/units/',
+      'src/stores/',
+      'src/components/customizer/vehicle/',
+    ],
+    pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/engine.ts'],
+  },
+  {
+    id: 'vehicle-crew-formula',
+    why: 'Vehicle crew (Compute.getFullCrewSize, ceil(tonnage / 15) for combat vehicles) has one owner: utils/construction/vehicle/crew.ts.',
+    scope: ['src/'],
+    pattern: /\btonnage\s*\/\s*15(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/crew.ts'],
+  },
 ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [

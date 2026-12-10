@@ -1,3 +1,5 @@
+import type { IPilotAward } from '@/types/award/AwardInterfaces';
+
 import {
   IPilot,
   IPilotCareer,
@@ -32,6 +34,8 @@ export interface PilotRow {
   rank: string | null;
   created_at: string;
   updated_at: string;
+  /** JSON array of IPilotAward; '[]' for rows saved before the column. */
+  awards: string;
 }
 
 export interface PilotAbilityRow {
@@ -139,6 +143,7 @@ export function rowToPilot(row: PilotRow): IPilot {
     wounds: row.wounds,
     career,
     abilities,
+    awards: JSON.parse(row.awards) as IPilotAward[],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

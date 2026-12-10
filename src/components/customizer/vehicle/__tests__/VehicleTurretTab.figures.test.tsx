@@ -6,6 +6,7 @@ import type { VehicleState } from '@/stores/vehicleState';
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createVehicleStore,
   VehicleStoreContext,
@@ -77,8 +78,13 @@ beforeEach(() => {
   mockReady = true;
   catalog.clear();
   jest.restoreAllMocks();
+  // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
+  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
   jest
-    .spyOn(getEquipmentLookupService(), 'getById')
+    .spyOn(getEquipmentRegistry(), 'isReady')
+    .mockImplementation(() => mockReady);
+  jest
+    .spyOn(getEquipmentLookupService(), 'getMountedById')
     .mockImplementation((id) => catalog.get(id));
 });
 

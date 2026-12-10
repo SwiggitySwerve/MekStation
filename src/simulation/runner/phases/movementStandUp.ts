@@ -58,6 +58,8 @@ export function resolveRunnerStandUpAttempt(options: {
       neuralInterfaceMode: unit.neuralInterfaceMode,
       hasDNICockpitMod: unit.hasDNICockpitMod,
       isQuadMek: unit.isQuad ?? false,
+      isTripodMek: unit.isTripod,
+      destroyedLocations: unit.destroyedLocations,
       unitType: unit.unitType,
     },
   );

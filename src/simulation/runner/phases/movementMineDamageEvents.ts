@@ -9,6 +9,7 @@ import {
   type GamePhase,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
+import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import {
   createDamagePSR,
   createLegDamagePSR,
@@ -128,9 +129,7 @@ export function queueMineLegDamagePSR(options: {
 
   const legStructureDamage = damageResult.result.locationDamages.some(
     (locDamage) =>
-      (locDamage.location === 'left_leg' ||
-        locDamage.location === 'right_leg') &&
-      locDamage.structureDamage > 0,
+      isLegLocation(locDamage.location) && locDamage.structureDamage > 0,
   );
   if (!legStructureDamage) return currentState;
 

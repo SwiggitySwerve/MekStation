@@ -169,7 +169,9 @@ describe('SupportVehicleUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - size class determination', () => {
-    it('should classify tonnage <= 5 as SMALL', () => {
+    // One owner, getSupportVehicleSizeClass: small is under 5 t
+    // (EntityWeightClass.java:79-99, MegaMek 48fcb2f64).
+    it('should classify tonnage under 5 as SMALL', () => {
       const doc = createSmallSupportVehicleDocument();
       const result = handler.parse(doc);
 
@@ -177,12 +179,13 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.sizeClass).toBe(SupportVehicleSizeClass.SMALL);
     });
 
-    it('should classify 5 tons as SMALL', () => {
-      const doc = createMockBlkDocument({ tonnage: 5 });
-      const result = handler.parse(doc);
+    it('should classify 4.999 tons as SMALL and 5 tons as MEDIUM', () => {
+      const small = handler.parse(createMockBlkDocument({ tonnage: 4.999 }));
+      const five = handler.parse(createMockBlkDocument({ tonnage: 5 }));
 
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.sizeClass).toBe(SupportVehicleSizeClass.SMALL);
+      expect(small.data?.unit?.sizeClass).toBe(SupportVehicleSizeClass.SMALL);
+      expect(five.success).toBe(true);
+      expect(five.data?.unit?.sizeClass).toBe(SupportVehicleSizeClass.MEDIUM);
     });
 
     it('should classify 6 tons as MEDIUM', () => {

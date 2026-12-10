@@ -6,9 +6,8 @@
  * schema, so the enum values are pinned here and must never be renamed.
  */
 
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GAME_PHASE_ORDER, GamePhase, GameSide } from '@/types/gameplay';
 import {
-  GAME_PHASE_ORDER,
   isTurnBoundary,
   nextPhase,
 } from '@/utils/gameplay/gamePhaseTransitions';

@@ -478,7 +478,7 @@ export function runCensus({
     const detailed = execute('detailed', [
       '--max-old-space-size=8192',
       'node_modules/tsx/dist/cli.mjs',
-      'scripts/vehicle-aero-bv-delta.ts',
+      'scripts/vehicle-aero-bv-delta-cli.ts',
       '--converted',
       out + '/sources.ndjson',
       '--mekfiles',

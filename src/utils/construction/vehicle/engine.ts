@@ -22,6 +22,7 @@ import {
 } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import {
   ceilToHalfTon,
   roundWeightToGrams,
@@ -29,6 +30,7 @@ import {
 
 import { getBaseEngineWeight } from '../engineCalculations';
 import supportEngine from './supportEngine.json';
+import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
 // Maximum engine rating for combat vehicles (TechManual rule)
@@ -227,29 +229,57 @@ const SUPPORT_BASE_ENGINE_VALUES: Readonly<
 /**
  * Heaviest medium support vehicle (EntityWeightClass.java:80-97). Heavier ones
  * are LargeSupportTank, or SuperHeavy VTOLs above 30 t (VTOL.java:729-731).
+ * `supportSizeClass.json` holds the table and the small cut, so the Python BLK
+ * converter (`blk_vehicle_converter.py:get_weight_class`) reads the same facts.
  */
 const SUPPORT_MEDIUM_MAX_TONS: Readonly<
   Partial<Record<GroundMotionType, number>>
-> = {
-  [GroundMotionType.WHEELED]: 80,
-  [GroundMotionType.TRACKED]: 100,
-  [GroundMotionType.HOVER]: 50,
-  [GroundMotionType.VTOL]: 30,
-  [GroundMotionType.WIGE]: 80,
-  [GroundMotionType.RAIL]: 300,
-  [GroundMotionType.MAGLEV]: 300,
-};
+> = supportSizeClass.mediumMaxTons;
+
+/**
+ * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
+ * the support handler and the crew rule read it too). MegaMek 48fcb2f64
+ * EntityWeightClass.java: small is under 5 t (LESS_THAN_5, :76) and the medium
+ * ceiling is per movement mode (:79-99), selected in getWeightClass(double,
+ * Entity) for SupportTank / SupportVTOL (:333-391).
+ */
+export function isSmallSupportVehicle(tonnage: number): boolean {
+  return tonnage < supportSizeClass.smallBelowTons;
+}
+
+/**
+ * Heaviest medium fixed-wing support vehicle; heavier ones are Large Support
+ * (EntityWeightClass.java:92-93 fixedWingSupportVehicleWeightLimits[13]).
+ * Read by the aerospace weight class, the FWS editor limits and the FWS handler;
+ * `blk_aerospace_converter.py:get_weight_class` reads the same JSON value.
+ */
+export const FIXED_WING_SUPPORT_MEDIUM_MAX_TONS: number =
+  supportSizeClass.fixedWingMediumMaxTons;
 
 /** EntityWeightClass.java:80-97; shared chassis/engine weight-class selection. */
 export function getSupportVehicleSizeIndex(
   tonnage: number,
   motionType: GroundMotionType,
 ): number {
-  return tonnage < 5
+  return isSmallSupportVehicle(tonnage)
     ? 0
     : tonnage > (SUPPORT_MEDIUM_MAX_TONS[motionType] ?? 300)
       ? 2
       : 1;
+}
+
+const SUPPORT_SIZE_CLASSES = [
+  SupportVehicleSizeClass.SMALL,
+  SupportVehicleSizeClass.MEDIUM,
+  SupportVehicleSizeClass.LARGE,
+] as const;
+
+/** The size class itself, from the same selection. */
+export function getSupportVehicleSizeClass(
+  tonnage: number,
+  motionType: GroundMotionType,
+): SupportVehicleSizeClass {
+  return SUPPORT_SIZE_CLASSES[getSupportVehicleSizeIndex(tonnage, motionType)];
 }
 
 /** Shared large-support chassis classification for layout and editor projection. */
@@ -305,7 +335,7 @@ export function computeSupportVehicleEngineWeight(
   const { tonnage, motionType } = context;
   const techRating =
     context.engineTechRating ?? DEFAULT_SUPPORT_ENGINE_TECH_RATING;
-  const small = tonnage < 5;
+  const small = isSmallSupportVehicle(tonnage);
   const train =
     motionType === GroundMotionType.RAIL ||
     motionType === GroundMotionType.MAGLEV;

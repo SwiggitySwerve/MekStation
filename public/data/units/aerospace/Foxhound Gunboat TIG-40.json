@@ -9,7 +9,7 @@
   "era": "DARK_AGE",
   "year": 3083,
   "tonnage": 180,
-  "weightClass": "ASSAULT",
+  "weightClass": "SMALL_CRAFT",
   "motionType": "SPHEROID",
   "movement": {
     "safeThrust": 5,

@@ -58,6 +58,20 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     file: 'src/engine/InteractiveSession.commands.ts',
     line: 'const roll = defaultD6Roller();',
   },
+  'small-support-vehicle-threshold': {
+    file: 'src/utils/construction/vehicle/supportWeight.ts',
+    // The wrong-boundary copy this rule retired (the handler's determineSizeClass).
+    line: 'const small = unit.tonnage <= 5;',
+  },
+  'vehicle-crew-formula': {
+    file: 'src/stores/vehicleCrewDerivation.ts',
+    line: 'const crew = Math.ceil(state.tonnage / 15);',
+  },
+  'aerospace-weight-class-owner': {
+    file: 'src/stores/aerospaceState.ts',
+    // The store copy this rule retired (Mek-like 19/39/69 bands with Assault).
+    line: 'function getAerospaceWeightClass(tonnage: number): WeightClass {',
+  },
 };
 
 function plant(files: Record<string, string>): string {
@@ -96,6 +110,24 @@ describe('check-domain-ownership', () => {
       expect(audit(root)).toEqual([]);
     },
   );
+
+  it.each([
+    ['tonnage < 5', true],
+    ['tonnage <= 5', true],
+    ['tonnage > 5', true],
+    ['tonnage >= 5', true],
+    ['tonnage < 5.0', true],
+    ['tonnage < 50', false],
+    ['tonnage <= 5.5', false],
+  ])('small-support-vehicle-threshold: `%s` fires = %s', (expr, fires) => {
+    const file = 'src/utils/construction/vehicle/supportWeight.ts';
+    const root = plant({
+      [file]: `export const small = (unit) => unit.${expr};\n`,
+    });
+    expect(audit(root).map((hit) => hit.rule)).toEqual(
+      fires ? ['small-support-vehicle-threshold'] : [],
+    );
+  });
 
   it.each(
     RULES.filter((r) => r.allow.length > 0).map((r) => [r.id, r.allow[0]]),

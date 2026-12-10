@@ -111,6 +111,7 @@ export const TacticalSettingsPersistedSchema = z.object({
   quickCombat: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
+  battleView3d: z.boolean().optional(),
 });
 export type TacticalSettingsPersisted = z.infer<
   typeof TacticalSettingsPersistedSchema

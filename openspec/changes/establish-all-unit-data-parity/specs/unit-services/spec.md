@@ -643,6 +643,6 @@ and leave the page usable without navigation.
 
 #### Scenario: Malformed stored record refuses mutations
 
-- **WHEN** an update or version revert encounters malformed current stored JSON
+- **WHEN** an update or version revert encounters malformed current stored JSON, or a revert targets a version with malformed JSON
 - **THEN** it SHALL return a structured validation error without changing the record or history
 - **AND** known capital records SHALL retain their read-only refusal

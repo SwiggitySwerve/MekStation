@@ -35,7 +35,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 import { Era } from '@/types/temporal/Era';
 import {
   AerospaceCockpitType,
@@ -50,6 +49,11 @@ import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
 import { UnitLoaderService } from '../unitLoader';
 
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
+}));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));
@@ -180,7 +184,6 @@ it.each([...groups])(
         armorTonnage: 17.25,
         engineRating: 1300,
         fuelTons: 9.125,
-        weightClass: WeightClass.LIGHT,
         engineType: EngineType.XL_CLAN,
         aerospaceEngineType: AerospaceEngineType.XL,
         motionType: AerospaceMotionType.SPHEROID,
@@ -188,7 +191,7 @@ it.each([...groups])(
         maxThrust: 21,
         fuelPoints: 777,
         heatSinks: 17,
-        heatSinkPool: 35,
+        heatSinkPool: 34,
         doubleHeatSinks: true,
         cockpitType: AerospaceCockpitType.COMMAND_CONSOLE,
         isOmni: true,

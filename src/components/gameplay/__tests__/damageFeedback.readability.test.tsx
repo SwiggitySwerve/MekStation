@@ -76,12 +76,12 @@ describe('damage floater readability', () => {
         },
       },
     ] as unknown as IGameEvent[];
-    expect(projectEvents('u1', events).damageEntries).toEqual([
-      { id: 'd1', amount: 5, variant: 'armor', location: 'LT' },
-    ]);
+    expect(
+      projectEvents('u1', events, { visibleToViewer: true }).damageEntries,
+    ).toEqual([{ id: 'd1', amount: 5, variant: 'armor', location: 'LT' }]);
   });
 
-  it('drops the hit location when the viewer cannot see the unit', () => {
+  it('projects no damage at all when the viewer cannot see the unit', () => {
     const events = [
       {
         id: 'd1',
@@ -91,15 +91,15 @@ describe('damage floater readability', () => {
       },
     ] as unknown as IGameEvent[];
     expect(
-      projectEvents('u1', events, { revealHitLocations: false }).damageEntries,
-    ).toEqual([{ id: 'd1', amount: 5, variant: 'armor' }]);
+      projectEvents('u1', events, { visibleToViewer: false }).damageEntries,
+    ).toEqual([]);
   });
 
   it.each([
     [undefined, '-5 CT'],
     ['visible', '-5 CT'],
-    ['lastKnown', '-5'],
-    ['hidden', '-5'],
+    ['lastKnown', null],
+    ['hidden', null],
   ] as const)(
     'a %s mech token floats %s for damage it takes',
     (fogStatus, text) => {
@@ -138,8 +138,7 @@ describe('damage floater readability', () => {
       const entry = container.querySelector(
         '[data-testid="damage-floater-entry"]',
       );
-      expect(entry?.textContent).toBe(text);
-      if (text === '-5') expect(entry).not.toHaveAttribute('data-location');
+      expect(entry?.textContent ?? null).toBe(text);
     },
   );
 

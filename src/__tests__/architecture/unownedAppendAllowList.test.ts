@@ -24,7 +24,7 @@ describe('unowned-append test-file allow-list', () => {
     };
     for (const [, entry] of entries) counts[entry.category] += 1;
     expect(counts).toEqual(UNOWNED_APPEND_CATEGORY_CEILINGS);
-    expect(entries).toHaveLength(62);
+    expect(entries).toHaveLength(73);
   });
 
   it('names existing test files, each with a reason', () => {

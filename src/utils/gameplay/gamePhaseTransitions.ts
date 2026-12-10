@@ -1,10 +1,11 @@
 /**
- * The one GamePhase order table.
+ * The one GamePhase transition table.
  *
  * Every driver that needs "which phase comes next" derives the edge from
  * here: `advancePhase` (and so the interactive session, `runToCompletion`
- * and the multiplayer server), the GM advance-phase preview, and the
- * command-dock phase list.
+ * and the multiplayer server) and the GM advance-phase preview. The phase
+ * list in turn order, `GAME_PHASE_ORDER`, lives beside the `GamePhase` enum
+ * in `@/types/gameplay`.
  *
  * Phase strings are persisted in `event_json`, journals and the replay
  * schema. Never rename a `GamePhase` value. The reducer
@@ -13,16 +14,6 @@
  */
 
 import { GamePhase } from '@/types/gameplay';
-
-/** Phases in turn order. Initiative opens a turn, End closes it. */
-export const GAME_PHASE_ORDER = [
-  GamePhase.Initiative,
-  GamePhase.Movement,
-  GamePhase.WeaponAttack,
-  GamePhase.PhysicalAttack,
-  GamePhase.Heat,
-  GamePhase.End,
-] as const satisfies readonly GamePhase[];
 
 /** `Record<GamePhase, …>` makes a missing or extra phase a compile error. */
 const NEXT_PHASE: Readonly<Record<GamePhase, GamePhase>> = {

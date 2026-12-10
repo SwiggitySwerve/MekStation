@@ -41,7 +41,6 @@ import {
 interface BottomSheetTrayProps {
   openRequest?: number;
   equipment: LoadoutEquipmentItem[];
-  equipmentCount: number;
   onRemoveEquipment: (instanceId: string) => void;
   onRemoveAllEquipment: () => void;
   selectedEquipmentId?: string | null;
@@ -55,25 +54,9 @@ interface BottomSheetTrayProps {
   ) => AvailableLocation[];
   isOmni?: boolean;
   /** Unit stats for the status bar */
-  stats?: MobileLoadoutStats;
+  stats: MobileLoadoutStats;
   className?: string;
 }
-
-// =============================================================================
-// Default Stats (fallback when not provided)
-// =============================================================================
-
-const DEFAULT_STATS: MobileLoadoutStats = {
-  weightUsed: 0,
-  weightMax: 0,
-  slotsUsed: 0,
-  slotsMax: 78,
-  heatGenerated: 0,
-  heatDissipation: 10,
-  battleValue: 0,
-  equipmentCount: 0,
-  unassignedCount: 0,
-};
 
 // =============================================================================
 // Main Component
@@ -82,7 +65,6 @@ const DEFAULT_STATS: MobileLoadoutStats = {
 export function BottomSheetTray({
   openRequest = 0,
   equipment,
-  equipmentCount,
   onRemoveEquipment,
   onRemoveAllEquipment,
   selectedEquipmentId,
@@ -92,7 +74,7 @@ export function BottomSheetTray({
   availableLocations = [],
   getAvailableLocationsForEquipment,
   isOmni = false,
-  stats: providedStats,
+  stats,
   className = '',
 }: BottomSheetTrayProps): React.ReactElement {
   const { isMobile } = useDeviceType();
@@ -105,23 +87,6 @@ export function BottomSheetTray({
   useEffect(() => {
     if (openRequest > 0) setIsExpanded(true);
   }, [openRequest, setIsExpanded]);
-
-  // Compute stats from equipment if not provided
-  const computedStats: MobileLoadoutStats = useMemo(() => {
-    if (providedStats) return providedStats;
-
-    const unassignedCount = equipment.filter((e) => !e.isAllocated).length;
-    const slotsUsed = equipment.reduce((sum, e) => sum + e.criticalSlots, 0);
-    const weightUsed = equipment.reduce((sum, e) => sum + e.weight, 0);
-
-    return {
-      ...DEFAULT_STATS,
-      weightUsed,
-      slotsUsed,
-      equipmentCount,
-      unassignedCount,
-    };
-  }, [providedStats, equipment, equipmentCount]);
 
   // Convert LoadoutEquipmentItem to MobileEquipmentItem
   const mobileEquipment: MobileEquipmentItem[] = useMemo(() => {
@@ -199,7 +164,7 @@ export function BottomSheetTray({
         className={`${workbenchStyles.mobileLoadoutDock} fixed right-0 left-0 z-40 ${className}`}
       >
         <MobileLoadoutHeader
-          stats={computedStats}
+          stats={stats}
           isExpanded={isExpanded}
           onToggle={handleToggle}
           showStats={false}
@@ -210,7 +175,7 @@ export function BottomSheetTray({
       {isExpanded && isMobile && (
         <MobileLoadoutList
           equipment={mobileEquipment}
-          stats={computedStats}
+          stats={stats}
           isOmni={isOmni}
           selectedEquipmentId={selectedEquipmentId}
           onSelectEquipment={onSelectEquipment}

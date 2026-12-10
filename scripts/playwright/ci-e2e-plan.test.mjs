@@ -138,6 +138,15 @@ for (const [name, mutate, expected] of [
     },
     /owner must be C1-C4/,
   ],
+  [
+    'glob the PR selector reads differently from the guard',
+    ({ root, write }) => {
+      // picomatch's dot:true matches a dot directory; path.matchesGlob does not.
+      write('src/shared/.cache/dialog.ts');
+      execFileSync('git', ['-C', root, 'add', '--all']);
+    },
+    /selection and the guard disagree/,
+  ],
 ]) {
   test(`shared-flow mutant rejected: ${name}`, (t) => {
     const fixture = sharedFlowFixture(t);
@@ -547,10 +556,13 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
   // Since the PR data path ran audit-capture against missing baselines (#3448),
-  // every PR listing and run also carries the snapshot rule Nightly uses.
+  // every PR listing and run also carries the snapshot rule Nightly uses, and
+  // leaves out the journal-armed privacy rows a PR shard cannot arm.
   const legacyCensus = [
     ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
     '--ignore-snapshots',
+    '--grep-invert',
+    '@E2E-19|@E2E-25',
   ];
   const legacyTask = (suite, list) => [
     ...suite.files.map((f) => `e2e/${f}`),
@@ -559,6 +571,8 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     `--workers=${suite.workers}`,
     ...suite.options,
     '--ignore-snapshots',
+    '--grep-invert',
+    '@E2E-19|@E2E-25',
     `--output=test-results/${suite.name}`,
   ];
   assert.deepEqual(prCensusArgs(suites), legacyCensus);
@@ -579,6 +593,8 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
+      '--grep-invert',
+      '@E2E-19|@E2E-25',
       '--output=test-results/library-smoke',
     ],
   );
@@ -593,6 +609,8 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=1',
       '--ignore-snapshots',
+      '--grep-invert',
+      '@E2E-19|@E2E-25',
       '--output=test-results/data',
     ],
   );

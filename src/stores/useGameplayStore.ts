@@ -24,6 +24,7 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
+import { runSpectatorTurn } from '@/engine/spectatorTurn';
 import {
   DEFAULT_UI_STATE,
   GamePhase,
@@ -247,6 +248,12 @@ interface GameplayActions {
   handleInteractiveTokenClick: (unitId: string) => void;
   skipPhase: () => void;
   checkGameOver: () => boolean;
+  /**
+   * Plays one AI-vs-AI spectator turn on the live session and syncs
+   * `session` when play continues. `continued` is false when the game is
+   * over or there is no live session.
+   */
+  stepSpectatorTurn: () => { continued: boolean };
   /**
    * Per `add-combat-phase-ui-flows`: Movement-phase planning actions.
    * `setPlannedMovement` replaces the in-progress plan (used by both
@@ -580,6 +587,13 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
       return true;
     }
     return false;
+  },
+  stepSpectatorTurn: () => {
+    const { interactiveSession } = get();
+    if (!interactiveSession) return { continued: false };
+    const step = runSpectatorTurn(interactiveSession);
+    if (step.continued) set({ session: interactiveSession.getSession() });
+    return step;
   },
 
   // -------------------------------------------------------------------------

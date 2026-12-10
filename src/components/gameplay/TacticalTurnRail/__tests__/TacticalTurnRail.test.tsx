@@ -74,6 +74,7 @@ function renderRail({
       playerSide={playerSide}
       turn={2}
       phase={GamePhase.Movement}
+      isHiddenFromViewer={() => false}
       selectedUnitId={null}
       onUnitSelect={jest.fn()}
     />,

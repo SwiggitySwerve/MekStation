@@ -88,7 +88,7 @@ const fixtures = [
       'cargobay:4.5:0:6::-1:0',
     ],
     unitType: 'Small Craft',
-    weightClass: 'ASSAULT',
+    weightClass: 'SMALL_CRAFT',
     year: 3060,
   },
   {
@@ -141,7 +141,7 @@ const fixtures = [
     tonnage: 200,
     transporters: [...QUARTERS, 'steeragequarters:30.0:0:-1::-1:0'],
     unitType: 'Small Craft',
-    weightClass: 'ASSAULT',
+    weightClass: 'SMALL_CRAFT',
     year: 2515,
   },
   {
@@ -200,7 +200,7 @@ const fixtures = [
       'cargobay:36.5:1:5::-1:0',
     ],
     unitType: 'Small Craft',
-    weightClass: 'ASSAULT',
+    weightClass: 'SMALL_CRAFT',
     year: 2841,
   },
 ];

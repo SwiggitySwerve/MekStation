@@ -7,11 +7,16 @@ import {
   getUnitTypeRegistry,
   UnitTypeRegistry,
 } from '@/services/units/UnitTypeRegistry';
+import { WeightClass } from '@/types/enums/WeightClass';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateAerospaceAmmoBV } from '@/utils/construction/aerospace/aerospaceBVCalculations';
 import { calculateAerospaceBV } from '@/utils/construction/aerospace/aerospaceBVCalculator';
-import { validateFixedWingSupport } from '@/utils/construction/aerospace/fixedWingSupport';
+import {
+  getFixedWingSupportLimits,
+  validateFixedWingSupport,
+} from '@/utils/construction/aerospace/fixedWingSupport';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 import {
@@ -769,6 +774,32 @@ it.each([0.001, 4.999, 5, 100, 100.001, 200])(
     expect(parsed.data.unit).toMatchObject({
       structuralIntegrity: d.safeThrust,
     });
+  },
+);
+// One Medium/Large cut (EntityWeightClass.java:92-93): the editor limit and the
+// handler's support flag must agree with the weight class at every edge.
+it.each([4.999, 5, 100, 100.001, 200])(
+  'agrees with the aerospace weight class on Large Support at %s tons',
+  (tonnage) => {
+    const large =
+      getAerospaceWeightClass(tonnage, { isFixedWingSupport: true }) ===
+      WeightClass.LARGE_SUPPORT;
+    const d = {
+      ...nativeDocument(),
+      tonnage,
+      armor: [],
+      armorType: 0,
+      rawTags: { Tonnage: String(tonnage) },
+    };
+    const parsed = getUnitTypeRegistry().getHandlerForDocument(d)!.parse(d);
+    if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
+    expect(
+      (parsed.data.unit as { isSupportVehicle?: boolean }).isSupportVehicle ===
+        true,
+    ).toBe(large);
+    expect(tonnage > getFixedWingSupportLimits(tonnage).largeThreshold).toBe(
+      large,
+    );
   },
 );
 it.each([0, -1, 200.001, Infinity, NaN])(

@@ -27,6 +27,7 @@ import React from 'react';
 
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import {
   createDefaultVehicleState,
@@ -131,6 +132,7 @@ beforeAll(async () => {
     await loader.loadOfficialEquipment();
   }
   await getEquipmentLookupService().initialize();
+  await getEquipmentRegistry().initialize();
 }, 30000);
 
 describe('VehicleStatusBar — reference unit', () => {

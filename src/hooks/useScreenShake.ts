@@ -2,9 +2,10 @@ import type { CSSProperties } from 'react';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { isDamageAppliedEvent } from '@/components/gameplay/effects/damageEffectHelpers';
+import { visibleUnitIds } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 export const SCREEN_SHAKE_DAMAGE_THRESHOLD = 10;
@@ -14,7 +15,10 @@ export const SCREEN_SHAKE_DURATION_MS = 300;
 const DAMAGE_TO_INTENSITY_SCALE =
   SCREEN_SHAKE_MAX_INTENSITY / (SCREEN_SHAKE_DAMAGE_THRESHOLD * 2);
 const ZERO_OFFSET: ShakeOffset = { x: 0, y: 0 };
-const ZERO_TRANSFORM = 'translate3d(0px, 0px, 0)';
+// At rest the map gets no transform at all: any transform, even a zero
+// translate3d, keeps the container on its own compositor layer all game.
+const REST_TRANSFORM = 'none';
+const NO_TOKENS: readonly IUnitToken[] = [];
 
 interface ShakeOffset {
   readonly x: number;
@@ -23,6 +27,11 @@ interface ShakeOffset {
 
 export interface UseScreenShakeOptions {
   readonly events?: readonly IGameEvent[];
+  /**
+   * Map tokens. A hit shakes (and announces) only if, when it arrives, the
+   * viewer can see the damaged unit; with no tokens no event shakes.
+   */
+  readonly tokens?: readonly IUnitToken[];
   readonly prefersReducedMotion?: boolean;
   readonly random?: () => number;
 }
@@ -56,6 +65,10 @@ export function useScreenShake(
   const [offset, setOffset] = useState<ShakeOffset>(ZERO_OFFSET);
   const [isShaking, setIsShaking] = useState(false);
   const [liveMessage, setLiveMessage] = useState('');
+  const viewerUnitIds = useMemo(
+    () => visibleUnitIds(options.tokens ?? NO_TOKENS),
+    [options.tokens],
+  );
 
   useEffect(() => {
     randomRef.current = options.random ?? Math.random;
@@ -107,13 +120,14 @@ export function useScreenShake(
       if (seenEventIdsRef.current.has(event.id)) continue;
       seenEventIdsRef.current.add(event.id);
       if (!isDamageAppliedEvent(event)) continue;
+      if (!viewerUnitIds.has(event.payload.unitId)) continue;
 
       const intensity = screenShakeIntensityForDamage(event.payload.damage);
       if (intensity > 0) {
         shake(intensity, SCREEN_SHAKE_DURATION_MS);
       }
     }
-  }, [options.events, shake]);
+  }, [options.events, shake, viewerUnitIds]);
 
   useEffect(
     () => () => {
@@ -125,14 +139,14 @@ export function useScreenShake(
   const transform = useMemo(
     () =>
       offset.x === 0 && offset.y === 0
-        ? ZERO_TRANSFORM
+        ? REST_TRANSFORM
         : `translate3d(${offset.x}px, ${offset.y}px, 0)`,
     [offset.x, offset.y],
   );
 
   const style = useMemo<CSSProperties>(
     () => ({
-      transform,
+      ...(transform === REST_TRANSFORM ? {} : { transform }),
       transition: prefersReducedMotion
         ? 'transform 80ms ease-out'
         : 'transform 40ms linear',

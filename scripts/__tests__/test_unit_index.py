@@ -81,6 +81,35 @@ class UnitIndexShapeTest(unittest.TestCase):
         paths = {u['id']: u['path'] for u in index['units']}
         self.assertEqual(paths['ferret-light-scout-vtol'], '3075/sub/Ferret Light Scout VTOL.json')
 
+    def test_aerospace_entries_add_the_catalog_subtype_after_unit_type(self):
+        # A Fixed-Wing Support unit is a "Conventional Fighter" by unitType but takes
+        # support-vehicle weight classes, so the index carries the catalog subType.
+        _, entry = mech_index_shape()
+        index = generate_index(FIXTURES / 'aerospace', generated_at='x')
+        expected = entry[:3] + ['unitType', 'subType'] + entry[3:]
+        for unit in index['units']:
+            self.assertEqual(list(unit), expected)
+        self.assertEqual(
+            {u['id']: u['subType'] for u in index['units']}['boeing-jump-bomber'], 'ConventionalFighter'
+        )
+        fws = build_index_entry(
+            {'id': 'f', 'chassis': 'F', 'model': '', 'unitType': 'Conventional Fighter',
+             'subType': 'FixedWingSupport', 'tonnage': 200, 'techBase': 'INNER_SPHERE',
+             'year': 3000, 'role': '', 'rulesLevel': 'STANDARD'},
+            'f.json',
+        )
+        self.assertEqual(fws['subType'], 'FixedWingSupport')
+
+    def test_committed_family_indexes_are_fresh(self):
+        for name in ('vehicles', 'aerospace', 'capital'):
+            family = REPO_ROOT / 'public/data/units' / name
+            with self.subTest(family=name):
+                committed = (family / 'index.json').read_bytes()
+                index = json.loads(committed)
+                fresh = generate_index(family, generated_at=index['generatedAt'])
+                self.assertEqual(fresh, index)
+                self.assertEqual(json.dumps(fresh, indent=2, ensure_ascii=False).encode('utf-8'), committed.rstrip(b'\n'))
+
     def test_missing_role_is_an_empty_string_like_the_mech_index(self):
         entry = build_index_entry(
             {'id': 'a', 'chassis': 'A', 'model': 'B', 'unitType': 'Vehicle', 'tonnage': 5,

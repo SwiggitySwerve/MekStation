@@ -53,9 +53,11 @@ scripts/**
 !scripts/route-safe-parse-issues.mjs
 !scripts/print-combat-validation-gaps.ts
 !scripts/vehicle-aero-bv-delta.ts
+!scripts/vehicle-aero-bv-delta-cli.ts
 !scripts/unit-bv-parity.ts
 !scripts/unit-bv-parity.md
 !scripts/unit-bv-provenance.ts
+!scripts/unit-bv-source-manifest.ts
 !scripts/unit-bv-reference.ts
 !scripts/unit-construction-validity.ts
 !scripts/unit-construction-weights.ts
@@ -138,6 +140,8 @@ scripts/**
 !scripts/megameklab-conversion/source_provenance.py
 !scripts/__tests__/
 !scripts/__tests__/**
+!scripts/mm-data/
+!scripts/mm-data/**
 
 # Development files (now organized in scripts/)
 /test-*
