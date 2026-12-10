@@ -34,6 +34,8 @@ import {
 const OWN = 'unit-player-1';
 const ENEMY = 'unit-opponent-1';
 const SECOND_ENEMY = 'unit-opponent-2';
+// In the engine state but missing from the roster: its owner is unknown.
+const UNLISTED = 'unit-unlisted';
 const ENEMY_NAME = 'Hunchback HBK-4G';
 const LAST_KNOWN_LABEL = 'Last Known: Not In Line Of Sight';
 // The enemy was never observed, so its ghost sits at its public deploy
@@ -51,6 +53,8 @@ interface FogSessionOptions {
   readonly enemyPosition?: IHexCoordinate;
   /** Adds a second enemy one hex from the own unit, so it is in view. */
   readonly withVisibleSecondEnemy?: boolean;
+  /** Adds a unit to the engine state that the roster does not list. */
+  readonly withUnlistedUnit?: boolean;
 }
 
 function fogSession({
@@ -62,6 +66,7 @@ function fogSession({
   ownSensorRange = 1,
   enemyPosition,
   withVisibleSecondEnemy = false,
+  withUnlistedUnit = false,
 }: FogSessionOptions = {}): IGameSession {
   const base = createDemoSession();
   const own = base.currentState.units[OWN];
@@ -101,6 +106,13 @@ function fogSession({
           armor: { ...enemy.armor, center_torso: 1, left_torso: 1 },
         },
         ...(secondEnemy ? { [SECOND_ENEMY]: secondEnemy.state } : {}),
+        // Four hexes from the own unit (sensor range 1): out of sight if it
+        // is an enemy.
+        ...(withUnlistedUnit
+          ? {
+              [UNLISTED]: { ...enemy, id: UNLISTED, position: { q: 2, r: -2 } },
+            }
+          : {}),
       },
     },
   };
@@ -268,6 +280,30 @@ describe('action dock with a fogged enemy selected', () => {
         'unit-valid-target-ring',
       ),
     ).toBeNull();
+  });
+});
+
+describe('a unit the roster does not list (unknown owner)', () => {
+  it('is treated as a hidden enemy under fog: no live token on the map', () => {
+    renderLayout(fogSession({ withUnlistedUnit: true }), OWN);
+
+    // Never observed and not in GameCreated, so there is no ghost to draw.
+    expect(screen.queryByTestId(`unit-token-${UNLISTED}`)).toBeNull();
+  });
+
+  it('drives no commands and no record sheet when selected under fog', () => {
+    renderLayout(fogSession({ withUnlistedUnit: true }), UNLISTED);
+
+    expect(standUpDisabledReason()).toHaveTextContent('No unit is active.');
+    const tray = screen.getByTestId('record-sheet-panel');
+    expect(within(tray).queryByTestId('record-sheet')).toBeNull();
+    expect(within(tray).queryByTestId('inspector-target')).toBeNull();
+  });
+
+  it('is drawn as before when fog is off', () => {
+    renderLayout(fogSession({ fogOfWar: false, withUnlistedUnit: true }), OWN);
+
+    expect(screen.getByTestId(`unit-token-${UNLISTED}`)).toBeInTheDocument();
   });
 });
 
