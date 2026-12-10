@@ -1,6 +1,5 @@
 import React from 'react';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   GameSide,
@@ -8,6 +7,10 @@ import type {
   IUnitGameState,
   TacticalActionHandler,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
@@ -52,7 +55,9 @@ export function GameplayActionDockSlot({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly isPlayerTurn: boolean;
   readonly canUndo: boolean;
-  readonly interactiveSession: InteractiveSession | undefined;
+  readonly interactiveSession:
+    | (IGameplaySessionPort & IGameplaySessionIntents)
+    | undefined;
   readonly sessionId: string;
   readonly playerSide: GameSide;
   readonly selectedUnit: IUnitGameState | null | undefined;

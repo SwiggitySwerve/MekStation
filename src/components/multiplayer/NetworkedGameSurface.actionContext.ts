@@ -15,7 +15,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 
-import { isPhaseActivationEligible } from '@/utils/gameplay/gameSession';
+import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 /** How a control forwards an intent to the server. Never resolves locally. */
 export type NetworkedIntentSender = (intent: IGameIntent) => void;

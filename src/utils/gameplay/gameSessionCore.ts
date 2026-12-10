@@ -66,15 +66,11 @@ import {
   isTurnBoundary,
   nextPhase as nextPhaseInOrder,
 } from './gamePhaseTransitions';
-import {
-  getActivePhaseUnitId,
-  isPhaseActivationEligible,
-} from './gameSessionActivation';
+import { getActivePhaseUnitId } from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 export {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
-  isPhaseActivationEligible,
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
@@ -82,6 +78,7 @@ import {
   calculateSideInitiativeModifier,
   hasSideTacticalGeniusInitiativeReroll,
 } from './initiativeModifiers';
+import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
   declareMovement,

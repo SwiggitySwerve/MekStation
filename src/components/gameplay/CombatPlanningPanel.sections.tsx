@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackPlan,
   IPlannedMovement,
@@ -15,6 +14,7 @@ import type {
   RangeBracket,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type {
   IForecastInput,
   IToHitForecastOptions,
