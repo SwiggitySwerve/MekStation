@@ -259,7 +259,8 @@ test('missing controls cannot pass: public replay/live, actions, refusals, seat 
   for (const [mode, pattern] of [['no-public', /\[spectator-replay-public\]/], ['reject-actions', /\[participant-action-accepted\]/], ['spectator-acts', /\[spectator-cannot-act\]/], ['drop-live', /timeout waiting for live public fact/],
     ['accept-malformed', /\[credential-malformed-refused\]/], ['accept-url-token', /\[credential-url-refused\]/], ['accept-foreign', /\[credential-foreign-refused\]/],
     ['seat-human', /\[spectator-seat-witnessed\]/], ['http-echo-token', /\[credential-redaction\]/], ['stall-after-refusal', /\[spectator-cannot-act\]/],
-    ['live-gap', /\[spectator-live-public\]/]]) {
+    ['live-gap', /\[spectator-live-public\]/], ['foreign-error-diagnostic', /\[credential-foreign-refused\]/], ['foreign-close-public', /\[credential-foreign-refused\]/],
+    ['spectator-diagnostic', /\[spectator-cannot-act\]/]]) {
     const fixture = stubRepo(mode);
     await assert.rejects(harness(fixture, runA1Cases), pattern, mode);
     assert.equal(summaryOf(fixture).verdict, 'FAIL');
@@ -370,7 +371,7 @@ const broadcastEvent = (event) => { for (const ws of sockets) if (ws.joined && !
 function onMessage(ws, m) {
   if (m.kind === 'SessionJoin') {
     const foreign = m.playerId !== ws.verified;
-    if (foreign && mode !== 'accept-foreign') { send(ws, { kind: 'Error', code: 'AUTH_REJECTED', reason: 'player-mismatch' }); send(ws, { kind: 'Close', code: 'AUTH_REJECTED', reason: 'player-mismatch' }); return ws.close(1008, 'player-mismatch'); }
+    if (foreign && mode !== 'accept-foreign') { send(ws, { kind: 'Error', code: 'AUTH_REJECTED', reason: mode === 'foreign-error-diagnostic' ? 'player-mismatch' : 'Intent is not authorized.' }); send(ws, { kind: 'Close', code: 'AUTH_REJECTED', reason: mode === 'foreign-close-public' ? 'Intent is not authorized.' : 'player-mismatch' }); return ws.close(1008, 'player-mismatch'); }
     if (mode === 'close-on-join') return ws.terminate();
     const meta = load('m1');
     ws.spectator = spectatorIds.has(ws.verified) || meta.seats.some((s) => s.kind === 'spectator' && s.occupant && s.occupant.playerId === ws.verified);
@@ -390,7 +391,7 @@ function onMessage(ws, m) {
   const reply = (message) => { for (const peer of sockets) if (peer.joined) send(peer, message); };
   if (intent.kind === 'AdvancePhase') {
     if (ws.spectator && mode === 'stall-after-refusal') ws.stalled = true;
-    if (ws.spectator && mode !== 'spectator-acts') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: 'spectator-cannot-act', intentId: m.intentId });
+    if (ws.spectator && mode !== 'spectator-acts') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: mode === 'spectator-diagnostic' ? 'spectator-cannot-act' : 'Intent could not be applied.', intentId: m.intentId });
     if (mode === 'reject-actions') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: 'out-of-phase', intentId: m.intentId });
     return broadcastEvent(append('m1', 'phase_changed', { intentId: m.intentId }));
   }
