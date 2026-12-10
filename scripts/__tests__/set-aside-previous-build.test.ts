@@ -133,6 +133,41 @@ describe('set-aside-previous-build', () => {
     );
   });
 
+  // `cd .next/standalone && node ../../scripts/e2e/relaunching-server.mjs`
+  // (nightly) keeps its cwd in the old output. Windows refuses to rename a
+  // directory that is some process's cwd; that entry stays for Next's clean,
+  // exactly as before this step, and the rest still moves.
+  (process.platform === 'win32' ? it : it.skip)(
+    'leaves an entry a running server holds open and moves the rest',
+    async () => {
+      const root = makeBuiltTree();
+      const server = spawn(
+        process.execPath,
+        ['-e', "console.log('up'); process.stdin.resume();"],
+        {
+          cwd: path.join(root, '.next/standalone'),
+          stdio: ['pipe', 'pipe', 'inherit'],
+        },
+      );
+      try {
+        await new Promise((resolve) => server.stdout.once('data', resolve));
+
+        const stdout = runSetAside(root);
+
+        expect(stdout).toMatch(/could not move \.next\/standalone/);
+        expect(stdout).toMatch(/moved 2 of 3 \.next entries/);
+        expect(
+          fs.existsSync(path.join(root, '.next/standalone/server.js')),
+        ).toBe(true);
+        expect(fs.existsSync(path.join(root, '.next/BUILD_ID'))).toBe(false);
+      } finally {
+        server.stdin.end();
+        await new Promise((resolve) => server.once('exit', resolve));
+      }
+      await waitForBackgroundDelete(root);
+    },
+  );
+
   it('leaves the previous build alone while another next build holds .next/lock', async () => {
     const root = makeBuiltTree();
     const holder = spawn(
