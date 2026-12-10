@@ -100,7 +100,7 @@ describe('useMultiplayerSession terminal lifecycle', () => {
         matchId: 'match-1',
         ts,
         code: 'PROTOCOL_VIOLATION',
-        reason: 'reload-required: Reload this tab to join this match.',
+        reason: 'reload-required: Reload this tab to open this match.',
       }),
     );
     expect(result.current.status).toBe('reload-required');

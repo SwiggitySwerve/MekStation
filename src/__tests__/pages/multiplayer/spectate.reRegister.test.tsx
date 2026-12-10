@@ -184,7 +184,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
         matchId: 'match-1',
         ts,
         code: 'PROTOCOL_VIOLATION',
-        reason: 'reload-required: Reload this tab to join this match.',
+        reason: 'reload-required: Reload this tab to open this match.',
       }),
     );
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeVisible();

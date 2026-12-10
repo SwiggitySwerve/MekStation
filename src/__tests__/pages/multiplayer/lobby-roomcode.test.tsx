@@ -257,7 +257,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       lobbyState: null,
       error: {
         code: 'reload-required',
-        reason: 'reload-required: Reload this tab to join this match.',
+        reason: 'reload-required: Reload this tab to open this match.',
       },
     };
     render(<LobbyPage />);

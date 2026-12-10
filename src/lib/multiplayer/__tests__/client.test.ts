@@ -312,7 +312,7 @@ describe('multiplayer client', () => {
       matchId: 'm1',
       ts: nowIsoForTest(),
       code: 'PROTOCOL_VIOLATION',
-      reason: 'reload-required: Reload this tab to join this match.',
+      reason: 'reload-required: Reload this tab to open this match.',
     };
     f.lastSocket().inject({ ...refusal, kind: 'Error' });
     f.lastSocket().inject({ ...refusal, kind: 'Close' });

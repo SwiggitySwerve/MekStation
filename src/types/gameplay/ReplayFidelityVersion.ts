@@ -10,7 +10,7 @@ export const REPLAY_FIDELITY_READER_MAX_VERSION = 2;
 export type ReplayFidelityVersion = 1 | 2;
 
 export const REPLAY_FIDELITY_RELOAD_REASON =
-  'reload-required: Reload this tab to join this match.';
+  'reload-required: Reload this tab to open this match.';
 
 export class ReplayFidelityVersionError extends Error {
   readonly name = 'ReplayFidelityVersionError';

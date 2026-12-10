@@ -11,11 +11,15 @@ import { HEARTBEAT_TIMEOUT_MS } from '@/types/multiplayer/Protocol';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import {
+  MAX_VIEWER_UNACKED,
+  type ViewerDeliveryCursors,
+} from '../projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const ts = '2026-11-10T00:00:00.000Z';
 const matchId = 'reader-compat';
-const reason = 'reload-required: Reload this tab to join this match.';
+const reason = 'reload-required: Reload this tab to open this match.';
 
 /** Full serialized socket path through binder + real host, no app server. */
 class WireSocket extends EventEmitter {
@@ -70,14 +74,21 @@ async function fixture(
     [],
   );
   const original = session.getSession();
-  const events = original.events.map((event) => {
-    const payload: Record<string, unknown> = { ...event.payload };
-    if (event.type === GameEventType.GameCreated && version !== undefined)
-      payload.replayFidelityVersion = version;
-    return { ...event, gameId: matchId, payload };
-  });
+  const seeded = (seed: number | undefined) =>
+    original.events.map((event) => {
+      const payload: Record<string, unknown> = { ...event.payload };
+      if (event.type === GameEventType.GameCreated && seed !== undefined)
+        payload.replayFidelityVersion = seed;
+      return { ...event, gameId: matchId, payload };
+    });
+  const events = seeded(version);
   for (const event of events) await store.appendEvent(matchId, event);
-  jest.spyOn(session, 'getSession').mockReturnValue({ ...original, events });
+  const getSession = jest
+    .spyOn(session, 'getSession')
+    .mockReturnValue({ ...original, events });
+  /** The session the host replays from now carries this seed version. */
+  const reseed = (seed: number) =>
+    getSession.mockReturnValue({ ...original, events: seeded(seed) });
   const host = new ServerMatchHost(matchId, store, session, undefined, {
     recovered: true,
   });
@@ -87,7 +98,7 @@ async function fixture(
     socket.trace.push('detach');
     originalDetach(s);
   });
-  return { host, socket, store, seats, detached };
+  return { host, socket, store, seats, detached, reseed };
 }
 
 async function join(
@@ -328,6 +339,150 @@ describe('reader capability over the serialized socket and real host', () => {
         'Error',
         'Close',
       ]);
+    } finally {
+      await f.host.closeMatch();
+    }
+  });
+});
+
+/** Drain the host's async replay and queue tails without timers. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 200; i += 1) await Promise.resolve();
+}
+
+/** What a committed GM rewind runs once its rebuild finishes. */
+function rewindFanOut(host: ServerMatchHost): Promise<void> {
+  return (
+    host as unknown as {
+      replayRebuiltStreamToAttachedViewers: () => Promise<void>;
+    }
+  ).replayRebuiltStreamToAttachedViewers();
+}
+
+function kinds(frames: readonly IServerMessage[]): string[] {
+  return frames.map((frame) => frame.kind);
+}
+
+describe('reader maximum on re-replays to an attached socket', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('a GM rewind inside the join window replays a reader-2 socket as reader 2', async () => {
+    const f = await fixture(2);
+    try {
+      const original = f.store.getMatchMeta.bind(f.store);
+      let fired = false;
+      jest.spyOn(f.store, 'getMatchMeta').mockImplementation(async (id) => {
+        // The join's post-replay read: attached, but the join has not returned.
+        if (!fired && f.host.socketCount() === 1) {
+          fired = true;
+          await rewindFanOut(f.host);
+        }
+        return original(id);
+      });
+      await join(f, 2);
+      await settle();
+      expect(fired).toBe(true);
+      expect(kinds(f.socket.sent)).not.toContain('Error');
+      expect(
+        f.socket.sent.filter((frame) => frame.kind === 'ReplayStart'),
+      ).toHaveLength(2);
+      expect(f.host.socketCount()).toBe(1);
+      expect(f.socket.readyState).toBe(1);
+    } finally {
+      await f.host.closeMatch();
+    }
+  });
+
+  it('a GM rewind after the join replays a reader-2 socket as reader 2', async () => {
+    const f = await fixture(2);
+    try {
+      await join(f, 2);
+      const before = f.socket.sent.length;
+      await rewindFanOut(f.host);
+      await settle();
+      const rewound = f.socket.sent.slice(before);
+      expect(rewound[0]).toMatchObject({
+        kind: 'ReplayStart',
+        replacesStream: true,
+      });
+      expect(kinds(rewound)).toContain('ReplayChunk');
+      expect(kinds(rewound)).not.toContain('Error');
+      expect(f.host.socketCount()).toBe(1);
+      expect(f.socket.readyState).toBe(1);
+    } finally {
+      await f.host.closeMatch();
+    }
+  });
+
+  it('an isolation recovery replays a reader-2 socket as reader 2', async () => {
+    const f = await fixture(2);
+    try {
+      await join(f, 2);
+      // The live broadcast's own cursor calls: frames issued without acks
+      // trip the unacked bound, and the next live frame is refused.
+      const cursors = (
+        f.host as unknown as { deliveryCursors: ViewerDeliveryCursors }
+      ).deliveryCursors;
+      while (cursors.unacked('host') < MAX_VIEWER_UNACKED)
+        cursors.assign('host', null);
+      expect(cursors.admit('host', 0)).toBe(false);
+      expect(cursors.isIsolated('host')).toBe(true);
+      const before = f.socket.sent.length;
+      await f.host.handleDeliveryAck('host', cursors.issued('host') - 1);
+      await settle();
+      const recovered = f.socket.sent.slice(before);
+      expect(cursors.isIsolated('host')).toBe(false);
+      expect(kinds(recovered)).toContain('ReplayStart');
+      expect(kinds(recovered)).not.toContain('Error');
+      expect(f.host.socketCount()).toBe(1);
+      expect(f.socket.readyState).toBe(1);
+    } finally {
+      await f.host.closeMatch();
+    }
+  });
+
+  it.each([undefined, 1])(
+    'keeps refused reader %s out of the registry while its refusal awaits',
+    async (maximum) => {
+      const f = await fixture(2);
+      try {
+        const original = f.store.getMatchMeta.bind(f.store);
+        const attachedDuringRead: number[] = [];
+        jest.spyOn(f.store, 'getMatchMeta').mockImplementation(async (id) => {
+          attachedDuringRead.push(f.host.socketCount());
+          return original(id);
+        });
+        await join(f, maximum);
+        expect(attachedDuringRead.length).toBeGreaterThan(0);
+        expect(attachedDuringRead.every((count) => count === 0)).toBe(true);
+        expect(kinds(f.socket.sent)).toEqual([
+          'LobbyUpdated',
+          'Error',
+          'Close',
+        ]);
+      } finally {
+        await f.host.closeMatch();
+      }
+    },
+  );
+
+  it('tears down a socket whose rewind re-replay is refused, as a refused join does', async () => {
+    const f = await fixture(2);
+    try {
+      await join(f, 2);
+      // The rebuilt stream's seed is newer than this socket's reader.
+      f.reseed(3);
+      const before = f.socket.sent.length;
+      await rewindFanOut(f.host);
+      await settle();
+      expect(kinds(f.socket.sent.slice(before))).toEqual([
+        'LobbyUpdated',
+        'Error',
+        'Close',
+      ]);
+      expect(f.host.socketCount()).toBe(0);
+      expect(f.socket.readyState).toBe(3);
+      expect(f.socket.trace.at(-1)).toBe('detach');
     } finally {
       await f.host.closeMatch();
     }

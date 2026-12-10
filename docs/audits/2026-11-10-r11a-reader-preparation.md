@@ -26,8 +26,8 @@ For an incompatible active match the tested wire sequence is exactly:
 
 ```text
 LobbyUpdated(active, real stored seats and host, viewer-authorized)
-Error(PROTOCOL_VIOLATION, "reload-required: Reload this tab to join this match.")
-Close(PROTOCOL_VIOLATION, "reload-required: Reload this tab to join this match.")
+Error(PROTOCOL_VIOLATION, "reload-required: Reload this tab to open this match.")
+Close(PROTOCOL_VIOLATION, "reload-required: Reload this tab to open this match.")
 socket close and detach
 ```
 

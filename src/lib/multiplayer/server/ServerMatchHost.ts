@@ -238,7 +238,10 @@ export class ServerMatchHost {
 
   private readonly broadcaster = new ServerMatchBroadcaster();
   private readonly intentConnections = new Map<string, IMatchSocket>();
-  private readonly socketReaderMaxVersions = new Map<IMatchSocket, number>();
+  private readonly socketReaderMaxVersions = new WeakMap<
+    IMatchSocket,
+    number
+  >();
   private readonly lifecycle: ServerMatchSocketLifecycle;
   private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
@@ -785,7 +788,7 @@ export class ServerMatchHost {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
       const context = buildReplayContext(this.internals());
       try {
-        await handleSessionJoin(
+        const replayed = await handleSessionJoin(
           {
             ...context,
             safeSend: (target, message) =>
@@ -802,6 +805,7 @@ export class ServerMatchHost {
           this.matchId,
           this.socketReaderMaxVersions.get(socket),
         );
+        if (!replayed) this.tearDownRefusedJoin(socket);
       } catch (error) {
         logger.warn(
           '[ServerMatchHost] rewind replay to an attached viewer failed; it resyncs on its next join',
@@ -810,6 +814,17 @@ export class ServerMatchHost {
       }
     }
   };
+
+  /**
+   * One owner for a refused join: forget the socket's reader maximum,
+   * take it out of live fan-out and close it. A refused SessionJoin and a
+   * refused rewind re-replay both end here.
+   */
+  private tearDownRefusedJoin(socket: IMatchSocket): void {
+    this.socketReaderMaxVersions.delete(socket);
+    this.lifecycle.detach(socket);
+    if (socket.readyState === 1) socket.close();
+  }
 
   // ---------------------------------------------------------------------------
   // Socket management
@@ -1228,6 +1243,13 @@ export class ServerMatchHost {
       requestedMatchId,
       replayFidelityReaderMaxVersion,
       () => {
+        // Record the reader before the socket can see a re-replay: a
+        // rewind or isolation recovery may run before this join returns.
+        if (replayFidelityReaderMaxVersion !== undefined)
+          this.socketReaderMaxVersions.set(
+            socket,
+            replayFidelityReaderMaxVersion,
+          );
         if (
           !this.lifecycle
             .attachedSockets()
@@ -1236,17 +1258,8 @@ export class ServerMatchHost {
           this.attachSocket(socket, playerId);
       },
     );
-    if (!joined) {
-      this.socketReaderMaxVersions.delete(socket);
-      this.lifecycle.detach(socket);
-      if (socket.readyState === 1) socket.close();
-    }
+    if (!joined) this.tearDownRefusedJoin(socket);
     if (joined) {
-      if (replayFidelityReaderMaxVersion !== undefined)
-        this.socketReaderMaxVersions.set(
-          socket,
-          replayFidelityReaderMaxVersion,
-        );
       await this.queueCommand(async () => {
         await this.retryPendingRewindRebuild();
         if (socket.readyState !== 1) return;
