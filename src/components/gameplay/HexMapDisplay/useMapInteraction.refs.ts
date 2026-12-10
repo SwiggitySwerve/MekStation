@@ -24,11 +24,14 @@ export function useLatestMapInteractionRefs({
   const viewBoxRef = useRef(viewBox);
   viewBoxRef.current = viewBox;
 
+  // panRef/zoomRef hold the LIVE camera and are its source of truth:
+  // gestures and camera actions write them, and `pan`/`zoom` state only
+  // ever receives them through the gesture preview's commit (see
+  // useMapInteraction.gesturePreview). So they are never re-read from
+  // state, which may lag: a commit still queued when the next wheel
+  // tick moves the refs must not snap the camera back.
   const panRef = useRef(pan);
-  panRef.current = pan;
-
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
 
   const layerInteractionRef = useRef(layerInteraction);
   layerInteractionRef.current = layerInteraction;

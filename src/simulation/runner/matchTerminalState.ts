@@ -6,9 +6,7 @@
  *   - openspec/changes/add-combat-fidelity-suite/specs/after-combat-report/spec.md
  *   - openspec/changes/add-combat-fidelity-suite/design.md (D8, D9)
  *
- * Distinct from the ACAR statistical layer's
- * `'victory' | 'defeat' | 'draw'` taxonomy used in `Scenario Resolution`
- * and from the `winner: 'player' | 'opponent' | 'draw' | null` field
+ * Distinct from the `winner: 'player' | 'opponent' | 'draw' | null` field
  * already on `ISimulationResult`. This is the engine's per-match
  * terminal classification — both taxonomies coexist.
  */

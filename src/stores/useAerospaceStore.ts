@@ -40,6 +40,7 @@ import {
   AerospaceActions,
   AerospaceStore,
   CreateAerospaceOptions,
+  aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createAerospaceMountedEquipment,
   createEmptyAerospaceArmorAllocation,
@@ -167,9 +168,20 @@ function createAerospaceStructureActions(
       set(modifiedPatch({ structuralIntegrity: Math.max(1, si) })),
     setCockpitType: (cockpitType) => set(modifiedPatch({ cockpitType })),
     setHeatSinks: (count) =>
-      set(modifiedPatch({ heatSinks: Math.max(0, count) })),
+      set((state) => {
+        const heatSinks = Math.max(0, count);
+        return modifiedPatch({
+          heatSinks,
+          heatSinkPool: aerospaceHeatSinkPool(heatSinks, state.doubleHeatSinks),
+        });
+      }),
     setDoubleHeatSinks: (doubleHeatSinks) =>
-      set(modifiedPatch({ doubleHeatSinks })),
+      set((state) =>
+        modifiedPatch({
+          doubleHeatSinks,
+          heatSinkPool: aerospaceHeatSinkPool(state.heatSinks, doubleHeatSinks),
+        }),
+      ),
     setCrew: (crew) => set(modifiedPatch({ crew })),
   };
 }
@@ -310,6 +322,16 @@ function createAerospaceStoreState(
     ...initialState,
     // Registry duplication and reopened drafts supply safe thrust; max is derived.
     maxThrust: calculateMaxThrust(initialState.safeThrust),
+    // Drafts and duplicates carry sinks and fuel tons but not these, and older
+    // saves can carry a stale pool: derive them from what they come from.
+    heatSinkPool: aerospaceHeatSinkPool(
+      initialState.heatSinks,
+      initialState.doubleHeatSinks,
+    ),
+    fuelPoints: calculateFuelPoints(
+      initialState.fuelTons,
+      initialState.aerospaceEngineType,
+    ),
     ...createUnitIdentityActions<AerospaceStore>(set),
     ...createAerospaceChassisActions(set),
     ...createAerospaceEngineActions(set),
