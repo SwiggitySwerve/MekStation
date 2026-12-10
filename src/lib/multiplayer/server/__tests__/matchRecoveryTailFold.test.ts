@@ -631,15 +631,10 @@ describe('match recovery folds once and matches the frozen reference', () => {
   });
 
   /**
-   * C4 N3: on the legacy arm the head comes from one read and the fold from
-   * a later one. An append landing between them puts an event past the head
-   * into the recovered session; a row at the head holding it would fold that
-   * event twice when a later recovery offers it. Recovery serves the full
-   * fold of the live log and records no row (the next recovery records one).
-   * If the append landed before the head read instead, a row at the new head
-   * would be written and this row would fail, so it checks its own timing.
+   * The store, with one event appended to this match right after its first
+   * read: on the legacy arm, between recovery's head read and its fold.
    */
-  it('records no row when an append lands between the head read and the fold', async () => {
+  function storeAppendingAfterHeadRead(): IMatchStore {
     const late = EVENTS[EVENTS.length - 1]!;
     const raced: IGameEvent = {
       ...late,
@@ -647,7 +642,7 @@ describe('match recovery folds once and matches the frozen reference', () => {
       sequence: late.sequence + 1,
     };
     let reads = 0;
-    const racing = new Proxy(store, {
+    return new Proxy(store, {
       get(target, property) {
         if (property === 'getEvents') {
           return async (matchId: string, fromSeq?: number) => {
@@ -663,7 +658,19 @@ describe('match recovery folds once and matches the frozen reference', () => {
         return typeof value === 'function' ? value.bind(target) : value;
       },
     });
-    const result = await recoverActiveMatches(racing);
+  }
+
+  /**
+   * C4 N3: on the legacy arm the head comes from one read and the fold from
+   * a later one. An append landing between them puts an event past the head
+   * into the recovered session; a row at the head holding it would fold that
+   * event twice when a later recovery offers it. Recovery serves the full
+   * fold of the live log and records no row (the next recovery records one).
+   * If the append landed before the head read instead, a row at the new head
+   * would be written and this row would fail, so it checks its own timing.
+   */
+  it('records no row when an append lands between the head read and the fold', async () => {
+    const result = await recoverActiveMatches(storeAppendingAfterHeadRead());
     expect(result.failed).toStrictEqual([]);
     const live = await store.getEvents(MATCH_ID, 0);
     expect(live).toHaveLength(EVENTS.length + 1);
@@ -671,6 +678,37 @@ describe('match recovery folds once and matches the frozen reference', () => {
       canonicalizeJsonV1(result.hosts.get(MATCH_ID)!.getSessionForTests()),
     ).toBe(canonicalizeJsonV1(foldMatchSession(MATCH_ID, live)));
     expect(rowCount(getSQLiteService().getDatabase(), MATCH_ID)).toBe(0);
+  });
+
+  /**
+   * The same race at boot, with the head slot already holding this log's
+   * own row (a restart with no moves, then one append in flight). The slot
+   * check before listen must judge the claim the deferred write would
+   * make, which is no claim: the session runs past the head. Checking the
+   * session against the occupant instead would refuse a healthy match as
+   * a duplicate. If the append landed before the head read, the drain
+   * would record a second row at the new head and this row would fail.
+   */
+  it('at boot, the same race neither fails on the head occupant nor records a row', async () => {
+    await recordAt(store, MATCH_ID, HEAD, foldMatchSession(MATCH_ID, EVENTS));
+    const db = getSQLiteService().getDatabase();
+    const occupant = rowAt(db, MATCH_ID, HEAD);
+    const result = await recoverActiveMatches(
+      storeAppendingAfterHeadRead(),
+      undefined,
+      undefined,
+      { deferCheckpointWrites: true },
+    );
+    expect(result.failed).toStrictEqual([]);
+    const live = await store.getEvents(MATCH_ID, 0);
+    expect(live).toHaveLength(EVENTS.length + 1);
+    expect(
+      canonicalizeJsonV1(result.hosts.get(MATCH_ID)!.getSessionForTests()),
+    ).toBe(canonicalizeJsonV1(foldMatchSession(MATCH_ID, live)));
+    expect(result.deferredCheckpointWrites).toHaveLength(1);
+    for (const { write } of result.deferredCheckpointWrites!) await write();
+    expect(rowCount(db, MATCH_ID)).toBe(1);
+    expect(rowAt(db, MATCH_ID, HEAD)).toStrictEqual(occupant);
   });
 });
 
