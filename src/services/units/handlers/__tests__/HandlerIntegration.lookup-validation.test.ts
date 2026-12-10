@@ -196,19 +196,12 @@ describe('Handler Integration', () => {
       }
     });
 
-    it('should calculate cost for all unit types', () => {
+    it('should not expose unported calculateCost on any registered unit handler', () => {
       const registry = getUnitTypeRegistry();
 
       for (const unitType of registry.getRegisteredTypes()) {
         const handler = registry.getHandler(unitType);
-        const doc = createDocumentForUnitType(unitType);
-        const parseResult = handler!.parse(doc);
-
-        if (parseResult.success && parseResult.data?.unit) {
-          const cost = handler!.calculateCost(parseResult.data.unit);
-          expect(typeof cost).toBe('number');
-          expect(cost).toBeGreaterThanOrEqual(0);
-        }
+        expect('calculateCost' in handler!).toBe(false);
       }
     });
   });

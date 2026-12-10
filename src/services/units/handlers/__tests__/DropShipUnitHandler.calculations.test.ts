@@ -65,32 +65,5 @@ describe('DropShipUnitHandler', () => {
 
       expect(bvHighThrust).toBeGreaterThan(bvLowThrust);
     });
-
-    it('should calculate cost', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const cost = handler.calculateCost(result.data!.unit);
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should calculate higher cost for military vs civilian', () => {
-      const militaryDoc = createMockBlkDocument({ designType: 1 });
-      const civilianDoc = createCivilianDropShip();
-
-      const militaryResult = handler.parse(militaryDoc);
-      const civilianResult = handler.parse(civilianDoc);
-
-      // Normalize by tonnage for fair comparison
-      const militaryCostPerTon =
-        handler.calculateCost(militaryResult.data!.unit) /
-        militaryResult.data!.unit.tonnage;
-      const civilianCostPerTon =
-        handler.calculateCost(civilianResult.data!.unit) /
-        civilianResult.data!.unit.tonnage;
-
-      expect(militaryCostPerTon).toBeGreaterThan(civilianCostPerTon);
-    });
   });
 });

@@ -199,6 +199,75 @@ describe('standalone complete directory copying', () => {
     expect(output.peak).toBeLessThanOrEqual(8);
   });
 
+  function runLinked(root: string, setup = '') {
+    return spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import fs from 'node:fs'; import path from 'node:path';
+         import { copyDirectory } from ${JSON.stringify(moduleUrl)};
+         const root = ${JSON.stringify(root)};
+         ${setup}
+         const filter = (file) => !file.endsWith('.map');
+         fs.writeFileSync(path.join(root, 'input/skip.map'), 'debug map');
+         fs.cpSync(path.join(root, 'input'), path.join(root, 'expected'), { recursive: true, filter });
+         await copyDirectory(path.join(root, 'input'), path.join(root, 'actual'), { filter, link: true });
+         function snapshot(directory, relative = '', rows = []) {
+           for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+             const file = path.join(directory, entry.name), name = path.posix.join(relative, entry.name);
+             const stats = fs.lstatSync(file);
+             if (stats.isDirectory()) { rows.push({ name, directory: true }); snapshot(file, name, rows); }
+             else rows.push({ name, mode: stats.mode, data: fs.readFileSync(file).toString('hex') });
+           }
+           return rows;
+         }
+         const sameFile = (relative) => {
+           const a = fs.statSync(path.join(root, 'input', relative), { bigint: true });
+           const b = fs.statSync(path.join(root, 'actual', relative), { bigint: true });
+           return a.ino === b.ino && a.dev === b.dev;
+         };
+         const result = {
+           actual: snapshot(path.join(root, 'actual')),
+           expected: snapshot(path.join(root, 'expected')),
+           shared: ['.hidden', 'nested/unicode-λ.txt', 'run.sh', 'readonly.bin'].map(sameFile),
+         };
+         fs.rmSync(path.join(root, 'actual'), { recursive: true, force: true });
+         result.sourceAfterDelete = snapshot(path.join(root, 'input')).filter(({ name }) => name !== 'skip.map');
+         console.log(JSON.stringify(result));`,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+  }
+
+  it('hard-links files with link: true, matching fs.cpSync bytes, modes and filter', () => {
+    const root = fixture();
+    const result = runLinked(root);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const output = JSON.parse(result.stdout);
+    expect(output.actual).toEqual(output.expected);
+    expect(output.shared).toEqual([true, true, true, true]);
+    // Deleting the linked tree (what Next's clean and the set-aside deleter do)
+    // drops names only; the checkout's bytes stay.
+    expect(output.sourceAfterDelete).toEqual(output.expected);
+  });
+
+  it('copies a file the filesystem refuses to link', () => {
+    const root = fixture();
+    const result = runLinked(
+      root,
+      `fs.promises.link = async () => {
+         throw Object.assign(new Error('cross-device link'), { code: 'EXDEV' });
+       };`,
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const output = JSON.parse(result.stdout);
+    expect(output.actual).toEqual(output.expected);
+    expect(output.shared).toEqual([false, false, false, false]);
+  });
+
   it('refuses a target that has not been cleared by the hydration owner', () => {
     const root = fixture();
     fs.mkdirSync(path.join(root, 'actual'));

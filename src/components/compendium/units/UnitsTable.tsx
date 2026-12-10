@@ -87,14 +87,6 @@ export function UnitsTable({
                 className="w-16"
               />
               <SortableHeader
-                label="Price"
-                column="cost"
-                currentColumn={sort.column}
-                direction={sort.direction}
-                onSort={onSort}
-                className="w-24 text-right"
-              />
-              <SortableHeader
                 label="BV"
                 column="bv"
                 currentColumn={sort.column}
@@ -108,7 +100,7 @@ export function UnitsTable({
             {units.length === 0 ? (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={9}
                   className="text-text-theme-secondary px-3 py-8 text-center"
                 >
                   No units found matching your filters
@@ -145,11 +137,6 @@ export function UnitsTable({
                   </td>
                   <td className="text-text-theme-secondary px-3 py-2 font-mono text-xs whitespace-nowrap">
                     {rulesLevelLabel(unit.rulesLevel)}
-                  </td>
-                  <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono text-xs whitespace-nowrap">
-                    {unit.cost
-                      ? `${(unit.cost / 1000000).toPrecision(3)}M`
-                      : '—'}
                   </td>
                   <td className="text-accent px-3 py-2 text-right font-mono text-xs font-medium whitespace-nowrap">
                     {unit.bv?.toLocaleString() ?? '—'}
