@@ -8,15 +8,15 @@ import families from './megameklab-conversion/strict-families.json';
 import { decodeComputedRows } from './unit-bv-artifacts';
 import { boundedMap, fingerprint, runCachedFamily } from './unit-bv-execution';
 import { runCommand } from './unit-bv-family-worker';
-import {
-  validateSourceManifest,
-  writeSourceManifest,
-  readTrustedReferences,
-} from './unit-bv-provenance';
+import { readTrustedReferences } from './unit-bv-provenance';
 import {
   ReferenceTrustMode,
   type IReferenceTrustMode,
 } from './unit-bv-reference';
+import {
+  validateSourceManifest,
+  writeSourceManifest,
+} from './unit-bv-source-manifest';
 import {
   buildDeltaReport,
   FAMILIES,

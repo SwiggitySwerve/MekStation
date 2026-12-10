@@ -15,6 +15,7 @@
 import type {
   IFriendlyInspectorView,
   IGmInspectorView,
+  ILastKnownInspectorView,
   IRedactedInspectorView,
   ITargetInspectorView,
 } from '@/types/gameplay/TacticalInspectorInterfaces';
@@ -274,5 +275,48 @@ describe('assertNoLeakedSecrets', () => {
   // -------------------------------------------------------------------------
   it('passes when exact tier returns full target projection', () => {
     expect(() => assertNoLeakedSecrets(buildTarget(), 'exact')).not.toThrow();
+  });
+
+  // -------------------------------------------------------------------------
+  // Fogged contact ('lastKnown' kind): no live fields; identity per tier
+  // -------------------------------------------------------------------------
+  function buildLastKnown(
+    overrides: Partial<ILastKnownInspectorView> = {},
+  ): ILastKnownInspectorView {
+    return {
+      kind: 'lastKnown',
+      unitId: 'u1',
+      name: 'Mad Cat Prime',
+      chassis: null,
+      lastKnown: null,
+      ...overrides,
+    };
+  }
+
+  it('passes when rough, gm and exact tiers return a fogged contact', () => {
+    expect(() =>
+      assertNoLeakedSecrets(buildLastKnown(), 'rough'),
+    ).not.toThrow();
+    expect(() =>
+      assertNoLeakedSecrets(buildLastKnown({ chassis: 'MAD-PRIME' }), 'gm'),
+    ).not.toThrow();
+    expect(() =>
+      assertNoLeakedSecrets(buildLastKnown({ chassis: 'MAD-PRIME' }), 'exact'),
+    ).not.toThrow();
+  });
+
+  it('throws when hidden tier returns a fogged contact (name leaked)', () => {
+    expect(() => assertNoLeakedSecrets(buildLastKnown(), 'hidden')).toThrow(
+      /Expected 'redacted'/,
+    );
+  });
+
+  it('throws when a silhouette fogged contact carries a name', () => {
+    expect(() => assertNoLeakedSecrets(buildLastKnown(), 'silhouette')).toThrow(
+      /identity leaked/,
+    );
+    expect(() =>
+      assertNoLeakedSecrets(buildLastKnown({ name: null }), 'silhouette'),
+    ).not.toThrow();
   });
 });
