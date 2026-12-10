@@ -22,6 +22,14 @@ const NOT_IN_APP = [
   /\.stories\.[cm]?[jt]sx?$/,
   /\.mdx?$/,
 ];
+const appFilesOf = (changed) =>
+  changed.filter((file) => !NOT_IN_APP.some((pattern) => pattern.test(file)));
+// The first changed app file that matches one of the flow's globs.
+const firstHit = (flow, appFiles) =>
+  appFiles.find((file) => flow.paths.some((glob) => matchesGlob(file, glob)));
+// What a map change must re-run: notes, owner or key order alone change nothing.
+const selectionOf = (flow) =>
+  flow && JSON.stringify([flow.tier, flow.paths, flow.specs]);
 
 /**
  * The PR-tier flows a change hits and the specs they select. A changed file
@@ -37,14 +45,10 @@ const NOT_IN_APP = [
 export function flowSpecsForChanges(head, changed, base = head) {
   const selectable = new Set(prFlows(head).flatMap((flow) => flow.specs));
   const specs = new Set(changed.filter((file) => selectable.has(file)));
-  const appFiles = changed.filter(
-    (file) => !NOT_IN_APP.some((pattern) => pattern.test(file)),
-  );
+  const appFiles = appFilesOf(changed);
   const hits = new Map();
   for (const flow of prFlows(head)) {
-    const file = appFiles.find((appFile) =>
-      flow.paths.some((glob) => matchesGlob(appFile, glob)),
-    );
+    const file = firstHit(flow, appFiles);
     if (file === undefined) continue;
     hits.set(flow.id, file);
     for (const spec of flow.specs) specs.add(spec);
@@ -55,7 +59,7 @@ export function flowSpecsForChanges(head, changed, base = head) {
     const after = new Map(prFlows(head).map((flow) => [flow.id, flow]));
     for (const id of new Set([...before.keys(), ...after.keys()])) {
       const [old, next] = [before.get(id), after.get(id)];
-      if (JSON.stringify(old) === JSON.stringify(next)) continue;
+      if (selectionOf(old) === selectionOf(next)) continue;
       if (!hits.has(id)) hits.set(id, SHARED_FLOWS);
       for (const spec of [...(old?.specs ?? []), ...(next?.specs ?? [])])
         (selectable.has(spec) ? specs : dropped).add(spec);
@@ -68,6 +72,19 @@ export function flowSpecsForChanges(head, changed, base = head) {
     specs: [...specs].sort(),
     dropped: [...dropped].sort(),
   };
+}
+
+/**
+ * The nightly-tier flows a change hits. They never select a PR spec; Detect
+ * Changes logs them because §69 asks for a branch Nightly dispatch before merge.
+ */
+export function nightlyFlowHits(head, changed) {
+  const appFiles = appFilesOf(changed);
+  return head.flows
+    .filter(({ tier }) => tier === 'nightly')
+    .map((flow) => ({ id: flow.id, file: firstHit(flow, appFiles) }))
+    .filter(({ file }) => file !== undefined)
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
 // These tooling projects require explicit env selection and do not run nightly.
@@ -145,8 +162,10 @@ export function checkSharedFlows(root) {
       // Neither dialect can match a file outside the glob's literal prefix.
       const prefix = glob.slice(0, glob.search(/[*?[{}()!+@\\]|$/));
       const candidates = tracked.filter((file) => file.startsWith(prefix));
-      // Node's matcher ignores case on Windows and macOS. Selection runs on
-      // Linux CI, where neither matcher does.
+      // Node's matcher ignores case in wildcard segments on Windows and macOS,
+      // so there the guard compares case-insensitively (stricter than Node on
+      // literal segments, which can only raise a false alarm). Selection runs
+      // on Linux CI, where both matchers are case-sensitive and must agree.
       const matches = picomatch(glob, { dot: true, nocase: !LINUX_CASE });
       const documented = candidates.filter((file) => matches(file));
       assert.ok(

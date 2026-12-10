@@ -5,8 +5,19 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { CI_SUITES, PR_TASK_TIMEOUT_MS } from './ci-e2e-plan.mjs';
-import { SHARED_FLOWS, flowSpecsForChanges } from './shared-flows.mjs';
+import {
+  CI_SUITES,
+  NIGHTLY_GREP_INVERT,
+  PR_TASK_TIMEOUT_MS,
+  prCensusArgs,
+  prTaskArgs,
+  suitesForDataSpecs,
+} from './ci-e2e-plan.mjs';
+import {
+  SHARED_FLOWS,
+  flowSpecsForChanges,
+  nightlyFlowHits,
+} from './shared-flows.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const map = JSON.parse(fs.readFileSync(path.join(root, SHARED_FLOWS), 'utf8'));
@@ -157,6 +168,33 @@ test('a map change runs every changed flow from both maps and logs specs it take
   assert.deepEqual(flowSpecsForChanges(head, ['docs/x.md'], base).specs, []);
 });
 
+test('a map change to notes or owner alone re-runs nothing', () => {
+  const base = mapWith([entry('a', ['e2e/a.spec.ts'])]);
+  const head = mapWith([
+    { ...entry('a', ['e2e/a.spec.ts']), owner: 'C3', notes: 'reworded' },
+  ]);
+  assert.deepEqual(flowSpecsForChanges(head, [SHARED_FLOWS], base), {
+    flows: [],
+    specs: [],
+    dropped: [],
+  });
+});
+
+test('nightly-tier flows a change hits are reported, never selected', () => {
+  const changed = ['public/service-worker.js'];
+  assert.deepEqual(nightlyFlowHits(map, changed), [
+    { id: 'campaign-persistence-sweep', file: 'public/service-worker.js' },
+  ]);
+  assert.ok(
+    !flowSpecsForChanges(map, changed).specs.includes(
+      'e2e/campaign-unload-adoption.spec.ts',
+    ),
+  );
+  assert.deepEqual(nightlyFlowHits(map, ['src/lib/multiplayer/server/x.ts']), [
+    { id: 'multiplayer-session', file: 'src/lib/multiplayer/server/x.ts' },
+  ]);
+});
+
 test('every PR-selectable spec has a recorded file weight that fits one PR task', () => {
   const { fileMilliseconds } = JSON.parse(
     fs.readFileSync(
@@ -172,4 +210,21 @@ test('every PR-selectable spec has a recorded file weight that fits one PR task'
     assert.ok(Number.isFinite(weight) && weight > 0, `no file weight: ${file}`);
     assert.ok(weight < PR_TASK_TIMEOUT_MS, `too long for a PR shard: ${file}`);
   }
+});
+
+test('a PR-selected spec with journal-armed rows runs without them', () => {
+  // Only Nightly's armed step sets the combat-journal fixture arm; unarmed,
+  // these rows time out (nightly-validation.yml).
+  const tags = NIGHTLY_GREP_INVERT.split('|');
+  const armed = [...prSelectable].filter((spec) => {
+    const text = fs.readFileSync(path.join(root, spec), 'utf8');
+    return tags.some((tag) => new RegExp(`test\\([^\\n]*${tag}\\b`).test(text));
+  });
+  assert.deepEqual(armed, ['e2e/gm-two-player-privacy.pack.spec.ts']);
+  const suites = suitesForDataSpecs(armed);
+  const invert = (args) =>
+    args[args.indexOf('--grep-invert') + 1] === NIGHTLY_GREP_INVERT;
+  assert.ok(invert(prCensusArgs(suites)), 'census');
+  for (const suite of suites)
+    assert.ok(invert(prTaskArgs(suite, 'list.txt')), suite.name);
 });

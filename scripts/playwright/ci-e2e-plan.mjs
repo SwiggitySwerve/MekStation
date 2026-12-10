@@ -95,9 +95,14 @@ export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 // A PR suite task that runs longer is killed and fails its shard.
 export const PR_TASK_TIMEOUT_MS = 600_000;
 
+// Rows that pass only with the combat-journal arm, which only Nightly's armed
+// step sets. A PR-selected gm-two-player-privacy pack must leave them out too.
+const UNARMED_ARGS = ['--grep-invert', NIGHTLY_GREP_INVERT];
+
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
+  ...UNARMED_ARGS,
 ];
 
 export const prTaskArgs = (suite, list) => [
@@ -107,14 +112,11 @@ export const prTaskArgs = (suite, list) => [
   `--workers=${suite.workers}`,
   ...suite.options,
   ...SNAPSHOT_ARGS,
+  ...UNARMED_ARGS,
   `--output=test-results/${suite.name}`,
 ];
 
-export const nightlyCensusArgs = () => [
-  ...SNAPSHOT_ARGS,
-  '--grep-invert',
-  NIGHTLY_GREP_INVERT,
-];
+export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
 
 export const nightlyTaskArgs = (suite, list) => [
   `--test-list=${list}`,
