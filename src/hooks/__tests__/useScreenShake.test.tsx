@@ -83,6 +83,30 @@ describe('useScreenShake', () => {
     expect(screenShakeIntensityForDamage(25)).toBe(8);
   });
 
+  it('sets no transform at rest and a transform only while shaking', () => {
+    // A rest transform (even a zero translate3d) keeps the map container on
+    // its own compositor layer for the whole game (W2.7-shakepromote).
+    const { result } = renderHook(() =>
+      useScreenShake({ prefersReducedMotion: false, random: () => 1 }),
+    );
+
+    expect(result.current.style).not.toHaveProperty('transform');
+    expect(result.current.transform).toBe('none');
+
+    act(() => {
+      result.current.shake(8, SCREEN_SHAKE_DURATION_MS);
+    });
+
+    expect(result.current.style.transform).toBe('translate3d(8px, 8px, 0)');
+
+    act(() => {
+      jest.advanceTimersByTime(SCREEN_SHAKE_DURATION_MS);
+    });
+
+    expect(result.current.style).not.toHaveProperty('transform');
+    expect(result.current.transform).toBe('none');
+  });
+
   it('subscribes to explicit DamageApplied event arrays', () => {
     const events: readonly IGameEvent[] = [
       buildDamageEvent('d1', damagePayload({ damage: 20 })),
@@ -106,7 +130,7 @@ describe('useScreenShake', () => {
       jest.advanceTimersByTime(SCREEN_SHAKE_DURATION_MS);
     });
 
-    expect(result.current.transform).toBe('translate3d(0px, 0px, 0)');
+    expect(result.current.transform).toBe('none');
     expect(result.current.liveMessage).toBe('');
     expect(result.current.isShaking).toBe(false);
   });
@@ -125,7 +149,7 @@ describe('useScreenShake', () => {
       }),
     );
 
-    expect(result.current.transform).toBe('translate3d(0px, 0px, 0)');
+    expect(result.current.transform).toBe('none');
     expect(result.current.liveMessage).toBe('');
   });
 
@@ -141,7 +165,7 @@ describe('useScreenShake', () => {
       result.current.shake(3, SCREEN_SHAKE_DURATION_MS);
     });
 
-    expect(result.current.transform).toBe('translate3d(0px, 0px, 0)');
+    expect(result.current.transform).toBe('none');
     expect(result.current.liveMessage).toBe('');
 
     act(() => {
