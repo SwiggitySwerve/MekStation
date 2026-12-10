@@ -28,6 +28,9 @@ export const HEX_WIDTH = HEX_SIZE * 2;
  */
 export const HEX_HEIGHT = Math.sqrt(3) * HEX_SIZE;
 
+/** A mech token's sprite: 80% of the hex diameter, in world units. */
+export const MECH_SPRITE_DIAMETER = HEX_SIZE * 2 * 0.8;
+
 // =============================================================================
 // Hex Colors
 // =============================================================================

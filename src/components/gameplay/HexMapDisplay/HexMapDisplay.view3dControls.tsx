@@ -41,6 +41,7 @@ export function OverriddenBoardControls({
     <div
       className="absolute right-2 bottom-2 left-2 z-10 flex gap-2 lg:right-4 lg:left-auto"
       data-testid="zoom-controls"
+      data-map-fit-inset
       data-board-overridden="true"
     >
       <div
