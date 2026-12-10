@@ -252,6 +252,37 @@
       ],
       "medianSeconds": 4
     },
+    "web-build": {
+      "minutes": 4,
+      "samples": [
+        {
+          "runId": 48401229727,
+          "job": "Web Build",
+          "seconds": 71
+        },
+        {
+          "runId": 48403802809,
+          "job": "Web Build",
+          "seconds": 97
+        },
+        {
+          "runId": 48403802809,
+          "job": "Web Build",
+          "seconds": 93
+        },
+        {
+          "runId": 48420271101,
+          "job": "Web Build",
+          "seconds": 97
+        },
+        {
+          "runId": 48420271101,
+          "job": "Web Build",
+          "seconds": 86
+        }
+      ],
+      "medianSeconds": 93
+    },
     "build-test": {
       "minutes": 5,
       "samples": [
