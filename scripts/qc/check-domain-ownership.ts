@@ -29,7 +29,13 @@ interface IOwnershipRule {
   readonly id: string;
   readonly why: string;
   readonly scope: readonly string[];
-  readonly pattern: RegExp;
+  /** Matched against each comment-stripped line. */
+  readonly pattern?: RegExp;
+  /**
+   * Matched against the whole comment-stripped file, for shapes the formatter
+   * wraps across lines; a match is reported on the line where it starts.
+   */
+  readonly filePattern?: RegExp;
   readonly allow: readonly string[];
 }
 
@@ -74,11 +80,33 @@ export function isTestFile(rel: string): boolean {
   );
 }
 
-// Each per-mode support Medium ceiling is written once here, so the bare-key and
-// enum-key forms of the band rule below can't drift apart.
+// Each per-mode support Medium ceiling is written once here, so the bare-key,
+// enum-key and switch forms of the band rule below can't drift apart.
 const MODE_KEY = String.raw`(?:HOVER|Hover|VTOL|WHEELED|Wheeled|WIGE|WiGE|TRACKED|Tracked|NAVAL|Naval|HYDROFOIL|Hydrofoil|SUBMARINE|Submarine|RAIL|Rail|MAGLEV|Maglev)`;
-const CEILING_SEP = String.raw`['"\]]*\s*:\s*(?:return\s+)?`;
-const MODE_CEILING = String.raw`(?:(?:HOVER|Hover)${CEILING_SEP}50|VTOL${CEILING_SEP}30|(?:WHEELED|Wheeled|WIGE|WiGE)${CEILING_SEP}80|(?:TRACKED|Tracked)${CEILING_SEP}100)(?![\d.])`;
+const CEILINGS: readonly (readonly [keys: string, ceiling: number])[] = [
+  ['HOVER|Hover', 50],
+  ['VTOL', 30],
+  ['WHEELED|Wheeled|WIGE|WiGE', 80],
+  ['TRACKED|Tracked', 100],
+];
+/** A mode key, `sep`, then that mode's ceiling; `lowerCase` adds 'hover', 'vtol', ... */
+const modeCeiling = (sep: string, lowerCase = false): string =>
+  `(?:${CEILINGS.map(
+    ([keys, ceiling]) =>
+      `(?:${lowerCase ? `${keys}|${keys.toLowerCase()}` : keys})${sep}${ceiling}`,
+  ).join('|')})(?![\\d.])`;
+const MODE_CEILING = modeCeiling(String.raw`['"\]]*\s*:\s*`);
+// A ceiling as a bare or quoted object key (enum keys are left to the line
+// pattern), or as a switch case returning it, which oxfmt puts on the next line.
+const CEILING_PAIR = [
+  String.raw`(?<![\w.])['"]?${modeCeiling(String.raw`['"]?\s*:\s*`)}`,
+  String.raw`\bcase\s+(?:[\w.]*\.)?['"]?${modeCeiling(String.raw`['"]?\s*:\s*return\s+`, true)}`,
+].join('|');
+// Two or more ceilings inside one `{…}` (a map or a switch body), so a lone
+// `Tracked: 100` passes.
+const VEHICLE_CEILING_TABLE_PATTERN = new RegExp(
+  String.raw`\{[^{}]*?(?:${CEILING_PAIR})[^{}]*?(?:${CEILING_PAIR})`,
+);
 const VEHICLE_BAND_PATTERN = new RegExp(
   [
     // A tonnage-like name at a band edge (39/59/79). The strict cuts < 40/60/80
@@ -130,7 +158,8 @@ export const RULES: readonly IOwnershipRule[] = [
     id: 'unit-library-writes',
     why: 'Library saves go through unitLibrarySave so receipts, stale-target checks and tab identity stay in one place; importUnit is the separate parse-owning import path.',
     scope: ['src/'],
-    pattern: /\bcustomUnitApiService(?:\?\.|\.)(save|create|revert)\s*\(/,
+    filePattern:
+      /\bcustomUnitApiService\s*(?:\?\.|\.)\s*(?:save|create|revert)\s*\(/,
     allow: ['src/components/customizer/tabs/unitLibrarySave.ts'],
   },
   {
@@ -183,9 +212,10 @@ export const RULES: readonly IOwnershipRule[] = [
   },
   {
     id: 'vehicle-weight-class-bands',
-    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
     scope: ['src/', 'scripts/'],
     pattern: VEHICLE_BAND_PATTERN,
+    filePattern: VEHICLE_CEILING_TABLE_PATTERN,
     allow: ['src/utils/construction/vehicle/weightClass.ts'],
   },
   {
@@ -353,17 +383,23 @@ export function auditDomainOwnership({
     for (const rel of files) {
       if (allow.has(rel) || isTestFile(rel)) continue;
       // Stripping comments only removes matches, so skip the parse on a miss.
-      if (!rule.pattern.test(text(rel))) continue;
-      read(rel).lines.forEach((line, index) => {
-        if (rule.pattern.test(line)) {
-          violations.push({
-            rule: rule.id,
-            file: rel,
-            line: index + 1,
-            why: rule.why,
-          });
-        }
+      // (A `{` or `}` inside a comment can still split a file-pattern match.)
+      const raw = text(rel);
+      if (!rule.pattern?.test(raw) && !rule.filePattern?.test(raw)) continue;
+      const { lines } = read(rel);
+      const hits = new Set<number>();
+      lines.forEach((line, index) => {
+        if (rule.pattern?.test(line)) hits.add(index + 1);
       });
+      if (rule.filePattern) {
+        const stripped = lines.join('\n');
+        for (const m of stripped.matchAll(new RegExp(rule.filePattern, 'g'))) {
+          hits.add(stripped.slice(0, m.index).split('\n').length);
+        }
+      }
+      for (const line of [...hits].sort((a, b) => a - b)) {
+        violations.push({ rule: rule.id, file: rel, line, why: rule.why });
+      }
     }
   }
   for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
