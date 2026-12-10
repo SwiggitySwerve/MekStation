@@ -84,13 +84,14 @@ test('event-aware census preserves the deployed main profile counts and included
     source: 13,
     data: 13,
     browser: 12,
-    // desktop/ci/bootstrap/dependency include the mac retry leg, counted as
-    // running (its worst case; it runs only after an unacquired mac leg).
-    desktop: 16,
-    ci: 16,
+    // desktop/ci/bootstrap/dependency include Web Build and the mac retry
+    // leg, the retry counted as running (its worst case; it runs only after
+    // an unacquired mac leg).
+    desktop: 17,
+    ci: 17,
     budgets: 14,
-    bootstrap: 17,
-    dependency: 17,
+    bootstrap: 18,
+    dependency: 18,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
@@ -251,13 +252,15 @@ const repository = () => ({
 });
 
 // Draft PRs run Detect Changes, Static Checks, the unit shards and the
-// aggregator; E2E, Simulation/Linux Pack, win/mac Build Test and its mac
-// retry wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
+// aggregator; E2E, Simulation/Linux Pack, Web Build, win/mac Build Test and
+// its mac retry wait for ready. Detect Changes publishes the draft fact as the `ready` gate, so the
 // aggregator proves those skips the same way it proves path-gated ones.
 const DRAFT_HELD = {
   e2e: "needs.detect-changes.outputs.ready == 'true'",
   'simulation-checks':
     "needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'",
+  'web-build':
+    "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test-mac-retry':
@@ -493,7 +496,7 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
   assert.equal(source.active, 13); // 12 PR Checks + the automatically induced guard
-  assert.equal(source.expanded, 16); // also exposes the 2 gated packaging legs and the mac retry
+  assert.equal(source.expanded, 17); // also exposes Web Build, the 2 gated packaging legs and the mac retry
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,
@@ -808,11 +811,12 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
       ),
       retries,
     );
-  const held = ['e2e', 'simulation-checks', 'build-test'];
+  const held = ['e2e', 'simulation-checks', 'web-build', 'build-test'];
   const draft = { code: 'true', 'pr-desktop': 'true', ready: 'false' };
   const readyPr = { ...draft, ready: 'true' };
   const push = { code: 'true', 'pr-desktop': 'false', ready: 'true' };
-  // Draft: E2E, Sim/Pack and Build Test skipped, every gate otherwise on.
+  // Draft: E2E, Sim/Pack, Web Build and Build Test skipped, every gate
+  // otherwise on.
   assert.doesNotThrow(() => run(draft, held));
   // Drafts still require Detect, Static and the unit shards.
   for (const id of ['detect-changes', 'static-checks', 'unit-test-shards'])
@@ -820,8 +824,8 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
   // Ready PR: each held job must run when its other gates are on.
   for (const id of held)
     assert.throws(() => run(readyPr, [id]), new RegExp(`${id}=skipped`));
-  // Push to main: unchanged. Only win/mac packs skip (Desktop Packs).
-  assert.doesNotThrow(() => run(push, ['build-test']));
+  // Push to main: only Web Build and the win/mac packs skip (Desktop Packs).
+  assert.doesNotThrow(() => run(push, ['web-build', 'build-test']));
   for (const id of ['e2e', 'simulation-checks'])
     assert.throws(() => run(push, [id]), new RegExp(`${id}=skipped`));
   // A missing or malformed draft fact never excuses a skipped E2E.

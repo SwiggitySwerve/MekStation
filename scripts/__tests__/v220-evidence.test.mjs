@@ -516,11 +516,11 @@ test('workflow gates tagged commit before publication and permits private builds
   assert.ok(releaseJob, 'release job must exist');
   assert.match(releaseJob, /^    needs: \[release-context, build\]$/m);
   assert.match(releaseJob, /^    environment: release$/m);
-  const dockerPushJob = workflow.match(
-    /^  docker-push:\r?\n[\s\S]*?(?=^  \S|$(?![\s\S]))/m,
-  )?.[0];
-  assert.ok(dockerPushJob, 'docker-push job must exist');
-  assert.match(dockerPushJob, /^    environment: release$/m);
+  assert.doesNotMatch(workflow, /^  docker-push:/m);
+  assert.doesNotMatch(
+    workflow,
+    /docker\/login-action|DOCKERHUB_PAT|docker\.io\/|ghcr\.io\/|push:\s*true/,
+  );
   assert.doesNotMatch(workflow, /^  workflow_run:/m);
   assert.match(workflow, /candidate_only/);
   assert.match(workflow, /RC="\$\(git rev-parse HEAD\)"/);
