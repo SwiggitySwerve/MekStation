@@ -19,8 +19,15 @@
  * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md §1.1
  */
 
-/** Union discriminant for the four inspector projection kinds. */
-export type InspectorProjectionKind = 'friendly' | 'target' | 'gm' | 'redacted';
+import type { Facing, IHexCoordinate } from './HexGridInterfaces';
+
+/** Union discriminant for the inspector projection kinds. */
+export type InspectorProjectionKind =
+  | 'friendly'
+  | 'target'
+  | 'gm'
+  | 'redacted'
+  | 'lastKnown';
 
 // =============================================================================
 // Intel confidence + staleness — §2.1
@@ -300,6 +307,30 @@ export interface IGmInspectorView {
 }
 
 // =============================================================================
+// ILastKnownInspectorView — opponent fog hides from the viewer right now
+// =============================================================================
+
+/**
+ * An opponent that fog hides from the viewer at this moment. Carries no
+ * live state at all: only the public identity the intel tier allows and
+ * the ghost the map draws (last observed hex and facing), or null when the
+ * map draws none.
+ */
+export interface ILastKnownInspectorView {
+  readonly kind: 'lastKnown';
+  /** Stable unit id. */
+  readonly unitId: string;
+  /** Roster name; null at 'silhouette' tier. */
+  readonly name: string | null;
+  /** Chassis designation; only at 'exact' and 'gm' tiers. */
+  readonly chassis: string | null;
+  readonly lastKnown: {
+    readonly position: IHexCoordinate;
+    readonly facing: Facing;
+  } | null;
+}
+
+// =============================================================================
 // Union — the projection returned by useUnitInspectorProjection
 // =============================================================================
 
@@ -308,4 +339,5 @@ export type IInspectorProjection =
   | IFriendlyInspectorView
   | ITargetInspectorView
   | IGmInspectorView
-  | IRedactedInspectorView;
+  | IRedactedInspectorView
+  | ILastKnownInspectorView;

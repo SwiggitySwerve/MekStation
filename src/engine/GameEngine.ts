@@ -39,6 +39,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -312,16 +313,7 @@ export class GameEngine {
     if (!playerAlive && !opponentAlive) return 'draw';
     if (!opponentAlive) return GameSide.Player;
     if (!playerAlive) return GameSide.Opponent;
-    // Turn limit — compare surviving counts
-    const pCount = Object.values(state.units).filter(
-      (u) => u.side === GameSide.Player && remainsInForce(u),
-    ).length;
-    const oCount = Object.values(state.units).filter(
-      (u) => u.side === GameSide.Opponent && remainsInForce(u),
-    ).length;
-    if (pCount > oCount) return GameSide.Player;
-    if (oCount > pCount) return GameSide.Opponent;
-    return 'draw';
+    return resolveTurnLimitWinner();
   }
 
   private endSessionFromOutcome(

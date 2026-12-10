@@ -166,9 +166,14 @@ describe('artifact validation boundaries', () => {
     }
     expect(dependencies(release.jobs.build)).toContain('prepare-build');
     expect(dependencies(release.jobs.release)).toContain('build');
-    expect(dependencies(release.jobs['docker-push'])).toEqual(
-      expect.arrayContaining(['build', 'docker-build']),
+    expect(release.jobs['docker-push']).toBeUndefined();
+    for (const entry of Object.values(release.jobs)) {
+      expect(dependencies(entry)).not.toContain('docker-push');
+    }
+    const dockerBuildStep = release.jobs['docker-build'].steps.find((step) =>
+      step.uses?.startsWith('docker/build-push-action@'),
     );
+    expect(dockerBuildStep?.with?.push).toBe(false);
   });
 });
 

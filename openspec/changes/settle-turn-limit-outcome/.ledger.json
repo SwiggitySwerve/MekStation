@@ -1,0 +1,6 @@
+{
+  "name": "settle-turn-limit-outcome",
+  "status": "implemented",
+  "reason": "Gap #6 / SA1, owner default Q31: a turn-limit battle with both sides standing is a draw unless the scenario scores victory points (MegaMek 48fcb2f64 VictoryHelper). Local commit; not pushed.",
+  "lastReviewed": "2026-12-09"
+}

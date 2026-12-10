@@ -44,9 +44,9 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
 
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';

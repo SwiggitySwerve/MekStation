@@ -143,7 +143,7 @@
  * opponent could not already be showing. Since U37 (#1975) every
  * networked token is seeded on `GameCreated` at the engine's deploy hex
  * (`applyGameCreatedEvent` in `src/hooks/replay/useHexMapStateFromEvents.ts`,
- * `deployPlacementsFor` in `src/utils/gameplay/gameState/initialization.ts`:
+ * `deployPlacementsFor` in `src/utils/gameplay/deployPlacement.ts`:
  * player row 5 facing North, opponent row -5 facing South). That hex is
  * computed from the PUBLIC `GameCreated` payload, so the opponent rightly
  * renders every unit at it before anyone moves. A `GoProne` declares

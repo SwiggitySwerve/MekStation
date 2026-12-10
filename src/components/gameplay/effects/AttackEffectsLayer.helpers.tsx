@@ -65,6 +65,20 @@ export function toSupportedAttackEvent(
   return null;
 }
 
+/**
+ * Both ends of an attack must be units the viewer can see. A redacted attack
+ * (hidden attacker removed) or one naming a unit with no visible token fails,
+ * whatever geometry hints its payload carries.
+ */
+export function isAttackVisibleToViewer(
+  payload: AttackLayerPayload | PhysicalLayerPayload,
+  viewerUnitIds: ReadonlySet<string>,
+): boolean {
+  return (
+    viewerUnitIds.has(payload.attackerId) && viewerUnitIds.has(payload.targetId)
+  );
+}
+
 export function renderAttackEvent(
   entry: SupportedAttackEvent,
   tokenById: ReadonlyMap<string, IUnitToken>,
