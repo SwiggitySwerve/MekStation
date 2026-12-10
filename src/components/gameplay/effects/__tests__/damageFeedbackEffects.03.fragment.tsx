@@ -57,6 +57,44 @@ describe('damage feedback battlefield integration', () => {
     jest.useRealTimers();
   });
 
+  // Any transform on the map container, even a zero translate3d, keeps it on
+  // its own compositor layer, the same trap as the camera layer's rest
+  // will-change (#3489/#3538). It carries a transform only while a shake is
+  // live (W2.7-shakepromote).
+  it('sets a container transform only while a screen shake is live', () => {
+    const mapToken = token();
+    const container = () => screen.getByTestId('hex-map-container');
+    const { rerender } = render(
+      <HexMapDisplay
+        radius={2}
+        tokens={[mapToken]}
+        events={[]}
+        selectedHex={null}
+      />,
+    );
+    expect(container().style.transform).toBe('');
+
+    const heavyHit = buildEvent(
+      'shake-hit',
+      GameEventType.DamageApplied,
+      damagePayload({ location: 'CT', damage: 25 }),
+    );
+    rerender(
+      <HexMapDisplay
+        radius={2}
+        tokens={[mapToken]}
+        events={[heavyHit]}
+        selectedHex={null}
+      />,
+    );
+    expect(container().style.transform).toBe('translate3d(8px, 8px, 0)');
+
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(container().style.transform).toBe('');
+  });
+
   it('triggers shake and CT flash for a non-lethal 25 damage center-torso hit', () => {
     const damageEvent = buildEvent(
       'ct-hit-25',
