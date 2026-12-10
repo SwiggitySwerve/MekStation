@@ -1194,6 +1194,10 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       zoomOutClicks += 1;
       await expectBadgeMatchesZoom(`after zoom-out ${zoomOutClicks}`);
     }
+    await expectNonBlankRender(
+      page.getByTestId('hex-map-container'),
+      'top-down tactical map below badge readability zoom',
+    );
 
     // Zoom back in only until the badge returns. Each click must narrow the
     // camera and the zoom-in ceiling is above the threshold, so this ends.
@@ -1204,6 +1208,10 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       await expectBadgeMatchesZoom(`after zoom-in ${zoomInClicks}`);
     }
     await expect(centralElevationLabel).toContainText('+4');
+    await expectNonBlankRender(
+      page.getByTestId('hex-map-container'),
+      'top-down tactical map after zoom',
+    );
   });
 
   test('renders every isometric occluder layer that may hide one unit in browser', async ({
