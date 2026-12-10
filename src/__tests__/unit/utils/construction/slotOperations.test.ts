@@ -1,6 +1,7 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { CockpitType } from '@/types/construction/CockpitType';
 import {
   MechLocation,
   LOCATION_SLOT_COUNTS,
@@ -24,6 +25,7 @@ import {
   isUnhittableEquipment,
   sortEquipmentBySize,
 } from '@/utils/construction/slotOperations';
+import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
 const createEquipment = (
   overrides: Partial<IMountedEquipmentInstance>,
@@ -110,6 +112,55 @@ describe('slotOperations', () => {
       expect(fixed.size).toBe(expectedSlots.size);
       expectedSlots.forEach((slot) => expect(fixed.has(slot)).toBe(true));
       expect(fixed.has(9)).toBe(false);
+    });
+
+    // MegaMek 48fcb2f64: LandAirMek.java:202 sets HD:3 Avionics in the LAM
+    // constructor; Mek.java:5701 addSmallCockpit then asks for HD:3 Sensors,
+    // and Entity.java:6213-6220 addCritical moves it to the first free slot.
+    it('places a LAM small cockpit second Sensors at HD:4, after the LAM avionics at HD:3', () => {
+      const head = (configuration?: MechConfiguration) =>
+        Object.fromEntries(
+          getFixedSlotNames(
+            MechLocation.HEAD,
+            EngineType.STANDARD,
+            GyroType.STANDARD,
+            undefined,
+            CockpitType.SMALL,
+            configuration,
+          ),
+        );
+
+      expect(head(MechConfiguration.LAM)).toEqual({
+        0: 'Life Support',
+        1: 'Sensors',
+        2: 'Small Cockpit',
+        4: 'Sensors',
+      });
+      expect(head(MechConfiguration.BIPED)).toEqual({
+        0: 'Life Support',
+        1: 'Sensors',
+        2: 'Small Cockpit',
+        3: 'Sensors',
+      });
+      // A standard cockpit never asks for HD:3, so a LAM keeps it unchanged.
+      expect(
+        getFixedSlotNames(
+          MechLocation.HEAD,
+          EngineType.STANDARD,
+          GyroType.STANDARD,
+          undefined,
+          CockpitType.STANDARD,
+          MechConfiguration.LAM,
+        ),
+      ).toEqual(
+        getFixedSlotNames(
+          MechLocation.HEAD,
+          EngineType.STANDARD,
+          GyroType.STANDARD,
+          undefined,
+          CockpitType.STANDARD,
+        ),
+      );
     });
 
     it('should return fixed slots for arms and legs (actuators)', () => {

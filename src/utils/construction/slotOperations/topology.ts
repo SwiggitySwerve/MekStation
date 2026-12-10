@@ -5,6 +5,7 @@ import {
   getEngineDefinition,
 } from '@/types/construction/EngineType';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { getEquipmentCritEntries } from '@/utils/construction/constructionRules/tonnage';
 
 export type ArmActuatorConfig = Readonly<
@@ -16,6 +17,30 @@ export type ArmActuatorConfig = Readonly<
   >
 >;
 
+/**
+ * A LAM's head cockpit cells. MegaMek 48fcb2f64 LandAirMek.java:202 puts
+ * Avionics at HD:3 before any cockpit is added, and each cockpit cell then
+ * takes its slot or, when that is taken, the first free one
+ * (Entity.java:6213-6220 addCritical), so a small cockpit's second Sensors
+ * (Mek.java:5701) lands at HD:4. Avionics itself is a LAM system this
+ * topology does not model, so HD:3 stays unnamed.
+ */
+function getLamHeadSlots(
+  head: ReadonlyMap<number, string>,
+): ReadonlyMap<number, string> {
+  const AVIONICS = 3;
+  const slots = new Map<number, string>();
+  for (const [index, name] of head) {
+    let at = index;
+    if (at === AVIONICS || slots.has(at)) {
+      at = 0;
+      while (at === AVIONICS || slots.has(at)) at++;
+    }
+    slots.set(at, name);
+  }
+  return slots;
+}
+
 /** Fixed occupancy shared by the critical grid, placement and validation. */
 export function getFixedSlotNames(
   location: MechLocation,
@@ -23,6 +48,7 @@ export function getFixedSlotNames(
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  configuration?: MechConfiguration,
 ): ReadonlyMap<number, string> {
   const slots = new Map<number, string>();
   const cockpit = getCockpitSystemSlots(cockpitType);
@@ -32,7 +58,9 @@ export function getFixedSlotNames(
   };
   switch (location) {
     case MechLocation.HEAD:
-      return cockpit.head;
+      return configuration === MechConfiguration.LAM
+        ? getLamHeadSlots(cockpit.head)
+        : cockpit.head;
     case MechLocation.CENTER_TORSO: {
       const engine = getEquipmentCritEntries(
         getEngineDefinition(engineType)?.ctSlots ?? 6,

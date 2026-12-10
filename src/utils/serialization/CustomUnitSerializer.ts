@@ -184,6 +184,7 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
       state.gyroType,
       state.armActuators,
       state.cockpitType,
+      state.configuration,
     );
     if (fixed.size === 0) continue;
     const slots: (string | null)[] = Array.from(

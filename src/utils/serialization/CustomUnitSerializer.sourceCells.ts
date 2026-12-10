@@ -61,6 +61,7 @@ export function preserveSourceSystemCells(
       state.gyroType,
       state.armActuators,
       state.cockpitType,
+      state.configuration,
     );
     entries.forEach((token, index) => {
       if (

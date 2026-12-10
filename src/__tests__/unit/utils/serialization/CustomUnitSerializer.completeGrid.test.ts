@@ -49,7 +49,8 @@ beforeAll(async () => {
 });
 
 // Biped, quad (XL gyro, small cockpit), armored torso-mounted cockpit, command
-// console, tripod, QuadVee, LAM and an armored-gyro Omni.
+// console, tripod, QuadVee, LAM, small-cockpit LAM (Avionics at HD:3, Sensors
+// at HD:4) and an armored-gyro Omni.
 const CATALOG = [
   '2-star-league/standard/Atlas AS7-D.json',
   '6-dark-age/standard/Celerity CLR-03-OB.json',
@@ -58,6 +59,7 @@ const CATALOG = [
   "6-dark-age/standard/'Battle Tripod' R-H3L-2X.json",
   '6-dark-age/experimental/Boreas Prime.json',
   '2-star-league/standard/Shadow Hawk LAM SHD-X1.json',
+  '5-civil-war/standard/Pwwka S-PW-1LAM.json',
   '6-dark-age/experimental/Mad Cat Mk IV A.json',
 ];
 const ATLAS = CATALOG[0];
@@ -109,6 +111,7 @@ const fixedSlots = (state: UnitState, location: MechLocation) =>
     state.gyroType,
     state.armActuators,
     state.cockpitType,
+    state.configuration,
   );
 
 const identity = (token: string | null | undefined) =>

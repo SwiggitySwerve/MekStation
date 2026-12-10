@@ -3,6 +3,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import { MechLocation, LOCATION_SLOT_COUNTS } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -17,6 +18,7 @@ export function buildLocationSlots(
   equipment: readonly IMountedEquipmentInstance[],
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  configuration?: MechConfiguration,
 ): SlotContent[] {
   const fixed = getFixedSlotNames(
     location,
@@ -24,6 +26,7 @@ export function buildLocationSlots(
     gyroType,
     armActuators,
     cockpitType,
+    configuration,
   );
   const filled = new Map<number, SlotContent>();
   for (const item of equipment) {
