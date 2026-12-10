@@ -67,6 +67,7 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from './useMapInteraction.constants';
+import { measureFitInsets } from './useMapInteraction.fitInsets';
 import { useMapGesturePreview } from './useMapInteraction.gesturePreview';
 import { useMapInteractionHandlers } from './useMapInteraction.handlers';
 import {
@@ -352,9 +353,12 @@ export function useMapInteraction(
         },
         viewBox: viewBoxRef.current,
         viewport: rect,
+        // The overlays over the map (its container holds the camera layer)
+        // as laid out now, so the fit follows the layout at every size.
+        insets: measureFitInsets(cameraLayerRef.current?.parentElement, rect),
       });
     },
-    [layerInteractionRef, viewBoxRef, viewportRect],
+    [cameraLayerRef, layerInteractionRef, viewBoxRef, viewportRect],
   );
 
   // The default camera fits the units once: on mount, or when units (or a

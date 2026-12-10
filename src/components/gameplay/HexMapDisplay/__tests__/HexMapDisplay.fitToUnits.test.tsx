@@ -3,6 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
+import {
+  HINT_STORAGE_KEY,
+  HotkeyHintBadge,
+} from '@/components/gameplay/help/HotkeyHelpOverlay';
+import { hexToPixel } from '@/constants/hexMap';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
@@ -209,6 +214,81 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
       expect(layerTransform()).toBe('');
     });
+  });
+
+  it('frames the units clear of the shortcut hint and the control row in a phone-sized map', () => {
+    // The 375 px layout's map panel: the hint sits top-left, the control
+    // row spans the bottom. Rects are relative to the sizer at (0, 0).
+    sizerBox = { width: 375, height: 224 };
+    const hintRect = { x: 8, y: 8, width: 170, height: 26 };
+    const rowRect = { x: 8, y: 164, width: 359, height: 52 };
+    const realHtml = HTMLElement.prototype.getBoundingClientRect;
+    jest
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const id = this.getAttribute('data-testid');
+        const r =
+          id === 'hotkey-hint-badge'
+            ? hintRect
+            : id === 'zoom-controls'
+              ? rowRect
+              : null;
+        if (!r) return realHtml.call(this);
+        return {
+          left: r.x,
+          top: r.y,
+          x: r.x,
+          y: r.y,
+          width: r.width,
+          height: r.height,
+          right: r.x + r.width,
+          bottom: r.y + r.height,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
+    window.localStorage.removeItem(HINT_STORAGE_KEY);
+    const column = [
+      token({ unitId: 'north', position: { q: 0, r: -2 } }),
+      token({ unitId: 'south', position: { q: 0, r: 2 } }),
+    ];
+    let interaction: MapInteractionState | null = null;
+    render(
+      <HexMapDisplay
+        mapId="fit-insets-map"
+        radius={RADIUS}
+        tokens={column}
+        selectedHex={null}
+        onInteractionReady={(next) => {
+          interaction = next;
+        }}
+        overlayChildren={<HotkeyHintBadge />}
+      />,
+    );
+    expect(screen.queryByTestId('hotkey-hint-badge')).not.toBeNull();
+    expect(interaction!.zoom).toBeGreaterThan(1);
+
+    const [vx, vy, vw, vh] = sizerViewBox()!.split(' ').map(Number);
+    const s = Math.min(sizerBox.width / vw, sizerBox.height / vh);
+    const inside = (p: { x: number; y: number }, r: typeof hintRect) =>
+      p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+    for (const t of column) {
+      const world = hexToPixel(t.position.q, t.position.r);
+      const centre = {
+        x: (world.x - vx) * s + (sizerBox.width - vw * s) / 2,
+        y: (world.y - vy) * s + (sizerBox.height - vh * s) / 2,
+      };
+      expect(inside(centre, { x: 0, y: 0, width: 375, height: 224 })).toBe(
+        true,
+      );
+      expect(inside(centre, hintRect)).toBe(false);
+      expect(inside(centre, rowRect)).toBe(false);
+    }
+
+    // Reset View measures the same overlays and lands on the same frame.
+    const fitted = sizerViewBox();
+    act(() => interaction!.panBy(40, -30));
+    fireEvent.click(screen.getByTestId('reset-view-btn'));
+    expect(sizerViewBox()).toBe(fitted);
   });
 
   it('keeps the whole-board view, and Reset View to it, when there are no units', () => {
