@@ -16,6 +16,7 @@
     "campaign-crash-window-flush.spec.ts": 14087,
     "campaign-customizer-handoff.spec.ts": 9910,
     "campaign-economy-browser.spec.ts": 7300,
+    "campaign-lifecycle-sw-vary.spec.ts": 2020,
     "campaign-long-browser-signoff.spec.ts": 4978,
     "campaign-organic-contract.spec.ts": 6123,
     "campaign-pending-write-adoption.spec.ts": 44842,

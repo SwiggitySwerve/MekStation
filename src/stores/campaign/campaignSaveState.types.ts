@@ -139,6 +139,7 @@ export type CampaignSaveEvent =
       conflict: ICampaignSaveConflict | null;
     }
   | { type: 'save-refused'; refusal: ICampaignSaveRefusal }
+  | { type: 'load-refused'; refusal: ICampaignSaveRefusal }
   | {
       type: 'operation-failed';
       operation: CampaignSaveOperation;

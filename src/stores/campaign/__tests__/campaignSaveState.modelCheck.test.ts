@@ -97,6 +97,10 @@ const ACTIONS: readonly IActionDescriptor[] = [
     event: { type: 'save-refused', refusal: REFUSAL },
   },
   {
+    label: 'load-refused',
+    event: { type: 'load-refused', refusal: REFUSAL },
+  },
+  {
     label: 'operation-failed(save)',
     event: { type: 'operation-failed', operation: 'save', message: 'net-err' },
   },

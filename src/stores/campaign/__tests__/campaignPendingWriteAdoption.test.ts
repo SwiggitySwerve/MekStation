@@ -29,6 +29,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
@@ -282,6 +283,69 @@ describe('a reloaded document that owes the server edits', () => {
       server.record = row(remote, BASE);
       await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
       expect(persistence().recoveredPendingWrite).toBe(true);
+    });
+  });
+
+  // S1b reader gate x #3371 adoption. A 426 means this copy cannot read the
+  // server's record, so it has no row to adopt the claim against: the load is
+  // refused, and the claim, the copy and the token all stay exactly as they were.
+  describe('the server refuses the read (newer contract rules, 426)', () => {
+    const refusalBody = {
+      kind: 'refused',
+      code: LIFECYCLE_UNSUPPORTED_CODE,
+      reason: 'lifecycle-rules-unsupported',
+      error: 'This campaign uses contract rules newer than this copy reads.',
+    };
+
+    beforeEach(() => {
+      editInOldDocument();
+      reloadDocument();
+      server.getStatus = 426;
+      server.record = refusalBody as unknown as SerializedCampaign;
+    });
+
+    it('never adopts the pending write: no recovery, no token, no push, nothing replaced', async () => {
+      const held = store.getState().campaign;
+      const claim = marker();
+      expect(claim).not.toBeNull();
+
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+
+      expect(persistence()).toMatchObject({
+        saveState: 'error',
+        dirty: false,
+        recoveredPendingWrite: false,
+        baseVersion: 0,
+        editSeq: 0,
+        errorMessage: refusalBody.error,
+      });
+      expect(persistence().saveRefusal?.code).toBe(LIFECYCLE_UNSUPPORTED_CODE);
+      expect(store.getState().campaign).toBe(held);
+      expect(switched).toHaveLength(0);
+      expect(store.getState().cachedCampaignKey).toEqual({
+        instanceId: HOST,
+        revision: BASE,
+      });
+      expect(marker()).toEqual(claim);
+
+      await tickDebounce();
+      expect(puts()).toHaveLength(0);
+    });
+
+    it('keeps the claim intact, so a build that can read the record adopts it then', async () => {
+      await persistence().loadCampaign(local.id);
+
+      reloadDocument();
+      server.getStatus = 200;
+      server.record = row(remote, BASE);
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+
+      expect(persistence()).toMatchObject({
+        dirty: true,
+        recoveredPendingWrite: true,
+        baseVersion: BASE,
+        editSeq: 1,
+      });
     });
   });
 

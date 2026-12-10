@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2870,
   "tonnage": 55,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 5,

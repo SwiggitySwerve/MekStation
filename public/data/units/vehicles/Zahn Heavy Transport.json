@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3108,
   "tonnage": 65,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 5,

@@ -8,7 +8,7 @@
   "era": "CIVIL_WAR",
   "year": 3071,
   "tonnage": 35,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 10,
