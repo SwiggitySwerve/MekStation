@@ -63,10 +63,14 @@ function vehicleAltitudeFromState(
 /**
  * Subset of `IUnitTokenBase` fog-projection fields that callers may layer onto
  * a token. These survive redaction (they ARE the redaction signal) — only the
- * per-type combat fields are stripped when `isHidden` is true.
+ * per-type combat fields are stripped when `isHidden` is true. `facing`
+ * replaces the live facing with the last observed one for a last-known contact.
  */
 export type IFogProjection = Partial<
-  Pick<IUnitTokenBase, 'fogStatus' | 'lastKnownPosition' | 'sensorRange'>
+  Pick<
+    IUnitTokenBase,
+    'fogStatus' | 'lastKnownPosition' | 'sensorRange' | 'facing'
+  >
 >;
 
 /**
@@ -94,7 +98,7 @@ export interface IUnitStateToTokenFlags {
  * @param unitInfo  Display name + side, sourced from the session's `IGameUnit`.
  * @param flags     Selection / target highlight flags. Defaults to all-false.
  * @param fog       Fog-projection layer (`fogStatus`, `lastKnownPosition`,
- *                  `sensorRange`). Defaults to `{}`.
+ *                  `sensorRange`, observed `facing`). Defaults to `{}`.
  * @param isHidden  When `true`, the fog branch redacts `combatState`-derived
  *                  per-type fields. Per-type renderers receive `undefined`
  *                  for `altitude`, `infantryCount`, `trooperCount`,

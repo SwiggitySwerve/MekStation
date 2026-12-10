@@ -441,8 +441,7 @@ export function GameplayLayout({
     [actionContext, onAction, phaseQueueProjection, shellMode, units],
   );
   const controls = useGameplayLayoutControls({
-    currentState,
-    selectedUnit: selectedUnitModel.selectedUnit,
+    tokens,
     selectedUnitId,
     mapInteraction,
     onUnitSelect,

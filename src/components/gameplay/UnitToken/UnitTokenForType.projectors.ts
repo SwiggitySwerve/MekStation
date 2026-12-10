@@ -38,20 +38,33 @@ const EMPTY_THERMAL_VISUAL_STATE: UnitThermalVisualState = {
 };
 
 /**
+ * Whether the viewing side can currently see the unit
+ * (`isTokenVisibleToViewer`). Required, so no caller can fail open.
+ */
+export interface IViewerVisibility {
+  readonly visibleToViewer: boolean;
+}
+
+/**
  * Project the full event log down to the per-unit visual state needed by all
  * token renderers. Extracted as a pure function so `useMemo` can dedupe it
  * without capturing the full closure.
  *
- * `revealHitLocations: false` (a fog-hidden or last-known token) keeps the
- * damage numbers but drops where they landed, so a contact the viewer can't
- * see never reveals its hit locations.
+ * A unit the viewer can't see (`visibleToViewer: false`) projects only its
+ * destruction — the fog filter still delivers a reduced `UnitDestroyed` for
+ * it — and no damage number, hit location, crit or pilot state.
  */
 export function projectEvents(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
-  { revealHitLocations = true }: { revealHitLocations?: boolean } = {},
+  { visibleToViewer }: IViewerVisibility,
 ): IUnitEventState {
   if (!events || events.length === 0) return EMPTY_EVENT_STATE;
+  if (!visibleToViewer) {
+    return isUnitDestroyedIn(unitId, events)
+      ? { ...EMPTY_EVENT_STATE, destroyed: true }
+      : EMPTY_EVENT_STATE;
+  }
 
   let critCount = 0;
   let pilotHitCount = 0;
@@ -67,9 +80,7 @@ export function projectEvents(
         if (p.unitId !== unitId) break;
         const variant: DamageFloaterEntry['variant'] =
           p.armorRemaining === 0 ? 'structure' : 'armor';
-        const location = revealHitLocations
-          ? damageLocationShortLabel(p.location)
-          : null;
+        const location = damageLocationShortLabel(p.location);
         damageEntries.push({
           id: event.id,
           amount: p.damage,
@@ -116,11 +127,51 @@ export function projectEvents(
   };
 }
 
+/**
+ * A token's event state under fog. While the unit is visible, its persistent
+ * state (pilot unconscious or killed, destroyed) is current information, so
+ * it comes from every event, including those it took while unseen. One-shot
+ * animations (damage floaters, crit and pilot-wound pulses) come only from
+ * `witnessedEvents`, so nothing that happened in fog replays when the unit
+ * comes back into view.
+ */
+export function projectTokenEventState(
+  unitId: string,
+  events: readonly IGameEvent[] | undefined,
+  witnessedEvents: readonly IGameEvent[] | undefined,
+  visibility: IViewerVisibility,
+): IUnitEventState {
+  const current = projectEvents(unitId, events, visibility);
+  if (!visibility.visibleToViewer || witnessedEvents === events) return current;
+  const witnessed = projectEvents(unitId, witnessedEvents, visibility);
+  return {
+    ...witnessed,
+    unconscious: current.unconscious,
+    killed: current.killed,
+    destroyed: current.destroyed,
+  };
+}
+
+function isUnitDestroyedIn(
+  unitId: string,
+  events: readonly IGameEvent[],
+): boolean {
+  return events.some(
+    (event) =>
+      event.type === GameEventType.UnitDestroyed &&
+      (event.payload as IUnitDestroyedPayload).unitId === unitId,
+  );
+}
+
+/** A unit the viewer can't see projects no heat, shutdown or ammo state. */
 export function projectThermalVisualState(
   unitId: string,
   events: readonly IGameEvent[] | undefined,
+  { visibleToViewer }: IViewerVisibility,
 ): UnitThermalVisualState {
-  if (!events || events.length === 0) return EMPTY_THERMAL_VISUAL_STATE;
+  if (!visibleToViewer || !events || events.length === 0) {
+    return EMPTY_THERMAL_VISUAL_STATE;
+  }
 
   let heat = 0;
   let hasHeatEvent = false;
@@ -173,5 +224,30 @@ export function projectThermalVisualState(
     startupAttemptId,
     startupSucceeded,
     ammoExplosionRisk,
+  };
+}
+
+/**
+ * A token's heat state under fog. While the unit is visible, heat, shutdown
+ * and ammo risk are its current state, so they come from every event; the
+ * one-shot startup pulse comes only from `witnessedEvents`.
+ */
+export function projectTokenThermalState(
+  unitId: string,
+  events: readonly IGameEvent[] | undefined,
+  witnessedEvents: readonly IGameEvent[] | undefined,
+  visibility: IViewerVisibility,
+): UnitThermalVisualState {
+  const current = projectThermalVisualState(unitId, events, visibility);
+  if (!visibility.visibleToViewer || witnessedEvents === events) return current;
+  const witnessed = projectThermalVisualState(
+    unitId,
+    witnessedEvents,
+    visibility,
+  );
+  return {
+    ...current,
+    startupAttemptId: witnessed.startupAttemptId,
+    startupSucceeded: witnessed.startupSucceeded,
   };
 }
