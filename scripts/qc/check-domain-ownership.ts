@@ -96,10 +96,11 @@ const modeCeiling = (sep: string, lowerCase = false): string =>
       `(?:${lowerCase ? `${keys}|${keys.toLowerCase()}` : keys})${sep}${ceiling}`,
   ).join('|')})(?![\\d.])`;
 const MODE_CEILING = modeCeiling(String.raw`['"\]]*\s*:\s*`);
-// A ceiling as a bare or quoted object key (enum keys are left to the line
-// pattern), or as a switch case returning it, which oxfmt puts on the next line.
+// A ceiling as a whole bare or quoted object key (enum keys `[X.HOVER]` are left
+// to the line pattern), or as a switch case returning it, which oxfmt puts on
+// the next line.
 const CEILING_PAIR = [
-  String.raw`(?<![\w.])['"]?${modeCeiling(String.raw`['"]?\s*:\s*`)}`,
+  String.raw`(?<!\w)['"]?${modeCeiling(String.raw`['"]?\s*:\s*`)}`,
   String.raw`\bcase\s+(?:[\w.]*\.)?['"]?${modeCeiling(String.raw`['"]?\s*:\s*return\s+`, true)}`,
 ].join('|');
 // Two or more ceilings inside one `{…}` (a map or a switch body), so a lone

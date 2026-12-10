@@ -372,6 +372,10 @@ describe('check-domain-ownership', () => {
       ],
     ],
     [
+      'mode names inside longer keys',
+      ['const delays = {', '  onHover: 50,', '  maxVTOL: 30,', '};'],
+    ],
+    [
       'Mek and style near-misses',
       [
         'const style = {',
