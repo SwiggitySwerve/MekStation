@@ -68,6 +68,18 @@ export const UNIT_DEFINITION_FAMILIES = {
   }
 >;
 
+export type UnitEditorStore = NonNullable<
+  (typeof UNIT_DEFINITION_FAMILIES)[UnitFamily]['store']
+>;
+
+/** The editor store that owns a unit type, read from the family table. */
+export function getStoreForUnitType(unitType: string): UnitEditorStore | null {
+  for (const { unitTypes, store } of Object.values(UNIT_DEFINITION_FAMILIES)) {
+    if ((unitTypes as readonly string[]).includes(unitType)) return store;
+  }
+  return null;
+}
+
 type FamilyUnitType<F extends UnitFamily> =
   `${(typeof UNIT_DEFINITION_FAMILIES)[F]['unitTypes'][number]}`;
 
