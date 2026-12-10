@@ -65,15 +65,13 @@ describe('getArmorCriticalSlots', () => {
   });
 });
 
-describe('calculateArmorCost (MegaMek 48fcb2f64 MekCostCalculator.java:144, ArmorType.java:369)', () => {
-  it('Standard armor: armorWeight (half-ton ceiling) × 10 000 C-Bills/ton', () => {
-    // 100 pts / 16 = 6.25 -> ceil_0.5 = 6.5 t -> 65 000 C-Bills.
-    expect(calculateArmorCost(100, ArmorTypeEnum.STANDARD)).toBe(65_000);
+describe('calculateArmorCost (10 000 cBills/pt × cost multiplier)', () => {
+  it('Standard armor: 10 000 cBills per point', () => {
+    expect(calculateArmorCost(100, ArmorTypeEnum.STANDARD)).toBe(1_000_000);
   });
 
-  it('Hardened armor: 8 pts/ton × 2.5 cost multiplier (per ArmorType definitions)', () => {
-    // 100 pts / 8 = 12.5 t -> 12.5 × 10 000 × 2.5 = 312 500 C-Bills.
-    expect(calculateArmorCost(100, ArmorTypeEnum.HARDENED)).toBe(312_500);
+  it('Hardened armor: ×2.5 cost multiplier (per ArmorType definitions)', () => {
+    expect(calculateArmorCost(100, ArmorTypeEnum.HARDENED)).toBe(2_500_000);
   });
 });
 

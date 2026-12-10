@@ -13,7 +13,6 @@ import {
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
-import { calculateTotalCost } from '@/utils/construction/costCalculations';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
@@ -27,17 +26,26 @@ import {
 } from './CalculationService.calculations';
 import {
   isDoubleHeatSink,
+  getEngineCostMultiplier,
+  getGyroCostMultiplier,
+  getCockpitCost,
+  getStructureCostMultiplier,
+  getArmorCostMultiplier,
   resolveArmorType,
-  resolveCockpitType,
   resolveEngineType,
   resolveGyroType,
-  resolveHeatSinkType,
-  resolveStructureType,
 } from './CalculationService.utils';
 import {
+  STRUCTURE_COST_BASE,
+  ENGINE_COST_BASE,
+  GYRO_COST_BASE,
+  ARMOR_COST_BASE,
+  HEAT_SINK_COST_SINGLE,
+  HEAT_SINK_COST_DOUBLE,
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
   ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
+  MECH_CONSTRUCTION_MULTIPLIER,
 } from './constructionConstants';
 import { buildEditableMechBVInput } from './editableMechProjection';
 import { IEditableMech } from './MechBuilderService';
@@ -152,9 +160,30 @@ export class CalculationService implements ICalculationService {
   };
 
   /**
-   * Calculate C-Bill cost via the single construction cost owner.
+   * Calculate C-Bill cost using TechManual formula
+   * Total Cost = (Structure + Engine + Gyro + Cockpit + Armor + Equipment) × Tech Multiplier
    */
   calculateCost = (mech: IEditableMech): number => {
+    const structureCost =
+      mech.tonnage *
+      STRUCTURE_COST_BASE *
+      getStructureCostMultiplier(mech.structureType);
+    const engineCost =
+      mech.engineRating *
+      ENGINE_COST_BASE *
+      getEngineCostMultiplier(mech.engineType);
+    const gyroCost =
+      mech.engineRating * GYRO_COST_BASE * getGyroCostMultiplier(mech.gyroType);
+
+    const cockpitCost = getCockpitCost(mech.cockpitType);
+
+    const armorWeight = calculateArmorWeight(
+      calculateTotalArmorPoints(mech),
+      resolveArmorType(mech.armorType),
+    );
+    const armorCost =
+      armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
+
     const registry = this.requireReadyRegistry('calculateCost');
     let equipmentCost = 0;
     for (const slot of mech.equipment) {
@@ -171,22 +200,21 @@ export class CalculationService implements ICalculationService {
       0,
       mech.heatSinkCount - integralHeatSinks,
     );
+    const heatSinkCostPer = isDoubleHeatSink(mech.heatSinkType)
+      ? HEAT_SINK_COST_DOUBLE
+      : HEAT_SINK_COST_SINGLE;
+    const heatSinkCost = externalHeatSinks * heatSinkCostPer;
 
-    return Math.round(
-      calculateTotalCost({
-        tonnage: mech.tonnage,
-        engineRating: mech.engineRating,
-        engineType: resolveEngineType(mech.engineType),
-        gyroType: resolveGyroType(mech.gyroType),
-        structureType: resolveStructureType(mech.structureType),
-        armorType: resolveArmorType(mech.armorType),
-        totalArmorPoints: calculateTotalArmorPoints(mech),
-        cockpitType: resolveCockpitType(mech.cockpitType),
-        heatSinkType: resolveHeatSinkType(mech.heatSinkType),
-        externalHeatSinks,
-        equipmentCost,
-      }),
-    );
+    const baseCost =
+      structureCost +
+      engineCost +
+      gyroCost +
+      cockpitCost +
+      armorCost +
+      equipmentCost +
+      heatSinkCost;
+
+    return Math.round(baseCost * MECH_CONSTRUCTION_MULTIPLIER);
   };
 
   calculateHeatProfile = (mech: IEditableMech): IHeatProfile => {

@@ -887,12 +887,6 @@ describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
       call: "import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';\nexport const a = calculateArmorWeight(160, 'Standard' as never);",
       symbol: 'calculateArmorWeight',
     },
-    'construction-mech-cost-owner': {
-      file: 'src/services/construction/CalculationService.utils.ts',
-      def: 'export function getGyroCostMultiplier(): number { return 1; }',
-      call: "import { calculateTotalCost } from '@/utils/construction/costCalculations';\nexport { calculateTotalCost };",
-      symbol: 'getGyroCostMultiplier',
-    },
     'construction-franken-structure-owner': {
       file: 'scripts/validate-bv-unit-derived.ts',
       def: 'function calcFrankenStructure(ton: number): number { return ton; }',

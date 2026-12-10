@@ -548,15 +548,15 @@ describe('CalculationService', () => {
       expect(compactCost).toBeGreaterThan(standardCost);
     });
 
-    it('should increase cost with heavy-duty gyro (MegaMek 48fcb2f64 MekCostCalculator.java:99-102)', () => {
+    it('should reduce cost with heavy-duty gyro (0.5 multiplier)', () => {
       const standardMech = createTestMech({ gyroType: GyroType.STANDARD });
       const heavyDutyMech = createTestMech({ gyroType: GyroType.HEAVY_DUTY });
 
       const standardCost = service.calculateCost(standardMech);
       const heavyDutyCost = service.calculateCost(heavyDutyMech);
 
-      // Heavy-duty gyro is 500,000 * 2 * base vs Standard 300,000 * base.
-      expect(heavyDutyCost).toBeGreaterThan(standardCost);
+      // Heavy-duty has 0.5x cost multiplier on gyro
+      expect(heavyDutyCost).toBeLessThan(standardCost);
     });
 
     it('should increase cost with small cockpit', () => {

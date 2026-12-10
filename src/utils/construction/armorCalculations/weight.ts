@@ -32,16 +32,11 @@ export function getArmorCriticalSlots(armorType: ArmorTypeEnum): number {
   return definition?.criticalSlots ?? 0;
 }
 
-/**
- * Calculate armor cost from armor tonnage and type.
- * MegaMek 48fcb2f64: MekCostCalculator.java:144 (armorWeight * armor.getCost());
- * ArmorType.java:369 (10,000 C-Bills/ton for Standard).
- */
 export function calculateArmorCost(
   armorPoints: number,
   armorType: ArmorTypeEnum,
 ): number {
   const definition = getArmorDefinition(armorType);
-  const armorWeight = calculateArmorWeight(armorPoints, armorType);
-  return armorWeight * 10000 * (definition?.costMultiplier ?? 1);
+  const baseCost = armorPoints * 10000;
+  return baseCost * (definition?.costMultiplier ?? 1);
 }

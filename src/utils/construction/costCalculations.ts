@@ -35,35 +35,16 @@ export const ENGINE_COST_MULTIPLIERS: Record<EngineType, number> = {
 };
 
 /**
- * Gyro cost per base ton (ceil(engineRating / 100)) by type.
- * MegaMek 48fcb2f64 MekCostCalculator.java:95-103:
- *   STANDARD:   300,000 * base
- *   XL:         750,000 * base * 0.5  = 375,000 * base
- *   COMPACT:    400,000 * base * 1.5  = 600,000 * base
- *   HEAVY_DUTY: 500,000 * base * 2.0  = 1,000,000 * base
- *   SUPERHEAVY: 500,000 * base * 2.0  = 1,000,000 * base
- *   NONE:       0
- */
-export const GYRO_COST_PER_BASE_TON: Record<GyroType, number> = {
-  [GyroType.STANDARD]: 300_000,
-  [GyroType.XL]: 375_000,
-  [GyroType.COMPACT]: 600_000,
-  [GyroType.HEAVY_DUTY]: 1_000_000,
-  [GyroType.SUPERHEAVY]: 1_000_000,
-  [GyroType.NONE]: 0,
-};
-
-/**
- * Gyro cost multipliers relative to Standard (300,000 C-Bills/base ton).
- * Derived from MegaMek 48fcb2f64 MekCostCalculator.java:95-103.
+ * Gyro cost multipliers by type
+ * Base formula: ceil(engineRating / 100) × 300000 × multiplier
  */
 export const GYRO_COST_MULTIPLIERS: Record<GyroType, number> = {
   [GyroType.STANDARD]: 1.0,
-  [GyroType.XL]: 1.25,
-  [GyroType.COMPACT]: 2.0,
-  [GyroType.HEAVY_DUTY]: 1_000_000 / 300_000,
-  [GyroType.SUPERHEAVY]: 1_000_000 / 300_000,
-  [GyroType.NONE]: 0,
+  [GyroType.XL]: 0.5,
+  [GyroType.COMPACT]: 1.5,
+  [GyroType.HEAVY_DUTY]: 2.0,
+  [GyroType.SUPERHEAVY]: 1.0,
+  [GyroType.NONE]: 0, // MegaMek 48fcb2f64 MekCostCalculator.java:95-103.
 };
 
 /**
@@ -133,15 +114,15 @@ export function calculateEngineCost(rating: number, type: EngineType): number {
 
 /**
  * Calculate gyro cost
- * MegaMek 48fcb2f64 MekCostCalculator.java:95-103.
+ * Formula: ceil(engineRating / 100) × 300000 × type_multiplier
  */
 export function calculateGyroCost(
   engineRating: number,
   type: GyroType,
 ): number {
-  const costPerBaseTon = GYRO_COST_PER_BASE_TON[type] ?? 300_000;
+  const multiplier = GYRO_COST_MULTIPLIERS[type] ?? 1.0;
   const gyroTonnage = Math.ceil(engineRating / 100);
-  return Math.round(gyroTonnage * costPerBaseTon);
+  return Math.round(gyroTonnage * 300000 * multiplier);
 }
 
 /**
