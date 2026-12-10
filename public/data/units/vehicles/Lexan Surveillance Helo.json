@@ -8,7 +8,7 @@
   "era": "CIVIL_WAR",
   "year": 3076,
   "tonnage": 15,
-  "weightClass": "LIGHT",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 15,

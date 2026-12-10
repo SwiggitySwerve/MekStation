@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2523,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 3,

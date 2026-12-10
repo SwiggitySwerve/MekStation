@@ -1,0 +1,15 @@
+{
+  "smallBelowTons": 5,
+  "mediumMaxTons": {
+    "Wheeled": 80,
+    "Tracked": 100,
+    "Hover": 50,
+    "VTOL": 30,
+    "WiGE": 80,
+    "Naval": 300,
+    "Hydrofoil": 300,
+    "Submarine": 300,
+    "Rail": 300,
+    "Maglev": 300
+  }
+}

@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2545,
   "tonnage": 4,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Submarine",
   "movement": {
     "cruiseMP": 3,
