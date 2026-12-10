@@ -20,6 +20,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
+import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { SelectedUnitModel } from './GameplayLayout.selection';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
@@ -78,6 +79,7 @@ interface GameplayLayoutViewProps {
   readonly eventActorLookup: Record<string, string>;
   readonly eventWeaponLookup: Record<string, string>;
   readonly selectedUnitModel: SelectedUnitModel;
+  readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementRange: readonly IMovementRangeHex[];
@@ -138,6 +140,7 @@ export function GameplayLayoutView({
   eventActorLookup,
   eventWeaponLookup,
   selectedUnitModel,
+  fogContactFor,
   hexTerrain,
   tacticalProjectionFrame,
   movementRange,
@@ -177,6 +180,7 @@ export function GameplayLayoutView({
       selectedUnit={selectedUnitModel.selectedUnit}
       selectedUnitInfo={selectedUnitModel.selectedUnitInfo}
       selectedUnitFromSession={selectedUnitModel.selectedUnitFromSession}
+      selectedUnitFogContact={selectedUnitModel.selectedUnitFogContact}
       maxArmor={maxArmor}
       maxStructure={maxStructure}
       unitWeapons={unitWeapons}
@@ -241,6 +245,7 @@ export function GameplayLayoutView({
           onStartDragging={onStartDragging}
           selectedUnitId={selectedUnitId}
           localFogPlayerId={localFogPlayerId}
+          fogContactFor={fogContactFor}
           recordSheetBody={recordSheetBody}
           maxArmor={maxArmor}
           maxStructure={maxStructure}

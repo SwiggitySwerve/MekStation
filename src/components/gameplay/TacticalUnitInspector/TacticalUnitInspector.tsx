@@ -26,8 +26,10 @@ import type {
 import {
   useUnitInspectorProjection,
   type IInspectorSupplementalData,
+  type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 
+import { FoggedContactPanel } from '../FoggedContactPanel';
 import {
   FriendlyView,
   RedactedView,
@@ -59,6 +61,8 @@ export interface TacticalUnitInspectorProps {
   >;
   /** Optional supplemental display data (pilot names, weapons, armor max). */
   readonly supplemental?: IInspectorSupplementalData;
+  /** Set when fog hides the inspected unit from the viewer right now. */
+  readonly fogContact?: UseUnitInspectorProjectionOptions['fogContact'];
   /** Optional extra CSS classes for the root container. */
   readonly className?: string;
 }
@@ -70,6 +74,7 @@ export function TacticalUnitInspector({
   viewerSide,
   opponentVisibilityScopes,
   supplemental,
+  fogContact,
   className = '',
 }: TacticalUnitInspectorProps): React.ReactElement {
   const projection = useUnitInspectorProjection({
@@ -79,6 +84,7 @@ export function TacticalUnitInspector({
     viewerSide,
     opponentVisibilityScopes,
     supplemental,
+    fogContact,
   });
 
   if (!projection) {
@@ -102,6 +108,13 @@ export function TacticalUnitInspector({
       )}
       {projection.kind === 'target' && <TargetView projection={projection} />}
       {projection.kind === 'redacted' && <RedactedView />}
+      {projection.kind === 'lastKnown' && (
+        <FoggedContactPanel
+          name={projection.name}
+          designation={projection.chassis}
+          contact={projection}
+        />
+      )}
     </div>
   );
 }

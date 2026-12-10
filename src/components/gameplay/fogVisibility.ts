@@ -1,6 +1,36 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type {
+  Facing,
+  IGameEvent,
+  IHexCoordinate,
+  IUnitToken,
+} from '@/types/gameplay';
+
+/**
+ * What a side panel may show of a unit fog hides from the viewer: the ghost
+ * the map draws (last observed hex and facing), or nothing when the map
+ * draws no ghost. Never live state.
+ */
+export interface IFoggedContact {
+  readonly lastKnown: {
+    readonly position: IHexCoordinate;
+    readonly facing: Facing;
+  } | null;
+}
+
+/** The fogged contact for a hidden unit, read from its map token. */
+export function fogContactFromToken(
+  token: IUnitToken | undefined,
+): IFoggedContact {
+  if (token?.fogStatus !== 'lastKnown' || !token.lastKnownPosition) {
+    return { lastKnown: null };
+  }
+  // The view model overrides a last-known token's facing with the observed one.
+  return {
+    lastKnown: { position: token.lastKnownPosition, facing: token.facing },
+  };
+}
 
 /**
  * Whether the viewing side can currently see a token's unit — the one rule

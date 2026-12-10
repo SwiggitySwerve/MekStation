@@ -107,8 +107,31 @@ export interface IBuildGameplayTokensParams {
   readonly activeUnitId?: string | null;
 }
 
+type ViewerFogParams = Pick<
+  IBuildGameplayTokensParams,
+  'config' | 'playerSide' | 'localFogPlayerId' | 'visibilityState'
+>;
+
+const UNKNOWN_UNIT_INFO = { name: 'Unknown', side: GameSide.Player } as const;
+
+/**
+ * Whether fog hides a unit's live state from the viewer: the rule every
+ * token's `fogStatus` comes from (hidden ⇔ not `'visible'`). Panels and
+ * commands that read a unit's live state use it, so they agree with the map.
+ * Fails closed: under fog, a unit with no live state counts as hidden.
+ */
+export function isUnitHiddenFromViewer(
+  params: ViewerFogParams & Pick<IBuildGameplayTokensParams, 'unitInfoLookup'>,
+  unitId: string,
+): boolean {
+  const state = params.visibilityState.units[unitId];
+  if (!state) return params.config.fogOfWar === true;
+  const unitInfo = params.unitInfoLookup[unitId] || UNKNOWN_UNIT_INFO;
+  return deriveTokenVisibility(params, unitId, unitInfo, state).isHidden;
+}
+
 function deriveTokenVisibility(
-  params: IBuildGameplayTokensParams,
+  params: ViewerFogParams,
   unitId: string,
   unitInfo: { readonly name: string; readonly side: GameSide },
   state: IGameSession['currentState']['units'][string],
@@ -251,10 +274,7 @@ export function buildGameplayTokens(
       : new Map<string, IFogContactObservation>();
   return Object.entries(params.currentState.units).flatMap(
     ([unitId, state]) => {
-      const unitInfo = params.unitInfoLookup[unitId] || {
-        name: 'Unknown',
-        side: GameSide.Player,
-      };
+      const unitInfo = params.unitInfoLookup[unitId] || UNKNOWN_UNIT_INFO;
       const visibility = deriveTokenVisibility(params, unitId, unitInfo, state);
       // Fog contact memory (audit 2026-06-09 G, W5.1a): record the
       // position of every currently-visible fogged enemy; when the

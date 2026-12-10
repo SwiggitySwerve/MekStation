@@ -37,6 +37,11 @@ import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
+import {
+  buildLastKnownProjection,
+  type InspectorFogContact,
+} from './useUnitInspectorProjection.lastKnown';
+
 export interface IInspectorSupplementalData {
   /** Pilot names keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
@@ -81,6 +86,11 @@ export interface UseUnitInspectorProjectionOptions {
   >;
   /** Optional supplemental display data from the host layout. */
   readonly supplemental?: IInspectorSupplementalData;
+  /**
+   * Set when fog hides this unit from the viewer right now (the same rule as
+   * the map token's fog status). An opponent then projects no live state.
+   */
+  readonly fogContact?: InspectorFogContact | null;
 }
 
 interface InspectorProjectionContext {
@@ -414,10 +424,14 @@ function buildTargetProjection(
 
 function buildOpponentProjection(
   context: InspectorProjectionContext,
+  fogContact: InspectorFogContact | null,
 ): IInspectorProjection {
   const tier = resolveOpponentIntelTier(context);
   if (tier === 'hidden' || tier === 'unknown') {
     return buildRedactedProjection(context.unitId, tier);
+  }
+  if (fogContact) {
+    return buildLastKnownProjection(context.gameUnit, tier, fogContact);
   }
 
   const intelConfidence = intelConfidenceForUnit(context, tier);
@@ -461,5 +475,5 @@ export function useUnitInspectorProjection(
     return buildFriendlyProjection(context);
   }
 
-  return buildOpponentProjection(context);
+  return buildOpponentProjection(context, options.fogContact ?? null);
 }
