@@ -192,7 +192,7 @@ describe('routeLeg — pivot facing cost (task 2.2)', () => {
   it('charges facing-change MP when the leg turns away from the start facing', () => {
     // Unit faces North but travels Southeast (toward {q:1,r:0}). Reaching the
     // Southeast axial line requires a 2-hexside turn → 2 turning MP on top of
-    // the terrain MP (calculateGroundPathMpCost), and the pivot is recorded.
+    // the terrain MP, and the pivot is recorded.
     const grid = clearGrid();
     const turned = routeLeg(
       baseLegRequest(grid, {
@@ -204,6 +204,30 @@ describe('routeLeg — pivot facing cost (task 2.2)', () => {
     expect(turned!.to.facingChange).toBeGreaterThan(0);
     // Terrain (2 hexes) + turning (2) = 4 MP, strictly above the path length.
     expect(turned!.mpCost).toBeGreaterThan(turned!.path.length);
+  });
+});
+
+describe('routeLeg — agrees with the projected envelope', () => {
+  it('routes a Run whose first step enters water, as the envelope marks it reachable', () => {
+    // A running unit may enter water on its first step (terrainRules
+    // blocksWaterMovement). The envelope prices that path; a click on the hex
+    // beyond the water must route the same leg at the same MP.
+    const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+    const envelope = reachableEnvelopesByMode({
+      unit: makeUnitAtOrigin(),
+      grid,
+      capability: WALK4_RUN6,
+      consumedMp: 0,
+      affordableBudgets: [{ mode: MovementType.Run, budgetMp: 6 }],
+    }).get(MovementType.Run)!;
+    const projected = envelope.find(
+      (h) => coordToKey(h.hex) === coordToKey(northHex(2)),
+    );
+    expect(projected?.path).toEqual([{ q: 0, r: 0 }, northHex(1), northHex(2)]);
+
+    const leg = routeLeg(baseLegRequest(grid, { to: northHex(2) }));
+    expect(leg?.path).toEqual([northHex(1), northHex(2)]);
+    expect(leg?.mpCost).toBe(projected?.mpCost);
   });
 });
 
