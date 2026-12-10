@@ -1,10 +1,10 @@
-import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackerState,
   ITargetState,
   RangeBracket,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 export interface WeaponSelectorProps {
   /** All weapons mounted on the attacker */

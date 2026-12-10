@@ -1,4 +1,28 @@
-import { IUnitTemplate, IWeaponTemplate } from './types';
+/**
+ * Generic 'Mech stat templates, one per weight class: the scenario
+ * generator's unit table and the campaign wizard's weight-class list.
+ */
+
+export interface IWeaponTemplate {
+  readonly name: string;
+  readonly shortRange: number;
+  readonly mediumRange: number;
+  readonly longRange: number;
+  readonly damage: number;
+  readonly heat: number;
+  readonly minRange: number;
+  readonly ammoPerTon: number;
+}
+
+export interface IUnitTemplate {
+  readonly name: string;
+  readonly tonnage: number;
+  readonly walkMP: number;
+  readonly jumpMP: number;
+  readonly armor: Record<string, number>;
+  readonly structure: Record<string, number>;
+  readonly weapons: readonly IWeaponTemplate[];
+}
 
 const MEDIUM_LASER: IWeaponTemplate = {
   name: 'Medium Laser',

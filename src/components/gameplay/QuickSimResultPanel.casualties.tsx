@@ -20,8 +20,8 @@
  */
 import React from 'react';
 
-import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
+import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
