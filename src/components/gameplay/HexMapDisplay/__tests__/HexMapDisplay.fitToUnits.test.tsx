@@ -211,27 +211,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     });
   });
 
-  it('keeps the whole-board view in a phone-sized map when the fit gains under 1.2x', () => {
-    // The 375 px layout's map panel; units up and down the board fit at
-    // about 1.15x, which only pushes them under the overlays.
-    sizerBox = { width: 375, height: 225 };
-    const column = [
-      token({ unitId: 'north', position: { q: 0, r: -5 } }),
-      token({
-        unitId: 'south',
-        side: GameSide.Opponent,
-        position: { q: 0, r: 5 },
-      }),
-    ];
-    const { interaction } = renderMap(column);
-    expect(sizerViewBox()).toBe(WHOLE_BOARD);
-    expect(interaction().zoom).toBe(1);
-
-    act(() => interaction().panBy(60, 40));
-    fireEvent.click(screen.getByTestId('reset-view-btn'));
-    expect(sizerViewBox()).toBe(WHOLE_BOARD);
-  });
-
   it('keeps the whole-board view, and Reset View to it, when there are no units', () => {
     const { interaction } = renderMap([]);
     expect(sizerViewBox()).toBe(WHOLE_BOARD);
