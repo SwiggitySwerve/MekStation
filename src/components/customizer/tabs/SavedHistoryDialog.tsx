@@ -29,7 +29,6 @@ export function SavedHistoryDialog({
       unitId={libraryId}
       unitName={unitName}
       currentVersion={currentVersion}
-      onRevert={() => undefined}
       onRestoreDraft={onRestoreDraft}
       onClose={onClose}
     />

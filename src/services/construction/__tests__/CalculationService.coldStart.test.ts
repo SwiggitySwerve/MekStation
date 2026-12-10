@@ -1,6 +1,6 @@
 import { TechBase } from '@/types/enums/TechBase';
 
-import type { IEditableMech } from '../MechBuilderService';
+import type { IEditableMech } from '../editableMech.types';
 
 describe('CalculationService cold start', () => {
   it('returns the same complete battle value on the first and subsequent calls', () => {

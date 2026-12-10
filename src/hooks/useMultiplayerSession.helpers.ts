@@ -18,6 +18,7 @@ import { connect } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { projectionSignalFromServerError } from '@/lib/multiplayer/tacticalLifecycleState';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { isReplayFidelityReloadRequired } from '@/types/gameplay/ReplayFidelityVersion';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 
 import type {
@@ -347,6 +348,16 @@ function handleClientError(
   if (err instanceof Error) {
     setters.setStatus('error');
     setters.setError({ code: 'CLIENT_ERROR', reason: err.message });
+    return;
+  }
+  if (isReplayFidelityReloadRequired(err)) {
+    setters.setStatus('reload-required');
+    setters.setError({ code: 'reload-required', reason: err.reason });
+    return;
+  }
+  if (err.code === 'INVALID_HISTORY') {
+    setters.setStatus('error');
+    setters.setError(err);
     return;
   }
   if (typeof err.code === 'string' && err.code !== 'CLIENT_ERROR') {
