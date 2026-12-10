@@ -4,6 +4,10 @@
 const net = require('node:net');
 const path = require('node:path');
 
+const {
+  assertPortNotReserved,
+} = require('../../src/lib/server/reservedPorts.js');
+
 function resolveDevPort(value = '3600') {
   const port = Number(value);
   if (
@@ -15,7 +19,7 @@ function resolveDevPort(value = '3600') {
     throw new Error(
       `Invalid PORT: ${JSON.stringify(value)}; expected an integer from 1 to 65535.`,
     );
-  return port;
+  return assertPortNotReserved(port, 'PORT');
 }
 
 function assertDevPortAvailable(port, { findOwner }) {
