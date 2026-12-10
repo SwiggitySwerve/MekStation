@@ -33,8 +33,13 @@ import type {
   PlayerId,
 } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
+import {
+  getVehicleWeightClass,
+  isVehicleUnitType,
+} from '@/utils/construction/vehicle/weightClass';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -227,10 +232,25 @@ function deriveIntelConfidence(
   };
 }
 
-function chassisClassFromTonnage(
-  tonnage: number | undefined,
-): 'Light' | 'Medium' | 'Heavy' | 'Assault' {
+function chassisClassFor({
+  tonnage,
+  unitType,
+  motionType,
+  vehicleInit,
+}: IGameUnit): 'Light' | 'Medium' | 'Heavy' | 'Assault' {
   if (!tonnage || tonnage <= 0) return 'Medium';
+  // Vehicles take the vehicle owner's class (3.2.9); other units the Mek bands.
+  // The replay schema keeps the top-level motionType optional, so fall back to
+  // the vehicle seed's required one (as adaptedCombatSeedPatch does).
+  if (unitType !== undefined && isVehicleUnitType(unitType)) {
+    return mapWeightClass(
+      getVehicleWeightClass(
+        tonnage,
+        unitType,
+        motionType ?? vehicleInit?.motionType ?? '',
+      ),
+    );
+  }
   if (tonnage <= 35) return 'Light';
   if (tonnage <= 55) return 'Medium';
   if (tonnage <= 75) return 'Heavy';
@@ -381,7 +401,7 @@ function buildSilhouetteProjection(
     unitId,
     name: null,
     chassis: null,
-    chassisClass: chassisClassFromTonnage(gameUnit.tonnage),
+    chassisClass: chassisClassFor(gameUnit),
     isExact: false,
     heat: null,
     damageBand: damageBandForUnit(context),

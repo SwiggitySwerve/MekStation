@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import type { IUnitIndexEntry } from '@/services/common/types';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   formatUnitReference,
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import {
   isSkirmishFamily,
   SKIRMISH_UNIT_FAMILIES,
@@ -35,6 +37,21 @@ const TONNAGE_FILTERS: Record<TonnageFilter, (tonnage: number) => boolean> = {
   heavy: (tonnage) => tonnage > 55 && tonnage <= 75,
   assault: (tonnage) => tonnage > 75,
 };
+
+/**
+ * Vehicles filter by their index class, which the index mapper takes from the
+ * vehicle owner (3.2.9; support size needs the motion type the row carries).
+ * Other units keep the Mek tonnage bands.
+ */
+function matchesTonnageFilter(
+  entry: IUnitIndexEntry,
+  filter: TonnageFilter,
+): boolean {
+  if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
+    return TONNAGE_FILTERS[filter](entry.tonnage);
+  }
+  return mapWeightClass(entry.weightClass).toLowerCase() === filter;
+}
 
 export function useCanonicalUnitCatalog(
   family: UnitFamily = 'battlemechs',
@@ -115,7 +132,7 @@ export function filterCatalog({
       (entry) => !selectedIds.has(formatUnitReference(entry.id, entry.family)),
     )
     .filter((entry) => matchesSearch(entry, query))
-    .filter((entry) => TONNAGE_FILTERS[tonnageFilter](entry.tonnage))
+    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter))
     .slice(0, 50);
 }
 
@@ -240,10 +257,19 @@ function CatalogControls({
         aria-label={`Filter by weight class for ${title}`}
       >
         <option value="all">All weights</option>
-        <option value="light">Light (≤35T)</option>
-        <option value="medium">Medium (36–55T)</option>
-        <option value="heavy">Heavy (56–75T)</option>
-        <option value="assault">Assault (76T+)</option>
+        {/* Mek tonnage ranges; vehicles size by type and motion (3.2.9). */}
+        <option value="light">
+          Light{family === 'vehicles' ? '' : ' (≤35T)'}
+        </option>
+        <option value="medium">
+          Medium{family === 'vehicles' ? '' : ' (36–55T)'}
+        </option>
+        <option value="heavy">
+          Heavy{family === 'vehicles' ? '' : ' (56–75T)'}
+        </option>
+        <option value="assault">
+          Assault{family === 'vehicles' ? '' : ' (76T+)'}
+        </option>
       </select>
     </div>
   );

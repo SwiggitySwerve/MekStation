@@ -1,11 +1,14 @@
-import { WeightClass } from '@/types/enums/WeightClass';
+import type { WeightClass } from '@/types/enums/WeightClass';
+
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+
+import type { VehicleState } from './vehicleState';
 
 export { computeFlankMP as calculateFlankMP } from '@/utils/construction/vehicle/engine';
 
-export function getVehicleWeightClass(tonnage: number): WeightClass {
-  if (tonnage <= 19) return WeightClass.LIGHT;
-  if (tonnage <= 39) return WeightClass.MEDIUM;
-  if (tonnage <= 59) return WeightClass.HEAVY;
-  if (tonnage <= 100) return WeightClass.ASSAULT;
-  return WeightClass.SUPERHEAVY;
+/** The editor never stores the class (3.2.7); it reads the one owner. */
+export function selectVehicleWeightClass(
+  state: Pick<VehicleState, 'tonnage' | 'unitType' | 'motionType'>,
+): WeightClass {
+  return getVehicleWeightClass(state.tonnage, state.unitType, state.motionType);
 }

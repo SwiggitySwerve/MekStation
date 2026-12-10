@@ -26,10 +26,7 @@ import {
   requiresPowerAmplifiers,
 } from '@/utils/construction/vehicle/powerAmplifier';
 
-import {
-  getVehicleWeightClass,
-  calculateFlankMP,
-} from './useVehicleStore.helpers';
+import { calculateFlankMP } from './useVehicleStore.helpers';
 import {
   VehicleStore,
   VehicleState,
@@ -96,7 +93,6 @@ export function setTonnageLogic(
 
   return {
     tonnage,
-    weightClass: getVehicleWeightClass(tonnage),
     engineRating: clampedRating,
     isSuperheavy: tonnage > 100,
     isModified: true,

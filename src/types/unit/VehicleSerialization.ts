@@ -15,7 +15,8 @@ const turretSchema = z
   .nullable();
 export const vehicleEditorSchema = z.object({
   name: z.string(),
-  weightClass: z.enum(WeightClass),
+  // Written from the owner for older builds, which require it; never read back (3.2.7).
+  weightClass: z.enum(WeightClass).optional(),
   flankMP: z.number().nonnegative(),
   armorTonnage: z.number().nonnegative(),
   turret: turretSchema,

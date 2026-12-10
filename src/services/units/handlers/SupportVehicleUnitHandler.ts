@@ -46,6 +46,7 @@ import {
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
 import {
@@ -60,7 +61,6 @@ import {
   createParseMessages,
   getRawTagNumber,
   getRawTagString,
-  getVehicleWeightClass,
   serializeConfigurationWithRulesLevel,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -391,7 +391,11 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<ISupportVehicle>,
   ): ISupportVehicle {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.SUPPORT_VEHICLE,
+      typeSpecificFields.motionType ?? '',
+    );
 
     const combined = combineCommonUnitFields<ISupportVehicle>({
       commonFields,
