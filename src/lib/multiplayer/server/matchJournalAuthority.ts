@@ -17,10 +17,13 @@ import { resolveCombatJournalAuthorityMode } from './combatJournalAuthorityEnabl
  * Process-wide mode: off, shadow (compare-only), enabled. The match event
  * store is the only state authority; the journal stream
  * (`event_journal_events` and the branch index) is a derived index
- * rebuildable from it. The mode governs that mirror, whether recovery and
- * the expected revision read the journal head, the shadow comparator, and
- * whether a new host may admit player intents to the commit path
- * (`journalAuthorityAdmission.ts`). It does not gate the commit path
+ * rebuildable from it. The mode governs that mirror (including its
+ * catch-up, `recoverJournalBatches`, and the revision it appends at), the
+ * shadow comparator, and whether a new host may admit player intents to the
+ * commit path (`journalAuthorityAdmission.ts`). Restart recovery consults a
+ * persisted journal head whatever the mode (`MatchRecoveryJournalHead.ts`);
+ * at 'off' none is written, so new matches recover from match events alone.
+ * The mode does not gate the commit path
  * itself: `commitJournalAuthorityCommand` is gated per host in
  * `ServerMatchHostJournalAuthority.ts`, and internal commands (the co-op
  * opponent) commit through it at any mode, writing only the match event

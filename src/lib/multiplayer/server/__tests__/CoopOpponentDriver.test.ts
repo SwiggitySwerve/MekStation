@@ -51,6 +51,7 @@ import {
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
 } from '../matchJournalAuthority';
+import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
 import { foldMatchSession } from '../MatchSessionProjector';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
@@ -1267,8 +1268,8 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
   });
 });
 
-// Roadmap 2.5.2: the process mode governs only the journal mirror and branch
-// index. Real host, real DurableMatchStore, real SQLiteService journal tables.
+// Roadmap 2.5.2: mode 'off' writes no journal rows; see matchJournalAuthority.ts.
+// Real host, real DurableMatchStore, real SQLiteService journal tables.
 describe('journal authority mode off', () => {
   function journalRowCounts() {
     const db = getSQLiteService().getDatabase();
@@ -1321,6 +1322,11 @@ describe('journal authority mode off', () => {
       'server:coop-opponent',
     );
     expect(journalRowCounts()).toEqual(none);
+    // Restart recovery consults a journal head at any mode; with none
+    // written it takes the legacy arm (match events alone).
+    expect(await consultMatchRecoveryJournalHead(store, MATCH)).toEqual({
+      kind: 'legacy',
+    });
 
     const liveDigest = digestCommandPostState(host!.getSessionForTests());
     expect(digestCommandPostState(foldMatchSession(MATCH, stored))).toBe(
