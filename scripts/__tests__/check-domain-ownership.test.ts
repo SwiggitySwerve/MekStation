@@ -225,19 +225,253 @@ describe('check-domain-ownership', () => {
         'vehicle-weight-class-bands',
       ],
     ],
-    [
-      'per-mode switch case',
-      'src/services/units/supportCeilings.ts',
-      ['  case GroundMotionType.HOVER: return 50;'],
-      ['vehicle-weight-class-bands'],
-    ],
   ])('vehicle bands: a %s is caught', (_name, file, lines, rules) => {
     const root = plant({ [file]: `${lines.join('\n')}\n` });
     expect(audit(root).map((hit) => hit.rule)).toEqual(rules);
   });
 
+  // Review r3 S1/N1: formatted copies span lines, so they are matched over the
+  // whole file (two or more ceilings inside one `{…}`) and reported on the line
+  // where the table or switch body opens.
+  it.each([
+    [
+      'formatted per-mode switch',
+      [
+        'export function supportCeiling(mode: GroundMotionType): number {',
+        '  switch (mode) {',
+        '    case GroundMotionType.HOVER:',
+        '      return 50;',
+        '    case GroundMotionType.TRACKED:',
+        '      return 100;',
+        '    default:',
+        '      return 0;',
+        '  }',
+        '}',
+      ],
+      [3],
+    ],
+    [
+      'multi-line string-keyed ceiling map',
+      [
+        'const CEILINGS = {',
+        '  Wheeled: 80,',
+        '  Tracked: 100,',
+        '  Hover: 50,',
+        '  VTOL: 30,',
+        '};',
+      ],
+      [2],
+    ],
+    [
+      'multi-line quoted-key ceiling map',
+      [
+        'export const CEILINGS: Record<string, number> = {',
+        "  'Hover': 50,",
+        '  "VTOL": 30,',
+        '};',
+      ],
+      [2],
+    ],
+    [
+      'formatted lowercase string switch',
+      [
+        'switch (mode.toLowerCase()) {',
+        "  case 'hover':",
+        '    return 50;',
+        "  case 'vtol':",
+        '    return 30;',
+        '}',
+      ],
+      [2],
+    ],
+    [
+      // Enum-keyed entries stay with the line pattern: one hit per entry, not
+      // an extra hit on the opening line.
+      'multi-line enum-keyed map',
+      [
+        'const CEILINGS = {',
+        '  [GroundMotionType.HOVER]: 50,',
+        '  [GroundMotionType.VTOL]: 30,',
+        '};',
+      ],
+      [3, 4],
+    ],
+  ])('vehicle bands: a %s is caught', (_name, lines, hitLines) => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({ [file]: `export {};\n${lines.join('\n')}\n` });
+    expect(audit(root).map((hit) => [hit.rule, hit.file, hit.line])).toEqual(
+      hitLines.map((line) => ['vehicle-weight-class-bands', file, line]),
+    );
+  });
+
+  it('vehicle bands: reports a multi-line match on its own line, after other hits', () => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({
+      [file]: [
+        "const light = (tonnage: number) => tonnage <= 39 ? 'Light' : null;",
+        '',
+        '/* a block',
+        '   comment */',
+        'const CEILINGS = {',
+        '  Hover: 50,',
+        '  VTOL: 30,',
+        '};',
+        '',
+      ].join('\n'),
+    });
+    expect(audit(root).map((hit) => hit.line)).toEqual([1, 5]);
+  });
+
+  it('vehicle bands: sorts a multi-line match above a later line hit', () => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({
+      [file]: [
+        'const CEILINGS = {',
+        '  Hover: 50,',
+        '  VTOL: 30,',
+        '};',
+        "const light = (tonnage: number) => tonnage <= 39 ? 'Light' : null;",
+        '',
+      ].join('\n'),
+    });
+    expect(audit(root).map((hit) => hit.line)).toEqual([1, 5]);
+  });
+
+  // Review #3558 r1 S1: stripping a comment can join a match that the raw text
+  // splits, so a comment between key and value must not hide it.
+  it.each([
+    [
+      'trailing comments after each case',
+      [
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER: // hovercraft',
+        '    return 50;',
+        '  case GroundMotionType.VTOL: // rotor',
+        '    return 30;',
+        '}',
+      ],
+    ],
+    [
+      'a whole-line comment between case and return',
+      [
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER:',
+        '    // hovercraft',
+        '    return 50;',
+        '  case GroundMotionType.VTOL:',
+        '    return 30;',
+        '}',
+      ],
+    ],
+    [
+      'a block comment between key and value',
+      ['const CEILINGS = {', '  Hover: /* t */ 50,', '  Tracked: 100,', '};'],
+    ],
+  ])('vehicle bands: %s fires on the opening line', (_name, lines) => {
+    const file = 'src/services/units/supportCeilings.ts';
+    const root = plant({ [file]: `export {};\n${lines.join('\n')}\n` });
+    expect(audit(root).map((hit) => [hit.rule, hit.line])).toEqual([
+      ['vehicle-weight-class-bands', 2],
+    ]);
+  });
+
+  it.each([
+    [
+      'one pair only in a map',
+      ['const CEILINGS = {', '  Tracked: 100,', '  Naval: 300,', '};'],
+    ],
+    [
+      'one pair only in a switch',
+      [
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER:',
+        '    return 50;',
+        '  case GroundMotionType.NAVAL:',
+        '    return 300;',
+        '}',
+      ],
+    ],
+    [
+      'pairs in two separate objects',
+      ['const a = { Hover: 50 };', 'const b = {', '  Tracked: 100,', '};'],
+    ],
+    [
+      'pairs in nested objects',
+      [
+        'const theme = {',
+        '  a: { Hover: 50 },',
+        '  b: { Tracked: 100 },',
+        '};',
+      ],
+    ],
+    [
+      // getTankMaxTonnage (constructionConstants.ts) has the same numbers as a
+      // different rule (TestTank maximum tonnage); review r3 N2.
+      'the tank maximum tonnage switch',
+      [
+        'switch ((motionType ?? "").toLowerCase()) {',
+        "  case 'wheeled':",
+        "  case 'wige':",
+        '    return superHeavy ? 160 : 80;',
+        "  case 'hover':",
+        '    return superHeavy ? 100 : 50;',
+        "  case 'vtol':",
+        '    return superHeavy ? 60 : 30;',
+        "  case 'hydrofoil':",
+        '    return 100;',
+        '  default:',
+        '    return superHeavy ? 200 : 100;',
+        '}',
+      ],
+    ],
+    [
+      'mode names inside longer keys',
+      ['const delays = {', '  onHover: 50,', '  maxVTOL: 30,', '};'],
+    ],
+    [
+      'Mek and style near-misses',
+      [
+        'const style = {',
+        '  fontWeight: 79,',
+        '  opacity: 50,',
+        '  heavy: profile.tonnage >= 60,',
+        '};',
+      ],
+    ],
+    [
+      'ceilings only in comments',
+      [
+        'const CEILINGS = {',
+        '  // Hover: 50,',
+        '  /* Tracked: 100, */',
+        '};',
+        '/*',
+        'switch (mode) {',
+        '  case GroundMotionType.HOVER:',
+        '    return 50;',
+        '  case GroundMotionType.VTOL:',
+        '    return 30;',
+        '}',
+        '*/',
+      ],
+    ],
+  ])('vehicle bands: %s does not fire', (_name, lines) => {
+    const root = plant({ 'src/stores/other.ts': `${lines.join('\n')}\n` });
+    expect(audit(root)).toEqual([]);
+  });
+
+  it('vehicle bands: a multi-line ceiling map in a test file does not fire', () => {
+    const root = plant({
+      'src/services/units/supportCeilings.test.ts':
+        'const CEILINGS = {\n  Hover: 50,\n  VTOL: 30,\n};\n',
+    });
+    expect(audit(root)).toEqual([]);
+  });
+
   // One case per mode, so each ceiling literal in the pattern is pinned alone
   // (review r2 F2: VTOL 30 -> 31 and Tracked 100 -> 101 survived one shared line).
+  // Line 5 puts the other mode key first, pinning the key-before-ceiling branch
+  // (review r3 S2, mutant M9).
   it.each([
     ['HOVER', 50],
     ['VTOL', 30],
@@ -253,12 +487,15 @@ describe('check-domain-ownership', () => {
           `  [GroundMotionType.${mode}]: ${ceiling + 1},`,
           `  ${mode}: ${ceiling}, NAVAL: 300,`,
           `  ${mode}: ${ceiling + 1}, NAVAL: 300,`,
+          `  NAVAL: 300, ${mode}: ${ceiling},`,
+          `  NAVAL: 300, ${mode}: ${ceiling + 1},`,
           '',
         ].join('\n'),
       });
       expect(audit(root).map((hit) => [hit.rule, hit.line])).toEqual([
         ['vehicle-weight-class-bands', 1],
         ['vehicle-weight-class-bands', 3],
+        ['vehicle-weight-class-bands', 5],
       ]);
     },
   );
@@ -363,6 +600,43 @@ describe('unit-library-writes', () => {
     );
   });
 
+  // Review a9-4 S1: oxfmt wraps a long chain after the receiver, so the rule
+  // matches the whole file and reports the receiver's line.
+  it.each([
+    ['void customUnitApiService\n  .save(id, data)\n  .then(done);', 3],
+    ['void customUnitApiService\n  ?.save(id, data)\n  .then(done);', 3],
+    ['await customUnitApiService\n  .create(data, chassis, variant);', 3],
+    ['await customUnitApiService\n  ?.revert(unitId, version);', 3],
+    ['await customUnitApiService \n  ?.\n  save (id, data);', 3],
+    ['const a = 1;\n\nvoid customUnitApiService\n  .save(id, data);', 5],
+    // Review #3558 r1 S1: a comment between the parts must not hide the call.
+    ['void customUnitApiService // note\n  .save(id, data);', 3],
+    ['void customUnitApiService /* x */.save(id, data);', 3],
+  ])('the wrapped chain `%s` fires on line %d', (source, line) => {
+    const root = plant({ [OUTSIDE]: `export {};\nconst b = 2;\n${source}\n` });
+    expect(audit(root)).toEqual([
+      expect.objectContaining({
+        rule: 'unit-library-writes',
+        file: OUTSIDE,
+        line,
+      }),
+    ]);
+  });
+
+  it.each([
+    'void otherService\n  .save(id, data)\n  .then(done);',
+    'void customUnitApiService\n  .saveDraft(id, data);',
+    'void customUnitApiService\n  .list()\n  .then(save);',
+    '/* void customUnitApiService\n  .save(id, data); */',
+  ])('the wrapped `%s` does not fire', (source) => {
+    const root = plant({
+      [OUTSIDE]: `export {};\n${source}\n`,
+      'src/components/customizer/dialogs/useVersionHistoryDialog.test.ts':
+        'void customUnitApiService\n  .save(id, data);\n',
+    });
+    expect(audit(root)).toEqual([]);
+  });
+
   it('accepts save, create and revert in the owner file', () => {
     const root = plant({
       [OWNER]: [
@@ -372,6 +646,9 @@ describe('unit-library-writes', () => {
         'await customUnitApiService?.save(id, data);',
         'await customUnitApiService?.create(data, chassis, variant);',
         'await customUnitApiService?.revert(unitId, version);',
+        'void customUnitApiService',
+        '  .save(id, data)',
+        '  .then(done);',
         '',
       ].join('\n'),
     });
