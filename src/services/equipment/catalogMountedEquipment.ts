@@ -8,16 +8,11 @@ import { getEquipmentRegistry } from './EquipmentRegistry';
  * the status bar's weights, the turret figures and the vehicle crew all resolve
  * mounts here.
  *
- * Ready means the registry is ready AND the lookup reads the JSON catalog, that
- * is, the official equipment load finished with no failed file. Neither flag is
- * enough alone: the registry also reports ready after a failed load, and the
- * lookup also initialises on its hardcoded fallback list.
+ * Ready is the registry's own rule: the official equipment load finished with
+ * no failed file. The lookup's hardcoded fallback list never counts.
  */
 export function isMountedEquipmentCatalogReady(): boolean {
-  return (
-    getEquipmentRegistry().isReady() &&
-    getEquipmentLookupService().getDataSource() === 'json'
-  );
+  return getEquipmentRegistry().isReady();
 }
 
 /**

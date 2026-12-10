@@ -1,8 +1,11 @@
 /**
  * Side-effect module for the runtime-parity Jest captures: it installs the browser globals and the three
- * jest mocks the status-bar observation needs. status-observer.js imports it FIRST, and ES imports evaluate
- * in source order, so by the time any product module is imported the mocks are registered. That is the
- * whole ordering rule; there is no call to remember to make and nothing here is order-dependent otherwise.
+ * jest mocks the status-bar observation needs. The capture configs (config/jest/runtime-path-bv.config.js,
+ * inherited by runtime-roundtrip.config.js) run it first in setupFilesAfterEnv, before the capture file or
+ * anything it imports loads, so a product import sorted above the observer cannot load the real calculator
+ * ahead of the probe. The observers also import it; the module registry returns that same instance.
+ * capture-order.test.mjs guards the registration, and the status observer fails a finite BV whose
+ * calculation the probe never saw as an infrastructure error.
  *
  * `probe` and `toasts` are shared with the observer: the calculator spy writes `probe.bv`, the Toast mock
  * writes `toasts`.

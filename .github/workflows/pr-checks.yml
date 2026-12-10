@@ -928,6 +928,10 @@ jobs:
   #     and the tactical-map visual smoke run as one Playwright invocation on
   #     all 4 vCPUs of the runner and split at test boundaries across all 4
   #     shards.
+  #   - the data suite runs only what Detect Changes selected: specs that
+  #     name a changed unit file, plus the PR-tier flows of
+  #     config/playwright/shared-flows.json whose paths the PR changed. One
+  #     worker, whole files, weighted by ci-durations.json fileMilliseconds.
   # run-ci-e2e allocates the live census across ALL 4 shards by effective
   # worker-adjusted durations (config/playwright/ci-durations.json), across
   # suite boundaries. A timing miss changes only a weight. Native --test-list
@@ -1040,7 +1044,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/4 --output=test-results/library-smoke
 
-      - name: Run data-keyed unit regression specs
+      - name: Run data- and flow-keyed regression specs
         if: ${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}
         env:
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'

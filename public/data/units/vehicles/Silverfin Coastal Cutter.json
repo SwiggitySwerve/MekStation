@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2302,
   "tonnage": 40,
-  "weightClass": "MEDIUM",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Hydrofoil",
   "movement": {
     "cruiseMP": 6,

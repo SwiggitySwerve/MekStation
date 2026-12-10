@@ -10,10 +10,18 @@ jest.mock('@/stores/campaign/campaignPersistenceWiring', () => ({
   installCampaignPersistenceWiring: jest.fn(),
 }));
 
-const mockPersistenceState = {
-  saveState: 'idle' as const,
+type MockSaveState = 'idle' | 'error';
+
+const mockPersistenceState: {
+  saveState: MockSaveState;
+  baseVersion: number;
+  dirty: boolean;
+  saveRefusal: { code: string; reason: string; message: string } | null;
+} = {
+  saveState: 'idle',
   baseVersion: 0,
   dirty: false,
+  saveRefusal: null,
 };
 
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
@@ -21,9 +29,10 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
   useCampaignPersistenceStore: (
     selector: (state: {
       loadCampaign: typeof mockLoadCampaign;
-      saveState: 'idle';
+      saveState: MockSaveState;
       baseVersion: number;
       dirty: boolean;
+      saveRefusal: typeof mockPersistenceState.saveRefusal;
     }) => unknown,
   ) =>
     selector({
@@ -39,8 +48,10 @@ function campaignWithId(id: string): ICampaign {
 describe('useCampaignRouteLoader route identity boundary', () => {
   beforeEach(() => {
     mockLoadCampaign.mockReset().mockResolvedValue();
+    mockPersistenceState.saveState = 'idle';
     mockPersistenceState.baseVersion = 0;
     mockPersistenceState.dirty = false;
+    mockPersistenceState.saveRefusal = null;
     window.history.replaceState({}, '', '/');
   });
 
@@ -174,6 +185,57 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     );
 
     expect(mockLoadCampaign).not.toHaveBeenCalled();
+  });
+
+  // S1b: the reader gate's refusal is permanent for this build; only a reload
+  // into a newer build clears it. Re-requesting would loop without end.
+  it('does not re-request a load the reader gate refused', async () => {
+    mockPersistenceState.saveState = 'error';
+    mockPersistenceState.saveRefusal = {
+      code: 'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED',
+      reason: 'lifecycle-rules-unsupported',
+      message: 'This campaign uses contract rules newer than this copy reads.',
+    };
+
+    const { rerender } = renderHook(() =>
+      useCampaignRouteLoader({
+        campaign: campaignWithId('cached-campaign'),
+        isClient: true,
+        router: {
+          query: { id: 'cached-campaign' },
+          asPath: '/gameplay/campaigns/cached-campaign',
+        },
+        rehydratedCampaignId: 'cached-campaign',
+      }),
+    );
+    await waitFor(() => {
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+    });
+    rerender();
+
+    expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+  });
+
+  it('still re-requests after an error that is not a reader-gate refusal', async () => {
+    mockPersistenceState.saveState = 'error';
+
+    const { rerender } = renderHook(() =>
+      useCampaignRouteLoader({
+        campaign: campaignWithId('cached-campaign'),
+        isClient: true,
+        router: {
+          query: { id: 'cached-campaign' },
+          asPath: '/gameplay/campaigns/cached-campaign',
+        },
+        rehydratedCampaignId: 'cached-campaign',
+      }),
+    );
+    rerender();
+
+    // Main's behavior for other errors is unchanged here (OPEN: unbounded).
+    await waitFor(() => {
+      expect(mockLoadCampaign.mock.calls.length).toBeGreaterThan(1);
+    });
   });
 
   it('falls through a placeholder query id to a concrete path', async () => {

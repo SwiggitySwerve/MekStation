@@ -140,15 +140,15 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
       }
       style={screenShake.style}
     >
-      {/* Own compositor layer: camera gestures move this wrapper with a
-          transform instead of repainting the board
+      {/* Camera gestures move this wrapper with a transform, on its own
+          compositor layer while they last, instead of repainting the board
           (useMapInteraction.gesturePreview). The empty sizer svg keeps the
           map's layout exactly as a single in-flow svg had it; the board svg
           over it overscans the viewport by `interaction.overscan` px so a
           gesture shows board, not blank edges, and this container clips it. */}
       <div
         ref={interaction.cameraLayerRef}
-        className="relative h-full w-full origin-top-left will-change-transform"
+        className="relative h-full w-full origin-top-left"
         data-testid="map-camera-layer"
       >
         <svg
