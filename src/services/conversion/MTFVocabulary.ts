@@ -54,6 +54,31 @@ export function getMTFCriticalSlotSystemIdentity(
   return criticalSystemIdentities.get(name.trim().toLowerCase());
 }
 
+/** The native writer's spelling of each non-engine fixed-system identity, as
+ * every catalog grid writes it (Mek.java getMtf). Topology's short names stay
+ * the editor's labels; saved grids use these tokens. */
+const CRITICAL_SLOT_SYSTEM_TOKENS: Readonly<Record<string, string>> = {
+  'life support': 'Life Support',
+  sensors: 'Sensors',
+  cockpit: 'Cockpit',
+  gyro: 'Gyro',
+  shoulder: 'Shoulder',
+  'upper arm': 'Upper Arm Actuator',
+  'lower arm': 'Lower Arm Actuator',
+  hand: 'Hand Actuator',
+  hip: 'Hip',
+  'upper leg': 'Upper Leg Actuator',
+  'lower leg': 'Lower Leg Actuator',
+  foot: 'Foot Actuator',
+};
+
+/** Canonical native token for a fixed-system identity. */
+export function getMTFCriticalSlotSystemToken(
+  identity: string,
+): string | undefined {
+  return lookup(CRITICAL_SLOT_SYSTEM_TOKENS, identity);
+}
+
 export function isMTFCriticalSlotSystemName(name: string): boolean {
   return getMTFCriticalSlotSystemIdentity(name) !== undefined;
 }

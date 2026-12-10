@@ -124,6 +124,7 @@ export function useCriticalSlotsTabLogic({
           : equipment,
         armActuators,
         cockpitType,
+        configuration,
       );
       return {
         location,
@@ -138,6 +139,7 @@ export function useCriticalSlotsTabLogic({
       gyroType,
       armActuators,
       cockpitType,
+      configuration,
       unitIsSuperheavy,
     ],
   );
