@@ -133,11 +133,10 @@ export interface IDeferredCheckpointWrite {
  * row's events always chain to its `source_tail_digest`, so an offer that
  * matches that digest against the live chain has matched the events too.
  *
- * The session copy is shallow: `events` is a new array, while
- * `currentState`, `units` and `config` stay shared with the session the
- * host adopts. That is enough because nothing updates a session in place
- * (every engine path replaces it), so the row records what recovery
- * produced.
+ * The row holds the very session the host adopts, not a copy. That is
+ * safe because nothing updates a session in place (every engine path
+ * replaces it, through the A6 event-log owner), so the row records what
+ * recovery produced.
  *
  * A row is recorded only when the captured events end exactly at
  * `headRevision`. On the legacy arm the head comes from one read and the
@@ -155,7 +154,7 @@ function recoveredCheckpoint(
   readonly assertSlotAccepts: () => Promise<void>;
   readonly write: () => Promise<void>;
 } {
-  const recovered: IGameSession = { ...state, events: [...state.events] };
+  const recovered = state;
   const last = recovered.events[recovered.events.length - 1];
   const endsAtHead =
     last !== undefined &&
