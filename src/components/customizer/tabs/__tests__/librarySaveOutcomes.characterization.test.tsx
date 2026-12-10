@@ -374,6 +374,36 @@ describe('library save outcome: saved', () => {
   });
 });
 
+describe('library save outcome: saved, then edited by the success toast', () => {
+  it('re-checks after the toast and keeps the tab open when the draft changed', async () => {
+    const store = makeMechStore();
+    mockGetUnitStore.mockReturnValue(store);
+    mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
+    showToastMock.mockImplementationOnce(() => {
+      store.setState({
+        name: 'Edited In Toast',
+        lastModifiedAt: Date.now() + 1,
+      });
+    });
+    const { result } = renderHandlers();
+    openSave(result, true);
+    await submit(result);
+    expect(toasts()).toEqual([
+      {
+        message: `Unit "${SAVED_NAME}" saved successfully!`,
+        variant: 'success',
+      },
+    ]);
+    expect(store.getState()).toMatchObject({
+      name: 'Edited In Toast',
+      librarySave: { id: 'lib-1', version: 1 },
+    });
+    expect(renameTab).toHaveBeenCalledWith(UNIT_ID, SAVED_NAME);
+    expect(performCloseTab).not.toHaveBeenCalled();
+    expect(result.current.saveDialog.isOpen).toBe(false);
+  });
+});
+
 describe('library save outcome: saved with a warning', () => {
   it.each([false, true])(
     'the tab closed during the request (close after save %s)',
