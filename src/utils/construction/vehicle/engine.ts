@@ -247,6 +247,15 @@ export function isSmallSupportVehicle(tonnage: number): boolean {
   return tonnage < supportSizeClass.smallBelowTons;
 }
 
+/**
+ * Heaviest medium fixed-wing support vehicle; heavier ones are Large Support
+ * (EntityWeightClass.java:92-93 fixedWingSupportVehicleWeightLimits[13]).
+ * Read by the aerospace weight class, the FWS editor limits and the FWS handler;
+ * `blk_aerospace_converter.py:get_weight_class` reads the same JSON value.
+ */
+export const FIXED_WING_SUPPORT_MEDIUM_MAX_TONS: number =
+  supportSizeClass.fixedWingMediumMaxTons;
+
 /** EntityWeightClass.java:80-97; shared chassis/engine weight-class selection. */
 export function getSupportVehicleSizeIndex(
   tonnage: number,

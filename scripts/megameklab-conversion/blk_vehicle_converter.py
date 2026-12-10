@@ -89,12 +89,15 @@ def map_motion_type(raw: Optional[str]) -> str:
 # EntityWeightClass.java:79 (MegaMek 48fcb2f64) vehicleWeightLimits.
 VEHICLE_WEIGHT_LIMITS = ((39, "LIGHT"), (59, "MEDIUM"), (79, "HEAVY"), (100, "ASSAULT"))
 # The support-vehicle small cut (LESS_THAN_5, :76) and Medium ceilings per mode (:80-97) are owned by
-# engine.ts (isSmallSupportVehicle / getSupportVehicleSizeIndex) through this shared table.
+# engine.ts (isSmallSupportVehicle / getSupportVehicleSizeIndex) through this shared table. The
+# fixed-wing support Medium ceiling (:92-93) is engine.ts FIXED_WING_SUPPORT_MEDIUM_MAX_TONS; the
+# aerospace converter imports it from here.
 _SUPPORT_SIZE = json.loads(
     (Path(__file__).resolve().parents[2] / 'src/utils/construction/vehicle/supportSizeClass.json').read_text(encoding='utf-8-sig')
 )
 SUPPORT_SMALL_BELOW_TONS = _SUPPORT_SIZE['smallBelowTons']
 SUPPORT_MEDIUM_MAX_TONS = _SUPPORT_SIZE['mediumMaxTons']
+FIXED_WING_SUPPORT_MEDIUM_MAX_TONS = _SUPPORT_SIZE['fixedWingMediumMaxTons']
 SUPPORT_UNIT_TYPES = ("SupportTank", "LargeSupportTank", "SupportVTOL")
 
 

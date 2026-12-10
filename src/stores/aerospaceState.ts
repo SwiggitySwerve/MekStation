@@ -15,7 +15,6 @@ import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
-import { getThresholdWeightClass } from '@/services/units/unitWeightClass';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
@@ -44,6 +43,7 @@ import {
 } from '@/utils/construction/aerospace/fuelCalculations';
 import { defaultSI } from '@/utils/construction/aerospace/siCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
@@ -396,6 +396,7 @@ export interface CreateAerospaceOptions {
   techBase: TechBase;
   isConventional?: boolean;
   isSmallCraft?: boolean;
+  isFixedWingSupport?: boolean;
 }
 
 /**
@@ -434,21 +435,6 @@ export function generateAerospaceId(): string {
 }
 
 /**
- * Determine weight class from tonnage for aerospace
- */
-function getAerospaceWeightClass(tonnage: number): WeightClass {
-  return getThresholdWeightClass(
-    tonnage,
-    [
-      { maxTonnage: 19, weightClass: WeightClass.LIGHT },
-      { maxTonnage: 39, weightClass: WeightClass.MEDIUM },
-      { maxTonnage: 69, weightClass: WeightClass.HEAVY },
-    ],
-    WeightClass.ASSAULT,
-  );
-}
-
-/**
  * Create default aerospace state
  */
 export function createDefaultAerospaceState(
@@ -458,6 +444,7 @@ export function createDefaultAerospaceState(
   const now = Date.now();
   const isConventional = options.isConventional ?? false;
   const isSmallCraft = options.isSmallCraft ?? false;
+  const isFixedWingSupport = options.isFixedWingSupport ?? false;
 
   // Default thrust: larger fighters have lower thrust
   const safeThrust = options.tonnage <= 30 ? 6 : options.tonnage <= 60 ? 5 : 4;
@@ -489,12 +476,17 @@ export function createDefaultAerospaceState(
     year: 3025,
     rulesLevel: RulesLevel.STANDARD,
     tonnage: options.tonnage,
-    weightClass: getAerospaceWeightClass(options.tonnage),
+    weightClass: getAerospaceWeightClass(options.tonnage, {
+      unitType: unitTypeForAerospaceSubType(aerospaceSubType),
+      subType: aerospaceSubType,
+      isFixedWingSupport,
+    }),
     techBase: options.techBase,
 
     // Unit Type & Configuration
     unitType: unitTypeForAerospaceSubType(aerospaceSubType),
     aerospaceSubType,
+    ...(isFixedWingSupport ? { isFixedWingSupport: true } : {}),
     motionType: AerospaceMotionType.AERODYNE,
     isOmni: false,
 

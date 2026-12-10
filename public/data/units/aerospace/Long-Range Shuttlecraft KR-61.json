@@ -9,7 +9,7 @@
   "era": "STAR_LEAGUE",
   "year": 2598,
   "tonnage": 100,
-  "weightClass": "ASSAULT",
+  "weightClass": "SMALL_CRAFT",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 4,

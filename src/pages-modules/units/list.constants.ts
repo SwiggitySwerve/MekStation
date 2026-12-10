@@ -98,6 +98,39 @@ export const WEIGHT_CLASS_CONFIG: Record<
   [WeightClass.HEAVY]: { label: 'Heavy', color: 'text-orange-400' },
   [WeightClass.ASSAULT]: { label: 'Assault', color: 'text-red-400' },
   [WeightClass.SUPERHEAVY]: { label: 'Superheavy', color: 'text-rose-500' },
+  [WeightClass.SMALL_CRAFT]: { label: 'Small Craft', color: 'text-indigo-400' },
+  [WeightClass.SMALL_DROPSHIP]: {
+    label: 'Small DropShip',
+    color: 'text-fuchsia-400',
+  },
+  [WeightClass.MEDIUM_DROPSHIP]: {
+    label: 'Medium DropShip',
+    color: 'text-fuchsia-400',
+  },
+  [WeightClass.LARGE_DROPSHIP]: {
+    label: 'Large DropShip',
+    color: 'text-fuchsia-400',
+  },
+  [WeightClass.SMALL_CAPITAL]: {
+    label: 'Small Capital Ship',
+    color: 'text-purple-400',
+  },
+  [WeightClass.LARGE_CAPITAL]: {
+    label: 'Large Capital Ship',
+    color: 'text-purple-400',
+  },
+  [WeightClass.SMALL_SUPPORT]: {
+    label: 'Small Support Vehicle',
+    color: 'text-green-400',
+  },
+  [WeightClass.MEDIUM_SUPPORT]: {
+    label: 'Medium Support Vehicle',
+    color: 'text-yellow-400',
+  },
+  [WeightClass.LARGE_SUPPORT]: {
+    label: 'Large Support Vehicle',
+    color: 'text-orange-400',
+  },
 };
 
 export function getUnitTypeDisplay(unitType: string): {

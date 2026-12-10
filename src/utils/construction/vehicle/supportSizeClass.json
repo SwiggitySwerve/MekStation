@@ -11,5 +11,6 @@
     "Submarine": 300,
     "Rail": 300,
     "Maglev": 300
-  }
+  },
+  "fixedWingMediumMaxTons": 100
 }
