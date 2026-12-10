@@ -322,7 +322,7 @@ describe('EquipmentRegistry failed and partial load handling', () => {
     expect(outcome).toBe('failed');
     expect(registry.isReady()).toBe(false);
     expect(registry.getError()?.message).toContain(
-      'index.json lists no equipment items',
+      'equipment catalog files list no items (0 loaded)',
     );
     expect(getEquipmentLoader().getIsLoaded()).toBe(false);
   });

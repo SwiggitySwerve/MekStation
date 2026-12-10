@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -54,6 +54,19 @@ describe('MobileLoadoutHeader', () => {
       render(<MobileLoadoutHeader {...defaultProps} />);
       expect(screen.getByText('15')).toBeInTheDocument();
       expect(screen.getByText('20')).toBeInTheDocument();
+    });
+
+    it('shows Unavailable heat in the warning hue when equipment data failed to load', () => {
+      const stats = createStats({
+        heatGenerated: undefined,
+        heatDissipation: 20,
+        equipmentDataUnavailable: true,
+        equipmentDataError: 'boom',
+      });
+      render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
+      const heat = screen.getByText('Heat').parentElement!;
+      expect(heat).toHaveTextContent('Unavailable');
+      expect(within(heat).getByText('Unavailable')).toHaveClass('text-warning');
     });
 
     it('should display battle value', () => {

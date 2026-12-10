@@ -42,6 +42,22 @@ describe('StatsSummary BV readout', () => {
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
   });
 
+  it('shows literal Unavailable heat in amber when equipment data failed to load', () => {
+    render(
+      <StatsSummary
+        stats={stats({
+          heatGenerated: undefined,
+          heatDissipation: 20,
+          equipmentDataUnavailable: true,
+          equipmentDataError: 'boom',
+        })}
+      />,
+    );
+    const heat = screen.getByText('Heat').nextElementSibling!;
+    expect(heat).toHaveTextContent('Unavailable/20');
+    expect(heat).toHaveClass('text-amber-400');
+  });
+
   it('formats an available BV the same way as the other readouts', () => {
     render(<StatsSummary stats={stats({ battleValue: 1500 })} />);
     expect(

@@ -1,4 +1,6 @@
 import { formatTons } from '@/utils/formatting';
+
+import { EQUIPMENT_DATA_UNAVAILABLE_TEXT } from '../shared/unitStatStatus';
 /** Compatibility facade; construction owns vehicle weight composition. */
 export { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 export type {
@@ -15,7 +17,7 @@ export function formatVehicleWeight(
 ): string {
   return weight === null || !Number.isFinite(weight)
     ? isUnavailable
-      ? 'Unavailable'
+      ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
       : isLoading
         ? 'Loading'
         : 'Unknown'

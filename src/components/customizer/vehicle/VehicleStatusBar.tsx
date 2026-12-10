@@ -24,6 +24,7 @@ import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicl
 import { formatTons } from '@/utils/formatting';
 
 import {
+  EQUIPMENT_DATA_UNAVAILABLE_TEXT,
   getBattleValueReadout,
   getEquipmentDataUnavailableReason,
 } from '../shared/unitStatStatus';
@@ -591,7 +592,7 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       : validationResult.errors.length
         ? `${validationResult.errors.length} err`
         : massUnavailable
-          ? 'Unavailable'
+          ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
           : massPending
             ? 'Loading'
             : 'Incomplete',

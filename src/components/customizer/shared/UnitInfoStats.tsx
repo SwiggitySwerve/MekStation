@@ -179,16 +179,13 @@ export function MovementStat({
   );
 }
 
-interface BudgetStatProps {
+interface BudgetStatBaseProps {
   label: string;
-  current: number | undefined;
   max: number;
   /** Display text for the current value. */
   format?: (value: number) => string;
   /** Display text for the maximum; defaults to `format`. */
   formatMax?: (value: number) => string;
-  /** Display text when `current` is unavailable. */
-  unavailableText?: string;
   unit?: string;
   status?: StatStatus;
   /** Hover/focus explanation; also makes the readout focusable. */
@@ -202,6 +199,13 @@ interface BudgetStatProps {
   phoneDetail?: boolean;
 }
 
+/** A value that can be missing carries the text its `unitStatStatus` readout chose. */
+type BudgetStatProps = BudgetStatBaseProps &
+  (
+    | { current: number; unavailableText?: never }
+    | { current: number | undefined; unavailableText: string }
+  );
+
 /** Primary budget readout: value against its cap with a state-colored fill bar. */
 export function BudgetStat({
   label,
@@ -209,7 +213,7 @@ export function BudgetStat({
   max,
   format = String,
   formatMax = format,
-  unavailableText = 'Unavailable',
+  unavailableText,
   unit = '',
   status = 'normal',
   title,
@@ -217,7 +221,8 @@ export function BudgetStat({
   phoneDetail = false,
 }: BudgetStatProps): React.ReactElement {
   const tooltipId = useId();
-  const currentText = current === undefined ? unavailableText : format(current);
+  const currentText =
+    current === undefined ? (unavailableText ?? '') : format(current);
   const maxText = `${formatMax(max)}${unit ? ` ${unit}` : ''}`;
   const fillWidth =
     current === undefined ? 0 : getBudgetFill(current, max) * 100;

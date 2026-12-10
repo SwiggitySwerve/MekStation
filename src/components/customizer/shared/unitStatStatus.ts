@@ -100,6 +100,9 @@ export function describeSlotFill(fill: ISlotFill, withItems = true): string {
   return `${placed} of ${fill.total} slots filled \u00b7 ${pending} pending${itemNote}.`;
 }
 
+/** Shown in place of a figure that needs equipment data the editor doesn't have. */
+export const EQUIPMENT_DATA_UNAVAILABLE_TEXT = 'Unavailable';
+
 /** What every BV readout shows; the one place that decides "unavailable". */
 export interface BattleValueReadout {
   readonly text: string;
@@ -118,7 +121,7 @@ export function getBattleValueReadout(
   }
   if (!equipmentDataUnavailable) return { text: '-', status: 'normal' };
   return {
-    text: 'Unavailable',
+    text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
     status: 'warning',
     unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
   };
@@ -131,6 +134,29 @@ export function getEquipmentDataUnavailableReason(
   return equipmentDataError
     ? "Can't load equipment data"
     : 'Equipment data unavailable';
+}
+
+/** What every heat-generated readout shows; the one place that decides "unavailable". */
+export interface HeatReadout {
+  readonly text: string;
+  readonly status: StatStatus;
+  /** Short reason when heat is unavailable because equipment data is. */
+  readonly unavailableReason?: string;
+}
+
+/** Heat generated is undefined exactly when the heat profile needs equipment data it can't get. */
+export function getHeatReadout(
+  generated: number | undefined,
+  dissipation: number,
+  equipmentDataError?: string,
+): HeatReadout {
+  const status = getHeatStatus(generated, dissipation);
+  if (generated !== undefined) return { text: String(generated), status };
+  return {
+    text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
+    status,
+    unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
+  };
 }
 
 /** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */

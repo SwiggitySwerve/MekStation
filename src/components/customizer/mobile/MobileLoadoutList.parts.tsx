@@ -5,7 +5,10 @@ import { formatTons } from '@/utils/formatting';
 
 import type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
-import { getBattleValueReadout } from '../shared/unitStatStatus';
+import {
+  getBattleValueReadout,
+  getHeatReadout,
+} from '../shared/unitStatStatus';
 
 interface SectionHeaderProps {
   title: string;
@@ -53,9 +56,14 @@ interface StatsSummaryProps {
 export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
   const weightOverage = stats.weightUsed > stats.weightMax;
   const slotsOverage = stats.slotsUsed > stats.slotsMax;
-  const heatUnavailable = stats.heatGenerated === undefined;
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   const heatNegative =
-    !heatUnavailable && stats.heatGenerated! > stats.heatDissipation;
+    stats.heatGenerated !== undefined &&
+    stats.heatGenerated > stats.heatDissipation;
   const battleValue = getBattleValueReadout(
     stats.battleValue,
     stats.equipmentDataUnavailable,
@@ -98,9 +106,9 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           Heat
         </div>
         <div
-          className={`text-sm font-bold ${heatUnavailable ? 'text-amber-400' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
+          className={`text-sm font-bold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
         >
-          {stats.heatGenerated ?? 'Unavailable'}
+          {heat.text}
           <span className="text-text-theme-muted font-normal">
             /{stats.heatDissipation}
           </span>

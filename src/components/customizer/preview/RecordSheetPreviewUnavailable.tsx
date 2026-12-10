@@ -4,6 +4,8 @@
 
 import React from 'react';
 
+import { getEquipmentDataUnavailableReason } from '../shared/unitStatStatus';
+
 /** Shown instead of the sheet when the equipment catalog failed to load. */
 export function RecordSheetPreviewUnavailable({
   className = '',
@@ -21,7 +23,7 @@ export function RecordSheetPreviewUnavailable({
     >
       <p className="font-semibold">Record sheet preview unavailable</p>
       <p className="text-text-theme-secondary text-sm">
-        Can&apos;t load equipment data
+        {getEquipmentDataUnavailableReason(error?.message)}
         {error ? `: ${error.message}` : '.'}
       </p>
       <button

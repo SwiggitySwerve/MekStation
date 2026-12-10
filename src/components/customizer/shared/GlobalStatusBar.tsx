@@ -12,6 +12,8 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatTons } from '@/utils/formatting';
 
+import { getHeatReadout } from './unitStatStatus';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -53,9 +55,10 @@ export function GlobalStatusBar({
 }: GlobalStatusBarProps): React.ReactElement {
   const isOverWeight = stats.weightRemaining < 0;
   const isOverSlots = stats.slotsUsed > stats.slotsTotal;
-  const isHeatUnavailable = stats.heatGenerated === undefined;
+  const heat = getHeatReadout(stats.heatGenerated, stats.heatDissipation);
   const isOverHeat =
-    !isHeatUnavailable && stats.heatGenerated! > stats.heatDissipation;
+    stats.heatGenerated !== undefined &&
+    stats.heatGenerated > stats.heatDissipation;
 
   return (
     <div
@@ -112,12 +115,12 @@ export function GlobalStatusBar({
           <span className="text-text-theme-secondary">Heat:</span>
           <span
             className={
-              isHeatUnavailable || isOverHeat
+              heat.status === 'warning'
                 ? 'text-warning font-medium'
                 : 'text-text-theme-primary'
             }
           >
-            {stats.heatGenerated ?? 'Unavailable'} / {stats.heatDissipation}
+            {heat.text} / {stats.heatDissipation}
           </span>
           {isOverHeat && stats.heatGenerated !== undefined && (
             <span className="text-warning text-xs">

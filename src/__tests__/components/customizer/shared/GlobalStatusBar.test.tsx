@@ -119,6 +119,7 @@ describe('GlobalStatusBar', () => {
     render(<GlobalStatusBar stats={stats} />);
 
     expect(screen.getByText(/Unavailable \/ 10/)).toBeInTheDocument();
+    expect(screen.getByText(/Unavailable \/ 10/)).toHaveClass('text-warning');
     expect(screen.queryByText(/buildup/)).not.toBeInTheDocument();
   });
 });

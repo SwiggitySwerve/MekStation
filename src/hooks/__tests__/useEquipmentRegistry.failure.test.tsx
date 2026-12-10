@@ -135,6 +135,7 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
 
   it('does not auto-retry an existing failure on a new mount; retry() refetches once', async () => {
     let indexFetches = 0;
+    let filesFail = true;
     global.fetch = jest.fn(
       async (url: string | URL): Promise<ControlledResponse> => {
         const request = String(url);
@@ -142,7 +143,12 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
           indexFetches += 1;
           return okJson(indexData);
         }
-        return { ok: false, status: 503, json: async () => undefined };
+        if (filesFail) {
+          return { ok: false, status: 503, json: async () => undefined };
+        }
+        return okJson({
+          items: [request.endsWith('-ppc.json') ? ppcWeapon : laserWeapon],
+        });
       },
     ) as unknown as typeof fetch;
 
@@ -163,6 +169,14 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     await waitFor(() => expect(indexFetches).toBe(2));
     await waitFor(() => expect(second.result.current.status).toBe('failed'));
     expect(indexFetches).toBe(2);
+
+    // A Retry from one reader that succeeds reaches every other mounted reader.
+    filesFail = false;
+    act(() => second.result.current.retry());
+    await waitFor(() => expect(second.result.current.status).toBe('ready'));
+    expect(first.result.current.status).toBe('ready');
+    expect(first.result.current.error).toBeNull();
+    expect(indexFetches).toBe(3);
   });
 
   it('blocks CustomizerCatalogBoundary with unavailable UI on partial load and mounts children after retry', async () => {

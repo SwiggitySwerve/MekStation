@@ -269,9 +269,9 @@ export async function loadOfficialEquipmentSource(
       }
     }
 
-    // A valid index whose files hold no items is an empty catalog, not a ready one.
+    // An index that lists no files, or files that hold no items, is an empty catalog, not a ready one.
     if (errors.length === 0 && itemsLoaded === 0) {
-      errors.push('index.json lists no equipment items (0 loaded)');
+      errors.push('equipment catalog files list no items (0 loaded)');
     }
 
     return {

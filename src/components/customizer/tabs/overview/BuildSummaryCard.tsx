@@ -6,8 +6,7 @@ import {
   getBattleValueReadout,
   getCapacityStatus,
   describeHeatSources,
-  getEquipmentDataUnavailableReason,
-  getHeatStatus,
+  getHeatReadout,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
 } from '@/components/customizer/shared/unitStatStatus';
@@ -94,7 +93,11 @@ export function BuildSummaryCard({
   const readiness = useBuildReadiness(data);
 
   const weightStatus = getWeightStatus(stats.weightUsed, stats.tonnage);
-  const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   const battleValue = getBattleValueReadout(
     stats.battleValue,
     stats.equipmentDataUnavailable,
@@ -134,15 +137,14 @@ export function BuildSummaryCard({
             label="Heat"
             testId="overview-stat-heat"
             caption={
-              stats.heatGenerated === undefined
-                ? getEquipmentDataUnavailableReason(stats.equipmentDataError)
-                : stats.heatGeneration
-                  ? describeHeatSources(stats.heatGeneration)
-                  : 'At Full Fire'
+              heat.unavailableReason ??
+              (stats.heatGeneration
+                ? describeHeatSources(stats.heatGeneration)
+                : 'At Full Fire')
             }
           >
-            <span className={STAT_STATUS_TEXT_CLASS[heatStatus]}>
-              {stats.heatGenerated ?? 'Unavailable'}
+            <span className={STAT_STATUS_TEXT_CLASS[heat.status]}>
+              {heat.text}
             </span>
             <span className="text-text-theme-secondary text-sm font-normal">
               {' '}

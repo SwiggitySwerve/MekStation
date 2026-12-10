@@ -29,7 +29,7 @@ import {
   describeSlotFill,
   getBattleValueReadout,
   getCapacityStatus,
-  getHeatStatus,
+  getHeatReadout,
   getSlotFillStatus,
   getWeightStatus,
 } from './unitStatStatus';
@@ -112,6 +112,11 @@ export function UnitInfoBanner({
     stats.equipmentDataUnavailable,
     stats.equipmentDataError,
   );
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   // The readout counts placed slots; over capacity it keeps the full demand.
   const slotsShown =
     slotStatus === 'error'
@@ -152,8 +157,9 @@ export function UnitInfoBanner({
           <BudgetStat
             label="Heat"
             current={stats.heatGenerated}
+            unavailableText={heat.text}
             max={stats.heatDissipation}
-            status={getHeatStatus(stats.heatGenerated, stats.heatDissipation)}
+            status={heat.status}
             maxQualifier="dissipation"
             title={describeHeat(
               stats.heatGenerated,

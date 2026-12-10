@@ -20,7 +20,7 @@ import {
 import {
   getBattleValueReadout,
   getCapacityStatus,
-  getHeatStatus,
+  getHeatReadout,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
   type StatStatus,
@@ -123,7 +123,11 @@ export function MobileLoadoutHeader({
 }: MobileLoadoutHeaderProps): React.ReactElement {
   const weightStatus = getWeightStatus(stats.weightUsed, stats.weightMax);
   const slotsStatus = getCapacityStatus(stats.slotsUsed, stats.slotsMax);
-  const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   const battleValue = getBattleValueReadout(
     stats.battleValue,
     stats.equipmentDataUnavailable,
@@ -164,9 +168,9 @@ export function MobileLoadoutHeader({
 
             <StatDisplay
               label="Heat"
-              value={stats.heatGenerated ?? 'Unavailable'}
+              value={heat.text}
               max={stats.heatDissipation}
-              status={heatStatus}
+              status={heat.status}
             />
 
             <div className="bg-border-theme-subtle h-5 w-px flex-shrink-0" />

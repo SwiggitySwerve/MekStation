@@ -3,10 +3,6 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import {
-  getBattleValueReadout,
-  getEquipmentDataUnavailableReason,
-} from '@/components/customizer/shared/unitStatStatus';
-import {
   useOverviewBuildSummary,
   type OverviewBuildSummaryData,
 } from '@/components/customizer/tabs/overview/useOverviewBuildSummary';
@@ -301,12 +297,14 @@ describe('OverviewTab', () => {
     });
     render(<OverviewTab />);
 
-    const reason = getEquipmentDataUnavailableReason('boom');
-    const bv = getBattleValueReadout(undefined, true, 'boom');
-    expect(bv.unavailableReason).toBe(reason);
-    expect(screen.getByTestId('overview-stat-heat')).toHaveTextContent(reason);
+    const heatTile = screen.getByTestId('overview-stat-heat');
+    expect(heatTile).toHaveTextContent('Unavailable / 22 dissipation');
+    expect(heatTile).toHaveTextContent("Can't load equipment data");
+    expect(within(heatTile).getByText('Unavailable')).toHaveClass(
+      'text-warning',
+    );
     expect(screen.getByTestId('overview-stat-bv')).toHaveTextContent(
-      `${bv.text}${reason}`,
+      "UnavailableCan't load equipment data",
     );
   });
 

@@ -7,6 +7,7 @@ import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMoun
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { computeVehicleWeightFigures } from '@/utils/construction/vehicle/weightComposition';
 
+import { EQUIPMENT_DATA_UNAVAILABLE_TEXT } from '../shared/unitStatStatus';
 import { customizerStyles as cs } from '../styles';
 import { formatVehicleWeight } from './VehicleStatusBar.utils';
 
@@ -102,7 +103,7 @@ export function TurretFigurePanel({
           <div key={label} className="min-w-0">
             <dt className={cs.text.label}>{label}</dt>
             <dd
-              className={`${value === 'Unknown' || value === 'Loading' || value === 'Unavailable' ? cs.text.valueWarning : overloaded ? cs.text.valueNegative : cs.text.value} min-w-0 break-words`}
+              className={`${value === 'Unknown' || value === 'Loading' || value === EQUIPMENT_DATA_UNAVAILABLE_TEXT ? cs.text.valueWarning : overloaded ? cs.text.valueNegative : cs.text.value} min-w-0 break-words`}
             >
               {value}
             </dd>
