@@ -73,6 +73,9 @@ describe('damage feedback battlefield integration', () => {
       />,
     );
     expect(container().style.transform).toBe('');
+    // Without the rest transform, isolate keeps the container a stacking
+    // context, so its z-10/z-40 children never paint over map-panel overlays.
+    expect(container()).toHaveClass('isolate');
 
     const heavyHit = buildEvent(
       'shake-hit',
