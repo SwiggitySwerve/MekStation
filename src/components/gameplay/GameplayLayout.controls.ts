@@ -1,18 +1,21 @@
 import { useCallback, useState } from 'react';
 
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IUnitToken } from '@/types/gameplay';
 
 import { pixelToHex } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 
+import type { BattleView3dMode } from './BattleView3D';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
+import { useBattleView3dMode } from './BattleView3D';
 import { noopInteraction } from './GameplayLayout.sections';
+import { tokenDisplayPosition } from './UnitToken/UnitTokenForType.state';
 
 interface UseGameplayLayoutControlsParams {
-  readonly currentState: IGameSession['currentState'];
-  readonly selectedUnit: IUnitGameState | null;
+  /** Map tokens: the camera centres on a unit's displayed (ghost) hex. */
+  readonly tokens: readonly IUnitToken[];
   readonly selectedUnitId: string | null;
   readonly mapInteraction: MapInteractionState | null;
   readonly onUnitSelect: (unitId: string | null) => void;
@@ -21,6 +24,8 @@ interface UseGameplayLayoutControlsParams {
 
 export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
+  /** Opt-in 3D view state; while active the SVG board is hidden. */
+  readonly view3d: BattleView3dMode;
   readonly minimapVisible: boolean;
   readonly helpOpen: boolean;
   readonly handleTokenClick: (unitId: string) => void;
@@ -32,8 +37,7 @@ export interface GameplayLayoutControls {
 }
 
 export function useGameplayLayoutControls({
-  currentState,
-  selectedUnit,
+  tokens,
   selectedUnitId,
   mapInteraction,
   onUnitSelect,
@@ -43,6 +47,10 @@ export function useGameplayLayoutControls({
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
   const camera = useCameraControls(mapInteraction ?? noopInteraction);
+  const view3d = useBattleView3dMode();
+  // While 3D replaces the SVG board, its camera is hidden: nothing may pan,
+  // zoom or recentre it out of sight.
+  const svgBoardVisible = !view3d.active;
   const toggleArcs = useCallback(() => {
     mapInteraction?.setShowFiringArcOverlay((visible) => !visible);
   }, [mapInteraction]);
@@ -74,20 +82,22 @@ export function useGameplayLayoutControls({
   );
   const handleTokenDoubleClick = useCallback(
     (unitId: string) => {
-      const unitState = currentState.units[unitId];
-      if (!unitState || !unitState.position) return;
+      const token = tokens.find((candidate) => candidate.unitId === unitId);
+      if (!token) return;
       onUnitSelect(unitId);
-      mapInteraction?.centerOn(unitState.position, {
+      if (!svgBoardVisible) return;
+      mapInteraction?.centerOn(tokenDisplayPosition(token), {
         animate: true,
         bumpLowZoom: true,
       });
     },
-    [currentState.units, onUnitSelect, mapInteraction],
+    [tokens, onUnitSelect, mapInteraction, svgBoardVisible],
   );
+  const selectedToken = tokens.find((token) => token.unitId === selectedUnitId);
 
   useGameplayHotkeys({
     camera,
-    selectedUnitHex: selectedUnit?.position ?? null,
+    selectedUnitHex: selectedToken ? tokenDisplayPosition(selectedToken) : null,
     onToggleMinimap: handleToggleMinimap,
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,
@@ -95,6 +105,7 @@ export function useGameplayLayoutControls({
     onEscape: handleEscape,
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
+    boardHotkeysEnabled: svgBoardVisible,
   });
 
   const handleMinimapCenterAt = useCallback(
@@ -112,6 +123,7 @@ export function useGameplayLayoutControls({
 
   return {
     camera,
+    view3d,
     minimapVisible,
     helpOpen,
     handleTokenClick,

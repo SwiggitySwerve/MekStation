@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import React from 'react';
 
-import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -204,7 +204,7 @@ export function ResultsOverlay({
   interactiveSession,
   sessionId,
 }: {
-  interactiveSession: InteractiveSession;
+  interactiveSession: IGameplaySessionPort;
   sessionId: string;
 }): React.ReactElement {
   const result = interactiveSession.getResult();

@@ -11,6 +11,7 @@ import React from 'react';
 
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import {
   createDefaultVehicleState,
@@ -95,6 +96,7 @@ describe('VehicleStatusBar — equipment weight', () => {
       await loader.loadOfficialEquipment();
     }
     await getEquipmentLookupService().initialize();
+    await getEquipmentRegistry().initialize();
   }, 30000);
 
   it('uses the catalog weights of the mounted equipment', () => {

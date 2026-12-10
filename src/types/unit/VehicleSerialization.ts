@@ -27,7 +27,8 @@ export const vehicleEditorSchema = z.object({
   isAmphibious: z.boolean(),
   hasTrailerHitch: z.boolean(),
   structureType: z.enum(VehicleStructureType),
-  crewSize: z.number().int().nonnegative(),
+  // Derived crew (3.2-vd 4a-1); omitted while unknown. Restore re-derives it.
+  crewSize: z.number().int().nonnegative().optional(),
   passengerSlots: z.number().int().nonnegative(),
   barRating: z.number().nullable(),
   powerAmpWeight: z.number().nonnegative(),

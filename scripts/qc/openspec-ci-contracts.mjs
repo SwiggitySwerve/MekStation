@@ -36,7 +36,9 @@ export const requiredAggregatorNeeds = [
   'static-checks',
   'unit-test-shards',
   'simulation-checks',
+  'web-build',
   'build-test',
+  'build-test-mac-retry',
   'e2e',
 ];
 
@@ -109,10 +111,12 @@ export const requiredWorkflowTokens = [
   {
     id: 'browser-smoke-runs-playwright',
     tokens: [
-      'name: Run tactical-map visual smoke',
-      'node scripts/playwright/run-ci-e2e.mjs test e2e/tactical-map-visual-smoke.spec.ts --project=chromium',
-      'name: Run customizer library suite',
-      'node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts --project=chromium',
+      'name: Run customizer library and tactical-map visual smoke',
+      'node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium',
+      // The screenshot upload ignores a missing match, so a renamed spec or
+      // output folder would empty the artifact silently.
+      'name: library-open-screenshots-${{ matrix.shard }}',
+      'path: test-results/library-smoke/customizer-library-open-*/**/*.png',
     ],
   },
   {
@@ -157,6 +161,9 @@ export const requiredWorkflowJobContracts = [
     jobId: 'e2e',
     jobName: 'E2E (${{ matrix.shard }}/4)',
     requiredNeeds: ['detect-changes'],
+    // Drafts hold the shards; the aggregator accepts that skip only while
+    // Detect Changes reports the run's PR as a draft.
+    jobIf: "needs.detect-changes.outputs.ready == 'true'",
     timeoutMinutes: budgets.timeouts.e2e.minutes,
     matrixShards: [1, 2, 3, 4],
     skipIf:
@@ -165,19 +172,18 @@ export const requiredWorkflowJobContracts = [
     // cancelled() too: a job cut off at its timeout after a failed step must still upload the
     // trace and screenshot (failure() is false under cancellation; main-push 44249913235).
     uploadFailureIf: `(failure() || cancelled()) && (${E2E_CHANGE_GATE_IF})`,
-    // The gate writes its own report folder (the smoke suites write theirs
-    // after it), and the failure upload must carry it.
+    // The gate writes its own report folder (the library-smoke suite writes
+    // its own after it), and the failure upload must carry both.
     uploadPaths: [
       'test-results',
       'playwright-report',
       'playwright-report-gates',
-      'playwright-report-smoke',
+      'playwright-report-library-smoke',
       'playwright-report-data',
     ],
     extraStepIfs: {
       'Upload E2E durations and test census': `always() && (${E2E_CHANGE_GATE_IF})`,
-      'Run customizer library suite': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
-      'Run tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
+      'Run customizer library and tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
       'Run data-keyed unit regression specs':
         "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
@@ -192,12 +198,19 @@ export const requiredWorkflowJobContracts = [
         run: 'npm run validate:assets:strict',
       },
       {
+        // Started in the background so the browser restore overlaps it; the
+        // wait step below fails the job with the build's exit code.
         id: 'production-build',
-        run: 'npm run build',
+        run: '(set +e; npm run build; echo "$?" > "$RUNNER_TEMP/e2e-build.code"; mv "$RUNNER_TEMP/e2e-build.code" "$RUNNER_TEMP/e2e-build.exit") > "$RUNNER_TEMP/e2e-build.log" 2>&1 < /dev/null &',
         env: {
           NEXT_PUBLIC_E2E_MODE: 'true',
           NEXT_PUBLIC_E2E_TEST: 'true',
         },
+      },
+      {
+        id: 'production-build-wait',
+        run: 'for _ in $(seq 540); do [ -f "$RUNNER_TEMP/e2e-build.exit" ] && break; sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; if [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; then echo "::error::production build did not finish within 9 minutes"; pkill -f \'next build\' || true; exit 1; fi; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"',
+        timeoutMinutes: 10,
       },
       {
         id: 'browser-gates-playwright',

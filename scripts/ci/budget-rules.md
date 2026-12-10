@@ -64,8 +64,10 @@ exact-head owner approval; an owner-authored raise
 instead needs the label and a matching owner-ruling entry in
 `config/ci/approved-budget-raises.json` at the PR's base commit, so the raise PR
 merges main and pushes after its entry lands. A reviewer checks each entry's
-cited ruling against PARITY-PLAN; null-valued raises cannot use the record
-(`docs/ci/gardening.md`, Budget raises). Automated ratchets only lower.
+cited ruling against the owner record; a brand-new budget key may use
+`from: null` with a positive numeric `to`, while removals (`to: null`) and
+dropped profiles cannot use the record (`docs/ci/gardening.md`, Budget raises).
+Automated ratchets only lower.
 The extra trusted Guard entered main in #2666 (597976eb3); including it corrects
 9-to-10 job accounting. The 55-to-57 and 80-to-93 gaps use the full actual-keyer
 census; no individual introducing merge has been established by cheap history.
@@ -185,7 +187,9 @@ else fails the job, including a head change first seen during the evaluation.
 Trusted events publish `CI Budget Raise Approval` and a policy status under the existing
 `Lint and Test` required name. Approval first holds that status pending and
 upgrades it only after the actual latest GitHub Actions aggregator check passed.
-Missing/running checks cannot become green through approval alone. Label/review
+Missing/running checks cannot become green through approval alone. A run that
+skipped E2E (a draft PR's run, whose `ready` gate is false) stays pending, so a
+green `Lint and Test` only ever comes from a full run. Label/review
 revocation fails the existing required context without needing a new required
 context setting. Default-branch trusted publishing begins after bootstrap lands;
 the bootstrap PR itself runs the required primary policy check read-only.

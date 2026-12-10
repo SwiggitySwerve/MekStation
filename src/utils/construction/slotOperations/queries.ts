@@ -6,6 +6,7 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { getSlotParts } from './parts';
@@ -33,6 +34,7 @@ export function getFixedSlotIndices(
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  configuration?: MechConfiguration,
 ): Set<number> {
   return new Set(
     getFixedSlotNames(
@@ -41,6 +43,7 @@ export function getFixedSlotIndices(
       gyroType,
       armActuators,
       cockpitType,
+      configuration,
     ).keys(),
   );
 }
@@ -52,6 +55,7 @@ export function getAvailableSlotIndices(
   equipment: readonly IMountedEquipmentInstance[],
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  configuration?: MechConfiguration,
 ): number[] {
   const totalSlots = LOCATION_SLOT_COUNTS[location] || 0;
   const fixedSlots = getFixedSlotIndices(
@@ -60,6 +64,7 @@ export function getAvailableSlotIndices(
     gyroType,
     armActuators,
     cockpitType,
+    configuration,
   );
 
   const usedSlots = new Set<number>();

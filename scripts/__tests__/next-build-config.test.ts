@@ -144,6 +144,13 @@ describe('production builder alias parity', () => {
         excluded ? path.resolve(repoRoot, target) : undefined,
       );
       expect(config.server[harness]).toBe(config.browser[harness]);
+      const exposure = '@/lib/e2e/storeExposure';
+      const exposureStub = './src/testing/emptyStoreExposure.ts';
+      expect(config.turbo[exposure]).toBe(excluded ? exposureStub : undefined);
+      expect(config.browser[exposure]).toBe(
+        excluded ? path.resolve(repoRoot, exposureStub) : undefined,
+      );
+      expect(config.server[exposure]).toBe(config.browser[exposure]);
       for (const name of ['fs', 'path']) {
         expect(config.turbo[name]).toEqual({
           browser: './src/utils/construction/emptyModule.ts',

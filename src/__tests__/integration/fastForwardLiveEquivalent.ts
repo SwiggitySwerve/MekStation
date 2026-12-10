@@ -43,12 +43,12 @@
  * @module __tests__/integration/fastForwardLiveEquivalent
  */
 
-import type { IInteractiveSessionLinkage } from '@/engine/InteractiveSession.types';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
@@ -258,7 +258,7 @@ export async function fightBridgedScenarioLiveEquivalent(
   );
   const engine = new GameEngine({ seed });
 
-  const linkage: IInteractiveSessionLinkage = {
+  const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,
     contractId: handoff.contractId,
     scenarioId: handoff.scenarioId,

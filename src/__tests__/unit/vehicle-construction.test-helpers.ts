@@ -13,11 +13,17 @@
 
 import { describe, it, expect } from '@jest/globals';
 
+import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
+import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { computeMinimumCrew } from '@/utils/construction/vehicle/crew';
+import {
+  computeVehicleCrewFigures,
+  type VehicleCrewState,
+} from '@/utils/construction/vehicle/crew';
+import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import {
   computeEngineRating,
   computeFlankMP,
@@ -61,7 +67,6 @@ function manticoreInput(
       Turret: 10,
       Body: 0,
     },
-    crewSize: 4, // 50t tracked → min 4
     energyWeaponWeight: 0,
     powerAmpWeight: 0,
     structureType: VehicleStructureType.STANDARD,
@@ -92,7 +97,6 @@ function savannahMasterInput(
       Turret: 0,
       Body: 0,
     },
-    crewSize: 1,
     energyWeaponWeight: 0,
     powerAmpWeight: 0,
     structureType: VehicleStructureType.STANDARD,
@@ -123,11 +127,58 @@ function vtolWarriorInput(
       Turret: 1,
       Body: 0,
     },
-    crewSize: 2, // VTOL min = 2
     energyWeaponWeight: 0,
     powerAmpWeight: 0,
     structureType: VehicleStructureType.STANDARD,
     ...overrides,
+  };
+}
+
+/**
+ * Crew derived from explicit combat facts (no mounts): Compute.getFullCrewSize's
+ * ceil(weight / 15) + additionalNonGunner(0), MegaMek 48fcb2f64
+ * Compute.java:7751-7766. A configured crew is a legacy input it ignores.
+ */
+function derivedCrew(
+  tonnage: number,
+  motionType: GroundMotionType,
+  configuredCrew = 0,
+): number | null {
+  const state: VehicleCrewState & { crewSize: number } = {
+    unitType:
+      motionType === GroundMotionType.VTOL ? UnitType.VTOL : UnitType.VEHICLE,
+    tonnage,
+    motionType,
+    engineType: EngineType.STANDARD,
+    equipment: [],
+    turret: null,
+    secondaryTurret: null,
+    isOmni: false,
+    crewSize: configuredCrew,
+  };
+  return computeVehicleCrewFigures(state, () => undefined).requiredCrew;
+}
+
+/** The status bar's input: the shared source rules fed by the editor adapter. */
+function withEditorSourceRules(
+  input: VehicleValidationInput,
+  armorAllocation: Record<string, number> = input.armorAllocation,
+): VehicleValidationInput {
+  const unitType = input.unitType ?? UnitType.VEHICLE;
+  const state = createDefaultVehicleState({
+    name: 'Probe',
+    tonnage: input.tonnage,
+    techBase: TechBase.INNER_SPHERE,
+    motionType: input.motionType,
+    unitType,
+  });
+  return {
+    ...input,
+    unitType: state.unitType,
+    sourceRules: projectEditorVehicleSourceRuleInput({
+      ...state,
+      armorAllocation,
+    }),
   };
 }
 
@@ -261,26 +312,27 @@ describe('computeTurretWeight', () => {
 // §7  Crew calculation
 // =============================================================================
 
-describe('computeMinimumCrew', () => {
+describe('derived crew (computeVehicleCrewFigures)', () => {
   it('5t hover → 1 crew', () => {
-    expect(computeMinimumCrew(5, GroundMotionType.HOVER)).toBe(1);
+    expect(derivedCrew(5, GroundMotionType.HOVER)).toBe(1);
   });
 
   it('20t tracked → 2 crew', () => {
-    expect(computeMinimumCrew(20, GroundMotionType.TRACKED)).toBe(2);
+    expect(derivedCrew(20, GroundMotionType.TRACKED)).toBe(2);
   });
 
   it('40t tracked → 3 crew', () => {
-    expect(computeMinimumCrew(40, GroundMotionType.TRACKED)).toBe(3);
+    expect(derivedCrew(40, GroundMotionType.TRACKED)).toBe(3);
   });
 
   it('50t tracked → 4 crew', () => {
-    expect(computeMinimumCrew(50, GroundMotionType.TRACKED)).toBe(4);
+    expect(derivedCrew(50, GroundMotionType.TRACKED)).toBe(4);
   });
 
-  it('VTOL (any tonnage) → always 2 crew minimum', () => {
-    expect(computeMinimumCrew(4, GroundMotionType.VTOL)).toBe(2);
-    expect(computeMinimumCrew(30, GroundMotionType.VTOL)).toBe(2);
+  // VTOL extends Tank: ceil(4/15) = 1, ceil(30/15) = 2.
+  it('VTOL crew follows tonnage', () => {
+    expect(derivedCrew(4, GroundMotionType.VTOL)).toBe(1);
+    expect(derivedCrew(30, GroundMotionType.VTOL)).toBe(2);
   });
 });
 
@@ -312,105 +364,99 @@ describe('computePowerAmplifierWeight', () => {
 // §9  Validation rules — VAL-VEHICLE-*
 // =============================================================================
 
-describe('VAL-VEHICLE-TONNAGE', () => {
-  it('valid: Manticore 50t tracked passes', () => {
-    const result = validateVehicleConstruction(manticoreInput());
-    const tonnageErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-TONNAGE',
-    );
-    expect(tonnageErrors).toHaveLength(0);
-  });
-
-  it('error: Hover vehicle over 100t (SuperHeavy) exceeds motion-type limit', () => {
-    const result = validateVehicleConstruction(
-      savannahMasterInput({ tonnage: 101 }),
-    );
-    const tonnageErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-TONNAGE',
-    );
-    expect(tonnageErrors.length).toBeGreaterThan(0);
-  });
-
-  it('error: VTOL over 60t (SuperHeavy) exceeds limit', () => {
-    const result = validateVehicleConstruction(
-      vtolWarriorInput({ tonnage: 61 }),
-    );
-    const tonnageErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-TONNAGE',
-    );
-    expect(tonnageErrors.length).toBeGreaterThan(0);
-  });
-
-  // Same owner as the handlers: getVehicleMaxTonnage (TestTank.java:132-141,
-  // TestSupportVehicle.java:87-107).
-  it.each([
-    ['140t SuperHeavy tracked', manticoreInput({ tonnage: 140 }), []],
-    [
-      '201t tracked',
-      manticoreInput({ tonnage: 201 }),
-      ['Tracked vehicles cannot exceed 200 tons — this vehicle is 201t'],
-    ],
-    ['45t SuperHeavy VTOL', vtolWarriorInput({ tonnage: 45 }), []],
-    ['55t SuperHeavy hover', savannahMasterInput({ tonnage: 55 }), []],
-    [
-      '250t rail',
-      manticoreInput({ tonnage: 250, motionType: GroundMotionType.RAIL }),
-      ['Rail vehicles cannot exceed 100 tons — this vehicle is 250t'],
-    ],
-    [
-      '600t rail Large support',
-      manticoreInput({
-        tonnage: 600,
-        motionType: GroundMotionType.RAIL,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      [],
-    ],
-    [
-      '0.35t wheeled support (Java has no 1 t minimum)',
-      manticoreInput({
-        tonnage: 0.35,
-        motionType: GroundMotionType.WHEELED,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      [],
-    ],
-    [
-      '0.04t support VTOL',
-      manticoreInput({
-        tonnage: 0.04,
-        motionType: GroundMotionType.VTOL,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      [],
-    ],
-    [
-      '0.5t combat vehicle keeps the 1 t minimum',
-      manticoreInput({ tonnage: 0.5 }),
-      ['Tonnage must be at least 1 ton'],
-    ],
-    [
-      '0t support vehicle',
-      manticoreInput({
-        tonnage: 0,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      ['Tonnage must be at least 0.001 ton'],
-    ],
-    [
-      '161t wheeled support',
-      manticoreInput({
-        tonnage: 161,
-        motionType: GroundMotionType.WHEELED,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      ['Wheeled vehicles cannot exceed 160 tons — this vehicle is 161t'],
-    ],
-  ])('%s', (_label, input, expected) => {
-    const messages = validateVehicleConstruction(input)
-      .errors.filter((e) => e.ruleId === 'VAL-VEHICLE-TONNAGE')
+// Tonnage range: the shared source rule (validateVehicleSourceRules) through
+// the editor adapter, the one owner the handlers use (3.2-vd 4a-1). Combat
+// maxima getTankMaxTonnage with SuperHeavy from isSuperHeavyTank
+// (BLKTankFile.java:94-123; VTOL.java:729), support maxima
+// getSupportVehicleMaxTonnage (TestSupportVehicle.java:87-107), and the
+// handlers' positive-tonnage rule.
+describe('tonnage range (shared source rule)', () => {
+  const tonnageErrors = (input: VehicleValidationInput) =>
+    validateVehicleConstruction(withEditorSourceRules(input))
+      .errors.filter(
+        (e) =>
+          e.ruleId === 'VAL-VEHICLE-SOURCE' &&
+          /tonnage|cannot exceed/i.test(e.message),
+      )
       .map((e) => e.message);
-    expect(messages).toEqual(expected);
+  const combat = (motionType: GroundMotionType, tonnage: number) =>
+    manticoreInput({ motionType, tonnage });
+  const support = (motionType: GroundMotionType, tonnage: number) =>
+    manticoreInput({
+      motionType,
+      tonnage,
+      unitType: UnitType.SUPPORT_VEHICLE,
+    });
+
+  it.each([
+    [GroundMotionType.TRACKED, 200],
+    [GroundMotionType.WHEELED, 160],
+    [GroundMotionType.HOVER, 100],
+    [GroundMotionType.WIGE, 160],
+    [GroundMotionType.NAVAL, 555],
+    [GroundMotionType.SUBMARINE, 555],
+    [GroundMotionType.HYDROFOIL, 100],
+    [GroundMotionType.RAIL, 100],
+    [GroundMotionType.MAGLEV, 100],
+  ])('%s combat vehicle: 1 to %s tons', (motionType, max) => {
+    expect(tonnageErrors(combat(motionType, 1))).toEqual([]);
+    expect(tonnageErrors(combat(motionType, max))).toEqual([]);
+    expect(tonnageErrors(combat(motionType, max + 1))).toEqual([
+      `Vehicle tonnage cannot exceed ${max} tons`,
+    ]);
+    expect(tonnageErrors(combat(motionType, 0.5))).toEqual([
+      'Vehicle tonnage must be at least 1 tons',
+    ]);
+  });
+
+  it('VTOL: 1 to 60 tons (SuperHeavy over 30 t)', () => {
+    expect(tonnageErrors(vtolWarriorInput({ tonnage: 1 }))).toEqual([]);
+    expect(tonnageErrors(vtolWarriorInput({ tonnage: 45 }))).toEqual([]);
+    expect(tonnageErrors(vtolWarriorInput({ tonnage: 60 }))).toEqual([]);
+    expect(tonnageErrors(vtolWarriorInput({ tonnage: 61 }))).toEqual([
+      'VTOL tonnage cannot exceed 60 tons',
+    ]);
+    expect(tonnageErrors(vtolWarriorInput({ tonnage: 0.5 }))).toEqual([
+      'VTOL tonnage must be at least 1 tons',
+    ]);
+  });
+
+  it.each([
+    [GroundMotionType.TRACKED, 200],
+    [GroundMotionType.WHEELED, 160],
+    [GroundMotionType.HOVER, 100],
+    [GroundMotionType.VTOL, 60],
+    [GroundMotionType.WIGE, 240],
+    [GroundMotionType.NAVAL, 300],
+    [GroundMotionType.SUBMARINE, 300],
+    [GroundMotionType.HYDROFOIL, 300],
+    [GroundMotionType.RAIL, 600],
+    [GroundMotionType.MAGLEV, 600],
+  ])('%s support vehicle: above 0 to %s tons', (motionType, max) => {
+    // Java has no 1 t support minimum (the 0.04 t HTE Micro-Copter is valid).
+    expect(tonnageErrors(support(motionType, 0.001))).toEqual([]);
+    expect(tonnageErrors(support(motionType, max))).toEqual([]);
+    expect(tonnageErrors(support(motionType, max + 1))).toEqual([
+      `${motionType} support vehicles cannot exceed ${max} tons`,
+    ]);
+    expect(tonnageErrors(support(motionType, 0))).toEqual([
+      'Tonnage must be greater than 0',
+    ]);
+  });
+
+  it('reads SuperHeavy from the tonnage, never a stale store flag', () => {
+    const input = withEditorSourceRules(manticoreInput({ tonnage: 140 }));
+    const sourceRules = input.sourceRules;
+    if (sourceRules?.unitType !== UnitType.VEHICLE)
+      throw new Error('expected combat vehicle source rules');
+    expect(sourceRules.isSuperheavy).toBe(true);
+    expect(
+      validateVehicleConstruction({
+        ...input,
+        sourceRules: { ...sourceRules, isSuperheavy: false },
+      }).errors.map((e) => e.message),
+    ).toContain('Vehicle tonnage cannot exceed 100 tons');
+    expect(tonnageErrors(manticoreInput({ tonnage: 140 }))).toEqual([]);
   });
 });
 
@@ -427,7 +473,7 @@ describe('VAL-VEHICLE-ENGINE', () => {
   it('error: engine rating exceeds 400', () => {
     // 100t × cruiseMP 5 = 500 > 400
     const result = validateVehicleConstruction(
-      manticoreInput({ tonnage: 100, cruiseMP: 5, crewSize: 5 }),
+      manticoreInput({ tonnage: 100, cruiseMP: 5 }),
     );
     const engineErrors = result.errors.filter(
       (e) => e.ruleId === 'VAL-VEHICLE-ENGINE',
@@ -458,14 +504,16 @@ describe('VAL-VEHICLE-TURRET', () => {
     expect(turretErrors).toHaveLength(0);
   });
 
-  it('error: dual turret on 40t vehicle (< 50t minimum)', () => {
+  // BLKTankFile.java:174-193 installs dual turrets without a 50 t floor;
+  // TestTank.java:209-227 weighs the secondary.
+  it('valid: dual turret on a 40t vehicle (no tonnage floor)', () => {
     const result = validateVehicleConstruction(
       manticoreInput({ tonnage: 40, turretType: TurretType.DUAL }),
     );
     const turretErrors = result.errors.filter(
       (e) => e.ruleId === 'VAL-VEHICLE-TURRET',
     );
-    expect(turretErrors.length).toBeGreaterThan(0);
+    expect(turretErrors).toHaveLength(0);
   });
 
   it('error: single turret on VTOL', () => {
@@ -479,6 +527,19 @@ describe('VAL-VEHICLE-TURRET', () => {
       (e) => e.ruleId === 'VAL-VEHICLE-TURRET',
     );
     expect(turretErrors.length).toBeGreaterThan(0);
+  });
+
+  it('error: dual turret on a 25t VTOL keeps its ineligibility reason (M04)', () => {
+    const result = validateVehicleConstruction(
+      vtolWarriorInput({ tonnage: 25, turretType: TurretType.DUAL }),
+    );
+    expect(
+      result.errors
+        .filter((e) => e.ruleId === 'VAL-VEHICLE-TURRET')
+        .map((e) => e.message),
+    ).toContain(
+      'VTOLs may only use None or Chin turret configuration — Dual is not permitted',
+    );
   });
 
   it('error: chin turret on non-VTOL vehicle', () => {
@@ -524,50 +585,38 @@ describe('pinned vehicle armor location and total diagnostics', () => {
 
   it('error: Front 216 exceeds the 215-point class total without a location error', () => {
     const result = validateVehicleConstruction(
-      manticoreInput({ armorAllocation: { Front: 216 } }),
+      withEditorSourceRules(
+        manticoreInput({ armorAllocation: { Front: 216 } }),
+      ),
     );
     expect(
       result.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-ARMOR-LOC'),
     ).toHaveLength(0);
-    expect(
-      result.errors.filter((e) => e.ruleId === 'VAL-VEHICLE-ARMOR-TOTAL'),
-    ).toEqual([expect.objectContaining({ allocated: 216, maximum: 215 })]);
+    expect(result.errors).toContainEqual({
+      ruleId: 'VAL-VEHICLE-SOURCE',
+      message: 'Total armor (216) exceeds maximum (215)',
+    });
   });
 });
 
-describe('VAL-VEHICLE-CREW', () => {
-  it('valid: Manticore with 4 crew (minimum for 50t tracked)', () => {
-    const result = validateVehicleConstruction(manticoreInput());
-    const crewErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-CREW',
-    );
-    expect(crewErrors).toHaveLength(0);
+// VAL-VEHICLE-CREW is retired: crew is derived from the design
+// (Compute.java:7751-7766, 48fcb2f64); a configured crew is a legacy input.
+describe('derived crew replaces VAL-VEHICLE-CREW', () => {
+  it.each([
+    ['Manticore 50t, configured 4', 50, GroundMotionType.TRACKED, 4, 4],
+    ['Manticore 50t, configured 2', 50, GroundMotionType.TRACKED, 2, 4],
+    ['VTOL Warrior 4t, configured 2', 4, GroundMotionType.VTOL, 2, 1],
+    ['VTOL Warrior 4t, configured 1', 4, GroundMotionType.VTOL, 1, 1],
+    ['VTOL Warrior 4t, configured 0', 4, GroundMotionType.VTOL, 0, 1],
+  ])('%s derives %s', (_label, tonnage, motionType, configured, crew) => {
+    expect(derivedCrew(tonnage, motionType, configured)).toBe(crew);
   });
 
-  it('error: Manticore with only 2 crew (below minimum of 4)', () => {
-    const result = validateVehicleConstruction(manticoreInput({ crewSize: 2 }));
-    const crewErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-CREW',
-    );
-    expect(crewErrors.length).toBeGreaterThan(0);
-  });
-
-  it('valid: VTOL Warrior with 2 crew (VTOL minimum)', () => {
-    const result = validateVehicleConstruction(vtolWarriorInput());
-    const crewErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-CREW',
-    );
-    expect(crewErrors).toHaveLength(0);
-  });
-
-  it('error: VTOL Warrior with only 1 crew (below VTOL minimum of 2)', () => {
-    const result = validateVehicleConstruction(
-      vtolWarriorInput({ crewSize: 1 }),
-    );
-    const crewErrors = result.errors.filter(
-      (e) => e.ruleId === 'VAL-VEHICLE-CREW',
-    );
-    expect(crewErrors.length).toBeGreaterThan(0);
+  it('raises no crew rule', () => {
+    for (const input of [manticoreInput(), vtolWarriorInput()])
+      expect(
+        validateVehicleConstruction(input).errors.map((e) => e.ruleId),
+      ).not.toContain('VAL-VEHICLE-CREW');
   });
 });
 
@@ -603,7 +652,6 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
         Turret: 0,
         Body: 0,
       },
-      crewSize: 3,
       energyWeaponWeight: 10, // has energy weapons
       powerAmpWeight: 0, // but no power amps declared
       structureType: VehicleStructureType.STANDARD,
@@ -635,7 +683,6 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
         Turret: 0,
         Body: 0,
       },
-      crewSize: 3,
       energyWeaponWeight: 10,
       powerAmpWeight: 1,
       structureType: VehicleStructureType.STANDARD,
@@ -672,7 +719,6 @@ describe('Integration: legal 40t tracked tank', () => {
         Turret: 8,
         Body: 0,
       },
-      crewSize: 3, // 40t tracked minimum = 3
       energyWeaponWeight: 0,
       powerAmpWeight: 0,
       structureType: VehicleStructureType.STANDARD,

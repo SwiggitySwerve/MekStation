@@ -357,7 +357,7 @@ export function CapitalShipShell({
   activeTab,
 }: CustomizerShellProps): React.ReactElement {
   return (
-    <ErrorBoundary componentName="CapitalShipViewer">
+    <ErrorBoundary key={activeTab.id} componentName="CapitalShipViewer">
       <CapitalShipViewContext.Provider
         value={getCapitalShipView(activeTab.id) ?? null}
       >

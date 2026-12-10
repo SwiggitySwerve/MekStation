@@ -162,8 +162,8 @@
       "ownershipPaths": [
         "openspec/changes/add-authoritative-history-branches",
         "openspec/changes/add-cross-stream-effect-receipts",
-        "openspec/changes/design-vault-campaign-separation-and-maps",
-        "openspec/changes/design-campaign-authority-and-sync"
+        "openspec/changes/archive/2026-12-09-design-vault-campaign-separation-and-maps",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync"
       ],
       "acceptance": [
         "npm.cmd run spec:purpose:validate:strict",
@@ -235,9 +235,9 @@
           "owner": "Grok4.6/high",
           "base": "d3540bfea33a2ba8eb86d28759743590615f7c53",
           "files": [
-            "openspec/changes/design-campaign-authority-and-sync/proposal.md",
-            "openspec/changes/design-campaign-authority-and-sync/design.md",
-            "openspec/changes/design-campaign-authority-and-sync/tasks.md"
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/proposal.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/tasks.md"
           ],
           "review": "evidence/campaign-contracts-independent-review-20260912.json",
           "rawAdmission": ".sisyphus/roadmap-completion-20260912/grok-campaign-contracts-1/admission.json",
@@ -1701,7 +1701,7 @@
       ],
       "ownershipPaths": [
         "scripts/qc",
-        "openspec/changes/add-saved-custom-unit-campaign-roster"
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster"
       ],
       "acceptance": [
         "Frozen proof-02-reproduction and proof-02-triage rows; exact observation equality; independently approved audit and required repair tuples"
@@ -2111,7 +2111,7 @@
         "src/lib/campaign/authority",
         "src/stores/campaign",
         "src/lib/multiplayer/server",
-        "openspec/changes/design-campaign-authority-and-sync"
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync"
       ],
       "acceptance": [
         "npm.cmd run typecheck",
@@ -3059,7 +3059,7 @@
         "src/__tests__/api/campaigns/coopGmIntervention.test.ts",
         "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
-        "openspec/changes/design-campaign-authority-and-sync",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync",
         "src/__tests__/api/campaigns/coopGmInterventionHistory.test.ts",
         "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
         "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.approval.test.tsx",
@@ -3511,7 +3511,7 @@
           "why": "the control plane's row keys and its 'Approved and applied' text follow the host's answer"
         },
         {
-          "path": "openspec/changes/design-campaign-authority-and-sync",
+          "path": "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync",
           "at": "2026-09-26T18:25:57.000Z",
           "units": "U97",
           "source": "parent, planning U97 under the owner's U92 ruling of 2026-09-26",
@@ -3661,10 +3661,10 @@
         "sourceSha256": "e16d2a29ff0d5196b9b5c3962c9fa53d4272be4e086eea58dc1a225cb4aecc76",
         "restrictions": {
           "LSC-0": [
-            "openspec/changes/design-campaign-authority-and-sync/design.md",
-            "openspec/changes/design-campaign-authority-and-sync/specs/user-identity/spec.md",
-            "openspec/changes/design-campaign-authority-and-sync/specs/player-identity/spec.md",
-            "openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/user-identity/spec.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/player-identity/spec.md",
+            "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md",
             "openspec/planning/2026-09-12-roadmap-completion/units.json",
             "openspec/planning/2026-09-12-roadmap-completion/evidence/lsc-0-admission-20261018.json",
             "openspec/planning/2026-09-12-roadmap-completion/evidence/lsc-0-red-20261018.json",
@@ -3999,7 +3999,7 @@
         "R2.triage"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4129,7 +4129,7 @@
         "R2.camp-0"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4196,7 +4196,7 @@
         "R2.camp-1"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4291,7 +4291,7 @@
         "R2.camp-2"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4361,7 +4361,7 @@
         "R2.camp-3"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4432,7 +4432,7 @@
         "R2.camp-4"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4498,7 +4498,7 @@
         "R2.camp-5"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4562,7 +4562,7 @@
         "R2.camp-6"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e"
@@ -4627,7 +4627,7 @@
         "R2.combat-browser"
       ],
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "src",
         "e2e",
@@ -4705,7 +4705,7 @@
       ],
       "ownershipPaths": [
         "openspec/changes/prove-saved-custom-unit-campaign-journey",
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "e2e"
       ],
@@ -6894,7 +6894,7 @@
         "src/services/units",
         "src/services/pilots",
         "src/types/campaign",
-        "openspec/changes/design-vault-campaign-separation-and-maps"
+        "openspec/changes/archive/2026-12-09-design-vault-campaign-separation-and-maps"
       ],
       "acceptance": [
         "npm.cmd run typecheck",
@@ -7163,7 +7163,7 @@
       "ownershipPaths": [
         "e2e",
         "src/__tests__/integration",
-        "openspec/changes/design-vault-campaign-separation-and-maps"
+        "openspec/changes/archive/2026-12-09-design-vault-campaign-separation-and-maps"
       ],
       "acceptance": [
         "npm.cmd run typecheck",
@@ -8714,9 +8714,6 @@
         "src/services/printing",
         "src/engine",
         "src/components/gameplay/pages/preBattle",
-        "src/lib/combat/acar.ts",
-        "src/lib/combat/__tests__/acar.test.ts",
-        "src/lib/combat/__tests__/acar.test-helpers.ts",
         "src/types/gameplay",
         "src/utils/gameplay/aerospace",
         "src/utils/gameplay/infantry",
@@ -9107,6 +9104,19 @@
           "why": "The paired producer and shared library already belong verbatim to R6.loop-harness (U17/U17c/U17d). These five exact consumer/test/instruction aliases make the atomic paired contract separately ownable without granting the planning directory. R0.plan retains its existing planning ownership; no node state/dependency or R6.umbrella ownership changes. Serial NEXT path-overlap exclusion and parent admission guards still apply.",
           "evidence": "evidence/pri-registration-20260929.json"
         }
+      ],
+      "ownershipPathsAmended20261209": [
+        {
+          "paths": [
+            "src/lib/combat/acar.ts",
+            "src/lib/combat/__tests__/acar.test.ts",
+            "src/lib/combat/__tests__/acar.test-helpers.ts"
+          ],
+          "at": "2026-12-09T17:55:06.000Z",
+          "units": "U74",
+          "source": "W1.4-specs, PR #3488, under owner default D-g32 (gap-report row SA4: ACAR is dead code); the Engine lead's spec housekeeping",
+          "why": "Removed, not added: The three files are deleted: nothing outside ACAR's own tests imported src/lib/combat/acar.ts, and auto-resolve runs the full engine. That delivers U74's acar.ts half by the unit's own first option (delete determineCasualties with resolveScenario and their test rows). U74 keeps .oxlintrc.json and scripts/__tests__ for the tactical no-restricted-imports override and its pins, and stays blocked on U73."
+        }
       ]
     },
     {
@@ -9470,9 +9480,9 @@
       "state": "planned",
       "dependsOn": ["R2.authority-live"],
       "ownershipPaths": [
-        "openspec/changes/design-campaign-authority-and-sync/design.md",
-        "openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md",
-        "openspec/changes/design-campaign-authority-and-sync/specs/campaign-access-projection/spec.md",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/campaign-persistence/spec.md",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/campaign-access-projection/spec.md",
         "server.js",
         "desktop/electron/main.server.ts",
         "desktop/electron/main.window.ts",

@@ -9,6 +9,7 @@
         "src/services/units/unitLoaderService/**",
         "src/utils/serialization/**",
         "src/pages/api/units/**",
+        "src/pages/units/**",
         "src/hooks/useUnit*",
         "public/data/units/**",
         "src/stores/unit*/**",
@@ -27,10 +28,12 @@
         "e2e/saved-custom-combat.spec.ts",
         "e2e/small-craft-armor.spec.ts",
         "e2e/customizer-edit-recovery.spec.ts",
-        "e2e/customizer-library-open.spec.ts"
+        "e2e/customizer-export-session.spec.ts",
+        "e2e/customizer-library-open.spec.ts",
+        "e2e/unit-detail-lazy-loader.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. The saved-custom combat specs consume server-saved designs. Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
+      "notes": "C3 save-selector reconciliation: crew-roster, data-flow, edit-recovery, library-open and small-craft-armor save through the customizer. export-session exports the active customizer unit through the vault signing path (A9-3). The saved-custom combat specs consume server-saved designs. unit-detail-lazy-loader opens server-saved units from the saved-unit detail page (src/pages/units). Canonical/local-draft loading is in unit-open. Shared unit services include critical-slot residual and notice effects; those changes must also select editor-commit in step 5."
     },
     {
       "id": "unit-import",
@@ -162,6 +165,32 @@
       ],
       "tier": "pr",
       "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path. ux-deep-play-audit stays mapped."
+    },
+    {
+      "id": "battle-view-3d",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/BattleView3D/**",
+        "src/components/gameplay/**/BattleView3D*",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.view3dControls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
+        "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.view3dToggle.test.tsx",
+        "src/components/gameplay/GameplayLayout.controls.ts",
+        "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/gameplay/UnitToken/MechToken.tsx",
+        "src/components/gameplay/UnitToken/tokenVisuals.tsx",
+        "src/components/gameplay/terrain/TerrainSymbolBodies.tsx",
+        "src/hooks/useGameplayHotkeys.ts",
+        "src/stores/useTacticalSettingsStore.ts",
+        "src/stores/utils/persistedStoreSchemas.ts",
+        "src/utils/terrain/terrainVisualMap.ts",
+        "e2e/battle-view-3d.spec.ts"
+      ],
+      "specs": ["e2e/battle-view-3d.spec.ts"],
+      "tier": "pr",
+      "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
     },
     {
       "id": "multiplayer-session",

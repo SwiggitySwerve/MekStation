@@ -6,7 +6,6 @@
  */
 
 import { execSync } from 'child_process';
-import * as path from 'path';
 
 const MM_DATA_VERSION =
   process.argv.find((a) => a.startsWith('--version='))?.split('=')[1] ||
@@ -43,7 +42,7 @@ async function testUrl(
       status: response.status,
       time: Date.now() - start,
     };
-  } catch (error) {
+  } catch {
     return { ok: false, status: 0, time: Date.now() - start };
   }
 }

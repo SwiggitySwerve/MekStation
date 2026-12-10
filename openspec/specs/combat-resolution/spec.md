@@ -2,350 +2,23 @@
 
 ## Purpose
 
-Defines Combat Resolution requirements for ACAR System, Damage Distribution, Casualty Determination, and Scenario Resolution, preserving the source-of-truth scope introduced by archived change implement-comprehensive-campaign-system.
+Defines Combat Resolution requirements for Battle Type Modifier, Real Weapon Data in Attack Resolution, Firing Arc Computed from Positions, and the tactical attack-resolution rules that follow them. The ACAR (Battle-Value odds auto-resolve) requirements were retired on 2026-12-09: their code had no production caller and was deleted, and auto-resolve runs the full engine instead.
 ## Requirements
-### Requirement: ACAR System
-
-The system SHALL provide Auto-Calculate and Resolve (ACAR) combat resolution for scenarios without tactical gameplay. ACAR victory probability SHALL be computed with the linear Battle-Value odds model `playerBV / (playerBV + opponentBV)`, and the spec SHALL NOT assert a victory probability the linear model cannot produce.
-
-#### Scenario: Calculate force BV
-
-- **GIVEN** a force with 4 units having BV values [1897, 1220, 1101, 432]
-- **WHEN** calculateForceBV is called
-- **THEN** total BV of 4650 is returned
-
-#### Scenario: Calculate victory probability
-
-- **GIVEN** player force BV 5000 and opponent force BV 5000
-- **WHEN** calculateVictoryProbability is called
-- **THEN** probability is approximately 0.5 (50% chance)
-
-#### Scenario: Higher BV increases win chance
-
-- **GIVEN** player force BV 8000 and opponent force BV 4000 (2:1 ratio)
-- **WHEN** calculateVictoryProbability is called
-- **THEN** probability SHALL equal `8000 / (8000 + 4000)`, i.e. approximately 0.667 (2/3)
-- **AND** the result SHALL be greater than 0.5 (higher BV favours the player) but SHALL NOT exceed the linear ceiling; the previously documented `> 0.7` claim is removed because the shipped linear model at `src/lib/combat/acar.ts` cannot produce it for a 2:1 ratio.
-
-### Requirement: Damage Distribution
-
-The system SHALL distribute damage across units based on battle intensity and outcome.
-
-#### Scenario: Victory results in light damage
-
-- **GIVEN** a battle with outcome VICTORY and 4 player units
-- **WHEN** distributeDamage is called
-- **THEN** units receive 0-30% damage on average
-
-#### Scenario: Defeat results in heavy damage
-
-- **GIVEN** a battle with outcome DEFEAT and 4 player units
-- **WHEN** distributeDamage is called
-- **THEN** units receive 40-80% damage on average
-
-#### Scenario: Draw results in moderate damage
-
-- **GIVEN** a battle with outcome DRAW and 4 player units
-- **WHEN** distributeDamage is called
-- **THEN** units receive 20-50% damage on average
-
-#### Scenario: Aerospace fly-off counts as surviving
-
-- **GIVEN** a battle where an aerospace unit exited the map before destruction
-- **WHEN** distributeDamage is called
-- **THEN** the aerospace unit SHALL be treated as surviving (not wrecked)
-- **AND** only actual SI/arc damage SHALL be recorded
-
-#### Scenario: Vehicle damage respects motive penalties
-
-- **GIVEN** a battle that destroys a vehicle by motive immobilization
-- **WHEN** damage is distributed
-- **THEN** the immobilized-but-intact vehicle SHALL count as combat-eligible salvage, not wreckage
-
-#### Scenario: Routed infantry surviving at 0 combat strength
-
-- **GIVEN** a battle where an infantry platoon routed off-board
-- **WHEN** distributeDamage is called
-- **THEN** the routed platoon SHALL count as surviving-but-withdrawn (not wrecked)
-- **AND** only actual casualties SHALL be recorded
-
-#### Scenario: Partial BA squad survival
-
-- **GIVEN** a battle where a 4-trooper BA squad ends with 2 surviving troopers
-- **WHEN** distributeDamage is called
-- **THEN** the squad SHALL be counted at 50% strength for post-battle reporting
-
-#### Scenario: Abandoned proto counts as destroyed
-
-- **GIVEN** a battle where a proto was abandoned due to pilot kill
-- **WHEN** distributeDamage is called
-- **THEN** the proto SHALL be counted as destroyed for victory/salvage purposes
-
-### Requirement: Casualty Determination
-
-The system SHALL determine personnel casualties based on battle intensity and unit damage.
-
-#### Scenario: Light battle has few casualties
-
-- **GIVEN** a battle with intensity 0.3 and 8 personnel
-- **WHEN** determineCasualties is called
-- **THEN** 0-2 casualties occur
-
-#### Scenario: Heavy battle has more casualties
-
-- **GIVEN** a battle with intensity 0.8 and 8 personnel
-- **WHEN** determineCasualties is called
-- **THEN** 2-5 casualties occur
-
-#### Scenario: Casualties have varied statuses
-
-- **GIVEN** a battle with casualties
-- **WHEN** determineCasualties is called
-- **THEN** casualties are assigned statuses (WOUNDED, KIA, MIA) based on severity
-
-### Requirement: Scenario Resolution
-
-The system SHALL process complete scenario results including damage, casualties, and salvage.
-
-#### Scenario: Process victory result
-
-- **GIVEN** a scenario with outcome VICTORY
-- **WHEN** processScenarioResult is called
-- **THEN** unit damage is applied, personnel injuries are recorded, salvage is added to finances, and scenario status is updated to VICTORY
-
-#### Scenario: Process defeat result
-
-- **GIVEN** a scenario with outcome DEFEAT
-- **WHEN** processScenarioResult is called
-- **THEN** heavy unit damage is applied, casualties are processed, no salvage is gained, and scenario status is updated to DEFEAT
-
-#### Scenario: Salvage value is recorded
-
-- **GIVEN** a victory with salvage worth 50000 C-bills
-- **WHEN** processScenarioResult is called
-- **THEN** a transaction of type SALVAGE with amount 50000 is added to campaign finances
-
-### Requirement: Seeded Random for Testing
-
-The system SHALL support seeded random number generation for deterministic combat resolution in tests.
-
-#### Scenario: Same seed produces same results
-
-- **GIVEN** two ACAR resolutions with identical inputs and seed 42
-- **WHEN** both resolutions are executed
-- **THEN** both produce identical outcomes (same damage, same casualties)
-
-#### Scenario: Different seeds produce different results
-
-- **GIVEN** two ACAR resolutions with identical inputs but different seeds
-- **WHEN** both resolutions are executed
-- **THEN** outcomes differ (different damage distribution, different casualties)
-
-#### Scenario: No seed uses true random
-
-- **GIVEN** an ACAR resolution with no seed provided
-- **WHEN** the resolution is executed multiple times
-- **THEN** outcomes vary randomly
-
-### Requirement: Battle Intensity Calculation
-
-The system SHALL calculate battle intensity based on BV ratio and outcome.
-
-#### Scenario: Even match has moderate intensity
-
-- **GIVEN** player BV 5000 and opponent BV 5000
-- **WHEN** battle intensity is calculated
-- **THEN** intensity is approximately 0.5
-
-#### Scenario: Overwhelming victory has low intensity
-
-- **GIVEN** player BV 10000 and opponent BV 2000 with VICTORY outcome
-- **WHEN** battle intensity is calculated
-- **THEN** intensity is less than 0.3
-
-#### Scenario: Narrow defeat has high intensity
-
-- **GIVEN** player BV 4500 and opponent BV 5000 with DEFEAT outcome
-- **WHEN** battle intensity is calculated
-- **THEN** intensity is greater than 0.6
-
-### Requirement: Unit Damage Application
-
-The system SHALL apply calculated damage to unit armor and structure.
-
-#### Scenario: Damage reduces armor first
-
-- **GIVEN** a unit with full armor and 30% damage
-- **WHEN** damage is applied
-- **THEN** armor is reduced by 30% and structure remains at 100%
-
-#### Scenario: Excess damage affects structure
-
-- **GIVEN** a unit with 20% armor remaining and 50% damage
-- **WHEN** damage is applied
-- **THEN** armor is reduced to 0% and structure is reduced by 30%
-
-#### Scenario: Critical damage destroys unit
-
-- **GIVEN** a unit with 100% damage
-- **WHEN** damage is applied
-- **THEN** unit is marked as destroyed
-
-### Requirement: Personnel Injury Application
-
-The system SHALL apply injuries to personnel based on casualty determination.
-
-#### Scenario: Wounded personnel get injuries
-
-- **GIVEN** a person with casualty status WOUNDED
-- **WHEN** injuries are applied
-- **THEN** person status changes to WOUNDED, an injury is added with healing duration, and daysToWaitForHealing is set
-
-#### Scenario: KIA personnel are marked dead
-
-- **GIVEN** a person with casualty status KIA
-- **WHEN** injuries are applied
-- **THEN** person status changes to KIA and deathDate is set
-
-#### Scenario: MIA personnel are marked missing
-
-- **GIVEN** a person with casualty status MIA
-- **WHEN** injuries are applied
-- **THEN** person status changes to MIA
-
-### Requirement: Salvage Calculation
-
-The system SHALL calculate salvage value based on opponent force BV and battle outcome.
-
-#### Scenario: Victory yields salvage
-
-- **GIVEN** a victory against opponent force with 5000 BV
-- **WHEN** salvage is calculated
-- **THEN** salvage value is 10-30% of opponent BV (500-1500 C-bills)
-
-#### Scenario: Defeat yields no salvage
-
-- **GIVEN** a defeat against opponent force
-- **WHEN** salvage is calculated
-- **THEN** salvage value is 0 C-bills
-
-#### Scenario: Draw yields partial salvage
-
-- **GIVEN** a draw against opponent force with 5000 BV
-- **WHEN** salvage is calculated
-- **THEN** salvage value is 5-15% of opponent BV (250-750 C-bills)
-
-### Requirement: Pure Function Design
-
-The system SHALL implement ACAR functions as pure functions with no side effects.
-
-#### Scenario: Functions are deterministic
-
-- **GIVEN** identical inputs to an ACAR function
-- **WHEN** the function is called multiple times
-- **THEN** identical outputs are produced (with same seed)
-
-#### Scenario: Functions have no side effects
-
-- **GIVEN** an ACAR function is called
-- **WHEN** the function executes
-- **THEN** no external state is modified (campaign, units, personnel remain unchanged)
-
-#### Scenario: Functions return new objects
-
-- **GIVEN** an ACAR function that modifies data
-- **WHEN** the function is called
-- **THEN** new objects are returned and input objects are not mutated
-
-### Requirement: Test Coverage
-
-The system SHALL have comprehensive test coverage for all ACAR functions.
-
-#### Scenario: All functions have unit tests
-
-- **GIVEN** ACAR module with 4 core functions
-- **WHEN** tests are run
-- **THEN** all 4 functions have test coverage (calculateForceBV, calculateVictoryProbability, distributeDamage, determineCasualties)
-
-#### Scenario: Edge cases are tested
-
-- **GIVEN** ACAR functions
-- **WHEN** tests are run
-- **THEN** edge cases are covered (zero BV, single unit, all units destroyed, no personnel)
-
-#### Scenario: Seeded random is tested
-
-- **GIVEN** ACAR functions with seeded random
-- **WHEN** tests are run
-- **THEN** deterministic behavior is verified with fixed seeds
-
-### Requirement: Contract Morale Tracking
-
-The system SHALL track morale levels per contract and update based on scenario outcomes.
-
-#### Scenario: Initial morale level
-
-- **GIVEN** a new contract is created
-- **WHEN** checking the morale level
-- **THEN** morale defaults to STALEMATE (value 0)
-
-#### Scenario: Morale levels
-
-- **GIVEN** the morale system
-- **WHEN** listing available morale levels
-- **THEN** levels SHALL be: ROUTED (-3), CRITICAL (-2), WEAKENED (-1), STALEMATE (0), ADVANCING (+1), DOMINATING (+2), OVERWHELMING (+3)
-
-#### Scenario: Victory increases morale
-
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** a scenario is completed with outcome "victory"
-- **THEN** morale increases to ADVANCING (+1)
-
-#### Scenario: Defeat decreases morale
-
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** a scenario is completed with outcome "defeat"
-- **THEN** morale decreases to WEAKENED (-1)
-
-#### Scenario: Draw maintains morale
-
-- **GIVEN** a contract with morale ADVANCING
-- **WHEN** a scenario is completed with outcome "draw"
-- **THEN** morale remains ADVANCING
-
-#### Scenario: Morale clamping at maximum
-
-- **GIVEN** a contract with morale OVERWHELMING (+3)
-- **WHEN** a scenario is completed with outcome "victory"
-- **THEN** morale remains OVERWHELMING (cannot exceed +3)
-
-#### Scenario: Morale clamping at minimum
-
-- **GIVEN** a contract with morale ROUTED (-3)
-- **WHEN** a scenario is completed with outcome "defeat"
-- **THEN** morale remains ROUTED (cannot go below -3)
-
 ### Requirement: Battle Type Modifier
 
-The system SHALL calculate battle type modifiers based on morale level.
+The system SHALL NOT vary the scenario-type roll with contract morale. The roll that selects a scenario type from a combat role's table SHALL receive a fixed offset of 1, the same at every morale level. The pinned MekHQ has no morale modifier on a scenario-type roll: the weekly AtB generator that had one is retired.
 
-#### Scenario: Battle type modifier at STALEMATE
+#### Scenario: The offset is the same at every morale level
 
-- **GIVEN** a contract with morale STALEMATE
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 3) × 5 = 1
+- **GIVEN** contracts at STALEMATE, WEAKENED, ADVANCING and OVERWHELMING
+- **WHEN** the same base roll is made for the same combat role
+- **THEN** each SHALL select the scenario type found at that base roll plus 1 in the role's table
 
-#### Scenario: Battle type modifier at ROUTED
+#### Scenario: There is no morale-dependent formula
 
-- **GIVEN** a contract with morale ROUTED (ordinal 0)
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 0) × 5 = 16
-
-#### Scenario: Battle type modifier at OVERWHELMING
-
-- **GIVEN** a contract with morale OVERWHELMING (ordinal 6)
-- **WHEN** calculating battle type modifier
-- **THEN** modifier = 1 + (3 - 6) × 5 = -14
+- **GIVEN** the scenario-type selection code
+- **WHEN** it is inspected
+- **THEN** it SHALL NOT compute a modifier from a morale level
 
 ### Requirement: Real Weapon Data in Attack Resolution
 
@@ -3415,7 +3088,7 @@ Movement PSR validation SHALL apply MegaMek's Terrain Master: Mountaineer relief
 
 ### Requirement: Source-Backed Swamp Bog-Down Stuck State
 
-Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a stuck-state PSR when a BattleMech-like unit enters swamp by ground movement. The catalog SHALL NOT model swamp bog-down as a normal failed-PSR fall. A failed swamp bog-down PSR SHALL emit `UnitStuck`, set `isStuck`, clear pending PSRs, and SHALL NOT emit `UnitFell` or pilot fall damage. Jumping into swamp SHALL mark BattleMech-like units stuck immediately without queueing a fall PSR. Terrain Master: Swamp Beast bog-down relief SHALL apply as `-1` to swamp bog-down PSRs. MegaMek mud bog-down SHALL remain excluded from BattleMech swamp bog-down coverage because biped and quad movement modes do not bog down in mud.
+Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a stuck-state PSR when a BattleMech-like unit enters swamp by ground movement. The catalog SHALL NOT model swamp bog-down as a normal failed-PSR fall. A failed swamp bog-down PSR SHALL emit `UnitStuck`, set `isStuck`, clear pending PSRs, and SHALL NOT emit `UnitFell` or pilot fall damage. Jumping into swamp SHALL mark BattleMech-like units stuck immediately without queueing a fall PSR. Terrain Master: Swamp Beast bog-down relief SHALL apply as `-1` to swamp bog-down PSRs. MegaMek mud bog-down SHALL remain excluded from BattleMech swamp bog-down coverage because biped and quad movement modes do not bog down in mud. Only a failed bog-down PSR from a ground-movement step SHALL grant jump eligibility (`canUnstickByJumping`), recorded on the unit and the `UnitStuck` payload; jumping into swamp and displacement bog-down SHALL NOT grant it. The eligibility field SHALL be written only when true. Stuck state and eligibility SHALL persist across the per-turn movement reset. At the start of each runner movement phase, before any unit moves, every stuck unit that can act SHALL roll a swamp recovery PSR (`swamp_unstuck`) against base piloting plus `+1` swamp terrain and `+3` for quicksand (swamp level above 1); a pass SHALL clear `isStuck` and eligibility, and a failure SHALL leave the unit stuck without `UnitFell` or pilot damage. A stuck unit SHALL NOT move except by jumping while eligible, and that jump SHALL clear `isStuck` and eligibility. The reducer SHALL apply the same transitions from replayed `UnitStuck`, `PSRResolved`, and `MovementDeclared` events, so legacy journals without the new code or field replay unchanged.
 
 #### Scenario: Swamp bog-down queues stuck-state PSR
 
@@ -3444,6 +3117,43 @@ Terrain PSR validation SHALL queue MegaMek's BattleMech swamp bog-down rule as a
 - **GIVEN** the terrain PSR support catalog is generated
 - **WHEN** mud terrain support is inspected
 - **THEN** mud SHALL remain integrated for the existing BattleMech movement-cost and terrain-modifier coverage
+
+#### Scenario: Failed ground-movement bog-down grants jump eligibility
+
+- **GIVEN** a BattleMech-like unit fails a swamp bog-down PSR queued by a ground-movement step
+- **WHEN** the failure is applied
+- **THEN** the unit SHALL be stuck with `canUnstickByJumping`
+- **AND** the `UnitStuck` payload SHALL carry `canUnstickByJumping: true`
+- **AND** a jump-in or displacement bog-down SHALL leave no eligibility key
+
+#### Scenario: Movement-start recovery roll
+
+- **GIVEN** a stuck unit that can act at the start of a runner movement phase
+- **WHEN** the recovery PSR passes
+- **THEN** `PSRTriggered` and `PSRResolved` SHALL carry reason code `swamp_unstuck`
+- **AND** the unit SHALL no longer be stuck or eligible before it moves
+- **AND** a failed roll SHALL leave it stuck with no `UnitFell` or `PilotHit`
+
+#### Scenario: Eligible stuck unit jumps free
+
+- **GIVEN** a stuck unit with `canUnstickByJumping`
+- **WHEN** it jumps
+- **THEN** the jump SHALL be legal and SHALL clear `isStuck` and eligibility
+- **AND** a stuck unit without eligibility SHALL still be refused any movement
+
+#### Scenario: Replay matches the runner
+
+- **GIVEN** the events a runner emitted across bog-down, recovery, and jump
+- **WHEN** the reducer replays them
+- **THEN** it SHALL reach the same `isStuck` and eligibility state at each step
+
+#### Scenario: Interactive commit and projection agree on stuck units
+
+- **GIVEN** a stuck unit in an interactive, engine, multiplayer, or P2P session
+- **WHEN** a movement is committed or its reachability is projected
+- **THEN** commit readiness SHALL refuse it with `UnitImmobile` before the projection runs, unless it is a jump by an eligible unit
+- **AND** the projection SHALL show no reachable destination except eligible jumps
+- **AND** a GM unit reload SHALL preserve `isStuck` and `canUnstickByJumping`
 
 ### Requirement: Source-Backed Cross-Country Scope Split
 
@@ -4148,3 +3858,48 @@ When a player unit's pilot ejected and the player did not win, post-battle proce
 - **GIVEN** an outcome the player won with a player unit whose pilot ejected
 - **WHEN** the outcome is applied
 - **THEN** that unit's `combatReady` SHALL stay true
+
+### Requirement: Attack Relationships End at Combat Exit
+
+The combat state SHALL release represented grapple, swarm and displacement
+relationships when either participant is destroyed, retreats or ejects. The
+same owner SHALL enforce release in event reducers and standalone runner unit
+commits, before subsequent actions inspect the state.
+
+#### Scenario: Either grapple participant exits
+
+- **GIVEN** two units in a grapple
+- **WHEN** either unit is destroyed, retreats or ejects
+- **THEN** both units SHALL lose their grapple partner and grapple status
+- **AND** unrelated unit relationships SHALL remain unchanged
+
+#### Scenario: Swarm host or squad exits
+
+- **GIVEN** a squad's combat state identifies its swarm host
+- **WHEN** either the host or squad is destroyed, retreats or ejects
+- **THEN** the squad SHALL lose its swarm target and swarming flag
+- **AND** surviving squad combat data SHALL remain unchanged
+
+#### Scenario: Displacement participant exits
+
+- **GIVEN** a displacement attacker or target holds an opposing unit reference
+- **WHEN** either participant exits combat
+- **THEN** references to that participant and the associated attack flags SHALL
+  be cleared without clearing unrelated active relationships
+
+#### Scenario: Non-exit and repeated events
+
+- **GIVEN** linked units still on the field
+- **WHEN** a unit shuts down, becomes unconscious or declares retreat
+- **THEN** its relationships SHALL remain intact
+- **AND WHEN** an exit is accepted and subsequently repeated or superseded by
+  a rejected exit
+- **THEN** cleanup SHALL remain idempotent and existing exit precedence SHALL
+  remain unchanged
+
+#### Scenario: Replay and runner parity
+
+- **GIVEN** equivalent relationships and an exit in a session or runner
+- **WHEN** the exit state is committed, including lethal pilot damage
+- **THEN** live state and the event fold SHALL agree on released relationships
+- **AND** event payloads, persisted formats and RNG consumption SHALL not change
