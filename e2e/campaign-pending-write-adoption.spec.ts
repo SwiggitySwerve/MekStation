@@ -52,6 +52,7 @@ import {
   enqueueUnloadOutcome,
   probeController,
   waitForCleanCampaign,
+  WARM_PROBE_PATH,
   type SweepWindow,
 } from './helpers/campaignUnload';
 import {
@@ -463,7 +464,7 @@ test.describe('browser cases standing in for engines without static routing', ()
         await waitForCleanCampaign(page);
         const controller = await probeController(
           page,
-          `/api/campaigns/${campaignId}?warm=${Date.now()}`,
+          `${WARM_PROBE_PATH}?warm=${Date.now()}`,
         );
         expect(controller.beforeFetch.controlled).toBe(true);
         expect(controller.afterFetch).toEqual(controller.beforeFetch);

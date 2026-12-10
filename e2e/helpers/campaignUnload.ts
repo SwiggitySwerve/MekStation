@@ -64,6 +64,9 @@ export interface ControllerProbe {
   visibilityState: DocumentVisibilityState;
 }
 
+/** A same-origin GET the app worker handles itself; API GETs bypass it. */
+export const WARM_PROBE_PATH = '/manifest.json';
+
 export async function probeController(
   page: Page,
   warmFetchPath: string,

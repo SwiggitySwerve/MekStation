@@ -6,6 +6,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CampaignPollTrace, ContextCampaignWrite } from './unloadDelivery';
 import type { CampaignRecord } from './unloadFlushEvidence';
 
+import { WARM_PROBE_PATH } from './campaignUnload';
+
 /** Context request events include Chromium SW-owned fetches. No routing,
  * worker evaluation, response substitution or HTTP-cache override is installed.
  * Keep SW-owned requests separate: matching bytes alone cannot prove forwarding.
@@ -41,8 +43,13 @@ export function captureContextCampaignWrites(
     serviceWorker: string;
   }[] = [];
   const onRequest = (request: Request): void => {
-    if (!/^\/api\/campaigns(?:\/|$)/.test(new URL(request.url()).pathname))
-      return;
+    const url = new URL(request.url());
+    const campaign = /^\/api\/campaigns(?:\/|$)/.test(url.pathname);
+    // The worker leaves API GETs to the browser, so the sweep proves a warm
+    // worker with a `?warm=` GET the worker still handles (WARM_PROBE_PATH).
+    const warmProbe =
+      url.pathname === WARM_PROBE_PATH && url.searchParams.has('warm');
+    if (!campaign && !warmProbe) return;
     const elapsedMs = performance.now() - startedAt;
     const serviceWorker = request.serviceWorker()?.url() ?? null;
     if (serviceWorker)
@@ -52,7 +59,11 @@ export function captureContextCampaignWrites(
         elapsedMs,
         serviceWorker,
       });
-    if (!['PUT', 'POST', 'PATCH', 'DELETE'].includes(request.method())) return;
+    if (
+      !campaign ||
+      !['PUT', 'POST', 'PATCH', 'DELETE'].includes(request.method())
+    )
+      return;
     const write: ContextCampaignWrite = {
       url: request.url(),
       method: request.method(),
