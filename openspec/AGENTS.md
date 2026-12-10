@@ -48,6 +48,6 @@
 
 ## COMMANDS
 
-- Inventory: `openspec.cmd list --json`.
+- Inventory: `node tools/openspec/run.mjs 1.5.0 list --json`.
 - Focused: `node tools/openspec/run.mjs 1.5.0 validate <name> --strict`; full: `npm run openspec:validate` (pinned CLI; install once with `npm ci --prefix tools/openspec`).
 - `npm.cmd run spec:purpose:validate:strict`, `npm.cmd run terminology:validate:strict`, `npm.cmd run qc:openspec-ci:validate`.

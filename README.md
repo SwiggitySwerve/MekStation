@@ -180,10 +180,10 @@ MekStation uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) as the single
 /opsx:apply        # Implement tasks
 /opsx:archive      # Archive completed change
 
-# CLI Commands
-openspec list --specs            # List all specifications
-openspec show engine-system      # View a specification
-openspec validate --strict       # Validate specs and changes
+# CLI Commands (pinned CLI; install once with: npm ci --prefix tools/openspec)
+node tools/openspec/run.mjs 1.5.0 list --specs        # List all specifications
+node tools/openspec/run.mjs 1.5.0 show engine-system  # View a specification
+npm run openspec:validate                          # Validate all specs and changes (strict)
 ```
 
 ---
