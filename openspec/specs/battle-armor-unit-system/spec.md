@@ -816,4 +816,4 @@ The handler SHALL extend `AbstractUnitTypeHandler<IBattleArmor>`:
 
 - PA(L) weight class code `0` is treated as falsy by the BLK parser's `||` operator, defaulting to Medium; a `??` operator would be more correct
 - Deserialization from standard format is not yet implemented (returns failure)
-- Cost calculation uses fixed base costs per weight class without equipment cost additions
+- Unit C-Bill cost is not computed until the MegaMek cost calculators are ported
