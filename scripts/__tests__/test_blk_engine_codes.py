@@ -38,12 +38,14 @@ class BlkEngineCodeTest(unittest.TestCase):
     def convert(self, unit_type, converter, engine_code):
         engine_tag = '' if engine_code is None else f'<engine_type>{engine_code}</engine_type>'
         armor = '1\n2\n3\n4\n5' if unit_type in ('VTOL', 'SupportVTOL', 'ProtoMek') else '1\n2\n3\n4'
+        # Support vehicle size class depends on a real movement mode (EntityWeightClass).
+        motion = {'SupportTank': 'Tracked', 'SupportVTOL': 'VTOL'}.get(unit_type, 'Biped')
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / 'engine.blk'
             source.write_text(
                 f'<UnitType>{unit_type}</UnitType>\n<Name>Engine fixture</Name>\n'
                 '<year>3060</year>\n<tonnage>30</tonnage>\n'
-                '<type>Clan Level 2</type>\n<motion_type>Biped</motion_type>\n'
+                f'<type>Clan Level 2</type>\n<motion_type>{motion}</motion_type>\n'
                 '<cruiseMP>5</cruiseMP>\n<SafeThrust>5</SafeThrust>\n'
                 '<heatsinks>0</heatsinks>\n'
                 '<sink_type>0</sink_type>\n'

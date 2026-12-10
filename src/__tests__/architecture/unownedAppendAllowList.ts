@@ -16,6 +16,11 @@
  * The list may only shrink: UNOWNED_APPEND_CATEGORY_CEILINGS pins today's
  * count per category (src/__tests__/architecture/unownedAppendAllowList.test.ts),
  * so adding a file is a deliberate edit of both.
+ *
+ * P1 (incremental append) raised fixture-fold-diverges 37 -> 48 as a
+ * measurement correction, not new debt: 11 setups edited owned states in place,
+ * which A6's collector could not see; Jest's folded-state freeze exposed them.
+ * The may-only-shrink rule holds from there.
  */
 export type UnownedAppendCategory =
   | 'production-path'
@@ -219,6 +224,64 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: applyWithdrawalEdgeExits (withdrawalProcessing.ts)',
   },
+  // P1 (incremental append) measurement correction: these setups edited an
+  // owned state in place, which kept its stamp, so the A6 collector never saw
+  // them. The P1 freeze exposed them; each setup now builds a new state.
+  'src/engine/__tests__/CompendiumAdapter.vehicle.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.indirectFire.scenario.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.missileCluster.scenario.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.movement.scenario.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.physicalAttack.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.runtimeMovementState.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: setupSessionAtMovement (InteractiveSession.runtimeMovementState.test.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.swarmFire.scenario.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionSwarmFire (InteractiveSession.actions.battleArmor.ts)',
+  },
+  'src/engine/__tests__/InteractiveSession.volley.scenario.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
+  'src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+  },
+  'src/stores/__tests__/useGameplayStore.movementIntentCommit.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+  },
+  'src/utils/gameplay/__tests__/resolveAttack.spotterLost.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
   'src/__tests__/unit/utils/gameplay/implementPhysicalAttackPhase.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
@@ -350,5 +413,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 13,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 37,
+  'fixture-fold-diverges': 48,
 };

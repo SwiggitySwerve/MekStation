@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3024,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 7,
