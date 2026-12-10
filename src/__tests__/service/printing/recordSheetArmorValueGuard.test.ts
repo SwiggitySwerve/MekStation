@@ -184,6 +184,57 @@ describe('record-sheet armor value guard', () => {
     );
   });
 
+  // The skeleton fallback prints maxima as "current/maximum"; battle armor
+  // prints its maximum as empty pips.
+  it('refuses a NaN battle-armor trooper maximum', async () => {
+    const data = service.extractData({
+      ...common,
+      type: 'battlearmor',
+      squadSize: 1,
+      troopers: [{ index: 1, armorPips: 5, maximumArmorPips: NaN }],
+    });
+    await expect(service.getSVGString(data)).rejects.toMatchObject(
+      armorError('battlearmor', 'Trooper 1 (Maximum)', 'NaN'),
+    );
+  });
+
+  it('refuses a NaN ProtoMech location maximum', async () => {
+    const data = service.extractData({
+      ...common,
+      type: 'protomech',
+      pointSize: 1,
+      protos: [
+        { index: 1, armorByLocation: { Torso: { current: 5, maximum: NaN } } },
+      ],
+    });
+    await expect(service.getSVGString(data)).rejects.toMatchObject(
+      armorError('protomech', 'ProtoMech 1 Torso (Maximum)', 'NaN'),
+    );
+  });
+
+  it('refuses a stated non-finite vehicle or aerospace maximum', async () => {
+    const vehicle = service.extractData({
+      ...common,
+      type: 'vehicle',
+      motionType: 'Tracked',
+      turretConfig: 'None',
+      cruiseMP: 4,
+      flankMP: 6,
+      armorAllocation: { Front: { current: 10, maximum: Infinity } },
+    });
+    await expect(service.getSVGString(vehicle)).rejects.toMatchObject(
+      armorError('vehicle', 'Front (Maximum)', 'Infinity'),
+    );
+    const aero = service.extractData({
+      ...common,
+      type: 'aerospace',
+      armorArcs: { Nose: { current: 10, maximum: NaN } },
+    });
+    await expect(service.getSVGString(aero)).rejects.toMatchObject(
+      armorError('aerospace', 'Nose (Maximum)', 'NaN'),
+    );
+  });
+
   it('refuses NaN capital arc armor on every page path', async () => {
     const data = capitalData();
     const [first, ...rest] = data.armor;

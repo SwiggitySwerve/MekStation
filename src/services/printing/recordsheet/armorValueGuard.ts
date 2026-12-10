@@ -23,6 +23,20 @@ export class RecordSheetArmorValueError extends ServiceError {
   }
 }
 
+/** A stated maximum is printed (skeleton "current/maximum"); an absent one is not. */
+function withMaximum(
+  location: string,
+  current: unknown,
+  maximum: unknown,
+): readonly (readonly [string, unknown])[] {
+  return maximum === undefined
+    ? [[location, current]]
+    : [
+        [location, current],
+        [`${location} (Maximum)`, maximum],
+      ];
+}
+
 /** Every armor figure the sheet prints, labelled by its location. */
 function printedArmor(
   data: RecordSheetPrintableData,
@@ -38,9 +52,13 @@ function printedArmor(
             ],
       );
     case 'vehicle':
-      return data.armorLocations.map((loc) => [loc.location, loc.current]);
+      return data.armorLocations.flatMap((loc) =>
+        withMaximum(loc.location, loc.current, loc.maximum),
+      );
     case 'aerospace':
-      return data.armorArcs.map((arc) => [arc.arc, arc.current]);
+      return data.armorArcs.flatMap((arc) =>
+        withMaximum(arc.arc, arc.current, arc.maximum),
+      );
     case 'battlearmor':
       return data.troopers.flatMap((trooper) => [
         [`Trooper ${trooper.index}`, trooper.armorPips] as const,
@@ -51,10 +69,13 @@ function printedArmor(
       ]);
     case 'protomech':
       return data.protos.flatMap((proto) =>
-        Object.entries(proto.armorByLocation).map(
-          ([location, armor]) =>
-            [`ProtoMech ${proto.index} ${location}`, armor.current] as const,
-        ),
+        Object.entries(proto.armorByLocation).flatMap(([location, armor]) => [
+          [`ProtoMech ${proto.index} ${location}`, armor.current] as const,
+          [
+            `ProtoMech ${proto.index} ${location} (Maximum)`,
+            armor.maximum,
+          ] as const,
+        ]),
       );
     case 'capital':
       return data.armor.map((arc) => [arc.arc, arc.points]);
