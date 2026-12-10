@@ -17,15 +17,15 @@
  * Mutant for the coordinator: drop `varyByLifecycleRules(res)` from the GET
  * branch of `src/pages/api/campaigns/[id].ts`; step 3 must then fail.
  *
- * Not run by the S1b worker (no build, server or browser were allowed); run it
- * with the other campaign specs against a production build.
+ * Runs with the other campaign specs against an E2E-mode production build
+ * (S1b land run: 20/20 in its group on 3e71f9e3a).
  *
  * @tags @campaign @strict
  */
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { stagedContract } from '../src/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
+import { storedContractRulesV2 } from './fixtures/lifecycleContract';
 
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 
@@ -106,10 +106,7 @@ test('the worker never replays a level 2 campaign body to a header-less request 
   const stored = (await (
     await request.get(url, { headers: { [HEADER]: '1' } })
   ).json()) as CampaignRecord;
-  const contract = JSON.parse(JSON.stringify(stagedContract())) as Record<
-    string,
-    unknown
-  >;
+  const contract = storedContractRulesV2();
   const envelope = {
     ...stored,
     version: stored.version + 1,
