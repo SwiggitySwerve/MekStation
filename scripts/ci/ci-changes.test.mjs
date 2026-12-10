@@ -31,6 +31,42 @@ test('no unit diff produces no data-keyed specs', () => {
   assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), []);
 });
 
+test('data-keyed selection never picks env-gated tooling specs', () => {
+  // flow-audits and scenario-pack-minting have no tests in the PR census
+  // (playwright.config.ts testIgnore / env selection), so the data step's
+  // planner throws "Missing PR spec" on every shard when one is selected.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-data-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const unit = 'public/data/units/battlemechs/Foo FOO-1.json';
+    const uses = "const unit = 'foo-foo-1';\n";
+    git('init', '-q');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1"}\n');
+    write('e2e/plain.spec.ts', uses);
+    write('e2e/flow-audits.spec.ts', uses);
+    write('e2e/scenario-pack-minting.spec.ts', uses);
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1","x":1}\n');
+    git('commit', '-qam', 'head');
+    assert.deepEqual(dataSpecsForDiff(dir, base, 'HEAD'), [
+      'e2e/plain.spec.ts',
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no diff produces no flow-keyed specs', () => {
   assert.deepEqual(flowSpecsForDiff(root, 'HEAD', 'HEAD'), {
     flows: [],

@@ -88,7 +88,7 @@ export function nightlyFlowHits(head, changed) {
 }
 
 // These tooling projects require explicit env selection and do not run nightly.
-const ENV_GATED_TOOLING = new Set([
+export const ENV_GATED_TOOLING = new Set([
   'e2e/flow-audits.spec.ts', // MEKSTATION_FLOW_ID
   'e2e/scenario-pack-minting.spec.ts', // MEKSTATION_MINT_PACK_ID
 ]);

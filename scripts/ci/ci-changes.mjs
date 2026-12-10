@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 import {
+  ENV_GATED_TOOLING,
   SHARED_FLOWS,
   flowSpecsForChanges,
   nightlyFlowHits,
@@ -493,14 +494,17 @@ export function detect(root, env, base = 'HEAD^1', head = 'HEAD') {
 
 // The merge ref's first parent is the PR base. Depth 2 supplies both ends
 // and their merge base, so base...head needs no unbounded history fetch.
+// Env-gated tooling specs have no tests in the PR census, so the planner
+// would throw on them.
 export function dataSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
   const range = `${base}...${head}`;
   const files = changedUnitFiles(range, { repo: root });
   return refsForFiles(root, files, {
     range,
-    exclude: CI_SUITES.flatMap(({ files }) =>
-      files.map((file) => `e2e/${file}`),
-    ),
+    exclude: [
+      ...CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+      ...ENV_GATED_TOOLING,
+    ],
   }).specs;
 }
 
