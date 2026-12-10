@@ -216,7 +216,7 @@
         "era": "DARK_AGE",
         "year": 3082,
         "tonnage": 45,
-        "weightClass": "HEAVY",
+        "weightClass": "MEDIUM",
         "motionType": "Wheeled",
         "movement": {
           "cruiseMP": 6,
@@ -341,7 +341,7 @@
         "era": "DARK_AGE",
         "year": 3099,
         "tonnage": 30,
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "motionType": "VTOL",
         "movement": {
           "cruiseMP": 10,
@@ -427,7 +427,7 @@
         "era": "SUCCESSION_WARS",
         "year": 3015,
         "tonnage": 0.75,
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "motionType": "Hover",
         "movement": {
           "cruiseMP": 14,
@@ -518,7 +518,7 @@
         "era": "DARK_AGE",
         "year": 3086,
         "tonnage": 75,
-        "weightClass": "ASSAULT",
+        "weightClass": "HEAVY",
         "motionType": "Wheeled",
         "movement": {
           "cruiseMP": 0,
@@ -639,7 +639,7 @@
         "era": "SUCCESSION_WARS",
         "year": 2822,
         "tonnage": 150,
-        "weightClass": "SUPERHEAVY",
+        "weightClass": "LARGE_SUPPORT",
         "motionType": "Tracked",
         "movement": {
           "cruiseMP": 2,
@@ -845,7 +845,7 @@
         "era": "AGE_OF_WAR",
         "year": 2100,
         "tonnage": 2.5,
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "motionType": "Naval",
         "movement": {
           "cruiseMP": 2,

@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3008,
   "tonnage": 75,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 3,

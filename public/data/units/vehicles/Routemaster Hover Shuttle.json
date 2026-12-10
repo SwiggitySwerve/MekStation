@@ -8,7 +8,7 @@
   "era": "STAR_LEAGUE",
   "year": 2770,
   "tonnage": 3.8,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 9,

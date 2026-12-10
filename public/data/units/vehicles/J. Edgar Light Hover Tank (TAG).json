@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3053,
   "tonnage": 25,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 11,
