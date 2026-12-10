@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
@@ -26,27 +26,32 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { PreviewTab } from '../PreviewTab';
 
 let mockRegistryReady = false;
+let mockRegistryError: Error | null = null;
+const mockRegistryRetry = jest.fn();
 let mockCanvasUnitConfig: IUnitConfig | undefined;
 let mockToolbarUnitConfig: IUnitConfig | undefined;
 let mockCalculatedMech: IEditableMech | undefined;
-let mockCalculateBVCalled = false;
-let mockCalculateCostCalled = false;
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({ isReady: mockRegistryReady }),
+  useEquipmentRegistry: () => ({
+    status: mockRegistryReady
+      ? 'ready'
+      : mockRegistryError
+        ? 'failed'
+        : 'loading',
+    isReady: mockRegistryReady,
+    error: mockRegistryError,
+    retry: mockRegistryRetry,
+  }),
 }));
 
 jest.mock('@/services/construction/CalculationService', () => ({
   getCalculationService: () => ({
     calculateBattleValue: (mech: IEditableMech) => {
-      mockCalculateBVCalled = true;
       mockCalculatedMech = mech;
-      return 1234;
+      return mockRegistryReady ? 1234 : 0;
     },
-    calculateCost: () => {
-      mockCalculateCostCalled = true;
-      return 5_000_000;
-    },
+    calculateCost: () => (mockRegistryReady ? 5_000_000 : 0),
   }),
 }));
 
@@ -120,10 +125,10 @@ describe('PreviewTab', () => {
     );
     storeState.bvContext = undefined;
     mockCalculatedMech = undefined;
-    mockCalculateBVCalled = false;
-    mockCalculateCostCalled = false;
     storeState.role = 'Juggernaut';
     mockRegistryReady = false;
+    mockRegistryError = null;
+    mockRegistryRetry.mockReset();
     mockCanvasUnitConfig = undefined;
     mockToolbarUnitConfig = undefined;
     (useUnitStore as unknown as jest.Mock).mockImplementation(
@@ -134,22 +139,31 @@ describe('PreviewTab', () => {
   it('shares one projection with canvas and toolbar and refreshes on registry readiness', () => {
     const { rerender } = render(<PreviewTab />);
 
-    expect(mockCalculateBVCalled).toBe(false);
-    expect(mockCalculateCostCalled).toBe(false);
+    expect(screen.getByTestId('preview-bv')).toBeEmptyDOMElement();
     expect(mockCanvasUnitConfig?.battleValue).toBeUndefined();
-    expect(mockCanvasUnitConfig?.cost).toBeUndefined();
-    expect(screen.getByTestId('preview-bv')).toHaveTextContent('');
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
 
     mockRegistryReady = true;
     rerender(<PreviewTab />);
 
-    expect(mockCalculateBVCalled).toBe(true);
-    expect(mockCalculateCostCalled).toBe(true);
-    expect(mockCanvasUnitConfig?.battleValue).toBe(1234);
-    expect(mockCanvasUnitConfig?.cost).toBe(5_000_000);
     expect(screen.getByTestId('preview-bv')).toHaveTextContent('1234');
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
+  });
+
+  it('shows unavailable alert with retry when equipment catalog fails to load', () => {
+    mockRegistryReady = false;
+    mockRegistryError = new Error('weapons/energy-ppc.json failed');
+    render(<PreviewTab />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Record sheet preview unavailable');
+    expect(alert).toHaveTextContent('weapons/energy-ppc.json failed');
+    expect(screen.queryByTestId('preview-bv')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry equipment catalog' }),
+    );
+    expect(mockRegistryRetry).toHaveBeenCalledTimes(1);
   });
 
   it('forwards chassis provenance and refreshes Preview on a chassis-only edit', () => {

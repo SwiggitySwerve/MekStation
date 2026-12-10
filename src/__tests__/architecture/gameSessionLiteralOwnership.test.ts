@@ -37,8 +37,6 @@ const OWNER = new Set([
  * - test-or-fixture: permanent; fixtures, stories and harness pages.
  * - production-follow-up: owed fixes; this set may only shrink (see the
  *   PRODUCTION_FOLLOW_UPS check below).
- * - checkpoint-carrier: permanent; a literal that only carries a session's
- *   events into a checkpoint row, which recovery refolds (see its entry).
  *
  * An entry exempts exactly the literals in `shapes`, by source text with all
  * whitespace removed, and as many of each as listed: never the function as a
@@ -47,16 +45,11 @@ const OWNER = new Set([
  * is a deliberate edit of its entry.
  */
 interface IAllowedBuilder {
-  readonly kind:
-    | 'test-or-fixture'
-    | 'production-follow-up'
-    | 'checkpoint-carrier';
+  readonly kind: 'test-or-fixture' | 'production-follow-up';
   readonly reason: string;
   readonly shapes: readonly string[];
 }
 
-const MATCH_RECOVERY_CARRIER =
-  'src/lib/multiplayer/server/MatchRecovery.ts#recoveredCheckpoint';
 const MATCH_PROJECTOR =
   'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
 
@@ -88,7 +81,16 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       reason:
         'tactical-map scenario harness: overlays a hand-built combat state',
       shapes: [
-        '{...session,currentState:{...session.currentState,...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
+        '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,combatState.units),...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
+      ],
+    },
+  'src/testing/tactical-map.target-terrain-scenarios.ts#tacticalMapTargetTerrainCombatSession':
+    {
+      kind: 'test-or-fixture',
+      reason:
+        'tactical-map target-terrain harness: overlays a hand-built combat state',
+      shapes: [
+        '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,tacticalMapTargetTerrainModifierCombatState.units,),},}',
       ],
     },
   [MATCH_PROJECTOR]: {
@@ -146,21 +148,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
     shapes: [
       '{...session,events:session.events.slice(0,-1),currentState:replayToSequence(session,previousSequence),updatedAt:newDate().toISOString(),}',
     ],
-  },
-  /**
-   * MatchRecovery's literal only carries a recovered match's events into its
-   * checkpoint row. A later recovery reads the row back through JSON.parse and
-   * rebuilds every derived field with foldMatchSession; it never reads the
-   * row's currentState. Nothing appends onto it, and the A6 collector logged
-   * no unowned append from it over the full unit project. If code ever appends
-   * onto it, it must become owned first: pass the owned session itself (drop
-   * the copy) or mark the copy with markNotFolded so appendEvent refuses it.
-   */
-  [MATCH_RECOVERY_CARRIER]: {
-    kind: 'checkpoint-carrier',
-    reason:
-      'checkpoint row carrier: events only; recovery refolds them and never reads currentState',
-    shapes: ['{...state,events:[...state.events]}'],
   },
 };
 
@@ -382,30 +369,30 @@ describe('IGameSession literal ownership', () => {
     ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:155']);
 
     // A second copy of a listed shape in the same function: one is exempt.
-    const carrierShape = ALLOWED[MATCH_RECOVERY_CARRIER]?.shapes[0] ?? '';
-    expect(carrierShape).not.toBe('');
+    const projectorShape = ALLOWED[MATCH_PROJECTOR]?.shapes[0] ?? '';
+    expect(projectorShape).not.toBe('');
     expect(
       offendersOf(
         withLiteral(
-          MATCH_RECOVERY_CARRIER,
-          'src/lib/multiplayer/server/MatchRecovery.ts:170',
-          carrierShape,
+          MATCH_PROJECTOR,
+          'src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+          projectorShape,
         ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/MatchRecovery.ts:170']);
+    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:160']);
 
     // A listed shape in another file, or in another function of the same file.
     for (const [key, at] of [
       [
-        'src/lib/multiplayer/server/OtherRecovery.ts#recoveredCheckpoint',
-        'src/lib/multiplayer/server/OtherRecovery.ts:1',
+        'src/lib/multiplayer/server/OtherProjector.ts#createMatchSessionProjector',
+        'src/lib/multiplayer/server/OtherProjector.ts:1',
       ],
       [
-        'src/lib/multiplayer/server/MatchRecovery.ts#recoverMatch',
-        'src/lib/multiplayer/server/MatchRecovery.ts:1',
+        'src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
+        'src/lib/multiplayer/server/MatchSessionProjector.ts:1',
       ],
     ] as const)
-      expect(offendersOf(withLiteral(key, at, carrierShape))).toEqual([at]);
+      expect(offendersOf(withLiteral(key, at, projectorShape))).toEqual([at]);
   });
 
   it('holds exactly the production-follow-up ceiling (it only shrinks)', () => {

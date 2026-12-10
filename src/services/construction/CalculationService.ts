@@ -47,8 +47,6 @@ import {
 import { buildEditableMechBVInput } from './editableMechProjection';
 import { IEditableMech } from './MechBuilderService';
 
-export { EquipmentRegistryNotReadyError };
-
 /**
  * Mech totals summary
  */
@@ -103,17 +101,21 @@ export interface ICalculationService {
  */
 export class CalculationService implements ICalculationService {
   /**
-   * Equipment cost and weapon heat come from the registry; before it hydrates
-   * every lookup misses and the total would be a silent 0. Start hydration and
-   * throw so callers show "unavailable".
+   * Equipment cost and weapon heat come from the registry; before it is ready
+   * every lookup misses and the total would be a silent 0. Start a load unless
+   * one already failed (that waits for retry), then throw so callers show
+   * "unavailable".
    */
   private requireReadyRegistry(operation: string) {
     const registry = getEquipmentRegistry();
     if (!registry.isReady()) {
-      registry.initialize().catch((error) => {
-        logger.error('Failed to initialize equipment registry', error);
-      });
-      throw new EquipmentRegistryNotReadyError(operation);
+      const loadError = registry.getError();
+      if (!loadError) {
+        registry.initialize().catch((error) => {
+          logger.error('Failed to initialize equipment registry', error);
+        });
+      }
+      throw new EquipmentRegistryNotReadyError(operation, loadError);
     }
     return registry;
   }

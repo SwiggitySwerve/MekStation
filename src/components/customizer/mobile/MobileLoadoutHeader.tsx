@@ -18,11 +18,11 @@ import {
   SeverityIcon,
 } from '../shared/BuildStatusLabel';
 import {
+  getBattleValueReadout,
   getCapacityStatus,
-  getHeatStatus,
+  getHeatReadout,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
-  UNAVAILABLE_VALUE,
   type StatStatus,
 } from '../shared/unitStatStatus';
 
@@ -39,12 +39,16 @@ export interface MobileLoadoutStats {
   slotsUsed: number;
   /** Total critical slots */
   slotsMax: number;
-  /** Heat generated; undefined while equipment data is unavailable */
-  heatGenerated: number | undefined;
+  /** Heat generated (undefined when equipment data is unavailable) */
+  heatGenerated?: number;
   /** Heat dissipation */
   heatDissipation: number;
-  /** Battle Value; undefined while unavailable */
-  battleValue: number | undefined;
+  /** Battle Value (undefined when equipment data is unavailable) */
+  battleValue?: number;
+  /** True when BV or heat can't be computed because equipment data is missing */
+  equipmentDataUnavailable?: boolean;
+  /** Registry load error message, when the equipment data failed to load */
+  equipmentDataError?: string;
   /** Total equipment count */
   equipmentCount: number;
   /** Unassigned equipment count */
@@ -119,7 +123,16 @@ export function MobileLoadoutHeader({
 }: MobileLoadoutHeaderProps): React.ReactElement {
   const weightStatus = getWeightStatus(stats.weightUsed, stats.weightMax);
   const slotsStatus = getCapacityStatus(stats.slotsUsed, stats.slotsMax);
-  const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
 
   return (
     <div
@@ -155,16 +168,17 @@ export function MobileLoadoutHeader({
 
             <StatDisplay
               label="Heat"
-              value={stats.heatGenerated ?? UNAVAILABLE_VALUE}
+              value={heat.text}
               max={stats.heatDissipation}
-              status={heatStatus}
+              status={heat.status}
             />
 
             <div className="bg-border-theme-subtle h-5 w-px flex-shrink-0" />
 
             <StatDisplay
               label="BV"
-              value={stats.battleValue?.toLocaleString() ?? UNAVAILABLE_VALUE}
+              value={battleValue.text}
+              status={battleValue.status}
             />
           </div>
         ) : (

@@ -82,22 +82,17 @@ category and discovered through the generated official equipment index.
 - **AND** the present category map SHALL remain the authority for that
   category's file topology
 
-#### Scenario: Missing index or category map recovery
+#### Scenario: Missing index or category map fails the load
 
 - **GIVEN** official equipment is being loaded
-- **WHEN** `index.json` cannot be read or a category map is unavailable
-- **THEN** `loadOfficialEquipmentSource` SHALL recover using
-  `EquipmentLoaderConfig` default file lists rather than failing the whole load
-- **AND** `files.weapons` SHALL use `Object.values` when present, otherwise
-  `DEFAULT_WEAPON_FILES`
-- **AND** `ammunition`, `electronics`, and `miscellaneous` SHALL use
-  `getIndexedFileList(entry, DEFAULT_*)`, which returns the map values for a
-  non-array object and otherwise the fallback list
-- **AND** a missing index or category map SHALL NOT by itself append a
-  `result.errors` entry
-- **AND** `readJsonFile` MAY log a path-bearing warning for a failed index read
-- **AND** a valid present category map SHALL remain topology authority for that
-  category
+- **WHEN** `index.json` cannot be read, or any of `weapons`, `ammunition`,
+  `electronics` or `miscellaneous` is missing or is not an object of file paths
+- **THEN** `loadOfficialEquipmentSource` SHALL return `success: false` with an
+  `index.json` entry in `result.errors` and SHALL NOT read any category file
+- **AND** there SHALL be no built-in default file list: only the index can say
+  which files make the catalog complete (for example `weapons/java-registry.json`)
+- **AND** `EquipmentRegistry.initialize()` SHALL report `failed`, stay not
+  ready, and retry on the next call
 
 #### Scenario: Indexed equipment catalog shape
 

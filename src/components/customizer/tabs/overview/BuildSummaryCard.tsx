@@ -3,12 +3,12 @@ import React, { useMemo } from 'react';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
 import {
+  getBattleValueReadout,
   getCapacityStatus,
   describeHeatSources,
-  getHeatStatus,
+  getHeatReadout,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
-  UNAVAILABLE_VALUE,
 } from '@/components/customizer/shared/unitStatStatus';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { formatTons } from '@/utils/formatting';
@@ -93,7 +93,16 @@ export function BuildSummaryCard({
   const readiness = useBuildReadiness(data);
 
   const weightStatus = getWeightStatus(stats.weightUsed, stats.tonnage);
-  const heatStatus = getHeatStatus(stats.heatGenerated, stats.heatDissipation);
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
   const armorStatus = getCapacityStatus(
     stats.armorPoints,
     stats.maxArmorPoints,
@@ -128,15 +137,14 @@ export function BuildSummaryCard({
             label="Heat"
             testId="overview-stat-heat"
             caption={
-              stats.heatGenerated === undefined
-                ? 'Unavailable'
-                : stats.heatGeneration
-                  ? describeHeatSources(stats.heatGeneration)
-                  : 'At Full Fire'
+              heat.unavailableReason ??
+              (stats.heatGeneration
+                ? describeHeatSources(stats.heatGeneration)
+                : 'At Full Fire')
             }
           >
-            <span className={STAT_STATUS_TEXT_CLASS[heatStatus]}>
-              {stats.heatGenerated ?? UNAVAILABLE_VALUE}
+            <span className={STAT_STATUS_TEXT_CLASS[heat.status]}>
+              {heat.text}
             </span>
             <span className="text-text-theme-secondary text-sm font-normal">
               {' '}
@@ -156,9 +164,19 @@ export function BuildSummaryCard({
               %
             </span>
           </StatTile>
-          <StatTile label="BV" testId="overview-stat-bv" caption="Battle Value">
-            <span className="text-text-theme-primary">
-              {stats.battleValue?.toLocaleString() ?? '-'}
+          <StatTile
+            label="BV"
+            testId="overview-stat-bv"
+            caption={battleValue.unavailableReason ?? 'Battle Value'}
+          >
+            <span
+              className={
+                battleValue.status === 'normal'
+                  ? 'text-text-theme-primary'
+                  : STAT_STATUS_TEXT_CLASS[battleValue.status]
+              }
+            >
+              {battleValue.text}
             </span>
           </StatTile>
           <StatTile

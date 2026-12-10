@@ -1,6 +1,6 @@
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { getCalculationService } from '@/services/construction/CalculationService';
-import { EquipmentRegistryNotReadyError } from '@/services/equipment';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
 

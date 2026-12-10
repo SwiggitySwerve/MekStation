@@ -27,13 +27,14 @@ import {
 } from '@/components/customizer/shared/buildStatusSummary';
 import {
   describeSlotFill,
+  equipmentDataLoadFailed,
   getCapacityStatus,
   getHeatNote,
-  getHeatStatus,
+  getHeatReadout,
+  type HeatReadout,
   getSlotFillStatus,
   getStatusNotes,
   getWeightStatus,
-  HEAT_UNAVAILABLE_TEXT,
   type StatStatus,
 } from '@/components/customizer/shared/unitStatStatus';
 import {
@@ -61,9 +62,8 @@ export interface ReadinessRow {
   /** Severity shown by the row's icon, matching the status panel groups. */
   readonly severity: ReadinessSeverity;
   /**
-   * Neutral incomplete icon. Only the Heat row sets it, while heat is
-   * unavailable: the Slots row counts slots only and the Unplaced Equipment
-   * row carries the placement error.
+   * Neutral incomplete icon. No row sets it: the Slots row counts slots only
+   * and the Unplaced Equipment row carries the placement error.
    */
   readonly pending?: boolean;
   /** One plain sentence describing the current state. */
@@ -89,9 +89,10 @@ export interface ReadinessInput {
   readonly criticalSlotsPending?: number;
   readonly armorPoints: number;
   readonly maxArmorPoints: number;
-  /** Undefined while equipment data is unavailable. */
   readonly heatGenerated: number | undefined;
   readonly heatDissipation: number;
+  /** Equipment catalog load error, when the load failed. */
+  readonly equipmentDataError?: string;
   readonly equipmentCount: number;
   /** Instance ids of mounted equipment without assigned critical slots. */
   readonly unplacedInstanceIds: readonly string[];
@@ -272,8 +273,17 @@ function armorSentence(input: ReadinessInput, status: StatStatus): string {
  * The Heat readout shows the numbers; this row says what to do about them,
  * so the two never repeat the same sentence.
  */
-function heatSentence(status: StatStatus, titled: boolean): string {
-  if (status === 'normal') return 'Dissipation covers a full-fire turn.';
+function heatSentence(
+  heat: HeatReadout,
+  equipmentDataError: string | undefined,
+  titled: boolean,
+): string {
+  if (heat.unavailableReason !== undefined) {
+    return equipmentDataLoadFailed(equipmentDataError)
+      ? `${heat.unavailableReason}; heat profile unavailable.`
+      : 'Heat profile unavailable until equipment data loads.';
+  }
+  if (heat.status === 'normal') return 'Dissipation covers a full-fire turn.';
   // "Runs 11 heat over dissipation" already says it runs hot.
   return titled
     ? 'Legal, but add heat sinks to run cool.'
@@ -323,7 +333,12 @@ export function getReadinessRows(
     input.armorPoints,
     input.maxArmorPoints,
   );
-  const heatStatus = getHeatStatus(input.heatGenerated, input.heatDissipation);
+  const heat = getHeatReadout(
+    input.heatGenerated,
+    input.heatDissipation,
+    input.equipmentDataError,
+  );
+  const heatStatus = heat.status;
   // Slot rule results about an unplaced item belong to the Unplaced row.
   const unplacedFields = new Set(
     input.unplacedInstanceIds.map((id) => `criticalSlots.${id}`),
@@ -402,11 +417,11 @@ export function getReadinessRows(
         id: 'heat',
         label: heatTitle ?? 'Heat',
         status: heatStatus,
-        pending: input.heatGenerated === undefined,
-        sentence:
-          input.heatGenerated === undefined
-            ? HEAT_UNAVAILABLE_TEXT
-            : heatSentence(heatStatus, heatTitle !== null),
+        sentence: heatSentence(
+          heat,
+          input.equipmentDataError,
+          heatTitle !== null,
+        ),
         tabId: 'structure',
       },
       heatIssues,

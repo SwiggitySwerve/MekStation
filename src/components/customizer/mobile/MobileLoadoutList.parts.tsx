@@ -5,7 +5,10 @@ import { formatTons } from '@/utils/formatting';
 
 import type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
-import { UNAVAILABLE_VALUE } from '../shared/unitStatStatus';
+import {
+  getBattleValueReadout,
+  getHeatReadout,
+} from '../shared/unitStatStatus';
 
 interface SectionHeaderProps {
   title: string;
@@ -53,10 +56,19 @@ interface StatsSummaryProps {
 export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
   const weightOverage = stats.weightUsed > stats.weightMax;
   const slotsOverage = stats.slotsUsed > stats.slotsMax;
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
   const heatNegative =
     stats.heatGenerated !== undefined &&
     stats.heatGenerated > stats.heatDissipation;
-  // Unavailable heat is unknown, so it takes the muted text, not a budget colour.
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
 
   return (
     <div className="bg-surface-deep border-border-theme flex items-center justify-around border-b px-3 py-2 text-center">
@@ -94,9 +106,9 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           Heat
         </div>
         <div
-          className={`text-sm font-bold ${stats.heatGenerated === undefined ? 'text-text-theme-muted' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
+          className={`text-sm font-bold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
         >
-          {stats.heatGenerated ?? UNAVAILABLE_VALUE}
+          {heat.text}
           <span className="text-text-theme-muted font-normal">
             /{stats.heatDissipation}
           </span>
@@ -107,8 +119,10 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
         <div className="text-text-theme-secondary text-[10px] uppercase">
           BV
         </div>
-        <div className="text-sm font-bold text-cyan-400">
-          {stats.battleValue?.toLocaleString() ?? UNAVAILABLE_VALUE}
+        <div
+          className={`text-sm font-bold ${battleValue.status === 'normal' ? 'text-cyan-400' : 'text-amber-400'}`}
+        >
+          {battleValue.text}
         </div>
       </div>
     </div>

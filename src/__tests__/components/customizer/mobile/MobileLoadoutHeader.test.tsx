@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -6,7 +6,10 @@ import {
   MobileLoadoutHeader,
   MobileLoadoutStats,
 } from '@/components/customizer/mobile/MobileLoadoutHeader';
-import { STAT_STATUS_TEXT_CLASS } from '@/components/customizer/shared/unitStatStatus';
+import {
+  getBattleValueReadout,
+  STAT_STATUS_TEXT_CLASS,
+} from '@/components/customizer/shared/unitStatStatus';
 
 describe('MobileLoadoutHeader', () => {
   const createStats = (
@@ -53,19 +56,44 @@ describe('MobileLoadoutHeader', () => {
       expect(screen.getByText('20')).toBeInTheDocument();
     });
 
+    it('shows Unavailable heat in the warning hue when equipment data failed to load', () => {
+      const stats = createStats({
+        heatGenerated: undefined,
+        heatDissipation: 20,
+        equipmentDataUnavailable: true,
+        equipmentDataError: 'boom',
+      });
+      render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
+      const heat = screen.getByText('Heat').parentElement!;
+      expect(heat).toHaveTextContent('Unavailable');
+      expect(within(heat).getByText('Unavailable')).toHaveClass('text-warning');
+    });
+
     it('should display battle value', () => {
       render(<MobileLoadoutHeader {...defaultProps} />);
       expect(screen.getByText('1,500')).toBeInTheDocument();
     });
 
-    it('renders em-dash instead of 0 when heat and BV are unavailable', () => {
+    it('shows the shared BV readout when equipment data failed to load', () => {
+      const expected = getBattleValueReadout(undefined, true, 'boom');
       const stats = createStats({
-        heatGenerated: undefined,
         battleValue: undefined,
+        equipmentDataUnavailable: true,
+        equipmentDataError: 'boom',
       });
       render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
-      expect(screen.getAllByText('—')).toHaveLength(2);
-      expect(screen.queryByText('0')).not.toBeInTheDocument();
+      expect(screen.getByText(expected.text)).toHaveClass(
+        STAT_STATUS_TEXT_CLASS[expected.status],
+      );
+    });
+
+    it('shows a dash, not Unavailable, when BV is missing but equipment data is not', () => {
+      const stats = createStats({ battleValue: undefined });
+      render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
+      expect(
+        screen.getByText(getBattleValueReadout(undefined, false).text),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
     });
   });
 

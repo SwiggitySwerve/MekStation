@@ -26,10 +26,10 @@ type FoldStamp = IFoldRevision | typeof NOT_FOLDED;
 const foldRevisions = new WeakMap<IGameState, FoldStamp>();
 
 /**
- * Unset everywhere until P1 wires it into the Jest setup. When set, folded
- * states are deep-frozen, so an in-place edit throws where it happens instead
- * of riding along under the incremental fold. Never set in dev or production
- * builds.
+ * Set by the Jest setup only (jest.setup.js). When set, folded states are
+ * deep-frozen, and the events array they are stamped with is frozen, so an
+ * in-place edit or push throws where it happens instead of riding along under
+ * the incremental fold. Never set in dev or production builds.
  */
 const FREEZE_FLAG = '__MEKSTATION_FREEZE_FOLDED_STATE__';
 
@@ -50,6 +50,7 @@ export function stampFoldRevision(
   foldRevisions.set(state, { events, length: events.length });
   if ((globalThis as Record<string, unknown>)[FREEZE_FLAG] === true) {
     deepFreeze(state);
+    Object.freeze(events);
   }
 }
 

@@ -248,7 +248,16 @@ function create({ repoRoot }) {
       const { unitStats } = status;
       if (!Number.isFinite(unitStats.battleValue))
         throw new Error('Status-bar BV absent or nonfinite');
-      const calculated = probe.bv?.result;
+      // The status bar's BV always comes from the calculator, so a finite BV with no calculation seen by the probe
+      // means the probe never wrapped it: a product module loaded the real calculator before install-mocks
+      // registered the mock. That is the harness, never a null BV. A real calculator throw is probe.bv.error.
+      if (probe.bv === null) {
+        infrastructure = true;
+        throw new Error(
+          'Status-bar BV is finite but the calculator probe saw no calculation: the mechBV calculator loaded before install-mocks registered its probe',
+        );
+      }
+      const calculated = probe.bv.result;
       let bv = null;
       let terms = null;
       if (calculated) {

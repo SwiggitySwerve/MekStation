@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2867,
   "tonnage": 25,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Hydrofoil",
   "movement": {
     "cruiseMP": 12,

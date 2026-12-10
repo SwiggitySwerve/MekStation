@@ -363,20 +363,68 @@ describe('UnitInfoBanner', () => {
     expect(screen.getByText('-')).toBeInTheDocument();
   });
 
-  it('renders an em-dash instead of 0 when heat is unavailable', () => {
+  it('shows Unavailable instead of 0 for heat and BV when equipment data is unavailable', () => {
     const stats = createStats({
+      battleValue: undefined,
       heatGenerated: undefined,
-      heatDissipation: 20,
-      heatGeneration: undefined,
+      heatDissipation: 10,
+      equipmentDataUnavailable: true,
+      equipmentDataError: "Can't load equipment data: weapons/energy-ppc.json",
     });
     render(<UnitInfoBanner stats={stats} />);
 
+    const bvCell = screen.getByTestId('unit-info-stat-bv');
+    expect(bvCell).toHaveTextContent('Unavailable');
+    expect(bvCell).not.toHaveTextContent(/\b0\b/);
+
     const heatCell = screen.getByTestId('unit-info-stat-heat');
-    expect(heatCell).toHaveTextContent('— / 20');
-    expect(heatCell).not.toHaveTextContent('0 / 20');
-    expect(heatCell).toHaveAttribute(
+    expect(heatCell).toHaveTextContent('Unavailable');
+    expect(heatCell).toHaveTextContent('/ 10');
+    expect(heatCell).not.toHaveTextContent(/^Heat0/);
+  });
+
+  it('explains heat and BV with the same words while equipment data has not loaded', () => {
+    render(
+      <UnitInfoBanner
+        stats={createStats({
+          battleValue: undefined,
+          heatGenerated: undefined,
+          heatDissipation: 10,
+          equipmentDataUnavailable: true,
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('unit-info-stat-heat')).toHaveAttribute(
       'title',
-      expect.stringMatching(/unavailable/i),
+      'Heat unavailable: Equipment data unavailable',
+    );
+    expect(screen.getByTestId('unit-info-stat-bv')).toHaveAttribute(
+      'title',
+      'Equipment data unavailable',
+    );
+  });
+
+  it('explains heat and BV with the load error after a failed load', () => {
+    render(
+      <UnitInfoBanner
+        stats={createStats({
+          battleValue: undefined,
+          heatGenerated: undefined,
+          heatDissipation: 10,
+          equipmentDataUnavailable: true,
+          equipmentDataError: 'weapons/energy-ppc.json: 503',
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('unit-info-stat-heat')).toHaveAttribute(
+      'title',
+      'Heat unavailable: weapons/energy-ppc.json: 503',
+    );
+    expect(screen.getByTestId('unit-info-stat-bv')).toHaveAttribute(
+      'title',
+      'weapons/energy-ppc.json: 503',
     );
   });
   it('keeps seven cells, with movement and conditional Run+ in one, in the compact workbench', () => {

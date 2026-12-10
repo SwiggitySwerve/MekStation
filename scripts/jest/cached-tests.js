@@ -134,6 +134,8 @@ const HERMETIC_FS_READERS = new Set([
   'src/components/settings/useElectron.ts',
   // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
   'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
+  // reads back only the SQLite file it created in its own mkdtemp dir
+  'src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
 
 // Git-ignored files that a test run writes into the tree: the app's SQLite database

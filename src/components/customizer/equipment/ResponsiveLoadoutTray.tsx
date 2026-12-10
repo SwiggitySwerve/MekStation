@@ -70,7 +70,7 @@ export interface ResponsiveLoadoutTrayProps {
   /** Whether this is an OmniMech */
   isOmni?: boolean;
   /** Unit stats for mobile status bar */
-  mobileStats?: MobileLoadoutStats;
+  mobileStats: MobileLoadoutStats;
 }
 
 // =============================================================================
@@ -175,7 +175,6 @@ export function ResponsiveLoadoutTray({
         <BottomSheetTray
           openRequest={openRequest}
           equipment={equipment}
-          equipmentCount={equipmentCount}
           onRemoveEquipment={onRemoveEquipment}
           onRemoveAllEquipment={onRemoveAllEquipment}
           selectedEquipmentId={selectedEquipmentId}

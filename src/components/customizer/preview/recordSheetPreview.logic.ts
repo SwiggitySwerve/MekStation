@@ -28,7 +28,6 @@ export interface BattleMechPreviewProjection {
   readonly unitConfig: IUnitConfig;
   readonly walkMP: number;
   readonly runMP: number;
-  /** Undefined until equipment definitions load, or when the calculation fails. */
   readonly battleValue: number | undefined;
   readonly cost: number | undefined;
 }
@@ -61,15 +60,12 @@ function tryCalculate(
   }
 }
 
-function calculateBattleValueAndCost(
-  editableMech: IEditableMech,
-  equipmentDefinitionsReady: boolean,
-): { battleValue: number | undefined; cost: number | undefined } {
-  if (!equipmentDefinitionsReady) {
-    return { battleValue: undefined, cost: undefined };
-  }
+function calculateBattleValueAndCost(editableMech: IEditableMech): {
+  battleValue: number | undefined;
+  cost: number | undefined;
+} {
   const calculationService = getCalculationService();
-  // Separate so a cost failure does not also discard the BV.
+  // Separate, so a cost failure (registry not ready) does not also drop the BV.
   return {
     battleValue: tryCalculate('BV', () =>
       calculationService.calculateBattleValue(editableMech),
@@ -91,16 +87,17 @@ export function buildBattleMechPreviewProjection(
 ): BattleMechPreviewProjection {
   // Readiness is an explicit projection input because the singleton calculation
   // service's equipment-definition results change when its registry hydrates.
+  // Before readiness (or after a load failure), leave BV and cost undefined
+  // rather than projecting a misleading 0.
   const { walkMP, runMP } = getMovementProfile(
     state.engineRating,
     state.tonnage,
     state.cockpitType,
   );
   const editableMech = buildEditableMech(state, walkMP);
-  const { battleValue, cost } = calculateBattleValueAndCost(
-    editableMech,
-    equipmentDefinitionsReady,
-  );
+  const { battleValue, cost } = equipmentDefinitionsReady
+    ? calculateBattleValueAndCost(editableMech)
+    : { battleValue: undefined, cost: undefined };
   const unitConfig = buildPreviewUnitConfig(
     state,
     walkMP,

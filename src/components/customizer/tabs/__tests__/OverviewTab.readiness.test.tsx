@@ -72,6 +72,31 @@ const unplacedResult = resultOf([
 ]);
 
 describe('Overview build readiness', () => {
+  it('says heat waits for equipment data while it loads, and that it cannot load after a failure', () => {
+    const loading = byId(
+      getReadinessRows({ ...balanced, heatGenerated: undefined }, null),
+    );
+    expect(loading.heat.status).toBe('warning');
+    expect(loading.heat.sentence).toBe(
+      'Heat profile unavailable until equipment data loads.',
+    );
+
+    const failed = byId(
+      getReadinessRows(
+        {
+          ...balanced,
+          heatGenerated: undefined,
+          equipmentDataError: 'weapons/energy-ppc.json: 503',
+        },
+        null,
+      ),
+    );
+    expect(failed.heat.status).toBe('warning');
+    expect(failed.heat.sentence).toBe(
+      "Can't load equipment data; heat profile unavailable.",
+    );
+  });
+
   it('orders errors before warnings and passing rows on every readiness list', () => {
     const rows = getReadinessRows(
       {
@@ -433,34 +458,6 @@ describe('Overview build readiness', () => {
     expect(rows.unplaced.severity).toBe('error');
     expect(rows.unplaced.label).toBe('ER PPC needs a location');
     expect(rows.unplaced.sentence).toBe('Not legal until placed.');
-  });
-
-  it('shows unavailable heat as pending, not OK, and never claims dissipation covers full fire', () => {
-    const unavailable = { ...balanced, heatGenerated: undefined };
-    const rows = byId(getReadinessRows(unavailable, resultOf([])));
-    expect(rows.heat.pending).toBe(true);
-    expect(rows.heat.sentence).toMatch(/unavailable/i);
-    expect(rows.heat.sentence).not.toMatch(/covers a full-fire turn/i);
-    expect(byId(getReadinessRows(balanced, resultOf([]))).heat.pending).toBe(
-      false,
-    );
-
-    render(
-      <BuildReadinessList
-        rows={getReadinessRows(unavailable, null)}
-        status={getReadinessStatus(
-          { errorCount: 0, warningCount: 0, infoCount: 0 },
-          undefined,
-          20,
-        )}
-      />,
-    );
-    const heat = screen.getByTestId('overview-readiness-heat');
-    expect(heat).toHaveTextContent('Pending:');
-    expect(heat).not.toHaveTextContent('OK:');
-    expect(
-      heat.querySelector('[data-readiness-icon="pending"]'),
-    ).not.toBeNull();
   });
 });
 
