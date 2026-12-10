@@ -101,6 +101,26 @@ export interface ICalculationService {
  */
 export class CalculationService implements ICalculationService {
   /**
+   * Equipment cost and weapon heat come from the registry; before it is ready
+   * every lookup misses and the total would be a silent 0. Start a load unless
+   * one already failed (that waits for retry), then throw so callers show
+   * "unavailable".
+   */
+  private requireReadyRegistry(operation: string) {
+    const registry = getEquipmentRegistry();
+    if (!registry.isReady()) {
+      const loadError = registry.getError();
+      if (!loadError) {
+        registry.initialize().catch((error) => {
+          logger.error('Failed to initialize equipment registry', error);
+        });
+      }
+      throw new EquipmentRegistryNotReadyError(operation, loadError);
+    }
+    return registry;
+  }
+
+  /**
    * Calculate all totals for a mech
    */
   calculateTotals = (mech: IEditableMech): IMechTotals => {
@@ -158,7 +178,7 @@ export class CalculationService implements ICalculationService {
     const armorCost =
       armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
 
-    const registry = getEquipmentRegistry();
+    const registry = this.requireReadyRegistry('calculateCost');
     let equipmentCost = 0;
     for (const slot of mech.equipment) {
       const result = registry.lookup(slot.equipmentId);
@@ -197,20 +217,7 @@ export class CalculationService implements ICalculationService {
       : HEAT_SINK_CAPACITY_SINGLE;
     const heatDissipated = mech.heatSinkCount * heatSinkCapacity;
 
-    const registry = getEquipmentRegistry();
-
-    if (!registry.isReady()) {
-      const loadError = registry.getError();
-      if (!loadError) {
-        registry.initialize().catch((error) => {
-          logger.error('Failed to initialize equipment registry', error);
-        });
-      }
-      throw new EquipmentRegistryNotReadyError(
-        'calculateHeatProfile',
-        loadError,
-      );
-    }
+    const registry = this.requireReadyRegistry('calculateHeatProfile');
 
     let weaponHeat = 0;
 

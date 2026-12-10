@@ -37,7 +37,7 @@ describe('CalculationService', () => {
   // Heat reads need weapon data; calculateHeatProfile throws before the
   // registry hydrates instead of reporting a silent 0.
   beforeAll(async () => {
-    await getEquipmentRegistry().initialize();
+    expect(await getEquipmentRegistry().initialize()).toBe('ready');
   });
 
   beforeEach(() => {
