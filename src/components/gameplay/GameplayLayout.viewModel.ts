@@ -107,19 +107,47 @@ export interface IBuildGameplayTokensParams {
   readonly activeUnitId?: string | null;
 }
 
-function deriveTokenVisibility(
-  params: IBuildGameplayTokensParams,
+type ViewerFogParams = Pick<
+  IBuildGameplayTokensParams,
+  'config' | 'playerSide' | 'localFogPlayerId' | 'visibilityState'
+>;
+
+const UNKNOWN_UNIT_INFO = { name: 'Unknown', side: GameSide.Player } as const;
+
+/**
+ * Whether fog hides a unit's live state from the viewer: the rule every
+ * token's `fogStatus` comes from (hidden ⇔ not `'visible'`). Panels and
+ * commands that read a unit's live state use it, so they agree with the map.
+ * Fails closed: under fog, a unit with no live state, or one the roster does
+ * not list (unknown owner), counts as hidden.
+ */
+export function isUnitHiddenFromViewer(
+  params: ViewerFogParams & Pick<IBuildGameplayTokensParams, 'unitInfoLookup'>,
   unitId: string,
-  unitInfo: { readonly name: string; readonly side: GameSide },
+): boolean {
+  const state = params.visibilityState.units[unitId];
+  if (!state) return params.config.fogOfWar === true;
+  return deriveTokenVisibility(
+    params,
+    unitId,
+    params.unitInfoLookup[unitId],
+    state,
+  ).isHidden;
+}
+
+function deriveTokenVisibility(
+  params: ViewerFogParams,
+  unitId: string,
+  unitInfo: { readonly name: string; readonly side: GameSide } | undefined,
   state: IGameSession['currentState']['units'][string],
 ): ITokenVisibility {
   const isFogActive = params.config.fogOfWar === true;
-  const isOwnedSide = unitInfo.side === params.playerSide;
-  const isVisibleEnemy = canPlayerSeeUnit(
-    params.localFogPlayerId,
-    unitId,
-    params.visibilityState,
-  );
+  // A unit the roster does not list has no known owner: under fog it is a
+  // hidden enemy, never the viewer's own or a visible contact.
+  const isOwnedSide = unitInfo?.side === params.playerSide;
+  const isVisibleEnemy =
+    unitInfo !== undefined &&
+    canPlayerSeeUnit(params.localFogPlayerId, unitId, params.visibilityState);
   const isHidden = isFogActive && !isOwnedSide && !isVisibleEnemy;
   return {
     isHidden,
@@ -251,11 +279,13 @@ export function buildGameplayTokens(
       : new Map<string, IFogContactObservation>();
   return Object.entries(params.currentState.units).flatMap(
     ([unitId, state]) => {
-      const unitInfo = params.unitInfoLookup[unitId] || {
-        name: 'Unknown',
-        side: GameSide.Player,
-      };
-      const visibility = deriveTokenVisibility(params, unitId, unitInfo, state);
+      const unitInfo = params.unitInfoLookup[unitId] || UNKNOWN_UNIT_INFO;
+      const visibility = deriveTokenVisibility(
+        params,
+        unitId,
+        params.unitInfoLookup[unitId],
+        state,
+      );
       // Fog contact memory (audit 2026-06-09 G, W5.1a): record the
       // position of every currently-visible fogged enemy; when the
       // contact is later hidden, freeze the ghost at the last OBSERVED

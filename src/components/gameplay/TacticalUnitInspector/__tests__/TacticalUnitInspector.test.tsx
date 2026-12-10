@@ -200,6 +200,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
       />,
     );
@@ -221,6 +222,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
         supplemental={{
           pilotNames: { [FRIENDLY_ID]: 'Mechwarrior Smith' },
@@ -299,6 +301,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{}}
         supplemental={{ pilotNames: { [FRIENDLY_ID]: 'Smith' } }}
       />,
@@ -319,6 +322,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'rough',
         }}
@@ -346,6 +350,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'exact',
         }}
@@ -370,6 +375,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'hidden',
         }}
@@ -405,6 +411,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         opponentVisibilityScopes={{
           [OPPONENT_PLAYER_ID]: 'unknown',
         }}
@@ -431,6 +438,7 @@ describe('TacticalUnitInspector', () => {
         session={session}
         viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
+        fogContact={null}
         // No entry for OPPONENT_PLAYER_ID — should default to 'rough'
         opponentVisibilityScopes={{}}
       />,
@@ -440,5 +448,72 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
     expect(screen.getByTestId('inspector-damage-band')).toBeTruthy();
     expect(screen.queryByTestId('inspector-heat')).toBeNull();
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. Fogged opponent: fog hides it from the viewer right now (2.7.12 S3)
+  // ---------------------------------------------------------------------------
+
+  const FOG_CONTACT = {
+    lastKnown: {
+      position: { q: -2, r: -5 },
+      facing: 3 as unknown as IUnitGameState['facing'],
+    },
+  };
+
+  function renderFogged(tier: 'rough' | 'exact' | 'silhouette' | 'hidden') {
+    return render(
+      <TacticalUnitInspector
+        inspectedUnitId={OPPONENT_ID}
+        session={session}
+        viewerPlayerId={VIEWER_PLAYER_ID}
+        viewerSide={GameSide.Player}
+        opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
+        fogContact={FOG_CONTACT}
+      />,
+    );
+  }
+
+  it.each(['rough', 'exact'] as const)(
+    'shows only identity and the last-known ghost for a fogged opponent at %s tier',
+    (tier) => {
+      const { container } = renderFogged(tier);
+
+      expect(screen.getByTestId('fogged-contact-panel')).toBeTruthy();
+      expect(screen.getByTestId('fogged-contact-status').textContent).toBe(
+        'Last Known: Not in Line of Sight',
+      );
+      expect(screen.getByTestId('fogged-contact-name').textContent).toBe(
+        'Mad Cat Prime',
+      );
+      expect(screen.getByTestId('fogged-contact-hex').textContent).toBe(
+        '-2,-5',
+      );
+      expect(screen.getByTestId('fogged-contact-facing').textContent).toBe(
+        'South',
+      );
+      expect(screen.queryByTestId('inspector-target')).toBeNull();
+      expect(screen.queryByTestId('inspector-damage-band')).toBeNull();
+      expect(screen.queryByTestId('inspector-heat')).toBeNull();
+      expect(container.innerHTML).not.toContain('>7<'); // live heat
+    },
+  );
+
+  it('withholds identity for a fogged opponent at silhouette tier', () => {
+    renderFogged('silhouette');
+
+    expect(screen.getByTestId('fogged-contact-name').textContent).toBe(
+      'Unknown Contact',
+    );
+    expect(document.body.textContent).not.toContain('Mad Cat Prime');
+    expect(document.body.textContent).not.toContain('mad-cat-prime');
+  });
+
+  it('keeps the redacted view for a fogged opponent at hidden tier', () => {
+    renderFogged('hidden');
+
+    expect(screen.getByTestId('inspector-redacted')).toBeTruthy();
+    expect(screen.queryByTestId('fogged-contact-panel')).toBeNull();
+    expect(document.body.textContent).not.toContain('Mad Cat Prime');
   });
 });

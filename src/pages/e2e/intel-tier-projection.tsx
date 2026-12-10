@@ -343,6 +343,7 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
             session={session}
             viewerPlayerId={VIEWER_PLAYER_ID}
             viewerSide={GameSide.Player}
+            fogContact={null}
             opponentVisibilityScopes={opponentVisibilityScopes}
             supplemental={friendlySupplemental}
           />
@@ -371,6 +372,7 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
             session={session}
             viewerPlayerId={VIEWER_PLAYER_ID}
             viewerSide={GameSide.Player}
+            fogContact={null}
             opponentVisibilityScopes={opponentVisibilityScopes}
             supplemental={friendlySupplemental}
           />
