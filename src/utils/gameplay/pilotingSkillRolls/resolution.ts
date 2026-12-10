@@ -161,6 +161,8 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
     neuralInterfaceMode: input.neuralInterfaceMode,
     hasDNICockpitMod: input.hasDNICockpitMod,
     isQuadMek: input.isQuadMek,
+    isTripodMek: input.isTripodMek,
+    destroyedLocations: input.destroyedLocations,
     unitType: input.unitType,
     pilotingSkill,
   });
@@ -241,6 +243,8 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
       neuralInterfaceMode: input.neuralInterfaceMode,
       hasDNICockpitMod: input.hasDNICockpitMod,
       isQuadMek: input.isQuadMek,
+      isTripodMek: input.isTripodMek,
+      destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
     });
     results.push(result);

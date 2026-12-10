@@ -83,6 +83,8 @@ export function projectStandUpPsr({
       neuralInterfaceMode: unitState.neuralInterfaceMode,
       hasDNICockpitMod: unitState.hasDNICockpitMod,
       isQuadMek: unitState.isQuad,
+      isTripodMek: unitState.isTripod,
+      destroyedLocations: unitState.destroyedLocations,
       unitType: unitState.unitType ?? unitType,
       pilotingSkill: unitPiloting,
     },

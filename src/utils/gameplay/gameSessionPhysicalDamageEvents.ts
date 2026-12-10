@@ -9,6 +9,7 @@ import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import {
+  determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
   type IPhysicalAttackResult,
   splitPhysicalDamageIntoClusters,
@@ -138,14 +139,16 @@ function appendDfaAttackerLegDamageEvents(
   }
 
   let currentSession = options.session;
-  let legIndex = 0;
   const legClusters = splitPhysicalDamageIntoClusters(
     result.attackerLegDamagePerLeg * 2,
   );
 
-  for (const clusterDamage of legClusters) {
-    const leg = legIndex % 2 === 0 ? 'left_leg' : 'right_leg';
-    legIndex += 1;
+  legClusters.forEach((clusterDamage, clusterIndex) => {
+    const leg = determineDfaAttackerLegLocation(
+      clusterIndex,
+      options.d6Roller,
+      options.attackerState.isTripod,
+    );
 
     currentSession = appendDamageAppliedEvents({
       session: currentSession,
@@ -153,11 +156,11 @@ function appendDfaAttackerLegDamageEvents(
       unitId: payload.attackerId,
       damageResult: resolveDamagePipeline(
         buildDamageStateFromUnit(options.attackerState),
-        leg as CombatLocation,
+        leg,
         clusterDamage,
       ),
     });
-  }
+  });
 
   return currentSession;
 }

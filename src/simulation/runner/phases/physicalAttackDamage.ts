@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
+  determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
   type IPhysicalDamageCluster,
 } from '@/utils/gameplay/physicalAttacks';
@@ -235,8 +236,13 @@ export function applyDfaAttackerLegDamage(options: {
   optionalRules?: readonly string[];
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
+  const isTripod = options.state.units[options.unitId]?.isTripod;
   return options.clusters.reduce((nextState, clusterDamage, index) => {
-    const leg: CombatLocation = index % 2 === 0 ? 'left_leg' : 'right_leg';
+    const leg = determineDfaAttackerLegLocation(
+      index,
+      options.d6Roller,
+      isTripod,
+    );
     return applyPhysicalDamage({
       state: nextState,
       events: options.events,
