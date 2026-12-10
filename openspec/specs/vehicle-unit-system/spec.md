@@ -650,8 +650,6 @@ The system SHALL maintain clear distinctions between combat and support vehicles
 | Turret         | Standard turret        | Turret available                     |
 | Superheavy     | Over 100 tons flag     | Not applicable                       |
 | Stationary     | Not allowed (min 1 MP) | Allowed (0 MP)                       |
-| Base Cost      | tonnage × 10,000       | tonnage × 5,000                      |
-| Engine Cost    | rating × 5,000         | rating × 2,000                       |
 | BV Formula     | armor × 2.5 × moveMod  | armor × 1.5 × (BAR/10) × moveMod     |
 
 ### Requirement: Vehicle Store Persistence
@@ -673,9 +671,9 @@ The system SHALL persist vehicle state using Zustand with localStorage.
 - **AND** components SHALL access state via `useVehicleStore(selector)` hook
 - **AND** the store API SHALL be accessible via `useVehicleStoreApi()` hook
 
-### Requirement: BV and Cost Calculations
+### Requirement: BV Calculations
 
-The system SHALL calculate Battle Value and C-Bill cost for vehicles.
+The system SHALL calculate Battle Value for vehicles. Unit C-Bill cost is not computed until the MegaMek cost calculators are ported.
 
 #### Scenario: Combat vehicle BV calculation
 
@@ -692,23 +690,6 @@ The system SHALL calculate Battle Value and C-Bill cost for vehicles.
   - Armor BV: `totalArmorPoints × 1.5 × (barRating / 10)`
   - Movement modifier: `1 + cruiseMP × 0.05` (if mobile)
   - Stationary vehicles get no movement modifier
-
-#### Scenario: Combat vehicle cost calculation
-
-- **WHEN** calculating cost for a combat vehicle
-- **THEN** cost SHALL include:
-  - Structure: `tonnage × 10,000`
-  - Engine: `engineRating × 5,000`
-  - Armor: `totalArmorPoints × 10,000`
-
-#### Scenario: Support vehicle cost calculation
-
-- **WHEN** calculating cost for a support vehicle
-- **THEN** cost SHALL include:
-  - Chassis: `tonnage × 5,000`
-  - Engine: `engineRating × 2,000` (if mobile)
-  - Armor: `totalArmorPoints × 5,000 × (barRating / 10)`
-  - Cargo: `cargoCapacity × 1,000`
 
 ### Requirement: Vehicle BV Breakdown on Unit State
 

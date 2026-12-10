@@ -1,7 +1,7 @@
 /**
  * Space Station Unit Handler - Calculation Functions
  *
- * BV and cost calculation methods.
+ * BV calculation and validation methods.
  */
 
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
@@ -21,29 +21,6 @@ export function calculateSpaceStationBV(unit: ISpaceStation): number {
   }
 
   return Math.round(bv);
-}
-
-/**
- * Calculate Space Station cost
- */
-export function calculateSpaceStationCost(unit: ISpaceStation): number {
-  let cost = 0;
-
-  cost += unit.tonnage * 50000;
-  cost += unit.pressurizedModules * 500000;
-  cost += unit.gravDecks * 1000000;
-  cost += unit.dockingCollars * 1000000;
-  cost += unit.totalArmorPoints * 10000;
-
-  if (unit.hasHPG) {
-    cost += 500000000;
-  }
-
-  if (unit.hasKFDrive) {
-    cost += unit.tonnage * 100000;
-  }
-
-  return Math.round(cost);
 }
 
 /**

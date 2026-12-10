@@ -603,37 +603,6 @@ The system SHALL calculate Infantry battle value (BV).
 - **WHEN** calculating total BV
 - **THEN** total BV SHALL be `Math.round(platoonStrength * bvPerSoldier)`
 
-### Requirement: Cost Calculation
-
-The system SHALL calculate Infantry platoon cost in C-Bills.
-
-#### Scenario: Base cost per soldier
-
-- **WHEN** calculating Infantry cost
-- **THEN** base cost per soldier SHALL be `1,000` C-Bills
-
-#### Scenario: Anti-mech training cost
-
-- **WHEN** `hasAntiMechTraining` is `true`
-- **THEN** cost per soldier SHALL increase by `500` C-Bills
-
-#### Scenario: Armor cost modifiers
-
-- **WHEN** `armorKit` is `InfantryArmorKit.CLAN`
-- **THEN** cost per soldier SHALL increase by `2,000` C-Bills
-- **WHEN** `armorKit` is any other non-NONE value
-- **THEN** cost per soldier SHALL increase by `500` C-Bills
-
-#### Scenario: Field gun cost
-
-- **WHEN** the platoon has field guns
-- **THEN** each field gun SHALL add `50,000` C-Bills to total cost
-
-#### Scenario: Total cost calculation
-
-- **WHEN** calculating total cost
-- **THEN** total cost SHALL be `(platoonStrength * costPerSoldier) + (fieldGunCount * 50,000)`
-
 ### Requirement: Customizer UI
 
 The Infantry customizer SHALL provide a simplified single-tab interface.

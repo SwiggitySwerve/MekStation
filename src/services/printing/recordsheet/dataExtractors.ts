@@ -58,7 +58,8 @@ export function extractHeader(
     era: unit.era,
     role: unit.role,
     battleValue: unit.battleValue || 0,
-    cost: unit.cost || 0,
+    // Not available stays absent; 0 would read as a computed zero-C-bill unit.
+    ...(unit.cost !== undefined ? { cost: unit.cost } : {}),
   };
 }
 

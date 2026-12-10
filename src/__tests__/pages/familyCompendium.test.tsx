@@ -71,6 +71,18 @@ it('links the two Tomahawks to distinct detail URLs and shows their types', () =
   expect(screen.getByText('Aerospace')).toBeVisible();
 });
 
+it('omits the unported unit C-Bill price column from the compendium table', () => {
+  render(
+    <UnitsTable
+      units={[{ ...mech, cost: 9_626_000 }, fighter]}
+      sort={{ column: 'chassis', direction: 'asc' }}
+      onSort={() => {}}
+    />,
+  );
+  expect(screen.queryByText('Price')).toBeNull();
+  expect(screen.queryByText(/9\.63M/)).toBeNull();
+});
+
 it('list uses the route family and retains a way to select families', async () => {
   mockRouter.query = { family: 'aerospace' };
   global.fetch = jest.fn().mockResolvedValue({

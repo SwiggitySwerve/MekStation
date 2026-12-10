@@ -123,7 +123,6 @@ export function buildPreviewUnitConfig(
   walkMP: number,
   runMP: number,
   battleValue: number | undefined,
-  cost: number | undefined,
 ): IUnitConfig {
   const crew = buildMechCrew(
     state.configuration,
@@ -180,6 +179,5 @@ export function buildPreviewUnitConfig(
     ),
     enhancements: state.enhancement ? [state.enhancement] : [],
     battleValue,
-    cost,
   };
 }

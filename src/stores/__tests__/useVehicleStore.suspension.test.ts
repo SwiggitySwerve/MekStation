@@ -55,7 +55,6 @@ describe('combat vehicle suspension callers', () => {
       expect(() =>
         handler.calculateWeight({ ...unit, isTrailer: !isTrailer }),
       ).toThrow(/weight is incomplete/);
-      expect(handler.calculateCost(unit)).toBe(200000 + rating * 5000);
     },
   );
 

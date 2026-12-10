@@ -61,10 +61,18 @@ const PRICE_MODIFIER_STEP = 5;
 /** Base price percentage (100% = no markup/discount). */
 const BASE_PRICE_PERCENT = 100;
 
-/** Sample units for simplified market generation. */
+/**
+ * PLACEHOLDER unit prices for simplified campaign market generation.
+ *
+ * These 10 hard-coded `baseCost` figures are temporary campaign-market
+ * placeholders kept solely so existing campaign economy flows continue to work
+ * after retiring the unported unit C-Bill calculators. Replace them with
+ * derived unit costs once the MegaMek unit cost calculators are ported.
+ */
 const SAMPLE_UNITS: ReadonlyArray<{
   id: string;
   name: string;
+  /** Temporary placeholder C-Bill base cost until MegaMek unit cost is ported. */
   baseCost: number;
 }> = [
   { id: 'unit-atlas-as7d', name: 'Atlas AS7-D', baseCost: 9626000 },

@@ -109,12 +109,12 @@ const loadBlock = z.strictObject({
   terms,
   issues: z.array(issue),
   /**
-   * The BV and cost the real PreviewTab hands to the record-sheet renderer (what extractData returns as
-   * header.battleValue and header.cost), read after the status bar in the same store. null = not captured.
-   * Optional so rows written before this field existed still parse.
+   * The BV (and optional cost when present) the real PreviewTab hands to the record-sheet renderer
+   * (what extractData returns as header.battleValue and optional header.cost), read after the status bar in
+   * the same store. null = not captured. Optional so rows written before this field existed still parse.
    */
   preview: z
-    .strictObject({ bv: z.number(), cost: z.number() })
+    .strictObject({ bv: z.number(), cost: z.number().optional() })
     .nullable()
     .optional(),
 });
@@ -281,8 +281,10 @@ const vehicleLoadBlock = z.strictObject({
   /** numericTerms(vehicleBVTerms(breakdown)) (src/utils/construction/vehicle/bvTrace.ts), names unchanged. */
   terms,
   issues: z.array(vehicleIssue),
-  /** The BV and cost the real vehicle preview hands to the record-sheet renderer; null = not captured. */
-  preview: z.strictObject({ bv: z.number(), cost: z.number() }).nullable(),
+  /** The BV (and optional cost) the real vehicle preview hands to the record-sheet renderer; null = not captured. */
+  preview: z
+    .strictObject({ bv: z.number(), cost: z.number().optional() })
+    .nullable(),
 });
 
 const vehicleReopenObservation = vehicleObservation.extend({ terms });

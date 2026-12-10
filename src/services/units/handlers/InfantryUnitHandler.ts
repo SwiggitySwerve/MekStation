@@ -352,34 +352,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
   protected calculateTypeSpecificBV(unit: IInfantry): number {
     return calculateInfantryBVFromUnit(unit).final;
   }
-
-  /**
-   * Calculate Infantry cost
-   */
-  protected calculateTypeSpecificCost(unit: IInfantry): number {
-    // Base cost per soldier
-    let costPerSoldier = 1000;
-
-    // Training cost
-    if (unit.hasAntiMechTraining) {
-      costPerSoldier += 500;
-    }
-
-    // Armor cost
-    if (unit.armorKit === InfantryArmorKit.CLAN) {
-      costPerSoldier += 2000;
-    } else if (unit.armorKit !== InfantryArmorKit.NONE) {
-      costPerSoldier += 500;
-    }
-
-    // Field gun cost
-    let fieldGunCost = 0;
-    for (const _gun of unit.fieldGuns) {
-      fieldGunCost += 50000;
-    }
-
-    return unit.platoonStrength * costPerSoldier + fieldGunCost;
-  }
 }
 
 /**

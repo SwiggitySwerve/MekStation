@@ -78,27 +78,5 @@ describe('SmallCraftUnitHandler', () => {
 
       expect(bvHighArmor).toBeGreaterThan(bvLowArmor);
     });
-
-    it('should calculate cost', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const cost = handler.calculateCost(result.data!.unit);
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should calculate higher cost for larger craft', () => {
-      const docLarge = createMockBlkDocument({ tonnage: 200 });
-      const docSmall = createMockBlkDocument({ tonnage: 100 });
-
-      const resultLarge = handler.parse(docLarge);
-      const resultSmall = handler.parse(docSmall);
-
-      const costLarge = handler.calculateCost(resultLarge.data!.unit);
-      const costSmall = handler.calculateCost(resultSmall.data!.unit);
-
-      expect(costLarge).toBeGreaterThan(costSmall);
-    });
   });
 });

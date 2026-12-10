@@ -137,7 +137,7 @@ it('extracts the final record-sheet table from the saved and reloaded missing-ha
     parseUnit(saved),
     false,
   );
-  const config = buildPreviewUnitConfig(reloaded, 4, 6, 1334, 0);
+  const config = buildPreviewUnitConfig(reloaded, 4, 6, 1334);
   const rows = extractCriticals(config);
   for (const location of [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
     expect(
