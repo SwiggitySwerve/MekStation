@@ -154,9 +154,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      # Exact versions and wheel hashes for jsonschema's whole closure; no
+      # live resolution (--no-deps: the file lists every dependency).
       - name: Install Python schema-bridge deps
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: pip install jsonschema
+        run: python -m pip install --require-hashes --no-deps -r scripts/ci/schema-bridge-requirements.txt
 
       # Parallelize independent read-only checks into 3 background lanes on the
       # 4-vCPU runner while the foreground steps run on the remaining core.
@@ -720,17 +722,18 @@ jobs:
       # tsrs side-check: advisory only. continue-on-error and the step
       # timeouts keep it from ever failing this job, so it never blocks
       # Lint and Test. Gated off pull_request to keep PR wall time under 5 min.
+      # tools/tsrs/package-lock.json pins the whole tree (no live resolution).
       - name: Install isolated pinned tsrs (advisory)
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 5
-        run: npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tsrs" tsrs@0.18.0-ts7.1.0-dev.20260929
+        run: npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund
 
       - name: Compare TS7 and verified tsrs diagnostics (advisory)
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs "$RUNNER_TEMP/tsrs"
+        run: node scripts/qc/tsrs-side-check.mjs tools/tsrs
 
   # Four shards. jest.config.js uses every vCPU in CI (Lane B), and
   # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
@@ -1065,6 +1068,14 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
         run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/data
+
+      # Each test that passed only on retry becomes a warning annotation at
+      # its spec line and a row in the job summary; Playwright's github
+      # reporter shows it only as a failure annotation on a green job. A
+      # report this shard did not write is skipped. Never fails the job.
+      - name: Report E2E retry-passes
+        if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
+        run: node scripts/playwright/report-retry-passes.mjs e2e-timings/gates.json e2e-timings/library-smoke.json e2e-timings/data.json
 
       - name: Upload E2E durations and test census
         if: always() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true')

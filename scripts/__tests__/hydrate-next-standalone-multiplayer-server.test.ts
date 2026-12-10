@@ -389,6 +389,55 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     });
   });
 
+  it('hard-links public and src into the image and copies everything else', () => {
+    const tmpRoot = makeTempRoot();
+    prepareStandaloneFixture(tmpRoot);
+
+    const result = runHydrator(tmpRoot);
+
+    expect(result.status).toBe(0);
+    const sameFile = (relative: string) => {
+      const source = fs.statSync(path.join(tmpRoot, relative), {
+        bigint: true,
+      });
+      const image = fs.statSync(
+        path.join(tmpRoot, '.next/standalone', relative),
+        { bigint: true },
+      );
+      return source.ino === image.ino && source.dev === image.dev;
+    };
+    expect(sameFile('public/data/units/battlemechs/index.json')).toBe(true);
+    expect(sameFile('src/index.ts')).toBe(true);
+    expect(sameFile('node_modules/tsx/index.js')).toBe(false);
+    expect(sameFile('scripts/data-migration/megamek-bv-cache.json')).toBe(
+      false,
+    );
+    const staticSource = fs.statSync(
+      path.join(tmpRoot, '.next/static/chunks/app.js'),
+      { bigint: true },
+    );
+    const staticImage = fs.statSync(
+      path.join(tmpRoot, '.next/standalone/.next/static/chunks/app.js'),
+      { bigint: true },
+    );
+    expect(staticImage.ino).not.toBe(staticSource.ino);
+
+    // Removing the image (Next's clean, the set-aside deleter) keeps the checkout.
+    fs.rmSync(path.join(tmpRoot, '.next/standalone'), {
+      recursive: true,
+      force: true,
+    });
+    expect(
+      fs.readFileSync(
+        path.join(tmpRoot, 'public/data/units/battlemechs/index.json'),
+        'utf8',
+      ),
+    ).toBe('[]');
+    expect(fs.readFileSync(path.join(tmpRoot, 'src/index.ts'), 'utf8')).toBe(
+      'export {};',
+    );
+  });
+
   it('copies every file src imports from outside src, transitively, into the standalone tree', () => {
     // The multiplayer runtime loads src through tsx inside .next/standalone, so
     // a src import into scripts/ must exist there too. #2655's catalogLoader

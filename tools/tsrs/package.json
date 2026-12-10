@@ -1,0 +1,8 @@
+{
+  "name": "mekstation-tsrs",
+  "private": true,
+  "description": "Lockfile-pinned tsrs for the advisory side-check. Install with npm ci --prefix tools/tsrs; scripts/qc/tsrs-side-check.mjs reads it from tools/tsrs.",
+  "dependencies": {
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}
