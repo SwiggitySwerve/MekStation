@@ -28,8 +28,8 @@ export interface BattleMechPreviewProjection {
   readonly unitConfig: IUnitConfig;
   readonly walkMP: number;
   readonly runMP: number;
-  readonly battleValue: number;
-  readonly cost: number;
+  readonly battleValue: number | undefined;
+  readonly cost: number | undefined;
 }
 
 export function getMovementProfile(
@@ -47,20 +47,33 @@ export function getMovementProfile(
   };
 }
 
-function calculateBattleValueAndCost(editableMech: IEditableMech): {
-  battleValue: number;
-  cost: number;
-} {
+/** A failed calculation is unavailable (undefined), never a silent 0. */
+function tryCalculate(
+  label: string,
+  calculate: () => number,
+): number | undefined {
   try {
-    const calculationService = getCalculationService();
-    return {
-      battleValue: calculationService.calculateBattleValue(editableMech),
-      cost: calculationService.calculateCost(editableMech),
-    };
+    return calculate();
   } catch (error) {
-    logger.warn('Failed to calculate BV/cost:', error);
-    return { battleValue: 0, cost: 0 };
+    logger.warn(`Failed to calculate ${label}:`, error);
+    return undefined;
   }
+}
+
+function calculateBattleValueAndCost(editableMech: IEditableMech): {
+  battleValue: number | undefined;
+  cost: number | undefined;
+} {
+  const calculationService = getCalculationService();
+  // Separate, so a cost failure (registry not ready) does not also drop the BV.
+  return {
+    battleValue: tryCalculate('BV', () =>
+      calculationService.calculateBattleValue(editableMech),
+    ),
+    cost: tryCalculate('cost', () =>
+      calculationService.calculateCost(editableMech),
+    ),
+  };
 }
 
 /**
@@ -70,17 +83,21 @@ function calculateBattleValueAndCost(editableMech: IEditableMech): {
  */
 export function buildBattleMechPreviewProjection(
   state: PreviewUnitState,
-  _equipmentDefinitionsReady = true,
+  equipmentDefinitionsReady = true,
 ): BattleMechPreviewProjection {
   // Readiness is an explicit projection input because the singleton calculation
   // service's equipment-definition results change when its registry hydrates.
+  // Before readiness (or after a load failure), leave BV and cost undefined
+  // rather than projecting a misleading 0.
   const { walkMP, runMP } = getMovementProfile(
     state.engineRating,
     state.tonnage,
     state.cockpitType,
   );
   const editableMech = buildEditableMech(state, walkMP);
-  const { battleValue, cost } = calculateBattleValueAndCost(editableMech);
+  const { battleValue, cost } = equipmentDefinitionsReady
+    ? calculateBattleValueAndCost(editableMech)
+    : { battleValue: undefined, cost: undefined };
   const unitConfig = buildPreviewUnitConfig(
     state,
     walkMP,

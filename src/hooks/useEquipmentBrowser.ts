@@ -245,9 +245,15 @@ export function useEquipmentBrowser(
     setError(null);
 
     try {
-      // Initialize the equipment service (loads from JSON with fallback)
-      await getEquipmentLookupService().initialize();
-      const items = getEquipmentLookupService().getAllEquipment();
+      const lookup = getEquipmentLookupService();
+      await lookup.initialize();
+      const loadResult = lookup.getLoadResult();
+      if (loadResult && !loadResult.success) {
+        setEquipment([]);
+        setError(loadResult.errors[0] || "Can't load equipment catalog data");
+        return;
+      }
+      const items = lookup.getAllEquipment();
       setEquipment(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load equipment');

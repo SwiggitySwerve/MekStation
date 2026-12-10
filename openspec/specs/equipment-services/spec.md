@@ -643,9 +643,9 @@ The system SHALL load equipment definitions from JSON files at runtime.
 - **THEN** `loadOfficialEquipmentSource` SHALL discover files from
   `public/data/equipment/official/index.json` when that index is available
 - **AND** load every mapped JSON file into the loader category maps
-- **AND** when the index or a category map is unavailable, recover with the
-  matching `EquipmentLoaderConfig` default file list as a separate recovery
-  case; a present category map remains topology authority
+- **AND** when the index or any category map is unavailable or not an object,
+  fail the load (`success: false`) rather than substituting a default file
+  list; the index is the only topology authority
 - **AND** return IEquipmentLoadResult with success, itemsLoaded, errors, and
   warnings
 

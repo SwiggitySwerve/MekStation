@@ -38,12 +38,17 @@ export async function listQuickGameSavedDesigns(): Promise<
 export async function loadQuickGameSavedDesign(
   id: string,
 ): Promise<IQuickGameUnitRequest> {
-  await getEquipmentLookupService().initialize();
-  if ((await getEquipmentRegistry().initialize()) !== 'ready') {
+  const registry = getEquipmentRegistry();
+  const outcome = await registry.initialize();
+  if (outcome !== 'ready') {
     throw new SavedQuickGameDesignError(
-      'Equipment loading was interrupted. Retry the saved design.',
+      outcome === 'interrupted'
+        ? 'Equipment loading was interrupted. Retry the saved design.'
+        : (registry.getError()?.message ??
+            "Can't load equipment data. Retry the saved design."),
     );
   }
+  await getEquipmentLookupService().initialize();
   const adapted = await adaptUnit(id);
   const definition = adapted?.customUnitDefinition;
   if (!adapted || !definition) {
