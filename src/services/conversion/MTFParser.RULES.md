@@ -18,3 +18,11 @@ Old documents without this map retain global structure behavior. Do not infer
 donor types from critical slots or rewrite old saves/catalogs. The unit JSON
 Schema owns canonical structure and location identities; generated Zod is
 produced by `scripts/generate-zod-schemas.mjs`.
+
+# Numeric fields
+
+`parseMtfInteger` (`MTFParser.types.ts`) owns integer fields read by the API
+importer: armor, mass, walk/jump MP, era and base chassis heat sinks. A value
+with no leading integer refuses the file with `<field>: '<value>' is not a
+number`, as `MtfFile.java:241-243` refuses on `NumberFormatException`; the
+importer answers 400. Values with a leading integer keep parseInt's reading.

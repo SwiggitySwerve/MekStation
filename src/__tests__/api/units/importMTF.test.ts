@@ -342,6 +342,34 @@ it.each([
   },
 );
 
+it.each([
+  ['LA armor', 'abc'],
+  ['RTC armor', 'abc'],
+  ['mass', 'abc'],
+  ['walk mp', 'abc'],
+  ['jump mp', 'abc'],
+  ['era', 'abc'],
+  ['Base Chassis Heat Sinks', 'abc'],
+])(
+  'refuses a non-numeric %s with 400 naming the field',
+  async (field, value) => {
+    const pattern = new RegExp(`^${field}:.*$`, 'im');
+    const sourceText = pattern.test(text)
+      ? text.replace(pattern, `${field}:${value}`)
+      : `${text}\n${field}:${value}`;
+    const res = await post({ sourceFormat: 'mtf', sourceText });
+    expect(res._getStatusCode()).toBe(400);
+    expect(parseImportResponse(res)).toMatchObject({
+      success: false,
+      error: {
+        message: 'MTF source parsing failed',
+        validationErrors: [`${field}: '${value}' is not a number`],
+      },
+    });
+    expect(getUnitRepository().list()).toHaveLength(0);
+  },
+);
+
 it('retains unsupported source diagnostics rather than admitting substituted fields', async () => {
   const unsupported = fixtures.rows.find((row) =>
     row.fields.Config.includes('FrankenMek'),

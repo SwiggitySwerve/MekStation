@@ -30,3 +30,19 @@ export function parseField(
   }
   return undefined;
 }
+
+/** A numeric MTF field with no integer value. The pinned loader refuses the
+ * file (Integer.parseInt throws; MtfFile.java:241-243). */
+export class MtfNumberFormatError extends Error {}
+
+/**
+ * Integer value of a numeric MTF field. Keeps parseInt's reading of every
+ * value that has a leading integer; a value without one is refused rather
+ * than passed on as NaN.
+ */
+export function parseMtfInteger(value: string, field: string): number {
+  const parsed = parseInt(value, 10);
+  if (Number.isNaN(parsed))
+    throw new MtfNumberFormatError(`${field}: '${value}' is not a number`);
+  return parsed;
+}
