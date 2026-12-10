@@ -133,7 +133,8 @@ function workerHarness(
     open: jest.fn(async (name: string) => cacheFor(name)),
     keys: jest.fn(async () => [...storage.keys()]),
     delete: jest.fn(async (name: string) => storage.delete(name)),
-    // Like CacheStorage.match, a named lookup never creates the cache.
+    // Only the named lookup is modelled; like CacheStorage.match, it never
+    // creates the cache.
     match: jest.fn(
       async (request: WorkerRequest, { cacheName }: { cacheName: string }) =>
         storage.has(cacheName) ? cacheFor(cacheName).match(request) : undefined,
@@ -726,9 +727,15 @@ describe('build-scoped chunk caching and deployment', () => {
     ]);
     const dev = workerHarness(null, 'development', storage, ['dev-tab'], {
       reportedBuilds: { 'dev-tab': 'development' },
+      holdTimers: true,
     });
     await dev.lifecycle('install');
-    await dev.lifecycle('activate');
+    const settled = await Promise.race([
+      dev.lifecycle('activate').then(() => 'SETTLED'),
+      new Promise((resolve) => setTimeout(() => resolve('WAITING'), 50)),
+    ]);
+    expect(settled).toBe('SETTLED');
+    expect(dev.reportWaits).toEqual([]);
     expect([...storage.keys()]).toEqual(['mekstation-static-unversioned']);
   });
 

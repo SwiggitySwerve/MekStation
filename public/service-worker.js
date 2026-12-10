@@ -94,12 +94,12 @@ async function cleanOldCaches({ waitForAnswers }) {
   const unreported = clients.filter(
     (client) => !readyClients.has(client.id) && !oldBuildClients.has(client.id),
   );
-  if (unreported.length > 0) {
+  // Without a build id no page can confirm, and old caches are never read.
+  if (BUILD_ID && unreported.length > 0) {
     unreported.forEach((client) =>
       client.postMessage({ type: 'REPORT_BUILD' }),
     );
-    // Without a build id no page can confirm, and old caches are never read.
-    if (!waitForAnswers && BUILD_ID) return;
+    if (!waitForAnswers) return;
     await waitForReports(unreported.map((client) => client.id));
     clients = await self.clients.matchAll({ type: 'window' });
   }
