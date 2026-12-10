@@ -2106,3 +2106,11 @@ test.describe('library persistence and printing', () => {
     });
   }
 });
+
+// TEMPORARY (W1.2-mainpushselect proof, never merged): fails on the first
+// attempt and passes on retry, so PR Checks reports one E2E retry-pass.
+test('TEMPORARY retry-pass proof for report-retry-passes', () => {
+  expect(test.info().retry, 'fails on the first attempt only').toBeGreaterThan(
+    0,
+  );
+});
