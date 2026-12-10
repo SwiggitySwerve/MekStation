@@ -187,6 +187,7 @@ export const requiredWorkflowJobContracts = [
       'Run data- and flow-keyed regression specs':
         "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
+      'Report E2E retry-passes': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
     },
     setupAction: {
       uses: './.github/actions/setup-node-and-install',

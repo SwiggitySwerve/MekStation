@@ -47,6 +47,14 @@ The wrapper overrides step-level `PLAYWRIGHT_HTML_OUTPUT_DIR` and
 total wall time, so after-run samples count the listing overhead (up to six
 collections per shard) as well as browser/server time and job setup.
 
+After the suites, each E2E shard runs `report-retry-passes.mjs` on its
+`e2e-timings/SUITE.json` reports. Every test that passed only on retry
+(Playwright status `flaky`) becomes a `::warning` annotation titled
+`E2E retry-pass (SUITE)` at its spec and test line, and a row in the job
+summary (suite, spec:line, test, attempts, first failure line). A shard with
+none adds one `No E2E retry-passes` line. A report the shard did not write is
+skipped, an unreadable one is a notice, and the step never fails the job.
+
 ## Nightly suite set
 
 `ci-e2e-plan.mjs` also owns the Nightly suite (`nightlySuites`): one single-worker
