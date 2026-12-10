@@ -25,8 +25,7 @@
  */
 import type { StateStorage } from 'zustand/middleware';
 
-import { scanLifecycleRequirement } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import { exceedsReaderLevel } from '@/types/campaign/ContractLifecycleRules';
+import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleReaderGate';
 
 import { clientSafeStorage } from './clientSafeStorage';
 
@@ -183,8 +182,7 @@ function isProtectedKey(name: string): boolean {
 }
 
 function needsSlot(envelope: Envelope): boolean {
-  const scan = scanLifecycleRequirement(bodyOf(envelope));
-  return scan.unreadable || exceedsReaderLevel(scan.required);
+  return bodyHoldsInertContract(bodyOf(envelope));
 }
 
 /** Whether a value read from an old key has content an older tab could have added. */

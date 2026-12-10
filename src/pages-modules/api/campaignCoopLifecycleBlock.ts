@@ -11,10 +11,9 @@
  */
 import type { NextApiResponse } from 'next';
 
-import { scanLifecycleRequirement } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import { initializeApiDatabase } from '@/pages-modules/api/routeHelpers';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { exceedsReaderLevel } from '@/types/campaign/ContractLifecycleRules';
 
 export const COOP_LIFECYCLE_BLOCKED_CODE = 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED';
 export const COOP_LIFECYCLE_BLOCKED_REASON =
@@ -22,18 +21,18 @@ export const COOP_LIFECYCLE_BLOCKED_REASON =
 
 /**
  * True when the start was refused and the response is already sent.
- * With no database there is no stored campaign to read, the same structural
- * convention the creation checkpoint ports use.
+ * The match route may be the first request a server sees, so the database is
+ * opened here the way the campaign routes open it; if it cannot be opened the
+ * start fails closed with that route helper's 500.
  */
 export function refuseCoopStartOnLifecycleCampaign(
   res: NextApiResponse,
   campaignId: string,
 ): boolean {
-  if (!getSQLiteService().isInitialized()) return false;
+  if (!initializeApiDatabase(res)) return true;
   const stored = readCampaign(campaignId);
   if (stored.kind !== 'ok') return false;
-  const scan = scanLifecycleRequirement(stored.record.body);
-  if (!scan.unreadable && !exceedsReaderLevel(scan.required)) return false;
+  if (!bodyHoldsInertContract(stored.record.body)) return false;
   res.status(409).json({
     error:
       'This campaign has contracts that use newer rules, and co-op sessions do not support them yet. You can keep playing it solo, or wait for a version that supports both. Nothing was changed.',

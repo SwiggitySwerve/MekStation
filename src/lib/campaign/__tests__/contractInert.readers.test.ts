@@ -244,4 +244,28 @@ describe('one predicate owner (census)', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it('no file outside the owners decides inertness from a raw scan or the reader level', () => {
+    // Callers holding a body ask `bodyHoldsInertContract`; callers holding a
+    // contract ask `isContractInert`. A second copy of the rule (AGENTS.md
+    // invariant 1) shows up as one of these.
+    const OWNERS = new Set([
+      'types/campaign/ContractLifecycleRules.ts',
+      'lib/campaign/persistence/lifecycleReaderGate.ts',
+    ]);
+    const offenders: string[] = [];
+    for (const file of walk(srcRoot)) {
+      const rel = path.relative(srcRoot, file).split(path.sep).join('/');
+      if (OWNERS.has(rel)) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      if (
+        /\bexceedsReaderLevel\s*\(/.test(text) ||
+        /\bscanLifecycleRequirement\s*\(/.test(text) ||
+        /\bscan\.unreadable\b/.test(text)
+      ) {
+        offenders.push(rel);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

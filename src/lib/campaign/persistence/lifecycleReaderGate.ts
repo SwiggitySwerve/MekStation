@@ -12,6 +12,7 @@ import {
   LIFECYCLE_RULES_READER_MAX,
   LIFECYCLE_RULES_REQUEST_HEADER,
   SHIPPED_LIFECYCLE_READER,
+  isContractInert,
   requiredLifecycleReaderVersion,
 } from '@/types/campaign/ContractLifecycleRules';
 
@@ -89,6 +90,17 @@ export function scanLifecycleRequirement(body: unknown): ILifecycleScan {
     else if (needed > required) required = needed;
   }
   return { required, unreadable };
+}
+
+/**
+ * Whether a campaign body holds any contract this build must carry inert: the
+ * body-level form of `isContractInert`, for callers that hold a stored body
+ * rather than a contract (co-op start, the local-storage seam).
+ */
+export function bodyHoldsInertContract(body: unknown): boolean {
+  return contractVersions(body).some((lifecycleRulesVersion) =>
+    isContractInert({ lifecycleRulesVersion }),
+  );
 }
 
 /** The header a client sends on every request that serves or accepts a campaign body. */

@@ -188,6 +188,21 @@ describe('co-op session start on a campaign holding contract rules above the rea
     });
   });
 
+  it('refuses when the database is not open yet: the route opens it, as the campaign routes do', async () => {
+    const campaignId = await persistCampaign(2);
+    // A fresh server process: the match route is the first request, so nothing
+    // has opened the database that holds the stored campaign.
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(dir, 'coop.db') });
+    expect(getSQLiteService().isInitialized()).toBe(false);
+    const result = await call(coopCreateBody(campaignId));
+    expect(result.statusCode).toBe(409);
+    expect(result.body).toMatchObject({
+      code: 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED',
+    });
+    expect(getCampaignHostRegistry().liveEntryFor(campaignId)).toBeNull();
+  });
+
   it('control: a campaign with no such contract starts as before', async () => {
     const campaignId = await persistCampaign(undefined, true);
     const result = await call(coopCreateBody(campaignId));
