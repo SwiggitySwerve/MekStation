@@ -49,8 +49,8 @@ import {
   ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
   MECH_CONSTRUCTION_MULTIPLIER,
 } from './constructionConstants';
+import { IEditableMech } from './editableMech.types';
 import { buildEditableMechBVInput } from './editableMechProjection';
-import { IEditableMech } from './MechBuilderService';
 
 /**
  * Mech totals summary

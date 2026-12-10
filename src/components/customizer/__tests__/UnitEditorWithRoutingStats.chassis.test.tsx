@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 
 import { chassisDesign } from '@/services/construction/__tests__/editableMechProjection.chassis.test-helpers';
 import { buildEditableMechBVInput } from '@/services/construction/editableMechProjection';

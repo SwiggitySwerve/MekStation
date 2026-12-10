@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { chassisDesign } from '@/services/construction/__tests__/editableMechProjection.chassis.test-helpers';
