@@ -7,22 +7,39 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 
+let mockHeatThrows = false;
+
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: jest.fn(() => ({ isReady: true })),
 }));
 jest.mock('@/services/construction/CalculationService', () => ({
   getCalculationService: () => ({
     calculateBattleValue: () => 2000,
-    calculateHeatProfile: () => ({
-      heatGenerated: 29,
-      heatDissipated: 10,
-      netHeat: 19,
-      alphaStrikeHeat: 27,
-      movementHeat: 2,
-      movementMode: 'running',
-    }),
+    calculateHeatProfile: () => {
+      if (mockHeatThrows) {
+        throw new Error('Equipment registry is not ready');
+      }
+      return {
+        heatGenerated: 29,
+        heatDissipated: 10,
+        netHeat: 19,
+        alphaStrikeHeat: 27,
+        movementHeat: 2,
+        movementMode: 'running',
+      };
+    },
   }),
 }));
+
+beforeEach(() => {
+  mockHeatThrows = false;
+  jest.mocked(useEquipmentRegistry).mockReturnValue({
+    isReady: true,
+    recheckReady: jest.fn(),
+    error: null,
+    retry: jest.fn(),
+  });
+});
 
 function input(configuration = MechConfiguration.BIPED) {
   const state = createNewUnitStore({
@@ -89,7 +106,13 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   const { result, rerender } = renderHook(() =>
     useUnitEditorRoutingStats(values),
   );
-  expect(result.current.unitStats.battleValue).toBe(0);
+  expect(result.current.unitStats.battleValue).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.battleValue).toBeUndefined();
+  expect(result.current.unitStats.heatUnavailable).toBe(true);
+  expect(result.current.unitStats.heatGenerated).toBeUndefined();
+  expect(result.current.unitStats.heatGeneration).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(true);
+  expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
   jest.mocked(useEquipmentRegistry).mockReturnValue({
     isReady: true,
     recheckReady: jest.fn(),
@@ -98,10 +121,25 @@ test('cold-loaded definitions refresh BV and heat without a unit edit', () => {
   });
   rerender();
   expect(result.current.unitStats.battleValue).toBe(2000);
+  expect(result.current.mobileLoadoutStats.battleValue).toBe(2000);
+  expect(result.current.unitStats.heatUnavailable).toBe(false);
   expect(result.current.unitStats.heatGenerated).toBe(29);
+  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(false);
+  expect(result.current.mobileLoadoutStats.heatGenerated).toBe(29);
   expect(result.current.unitStats.heatGeneration).toMatchObject({
     alphaStrikeHeat: 27,
     movementHeat: 2,
     movementMode: 'running',
   });
+});
+
+test('marks heat as unavailable rather than 0 when calculateHeatProfile throws', () => {
+  mockHeatThrows = true;
+  const values = input();
+  const { result } = renderHook(() => useUnitEditorRoutingStats(values));
+  expect(result.current.unitStats.heatUnavailable).toBe(true);
+  expect(result.current.unitStats.heatGenerated).toBeUndefined();
+  expect(result.current.unitStats.heatGeneration).toBeUndefined();
+  expect(result.current.mobileLoadoutStats.heatUnavailable).toBe(true);
+  expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
 });

@@ -14,6 +14,7 @@ import {
   getBudgetFill,
   STAT_STATUS_FILL_COLOR,
   STAT_STATUS_TEXT_CLASS,
+  UNAVAILABLE_VALUE,
   type StatStatus,
 } from './unitStatStatus';
 
@@ -172,7 +173,8 @@ export function MovementStat({
 
 interface BudgetStatProps {
   label: string;
-  current: number;
+  /** Undefined while unavailable: shows {@link UNAVAILABLE_VALUE}, empty bar. */
+  current: number | undefined;
   max: number;
   /** Display text for the current value. */
   format?: (value: number) => string;
@@ -205,7 +207,8 @@ export function BudgetStat({
   phoneDetail = false,
 }: BudgetStatProps): React.ReactElement {
   const tooltipId = useId();
-  const currentText = format(current);
+  const currentText =
+    current === undefined ? UNAVAILABLE_VALUE : format(current);
   const maxText = `${formatMax(max)}${unit ? ` ${unit}` : ''}`;
   return (
     <div
@@ -238,7 +241,7 @@ export function BudgetStat({
             className={workbenchStyles.budgetFill}
             data-status={status}
             style={{
-              width: `${getBudgetFill(current, max) * 100}%`,
+              width: `${getBudgetFill(current ?? 0, max) * 100}%`,
               background: STAT_STATUS_FILL_COLOR[status],
             }}
           />

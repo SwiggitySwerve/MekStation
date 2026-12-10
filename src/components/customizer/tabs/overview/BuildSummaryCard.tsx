@@ -8,6 +8,7 @@ import {
   getHeatStatus,
   getWeightStatus,
   STAT_STATUS_TEXT_CLASS,
+  UNAVAILABLE_VALUE,
 } from '@/components/customizer/shared/unitStatStatus';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { formatTons } from '@/utils/formatting';
@@ -127,13 +128,15 @@ export function BuildSummaryCard({
             label="Heat"
             testId="overview-stat-heat"
             caption={
-              stats.heatGeneration
-                ? describeHeatSources(stats.heatGeneration)
-                : 'At Full Fire'
+              stats.heatGenerated === undefined
+                ? 'Unavailable'
+                : stats.heatGeneration
+                  ? describeHeatSources(stats.heatGeneration)
+                  : 'At Full Fire'
             }
           >
             <span className={STAT_STATUS_TEXT_CLASS[heatStatus]}>
-              {stats.heatGenerated}
+              {stats.heatGenerated ?? UNAVAILABLE_VALUE}
             </span>
             <span className="text-text-theme-secondary text-sm font-normal">
               {' '}

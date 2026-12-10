@@ -37,11 +37,18 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 }));
 
 // Mock the useEquipmentRegistry hook
+let mockRegistryReady = true;
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({ isReady: true, recheckReady: jest.fn() }),
+  useEquipmentRegistry: () => ({
+    isReady: mockRegistryReady,
+    recheckReady: jest.fn(),
+  }),
 }));
 
 describe('useEquipmentCalculations', () => {
+  beforeEach(() => {
+    mockRegistryReady = true;
+  });
   beforeAll(async () => {
     // Initialize equipment loader and registry
     const loader = getEquipmentLoader();
@@ -76,6 +83,32 @@ describe('useEquipmentCalculations', () => {
   test('recovers missing imported weapon heat from the loaded definition', () => {
     const equipment = [createMockEquipment({ heat: 0 })];
     const { result } = renderHook(() => useEquipmentCalculations(equipment));
+    expect(result.current.heatUnavailable).toBe(false);
+    expect(result.current.totalHeat).toBe(3);
+    expect(
+      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
+    ).toBe(3);
+  });
+
+  test('marks weapon heat unavailable instead of adding 0 before registry hydration', () => {
+    mockRegistryReady = false;
+    const equipment = [createMockEquipment({ heat: 0 })];
+    const { result, rerender } = renderHook(() =>
+      useEquipmentCalculations(equipment),
+    );
+    expect(result.current.heatUnavailable).toBe(true);
+    expect(result.current.totalHeat).toBeUndefined();
+    expect(
+      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,
+    ).toBeUndefined();
+    expect(
+      result.current.byCategory[EquipmentCategory.ENERGY_WEAPON]
+        .heatUnavailable,
+    ).toBe(true);
+
+    mockRegistryReady = true;
+    rerender();
+    expect(result.current.heatUnavailable).toBe(false);
     expect(result.current.totalHeat).toBe(3);
     expect(
       result.current.byCategory[EquipmentCategory.ENERGY_WEAPON].heat,

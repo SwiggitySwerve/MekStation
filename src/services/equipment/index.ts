@@ -23,6 +23,8 @@ export {
   type IEquipmentLookupResult,
 } from './EquipmentRegistry';
 
+export { EquipmentRegistryNotReadyError } from './EquipmentRegistryNotReadyError';
+
 export {
   EquipmentNameMapper,
   getEquipmentNameMapper,

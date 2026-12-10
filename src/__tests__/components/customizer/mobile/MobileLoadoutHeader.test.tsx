@@ -57,6 +57,17 @@ describe('MobileLoadoutHeader', () => {
       render(<MobileLoadoutHeader {...defaultProps} />);
       expect(screen.getByText('1,500')).toBeInTheDocument();
     });
+
+    it('renders em-dash instead of 0 when heat and BV are unavailable', () => {
+      const stats = createStats({
+        heatGenerated: undefined,
+        heatUnavailable: true,
+        battleValue: undefined,
+      });
+      render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
+      expect(screen.getAllByText('—')).toHaveLength(2);
+      expect(screen.queryByText('0')).not.toBeInTheDocument();
+    });
   });
 
   describe('Overage Indicators', () => {

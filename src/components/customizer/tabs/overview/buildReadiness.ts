@@ -33,6 +33,7 @@ import {
   getSlotFillStatus,
   getStatusNotes,
   getWeightStatus,
+  HEAT_UNAVAILABLE_TEXT,
   type StatStatus,
 } from '@/components/customizer/shared/unitStatStatus';
 import {
@@ -87,7 +88,8 @@ export interface ReadinessInput {
   readonly criticalSlotsPending?: number;
   readonly armorPoints: number;
   readonly maxArmorPoints: number;
-  readonly heatGenerated: number;
+  /** Undefined while equipment data is unavailable. */
+  readonly heatGenerated: number | undefined;
   readonly heatDissipation: number;
   readonly equipmentCount: number;
   /** Instance ids of mounted equipment without assigned critical slots. */
@@ -399,7 +401,10 @@ export function getReadinessRows(
         id: 'heat',
         label: heatTitle ?? 'Heat',
         status: heatStatus,
-        sentence: heatSentence(heatStatus, heatTitle !== null),
+        sentence:
+          input.heatGenerated === undefined
+            ? HEAT_UNAVAILABLE_TEXT
+            : heatSentence(heatStatus, heatTitle !== null),
         tabId: 'structure',
       },
       heatIssues,
@@ -426,7 +431,7 @@ export function getReadinessRows(
  */
 export function getReadinessStatus(
   validation: BuildStatusCounts,
-  heatGenerated: number,
+  heatGenerated: number | undefined,
   heatDissipation: number,
 ): BuildStatusSummary {
   return getBuildStatusSummary(

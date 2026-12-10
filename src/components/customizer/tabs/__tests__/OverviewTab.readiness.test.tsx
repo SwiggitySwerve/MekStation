@@ -434,6 +434,15 @@ describe('Overview build readiness', () => {
     expect(rows.unplaced.label).toBe('ER PPC needs a location');
     expect(rows.unplaced.sentence).toBe('Not legal until placed.');
   });
+
+  it('marks heat readiness as unavailable instead of claiming dissipation covers full fire', () => {
+    const rows = byId(
+      getReadinessRows({ ...balanced, heatGenerated: undefined }, resultOf([])),
+    );
+    expect(rows.heat.status).toBe('normal');
+    expect(rows.heat.sentence).toMatch(/unavailable/i);
+    expect(rows.heat.sentence).not.toMatch(/covers a full-fire turn/i);
+  });
 });
 
 describe('Overview tonnage breakdown', () => {

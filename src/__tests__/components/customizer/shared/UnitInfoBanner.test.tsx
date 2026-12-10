@@ -362,6 +362,24 @@ describe('UnitInfoBanner', () => {
 
     expect(screen.getByText('-')).toBeInTheDocument();
   });
+
+  it('renders an em-dash instead of 0 when heat is unavailable', () => {
+    const stats = createStats({
+      heatGenerated: undefined,
+      heatUnavailable: true,
+      heatDissipation: 20,
+      heatGeneration: undefined,
+    });
+    render(<UnitInfoBanner stats={stats} />);
+
+    const heatCell = screen.getByTestId('unit-info-stat-heat');
+    expect(heatCell).toHaveTextContent('— / 20');
+    expect(heatCell).not.toHaveTextContent('0 / 20');
+    expect(heatCell).toHaveAttribute(
+      'title',
+      expect.stringMatching(/unavailable/i),
+    );
+  });
   it('keeps seven cells, with movement and conditional Run+ in one, in the compact workbench', () => {
     const { rerender } = render(
       <UnitInfoBanner stats={createStats()} compact />,

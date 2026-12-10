@@ -11,6 +11,7 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { EngineType } from '@/types/construction/EngineType';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
@@ -46,17 +47,7 @@ import {
 import { buildEditableMechBVInput } from './editableMechProjection';
 import { IEditableMech } from './MechBuilderService';
 
-/**
- * Thrown when a heat read runs before the equipment registry hydrates.
- * Weapon heat comes from the registry, so an answer then would be a
- * silent 0; callers gate on readiness and show "unavailable" instead.
- */
-export class EquipmentRegistryNotReadyError extends Error {
-  constructor(operation: string) {
-    super(`Equipment registry is not ready: ${operation} needs weapon data`);
-    this.name = 'EquipmentRegistryNotReadyError';
-  }
-}
+export { EquipmentRegistryNotReadyError };
 
 /**
  * Mech totals summary
@@ -111,6 +102,22 @@ export interface ICalculationService {
  * Calculation Service implementation
  */
 export class CalculationService implements ICalculationService {
+  /**
+   * Equipment cost and weapon heat come from the registry; before it hydrates
+   * every lookup misses and the total would be a silent 0. Start hydration and
+   * throw so callers show "unavailable".
+   */
+  private requireReadyRegistry(operation: string) {
+    const registry = getEquipmentRegistry();
+    if (!registry.isReady()) {
+      registry.initialize().catch((error) => {
+        logger.error('Failed to initialize equipment registry', error);
+      });
+      throw new EquipmentRegistryNotReadyError(operation);
+    }
+    return registry;
+  }
+
   /**
    * Calculate all totals for a mech
    */
@@ -169,7 +176,7 @@ export class CalculationService implements ICalculationService {
     const armorCost =
       armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
 
-    const registry = getEquipmentRegistry();
+    const registry = this.requireReadyRegistry('calculateCost');
     let equipmentCost = 0;
     for (const slot of mech.equipment) {
       const result = registry.lookup(slot.equipmentId);
@@ -208,14 +215,7 @@ export class CalculationService implements ICalculationService {
       : HEAT_SINK_CAPACITY_SINGLE;
     const heatDissipated = mech.heatSinkCount * heatSinkCapacity;
 
-    const registry = getEquipmentRegistry();
-
-    if (!registry.isReady()) {
-      registry.initialize().catch((error) => {
-        logger.error('Failed to initialize equipment registry', error);
-      });
-      throw new EquipmentRegistryNotReadyError('calculateHeatProfile');
-    }
+    const registry = this.requireReadyRegistry('calculateHeatProfile');
 
     let weaponHeat = 0;
 

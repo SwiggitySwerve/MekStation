@@ -165,35 +165,30 @@ export function useUnitEditorRoutingStats(
     [projectionInput, calculations.walkMP],
   );
 
+  // Before definitions load, or when a calculation fails, BV and heat are
+  // unavailable (undefined), never a silent 0.
   const battleValue = useMemo(() => {
+    if (!registryReady) return undefined;
     try {
-      return registryReady
-        ? getCalculationService().calculateBattleValue(editableMech)
-        : 0;
+      return getCalculationService().calculateBattleValue(editableMech);
     } catch (error) {
       logger.warn('Failed to calculate BV:', error);
-      return 0;
+      return undefined;
     }
   }, [registryReady, editableMech]);
 
   const heatProfile = useMemo(() => {
-    const unavailable = {
-      heatGenerated: 0,
-      heatDissipated: calculations.totalHeatDissipation,
-      netHeat: -calculations.totalHeatDissipation,
-      alphaStrikeHeat: 0,
-      movementHeat: 0,
-      movementMode: 'running' as const,
-    };
+    if (!registryReady) return undefined;
     try {
-      return registryReady
-        ? getCalculationService().calculateHeatProfile(editableMech)
-        : unavailable;
+      return getCalculationService().calculateHeatProfile(editableMech);
     } catch (error) {
       logger.warn('Failed to calculate heat profile:', error);
-      return unavailable;
+      return undefined;
     }
-  }, [registryReady, editableMech, calculations.totalHeatDissipation]);
+  }, [registryReady, editableMech]);
+  const heatUnavailable = heatProfile === undefined;
+  const heatDissipation =
+    heatProfile?.heatDissipated ?? calculations.totalHeatDissipation;
 
   const maxRunMP = useMemo(() => {
     const equipmentNames = equipment.map((item) => item.name);
@@ -243,8 +238,9 @@ export function useUnitEditorRoutingStats(
       criticalSlotsPlaced: totalSlotsUsed - slotPlacement.pendingSlots,
       criticalSlotsPending: slotPlacement.pendingSlots,
       unplacedItemCount: slotPlacement.unplacedItems,
-      heatGenerated: heatProfile.heatGenerated,
-      heatDissipation: heatProfile.heatDissipated,
+      heatGenerated: heatProfile?.heatGenerated,
+      heatUnavailable,
+      heatDissipation,
       heatGeneration: heatProfile,
       battleValue,
       validationStatus: validation.status,
@@ -268,6 +264,8 @@ export function useUnitEditorRoutingStats(
       totalSlots,
       slotPlacement,
       heatProfile,
+      heatUnavailable,
+      heatDissipation,
       battleValue,
     ],
   );
@@ -281,8 +279,9 @@ export function useUnitEditorRoutingStats(
       weightMax: tonnage,
       slotsUsed: totalSlotsUsed,
       slotsMax: totalSlots,
-      heatGenerated: heatProfile.heatGenerated,
-      heatDissipation: heatProfile.heatDissipated,
+      heatGenerated: heatProfile?.heatGenerated,
+      heatUnavailable,
+      heatDissipation,
       battleValue,
       equipmentCount: equipment.length,
       unassignedCount,
@@ -294,6 +293,8 @@ export function useUnitEditorRoutingStats(
     totalSlotsUsed,
     totalSlots,
     heatProfile,
+    heatUnavailable,
+    heatDissipation,
     battleValue,
   ]);
 

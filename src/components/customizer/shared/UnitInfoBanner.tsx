@@ -60,7 +60,10 @@ export interface UnitStats {
   criticalSlotsPending?: number;
   /** Mounted items that are not placed yet. */
   unplacedItemCount?: number;
-  heatGenerated: number;
+  /** Undefined while equipment data is unavailable; never a stand-in 0. */
+  heatGenerated: number | undefined;
+  /** True exactly when `heatGenerated` is undefined. */
+  heatUnavailable?: boolean;
   heatDissipation: number;
   heatGeneration?: IHeatGeneration;
   battleValue?: number;

@@ -100,13 +100,27 @@ export function describeSlotFill(fill: ISlotFill, withItems = true): string {
   return `${placed} of ${fill.total} slots filled \u00b7 ${pending} pending${itemNote}.`;
 }
 
-/** Heat generated at full fire beyond dissipation; zero when in budget. */
-export function getHeatExcess(generated: number, dissipation: number): number {
+/** Readout text for a value that is not known yet; never a stand-in 0. */
+export const UNAVAILABLE_VALUE = '—';
+
+/** Why heat shows {@link UNAVAILABLE_VALUE}. */
+export const HEAT_UNAVAILABLE_TEXT =
+  'Heat unavailable until equipment data loads.';
+
+/**
+ * Heat generated at full fire beyond dissipation; zero when in budget or
+ * when heat is unavailable (`generated` undefined).
+ */
+export function getHeatExcess(
+  generated: number | undefined,
+  dissipation: number,
+): number {
+  if (generated === undefined) return 0;
   return Math.max(0, generated - dissipation);
 }
 
 export function getHeatStatus(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
 ): StatStatus {
   return getHeatExcess(generated, dissipation) > 0 ? 'warning' : 'normal';
@@ -145,10 +159,11 @@ export function describeHeatExcess(excess: number): string {
 
 /** Full heat explanation for the readout's tooltip and accessible name. */
 export function describeHeat(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
   generation?: IHeatGeneration,
 ): string {
+  if (generated === undefined) return HEAT_UNAVAILABLE_TEXT;
   const excess = getHeatExcess(generated, dissipation);
   const balance = `${describeHeatBalance(generated, dissipation, generation)}.`;
   return excess > 0 ? `${balance} ${describeHeatExcess(excess)}` : balance;
@@ -159,12 +174,12 @@ export function describeHeat(
  * shown and points to the heat sinks; it is not a validation result.
  */
 export function getHeatNote(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
   generation?: IHeatGeneration,
 ): ValidationNote | null {
   const excess = getHeatExcess(generated, dissipation);
-  if (excess === 0) return null;
+  if (generated === undefined || excess === 0) return null;
   return {
     id: 'heat-over-dissipation',
     label: 'Runs Hot',
@@ -184,7 +199,7 @@ export function getHeatNote(
  * status surface takes them from here.
  */
 export function getStatusNotes(
-  heatGenerated: number,
+  heatGenerated: number | undefined,
   heatDissipation: number,
   generation?: IHeatGeneration,
 ): ValidationNote[] {

@@ -29,6 +29,8 @@ let mockRegistryReady = false;
 let mockCanvasUnitConfig: IUnitConfig | undefined;
 let mockToolbarUnitConfig: IUnitConfig | undefined;
 let mockCalculatedMech: IEditableMech | undefined;
+let mockCalculateBVCalled = false;
+let mockCalculateCostCalled = false;
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: mockRegistryReady }),
@@ -37,10 +39,14 @@ jest.mock('@/hooks/useEquipmentRegistry', () => ({
 jest.mock('@/services/construction/CalculationService', () => ({
   getCalculationService: () => ({
     calculateBattleValue: (mech: IEditableMech) => {
+      mockCalculateBVCalled = true;
       mockCalculatedMech = mech;
-      return mockRegistryReady ? 1234 : 0;
+      return 1234;
     },
-    calculateCost: () => (mockRegistryReady ? 5_000_000 : 0),
+    calculateCost: () => {
+      mockCalculateCostCalled = true;
+      return 5_000_000;
+    },
   }),
 }));
 
@@ -114,6 +120,8 @@ describe('PreviewTab', () => {
     );
     storeState.bvContext = undefined;
     mockCalculatedMech = undefined;
+    mockCalculateBVCalled = false;
+    mockCalculateCostCalled = false;
     storeState.role = 'Juggernaut';
     mockRegistryReady = false;
     mockCanvasUnitConfig = undefined;
@@ -126,12 +134,20 @@ describe('PreviewTab', () => {
   it('shares one projection with canvas and toolbar and refreshes on registry readiness', () => {
     const { rerender } = render(<PreviewTab />);
 
-    expect(screen.getByTestId('preview-bv')).toHaveTextContent('0');
+    expect(mockCalculateBVCalled).toBe(false);
+    expect(mockCalculateCostCalled).toBe(false);
+    expect(mockCanvasUnitConfig?.battleValue).toBeUndefined();
+    expect(mockCanvasUnitConfig?.cost).toBeUndefined();
+    expect(screen.getByTestId('preview-bv')).toHaveTextContent('');
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
 
     mockRegistryReady = true;
     rerender(<PreviewTab />);
 
+    expect(mockCalculateBVCalled).toBe(true);
+    expect(mockCalculateCostCalled).toBe(true);
+    expect(mockCanvasUnitConfig?.battleValue).toBe(1234);
+    expect(mockCanvasUnitConfig?.cost).toBe(5_000_000);
     expect(screen.getByTestId('preview-bv')).toHaveTextContent('1234');
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
   });
