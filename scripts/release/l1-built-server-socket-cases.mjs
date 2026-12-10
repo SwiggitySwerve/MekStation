@@ -3,7 +3,8 @@
  * frozen, A2/B import read-only. Real sockets only: no source host, /api/e2e, test mode or mocks. Credentials ride
  * the bearer header or WS subprotocol, never a URL, and are registered with the harness redactor before use.
  * Amended 2026-12-10 (W1.2-l1proofrot, branch fix/l1-proof-auth-wording): credential-foreign-refused and spectator-cannot-act assert
- * e6bb5b718's fixed public refusal wording with no diagnostic or player id in the frame; reachability fixtures follow 9c8ad3931.
+ * e6bb5b718's fixed public refusal wording with no diagnostic or player id in the frame; reachability fixtures follow 9c8ad3931;
+ * callbacks-exercised asserts 1cefff1b8's boot sweep: the stale spectator is refused and registers again before reconnecting.
  */
 import { webcrypto } from 'node:crypto';
 import WebSocket from 'ws';
@@ -196,6 +197,17 @@ export async function exerciseCallbacks(ctx, baseline) {
   const persisted = row?.status === 'active' && row.fogOfWar === false && row.seats.some((seat) => seat.kind === 'spectator' && seat.occupant === baseline.identities.watcher.playerId);
   ctx.check(persisted, 'callbacks-exercised', 'offline lineage does not show the spectator match', lineage);
   await ctx.restart();
+  // Since 1cefff1b8 boot recovery releases every spectator seat (no socket survives a restart): the stale spectator is
+  // refused at admission and registers again before attaching, as the spectate page does since 7ce9b660b.
+  const { watcher } = baseline.identities;
+  const stale = await openSocket(ctx, watcher, baseline.matchId, { label: 'watcher-stale' });
+  const staleClose = await stale.waitFor((m) => m.kind === 'Close', 'stale spectator Close').then((r) => r.frame, () => null);
+  const staleError = stale.frames.find((f) => f.parsed?.kind === 'Error')?.parsed ?? null;
+  stale.close();
+  const staleRefused = staleError?.code === 'AUTH_REJECTED' && staleError.reason === 'admission refused: no-active-membership' && staleClose?.code === 'AUTH_REJECTED' && staleClose.reason === 'not an active member of this match' && !stale.frames.some((f) => f.parsed?.kind === 'ReplayStart');
+  ctx.check(staleRefused, 'callbacks-exercised', 'stale spectator seat survived the restart', { error: staleError, close: staleClose });
+  const again = await api(ctx, 'POST', `/api/multiplayer/matches/${baseline.matchId}/spectate`, watcher);
+  ctx.check(again.status === 201 && again.json?.slotId === 'spectator-1', 'callbacks-exercised', 'spectator could not register again after the restart', again);
   const replayed = replayEvents((await ctx.reconnect(baseline.conns.spectator)).replay);
   const kept = ctx.pid !== pid && baseline.replayed.every((r) => replayed.some((x) => x.event.id === r.event.id));
   verify(ctx, kept, 'callbacks-exercised', 'reconnect after restart lost public facts', { stoppedPid: pid, restartedPid: ctx.pid, eventCount: row.eventCount, replayTypes: replayed.map((r) => r.event.type) });
