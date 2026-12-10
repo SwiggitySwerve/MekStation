@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3087,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 8,

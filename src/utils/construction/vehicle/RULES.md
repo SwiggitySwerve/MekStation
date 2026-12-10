@@ -392,6 +392,12 @@ approximations remain outside this rating correction.
 The converter's support-VTOL discriminator and broader BLK engine ordinal
 semantics remain separate work; this slice adds no engine-code table.
 
+`supportSizeClass.json` holds the support size facts `engine.ts` owns
+(`isSmallSupportVehicle` / `getSupportVehicleSizeIndex`): the under-5 t small cut
+and the Medium ceiling per movement mode, EntityWeightClass.java:76-97.
+`blk_vehicle_converter.py:get_weight_class` reads the same table to write the
+catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`.
+
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.
 SupportTank and LargeSupportTank retain single/dual turrets even with zero armor;

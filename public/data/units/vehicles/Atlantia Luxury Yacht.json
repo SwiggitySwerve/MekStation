@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2890,
   "tonnage": 190,
-  "weightClass": "SUPERHEAVY",
+  "weightClass": "MEDIUM_SUPPORT",
   "motionType": "Naval",
   "movement": {
     "cruiseMP": 3,

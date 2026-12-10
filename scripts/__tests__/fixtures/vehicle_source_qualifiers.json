@@ -227,7 +227,7 @@
         "era": "SUCCESSION_WARS",
         "year": 3015,
         "tonnage": 0.75,
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "motionType": "Hover",
         "movement": {
           "cruiseMP": 14,
@@ -390,7 +390,7 @@
         "era": "CLAN_INVASION",
         "year": 3059,
         "tonnage": 56,
-        "weightClass": "HEAVY",
+        "weightClass": "LARGE_SUPPORT",
         "motionType": "VTOL",
         "movement": {
           "cruiseMP": 6,
@@ -492,7 +492,7 @@
         "era": "SUCCESSION_WARS",
         "year": 2870,
         "tonnage": 55,
-        "weightClass": "HEAVY",
+        "weightClass": "MEDIUM",
         "motionType": "Wheeled",
         "movement": {
           "cruiseMP": 5,
@@ -595,7 +595,7 @@
         "era": "SUCCESSION_WARS",
         "year": 3001,
         "tonnage": 0.5,
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "motionType": "Wheeled",
         "movement": {
           "cruiseMP": 4,

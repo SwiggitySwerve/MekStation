@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2322,
   "tonnage": 0.23,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Naval",
   "movement": {
     "cruiseMP": 12,
