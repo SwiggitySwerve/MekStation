@@ -1,8 +1,4 @@
-import {
-  getCalculationService,
-  getMechBuilderService,
-  getValidationService,
-} from './construction';
+import { getCalculationService, getValidationService } from './construction';
 import {
   getEquipmentLoader,
   getEquipmentNameMapper,
@@ -38,9 +34,6 @@ export const services = {
     },
   },
   construction: {
-    get builder() {
-      return getMechBuilderService();
-    },
     get validation() {
       return getValidationService();
     },

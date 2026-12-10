@@ -19,6 +19,10 @@ import {
   getAerospaceWeightClass,
   isAerospaceOrCapitalUnitType,
 } from '@/utils/construction/aerospace/weightClass';
+import {
+  getVehicleWeightClass,
+  isVehicleUnitType,
+} from '@/utils/construction/vehicle/weightClass';
 import { logger } from '@/utils/logger';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
@@ -62,6 +66,8 @@ export interface RawUnitIndexEntry {
   year?: number;
   unitType?: string;
   subType?: string;
+  /** Support-vehicle rows only: their size class depends on the movement mode. */
+  motionType?: string;
   role?: string;
   rulesLevel?: string;
   cost?: number;
@@ -109,9 +115,14 @@ export function mapRawIndexEntry(
     throw new Error('Invalid unit index row');
   }
   const unitType = unitTypeFromRaw(raw);
+  if (unitType === UnitType.SUPPORT_VEHICLE && !raw.motionType) {
+    throw new Error(`Support vehicle index row "${raw.id}" has no motionType`);
+  }
   const weightClass = isAerospaceOrCapitalUnitType(unitType)
     ? getAerospaceWeightClass(raw.tonnage, { unitType, subType: raw.subType })
-    : getUnitIndexWeightClass(raw.tonnage);
+    : isVehicleUnitType(unitType)
+      ? getVehicleWeightClass(raw.tonnage, unitType, raw.motionType ?? '')
+      : getUnitIndexWeightClass(raw.tonnage);
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,
@@ -144,17 +155,33 @@ export function mapRawIndexRows(
   rows: readonly RawUnitIndexEntry[],
   family: UnitFamily = 'battlemechs',
 ): IUnitIndexEntry[] {
-  const entries: IUnitIndexEntry[] = [];
-  rows.forEach((raw, position) => {
-    try {
-      entries.push(mapRawIndexEntry(raw, family));
-    } catch (error) {
-      const id = (raw as Partial<RawUnitIndexEntry> | null)?.id ?? '?';
-      const reason = error instanceof Error ? error.message : String(error);
-      logger.warn(`Skipping unit index row ${position} "${id}": ${reason}`);
-    }
-  });
+  const entries = mapRowsSkippingFailures(rows, 'unit index row', (raw) =>
+    mapRawIndexEntry(raw, family),
+  );
   if (rows.length > 0 && entries.length === 0)
     throw new Error(`Canonical ${family} index has no usable rows`);
+  return entries;
+}
+
+/**
+ * Map rows one at a time. A row whose mapping throws is skipped and logged once
+ * with its position and id, so one bad row never empties a list. Also used by
+ * the custom unit lists (a saved support vehicle the weight-class owner refuses).
+ */
+export function mapRowsSkippingFailures<Row, Entry>(
+  rows: readonly Row[],
+  label: string,
+  map: (row: Row) => Entry,
+): Entry[] {
+  const entries: Entry[] = [];
+  rows.forEach((row, position) => {
+    try {
+      entries.push(map(row));
+    } catch (error) {
+      const id = (row as { id?: unknown } | null)?.id ?? '?';
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.warn(`Skipping ${label} ${position} "${String(id)}": ${reason}`);
+    }
+  });
   return entries;
 }

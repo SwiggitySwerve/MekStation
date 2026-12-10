@@ -160,22 +160,20 @@ const saveState = (state: VehicleState) =>
 /**
  * Library state each clean legacy draft keeps once crew is derived. Measured on main
  * 5d7fc9b81 (3.2-vd 4a/control-receipt-drift.txt): besides crew (excluded by F1) the ONLY
- * receipt drift is vehicleEditor.weightClass. The draft pick does not persist it and
- * restore re-derives it with the factory's bands, while the receipt kept the mapper's
- * class. That is other drift, so 4a must NOT make those receipts match: they stay S1's
- * honest 'saved-older-writer', still clean (isModified false). Root cause is ROADMAP row
- * 3.2-wc (OPEN, out of 4a): three getVehicleWeightClass copies with two band sets
- * (unitHandlerShared.ts → getUnitIndexWeightClass vs vehicleState.ts and
- * useVehicleStore.helpers.ts ≤19 Light / ≤39 Medium); it needs the pinned oracle and one owner.
+ * receipt drift was vehicleEditor.weightClass (two band sets in three copies). ROADMAP
+ * 3.2.9/3.2.7 gave the class one owner and made it derived: the receipt's saved class is
+ * never read back, so neither fingerprint compares it (lead's A5 call). A2 alone keeps
+ * other drift: its receipt predates the saved Mixed armor side (row 2.1.5,
+ * componentTechBases.armor), so it stays an honest 'saved-older-writer'.
  */
 const CLEAN_LIBRARY_STATE: Readonly<Record<string, string>> = {
-  'A1-enyo-xr': 'saved-older-writer', // weightClass Medium | Heavy
-  'A2-cardinal-raf': 'saved-older-writer', // weightClass Medium | Heavy
-  'B1-ac2-primitive': 'saved-older-writer', // weightClass Medium | Heavy
-  'C1-scorpion': 'saved-older-writer', // weightClass Light | Medium
+  'A1-enyo-xr': 'matched', // receipt weightClass Medium; derived Medium
+  'A2-cardinal-raf': 'saved-older-writer', // componentTechBases.armor
+  'B1-ac2-primitive': 'matched', // receipt Medium; derived Medium Support
+  'C1-scorpion': 'matched', // receipt Light; derived Light
   'C2-aithon': 'matched', // no drift besides crew
-  'C3-aeron': 'saved-older-writer', // weightClass Light | Medium
-  'C4-air-car': 'saved-older-writer', // weightClass Medium | Heavy
+  'C3-aeron': 'matched', // receipt Light; derived Light
+  'C4-air-car': 'matched', // receipt Medium; derived Medium Support
   'C5-boreas-prime': 'matched', // no drift besides crew
   'tank80-clean-crew0': 'matched', // only crew differs
 };

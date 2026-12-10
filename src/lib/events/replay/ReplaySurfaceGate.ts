@@ -21,6 +21,8 @@
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
+
 import type { LegacySourceAttributionCode } from './ReplayLegacySourceAdapters';
 import type { ReplayQuarantineReason } from './ReplayQuarantineRegistry';
 
@@ -42,6 +44,7 @@ import { classifyReplayFailure } from './ReplayQuarantineRegistry';
 import { UnsupportedReplayHistoryError } from './ReplaySchemaRegistry';
 
 export type ReplaySurfaceBlockReason =
+  | 'reload-required'
   | LegacySourceAttributionCode
   | ReplayQuarantineReason;
 
@@ -223,6 +226,22 @@ export function gateReplaySurfaceHistory(
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       accepted.push(envelope);
     } catch (error) {
+      if (error instanceof ReplayFidelityVersionError) {
+        blocked.push(
+          Object.freeze({
+            index,
+            sequence,
+            reason:
+              error.code === 'reload-required'
+                ? 'reload-required'
+                : 'invalid-payload',
+            eventType,
+            evidenceDigest: boundEvidenceDigest,
+            message: error.message,
+          }),
+        );
+        continue;
+      }
       if (error instanceof LegacySourceAttributionError) {
         blocked.push(
           Object.freeze({

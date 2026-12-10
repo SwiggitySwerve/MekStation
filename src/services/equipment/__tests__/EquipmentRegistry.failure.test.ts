@@ -7,7 +7,7 @@
  * and must retry cleanly on the next initialize().
  */
 
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 
 import { CalculationService } from '@/services/construction/CalculationService';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
