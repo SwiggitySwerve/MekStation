@@ -7,6 +7,8 @@ import { parse } from 'yaml';
 
 import {
   checkBudgetPolicy,
+  DRAFT_SCOPE_DESCRIPTION,
+  E2E_JOB_PREFIX,
   guardOutcome,
   STALE_REF_REMEDY,
 } from './budget-approval.mjs';
@@ -14,8 +16,10 @@ import { reconcileBudgetStatuses } from './budget-reconcile.mjs';
 import { BUDGET_RAISE_LABEL } from './garden-approval.mjs';
 import {
   approvedRaise,
+  draftRunJobs,
   finalState,
   fixture,
+  fullRunJobs,
   lcg,
   NEW_HEAD,
   OTHER_LABEL,
@@ -221,14 +225,174 @@ test('a requested ready run holds Lint and Test pending over the draft run green
       `${label}: ${JSON.stringify(required)}`,
     );
   }
-  // The completed draft run's own publisher still reports its green.
+  // The completed draft run's own publisher holds pending too: its green
+  // never ran E2E, Simulation or Build Test on this head.
   f.github.rest.actions.listWorkflowRuns = async () => ({
     data: { workflow_runs: [draftRun] },
+  });
+  f.github.rest.actions.listJobsForWorkflowRunAttempt = async () => ({
+    data: draftRunJobs(),
   });
   f.statuses.length = 0;
   await policy({ ...args, sourceRunId: draftRun.id });
   assert.equal(f.statuses.at(-1).context, 'Lint and Test');
-  assert.equal(f.statuses.at(-1).state, 'success');
+  assert.equal(f.statuses.at(-1).state, 'pending');
+  assert.equal(f.statuses.at(-1).description, DRAFT_SCOPE_DESCRIPTION);
+});
+
+test('a completed draft-scope run publishes pending, never success, whatever the PR draft state now', async () => {
+  // #3502: draft run 48426318500 finished green and its publisher wrote
+  // `Lint and Test` success; for ~18 s after `gh pr ready` that green made
+  // the PR CLEAN with E2E, Simulation and Build Test never run on the head.
+  for (const draftNow of [true, false]) {
+    for (const [label, jobs] of [
+      ['E2E skipped on the ready gate', draftRunJobs()],
+      [
+        'no E2E job listed',
+        {
+          total_count: 1,
+          jobs: [
+            {
+              name: 'Lint and Test',
+              status: 'completed',
+              conclusion: 'success',
+            },
+          ],
+        },
+      ],
+      [
+        'one shard skipped',
+        (() => {
+          const listing = fullRunJobs();
+          listing.jobs.find((job) => job.name === 'E2E (3/4)').conclusion =
+            'skipped';
+          return listing;
+        })(),
+      ],
+      [
+        'incomplete listing',
+        { ...fullRunJobs(), total_count: fullRunJobs().total_count + 1 },
+      ],
+      ['malformed listing', { total_count: 0 }],
+    ]) {
+      const f = fixture();
+      f.pull.draft = draftNow;
+      const { data: runs } = await f.github.rest.actions.listWorkflowRuns();
+      runs.workflow_runs[0].run_attempt = 3;
+      // Newer than the triggering run 7: the scope is read from the listed run.
+      runs.workflow_runs[0].id = 9;
+      f.github.rest.actions.listWorkflowRuns = async () => ({ data: runs });
+      const requests = [];
+      f.github.rest.actions.listJobsForWorkflowRunAttempt = async (args) => {
+        requests.push(args);
+        return { data: jobs };
+      };
+      const result = await policy({
+        github: f.github,
+        owner: 'o',
+        repo: 'r',
+        number: 1,
+        sourceRunId: 7,
+      });
+      const at = `${label}, PR draft now ${draftNow}`;
+      assert.equal(result.allowed, true, at);
+      const required = f.statuses.filter((s) => s.context === 'Lint and Test');
+      assert.ok(required.length > 0, at);
+      assert.ok(
+        required.every((s) => s.state === 'pending'),
+        `${at}: ${JSON.stringify(required)}`,
+      );
+      assert.equal(required.at(-1).description, DRAFT_SCOPE_DESCRIPTION, at);
+      // The scope is read from the source run's own attempt.
+      assert.deepEqual(requests, [
+        { owner: 'o', repo: 'r', run_id: 9, attempt_number: 3, per_page: 100 },
+      ]);
+    }
+  }
+});
+
+test('a full-scope run still publishes success and a red run still publishes failure', async () => {
+  const run = (f) =>
+    policy({ github: f.github, owner: 'o', repo: 'r', number: 1 });
+  // Ready run 48427305015's shape: every E2E shard ran.
+  const ready = fixture();
+  await run(ready);
+  assert.equal(
+    finalState(ready.statuses, RUN_HEAD, 'Lint and Test'),
+    'success',
+  );
+  assert.equal(
+    ready.statuses.at(-1).description,
+    'Budget policy passed; primary check success',
+  );
+  // A red run is failure, draft scope or not.
+  for (const jobs of [draftRunJobs, fullRunJobs]) {
+    const failedRun = fixture();
+    failedRun.github.rest.actions.listJobsForWorkflowRunAttempt = async () => ({
+      data: jobs(),
+    });
+    const { data: runs } =
+      await failedRun.github.rest.actions.listWorkflowRuns();
+    runs.workflow_runs[0].conclusion = 'failure';
+    failedRun.github.rest.actions.listWorkflowRuns = async () => ({
+      data: runs,
+    });
+    await run(failedRun);
+    assert.equal(
+      finalState(failedRun.statuses, RUN_HEAD, 'Lint and Test'),
+      'failure',
+    );
+    const failedCheck = fixture();
+    failedCheck.github.rest.actions.listJobsForWorkflowRunAttempt =
+      async () => ({ data: jobs() });
+    const { data: checks } = await failedCheck.github.rest.checks.listForRef();
+    checks.check_runs[0].conclusion = 'failure';
+    failedCheck.github.rest.checks.listForRef = async () => ({ data: checks });
+    await run(failedCheck);
+    assert.equal(
+      finalState(failedCheck.statuses, RUN_HEAD, 'Lint and Test'),
+      'failure',
+    );
+  }
+});
+
+test('reconciliation never upgrades a draft-scope run to success', async () => {
+  const f = fixture();
+  f.github.rest.actions.listJobsForWorkflowRunAttempt = async () => ({
+    data: draftRunJobs(),
+  });
+  const result = await policy({
+    github: f.github,
+    owner: 'o',
+    repo: 'r',
+    number: 1,
+    reconcile: true,
+  });
+  assert.equal(result.checksInProgress, true);
+  assert.ok(
+    !f.statuses.some(
+      (s) => s.context === 'Lint and Test' && s.state === 'success',
+    ),
+    JSON.stringify(f.statuses),
+  );
+});
+
+test('E2E is the PR Checks job gated on `ready` alone, so its skip marks a draft-scope run', () => {
+  const { jobs } = parse(
+    readFileSync('.github/workflows/pr-checks.yml', 'utf8'),
+  );
+  const e2e = Object.entries(jobs).filter(([, job]) =>
+    job.name?.startsWith(E2E_JOB_PREFIX),
+  );
+  assert.deepEqual(
+    e2e.map(([id]) => id),
+    ['e2e'],
+  );
+  assert.equal(jobs.e2e.if, "needs.detect-changes.outputs.ready == 'true'");
+  assert.equal(
+    jobs['detect-changes'].outputs.ready,
+    "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}",
+  );
 });
 
 test('dependency growth without its label is report-only and publishes success (PARITY-PLAN §193.2)', async () => {

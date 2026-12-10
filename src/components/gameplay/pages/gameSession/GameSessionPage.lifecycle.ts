@@ -2,9 +2,9 @@ import type { NextRouter } from 'next/router';
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { MatchLogPrefixVerdict } from '@/lib/p2p/matchLogPrefix';
 import type { IGameSession } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { toastHelpers } from '@/components/shared/Toast';
 import { useP2PPeerPresence } from '@/hooks/useP2PPeerPresence';
@@ -21,7 +21,7 @@ interface GameSessionLifecycleParams {
   readonly routeId: string | null;
   readonly matchId: string | null;
   readonly session: IGameSession | null;
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly isSpectatorMode: boolean;
   readonly isCompletedForRedirect: boolean;
   readonly isCampaignBound: boolean;
@@ -35,7 +35,7 @@ export const ACTIVE_INTERACTIVE_BATTLE_UNLOAD_MESSAGE =
 export function shouldWarnBeforeInteractiveBattleUnload(params: {
   readonly routeId: string | null;
   readonly session: IGameSession | null;
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly isSpectatorMode: boolean;
 }): boolean {
   return Boolean(

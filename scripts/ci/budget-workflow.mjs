@@ -221,12 +221,36 @@ export function projectTimingLimits(config, workflow) {
   return { jobsMs, ...reportingLimits(config) };
 }
 
-/** A job-level `if:` is null or a conjunction of detect-changes gates. */
+// GitHub reports a matrix job whose leg was never acquired as `abandoned`.
+const RETRY_IF =
+  /^!cancelled\(\) && (.+) && \(needs\.([\w-]+)\.result == 'cancelled' \|\| needs\.\2\.result == 'abandoned'\)$/;
+
+/**
+ * A retry job's `if:` is `!cancelled() && <detect-changes gates> &&
+ * (needs.<job>.result == 'cancelled' || needs.<job>.result == 'abandoned')`;
+ * returns that job id, else null.
+ */
+export function jobRetryOf(job) {
+  if (typeof job.if !== 'string') return null;
+  const match = RETRY_IF.exec(job.if);
+  if (!match) return null;
+  const needs = Array.isArray(job.needs) ? job.needs : [job.needs];
+  if (!needs.includes(match[2]))
+    throw new Error(`Retry does not need its job: ${job.if}`);
+  return match[2];
+}
+
+/**
+ * A job-level `if:` is null or a conjunction of detect-changes gates; a
+ * retry job's gates are those inside its retry condition (it counts as
+ * running wherever they hold, the worst case).
+ */
 export function jobGate(job) {
   if (job.if === undefined || job.if === 'always()') return null;
   if (typeof job.if !== 'string')
     throw new Error(`Unknown job condition: ${job.if}`);
-  return job.if.split(' && ').map((term) => {
+  const condition = jobRetryOf(job) ? RETRY_IF.exec(job.if)[1] : job.if;
+  return condition.split(' && ').map((term) => {
     const match = /^needs\.detect-changes\.outputs\.([\w-]+) == 'true'$/.exec(
       term,
     );
@@ -326,6 +350,12 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
       return gate === null ? [] : [[id, gate]];
     }),
   );
+  const retries = Object.fromEntries(
+    Object.entries(jobs).flatMap(([id, job]) => {
+      const of = jobRetryOf(job);
+      return of === null ? [] : [[id, of]];
+    }),
+  );
   if (
     !step ||
     step.if ||
@@ -333,7 +363,9 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     aggregator['continue-on-error'] ||
     step.env?.NEEDS_JSON !== '${{ toJSON(needs) }}' ||
     JSON.stringify(JSON.parse(step.env?.GATES_JSON ?? 'null')) !==
-      JSON.stringify(gates)
+      JSON.stringify(gates) ||
+    JSON.stringify(JSON.parse(step.env?.RETRIES_JSON ?? '{}')) !==
+      JSON.stringify(retries)
   )
     throw new Error('Aggregator command or gate inputs bypassed');
   const approval = aggregator.steps?.find(
