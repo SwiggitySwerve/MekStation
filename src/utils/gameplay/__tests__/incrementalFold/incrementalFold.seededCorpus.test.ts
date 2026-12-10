@@ -50,7 +50,11 @@ jest.mock('@/utils/gameplay/gameSessionEvents', () => {
 });
 
 const SEEDS = Array.from({ length: 16 }, (_, index) => index + 1);
-/** Seed 8 holds automatic-fail PSRs (Infinity targets); seed 5 is short. */
+/**
+ * Seeds that also compare with a literal deriveState call. C4's 2026-11-18
+ * capture picked 5 (short) and 8 (automatic-fail PSRs); the engine has moved
+ * since, so those traits are not re-asserted here.
+ */
 const LITERAL_DERIVE_STATE_SEEDS = new Set([5, 8]);
 const FULL_MODE = process.env.P1_CORPUS_FULL === '1';
 
