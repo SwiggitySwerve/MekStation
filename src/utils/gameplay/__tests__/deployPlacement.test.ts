@@ -7,7 +7,7 @@
 
 import { Facing, GameSide } from '@/types/gameplay';
 
-import { deployPlacementsFor } from '../initialization';
+import { deployPlacementsFor } from '../deployPlacement';
 
 describe('deployPlacementsFor', () => {
   it('places three Player units at q=-2,-1,0 on r=5 facing North', () => {
