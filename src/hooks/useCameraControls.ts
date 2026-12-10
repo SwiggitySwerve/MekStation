@@ -148,13 +148,15 @@ export function useCameraControls(
     [interaction],
   );
 
+  // From the live zoom: `interaction.zoom` lags a wheel burst or pinch
+  // still in flight, and stepping from it would zoom backwards.
   const zoomIn = useCallback(
-    () => interaction.zoomTo(interaction.zoom * ZOOM_KEYSTROKE_FACTOR),
+    () => interaction.zoomBy(ZOOM_KEYSTROKE_FACTOR),
     [interaction],
   );
 
   const zoomOut = useCallback(
-    () => interaction.zoomTo(interaction.zoom / ZOOM_KEYSTROKE_FACTOR),
+    () => interaction.zoomBy(1 / ZOOM_KEYSTROKE_FACTOR),
     [interaction],
   );
 

@@ -1,5 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { FiringArc } from '@/types/gameplay';
 
 import type { IWeapon, IWeaponFiringModes } from '../ai/types';
@@ -21,27 +22,6 @@ import {
   locationSlotTexts,
 } from './UnitHydrationEquipment';
 import { normalizeEquipmentLocation } from './UnitHydrationText';
-
-export function resolveCatalogDamage(
-  damage: number | string,
-  weaponId: string,
-): number {
-  if (typeof damage === 'number') {
-    return damage;
-  }
-
-  const match = damage.match(/^(?:\d+\s*-\s*)?(\d+)\s*\/\s*missile$/i);
-  if (!match) {
-    return 0;
-  }
-  const perMissile = parseInt(match[1], 10);
-  const idMatch = weaponId.match(/(\d+)(?!.*\d)/);
-  if (!idMatch) {
-    return perMissile;
-  }
-  const missileCount = parseInt(idMatch[1], 10);
-  return perMissile * missileCount;
-}
 
 export function toAIWeapon(
   catalogWeapon: ICatalogWeaponStats,

@@ -324,10 +324,17 @@ it('does not transfer armored cockpit/gyro source cells to changed systems', () 
     cockpitType: CockpitType.STANDARD,
     gyroType: GyroType.STANDARD,
   });
+  // The current topology's unarmored cells, never the stale armored source.
   const torso = cells(document, MechLocation.CENTER_TORSO);
-  expect(torso[3] ?? null).toBeNull();
-  expect(torso[5] ?? null).toBeNull();
+  expect(torso[3]).toBe('Gyro');
+  expect(torso[5]).toBe('Gyro');
+  // A standard cockpit and compact engine own nothing at LT[0].
   expect(cells(document, MechLocation.LEFT_TORSO)[0] ?? null).toBeNull();
+  // HD:2 keeps the Turtle's mounted heat sink: mounts overwrite fixed cells.
+  expect(cells(document, MechLocation.HEAD).slice(0, 2)).toEqual([
+    'Life Support',
+    'Sensors',
+  ]);
 });
 
 it('cold reopens each Atlas rear mount with its boolean and cell marker', () => {

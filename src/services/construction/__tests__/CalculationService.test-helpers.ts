@@ -7,6 +7,7 @@
  * @spec openspec/specs/construction-services/spec.md
  */
 
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -18,7 +19,6 @@ import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
 
 import {
   CalculationService,
-  EquipmentRegistryNotReadyError,
   getCalculationService,
   _resetCalculationService,
   IMechTotals,
@@ -75,11 +75,13 @@ const mockEquipment: Map<
 ]);
 
 let mockRegistryReady = true;
+const mockInitialize = jest.fn().mockResolvedValue('ready');
 
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: () => ({
     isReady: () => mockRegistryReady,
-    initialize: jest.fn().mockResolvedValue(undefined),
+    getError: () => null,
+    initialize: mockInitialize,
     lookup: (id: string) => {
       const equipment = mockEquipment.get(id.toLowerCase());
       if (equipment) {
@@ -164,6 +166,7 @@ describe('CalculationService', () => {
     _resetCalculationService();
     service = getCalculationService();
     mockRegistryReady = true;
+    mockInitialize.mockClear();
   });
 
   afterEach(() => {
@@ -690,6 +693,18 @@ describe('CalculationService', () => {
 
       expect(xxlCost).toBeGreaterThan(standardCost);
     });
+
+    it('refuses to report cost before the registry is ready', () => {
+      mockRegistryReady = false;
+      const mech = createTestMech({
+        equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
+      });
+
+      expect(() => service.calculateCost(mech)).toThrow(
+        EquipmentRegistryNotReadyError,
+      );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ===========================================================================
@@ -799,6 +814,7 @@ describe('CalculationService', () => {
       expect(() => service.calculateHeatProfile(mech)).toThrow(
         EquipmentRegistryNotReadyError,
       );
+      expect(mockInitialize).toHaveBeenCalledTimes(1);
     });
 
     it('should handle improved jump jets', () => {

@@ -1,13 +1,39 @@
 import { act, renderHook } from '@testing-library/react';
 
-import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
+import type {
+  IDamageAppliedPayload,
+  IGameEvent,
+  IUnitToken,
+} from '@/types/gameplay';
 
 import {
   SCREEN_SHAKE_DURATION_MS,
   screenShakeIntensityForDamage,
   useScreenShake,
 } from '@/hooks/useScreenShake';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  TokenUnitType,
+} from '@/types/gameplay';
+
+// The damaged unit `u1` as a token the viewer can see.
+const VISIBLE_U1: readonly IUnitToken[] = [
+  {
+    unitId: 'u1',
+    name: 'u1',
+    side: GameSide.Opponent,
+    position: { q: 0, r: 0 },
+    facing: Facing.North,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    designation: 'U1',
+    unitType: TokenUnitType.Mech,
+  },
+];
 
 function buildDamageEvent(
   id: string,
@@ -65,6 +91,7 @@ describe('useScreenShake', () => {
     const { result } = renderHook(() =>
       useScreenShake({
         events,
+        tokens: VISIBLE_U1,
         prefersReducedMotion: false,
         random: () => 1,
       }),
@@ -92,6 +119,7 @@ describe('useScreenShake', () => {
     const { result } = renderHook(() =>
       useScreenShake({
         events,
+        tokens: VISIBLE_U1,
         prefersReducedMotion: false,
         random: () => 1,
       }),

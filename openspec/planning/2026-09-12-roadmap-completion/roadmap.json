@@ -8714,9 +8714,6 @@
         "src/services/printing",
         "src/engine",
         "src/components/gameplay/pages/preBattle",
-        "src/lib/combat/acar.ts",
-        "src/lib/combat/__tests__/acar.test.ts",
-        "src/lib/combat/__tests__/acar.test-helpers.ts",
         "src/types/gameplay",
         "src/utils/gameplay/aerospace",
         "src/utils/gameplay/infantry",
@@ -9106,6 +9103,19 @@
           "source": "Approved continuation plan task 60 and user decision Amend review identity contract, 2026-09-29; registration only.",
           "why": "The paired producer and shared library already belong verbatim to R6.loop-harness (U17/U17c/U17d). These five exact consumer/test/instruction aliases make the atomic paired contract separately ownable without granting the planning directory. R0.plan retains its existing planning ownership; no node state/dependency or R6.umbrella ownership changes. Serial NEXT path-overlap exclusion and parent admission guards still apply.",
           "evidence": "evidence/pri-registration-20260929.json"
+        }
+      ],
+      "ownershipPathsAmended20261209": [
+        {
+          "paths": [
+            "src/lib/combat/acar.ts",
+            "src/lib/combat/__tests__/acar.test.ts",
+            "src/lib/combat/__tests__/acar.test-helpers.ts"
+          ],
+          "at": "2026-12-09T17:55:06.000Z",
+          "units": "U74",
+          "source": "W1.4-specs, PR #3488, under owner default D-g32 (gap-report row SA4: ACAR is dead code); the Engine lead's spec housekeeping",
+          "why": "Removed, not added: The three files are deleted: nothing outside ACAR's own tests imported src/lib/combat/acar.ts, and auto-resolve runs the full engine. That delivers U74's acar.ts half by the unit's own first option (delete determineCasualties with resolveScenario and their test rows). U74 keeps .oxlintrc.json and scripts/__tests__ for the tactical no-restricted-imports override and its pins, and stays blocked on U73."
         }
       ]
     },

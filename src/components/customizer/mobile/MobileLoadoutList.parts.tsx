@@ -5,6 +5,11 @@ import { formatTons } from '@/utils/formatting';
 
 import type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
+import {
+  getBattleValueReadout,
+  getHeatReadout,
+} from '../shared/unitStatStatus';
+
 interface SectionHeaderProps {
   title: string;
   count: number;
@@ -51,7 +56,19 @@ interface StatsSummaryProps {
 export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
   const weightOverage = stats.weightUsed > stats.weightMax;
   const slotsOverage = stats.slotsUsed > stats.slotsMax;
-  const heatNegative = stats.heatGenerated > stats.heatDissipation;
+  const heat = getHeatReadout(
+    stats.heatGenerated,
+    stats.heatDissipation,
+    stats.equipmentDataError,
+  );
+  const heatNegative =
+    stats.heatGenerated !== undefined &&
+    stats.heatGenerated > stats.heatDissipation;
+  const battleValue = getBattleValueReadout(
+    stats.battleValue,
+    stats.equipmentDataUnavailable,
+    stats.equipmentDataError,
+  );
 
   return (
     <div className="bg-surface-deep border-border-theme flex items-center justify-around border-b px-3 py-2 text-center">
@@ -89,9 +106,9 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
           Heat
         </div>
         <div
-          className={`text-sm font-bold ${heatNegative ? 'text-red-400' : heatNegative ? 'text-amber-400' : 'text-green-400'}`}
+          className={`text-sm font-bold ${heat.unavailableReason ? 'text-amber-400' : heatNegative ? 'text-red-400' : 'text-green-400'}`}
         >
-          {stats.heatGenerated}
+          {heat.text}
           <span className="text-text-theme-muted font-normal">
             /{stats.heatDissipation}
           </span>
@@ -102,8 +119,10 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
         <div className="text-text-theme-secondary text-[10px] uppercase">
           BV
         </div>
-        <div className="text-sm font-bold text-cyan-400">
-          {stats.battleValue.toLocaleString()}
+        <div
+          className={`text-sm font-bold ${battleValue.status === 'normal' ? 'text-cyan-400' : 'text-amber-400'}`}
+        >
+          {battleValue.text}
         </div>
       </div>
     </div>

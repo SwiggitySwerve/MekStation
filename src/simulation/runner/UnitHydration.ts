@@ -77,6 +77,6 @@ export {
   hydrateAIWeaponsFromFullUnit,
   hydrateAIWeaponsFromFullUnitStrict,
   hydrateAIWeaponsFromFullUnitWithReport,
-  resolveCatalogDamage,
   toAIWeapon,
 } from './UnitHydrationWeapons';
+export { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';

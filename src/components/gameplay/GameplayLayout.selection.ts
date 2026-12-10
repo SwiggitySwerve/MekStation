@@ -1,4 +1,3 @@
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
   GameSide,
   IGameSession,
@@ -9,10 +8,13 @@ import type {
   IMovementRangeHex,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
+
+import type { IFoggedContact } from './fogVisibility';
 
 export interface SelectedUnitModel {
   readonly selectedUnit: IUnitGameState | null;
@@ -22,6 +24,12 @@ export interface SelectedUnitModel {
     readonly side: GameSide;
   } | null;
   readonly selectedUnitFromSession: IGameUnit | null;
+  /**
+   * Set when fog hides the selected unit from the viewer. The unit stays
+   * selected for inspection, but `selectedUnit` and `selectedUnitMapHex`
+   * are null, so no panel can read its live state or live hex.
+   */
+  readonly selectedUnitFogContact: IFoggedContact | null;
 }
 
 export function buildMovementProjectionByHex(
@@ -44,6 +52,7 @@ export function buildSelectedUnitModel({
   unitInfoLookup,
   units,
   combatGrid,
+  selectedUnitFogContact,
 }: {
   readonly currentState: IGameSession['currentState'];
   readonly selectedUnitId: string | null;
@@ -53,10 +62,12 @@ export function buildSelectedUnitModel({
   >;
   readonly units: IGameSession['units'];
   readonly combatGrid: IHexGrid | null;
+  readonly selectedUnitFogContact: IFoggedContact | null;
 }): SelectedUnitModel {
-  const selectedUnit = selectedUnitId
-    ? currentState.units[selectedUnitId]
-    : null;
+  const selectedUnit =
+    selectedUnitId && !selectedUnitFogContact
+      ? currentState.units[selectedUnitId]
+      : null;
   const selectedUnitMapHex =
     combatGrid && selectedUnit
       ? (combatGrid.hexes.get(coordToKey(selectedUnit.position)) ?? null)
@@ -69,6 +80,7 @@ export function buildSelectedUnitModel({
     selectedUnitFromSession: selectedUnitId
       ? (units.find((unit) => unit.id === selectedUnitId) ?? null)
       : null,
+    selectedUnitFogContact,
   };
 }
 
@@ -77,7 +89,7 @@ export function resolveSelectedMovementCapability({
   selectedUnit,
   selectedUnitId,
 }: {
-  readonly interactiveSession: InteractiveSession | undefined;
+  readonly interactiveSession: IGameplaySessionPort | undefined;
   readonly selectedUnit: IUnitGameState | null;
   readonly selectedUnitId: string | null;
 }): IMovementCapability | null {

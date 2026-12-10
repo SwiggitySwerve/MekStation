@@ -92,9 +92,9 @@ describe('UnitTokenForType dispatcher routing', () => {
       'data-token-map-position',
       '1,0',
     );
-    expect(screen.getByTestId('unit-token-unit-1')).toHaveAttribute(
+    // Fog: the contact's live hex (0,0) is not the viewer's to know.
+    expect(screen.getByTestId('unit-token-unit-1')).not.toHaveAttribute(
       'data-token-source-position',
-      '0,0',
     );
     expect(screen.getByTestId('fog-marker-unit-1')).toBeInTheDocument();
   });

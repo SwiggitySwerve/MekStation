@@ -229,7 +229,9 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
           if (
             !probe.beforeFetch.controlled ||
             !probe.afterFetch.controlled ||
-            !probe.afterFetch.scriptURL?.endsWith(script) ||
+            // The app registers /service-worker.js?build=<id>.
+            new URL(probe.afterFetch.scriptURL ?? 'about:blank').pathname !==
+              script ||
             probe.beforeFetch.scriptURL !== probe.afterFetch.scriptURL ||
             probe.afterFetch.state !== 'activated' ||
             probe.warmFetchStatus !== 200 ||

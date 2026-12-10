@@ -23,7 +23,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-import { deployPlacementsFor } from '@/utils/gameplay/gameState/initialization';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import { realStructuredClone, sha256Bytes } from './capture.helper';

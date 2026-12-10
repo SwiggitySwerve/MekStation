@@ -6,11 +6,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { setFactNames } from '../lib/runtime-parity/facts.mjs';
+import * as familyNames from '../lib/runtime-parity/family-names.mjs';
 import { baselinePath, baselineSetsPath } from '../lib/runtime-parity/gate.mjs';
 import {
   DEFAULT_FAMILY,
   DERIVER_FIELDS,
   deriverChangedMessage,
+  preSplitHeaderMessage,
   MEASURES,
   REGISTRY_PATH,
   enabledFamilies,
@@ -40,10 +42,31 @@ test('the committed registry is valid: battlemechs enabled, vehicles present but
     load: null,
     reopen: null,
   });
-  // Nullable until C2's deriver split; the names live in DERIVER_FIELDS only.
+  // The registry holds no fingerprint: the values come from fingerprints.mjs and live in the baseline headers.
   for (const entry of Object.values(registry.families)) {
-    assert.equal(entry[DERIVER_FIELDS.core], null);
-    assert.equal(entry[DERIVER_FIELDS.family], null);
+    assert.equal(Object.hasOwn(entry, DERIVER_FIELDS.core), false);
+    assert.equal(Object.hasOwn(entry, DERIVER_FIELDS.family), false);
+  }
+});
+
+test("family ids and the default family are family-names.mjs's, not a copy", () => {
+  // The same binding, re-exported: no second literal to drift.
+  assert.equal(DEFAULT_FAMILY, familyNames.DEFAULT_FAMILY);
+  for (const reserved of familyNames.RESERVED_FAMILY_IDS) {
+    assert.throws(
+      () => parityRuntimeNames(reserved, 'load'),
+      /invalid family/,
+      reserved,
+    );
+    const registry = committed();
+    registry.families[reserved] = structuredClone(registry.families.vehicles);
+    assert.throws(
+      () => validateRegistry(registry),
+      new RegExp(
+        `families\\.${reserved}: a family id is .*not a reserved name`,
+      ),
+      reserved,
+    );
   }
 });
 
@@ -223,9 +246,15 @@ test('the schema refuses malformed entries and names every problem', () => {
     /unknown extra/,
   );
   assert.throws(
-    mutate((r) => delete r.families.vehicles[DERIVER_FIELDS.core]),
-    /missing coreDeriverSha/,
+    mutate((r) => delete r.families.vehicles.expectedUnits),
+    /missing expectedUnits/,
   );
+  // Fingerprints live in the baseline headers (fingerprints.mjs), never in the registry.
+  for (const field of [DERIVER_FIELDS.core, DERIVER_FIELDS.family])
+    assert.throws(
+      mutate((r) => (r.families.battlemechs[field] = null)),
+      new RegExp(`unknown ${field}`),
+    );
   assert.throws(
     mutate((r) => (r.families.vehicles.deriverHash = null)),
     /unknown deriverHash/,
@@ -252,19 +281,9 @@ test('the schema refuses malformed entries and names every problem', () => {
     /baselines\.reopen/,
   );
   assert.throws(
-    mutate(
-      (r) => (r.families.battlemechs[DERIVER_FIELDS.family] = 'not-a-hash'),
-    ),
-    /familyDeriverSha: must be null or a git blob hash/,
-  );
-  assert.throws(
     mutate((r) => (r.families.Mechs = r.families.vehicles)),
     /lowercase/,
   );
-  // A real hash is accepted.
-  const hashed = committed();
-  hashed.families.battlemechs[DERIVER_FIELDS.core] = 'a'.repeat(40);
-  validateRegistry(hashed);
 });
 
 test("a deriver change adds the registry's rebaseline list; anything else adds nothing", () => {
@@ -288,6 +307,31 @@ test("a deriver change adds the registry's rebaseline list; anything else adds n
     ),
     /^deriver fingerprint changed \(shared core\): every enabled family \(battlemechs\) must be rebaselined before its gate can pass\.$/,
   );
+  // The gate says which fingerprint changed: the family's own deriver alone names that family only; a pre-split header
+  // alone asks that family for a header-only rebaseline; the shared core or a mix names every enabled family.
+  const deriverChanged = (parts, family) => ({
+    family,
+    failClosed: [{ reason: 'FACTS_DERIVER_CHANGED', message: 'gate words' }],
+    provenance: { deriverChangedParts: parts },
+  });
+  assert.equal(
+    rebaselineNotice(deriverChanged(['family'], 'vehicles'), registry),
+    'deriver fingerprint changed (vehicles deriver): only vehicles must be rebaselined before its gate can pass.',
+  );
+  assert.equal(
+    rebaselineNotice(deriverChanged(['legacy'], 'battlemechs'), registry),
+    'pre-split baseline header (factsDeriverBlob, no coreDeriverSha/familyDeriverSha): battlemechs needs a header-only rebaseline before its gate can pass.',
+  );
+  assert.equal(
+    preSplitHeaderMessage('vehicles'),
+    rebaselineNotice(deriverChanged(['legacy'], 'vehicles'), registry),
+  );
+  for (const parts of [['core'], ['core', 'family'], ['legacy', 'core'], []])
+    assert.match(
+      rebaselineNotice(deriverChanged(parts, 'vehicles'), registry),
+      /^deriver fingerprint changed \(shared core\): every enabled family/,
+      parts.join('+'),
+    );
   // The list is every enabled family.
   const two = structuredClone(registry);
   Object.assign(two.families.vehicles, {

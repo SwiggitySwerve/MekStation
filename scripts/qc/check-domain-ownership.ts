@@ -136,6 +136,26 @@ export const RULES: readonly IOwnershipRule[] = [
       /(?:construction\/techBaseValidation|\b(?:validateTechBaseCompatibility|getAvailableArmorTypes|getAvailableEngineTypes|getAvailableGyroTypes|getAvailableStructureTypes|getAvailableHeatSinkTypes)\b)/,
     allow: [],
   },
+  {
+    id: 'small-support-vehicle-threshold',
+    why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
+    scope: [
+      'src/utils/construction/vehicle/',
+      'src/utils/construction/aerospace/',
+      'src/services/units/',
+      'src/stores/',
+      'src/components/customizer/vehicle/',
+    ],
+    pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/engine.ts'],
+  },
+  {
+    id: 'vehicle-crew-formula',
+    why: 'Vehicle crew (Compute.getFullCrewSize, ceil(tonnage / 15) for combat vehicles) has one owner: utils/construction/vehicle/crew.ts.',
+    scope: ['src/'],
+    pattern: /\btonnage\s*\/\s*15(?![\d.])/,
+    allow: ['src/utils/construction/vehicle/crew.ts'],
+  },
 ];
 
 export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] =

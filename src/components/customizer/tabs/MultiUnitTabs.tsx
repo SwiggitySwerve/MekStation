@@ -2,6 +2,7 @@ import dynamic from 'next/dynamic';
 import React, { useState, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { ConstructionValidationState } from '@/components/customizer/dialogs/SaveUnitDialogConstructionStatus';
 import type { ExportDialogProps } from '@/components/vault/ExportDialog';
 import type { ImportDialogProps } from '@/components/vault/ImportDialog';
 import type { IExportableUnit } from '@/types/vault';
@@ -13,6 +14,10 @@ import {
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { UnsavedChangesDialog } from '@/components/customizer/dialogs/UnsavedChangesDialog';
 import { useToast } from '@/components/shared/Toast';
+import {
+  useEquipmentRegistry,
+  type EquipmentRegistryStatus,
+} from '@/hooks/useEquipmentRegistry';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
@@ -24,6 +29,7 @@ import { CustomizerCommandBar } from '../CustomizerCommandBar';
 import { UnitEditControls } from '../shared/UnitEditControls';
 import { UnitEditStatusSlotContext } from '../shared/UnitEditStatusSlot';
 import { UnitSaveAction, UnitSaveSummary } from '../shared/UnitSaveSummary';
+import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
 
 // Lazy-load the two heaviest vault dialogs (~360 + ~300 LOC pulling
 // CSV/JSON parsers, Zod, and Toast plumbing). They only mount when
@@ -72,16 +78,41 @@ type TargetedSaveUnitDialogProps = Omit<
   | 'isRefreshingLossDiagnostics'
 >;
 
-function StoreValidatedSaveUnitDialog(
-  props: TargetedSaveUnitDialogProps,
-): React.ReactElement {
+interface SaveCatalogGate {
+  status: EquipmentRegistryStatus;
+  /** Why a failed catalog blocks the save, or null. */
+  blockedReason: string | null;
+}
+
+/** A loading catalog holds the click; a failed one blocks it with the load error. */
+function withSaveCatalogGate(
+  validation: ConstructionValidationState,
+  catalog: SaveCatalogGate,
+): ConstructionValidationState {
+  return {
+    ...validation,
+    isLoading: validation.isLoading || catalog.status === 'loading',
+    isValid: validation.isValid && catalog.blockedReason === null,
+    blockedReason: catalog.blockedReason ?? validation.blockedReason,
+  };
+}
+
+function StoreValidatedSaveUnitDialog({
+  catalog,
+  ...props
+}: TargetedSaveUnitDialogProps & {
+  catalog: SaveCatalogGate;
+}): React.ReactElement {
   const constructionValidation = useUnitValidation();
   const { entries, isRefreshing, source, armorSaveLoss } =
     useUnitLoadDiagnostics();
   return (
     <SaveUnitDialog
       {...props}
-      constructionValidation={constructionValidation}
+      constructionValidation={withSaveCatalogGate(
+        constructionValidation,
+        catalog,
+      )}
       unrecoveredCriticalSlots={entries}
       criticalSlotSource={source}
       armorSaveLoss={armorSaveLoss}
@@ -97,10 +128,26 @@ export function TargetedSaveUnitDialog(
   const unitType = useTabManagerStore(
     (s) => s.tabs.find((tab) => tab.id === props.currentUnitId)?.unitType,
   );
+  // This dialog is the only way into a library write. A reloaded draft can be
+  // saved before the equipment catalog loads, and the writer resolves native
+  // ammunition tokens through it, so a click waits until it is ready. A failed
+  // catalog never becomes ready, so it blocks the save instead of holding it.
+  const { status: catalogStatus, error: catalogError } = useEquipmentRegistry();
+  const catalog: SaveCatalogGate = {
+    status: catalogStatus,
+    blockedReason:
+      catalogStatus === 'failed'
+        ? getEquipmentDataUnavailableDetail(catalogError?.message)
+        : null,
+  };
   const state =
     props.isOpen && props.currentUnitId
       ? getLibrarySaveStore(props.currentUnitId, unitType)?.getState()
       : undefined;
+  // The closed and native branches render the same element type in the same
+  // place; a key per open session gives each opening a fresh dialog, so its
+  // first paint already shows this unit's names, never the previous state.
+  const session = props.isOpen ? `open:${props.currentUnitId ?? ''}` : 'closed';
   if (state && !('configuration' in state)) {
     // Native saves use the validated editor/contract serializers. Construction
     // diagnostics in the native editors remain separate from persistence.
@@ -113,13 +160,17 @@ export function TargetedSaveUnitDialog(
     }
     return (
       <SaveUnitDialog
+        key={session}
         {...props}
-        constructionValidation={{
-          isValid,
-          isLoading: false,
-          isValidating: false,
-          errorCount: isValid ? 0 : 1,
-        }}
+        constructionValidation={withSaveCatalogGate(
+          {
+            isValid,
+            isLoading: false,
+            isValidating: false,
+            errorCount: isValid ? 0 : 1,
+          },
+          catalog,
+        )}
       />
     );
   }
@@ -130,6 +181,7 @@ export function TargetedSaveUnitDialog(
   if (!targetStore) {
     return (
       <SaveUnitDialog
+        key={session}
         {...props}
         constructionValidation={{
           isValid: false,
@@ -143,7 +195,7 @@ export function TargetedSaveUnitDialog(
 
   return (
     <UnitStoreContext.Provider value={targetStore}>
-      <StoreValidatedSaveUnitDialog {...props} />
+      <StoreValidatedSaveUnitDialog {...props} catalog={catalog} />
     </UnitStoreContext.Provider>
   );
 }
@@ -169,10 +221,10 @@ export function MultiUnitTabs({
     isLoadDialogOpen,
     isLoadingUnit,
     cancelPendingLoad,
-    isExportDialogOpen,
+    canExport,
+    exportSession,
     isImportDialogOpen,
     tabBarTabs,
-    activeUnitExportData,
     unitImportHandlers,
     selectTab,
     closeTab,
@@ -251,7 +303,7 @@ export function MultiUnitTabs({
           onLoadUnit={openLoadDialog}
           onExport={openExportDialog}
           onImport={openImportDialog}
-          canExport={!!activeUnitExportData}
+          canExport={canExport}
           onOpenSavedHistory={openSavedHistory}
           savedHistoryDisabledReason={savedHistoryDisabledReason}
           actions={
@@ -292,6 +344,7 @@ export function MultiUnitTabs({
       />
 
       <UnsavedChangesDialog
+        key={closeDialog.isOpen ? `close:${closeDialog.tabId}` : 'closed'}
         isOpen={closeDialog.isOpen}
         unitName={closeDialog.tabName}
         onClose={handleCloseDialogCancel}
@@ -311,6 +364,7 @@ export function MultiUnitTabs({
 
       <SavedHistoryDialog
         isOpen={historyDialog.isOpen}
+        tabId={historyDialog.tabId}
         libraryId={historyDialog.libraryId}
         unitName={historyDialog.unitName}
         currentVersion={historyDialog.currentVersion}
@@ -328,12 +382,13 @@ export function MultiUnitTabs({
         onCancel={closeLoadDialog}
       />
 
-      {activeUnitExportData && (
+      {exportSession && (
         <ExportDialog
-          isOpen={isExportDialogOpen}
+          key={`export:${exportSession.tabId}:${exportSession.seq}`}
+          isOpen
           onClose={closeExportDialog}
           contentType="unit"
-          content={activeUnitExportData}
+          content={exportSession.data}
           onExportComplete={() => {
             showToast({
               message: 'Unit exported successfully',

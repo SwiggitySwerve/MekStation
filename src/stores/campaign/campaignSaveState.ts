@@ -257,6 +257,9 @@ export function reduceCampaignSaveState(
         ...conflictPosture(event.record, event.conflict),
       };
     case 'save-refused':
+    // A refused load or adoption (S1b reader gate) ends in the same state: the
+    // server's sentence is shown, and nothing local changes.
+    case 'load-refused':
       return {
         ...contextOf(state),
         ...errorPosture(event.refusal.message, event.refusal),

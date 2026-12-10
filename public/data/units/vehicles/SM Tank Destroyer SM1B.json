@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3140,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 8,
@@ -113,6 +113,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "INNER_SPHERE"
   }
 }

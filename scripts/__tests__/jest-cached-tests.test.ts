@@ -1692,3 +1692,38 @@ describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
     }
   });
 });
+
+// The BV term tests import the library half of the BV pipeline. The Python
+// spawn and the CLI entry live in their own modules so those tests key on their
+// closure, not the whole repo; importing either module back keys them repo-wide.
+describe('BV term tests key narrowly', () => {
+  const realRoot = path.resolve(__dirname, '../..');
+  const index = lib.buildFileIndex(realRoot);
+  const keyer = lib.createKeyer({ root: realRoot, index, env: {} });
+
+  it.each([
+    'unit-bv-aerospace-terms',
+    'unit-bv-infantry-terms',
+    'unit-bv-proto-terms',
+    'unit-bv-source-execution',
+    'unit-bv-strict',
+    'unit-bv-terms',
+    'unit-bv-vehicle-terms',
+    'unit-construction-quantities-d3',
+  ])('scripts/__tests__/%s.test.ts is not keyed repo-wide', (name) => {
+    const result = keyer.keyFor(`scripts/__tests__/${name}.test.ts`);
+    expect({ repoWide: result.repoWide, why: result.why }).toEqual({
+      repoWide: false,
+      why: [],
+    });
+  });
+
+  it.each([
+    'scripts/unit-bv-source-manifest.ts',
+    'scripts/vehicle-aero-bv-delta-cli.ts',
+  ])('%s holds the child process', (rel) => {
+    expect(keyer.keyFor(rel).why).toContain(
+      'child process in scripts/unit-bv-source-manifest.ts',
+    );
+  });
+});

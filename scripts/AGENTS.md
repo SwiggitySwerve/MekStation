@@ -16,7 +16,7 @@
 - `playwright/run-playwright.mjs` is the Playwright wrapper; `--prod-evidence` builds/serves the standalone app on port 3600.
 - Do not kill unrelated browser sessions or treat production-evidence output as ordinary dev output.
 - `maintenance/scan-maintenance.mjs` owns the maintenance baseline/regression gate; update baselines only with audit evidence.
-- `mm-data/` owns record-sheet asset checks and fetches; `check-assets.js` is postinstall and intentionally non-blocking.
+- `mm-data/` owns record-sheet asset checks and fetches; `check-assets.mjs` is postinstall and intentionally non-blocking.
 - `mm-data/validate-assets.ts --strict` is the failing asset gate; fetching assets mutates `public/record-sheets`.
 - `megameklab-conversion/` owns MTF/BLK conversion and schema-bridge validation for canonical equipment data.
 - Conversion writes validate against `public/data/equipment/_schema/` by default; do not disable validation casually.
@@ -39,7 +39,7 @@
 
 - Prefer focused validator commands before `npm run verify:qc` or `npm run verify:full`.
 - Strict validators fail loudly and belong in CI; warnings-only reports do not establish release readiness.
-- `check-assets.js` must remain fast and return success when optional assets are absent.
+- `check-assets.mjs` must remain fast and return success when optional assets are absent.
 - Flow-audit, UX-walkthrough, and recapture commands are evidence tools, not CI gates unless an explicit workflow says otherwise.
 - Never replace a real API/engine proof with a synthetic projection or a parallel mock implementation.
 - When a command emits a report, record the command and inspect the report before claiming success.
