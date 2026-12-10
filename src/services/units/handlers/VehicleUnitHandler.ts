@@ -162,7 +162,9 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
 
     // Engine
     const engineType = document.engineType ?? 0;
+    // Tank and Naval both load through BLKTankFile (MekFileParser.java:233).
     const clanEngine = isClanBlkEngine(
+      'Tank',
       document.type,
       document.rawTags?.clan_engine,
     );

@@ -4,6 +4,7 @@ import {
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
 import codes from '@/types/formats/blk-engine-codes.json';
+import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { ConventionalFighterEngineType } from '@/types/unit/AerospaceInterfaces';
 
 import { isClanSourceChassis } from './ValueMappings';
@@ -46,8 +47,17 @@ export function encodeBlkEngine(engineType: VehicleEngineType): string {
   return String(blkEngineCode(name));
 }
 
-/** BLKTankFile.java:144-151: explicit flag overrides chassis technology. */
+// Engine side of a BLK unit without a clan_engine tag, by UnitType (loader).
+// `blkEngineSide` in mtf-component-vocabulary.json is the one owner, read here
+// and by the Python converter (`enum_mapping_tables.BLK_ENGINE_SIDE`); the JSON
+// cites the pinned loaders.
+const BLK_ENGINE_SIDE: Readonly<Record<string, string>> =
+  vocabulary.blkEngineSide.loaders;
+
+/** A present clan_engine flag is the stated side (BLKTankFile.java:144-151);
+ * without one the loader's side applies: the chassis, or never Clan. */
 export function isClanBlkEngine(
+  unitType: string,
   type: string,
   flag?: string | string[],
 ): boolean {
@@ -55,7 +65,10 @@ export function isClanBlkEngine(
     const value = Array.isArray(flag) ? flag[0] : flag;
     return value?.trim().toLowerCase() === 'true';
   }
-  return isClanSourceChassis(type);
+  const side = BLK_ENGINE_SIDE[unitType];
+  if (side === undefined)
+    throw new Error(`No pinned engine-side rule for BLK UnitType ${unitType}`);
+  return side === 'chassis' && isClanSourceChassis(type);
 }
 
 export function decodeBlkConstructionEngine(
