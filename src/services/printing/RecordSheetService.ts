@@ -28,6 +28,7 @@ import {
 } from '@/types/printing';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import { assertPrintableArmor } from './recordsheet/armorValueGuard';
 import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordsheet/constants';
 import {
   extractHeader,
@@ -351,9 +352,10 @@ export class RecordSheetService {
     data: RecordSheetPrintableData,
     paperSize: PaperSize = PaperSize.LETTER,
   ): Promise<string[]> => {
-    return data.unitType === 'capital'
-      ? renderCapitalSheetPages(data, paperSize)
-      : [await this.getSVGString(data, paperSize)];
+    if (data.unitType !== 'capital')
+      return [await this.getSVGString(data, paperSize)];
+    assertPrintableArmor(data);
+    return renderCapitalSheetPages(data, paperSize);
   };
 
   getSVGString = async (
@@ -362,6 +364,7 @@ export class RecordSheetService {
   ): Promise<string> => {
     if (data.unitType === 'capital')
       return (await this.getSVGPages(data, paperSize))[0];
+    assertPrintableArmor(data);
     if (data.unitType === 'mech') {
       return this.getMechSVGString(data, paperSize);
     }
