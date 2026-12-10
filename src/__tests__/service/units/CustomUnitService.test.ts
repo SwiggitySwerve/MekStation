@@ -15,6 +15,7 @@ import { CustomUnitService } from '@/services/units/CustomUnitService';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { logger } from '@/utils/logger';
 
 // Mock the IndexedDB service
 jest.mock('@/services/persistence/IndexedDBService', () => {
@@ -323,6 +324,26 @@ describe('CustomUnitService', () => {
         WeightClass.SMALL_SUPPORT,
         WeightClass.LIGHT,
       ]);
+    });
+
+    it('skips and logs a support vehicle the owner refuses, keeping the other rows', async () => {
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      const unit = (id: string, extra: Record<string, unknown>) =>
+        ({ ...createMockUnit({ id }), ...extra }) as IFullUnit;
+      mockIndexedDB.getAll.mockResolvedValueOnce([
+        unit('1', { unitType: 'Vehicle', tonnage: 37, motionType: 'Tracked' }),
+        unit('bad', { unitType: 'Support Vehicle', tonnage: 20 }),
+        unit('3', { unitType: 'VTOL', tonnage: 8, motionType: 'VTOL' }),
+      ]);
+
+      const result = await service.list();
+
+      expect(result.map((entry) => entry.id)).toEqual(['1', '3']);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(
+        /^Skipping custom unit 1 "bad": .*has no pinned size table/,
+      );
+      warn.mockRestore();
     });
   });
 

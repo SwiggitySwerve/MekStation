@@ -21,6 +21,7 @@ import { NotFoundError } from '../common/errors';
 import { IUnitIndexEntry } from '../common/types';
 import { getIndexedDBService, STORES } from '../persistence/IndexedDBService';
 import { IFullUnit } from './CanonicalUnitService';
+import { mapRowsSkippingFailures } from './unitIndexMapper';
 
 /**
  * Unit name entry for quick lookups
@@ -124,7 +125,9 @@ export class CustomUnitService implements ICustomUnitService {
       STORES.CUSTOM_UNITS,
     );
 
-    return units.map((unit) => this.toIndexEntry(unit));
+    return mapRowsSkippingFailures(units, 'custom unit', (unit) =>
+      this.toIndexEntry(unit),
+    );
   };
 
   /**

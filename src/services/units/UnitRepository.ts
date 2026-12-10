@@ -32,6 +32,7 @@ import {
   type SingletonFactory,
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
+import { mapRowsSkippingFailures } from './unitIndexMapper';
 import { isReadOnlyUnitDefinition } from './unitLoaderService/definitionTypes';
 
 /**
@@ -370,7 +371,9 @@ export class UnitRepository implements IUnitRepository {
     `)
       .all() as CustomUnitRow[];
 
-    return rows.map((row) => this.rowToIndexEntry(row));
+    return mapRowsSkippingFailures(rows, 'custom unit row', (row) =>
+      this.rowToIndexEntry(row),
+    );
   };
 
   /**
