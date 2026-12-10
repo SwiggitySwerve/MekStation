@@ -4,6 +4,7 @@ import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   CombatLocation,
+  type CombatLocationValues,
   IDamageResult,
   ILocationDamage,
   IPilotDamageResult,
@@ -42,9 +43,9 @@ export interface ICriticalContext {
 }
 
 export interface IUnitDamageState {
-  readonly armor: Readonly<Record<CombatLocation, number>>;
+  readonly armor: Readonly<CombatLocationValues>;
   readonly rearArmor: Readonly<Record<RearArmorLocation, number>>;
-  readonly structure: Readonly<Record<CombatLocation, number>>;
+  readonly structure: Readonly<CombatLocationValues>;
   readonly destroyedLocations: readonly CombatLocation[];
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;

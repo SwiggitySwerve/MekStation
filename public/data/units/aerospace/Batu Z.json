@@ -9,7 +9,7 @@
   "era": "CIVIL_WAR",
   "year": 3072,
   "tonnage": 40,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 9,

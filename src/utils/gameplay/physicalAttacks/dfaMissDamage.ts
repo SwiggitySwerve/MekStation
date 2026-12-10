@@ -34,12 +34,15 @@ export function resolveDfaMissFallDamage(
   attackerTonnage: number,
   currentFacing: Facing,
   diceRoller: D6Roller,
+  options: { readonly isTripod?: boolean } = {},
 ): IDfaMissFallDamageResult {
   const fallDamage = calculateFallDamage(attackerTonnage, DFA_MISS_FALL_HEIGHT);
   const clusters = splitPhysicalDamageIntoClusters(fallDamage).map(
     (damage): IPhysicalDamageCluster => ({
       damage,
-      location: determineHitLocation(FiringArc.Rear, diceRoller).location,
+      location: determineHitLocation(FiringArc.Rear, diceRoller, {
+        isTripod: options.isTripod,
+      }).location,
     }),
   );
 

@@ -21,6 +21,7 @@ const TRANSFER_LOCATION_BY_DESTROYED_LOCATION: Readonly<
   [MechLocation.RIGHT_ARM]: MechLocation.RIGHT_TORSO,
   [MechLocation.LEFT_LEG]: MechLocation.LEFT_TORSO,
   [MechLocation.RIGHT_LEG]: MechLocation.RIGHT_TORSO,
+  [MechLocation.CENTER_LEG]: MechLocation.CENTER_TORSO,
   [MechLocation.LEFT_TORSO]: MechLocation.CENTER_TORSO,
   [MechLocation.RIGHT_TORSO]: MechLocation.CENTER_TORSO,
 };
@@ -32,6 +33,7 @@ const TRANSFER_COMBAT_LOCATION_BY_DESTROYED_LOCATION: Readonly<
   right_arm: 'right_torso',
   left_leg: 'left_torso',
   right_leg: 'right_torso',
+  center_leg: 'center_torso',
   left_torso: 'center_torso',
   left_torso_rear: 'center_torso',
   right_torso: 'center_torso',
@@ -57,7 +59,8 @@ export function isLimbLocation(location: MechLocation): boolean {
     location === MechLocation.LEFT_ARM ||
     location === MechLocation.RIGHT_ARM ||
     location === MechLocation.LEFT_LEG ||
-    location === MechLocation.RIGHT_LEG
+    location === MechLocation.RIGHT_LEG ||
+    location === MechLocation.CENTER_LEG
   );
 }
 

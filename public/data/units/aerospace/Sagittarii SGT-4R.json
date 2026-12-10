@@ -9,7 +9,7 @@
   "era": "DARK_AGE",
   "year": 3133,
   "tonnage": 45,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 8,

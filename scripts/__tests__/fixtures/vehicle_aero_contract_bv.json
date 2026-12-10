@@ -787,7 +787,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 150,
         "unitType": "Small Craft",
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "year": 3060
       }
     },
@@ -1017,7 +1017,7 @@
         "techBase": "CLAN",
         "tonnage": 80,
         "unitType": "Aerospace",
-        "weightClass": "ASSAULT",
+        "weightClass": "HEAVY",
         "year": 3063
       }
     },
@@ -1094,7 +1094,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 45,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3060
       }
     },
@@ -1171,7 +1171,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 45,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 2683
       }
     },
@@ -1228,7 +1228,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 90,
         "unitType": "Conventional Fighter",
-        "weightClass": "ASSAULT",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 3031
       }
     },
@@ -1321,7 +1321,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 40,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 2375
       }
     },
@@ -1461,7 +1461,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 175,
         "unitType": "Small Craft",
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "year": 3073
       }
     },
@@ -1510,7 +1510,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 5,
         "unitType": "Small Craft",
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_CRAFT",
         "year": 2647
       }
     },

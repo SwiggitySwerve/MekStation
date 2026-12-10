@@ -1,6 +1,7 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,
@@ -98,7 +99,11 @@ export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
   readonly totalStructure: number;
 } {
   const tonnage = typeof fullUnit.tonnage === 'number' ? fullUnit.tonnage : 50;
-  const structure = mechStructureByLocation(tonnage, fullUnit.configuration);
+  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
+  const structure = mechStructureByLocation(
+    tonnage,
+    isTripod ? MechConfiguration.TRIPOD : fullUnit.configuration,
+  );
   const totalStructure = Object.values(structure).reduce(
     (sum, points) => sum + points,
     0,

@@ -140,7 +140,7 @@
   "bombCapacity": 0,
   "aerospaceEditor": {
     "name": "Chippewa CHP-W5",
-    "weightClass": "Assault",
+    "weightClass": "Heavy",
     "isFixedWingSupport": false,
     "engineType": "Standard Fusion",
     "aerospaceEngineType": "Fusion",
@@ -206,6 +206,6 @@
   },
   "org.mekstation:example": {
     "source": "aerospace/Chippewa CHP-W5.json",
-    "sha256": "1ca6709b040c68553796f2a26ace8e5e8292af062859dc8c3bd3ecf59cbe27ba"
+    "sha256": "36ba24b355a984a057069b72b9d17fb48ea8b2b18bf94087eb19a47aa026ee74"
   }
 }
