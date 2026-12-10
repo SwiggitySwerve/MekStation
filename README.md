@@ -66,7 +66,6 @@ Analyze and compare multiple units side-by-side.
 
 - **Multi-Unit Workspace** - Compare stats, weapons, and capabilities
 - **Battle Value Analysis** - BV 2.0 calculations per TechManual
-- **Cost Breakdown** - C-Bill pricing with component details
 
 ### Gameplay Tools
 

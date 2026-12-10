@@ -31,12 +31,3 @@ export function getArmorCriticalSlots(armorType: ArmorTypeEnum): number {
   const definition = getArmorDefinition(armorType);
   return definition?.criticalSlots ?? 0;
 }
-
-export function calculateArmorCost(
-  armorPoints: number,
-  armorType: ArmorTypeEnum,
-): number {
-  const definition = getArmorDefinition(armorType);
-  const baseCost = armorPoints * 10000;
-  return baseCost * (definition?.costMultiplier ?? 1);
-}

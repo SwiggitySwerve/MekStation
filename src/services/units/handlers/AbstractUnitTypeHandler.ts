@@ -103,13 +103,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    */
   protected abstract calculateTypeSpecificBV(unit: T): number;
 
-  /**
-   * Calculate unit-type-specific cost components
-   * @param unit The unit
-   * @returns Cost in C-Bills
-   */
-  protected abstract calculateTypeSpecificCost(unit: T): number;
-
   // ============================================================================
   // Common Parsing Logic
   // ============================================================================
@@ -390,13 +383,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    */
   readonly calculateBV = (unit: T): number => {
     return this.calculateTypeSpecificBV(unit);
-  };
-
-  /**
-   * Calculate C-Bill cost for the unit
-   */
-  readonly calculateCost = (unit: T): number => {
-    return this.calculateTypeSpecificCost(unit);
   };
 
   // ============================================================================

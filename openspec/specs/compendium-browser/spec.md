@@ -53,7 +53,7 @@ does not imply that a 3D model or other visual asset has been acquired.
 A high-performance table view for browsing 4,200+ canonical units:
 
 - **FilterState**: 10 filter fields (search, techBase, weightClass, rulesLevel, yearMin/Max, tonnageMin/Max, bvMin/Max)
-- **SortState**: 10 sortable columns (chassis, variant, tonnage, year, weightClass, techBase, unitType, rulesLevel, cost, bv)
+- **SortState**: 9 sortable columns (chassis, variant, tonnage, year, weightClass, techBase, unitType, rulesLevel, bv)
 - **Pagination**: 50 units per page with page navigation controls
 - **Advanced Filters**: Collapsible panel for year/tonnage/BV range filters
 
@@ -808,7 +808,6 @@ type SortColumn =
   | 'techBase'
   | 'unitType'
   | 'rulesLevel'
-  | 'cost'
   | 'bv';
 
 type SortDirection = 'asc' | 'desc';

@@ -30,7 +30,8 @@ export const RecordSheetHeaderSchema = z.object({
   role: z.string().optional(),
   engineDescription: z.string().optional(),
   battleValue: z.number(),
-  cost: z.number(),
+  /** Absent means not calculated (never 0 for unknown). */
+  cost: z.number().optional(),
 });
 
 export const RecordSheetMovementSchema = z.object({

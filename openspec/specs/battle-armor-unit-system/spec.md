@@ -394,21 +394,6 @@ The system SHALL serialize Battle Armor units to a standard format.
 - **WHEN** attempting to deserialize a Battle Armor unit
 - **THEN** the system SHALL return a failure result indicating "not yet implemented"
 
-### Requirement: Cost Calculation
-
-The system SHALL calculate BA cost based on weight class and squad size.
-
-#### Scenario: Cost by weight class
-
-- **WHEN** calculating cost
-- **THEN** base cost per trooper SHALL be:
-  - PA(L): 100,000 C-bills
-  - Light: 200,000 C-bills
-  - Medium: 300,000 C-bills
-  - Heavy: 400,000 C-bills
-  - Assault: 500,000 C-bills
-- **AND** total cost SHALL be `baseCost * squadSize`
-
 ### Requirement: Scope — BV Calculation Included
 
 BA construction SHALL include full BV 2.0 calculation (previously scoped as simplified only).
@@ -831,4 +816,4 @@ The handler SHALL extend `AbstractUnitTypeHandler<IBattleArmor>`:
 
 - PA(L) weight class code `0` is treated as falsy by the BLK parser's `||` operator, defaulting to Medium; a `??` operator would be more correct
 - Deserialization from standard format is not yet implemented (returns failure)
-- Cost calculation uses fixed base costs per weight class without equipment cost additions
+- Unit C-Bill cost is not computed until the MegaMek cost calculators are ported

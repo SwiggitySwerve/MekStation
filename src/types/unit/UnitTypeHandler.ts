@@ -72,7 +72,7 @@ export interface IUnitValidateResult {
  * - Parse BLK documents into the unit type's interface
  * - Serialize units to the standard serialization format
  * - Validate units according to type-specific rules
- * - Calculate derived values (weight, BV, cost)
+ * - Calculate derived values (weight, BV)
  *
  * @template T The specific unit interface this handler works with
  */
@@ -127,13 +127,6 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * @returns Battle Value
    */
   calculateBV(unit: T): number;
-
-  /**
-   * Calculate C-Bill cost for the unit
-   * @param unit The unit
-   * @returns Cost in C-Bills
-   */
-  calculateCost(unit: T): number;
 
   /**
    * Get the locations available for this unit type

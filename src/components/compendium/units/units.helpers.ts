@@ -18,7 +18,6 @@ export type SortColumn =
   | 'techBase'
   | 'unitType'
   | 'rulesLevel'
-  | 'cost'
   | 'bv';
 
 export type SortDirection = 'asc' | 'desc';
@@ -64,7 +63,6 @@ const SORT_ACCESSORS: Record<SortColumn, SortAccessor> = {
   techBase: (unit) => unit.techBase,
   unitType: (unit) => unit.unitType,
   rulesLevel: rulesLevelSortValue,
-  cost: (unit) => unit.cost ?? 0,
   bv: (unit) => unit.bv ?? 0,
 };
 

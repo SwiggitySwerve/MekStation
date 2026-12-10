@@ -60,8 +60,6 @@ function assertBVInvariants(bv: number, label: string): void {
 //
 // Formula (calculateTypeSpecificBV):
 //   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-// Cost (calculateTypeSpecificCost):
-//   cost = round(tonnage*10000 + mp*tonnage*5000 + armorPts*10000)
 //
 
 describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
@@ -159,7 +157,7 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
     expect(handler.calculateWeight(result.data!.unit)).toBe(50000);
   });
 
-  it('HPG capability raises cost without changing BV', () => {
+  it('HPG capability does not change BV', () => {
     const docHPG = makeDoc({
       rawTags: { ...makeDoc().rawTags, hpg: 'true' },
     });
@@ -170,9 +168,6 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
     const noHPG = handler.parse(docNoHPG);
     expect(handler.calculateBV(withHPG.data!.unit)).toBe(
       handler.calculateBV(noHPG.data!.unit),
-    );
-    expect(handler.calculateCost(withHPG.data!.unit)).toBeGreaterThan(
-      handler.calculateCost(noHPG.data!.unit),
     );
   });
 });
@@ -277,15 +272,12 @@ describe('WarShipUnitHandler Tier 1 Invariants', () => {
     expect(handler.calculateWeight(result.data!.unit)).toBe(1400000);
   });
 
-  it('LF battery raises cost in addition to BV', () => {
+  it('LF battery raises BV', () => {
     const noLF = handler.parse(
       makeDoc({ rawTags: { ...makeDoc().rawTags, lfbattery: 'false' } }),
     );
     const withLF = handler.parse(
       makeDoc({ rawTags: { ...makeDoc().rawTags, lfbattery: 'true' } }),
-    );
-    expect(handler.calculateCost(withLF.data!.unit)).toBeGreaterThan(
-      handler.calculateCost(noLF.data!.unit),
     );
     expect(handler.calculateBV(withLF.data!.unit)).toBeGreaterThan(
       handler.calculateBV(noLF.data!.unit),

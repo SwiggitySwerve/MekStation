@@ -36,6 +36,8 @@ test('all 394 capital definitions retain every printed owner figure and source r
     const source = load(entry);
     const data = extractCapitalData(source);
     const bindings = bindCapital(data);
+    // Unit cost is not ported: the header carries no C-bill figure (absent, never 0).
+    expect(data.header).not.toHaveProperty('cost');
     expect(bindings.texts.bv).toContain(
       data.bv.scope === 'complete'
         ? '(complete)'
