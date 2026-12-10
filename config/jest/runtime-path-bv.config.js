@@ -6,7 +6,13 @@ module.exports = {
   rootDir: '../..',
   roots: ['<rootDir>/scripts/runtime-path-bv'],
   testMatch: ['<rootDir>/scripts/runtime-path-bv/capture.jest.js'],
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  // install-mocks first: it registers the mechBV calculator probe (and the logger/Toast mocks) before the capture
+  // file or anything it imports loads, so the capture's import order (which the formatter owns) cannot load the real
+  // calculator ahead of the probe. The observers still import it; the module registry returns this same instance.
+  setupFilesAfterEnv: [
+    '<rootDir>/scripts/lib/runtime-parity/install-mocks.js',
+    '<rootDir>/jest.setup.js',
+  ],
   testEnvironment: 'jsdom',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

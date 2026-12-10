@@ -367,11 +367,35 @@ The system SHALL provide a `useEquipmentRegistry` hook that tracks equipment reg
 
 #### Scenario: Initialization failure handling
 
-- **GIVEN** equipment registry initialization fails
-- **WHEN** initialization error occurs
-- **THEN** error is logged via logger.error
-- **AND** isReady remains false
-- **AND** component can handle the failure gracefully
+- **GIVEN** equipment registry initialization fails or loads only part of the catalog
+- **WHEN** initialization settles
+- **THEN** isReady remains false
+- **AND** error is the registry's recorded load error
+- **AND** status is `'failed'`
+
+#### Scenario: Status derived once from ready and error
+
+- **GIVEN** a component reading `useEquipmentRegistry()`
+- **WHEN** the registry is still loading, is ready, or has failed
+- **THEN** status SHALL be `'loading'` while isReady is false and error is null
+- **AND** status SHALL be `'ready'` when isReady is true
+- **AND** status SHALL be `'failed'` when isReady is false and error is set
+- **AND** readers SHALL branch on status rather than re-deriving it from isReady and error
+
+#### Scenario: No auto-retry of an existing error on mount
+
+- **GIVEN** the registry already recorded a load error
+- **WHEN** a component mounts and calls `useEquipmentRegistry()`
+- **THEN** no new catalog load SHALL be started
+- **AND** status is `'failed'` with that recorded error
+
+#### Scenario: Retry after a failed load
+
+- **GIVEN** status is `'failed'`
+- **WHEN** `retry()` is called
+- **THEN** status returns to `'loading'` and error is cleared
+- **AND** the registry starts exactly one new catalog load
+- **AND** status becomes `'ready'` if that load succeeds, or `'failed'` with the new error if it fails
 
 #### Scenario: Manual ready state recheck
 

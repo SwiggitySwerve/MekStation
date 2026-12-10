@@ -22,12 +22,20 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { computeSupportStructureWeight } from '@/utils/construction/vehicle/supportWeight';
 
+import { getBattleValueReadout } from '../../shared/unitStatStatus';
 import { VehicleStatusBar } from '../VehicleStatusBar';
 
 let mockReady = true;
+let mockError: Error | null = null;
 const catalog = new Map<string, IEquipmentItem>();
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({ isReady: mockReady }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/__tests__/helpers/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult(
+        mockReady ? 'ready' : mockError ? 'failed' : 'loading',
+        mockError,
+      ),
 }));
 const item = (id: string, weight: number): IEquipmentItem => ({
   id,
@@ -72,17 +80,14 @@ const value = (label: string) =>
 beforeEach(() => {
   localStorage.clear();
   mockReady = true;
+  mockError = null;
   catalog.clear();
   jest.restoreAllMocks();
   // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
-  // the hook mirrors and the lookup's data source; the fake catalog answers the
-  // mount lookup the gate calls.
+  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
   jest
     .spyOn(getEquipmentRegistry(), 'isReady')
     .mockImplementation(() => mockReady);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getDataSource')
-    .mockReturnValue('json');
   jest
     .spyOn(getEquipmentLookupService(), 'getMountedById')
     .mockImplementation((id) => catalog.get(id));
@@ -231,4 +236,32 @@ it('transports structural tech zero to the existing support chassis owner', () =
     expectedDelta,
     5,
   );
+});
+
+it('shows Unavailable for weight, validation, and BV when catalog load fails', () => {
+  mockReady = false;
+  mockError = new Error("Can't load equipment data");
+  const store = make({ equipment: [mount('source-instance')] });
+  render(tree(store));
+  expect(value('Weight Free')).toBe('Unavailable');
+  expect(value('Valid')).toBe('Unavailable');
+  expect(value('BV')).toBe('Unavailable');
+});
+
+it('reads both BV readouts from the shared BV rule when the catalog fails', () => {
+  mockReady = false;
+  mockError = new Error('index.json: 500');
+  const expected = getBattleValueReadout(undefined, true, mockError.message);
+  const store = make({ equipment: [mount('source-instance')] });
+  const { unmount } = render(tree(store));
+  const bv = screen.getByText('BV').parentElement;
+  expect(bv?.children[1].textContent).toBe(expected.text);
+  expect(bv?.children[2].textContent).toBe(expected.unavailableReason);
+  expect(bv?.children[1]).toHaveClass('text-warning');
+  unmount();
+
+  render(tree(store, true));
+  const compact = screen.getByText(`BV ${expected.text}`);
+  expect(compact).toHaveAttribute('title', 'index.json: 500');
+  expect(compact).toHaveClass('text-warning');
 });

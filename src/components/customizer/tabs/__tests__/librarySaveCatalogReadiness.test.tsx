@@ -10,8 +10,13 @@ import { join } from 'node:path';
 
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
+import {
+  DEFERRED_SAVE_TIMEOUT_MESSAGE,
+  DEFERRED_SAVE_WAITING_MESSAGE,
+} from '@/components/customizer/dialogs/useDeferredSave';
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
@@ -45,9 +50,12 @@ import madCat from '../../../../../public/data/units/battlemechs/6-dark-age/expe
 // A reloaded page fetches the catalog while the restored draft is already
 // open. The gate holds those reads, as a slow runner's network does.
 let catalogGate: Promise<void> = Promise.resolve();
+// A failing catalog read, as an offline page or a 503 gives.
+let mockCatalogFails = false;
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) => {
     await catalogGate;
+    if (mockCatalogFails) throw new Error(`503 for ${file}`);
     return JSON.parse(
       readFileSync(
         join(process.cwd(), 'public/data/equipment/official', file),
@@ -78,6 +86,12 @@ jest.mock('@/hooks/useUnitValidation', () => ({
   }),
 }));
 
+/** The page's catalog Retry (the customizer boundary's button). */
+function CatalogRetry() {
+  const { retry } = useEquipmentRegistry();
+  return <button onClick={retry}>Retry equipment catalog</button>;
+}
+
 function Harness({ tab }: { tab: TabInfo }) {
   const handlers = useDialogHandlers(jest.fn(), jest.fn(), () => tab);
   return (
@@ -100,6 +114,8 @@ function Harness({ tab }: { tab: TabInfo }) {
 
 afterEach(() => {
   catalogGate = Promise.resolve();
+  mockCatalogFails = false;
+  jest.mocked(customUnitApiService.create).mockReset();
   clearAllStores();
   clearAllVehicleStores();
   localStorage.clear();
@@ -226,4 +242,111 @@ it('holds a non-mech library save until the equipment catalog loads', async () =
   await waitFor(() =>
     expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
   );
+});
+
+it('blocks a library save while the equipment catalog has failed, then saves once after a Retry', async () => {
+  await getEquipmentRegistry().initialize();
+  await getEquipmentLookupService().initialize();
+  const state = new UnitLoaderService().mapToUnitState(parseUnit(madCat), true);
+  createUnitFromFullState(state);
+  const tab = {
+    id: state.id,
+    name: state.name,
+    tonnage: state.tonnage,
+    techBase: state.techBase,
+    unitType: state.unitType,
+  };
+  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
+  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
+    isValid: true,
+    isCanonicalConflict: false,
+    isCustomConflict: false,
+  });
+  jest
+    .mocked(customUnitApiService.create)
+    .mockResolvedValue({ success: true, id: 'after-retry', version: 1 });
+
+  // Reload with the catalog failing.
+  mockCatalogFails = true;
+  resetEquipmentLoader();
+  resetEquipmentRegistry();
+  resetEquipmentLookupService();
+
+  render(
+    <>
+      <Harness tab={tab} />
+      <CatalogRetry />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
+  const alert = await screen.findByText(/Can't load equipment data/);
+  expect(alert.closest('[role="alert"]')).not.toBeNull();
+  const save = screen.getByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toBeDisabled());
+  fireEvent.click(save);
+  // Nothing was queued, so no wait message and no timeout refusal can follow.
+  expect(screen.queryByText(DEFERRED_SAVE_WAITING_MESSAGE)).toBeNull();
+  expect(screen.queryByText(DEFERRED_SAVE_TIMEOUT_MESSAGE)).toBeNull();
+  expect(screen.queryByText(/Checking construction readiness/)).toBeNull();
+  expect(customUnitApiService.create).not.toHaveBeenCalled();
+
+  mockCatalogFails = false;
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry equipment catalog' }),
+  );
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(screen.queryByText(/Can't load equipment data/)).toBeNull();
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole('button', { name: 'Save anyway' }));
+  await waitFor(() =>
+    expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(customUnitApiService.create).toHaveBeenCalledTimes(1);
+});
+
+it('blocks a non-mech library save while the equipment catalog has failed', async () => {
+  const store = createVehicleStore(
+    createDefaultVehicleState({
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Carrier D',
+      tonnage: 60,
+      techBase: TechBase.INNER_SPHERE,
+      unitType: UnitType.VEHICLE,
+    }),
+  );
+  store.setState({ chassis: 'Carrier', model: 'D' });
+  registerVehicleStore(store);
+  const tab = {
+    id: store.getState().id,
+    name: 'Carrier D',
+    tonnage: 60,
+    techBase: TechBase.INNER_SPHERE,
+    unitType: UnitType.VEHICLE,
+  };
+  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
+  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
+    isValid: true,
+    isCanonicalConflict: false,
+    isCustomConflict: false,
+  });
+
+  mockCatalogFails = true;
+  resetEquipmentLoader();
+  resetEquipmentRegistry();
+  resetEquipmentLookupService();
+
+  render(<Harness tab={tab} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
+  expect(
+    (await screen.findByText(/Can't load equipment data/)).closest(
+      '[role="alert"]',
+    ),
+  ).not.toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(),
+  );
+  expect(customUnitApiService.create).not.toHaveBeenCalled();
 });

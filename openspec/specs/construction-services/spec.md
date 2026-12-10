@@ -366,11 +366,12 @@ The system SHALL analyze heat generation vs dissipation using registry lookup.
 
 #### Scenario: Calculate heat profile before registry ready
 
-- **GIVEN** equipment registry is not initialized
+- **GIVEN** equipment registry is not ready
 - **WHEN** calculateHeatProfile(mech) is called
-- **THEN** heat generated SHALL be 0
-- **AND** heat dissipated SHALL still be calculated
-- **AND** registry initialization SHALL be triggered asynchronously
+- **THEN** it SHALL throw `EquipmentRegistryNotReadyError` instead of returning a partial heat profile
+- **AND** the error SHALL carry the registry's recorded load error, if any
+- **AND** registry initialization SHALL be triggered asynchronously only when no load error is recorded
+- **AND** after a recorded load error it SHALL NOT re-trigger initialization
 
 ---
 

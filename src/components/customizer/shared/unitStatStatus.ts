@@ -100,15 +100,101 @@ export function describeSlotFill(fill: ISlotFill, withItems = true): string {
   return `${placed} of ${fill.total} slots filled \u00b7 ${pending} pending${itemNote}.`;
 }
 
-/** Heat generated at full fire beyond dissipation; zero when in budget. */
-export function getHeatExcess(generated: number, dissipation: number): number {
+/** Shown in place of a figure that needs equipment data the editor doesn't have. */
+export const EQUIPMENT_DATA_UNAVAILABLE_TEXT = 'Unavailable';
+
+/** What every BV readout shows; the one place that decides "unavailable". */
+export interface BattleValueReadout {
+  readonly text: string;
+  readonly status: StatStatus;
+  /** Short reason when BV is unavailable because equipment data is. */
+  readonly unavailableReason?: string;
+  /** Tooltip text when unavailable: the load error, else the short reason. */
+  readonly detail?: string;
+}
+
+export function getBattleValueReadout(
+  battleValue: number | undefined,
+  equipmentDataUnavailable: boolean | undefined,
+  equipmentDataError?: string,
+): BattleValueReadout {
+  if (battleValue !== undefined) {
+    return { text: battleValue.toLocaleString(), status: 'normal' };
+  }
+  if (!equipmentDataUnavailable) return { text: '-', status: 'normal' };
+  return {
+    text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
+    status: 'warning',
+    unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
+    detail: getEquipmentDataUnavailableDetail(equipmentDataError),
+  };
+}
+
+/** A load error means the load failed; no error means it has not finished. */
+export function equipmentDataLoadFailed(
+  equipmentDataError: string | undefined,
+): equipmentDataError is string {
+  return Boolean(equipmentDataError);
+}
+
+/** Why a figure that needs equipment data is missing: a failed load or not loaded yet. */
+export function getEquipmentDataUnavailableReason(
+  equipmentDataError: string | undefined,
+): string {
+  return equipmentDataLoadFailed(equipmentDataError)
+    ? "Can't load equipment data"
+    : 'Equipment data unavailable';
+}
+
+/** The longer explanation (tooltips, a blocked save): the load error itself, else the short reason. */
+export function getEquipmentDataUnavailableDetail(
+  equipmentDataError: string | undefined,
+): string {
+  return equipmentDataLoadFailed(equipmentDataError)
+    ? equipmentDataError
+    : getEquipmentDataUnavailableReason(equipmentDataError);
+}
+
+/** What every heat-generated readout shows; the one place that decides "unavailable". */
+export interface HeatReadout {
+  readonly text: string;
+  readonly status: StatStatus;
+  /** Short reason when heat is unavailable because equipment data is. */
+  readonly unavailableReason?: string;
+  /** Tooltip text when unavailable: the load error, else the short reason. */
+  readonly detail?: string;
+}
+
+/** Heat generated is undefined exactly when the heat profile needs equipment data it can't get. */
+export function getHeatReadout(
+  generated: number | undefined,
+  dissipation: number,
+  equipmentDataError?: string,
+): HeatReadout {
+  const status = getHeatStatus(generated, dissipation);
+  if (generated !== undefined) return { text: String(generated), status };
+  return {
+    text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
+    status,
+    unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
+    detail: getEquipmentDataUnavailableDetail(equipmentDataError),
+  };
+}
+
+/** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */
+export function getHeatExcess(
+  generated: number | undefined,
+  dissipation: number,
+): number {
+  if (generated === undefined) return 0;
   return Math.max(0, generated - dissipation);
 }
 
 export function getHeatStatus(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
 ): StatStatus {
+  if (generated === undefined) return 'warning';
   return getHeatExcess(generated, dissipation) > 0 ? 'warning' : 'normal';
 }
 
@@ -145,10 +231,14 @@ export function describeHeatExcess(excess: number): string {
 
 /** Full heat explanation for the readout's tooltip and accessible name. */
 export function describeHeat(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
   generation?: IHeatGeneration,
+  equipmentDataError?: string,
 ): string {
+  if (generated === undefined) {
+    return `Heat unavailable: ${getEquipmentDataUnavailableDetail(equipmentDataError)}`;
+  }
   const excess = getHeatExcess(generated, dissipation);
   const balance = `${describeHeatBalance(generated, dissipation, generation)}.`;
   return excess > 0 ? `${balance} ${describeHeatExcess(excess)}` : balance;
@@ -159,10 +249,11 @@ export function describeHeat(
  * shown and points to the heat sinks; it is not a validation result.
  */
 export function getHeatNote(
-  generated: number,
+  generated: number | undefined,
   dissipation: number,
   generation?: IHeatGeneration,
 ): ValidationNote | null {
+  if (generated === undefined) return null;
   const excess = getHeatExcess(generated, dissipation);
   if (excess === 0) return null;
   return {
@@ -184,7 +275,7 @@ export function getHeatNote(
  * status surface takes them from here.
  */
 export function getStatusNotes(
-  heatGenerated: number,
+  heatGenerated: number | undefined,
   heatDissipation: number,
   generation?: IHeatGeneration,
 ): ValidationNote[] {
