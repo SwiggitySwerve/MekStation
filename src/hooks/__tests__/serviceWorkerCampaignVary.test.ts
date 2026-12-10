@@ -4,8 +4,10 @@
  * that reader level.
  *
  * The worker caches every ok same-origin GET (`networkFirst`) keyed by URL and
- * replays it when the network fails. Old and new bundles share that cache, so
- * the only thing that keeps them apart is the server's
+ * replays it when the network fails. Since #3315 that runtime cache is named
+ * per build (`mekstation-runtime-<build>`), but one worker controls every tab,
+ * so a tab still running an older bundle reads the same cache as a new one,
+ * and the only thing that keeps them apart is the server's
  * `Vary: X-MekStation-Lifecycle-Rules` plus the worker never matching with
  * `ignoreVary`. This runs the REAL worker source against a Cache API fake that
  * honours Vary the way browsers do; the browser half is the Playwright spec
@@ -103,29 +105,60 @@ function varyAwareCache() {
   };
 }
 
-function workerHarness() {
+/**
+ * The worker's context, built the way #3315's `serviceWorkerCaching.test.ts`
+ * builds it: the script URL carries the build (`?build=`), and caches are
+ * per name (`mekstation-runtime-<build>`), so a test can see which cache a
+ * campaign GET reads and that it never reaches into another build's cache.
+ */
+function workerHarness(build: string | null) {
   let handleFetch:
     | ((event: {
         request: FakeRequest;
+        clientId: string;
+        waitUntil: (p: Promise<unknown>) => void;
         respondWith: (p: Promise<FakeResponse>) => void;
       }) => void)
     | undefined;
-  const cache = varyAwareCache();
+  const named = new Map<string, ReturnType<typeof varyAwareCache>>();
+  const cacheNamed = (name: string) => {
+    let entry = named.get(name);
+    if (!entry) {
+      entry = varyAwareCache();
+      named.set(name, entry);
+    }
+    return entry;
+  };
+  const runtimeName = `mekstation-runtime-${build ?? 'unversioned'}`;
+  const cache = cacheNamed(runtimeName);
+  const caches = {
+    open: jest.fn(async (name: string) => cacheNamed(name)),
+    keys: jest.fn(async () => [...named.keys()]),
+    delete: jest.fn(async (name: string) => named.delete(name)),
+    match: async () => response('OFFLINE'),
+  };
   const network = jest.fn<Promise<FakeResponse>, [FakeRequest]>();
   runInNewContext(
     readFileSync(resolve(process.cwd(), 'public/service-worker.js'), 'utf8'),
     {
       URL,
+      setTimeout,
+      clearTimeout,
       location: { origin: ORIGIN },
       self: {
+        location: {
+          href: `${ORIGIN}/service-worker.js${build === null ? '' : `?build=${encodeURIComponent(build)}`}`,
+        },
+        clients: {
+          matchAll: jest.fn(async () => []),
+          claim: jest.fn(async () => undefined),
+        },
+        skipWaiting: jest.fn(async () => undefined),
         addEventListener: (name: string, handler: typeof handleFetch) => {
           if (name === 'fetch') handleFetch = handler;
         },
       },
-      caches: {
-        open: async () => cache,
-        match: async () => response('OFFLINE'),
-      },
+      caches,
       fetch: network,
     },
   );
@@ -134,6 +167,8 @@ function workerHarness() {
     if (!handleFetch) throw new Error('no fetch handler');
     handleFetch({
       request: req,
+      clientId: 'current-page',
+      waitUntil: () => undefined,
       respondWith: (promise) => {
         result = promise;
       },
@@ -141,76 +176,99 @@ function workerHarness() {
     if (!result) throw new Error('worker did not respond');
     return result;
   }
-  return { dispatch, network, cache };
+  return { dispatch, network, cache, caches, runtimeName, cacheNamed };
 }
 
-describe('service worker and the campaign reader-level cache key', () => {
-  const PATH = '/api/campaigns/c1';
-  const V2_BODY = '{"body":{"missions":[["m",{"lifecycleRulesVersion":2}]]}}';
+describe.each([
+  ['a versioned build', 'b1'],
+  ['an unversioned build', null],
+])(
+  'service worker and the campaign reader-level cache key (%s)',
+  (_label, build) => {
+    const PATH = '/api/campaigns/c1';
+    const workerHarnessFor = () => workerHarness(build);
+    const V2_BODY = '{"body":{"missions":[["m",{"lifecycleRulesVersion":2}]]}}';
 
-  it('does not replay a body cached for a level 2 reader to a header-less request offline', async () => {
-    const worker = workerHarness();
-    // A newer client fetches with header 2 and the server varies on it.
-    worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-    await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-    expect(worker.cache.entries).toHaveLength(1);
+    it('does not replay a body cached for a level 2 reader to a header-less request offline', async () => {
+      const worker = workerHarnessFor();
+      // A newer client fetches with header 2 and the server varies on it.
+      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
+      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      expect(worker.cache.entries).toHaveLength(1);
 
-    // Offline: an older bundle (no header) must NOT get that body.
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
-  });
+      // Offline: an older bundle (no header) must NOT get that body.
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
+    });
 
-  it('does not replay it to a client declaring a lower level either', async () => {
-    const worker = workerHarness();
-    worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-    await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    await expect(
-      worker.dispatch(request(PATH, { [HEADER]: '1' })),
-    ).rejects.toThrow('OFFLINE');
-  });
+    it('does not replay it to a client declaring a lower level either', async () => {
+      const worker = workerHarnessFor();
+      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
+      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(
+        worker.dispatch(request(PATH, { [HEADER]: '1' })),
+      ).rejects.toThrow('OFFLINE');
+    });
 
-  it('still serves the same reader level its own cached copy offline', async () => {
-    const worker = workerHarness();
-    worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-    await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    const replay = await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-    expect(await replay.text()).toBe(V2_BODY);
-  });
+    it('still serves the same reader level its own cached copy offline', async () => {
+      const worker = workerHarnessFor();
+      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
+      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      const replay = await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      expect(await replay.text()).toBe(V2_BODY);
+    });
 
-  it('never caches a refusal (not ok), so a 426 is never replayed', async () => {
-    const worker = workerHarness();
-    worker.network.mockResolvedValueOnce(
-      response('{"kind":"refused"}', { Vary: HEADER }, 426),
-    );
-    await worker.dispatch(request(PATH));
-    expect(worker.cache.entries).toHaveLength(0);
-  });
+    it('never caches a refusal (not ok), so a 426 is never replayed', async () => {
+      const worker = workerHarnessFor();
+      worker.network.mockResolvedValueOnce(
+        response('{"kind":"refused"}', { Vary: HEADER }, 426),
+      );
+      await worker.dispatch(request(PATH));
+      expect(worker.cache.entries).toHaveLength(0);
+    });
 
-  it('never matches the runtime cache with ignoreVary', async () => {
-    const worker = workerHarness();
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
-    expect(worker.cache.matchCalls.length).toBeGreaterThan(0);
-    expect(
-      worker.cache.matchCalls.every(
-        (options) =>
-          options === null ||
-          (options as { ignoreVary?: boolean }).ignoreVary !== true,
-      ),
-    ).toBe(true);
-    expect(
-      readFileSync(resolve(process.cwd(), 'public/service-worker.js'), 'utf8'),
-    ).not.toMatch(/ignoreVary/);
-  });
+    it('never matches the runtime cache with ignoreVary', async () => {
+      const worker = workerHarnessFor();
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
+      expect(worker.cache.matchCalls.length).toBeGreaterThan(0);
+      expect(
+        worker.cache.matchCalls.every(
+          (options) =>
+            options === null ||
+            (options as { ignoreVary?: boolean }).ignoreVary !== true,
+        ),
+      ).toBe(true);
+      expect(
+        readFileSync(
+          resolve(process.cwd(), 'public/service-worker.js'),
+          'utf8',
+        ),
+      ).not.toMatch(/ignoreVary/);
+    });
 
-  it('control: without the Vary header the same replay would leak (the fake is not vacuous)', async () => {
-    const worker = workerHarness();
-    worker.network.mockResolvedValueOnce(response(V2_BODY, {}));
-    await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    const leaked = await worker.dispatch(request(PATH));
-    expect(await leaked.text()).toBe(V2_BODY);
-  });
-});
+    it('per-build caching (#3315): a campaign GET reads only this build runtime cache, never an older build cache', async () => {
+      const worker = workerHarnessFor();
+      // An older build left a v2 body in its own runtime cache, without Vary.
+      const older = worker.cacheNamed('mekstation-runtime-older-build');
+      await older.put(request(PATH, { [HEADER]: '2' }), response(V2_BODY, {}));
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
+      const opened = worker.caches.open.mock.calls.map(([name]) => name);
+      expect(opened.length).toBeGreaterThan(0);
+      expect(opened.every((name) => name === worker.runtimeName)).toBe(true);
+      expect(older.matchCalls).toHaveLength(0);
+    });
+
+    it('control: without the Vary header the same replay would leak (the fake is not vacuous)', async () => {
+      const worker = workerHarnessFor();
+      worker.network.mockResolvedValueOnce(response(V2_BODY, {}));
+      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      const leaked = await worker.dispatch(request(PATH));
+      expect(await leaked.text()).toBe(V2_BODY);
+    });
+  },
+);
