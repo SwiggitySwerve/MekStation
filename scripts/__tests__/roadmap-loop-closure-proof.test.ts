@@ -2473,7 +2473,7 @@ if (request.mode === 'resolve') {
       argvs: [
         ['node', 'x.mjs', REGEX],
         ['npm', 'run', 'build'],
-        ['npx', '--yes', '@fission-ai/openspec@1.5.0', 'validate'],
+        ['npx', 'tsx', 'x.ts'],
         ['git', 'status'],
       ],
     });
@@ -2487,6 +2487,7 @@ if (request.mode === 'resolve') {
     expect(npx[0]).toBe(process.execPath);
     expect(path.basename(npx[1])).toBe('npx-cli.js');
     expect(fs.existsSync(npx[1])).toBe(true);
+    expect(npx.slice(2)).toEqual(['tsx', 'x.ts']);
     expect(gitArgv).toEqual(['git', 'status']);
   });
 });

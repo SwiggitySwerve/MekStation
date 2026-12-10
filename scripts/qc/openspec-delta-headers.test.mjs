@@ -314,24 +314,35 @@ test(
   },
 );
 
-test('rejects a different scoped CLI version in the pinned package script', (t) => {
-  const env = fixture(t, {});
-  const packageFile = path.join(
-    path.dirname(env.MEKSTATION_OPENSPEC_CHANGES_DIR),
-    'package.json',
-  );
-  const packageJson = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
-  );
-  packageJson.scripts['openspec:validate'] =
-    'node tools/openspec/run.mjs 1.5.1 validate --all --strict';
-  write(packageFile, JSON.stringify(packageJson));
-  const { status, manifest } = run({
-    ...env,
-    MEKSTATION_PACKAGE_JSON_PATH: packageFile,
+for (const [label, script] of [
+  [
+    'a different scoped CLI version',
+    'node tools/openspec/run.mjs 1.5.1 validate --all --strict',
+  ],
+  // npx resolves the CLI's dependencies from the registry on every run.
+  [
+    'the registry-resolved npx form',
+    'npx --yes @fission-ai/openspec@1.5.0 validate --all --strict',
+  ],
+]) {
+  test(`rejects ${label} in the pinned package script`, (t) => {
+    const env = fixture(t, {});
+    const packageFile = path.join(
+      path.dirname(env.MEKSTATION_OPENSPEC_CHANGES_DIR),
+      'package.json',
+    );
+    const packageJson = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+    );
+    packageJson.scripts['openspec:validate'] = script;
+    write(packageFile, JSON.stringify(packageJson));
+    const { status, manifest } = run({
+      ...env,
+      MEKSTATION_PACKAGE_JSON_PATH: packageFile,
+    });
+    assert.equal(status, 1);
+    assert.ok(
+      manifest.errors.some((error) => error.scriptId === 'openspec:validate'),
+    );
   });
-  assert.equal(status, 1);
-  assert.ok(
-    manifest.errors.some((error) => error.scriptId === 'openspec:validate'),
-  );
-});
+}
