@@ -295,7 +295,7 @@ export function blkArmorRefusedRule(
 ): string {
   const effect =
     unitType === UnitType.INFANTRY
-      ? 'MegaMek never reads an infantry armor block, and MekStation skips the line'
+      ? 'MegaMek never reads an infantry armor block; MekStation still skips the line, moves later values up and zeroes the first value if one was read before it'
       : 'MegaMek skips the line, moves later values up and zeroes the first value if one was read before it';
   return `armor is not an integer; ${effect}, reading [${armor.join(', ')}]`;
 }

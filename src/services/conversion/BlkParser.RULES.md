@@ -37,7 +37,9 @@ carriage return. The value is JSON-quoted, and separators other than the
 space, control characters such as NEL and DEL, and format characters such as
 a BOM are escaped, so `"12 "` shows its no-break space. MegaMek's
 infantry loader never reads `<armor>`, so an infantry warning says MegaMek
-ignores the block rather than describing its fill. The fill is a MegaMek
+ignores the block, then names the fill MekStation still applies to it (a
+value read before the refused line is zeroed). Whether infantry should take
+the fill at all is a separate question. The fill is a MegaMek
 quirk with no product value. It is matched under the owner's standing ruling for proven pinned-Java parity.
 
 ## Declared deviations

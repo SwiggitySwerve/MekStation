@@ -102,7 +102,18 @@ describe('BLK armor block', () => {
     expect(
       result.data.warnings.filter((warning) => warning.includes('"abc"')),
     ).toEqual([
-      `line ${text.split('\n').indexOf('abc') + 1} "abc": armor is not an integer; MegaMek never reads an infantry armor block, and MekStation skips the line, reading [12, 0]`,
+      `line ${text.split('\n').indexOf('abc') + 1} "abc": armor is not an integer; MegaMek never reads an infantry armor block; MekStation still skips the line, moves later values up and zeroes the first value if one was read before it, reading [12, 0]`,
+    ]);
+  });
+
+  it('says an infantry value read before a refused line is zeroed', () => {
+    const text = blkInfantryArmorText(['12', 'abc', '13']);
+    const result = parser.parse(text);
+    if (!result.success) throw new Error(result.error.errors.join('; '));
+    expect(
+      result.data.warnings.filter((warning) => warning.includes('"abc"')),
+    ).toEqual([
+      `line ${text.split('\n').indexOf('abc') + 1} "abc": armor is not an integer; MegaMek never reads an infantry armor block; MekStation still skips the line, moves later values up and zeroes the first value if one was read before it, reading [0, 13, 0]`,
     ]);
   });
 
