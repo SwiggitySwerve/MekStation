@@ -94,6 +94,13 @@ function constructAt(node) {
   // unbundled, literal or not, and resolve against a module of the bundle's.
   if (isModuleRequire(node)) return 'module.require';
   if (memberName(node) === 'mainModule') return 'process.mainModule';
+  // const { mainModule } = process reaches it without a member access.
+  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+    const key = node.propertyName ?? node.name;
+    if (ts.isIdentifier(key) || ts.isStringLiteralLike(key)) {
+      return key.text === 'mainModule' ? 'process.mainModule' : null;
+    }
+  }
   if (!ts.isIdentifier(node)) return null;
   const { parent } = node;
   if (MEMBER_NAME_PARENTS.has(parent.kind) && parent.name === node) return null;

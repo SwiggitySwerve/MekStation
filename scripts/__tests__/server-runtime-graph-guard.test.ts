@@ -204,6 +204,50 @@ describe('server runtime bundle graph guard', () => {
       1,
       'process.mainModule',
     ],
+    // Destructuring reaches process.mainModule without a member access. Like
+    // .mainModule, the name alone is refused, whatever object it comes from.
+    [
+      'const { mainModule } = process',
+      "const { mainModule } = process;\nexport default mainModule!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      'const { mainModule: m } = process',
+      "const { mainModule: m } = process;\nexport default m!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      "const { 'mainModule': m } = process",
+      "const { 'mainModule': m } = process;\nexport default m!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      'let { mainModule } = globalThis.process',
+      "let { mainModule } = globalThis.process;\nexport default mainModule!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      'a nested { process: { mainModule } }',
+      "const { process: { mainModule } } = globalThis;\nexport default mainModule!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      'a { mainModule = default }',
+      "const { mainModule = undefined } = process;\nexport default mainModule!.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      'a { mainModule } from another object',
+      'const obj = { mainModule: 1 };\nconst { mainModule } = obj;\nexport default mainModule;',
+      2,
+      'process.mainModule',
+    ],
   ])(
     'refuses %s, naming the file, line and construct',
     (_, entry, line, construct) => {
@@ -255,7 +299,8 @@ describe('server runtime bundle graph guard', () => {
           '// require(name) __dirname',
           '/* import(name)\n   __filename */',
           'const member = { require: 1, __dirname: 2, __filename: 3, module: 4 };',
-          'export default [fs, local, tagged, strings, member.require, member.__dirname, member.module];',
+          'const [mainModule] = [{ mainModule: 1 }];',
+          'export default [fs, local, tagged, strings, member.require, member.__dirname, member.module, mainModule];',
         ].join('\n'),
         'd/a.ts': 'export const a = 1;',
       }),
