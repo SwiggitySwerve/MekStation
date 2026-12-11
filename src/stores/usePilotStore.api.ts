@@ -5,7 +5,8 @@
  * shared `PilotStore` shape) so the main store can compose them as thin
  * pass-throughs while keeping per-file LOC under the lint budget.
  *
- * Mutations succeed only after their subsequent list reload succeeds.
+ * Mutations succeed only after their subsequent list reload succeeds, except
+ * award saves (`savePilotAwardsLogic`), which do not reload.
  */
 
 import {
@@ -164,11 +165,12 @@ export function createStatblockLogic(statblock: IPilotStatblock): IPilot {
   };
 }
 
-export async function updatePilotLogic(
+/** PUT `updates` to the pilot. False, with the error set, unless the server stored them. */
+async function putPilot(
   id: string,
   updates: Partial<IPilot>,
   set: PilotSetFn,
-  get: PilotGetFn,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   set({ error: null });
 
@@ -177,13 +179,12 @@ export async function updatePilotLogic(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
+      signal,
     });
 
     const data = (await response.json()) as UpdatePilotResponse;
 
-    if (data.success) {
-      return await reloadPilotsAfterMutation(set, get);
-    }
+    if (data.success) return true;
     set({ error: data.error || 'Failed to update pilot' });
     return false;
   } catch (error) {
@@ -192,6 +193,68 @@ export async function updatePilotLogic(
     set({ error: message });
     return false;
   }
+}
+
+export async function updatePilotLogic(
+  id: string,
+  updates: Partial<IPilot>,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<boolean> {
+  return (
+    (await putPilot(id, updates, set)) &&
+    (await reloadPilotsAfterMutation(set, get))
+  );
+}
+
+/** Each pilot's latest award save; the next one waits for it. */
+const awardSaves = new Map<string, Promise<boolean>>();
+
+/** An award PUT not answered by then is aborted, so the pilot's next save can go. */
+const AWARD_SAVE_TIMEOUT_MS = 15_000;
+
+/** Forget every pending award save (test isolation only). */
+export function resetPilotAwardSavesForTests(): void {
+  awardSaves.clear();
+}
+
+/**
+ * Save the awards the vault holds for a pilot, without reloading the list.
+ * The vault is the authoritative record of awards; a reload answered before
+ * a sibling pilot's award save landed would replace it with a list that
+ * lacks that award (row 2.3.20).
+ *
+ * A pilot's saves go out one after another, so an older list never lands
+ * after a newer one. Each carries the vault's awards from when it was asked
+ * for: a save queued behind an earlier one must not pick up awards of a later
+ * day that is still uncommitted and may be rolled back. Each PUT is aborted
+ * after AWARD_SAVE_TIMEOUT_MS, so a hung request fails like any other and
+ * does not hold that pilot's later saves. False, without a request, when the
+ * pilot is not in the vault.
+ */
+export function savePilotAwardsLogic(
+  id: string,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<boolean> {
+  const awards = get().pilots.find((p) => p.id === id)?.awards;
+  const send = (): Promise<boolean> => {
+    if (!awards) return Promise.resolve(false);
+    return putPilot(
+      id,
+      { awards },
+      set,
+      AbortSignal.timeout(AWARD_SAVE_TIMEOUT_MS),
+    );
+  };
+  const previous = awardSaves.get(id);
+  const save = previous ? previous.then(send, send) : send();
+  awardSaves.set(id, save);
+  const forget = (): void => {
+    if (awardSaves.get(id) === save) awardSaves.delete(id);
+  };
+  void save.then(forget, forget);
+  return save;
 }
 
 export async function deletePilotLogic(
