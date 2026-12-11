@@ -8,7 +8,7 @@
  * `timesEarned` counting repeats) and check every award reader shows it.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { IPilotAward, IPilotStats } from '@/types/award';
@@ -86,6 +86,23 @@ describe('award UI reads IPilot.awards from the pilot vault', () => {
 
     expect(screen.queryByText('First Blood')).toBeNull();
     expect(screen.getByText(/^0 of \d+ earned$/)).toBeTruthy();
+  });
+
+  it('AwardGrid updates when the pilot list loads and when an award save lands', () => {
+    usePilotStore.setState({ pilots: [], isLoading: true });
+
+    render(<AwardGrid pilotId={PILOT_ID} />);
+    expect(screen.getByText(/^0 of \d+ earned$/)).toBeTruthy();
+
+    act(() => {
+      usePilotStore.setState({ pilots: [vaultPilot([])], isLoading: false });
+    });
+    expect(screen.getByText(/^0 of \d+ earned$/)).toBeTruthy();
+
+    act(() => {
+      seedVault([FIRST_BLOOD]);
+    });
+    expect(screen.getByText(/^1 of \d+ earned$/)).toBeTruthy();
   });
 
   it('AwardDetailModal, opened from the grid, shows the vault award as earned', () => {
