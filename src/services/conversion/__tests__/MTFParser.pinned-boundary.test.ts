@@ -6,6 +6,7 @@ import { UnitContract } from '@/types/contracts';
 import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import fixtures from './MTFParser.pinned-sources.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Original mm-data bytes at 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Semantics: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
@@ -317,7 +318,7 @@ describe('pinned original-byte MTF construction boundary', () => {
     'retains unsupported configuration %s',
     (config) => {
       const result = new MTFParserService().parse(
-        `chassis:Unsupported\nConfig:${config}\nmass:50`,
+        withRequiredMtfLines(`chassis:Unsupported\nConfig:${config}\nmass:50`),
       );
       expect(result.unit?.configuration).toBe(config);
       expect(UnitContract.safeParse(result.unit).success).toBe(false);
@@ -326,7 +327,9 @@ describe('pinned original-byte MTF construction boundary', () => {
 
   it('does not turn an unknown engine into fusion', () => {
     const result = new MTFParserService().parse(
-      'chassis:Unsupported\nmass:50\nengine:250 Mystery Engine',
+      withRequiredMtfLines(
+        'chassis:Unsupported\nmass:50\nengine:250 Mystery Engine',
+      ),
     );
     expect(result.unit?.engine.type).toContain('Mystery Engine');
     expect(UnitContract.safeParse(result.unit).success).toBe(false);

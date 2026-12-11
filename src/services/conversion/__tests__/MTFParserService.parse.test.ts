@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -109,7 +111,7 @@ RTR armor:10
 RTC armor:14
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.errors).toHaveLength(0);
@@ -127,7 +129,7 @@ techbase:Inner Sphere
 era:2755
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(false);
       expect(result.errors).toContain('Missing required field: chassis');
@@ -142,7 +144,7 @@ era:2755
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       // Model is optional - many MTF files have empty model field
       expect(result.success).toBe(true);
@@ -232,7 +234,7 @@ systemmanufacturer:CHASSIS:Foundation Type 10X
 systemmanufacturer:ENGINE:Vlar 300
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');
@@ -269,7 +271,7 @@ systemmanufacturer:ENGINE:Vlar 300
       const mtf =
         'chassis:Atlas\r\nmodel:AS7-D\r\nConfig:Biped\r\ntechbase:Inner Sphere\r\nera:2755\r\nrules level:2\r\nmass:100\r\n';
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');
@@ -279,7 +281,7 @@ systemmanufacturer:ENGINE:Vlar 300
       const mtf =
         'chassis:Atlas\nmodel:AS7-D\nConfig:Biped\ntechbase:Inner Sphere\nera:2755\nrules level:2\nmass:100\n';
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');

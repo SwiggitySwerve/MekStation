@@ -411,6 +411,109 @@ describe('MTFExportHelpers', () => {
       expect(lines).toContain('LA armor:10');
       expect(lines.filter((l) => l.startsWith('RA armor'))).toHaveLength(0);
     });
+
+    it('emits every line for an allocation keyed by location name, as an editor save is', () => {
+      const lines: string[] = [];
+      writeArmorValues(
+        lines,
+        {
+          'Left Arm': 20,
+          'Right Arm': 20,
+          'Left Torso': { front: 25, rear: 5 },
+          'Right Torso': { front: 25, rear: 5 },
+          'Center Torso': { front: 35, rear: 10 },
+          Head: 9,
+          'Left Leg': 30,
+          'Right Leg': 30,
+          'Center Leg': 30,
+        },
+        'Tripod',
+      );
+
+      expect(lines).toEqual([
+        'LA armor:20',
+        'RA armor:20',
+        'LT armor:25',
+        'RT armor:25',
+        'CT armor:35',
+        'HD armor:9',
+        'LL armor:30',
+        'RL armor:30',
+        'CL armor:30',
+        'RTL armor:5',
+        'RTR armor:5',
+        'RTC armor:10',
+      ]);
+    });
+
+    it.each(['Quad', 'QuadVee'])(
+      'emits every leg line for a %s allocation keyed by MTF code, as the catalog is',
+      (configuration) => {
+        const lines: string[] = [];
+        writeArmorValues(
+          lines,
+          {
+            FLL: 21,
+            FRL: 22,
+            LEFT_TORSO: { front: 25, rear: 5 },
+            RIGHT_TORSO: { front: 26, rear: 6 },
+            CENTER_TORSO: { front: 35, rear: 10 },
+            HEAD: 9,
+            RLL: 23,
+            RRL: 24,
+          },
+          configuration,
+        );
+
+        expect(lines).toEqual([
+          'FLL armor:21',
+          'FRL armor:22',
+          'LT armor:25',
+          'RT armor:26',
+          'CT armor:35',
+          'HD armor:9',
+          'RLL armor:23',
+          'RRL armor:24',
+          'RTL armor:5',
+          'RTR armor:6',
+          'RTC armor:10',
+        ]);
+      },
+    );
+
+    it('emits a tripod allocation keyed by MTF code', () => {
+      const lines: string[] = [];
+      writeArmorValues(
+        lines,
+        {
+          LA: 20,
+          RA: 20,
+          LT: { front: 25, rear: 5 },
+          RT: { front: 25, rear: 5 },
+          CT: { front: 35, rear: 10 },
+          HD: 9,
+          LL: 30,
+          RL: 30,
+          CL: 31,
+        },
+        'Tripod',
+      );
+
+      expect(lines).toEqual([
+        'LA armor:20',
+        'RA armor:20',
+        'LT armor:25',
+        'RT armor:25',
+        'CT armor:35',
+        'HD armor:9',
+        'LL armor:30',
+        'RL armor:30',
+        'CL armor:31',
+        'RTL armor:5',
+        'RTR armor:5',
+        'RTC armor:10',
+      ]);
+    });
   });
 
   // ============================================================================

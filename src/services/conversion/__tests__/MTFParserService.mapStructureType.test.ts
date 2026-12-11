@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -99,7 +101,7 @@ mass:100
 structure:${input}
 `;
 
-        const result = service.parse(mtf);
+        const result = service.parse(withRequiredMtfLines(mtf));
 
         expect(result.unit?.structure.type).toBe(expected);
       });
