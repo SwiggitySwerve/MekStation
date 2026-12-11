@@ -119,6 +119,8 @@ describe('useVaultExport', () => {
           description: options.description,
           tags: options.tags,
         }),
+        // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -235,6 +237,49 @@ describe('useVaultExport', () => {
       });
 
       expect(result.current.error).toBeNull();
+    });
+  });
+
+  // W2.2-vaultsignpageleave: no bundle can reach a user who has left.
+  describe('unmount mid-sign', () => {
+    it('aborts the sign request and reports the export cancelled', async () => {
+      let releaseSign: () => void = () => undefined;
+      let signal: AbortSignal | undefined;
+      mockFetch.mockImplementation(
+        (_url: string, init?: RequestInit) =>
+          new Promise((resolve, reject) => {
+            signal = init?.signal ?? undefined;
+            releaseSign = () =>
+              resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    success: true,
+                    bundle: createMockBundle(),
+                  }),
+              });
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      );
+      const { result, unmount } = renderHook(() => useVaultExport());
+
+      let pending: Promise<unknown> = Promise.resolve();
+      act(() => {
+        pending = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      unmount();
+      releaseSign();
+
+      await expect(pending).resolves.toEqual({
+        success: false,
+        error: { message: 'Export cancelled', cancelled: true },
+      });
+      expect(signal?.aborted).toBe(true);
     });
   });
 
