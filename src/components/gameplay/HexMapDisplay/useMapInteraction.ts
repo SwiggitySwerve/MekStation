@@ -44,6 +44,7 @@ import type {
   MapProjectionMode,
 } from '@/types/gameplay';
 
+import type { CameraTarget } from './useMapInteraction.actions';
 import type {
   ITouchEventLike,
   IWheelEventLike,
@@ -365,12 +366,47 @@ export function useMapInteraction(
   // laid-out viewport) first arrive. A layout effect, so the fit commits in
   // the same pre-paint pass that measures the viewport and the whole board
   // never paints first. Unit moves never re-fit, and neither does a new map
-  // (a radius change) on the same mount: it keeps the current camera.
+  // (a radius change) on the same mount: it keeps the current camera. A
+  // viewport resize does re-fit while the camera is still the fit, so a
+  // rotated phone or resized window doesn't keep a framing made for another
+  // size (units under the overlays); once the user moves the camera, it's
+  // theirs.
   const fittedOnceRef = useRef(false);
+  const defaultFitRef = useRef<{
+    readonly camera: CameraTarget;
+    readonly width: number;
+    readonly height: number;
+  } | null>(null);
+  const applyFit = useCallback(
+    (target: CameraTarget, rect: { width: number; height: number }) => {
+      defaultFitRef.current = {
+        camera: target,
+        width: rect.width,
+        height: rect.height,
+      };
+      setCamera(target);
+    },
+    [setCamera],
+  );
   useLayoutEffect(() => {
-    if (fittedOnceRef.current) return;
-    // A camera the user already moved stays where they put it.
-    if (
+    if (fittedOnceRef.current) {
+      const fit = defaultFitRef.current;
+      if (
+        !fit ||
+        !viewportSize ||
+        (viewportSize.width === fit.width && viewportSize.height === fit.height)
+      ) {
+        return;
+      }
+      if (
+        panRef.current !== fit.camera.pan ||
+        zoomRef.current !== fit.camera.zoom
+      ) {
+        defaultFitRef.current = null;
+        return;
+      }
+    } else if (
+      // A camera the user already moved stays where they put it.
       panRef.current.x !== 0 ||
       panRef.current.y !== 0 ||
       zoomRef.current !== 1
@@ -378,26 +414,31 @@ export function useMapInteraction(
       fittedOnceRef.current = true;
       return;
     }
+    const rect = viewportRect();
     const target = fittedCamera(
       layerInteractionRef.current.isometricRotationStep,
     );
-    if (!target) return;
+    if (!target || !rect) return;
     fittedOnceRef.current = true;
-    setCamera(target);
+    applyFit(target, rect);
   }, [
     fitHexes,
     viewportSize,
+    viewportRect,
     fittedCamera,
+    applyFit,
     layerInteractionRef,
     panRef,
-    setCamera,
     zoomRef,
   ]);
 
   const resetView = useCallback(() => {
     layerInteractionRef.current.setIsometricRotationStep(0);
-    setCamera(fittedCamera(0) ?? { pan: { x: 0, y: 0 }, zoom: 1 });
-  }, [fittedCamera, layerInteractionRef, setCamera]);
+    const rect = viewportRect();
+    const target = fittedCamera(0);
+    if (target && rect) applyFit(target, rect);
+    else setCamera({ pan: { x: 0, y: 0 }, zoom: 1 });
+  }, [applyFit, fittedCamera, layerInteractionRef, setCamera, viewportRect]);
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
   // wheel/touch listeners as PASSIVE at the root, so calling
