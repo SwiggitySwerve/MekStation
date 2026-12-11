@@ -111,11 +111,21 @@ export function parseMtfInteger(
   const text = digits ?? found.value;
   const parsed = JAVA_INT.test(text) ? Number(text) : NaN;
   if (parsed >= -2147483648 && parsed <= 2147483647) return parsed;
-  throw new MtfNumberFormatError(
-    `line ${found.number} ${JSON.stringify(found.text)}: ${
-      Number.isNaN(parsed)
-        ? rule
-        : `${field} must be between -2147483648 and 2147483647`
-    }`,
+  throw mtfLineError(
+    found,
+    Number.isNaN(parsed)
+      ? rule
+      : `${field} must be between -2147483648 and 2147483647`,
+  );
+}
+
+/** The refusal for a line the pinned loader cannot read: its number, its
+ * text and the rule it breaks. */
+export function mtfLineError(
+  line: MtfLine,
+  rule: string,
+): MtfNumberFormatError {
+  return new MtfNumberFormatError(
+    `line ${line.number} ${JSON.stringify(line.text)}: ${rule}`,
   );
 }

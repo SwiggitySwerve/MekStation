@@ -160,7 +160,9 @@ rules level:9
 
       expect(result.success).toBe(false);
       expect(result.errors).toEqual([
-        "rules level: '9' is not a supported level",
+        expect.stringMatching(
+          /^line \d+ "rules level:9": rules level must be 1 to 5$/,
+        ),
       ]);
     });
   });

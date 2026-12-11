@@ -331,6 +331,28 @@ describe('MTFParserService numeric fields', () => {
     ]);
   });
 
+  it('keeps indented quirk and system manufacturer lines, as Java does', () => {
+    const indented = [
+      VALID,
+      'quirk:battle_fists_la',
+      'weaponquirk:jam_weapon:LA:0:Medium Laser',
+      'systemmanufacturer:CHASSIS:Foundation',
+    ]
+      .join('\n')
+      .split('\n')
+      .map((line) => `  ${line}`)
+      .join('\n');
+    const result = parse(indented);
+    expect(result.errors).toEqual([]);
+    expect(result.unit?.quirks).toEqual(['battle_fists_la']);
+    expect(result.unit?.weaponQuirks).toEqual({
+      'LA:0:Medium Laser': ['jam_weapon'],
+    });
+    expect(result.unit?.fluff?.systemManufacturer).toEqual({
+      CHASSIS: 'Foundation',
+    });
+  });
+
   it('keeps a trailing no-break space, which Java trim does not remove', () => {
     const text = withField('mass', '100 ');
     expectRefused(text, badLine(text, 'mass'));
@@ -341,9 +363,12 @@ describe('MTFParserService numeric fields', () => {
   });
 
   it('refuses a rules level outside the pinned levels', () => {
-    expectRefused(
-      withField('rules level', '9'),
-      "rules level: '9' is not a supported level",
-    );
+    for (const level of ['9', '0']) {
+      const text = withField('rules level', level);
+      expectRefused(
+        text,
+        badLine(text, 'rules level', 'rules level must be 1 to 5'),
+      );
+    }
   });
 });

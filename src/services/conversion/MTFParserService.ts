@@ -11,6 +11,7 @@ import { appendSourceWeapons } from './MTFParser.sourceEquipment';
 import {
   MtfNumberFormatError,
   findMtfLine,
+  javaTrim,
   parseMtfInteger,
 } from './MTFParser.types';
 import {
@@ -102,14 +103,20 @@ export class MTFParserService {
       const armor = parseArmor(lines, header.config);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);
-      const quirks = parseQuirks(lines);
-      const weaponQuirks = parseWeaponQuirks(lines);
-      const fluff = parseFluff(lines);
+      // These readers match whole lines, so they read them trimmed, as Java
+      // reads every line (MtfFile.java:737).
+      const trimmedLines = lines.map(javaTrim);
+      const quirks = parseQuirks(trimmedLines);
+      const weaponQuirks = parseWeaponQuirks(trimmedLines);
+      const fluff = parseFluff(trimmedLines);
 
       const id = generateUnitId(header.chassis, header.model);
       const era = mapEraFromYear(header.year);
       const techBase = mapTechBase(header.techBase);
-      const rulesLevel = mapRulesLevel(header.rulesLevel);
+      const rulesLevel = mapRulesLevel(
+        header.rulesLevel,
+        findMtfLine(lines, 'rules level'),
+      );
       const baseConfig = mapConfiguration(header.config);
       const engineType = mapEngineType(engine.type);
       const armorType = mapArmorType(armor.type);
