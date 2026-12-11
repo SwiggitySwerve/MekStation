@@ -389,7 +389,9 @@ export function unknownWeightWarning(plan, source, limit = 20) {
   if (keys.length > limit) shown.push(`... and ${keys.length - limit} more`);
   // Workflow-command data escaping; a test key cannot hold CR or LF.
   const lines = shown.map((line) => line.replaceAll('%', '%25'));
-  return `::warning title=Unknown E2E weights::${keys.length} tests have no weight in ${source} and weigh the largest recorded one:%0A${lines.join('%0A')}`;
+  const count = keys.length === 1 ? '1 test has' : `${keys.length} tests have`;
+  const weigh = keys.length === 1 ? 'weighs' : 'weigh';
+  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the largest recorded one:%0A${lines.join('%0A')}`;
 }
 
 export function assertSameTests(expected, observed) {

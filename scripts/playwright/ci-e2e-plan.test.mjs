@@ -947,6 +947,21 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
     unknownWeightWarning(plan, 'w.json', 1).split('%0A').slice(1).join('\n'),
     '[chromium] › b.spec.ts › 100%25 case\n... and 1 more',
   );
+  // One unweighted test reads in the singular.
+  const one = planSuiteShards(
+    tests,
+    {
+      version: 1,
+      milliseconds: Object.fromEntries([0, 3].map((i) => [tests[i].key, 1000])),
+    },
+    3,
+    nightlySuites(tests),
+  );
+  assert.equal(
+    unknownWeightWarning(one, 'w.json'),
+    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the largest recorded one:' +
+      '%0A[chromium] › b.spec.ts › 100%25 case',
+  );
   // Fully weighed (the skipped row needs no weight): no warning.
   const weighed = planSuiteShards(
     tests,
