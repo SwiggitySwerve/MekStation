@@ -76,6 +76,38 @@ export const ALL_AUTO_AWARD_TRIGGERS: readonly AutoAwardTrigger[] = [
   'manual',
 ] as const;
 
+const EVERY_AUTO_AWARD_CATEGORY: readonly AutoAwardCategory[] =
+  Object.values(AutoAwardCategory);
+
+/**
+ * The categories a battle can move: kill, mission and injury tallies, plus
+ * the scenario-kill, combat and survival checkers (stubs today). Time, skill
+ * and rank never fire post-battle; the monthly tick grants them (P3(b),
+ * row 2.3.86).
+ */
+const POST_BATTLE_AUTO_AWARD_CATEGORIES: readonly AutoAwardCategory[] = [
+  AutoAwardCategory.KILL,
+  AutoAwardCategory.SCENARIO,
+  AutoAwardCategory.INJURY,
+  AutoAwardCategory.SCENARIO_KILL,
+  AutoAwardCategory.COMBAT,
+  AutoAwardCategory.SURVIVAL,
+];
+
+/**
+ * The categories each trigger evaluates (`processAutoAwards`). A category
+ * must also be enabled in `IAutoAwardConfig.enabledCategories`.
+ */
+export const AUTO_AWARD_TRIGGER_CATEGORIES: Readonly<
+  Record<AutoAwardTrigger, readonly AutoAwardCategory[]>
+> = {
+  monthly: EVERY_AUTO_AWARD_CATEGORY,
+  post_mission: POST_BATTLE_AUTO_AWARD_CATEGORIES,
+  post_scenario: POST_BATTLE_AUTO_AWARD_CATEGORIES,
+  post_promotion: EVERY_AUTO_AWARD_CATEGORY,
+  manual: EVERY_AUTO_AWARD_CATEGORY,
+};
+
 // =============================================================================
 // Auto-Award Configuration
 // =============================================================================

@@ -43,3 +43,23 @@ Records are saved through the pilot award save chain (`savePilotAwards`, the
 unsaved mark). In the day pipeline they are saved once the day stands
 (`persistDayAwardGrants`) and rolled back with it (`dayAdvanceSnapshot`);
 `applyPostBattle` saves them at once.
+
+# Battle outcome application: award grants
+
+Awards are granted one way, `grantAutoAwards` in `autoAwardsProcessor.ts`:
+the engine evaluates the categories its trigger covers
+(`AUTO_AWARD_TRIGGER_CATEGORIES` beside `AutoAwardTrigger`), the grants are
+written to the vault in memory and marked unsaved. Two callers use it:
+
+- **The monthly tick** (`autoAwardsProcessor`, phase PERSONNEL): every
+  category.
+- **`applyOutcome`**, right after the tallies and records are committed:
+  `post_scenario` for a scenario battle, `post_mission` otherwise. Those
+  triggers cover only the categories a battle can move (kill, scenario,
+  injury, and the stubbed scenario-kill, combat and survival); time, skill and
+  rank wait for the monthly tick. A co-op guest grants nothing.
+
+Grants are saved like battle records: in the day pipeline once the day stands
+(`persistDayAwardGrants` reads the `award_granted` events) and rolled back with
+it; `applyPostBattle` saves them at once. A held award is never granted again
+(every auto-grant award is non-stackable), so a re-apply earns nothing twice.

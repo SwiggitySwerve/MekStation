@@ -4,7 +4,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { getAutoGrantableAwards } from '@/types/award/AwardCatalog';
 import { IAward } from '@/types/award/AwardInterfaces';
 import {
-  AutoAwardCategory,
+  AUTO_AWARD_TRIGGER_CATEGORIES,
   AutoAwardTrigger,
   IAutoAwardConfig,
   IAwardGrantEvent,
@@ -126,7 +126,7 @@ export function processAutoAwards(
     pilotsByPilotId,
     config,
   )) {
-    for (const category of Object.values(AutoAwardCategory)) {
+    for (const category of AUTO_AWARD_TRIGGER_CATEGORIES[trigger]) {
       if (!config.enabledCategories[category]) continue;
 
       const categoryAwards = allAwards.filter(

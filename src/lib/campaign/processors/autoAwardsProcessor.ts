@@ -1,7 +1,10 @@
 import { usePilotStore } from '@/stores/usePilotStore';
 import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import { IPilotAward } from '@/types/award/AwardInterfaces';
-import { IAwardGrantEvent } from '@/types/campaign/awards/autoAwardTypes';
+import {
+  AutoAwardTrigger,
+  IAwardGrantEvent,
+} from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import { processAutoAwards } from '../awards/autoAwardEngine';
@@ -147,13 +150,39 @@ export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
   persistPilotAwards(pilotIds);
 }
 
-/** Grant outside the day pipeline: write the vault, then persist at once. */
-function applyAwardGrants(
+/** What one grant run did: the day events and the vault pilots it wrote. */
+export interface IAwardGrantResult {
+  readonly events: readonly IDayEvent[];
+  readonly pilotIds: readonly string[];
+}
+
+/**
+ * The one way awards are granted: evaluate the categories `trigger` covers
+ * (AUTO_AWARD_TRIGGER_CATEGORIES), write the grants to the vault in memory
+ * and mark them unsaved. Nothing is saved here. The day pipeline's grants
+ * are saved once the day stands (persistDayAwardGrants reads the
+ * `award_granted` events); a grant outside the pipeline is saved by its
+ * caller (applyPostBattle) with `persistPilotAwards(pilotIds)`.
+ */
+export function grantAutoAwards(
   campaign: ICampaign,
-  grantEvents: IAwardGrantEvent[],
-): ICampaign {
-  persistPilotAwards(writeAwardGrants(campaign, grantEvents));
-  return campaign;
+  trigger: AutoAwardTrigger,
+): IAwardGrantResult {
+  const grantEvents = processAutoAwards(campaign, trigger);
+  const pilotIds = writeAwardGrants(campaign, grantEvents);
+  const events: IDayEvent[] = grantEvents.map((event) => ({
+    type: 'award_granted',
+    description: `${event.awardName} awarded to personnel ${event.personId}`,
+    severity: 'info' as const,
+    data: {
+      personId: event.personId,
+      awardId: event.awardId,
+      awardName: event.awardName,
+      category: event.category,
+      trigger: event.trigger,
+    },
+  }));
+  return { events, pilotIds };
 }
 
 export const autoAwardsProcessor: IDayProcessor = {
@@ -167,39 +196,7 @@ export const autoAwardsProcessor: IDayProcessor = {
 
     // In memory only: the store persists the grants (persistDayAwardGrants)
     // once the day is saved, so a failed day leaves nothing on the server.
-    const grantEvents = processAutoAwards(campaign, 'monthly');
-    writeAwardGrants(campaign, grantEvents);
-
-    const dayEvents: IDayEvent[] = grantEvents.map((event) => ({
-      type: 'award_granted',
-      description: `${event.awardName} awarded to personnel ${event.personId}`,
-      severity: 'info' as const,
-      data: {
-        personId: event.personId,
-        awardId: event.awardId,
-        awardName: event.awardName,
-        category: event.category,
-      },
-    }));
-
-    return { events: dayEvents, campaign };
+    const { events } = grantAutoAwards(campaign, 'monthly');
+    return { events: [...events], campaign };
   },
 };
-
-export function processPostMissionAwards(
-  campaign: ICampaign,
-  _missionId: string,
-): { updatedCampaign: ICampaign; events: IAwardGrantEvent[] } {
-  const events = processAutoAwards(campaign, 'post_mission');
-  const updatedCampaign = applyAwardGrants(campaign, events);
-  return { updatedCampaign, events };
-}
-
-export function processPostScenarioAwards(
-  campaign: ICampaign,
-  _scenarioId: string,
-): { updatedCampaign: ICampaign; events: IAwardGrantEvent[] } {
-  const events = processAutoAwards(campaign, 'post_scenario');
-  const updatedCampaign = applyAwardGrants(campaign, events);
-  return { updatedCampaign, events };
-}

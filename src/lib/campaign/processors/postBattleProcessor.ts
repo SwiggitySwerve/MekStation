@@ -24,7 +24,7 @@ import {
   quarantineUnappliedDeltas,
   unappliedDeltaEffects,
 } from '../quarantineUnappliedDeltas';
-import { persistPilotAwards } from './autoAwardsProcessor';
+import { grantAutoAwards, persistPilotAwards } from './autoAwardsProcessor';
 import { applyContractClosure } from './contractClosure';
 import {
   outcomesAwaitPilotVault,
@@ -70,11 +70,14 @@ function applyOutcome(
   events: IDayEvent[];
   /** The vault pilots this battle has a record for. */
   battleRecordPilotIds: readonly string[];
+  /** The vault pilots this battle granted an award to. */
+  awardPilotIds: readonly string[];
 } {
   const processed = campaign.processedBattleIds ?? [];
   if (processed.includes(outcome.matchId)) {
     return {
       battleRecordPilotIds: [],
+      awardPilotIds: [],
       campaign,
       summary: {
         matchId: outcome.matchId,
@@ -104,6 +107,7 @@ function applyOutcome(
   // launch manifest does not name is written to no unit and flagged.
   const plan = planOutcomeUnitWrites(campaign, outcome);
   const unapplied = unappliedDeltaEffects(campaign, outcome.matchId, plan);
+  const writesVault = writesPilotVault(campaign);
 
   const {
     pilotPatches,
@@ -119,7 +123,7 @@ function applyOutcome(
     wonByPlayer,
     unitStates,
     nowIso,
-    writesVault: writesPilotVault(campaign),
+    writesVault,
   });
   // T3: a per-unit failure fails the whole outcome. Throwing here, before
   // the commit point, keeps it queued and out of `processedBattleIds`
@@ -260,11 +264,22 @@ function applyOutcome(
   }
   // The vault's career records, with the roster patch above.
   commitBattleRecords(battleRecords);
+  // The awards this battle earned, evaluated on the tallies just committed
+  // (P3(b): only the categories a battle can move). A co-op guest grants
+  // nothing; its pilots earn through the host's apply (P4(a)).
+  const awards = writesVault
+    ? grantAutoAwards(
+        updatedCampaign,
+        outcome.scenarioId ? 'post_scenario' : 'post_mission',
+      )
+    : null;
+  if (awards) events.push(...awards.events);
   // R3: an unattributed player delta is written to no unit; it is
   // flagged above and its delta quarantined outside the payload.
   quarantineUnappliedDeltas(campaign.id, unapplied.records);
   return {
     battleRecordPilotIds,
+    awardPilotIds: awards?.pilotIds ?? [],
     campaign: updatedCampaign,
     summary: {
       matchId: outcome.matchId,
@@ -288,9 +303,9 @@ export function applyPostBattle(
 } {
   const result = applyOutcome(campaign, outcome);
   // Outside the day pipeline nothing persists the vault later: save the
-  // records now. Safe even if the campaign save then fails, because a
-  // re-apply finds the matchId already recorded.
-  persistPilotAwards(result.battleRecordPilotIds);
+  // records and grants now. Safe even if the campaign save then fails,
+  // because a re-apply finds the matchId already recorded and the award held.
+  persistPilotAwards([...result.battleRecordPilotIds, ...result.awardPilotIds]);
   return {
     campaign: result.campaign,
     summary: result.summary,

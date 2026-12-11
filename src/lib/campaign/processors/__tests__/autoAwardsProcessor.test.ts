@@ -39,8 +39,6 @@ import { DayPhase } from '../../dayPipeline';
 import {
   autoAwardsProcessor,
   persistDayAwardGrants,
-  processPostMissionAwards,
-  processPostScenarioAwards,
 } from '../autoAwardsProcessor';
 
 // ----------------------------------------------------------------------------
@@ -373,35 +371,5 @@ describe('autoAwardsProcessor — vault persistence', () => {
           AutoAwardCategory.KILL,
     );
     expect(killEvents).toEqual([]);
-  });
-});
-
-describe('processPostMissionAwards / processPostScenarioAwards', () => {
-  it('post-mission grants persist to vault using the post_mission trigger', () => {
-    seedStores({ campaignKills: 10 });
-    const campaign = createTestCampaign();
-
-    const { events } = processPostMissionAwards(campaign, 'mission-1');
-
-    expect(events.length).toBeGreaterThan(0);
-    expect(events[0].trigger).toBe('post_mission');
-    const persisted = usePilotStore.getState().pilots[0].awards ?? [];
-    expect(persisted.map((a) => a.awardId)).toEqual(
-      expect.arrayContaining(events.map((e) => e.awardId)),
-    );
-  });
-
-  it('post-scenario grants persist to vault using the post_scenario trigger', () => {
-    seedStores({ campaignKills: 10 });
-    const campaign = createTestCampaign();
-
-    const { events } = processPostScenarioAwards(campaign, 'scenario-1');
-
-    expect(events.length).toBeGreaterThan(0);
-    expect(events[0].trigger).toBe('post_scenario');
-    const persisted = usePilotStore.getState().pilots[0].awards ?? [];
-    expect(persisted.map((a) => a.awardId)).toEqual(
-      expect.arrayContaining(events.map((e) => e.awardId)),
-    );
   });
 });
