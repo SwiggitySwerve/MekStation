@@ -146,7 +146,12 @@ export type CampaignSaveEvent =
       message: string;
     }
   | { type: 'record-missing'; adoptable: boolean }
-  | ({ type: 'record-loaded'; campaignId: string } & IRecordAdoption)
+  | ({
+      type: 'record-loaded';
+      campaignId: string;
+      /** A commit refresh read the row the client already holds (2.3.61). */
+      keepsUnsaved?: boolean;
+    } & IRecordAdoption)
   | ({ type: 'conflict-record-taken' } & IRecordAdoption)
   | {
       type: 'coop-rollback-record-installed';

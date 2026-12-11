@@ -148,7 +148,7 @@ function installTransport(role: 'host' | 'guest'): EmitFrame {
  * CampaignSnapshotPublished stamped sequence -1 on the CampaignSnapshot
  * kind, as the server's wire mapping sends every snapshot.
  */
-function baselineFrame(revision = 0): IServerMessage {
+function baselineFrame(revision = 0, savedThrough?: number): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
     matchId: MATCH_ID,
@@ -163,6 +163,7 @@ function baselineFrame(revision = 0): IServerMessage {
       payload: {
         matchId: MATCH_ID,
         revision,
+        ...(savedThrough === undefined ? {} : { savedThrough }),
         state: {
           ...createEmptyCampaignState(CAMPAIGN_ID),
           balance: START_BALANCE,
@@ -228,6 +229,7 @@ interface ICapturedRequest {
   readonly url: string;
   readonly baseVersion?: number;
   readonly envelope?: SerializedCampaign;
+  readonly foldSequence?: number;
   readonly status: number;
 }
 
@@ -290,6 +292,7 @@ function installCampaignsRow(initial: SerializedCampaign): IFakeCampaignsRow {
       const put = JSON.parse(String(init?.body)) as {
         readonly envelope: SerializedCampaign;
         readonly baseVersion: number;
+        readonly foldSequence?: number;
       };
       if (put.baseVersion !== row.record.version) {
         row.requests.push({
@@ -324,6 +327,7 @@ function installCampaignsRow(initial: SerializedCampaign): IFakeCampaignsRow {
         url,
         baseVersion: put.baseVersion,
         envelope: put.envelope,
+        foldSequence: put.foldSequence,
         status: 200,
       });
       const saved = overTheWire(row.record);
@@ -886,6 +890,161 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         liveBalance: SPENT_BALANCE,
         baseVersion: LOADED_VERSION,
         dirty: true,
+      });
+    });
+  });
+
+  describe('2.3.61: the host reads "Unsaved changes" while its saved row is behind the server log', () => {
+    const saveSnapshot = () => {
+      const state = useCampaignPersistenceStore.getState();
+      return { dirty: state.dirty, label: describeSaveState(state).label };
+    };
+
+    /** The PUTs after the first `from` requests, as the server judged them. */
+    const putsSince = (row: IFakeCampaignsRow, from: number) =>
+      requestsSince(row, from, 'PUT').map((put) => ({
+        status: put.status,
+        foldSequence: put.foldSequence,
+        balance: put.envelope?.body.finances.balance,
+      }));
+
+    it('(a) a full reload of a snapshot-authority campaign whose row is behind the log reads unsaved, and saved after the next host save', async () => {
+      const row = installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      const beforeFold = row.requests.length;
+
+      // The server log is at 3; the row holds what was saved through 1.
+      await deliver(emit, baselineFrame(3, 1));
+      const afterBaseline = saveSnapshot();
+      const result = await hostSaves();
+
+      expect({
+        afterBaseline,
+        liveBalance: liveBalance(),
+        committed: result.committed,
+        puts: putsSince(row, beforeFold),
+        afterSave: saveSnapshot(),
+      }).toEqual({
+        afterBaseline: { dirty: true, label: 'Unsaved changes' },
+        liveBalance: START_BALANCE,
+        committed: true,
+        puts: [{ status: 200, foldSequence: 3, balance: START_BALANCE }],
+        afterSave: { dirty: false, label: 'Saved' },
+      });
+    });
+
+    it('(b) a baseline at saved-through stays clean, and a remount on the live transport stays clean and reads nothing', async () => {
+      const row = installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      const beforeFold = row.requests.length;
+
+      await deliver(emit, baselineFrame(3, 3));
+      const afterBaseline = saveSnapshot();
+      cleanup();
+      mountSurface();
+      await settle();
+
+      expect({
+        afterBaseline,
+        afterRemount: saveSnapshot(),
+        requests: row.requests.slice(beforeFold),
+      }).toEqual({
+        afterBaseline: { dirty: false, label: 'Saved' },
+        afterRemount: { dirty: false, label: 'Saved' },
+        requests: [],
+      });
+    });
+
+    it('(c) snapshot authority: after a committed fold the refresh keeps "Unsaved changes" until the next save', async () => {
+      const row = installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      await deliver(emit, baselineFrame(0, 0));
+      const beforeCommit = row.requests.length;
+
+      // The command commits to the journal only; the row stays put.
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      const afterRefresh = {
+        save: saveSnapshot(),
+        reads: requestsSince(row, beforeCommit, 'GET').length,
+        liveBalance: liveBalance(),
+        baseVersion: useCampaignPersistenceStore.getState().baseVersion,
+      };
+      const result = await hostSaves();
+
+      expect({
+        afterRefresh,
+        committed: result.committed,
+        puts: putsSince(row, beforeCommit),
+        afterSave: saveSnapshot(),
+      }).toEqual({
+        afterRefresh: {
+          save: { dirty: true, label: 'Unsaved changes' },
+          reads: 1,
+          liveBalance: SPENT_BALANCE,
+          baseVersion: LOADED_VERSION,
+        },
+        committed: true,
+        puts: [{ status: 200, foldSequence: 1, balance: SPENT_BALANCE }],
+        afterSave: { dirty: false, label: 'Saved' },
+      });
+    });
+
+    it('(d) journal-native: a reload whose row is current reads saved, and a committed fold the refresh adopts stays clean', async () => {
+      const row = installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+
+      await deliver(emit, baselineFrame(2, 2));
+      const afterBaseline = saveSnapshot();
+      commitCoopCommand(row, { balance: SPENT_BALANCE });
+      await deliver(emit, fundsChangedFrame(3, SPENT_BALANCE));
+
+      expect({
+        afterBaseline,
+        afterRefresh: saveSnapshot(),
+        liveBalance: liveBalance(),
+        baseVersion: useCampaignPersistenceStore.getState().baseVersion,
+      }).toEqual({
+        afterBaseline: { dirty: false, label: 'Saved' },
+        afterRefresh: { dirty: false, label: 'Saved' },
+        liveBalance: SPENT_BALANCE,
+        baseVersion: LOADED_VERSION + 1,
+      });
+    });
+
+    // The safe default for a baseline from a server that does not stamp
+    // saved-through: treat the row as current, which is main's behaviour.
+    // Reading it as behind would make every reconnect pre-save before the
+    // next day advance (2.3.45).
+    it('(e) a baseline with no saved-through (an older server) installs clean, as before', async () => {
+      const row = installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      const beforeFold = row.requests.length;
+
+      await deliver(emit, baselineFrame(3));
+
+      expect({
+        save: saveSnapshot(),
+        liveBalance: liveBalance(),
+        requests: row.requests.slice(beforeFold),
+      }).toEqual({
+        save: { dirty: false, label: 'Saved' },
+        liveBalance: START_BALANCE,
+        requests: [],
       });
     });
   });

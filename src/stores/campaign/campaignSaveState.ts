@@ -280,11 +280,16 @@ export function reduceCampaignSaveState(
             ...contextOf(state),
             ...errorPosture('campaign not found', null),
           };
-    case 'record-loaded':
-      return acknowledgedClean(state, event, {
+    case 'record-loaded': {
+      const loaded = acknowledgedClean(state, event, {
         campaignId: event.campaignId,
         legacyUnadopted: false,
       });
+      // The row is the one already held, so what it lacks stays unsaved.
+      return event.keepsUnsaved && state.dirty
+        ? withPendingEdits(loaded)
+        : loaded;
+    }
     case 'conflict-record-taken':
       return acknowledgedClean(state, event);
     case 'coop-rollback-record-installed':
