@@ -5,7 +5,8 @@
  * shared `PilotStore` shape) so the main store can compose them as thin
  * pass-throughs while keeping per-file LOC under the lint budget.
  *
- * Mutations succeed only after their subsequent list reload succeeds.
+ * Mutations succeed only after their subsequent list reload succeeds, except
+ * award saves (`savePilotAwardsLogic`), which do not reload.
  */
 
 import {
@@ -204,18 +205,36 @@ export async function updatePilotLogic(
   );
 }
 
+/** Each pilot's latest award save; the next one waits for it. */
+const awardSaves = new Map<string, Promise<boolean>>();
+
 /**
- * Save the awards the vault already holds, without reloading the list. The
- * vault is the authoritative record of awards; a reload answered before a
- * sibling pilot's award save landed would replace it with a list that lacks
- * that award (row 2.3.20).
+ * Save the awards the vault holds for a pilot, without reloading the list.
+ * The vault is the authoritative record of awards; a reload answered before
+ * a sibling pilot's award save landed would replace it with a list that
+ * lacks that award (row 2.3.20).
+ *
+ * A pilot's saves go out one after another, each carrying the vault's awards
+ * when it is sent, so an older list never lands after a newer one. False,
+ * without a request, when the pilot is not in the vault.
  */
 export function savePilotAwardsLogic(
   id: string,
-  awards: IPilot['awards'],
   set: PilotSetFn,
+  get: PilotGetFn,
 ): Promise<boolean> {
-  return putPilot(id, { awards }, set);
+  const send = (): Promise<boolean> => {
+    const pilot = get().pilots.find((p) => p.id === id);
+    if (!pilot) return Promise.resolve(false);
+    return putPilot(id, { awards: pilot.awards }, set);
+  };
+  const previous = awardSaves.get(id);
+  const save = previous ? previous.then(send) : send();
+  awardSaves.set(id, save);
+  void save.then(() => {
+    if (awardSaves.get(id) === save) awardSaves.delete(id);
+  });
+  return save;
 }
 
 export async function deletePilotLogic(

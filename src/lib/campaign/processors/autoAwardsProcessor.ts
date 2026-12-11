@@ -97,21 +97,21 @@ function writeAwardGrants(
  * Persist the vault awards of `pilotIds` through the REST `savePilotAwards`
  * action (SQLite). Fire-and-forget: the in-memory vault is already right,
  * so a transient network failure does not regress the UI. Each PUT carries
- * the pilot's whole current awards array, so a repeat converges. No list
- * reload follows: one answered before another pilot's PUT landed would
- * drop that pilot's award from the vault (row 2.3.20).
+ * the pilot's whole awards array as the vault holds it when the PUT is sent,
+ * and a pilot's PUTs go out one after another, so a repeat converges and an
+ * older array never lands last. No list reload follows: one answered before
+ * another pilot's PUT landed would drop that pilot's award from the vault
+ * (row 2.3.20).
  *
  * Never call this from inside the day pipeline: a day that fails after it
  * would be rolled back in memory while the server kept the award, and the
- * PUT's reload would bring it back. The store calls `persistDayAwardGrants`
- * once the day stands.
+ * next pilot list load would bring it back. The store calls
+ * `persistDayAwardGrants` once the day stands.
  */
 function persistPilotAwards(pilotIds: Iterable<string>): void {
   const pilotStore = usePilotStore.getState();
   for (const pilotId of new Set(pilotIds)) {
-    const pilot = pilotStore.pilots.find((p) => p.id === pilotId);
-    if (!pilot) continue;
-    void pilotStore.savePilotAwards(pilotId, pilot.awards);
+    void pilotStore.savePilotAwards(pilotId);
   }
 }
 

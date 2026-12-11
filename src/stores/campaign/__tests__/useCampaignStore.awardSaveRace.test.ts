@@ -183,23 +183,45 @@ async function flush(): Promise<void> {
 }
 
 /** The server handles the request now; its response is kept for later. */
-async function serve(request: HeldRequest): Promise<void> {
-  if (!request.served) request.served = await routePilotRequest(request);
+async function serve(request: HeldRequest): Promise<Response> {
+  request.served ??= await routePilotRequest(request);
+  return request.served;
 }
 
 /** The response reaches the client (served now if it was not already). */
 async function answer(request: HeldRequest): Promise<void> {
-  await serve(request);
+  const response = await serve(request);
   request.done = true;
-  request.settle(request.served!);
+  request.settle(response);
   await flush();
 }
 
 const open = (held: HeldRequest[], method: string): HeldRequest[] =>
   held.filter((r) => !r.done && r.method === method);
 
-const openPut = (held: HeldRequest[], pilotId: string) =>
-  open(held, 'PUT').find((r) => r.path === `/api/pilots/${pilotId}`);
+/** The pilot's oldest award PUT still waiting for its response. */
+function openPut(held: HeldRequest[], pilotId: string): HeldRequest {
+  const put = open(held, 'PUT').find(
+    (r) => r.path === `/api/pilots/${pilotId}`,
+  );
+  if (!put) throw new Error(`expected an open PUT for pilot ${pilotId}`);
+  return put;
+}
+
+/**
+ * Answer the open requests newest first, until none is left: a later save
+ * for a pilot is handled by the server before an earlier one.
+ */
+async function drainNewestFirst(held: HeldRequest[]): Promise<void> {
+  await flush();
+  for (
+    let r = held.findLast((h) => !h.done);
+    r;
+    r = held.findLast((h) => !h.done)
+  ) {
+    await answer(r);
+  }
+}
 
 /** Answer every open request in send order until none is left. */
 async function drain(held: HeldRequest[]): Promise<void> {
@@ -207,6 +229,12 @@ async function drain(held: HeldRequest[]): Promise<void> {
   for (let r = held.find((h) => !h.done); r; r = held.find((h) => !h.done)) {
     await answer(r);
   }
+}
+
+function currentCampaign(store: ReturnType<typeof getCampaignStore>) {
+  const { campaign } = store.getState();
+  if (!campaign) throw new Error('expected a campaign in the store');
+  return campaign;
 }
 
 function resetWorld(): void {
@@ -232,7 +260,7 @@ function buildWorld() {
   const held = holdPilotRequests();
   const store = getCampaignStore();
   store.getState().createCampaign('Award Race Co.', 'mercenary');
-  const campaign = store.getState().campaign!;
+  const campaign = currentCampaign(store);
   store.setState({
     campaign: {
       ...campaign,
@@ -247,7 +275,13 @@ function buildWorld() {
   for (const id of pilotIds) {
     useCampaignRosterStore.getState().addPilot(rosterEntry(id));
   }
-  usePilotStore.setState({ pilots: pilotIds.map((id) => serverPilot(id)!) });
+  usePilotStore.setState({
+    pilots: pilotIds.map((id) => {
+      const pilot = serverPilot(id);
+      if (!pilot) throw new Error(`expected pilot ${id} in SQLite`);
+      return pilot;
+    }),
+  });
   registerBuiltinProcessors();
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
@@ -298,10 +332,10 @@ async function raceSaves(
   first: string,
   second: string,
 ): Promise<void> {
-  await answer(openPut(held, first)!);
+  await answer(openPut(held, first));
   const staleReload = open(held, 'GET')[0];
   if (staleReload) await serve(staleReload);
-  await answer(openPut(held, second)!);
+  await answer(openPut(held, second));
   for (const reload of open(held, 'GET')) {
     if (reload !== staleReload) await answer(reload);
   }
@@ -345,8 +379,9 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
     const granted = await grantJune(store, pilotIds);
     await raceSaves(held, pilotIds[0], pilotIds[1]);
 
-    const campaign = store.getState().campaign!;
-    store.setState({ campaign: { ...campaign, currentDate: JULY_1 } });
+    store.setState({
+      campaign: { ...currentCampaign(store), currentDate: JULY_1 },
+    });
     expect(store.getState().advanceDay()).not.toBeNull();
     await drain(held);
 
@@ -369,9 +404,9 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
 
     // The first save lands and its reload (if any) is answered before the
     // second save is handled; then the second save fails in the network.
-    await answer(openPut(held, first)!);
+    await answer(openPut(held, first));
     for (const reload of open(held, 'GET')) await answer(reload);
-    const failed = openPut(held, second)!;
+    const failed = openPut(held, second);
     failed.done = true;
     failed.fail(new TypeError('Failed to fetch'));
     await drain(held);
@@ -394,5 +429,44 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
     expect(awardsOf(serverPilot(second))).toEqual(granted[second]);
     expect(awardsOf(vaultPilot(second))).toEqual(granted[second]);
     expect(awardsOf(serverPilot(first))).toEqual(granted[first]);
+  });
+
+  it('two award saves for one pilot, the older handled last, leave SQLite with the newer list', async () => {
+    const { store, held, pilotIds } = buildWorld();
+    const june = await grantJune(store, pilotIds);
+
+    // The June saves are still in flight when July grants each pilot a new
+    // kill award, as a 30-day advance from 31 May would.
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(
+        new Map(pilotIds.map((id) => [id, { campaignKills: 1000 }])),
+      );
+    store.setState({
+      campaign: { ...currentCampaign(store), currentDate: JULY_1 },
+    });
+    expect(store.getState().advanceDay()).not.toBeNull();
+    await flush();
+    const july: Record<string, Awards> = {};
+    for (const id of pilotIds) {
+      july[id] = awardsOf(vaultPilot(id));
+      expect(Object.keys(july[id]).length).toBeGreaterThan(
+        Object.keys(june[id]).length,
+      );
+      expect(july[id]).toEqual(expect.objectContaining(june[id]));
+    }
+
+    await drainNewestFirst(held);
+
+    for (const id of pilotIds) {
+      expect({ id, vault: awardsOf(vaultPilot(id)) }).toEqual({
+        id,
+        vault: july[id],
+      });
+      expect({ id, sqlite: awardsOf(serverPilot(id)) }).toEqual({
+        id,
+        sqlite: july[id],
+      });
+    }
   });
 });
