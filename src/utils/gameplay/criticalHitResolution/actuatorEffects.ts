@@ -36,6 +36,7 @@ const COMBAT_LOCATIONS = new Set<string>([
   'right_arm',
   'left_leg',
   'right_leg',
+  'center_leg',
 ]);
 
 const ACTUATOR_TO_HIT_MODIFIERS: Readonly<Record<ActuatorType, number>> = {

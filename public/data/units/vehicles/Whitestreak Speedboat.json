@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2322,
   "tonnage": 0.23,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Naval",
   "movement": {
     "cruiseMP": 12,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "FUEL_CELL",
-    "rating": 5
+    "rating": 2.7600000000000002
   },
   "armor": {
     "type": "BAR",

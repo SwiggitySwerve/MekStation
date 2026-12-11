@@ -11,7 +11,6 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import {
-  calculateArmorCost,
   calculateArmorPoints,
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
@@ -62,16 +61,6 @@ describe('getArmorCriticalSlots', () => {
 
   it('Ferro-Fibrous Clan uses 7 critical slots', () => {
     expect(getArmorCriticalSlots(ArmorTypeEnum.FERRO_FIBROUS_CLAN)).toBe(7);
-  });
-});
-
-describe('calculateArmorCost (10 000 cBills/pt × cost multiplier)', () => {
-  it('Standard armor: 10 000 cBills per point', () => {
-    expect(calculateArmorCost(100, ArmorTypeEnum.STANDARD)).toBe(1_000_000);
-  });
-
-  it('Hardened armor: ×2.5 cost multiplier (per ArmorType definitions)', () => {
-    expect(calculateArmorCost(100, ArmorTypeEnum.HARDENED)).toBe(2_500_000);
   });
 });
 

@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3058,
   "tonnage": 90,
-  "weightClass": "ASSAULT",
+  "weightClass": "LARGE_SUPPORT",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 4,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "FUSION",
-    "rating": 0
+    "rating": 360
   },
   "armor": {
     "type": "BAR",

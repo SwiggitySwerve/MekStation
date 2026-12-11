@@ -1,7 +1,7 @@
 # Phase 1 Execution Plan — Interactive Combat MVP
 
 **Lane 2 integration branch (future):** `feat/phase-1-interactive-combat`
-**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md §Phase 1](../../docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md)
+**Roadmap reference:** [docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md §Phase 1](https://github.com/SwiggitySwerve/MekStation/blob/aa7d36239b92a0afd00ce4a372d3678e533fc029/docs/plans/2026-04-17-combat-and-multiplayer-roadmap.md)
 **Upstream handoff:** [.sisyphus/drafts/phase-7-handoff-to-phase-1-combat.md](../../.sisyphus/drafts/phase-7-handoff-to-phase-1-combat.md)
 **Phase 0 (per-type BV + combat) status:** ✅ COMPLETE — PR #337 merged at `074b6ca0`
 

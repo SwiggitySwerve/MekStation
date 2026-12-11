@@ -9,6 +9,7 @@ import { UnitContract } from '@/types/contracts';
 import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
 import { MTFParserService } from '../MTFParserService';
 import fixtures from './MTFParser.pinned-sources.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 const GUSTAV = [
   'chassis:Schwerer Gustav',
@@ -27,7 +28,7 @@ const GUSTAV = [
 ];
 
 const importStructure = (text: string) => {
-  const parsed = new MTFParserService().parse(text);
+  const parsed = new MTFParserService().parse(withRequiredMtfLines(text));
   if (!parsed.unit) throw new Error(parsed.errors.join('; '));
   return parsed.unit.structure;
 };
@@ -55,7 +56,9 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     'rejects an unknown native donor spelling %s',
     (type) => {
       const parsed = new MTFParserService().parse(
-        GUSTAV.join('\n').replace('IS Endo Steel:65', `${type}:65`),
+        withRequiredMtfLines(
+          GUSTAV.join('\n').replace('IS Endo Steel:65', `${type}:65`),
+        ),
       );
       expect(parsed.success).toBe(false);
       expect(parsed.errors.join('; ')).toContain(
@@ -72,7 +75,7 @@ describe('MTF importer FrankenMek structure tonnage', () => {
 
   it('validates optional donor types and leaves old documents unchanged', () => {
     const old = new MTFParserService().parse(
-      'chassis:X\nConfig:Biped\nmass:50',
+      withRequiredMtfLines('chassis:X\nConfig:Biped\nmass:50'),
     ).unit;
     if (!old) throw new Error('Missing test unit');
     const legacy = UnitContract.parse(old);
@@ -132,6 +135,28 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     const text =
       'chassis:X\nConfig:Biped FrankenMek\nmass:50\nstructure:Standard\nLA structure:35';
     expect(importStructure(text).locationTonnage).toEqual({ LEFT_ARM: 35 });
+  });
+
+  // MtfFile.java:693-701 reads the tonnage with Integer.parseInt.
+  it('reads a signed tonnage as Java Integer.parseInt does', () => {
+    const text = GUSTAV.join('\n').replace(
+      'LA structure:IS Endo Steel:65',
+      'LA structure:IS Endo Steel:+5',
+    );
+    expect(importStructure(text).locationTonnage?.LEFT_ARM).toBe(5);
+  });
+
+  it('refuses a tonnage Java cannot parse, naming the line', () => {
+    const text = withRequiredMtfLines(
+      GUSTAV.join('\n').replace(
+        'LA structure:IS Endo Steel:65',
+        'LA structure:IS Endo Steel:6.5',
+      ),
+    );
+    const line = text.split('\n').indexOf('LA structure:IS Endo Steel:6.5') + 1;
+    expect(new MTFParserService().parse(text).errors).toEqual([
+      `line ${line} "LA structure:IS Endo Steel:6.5": LA structure tonnage must be a whole number`,
+    ]);
   });
 
   it('adds nothing for other meks', () => {

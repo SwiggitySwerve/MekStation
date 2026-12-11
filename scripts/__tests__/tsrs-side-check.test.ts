@@ -253,16 +253,17 @@ describe('advisory tsrs side-check', () => {
     }
   });
 
-  it('keeps the isolated, exact-pinned check advisory inside the read-only Static Checks job', () => {
+  it('keeps the isolated, exact-pinned check advisory inside the read-only Simulation Checks and Linux Pack job', () => {
     const workflow = invoke('parseWorkflow', [
       fs.readFileSync(
         path.join(root, '.github/workflows/pr-checks.yml'),
         'utf8',
       ),
     ]);
-    // The side-check runs as two steps of Static Checks: a read-only,
-    // non-persisted token, and each step advisory with its own timeout.
-    const job = workflow.jobs['static-checks'];
+    // The side-check runs as two late steps of Simulation Checks and Linux
+    // Pack: a read-only, non-persisted token, and each step advisory with its
+    // own timeout (placement: scripts/ci/budget-workflow.test.mjs).
+    const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
     expect(job.permissions).toEqual({
       contents: 'read',
@@ -289,13 +290,26 @@ describe('advisory tsrs side-check', () => {
       (step: { run?: string }) => step.run?.includes('tsrs') ?? false,
     );
     expect(tsrsSteps.map((step: { run: string }) => step.run)).toEqual([
-      `npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tsrs" tsrs@${version}`,
-      'node scripts/qc/tsrs-side-check.mjs "$RUNNER_TEMP/tsrs"',
+      'npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund',
+      'node scripts/qc/tsrs-side-check.mjs tools/tsrs',
     ]);
+    // The lockfile, not the workflow, pins the installed tree.
+    const readJson = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+    const manifest = readJson('tools/tsrs/package.json');
+    const lock = readJson('tools/tsrs/package-lock.json');
+    expect(manifest.dependencies).toEqual({ tsrs: version });
+    expect(lock.packages['node_modules/tsrs'].version).toBe(version);
+    expect(lock.packages['node_modules/@tsrs/linux-x64-gnu'].version).toBe(
+      version,
+    );
     for (const step of tsrsSteps) {
       expect(step['continue-on-error']).toBe(true);
       expect(step['timeout-minutes']).toBeGreaterThan(0);
       expect(step.name).toContain('(advisory)');
+      expect(step.if).toBe(
+        "${{ !cancelled() && github.event_name != 'pull_request' }}",
+      );
     }
     const reporter = job.steps.find(
       (step: { run?: string }) =>
@@ -303,7 +317,7 @@ describe('advisory tsrs side-check', () => {
     );
     expect(reporter).toMatchObject({
       name: 'Prepare source-head graphs and prove advisory reporting read-only',
-      if: '${{ !cancelled() }}',
+      if: "${{ !cancelled() && github.event_name != 'pull_request' }}",
       'continue-on-error': true,
       env: { GH_TOKEN: '${{ github.token }}' },
     });

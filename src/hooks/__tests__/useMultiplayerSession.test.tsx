@@ -15,6 +15,18 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import {
+  appendEvent,
+  GameEventIdCollisionError,
+  GameEventSequenceError,
+} from '@/utils/gameplay/gameSessionEvents';
+
+jest.mock('@/utils/gameplay/gameSessionEvents', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/gameSessionEvents')
+  >('@/utils/gameplay/gameSessionEvents');
+  return { ...actual, appendEvent: jest.fn(actual.appendEvent) };
+});
 
 class MockSocket implements IClientWebSocket {
   sent: string[] = [];
@@ -76,6 +88,57 @@ function mountLifecycleSession() {
 }
 
 describe('useMultiplayerSession terminal lifecycle', () => {
+  it('advertises reader 2 and terminates on the server reload-required error', () => {
+    const { result, sockets, unmount } = mountLifecycleSession();
+    expect(JSON.parse(sockets[0].sent[0])).toHaveProperty(
+      'replayFidelityReaderMaxVersion',
+      2,
+    );
+    act(() =>
+      sockets[0].emit({
+        kind: 'Error',
+        matchId: 'match-1',
+        ts,
+        code: 'PROTOCOL_VIOLATION',
+        reason: 'reload-required: Reload this tab to open this match.',
+      }),
+    );
+    expect(result.current.status).toBe('reload-required');
+    expect(result.current.error?.reason).toContain('Reload this tab');
+    expect(result.current.clientLifecycle?.ready).toBe(false);
+    expect(result.current.clientLifecycle?.reconnectScheduled).toBe(false);
+    expect(sockets[0].readyState).toBe(3);
+    unmount();
+  });
+
+  it('turns an unexpected future mirror seed into a terminal reload-required failure', () => {
+    const { result, sockets, unmount } = mountLifecycleSession();
+    const events = buildEventLog().events.map((event, index) =>
+      index === 0
+        ? { ...event, payload: { ...event.payload, replayFidelityVersion: 3 } }
+        : event,
+    );
+    act(() => emitReplay(sockets[0], events));
+    expect(result.current.status).toBe('reload-required');
+    expect(result.current.error?.reason).toContain('Reload');
+    expect(result.current.mirrorSession).toBeNull();
+    expect(result.current.clientLifecycle?.ready).toBe(false);
+    expect(sockets[0].readyState).toBe(3);
+    unmount();
+  });
+
+  it('keeps malformed unrelated history distinct from an unsupported version', () => {
+    const { result, sockets, unmount } = mountLifecycleSession();
+    const events = buildEventLog().events.map((event, index) =>
+      index === 0
+        ? { ...event, payload: { ...event.payload, extraInvalid: true } }
+        : event,
+    );
+    act(() => emitReplay(sockets[0], events));
+    expect(result.current.status).toBe('error');
+    expect(result.current.error?.code).toBe('INVALID_HISTORY');
+    unmount();
+  });
   beforeEach(() => useGameplayStore.getState().reset());
   afterEach(() => useGameplayStore.getState().reset());
 
@@ -493,7 +556,75 @@ describe('useMultiplayerSession game surface', () => {
   });
   afterEach(() => {
     useGameplayStore.getState().reset();
+    jest
+      .mocked(appendEvent)
+      .mockImplementation(
+        jest.requireActual<typeof import('@/utils/gameplay/gameSessionEvents')>(
+          '@/utils/gameplay/gameSessionEvents',
+        ).appendEvent,
+      );
   });
+
+  it.each([
+    new GameEventIdCollisionError('injected'),
+    new GameEventSequenceError(0, 1),
+  ])(
+    'hosted reconnect and GM rewind do not append wire events even with $name armed',
+    (error) => {
+      const authoritative = buildEventLog();
+      const wireIds = new Set(authoritative.events.map((event) => event.id));
+      const actual = jest.requireActual<
+        typeof import('@/utils/gameplay/gameSessionEvents')
+      >('@/utils/gameplay/gameSessionEvents');
+      const incomingAppend = jest.fn();
+      jest.mocked(appendEvent).mockImplementation((session, event) => {
+        if (wireIds.has(event.id)) {
+          incomingAppend(event);
+          throw error;
+        }
+        return actual.appendEvent(session, event);
+      });
+      const { result, sockets, unmount } = mountLifecycleSession();
+      act(() => emitReplay(sockets[0], authoritative.events.slice(0, 2)));
+      expect(result.current.mirrorSession).not.toBeNull();
+      act(() => {
+        sockets[0].emit({
+          kind: 'ReplayStart',
+          matchId: 'match-1',
+          ts,
+          fromSeq: 2,
+          totalEvents: authoritative.events.length - 2,
+        });
+        sockets[0].emit({
+          kind: 'ReplayChunk',
+          matchId: 'match-1',
+          ts,
+          events: authoritative.events.slice(2),
+          deliverySequences: authoritative.events
+            .slice(2)
+            .map((_event, index) => index + 2),
+        });
+        sockets[0].emit({
+          kind: 'ReplayEnd',
+          matchId: 'match-1',
+          ts,
+          toSeq: authoritative.events.length - 1,
+        });
+      });
+      expect(result.current.mirrorSession?.currentState).toEqual(
+        authoritative.currentState,
+      );
+      act(() => emitReplayStart(sockets[0], 2, { replacesStream: true }));
+      expect(result.current.mirrorSession?.currentState).toEqual(
+        authoritative.currentState,
+      );
+      act(() => emitReplayBody(sockets[0], authoritative.events.slice(0, 2)));
+      expect(result.current.mirrorEvents).toHaveLength(2);
+      expect(result.current.error).toBeNull();
+      expect(incomingAppend).not.toHaveBeenCalled();
+      unmount();
+    },
+  );
 
   it('builds a mirror session from the broadcast Event stream', async () => {
     const authoritative = buildEventLog();

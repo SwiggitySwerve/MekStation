@@ -27,6 +27,17 @@ let nameMappingsCache: Record<string, string> | null = null;
 let lowerMappingsCache: Map<string, string> | null = null;
 const loggedUnresolvable = new Set<string>();
 
+function catalogRanges(raw: unknown): Pick<EquipmentCatalogEntry, 'ranges'> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const { minimum, short, medium, long } = raw as Record<string, unknown>;
+  return typeof minimum === 'number' &&
+    typeof short === 'number' &&
+    typeof medium === 'number' &&
+    typeof long === 'number'
+    ? { ranges: { minimum, short, medium, long } }
+    : {};
+}
+
 function toCatalogEntry(
   item: Record<string, unknown>,
 ): EquipmentCatalogEntry | null {
@@ -65,6 +76,7 @@ function toCatalogEntry(
       typeof item.damage === 'number' || typeof item.damage === 'string'
         ? item.damage
         : undefined,
+    ...catalogRanges(item.ranges),
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),

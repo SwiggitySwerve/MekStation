@@ -174,5 +174,9 @@
   },
   "mulId": 7437,
   "role": "Sniper",
-  "source": "RG01,RGv1"
+  "source": "RG01,RGv1",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "INNER_SPHERE"
+  }
 }

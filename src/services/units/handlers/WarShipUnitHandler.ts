@@ -13,6 +13,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { IWarShip, CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -27,14 +28,13 @@ import {
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 import {
   validateWarShip,
   calculateWarShipBV,
-  calculateWarShipCost,
 } from './WarShipUnitHandler.calculations';
 import {
   parseKFDriveType,
@@ -146,11 +146,14 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IWarShip>,
   ): IWarShip {
-    return combineAssaultUnitFields<IWarShip>({
+    return combineCommonUnitFields<IWarShip>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'warship',
       unitType: UnitType.WARSHIP,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.WARSHIP,
+      }),
     });
   }
 
@@ -180,10 +183,6 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
 
   protected calculateTypeSpecificBV(unit: IWarShip): number {
     return calculateWarShipBV(unit);
-  }
-
-  protected calculateTypeSpecificCost(unit: IWarShip): number {
-    return calculateWarShipCost(unit);
   }
 }
 

@@ -1,4 +1,5 @@
 import { usePilotStore } from '@/stores/usePilotStore';
+import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import { IPilotAward } from '@/types/award/AwardInterfaces';
 import { IAwardGrantEvent } from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -13,15 +14,16 @@ import {
 } from '../dayPipeline';
 
 /**
- * Apply auto-award grants to the canonical vault `IPilot.awards`.
+ * Apply auto-award grants to the canonical vault `IPilot.awards`, in memory
+ * only. Returns the ids of the vault pilots that gained awards; the caller
+ * persists them with `persistPilotAwards` once the grants stand. Until that
+ * save, or a rollback of the day, they are marked unsaved
+ * (`markUnsavedPilotAwards`), so a list load keeps them.
  *
  * Council #2 ruling: vault is the single source of truth for awards. We
  * write directly to `usePilotStore` via `setState` (mirrors the pattern
  * used by `useCampaignRosterStore.applyPilotPatches`) so the change is
- * observable synchronously by selectors and tests; we then fire the REST
- * `updatePilot` action to persist the new awards to SQLite. The REST call
- * is fire-and-forget — the in-memory state is already correct, so a
- * transient network failure will not regress the day-tick UI banner.
+ * observable synchronously by selectors and tests.
  *
  * Idempotency: `processAutoAwards` already filters out non-stackable
  * awards a pilot already owns via `pilotHasAward(pilot, awardId)`, so a
@@ -37,12 +39,16 @@ import {
  * Roster awards cache (per spec follow-up): NOT in scope. The vault is
  * canonical; ICampaignRosterEntry has no `awards` field today and adding
  * one would duplicate state.
+ *
+ * One entry per awardId: a repeat grant of a stackable award increments
+ * `timesEarned` on the existing entry and keeps its first `earnedAt` and
+ * context. The award UI keys awards by awardId.
  */
-function applyAwardGrants(
+function writeAwardGrants(
   campaign: ICampaign,
   grantEvents: IAwardGrantEvent[],
-): ICampaign {
-  if (grantEvents.length === 0) return campaign;
+): readonly string[] {
+  if (grantEvents.length === 0) return [];
 
   // Group new awards by personId so a pilot earning multiple awards in
   // one tick gets a single concatenated update (rather than N PUTs).
@@ -67,29 +73,76 @@ function applyAwardGrants(
   // entries) are skipped silently; the engine should have filtered these
   // out already.
   const now = new Date().toISOString();
+  const granted: string[] = [];
   usePilotStore.setState((state) => ({
     pilots: state.pilots.map((p) => {
       const newAwards = grantsByPilotId.get(p.id);
       if (!newAwards) return p;
-      return {
-        ...p,
-        awards: [...(p.awards ?? []), ...newAwards],
-        updatedAt: now,
-      };
+      granted.push(p.id);
+      const awards = [...(p.awards ?? [])];
+      for (const grant of newAwards) {
+        const index = awards.findIndex((a) => a.awardId === grant.awardId);
+        if (index === -1) {
+          awards.push(grant);
+        } else {
+          awards[index] = {
+            ...awards[index],
+            timesEarned: awards[index].timesEarned + 1,
+          };
+        }
+      }
+      return { ...p, awards, updatedAt: now };
     }),
   }));
+  // A list load answered before the save is sent must not drop the grant.
+  markUnsavedPilotAwards(granted);
 
-  // Async fire-and-forget REST persistence. Snapshots the post-setState
-  // state so the PUT body carries the merged awards array. We deliberately
-  // do not await — the day pipeline is sync, and a SQLite hiccup must not
-  // block the day tick.
+  return [...grantsByPilotId.keys()];
+}
+
+/**
+ * Persist the vault awards of `pilotIds` through the REST `savePilotAwards`
+ * action (SQLite). Fire-and-forget: the in-memory vault is already right,
+ * so a transient network failure does not regress the UI. Each PUT carries
+ * the pilot's whole awards array as the vault holds it now, when the day
+ * stands, even if the PUT waits behind that pilot's earlier one; a pilot's
+ * PUTs go out one after another, so a repeat converges and an older array
+ * never lands last. No list reload follows: one answered before
+ * another pilot's PUT landed would drop that pilot's award from the vault
+ * (row 2.3.20).
+ *
+ * Never call this from inside the day pipeline: a day that fails after it
+ * would be rolled back in memory while the server kept the award, and the
+ * next pilot list load would bring it back. The store calls
+ * `persistDayAwardGrants` once the day stands.
+ */
+function persistPilotAwards(pilotIds: Iterable<string>): void {
   const pilotStore = usePilotStore.getState();
-  grantsByPilotId.forEach((_newAwards, pilotId) => {
-    const pilot = pilotStore.pilots.find((p) => p.id === pilotId);
-    if (!pilot) return;
-    void pilotStore.updatePilot(pilotId, { awards: pilot.awards });
-  });
+  for (const pilotId of new Set(pilotIds)) {
+    void pilotStore.savePilotAwards(pilotId);
+  }
+}
 
+/**
+ * Persist the awards a day granted (its `award_granted` events). Called by
+ * the store after the day's save, never by the pipeline.
+ */
+export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
+  const pilotIds: string[] = [];
+  for (const event of events) {
+    if (event.type !== 'award_granted') continue;
+    const personId = event.data?.personId;
+    if (typeof personId === 'string') pilotIds.push(personId);
+  }
+  persistPilotAwards(pilotIds);
+}
+
+/** Grant outside the day pipeline: write the vault, then persist at once. */
+function applyAwardGrants(
+  campaign: ICampaign,
+  grantEvents: IAwardGrantEvent[],
+): ICampaign {
+  persistPilotAwards(writeAwardGrants(campaign, grantEvents));
   return campaign;
 }
 
@@ -102,8 +155,10 @@ export const autoAwardsProcessor: IDayProcessor = {
       return { events: [], campaign };
     }
 
+    // In memory only: the store persists the grants (persistDayAwardGrants)
+    // once the day is saved, so a failed day leaves nothing on the server.
     const grantEvents = processAutoAwards(campaign, 'monthly');
-    const updatedCampaign = applyAwardGrants(campaign, grantEvents);
+    writeAwardGrants(campaign, grantEvents);
 
     const dayEvents: IDayEvent[] = grantEvents.map((event) => ({
       type: 'award_granted',
@@ -117,7 +172,7 @@ export const autoAwardsProcessor: IDayProcessor = {
       },
     }));
 
-    return { events: dayEvents, campaign: updatedCampaign };
+    return { events: dayEvents, campaign };
   },
 };
 

@@ -12,7 +12,7 @@ const meta: Meta<typeof VersionHistoryDialog> = {
   },
   tags: ['autodocs'],
   args: {
-    onRevert: fn(),
+    onRestoreDraft: fn(async () => undefined),
     onClose: fn(),
   },
 };

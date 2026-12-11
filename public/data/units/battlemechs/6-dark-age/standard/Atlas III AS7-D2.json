@@ -189,5 +189,9 @@
   "source": "TR:3145:FS,TR:DA",
   "weaponQuirks": {
     "RA:4:CLHAG30": ["jettison_capable"]
+  },
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
   }
 }

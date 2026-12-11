@@ -61,8 +61,6 @@ function assertBVInvariants(bv: number, label: string): void {
 //
 // Formula (calculateTypeSpecificBV):
 //   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-// Cost (calculateTypeSpecificCost):
-//   cost = round(tonnage*10000 + mp*tonnage*5000 + armorPts*10000)
 //
 
 describe('BattleArmorUnitHandler Tier 1 Invariants', () => {
@@ -178,18 +176,6 @@ describe('InfantryUnitHandler Tier 1 Invariants', () => {
     expect(Number.isInteger(bv)).toBe(true);
     expect(bv).toBeGreaterThanOrEqual(0);
   });
-
-  it('cost scales linearly with platoon strength', () => {
-    // costPerSoldier (no armor kit, no anti-mech) = 1000
-    const small = handler.parse(makeDoc({ squadSize: 4, squadn: 4 })); // 16 troopers
-    const big = handler.parse(makeDoc({ squadSize: 7, squadn: 4 })); // 28 troopers
-
-    const costSmall = handler.calculateCost(small.data!.unit);
-    const costBig = handler.calculateCost(big.data!.unit);
-    expect(costBig).toBeGreaterThan(costSmall);
-    // exact ratio: 28/16 = 1.75
-    expect(costBig).toBe(Math.round((costSmall * 28) / 16));
-  });
 });
 
 // ============================================================================
@@ -231,14 +217,6 @@ describe('ProtoMechUnitHandler Tier 1 Invariants', () => {
     expect(Number.isFinite(bv)).toBe(true);
     expect(Number.isInteger(bv)).toBe(true);
     expect(bv).toBeGreaterThanOrEqual(0);
-  });
-
-  it('cost scales with tonnage (200k per ton baseline)', () => {
-    const light = handler.parse(makeDoc({ tonnage: 4 }));
-    const heavy = handler.parse(makeDoc({ tonnage: 8 }));
-    const costLight = handler.calculateCost(light.data!.unit);
-    const costHeavy = handler.calculateCost(heavy.data!.unit);
-    expect(costHeavy).toBeGreaterThan(costLight);
   });
 });
 

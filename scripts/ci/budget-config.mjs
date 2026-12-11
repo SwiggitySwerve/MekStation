@@ -35,6 +35,27 @@ export const REPORTING_UNITS = Object.freeze({
   criticalPathMs: 'ms',
 });
 
+/**
+ * Count budgets are report-only (PARITY-PLAN §193.2): the job, cache-census
+ * and dependency counts, their targets and the job-time reporting caps. Over
+ * one is reported, never red, and raising one needs no approval. Timeouts,
+ * profiles and any unknown ID are not counts.
+ */
+export function isReportOnlyBudgetId(id) {
+  const parts = String(id).split('.');
+  const [group, name, field] = parts;
+  if (parts.length === 2 && (group === 'limits' || group === 'targets'))
+    return Object.hasOwn(LIMIT_UNITS, name);
+  if (parts.length === 2 && group === 'reporting')
+    return Object.hasOwn(REPORTING_UNITS, name);
+  return (
+    parts.length === 3 &&
+    group === 'dependencies' &&
+    ['root', 'desktop'].includes(name) &&
+    ['lockEntries', 'directDependencies'].includes(field)
+  );
+}
+
 export function exactKeys(value, keys, context) {
   if (
     !value ||
@@ -75,8 +96,17 @@ export function validateBudgets(config) {
     for (const [id, value] of Object.entries(config.reporting))
       positive(value, `reporting.${id}`);
   }
-  exactKeys(config.limits, Object.keys(LIMIT_UNITS), 'limits');
-  for (const [id, value] of Object.entries(config.limits)) integer(value, id);
+  // Legacy size limits are ignored on both sides (PARITY-PLAN §24).
+  const legacyIds = Object.values(PACKAGE_METRIC_IDS).flat();
+  exactKeys(
+    config.limits,
+    [
+      ...Object.keys(LIMIT_UNITS),
+      ...legacyIds.filter((id) => Object.hasOwn(config.limits ?? {}, id)),
+    ],
+    'limits',
+  );
+  for (const id of Object.keys(LIMIT_UNITS)) integer(config.limits[id], id);
   exactKeys(
     config.targets,
     ['typicalPrJobs', 'unkeyableTests', 'repoWideKeys'],
@@ -157,6 +187,16 @@ export function loadBudgets(file = 'config/ci/budgets.json') {
   );
 }
 
+/** PR Checks validates the merge tree; stale PR heads remain readable above. */
+export function loadBudgetTree(file = 'config/ci/budgets.json') {
+  const config = loadBudgets(file);
+  if (Object.keys(config.limits).some((id) => id.endsWith('Bytes')))
+    throw new Error(
+      'Byte limits are forbidden in the budget tree (PARITY-PLAN §24)',
+    );
+  return config;
+}
+
 export function budgetConfigHash(file = 'config/ci/budgets.json') {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
@@ -211,9 +251,9 @@ export function budgetTargetGaps(config, observedValues = null) {
 export function budgetValues(config) {
   validateBudgets(config);
   return Object.fromEntries([
-    ...Object.entries(config.limits).map(([id, value]) => [
+    ...Object.keys(LIMIT_UNITS).map((id) => [
       `limits.${id}`,
-      value,
+      config.limits[id],
     ]),
     ...Object.entries(config.dependencies).flatMap(([scope, values]) =>
       Object.entries(values).map(([id, value]) => [
@@ -238,20 +278,7 @@ export function budgetRaises(base, head) {
     if (head !== null) validateBudgets(head);
     return []; // Initial baseline: no previously enforced cap exists.
   }
-  // Read old main configurations during the migration. Head remains strict:
-  // removed byte caps cannot be reintroduced as unused configuration.
-  const normalizedBase = structuredClone(base);
-  const legacyIds = Object.values(PACKAGE_METRIC_IDS).flat();
-  const present = legacyIds.filter((id) =>
-    Object.hasOwn(normalizedBase.limits ?? {}, id),
-  );
-  if (present.length && present.length !== legacyIds.length)
-    throw new Error('Incomplete legacy byte limits');
-  for (const id of present) {
-    integer(normalizedBase.limits[id], `legacy ${id}`);
-    delete normalizedBase.limits[id];
-  }
-  const before = budgetValues(normalizedBase),
+  const before = budgetValues(base),
     after = budgetValues(head);
   const raises = [];
   for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {

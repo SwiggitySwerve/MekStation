@@ -7,14 +7,24 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.3
  */
 
+import {
+  decodeBlkConstructionEngine,
+  isClanBlkEngine,
+} from '@/services/conversion/blkEngineIdentity';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
+import { TechBase } from '@/types/enums/TechBase';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { IAerospace } from '@/types/unit/AerospaceInterfaces';
+import {
+  AerospaceCockpitType,
+  IAerospace,
+} from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { aerospaceEngineTons } from '@/utils/construction/aerospace/sourceWeight';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -32,7 +42,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
-  getAerospaceWeightClass,
   getRawTagBoolean,
   pushSafeThrustAndStructureErrors,
   pushTonnageRangeErrors,
@@ -108,7 +117,9 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IAerospace>,
   ): IAerospace {
-    const weightClass = getAerospaceWeightClass(commonFields.tonnage);
+    const weightClass = getAerospaceWeightClass(commonFields.tonnage, {
+      unitType: UnitType.AEROSPACE,
+    });
 
     return combineCommonUnitFields<IAerospace>({
       commonFields,
@@ -190,9 +201,26 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
   protected calculateTypeSpecificWeight(unit: IAerospace): number {
     let weight = 0;
 
-    // Engine weight (simplified: based on safe thrust and tonnage)
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    weight += thrustRating * 0.05; // Simplified engine weight
+    const native = unit.nativeAerospaceConstruction;
+    // Aero and AeroSpaceFighter both load through BLKAeroSpaceFighterFile
+    // (MekFileParser.java:248).
+    const clan = native
+      ? isClanBlkEngine(
+          'AeroSpaceFighter',
+          native.type,
+          native.rawTags.clan_engine,
+        )
+      : unit.techBase === TechBase.CLAN;
+    const engine = aerospaceEngineTons({
+      family: 'aerospaceFighter',
+      tonnage: unit.tonnage,
+      safeThrust: unit.movement.safeThrust,
+      engineType: decodeBlkConstructionEngine(unit.engineType, clan),
+      primitiveCockpit: unit.cockpitType === AerospaceCockpitType.PRIMITIVE,
+    });
+    if (engine === undefined)
+      throw new Error('Unsupported aerospace engine mass');
+    weight += engine;
 
     // Structural weight
     weight += unit.tonnage * 0.1;
@@ -219,30 +247,6 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
    */
   protected calculateTypeSpecificBV(unit: IAerospace): number {
     return calculateAerospaceBVFromUnit(unit).final;
-  }
-
-  /**
-   * Calculate aerospace cost
-   */
-  protected calculateTypeSpecificCost(unit: IAerospace): number {
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 50000;
-
-    // Engine cost
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    cost += thrustRating * 10000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Avionics/cockpit
-    cost += 200000;
-
-    // Equipment cost would be added here
-
-    return Math.round(cost);
   }
 }
 

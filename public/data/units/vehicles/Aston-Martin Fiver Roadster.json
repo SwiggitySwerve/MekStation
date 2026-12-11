@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3064,
   "tonnage": 1,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 12,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "BATTERY",
-    "rating": 10
+    "rating": 12
   },
   "armor": {
     "type": "BAR",

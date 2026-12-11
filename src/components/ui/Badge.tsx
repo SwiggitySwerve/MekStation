@@ -133,13 +133,21 @@ export function WeightClassBadge({
   const getVariant = (): BadgeVariant => {
     switch (weightClass) {
       case WeightClass.LIGHT:
+      case WeightClass.SMALL_SUPPORT:
         return 'emerald';
       case WeightClass.MEDIUM:
+      case WeightClass.MEDIUM_SUPPORT:
         return 'amber';
       case WeightClass.HEAVY:
+      case WeightClass.LARGE_SUPPORT:
         return 'orange';
       case WeightClass.ASSAULT:
         return 'red';
+      case WeightClass.SMALL_CRAFT:
+      case WeightClass.SMALL_DROPSHIP:
+      case WeightClass.MEDIUM_DROPSHIP:
+      case WeightClass.LARGE_DROPSHIP:
+        return 'blue';
       default:
         return 'slate';
     }

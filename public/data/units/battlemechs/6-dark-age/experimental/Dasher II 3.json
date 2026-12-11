@@ -170,5 +170,9 @@
   },
   "mulId": 6920,
   "role": "Striker",
-  "source": "TR:3145"
+  "source": "TR:3145",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
+  }
 }

@@ -7,6 +7,7 @@ import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import { createMinimalUnit } from './MTFExportService.test-helpers';
 import fixtures from './MTFParser.pinned-sources.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Expectations are independently stated, not imported from MTFVocabulary.
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
@@ -41,6 +42,10 @@ const armors = [
   ['COMMERCIAL', 'Commercial'],
   ['IMPACT_RESISTANT', 'Impact-Resistant'],
   ['FERRO_LAMELLOR', 'Ferro-Lamellor'],
+  ['FERRO_FIBROUS_PROTO', 'Ferro-Fibrous Prototype'],
+  ['BALLISTIC_REINFORCED', 'Ballistic-Reinforced'],
+  ['HEAT_DISSIPATING', 'Heat-Dissipating'],
+  ['ANTI_PENETRATIVE_ABLATION', 'Anti-Penetrative Ablation'],
 ];
 const parser = new MTFParserService();
 const exporter = new MTFExportService();
@@ -77,7 +82,9 @@ describe('MTF component vocabulary preservation', () => {
     'preserves engine %s through public services',
     (identity, name, exportedName) => {
       const unit = parse(
-        `chassis:Engine\nmass:50\nengine:250 ${name}\narmor:Standard`,
+        withRequiredMtfLines(
+          `chassis:Engine\nmass:50\nengine:250 ${name}\narmor:Standard`,
+        ),
       );
       expect(unit.engine).toEqual({ type: identity, rating: 250 });
       expect(UnitContract.safeParse(unit).success).toBe(true);
@@ -92,7 +99,9 @@ describe('MTF component vocabulary preservation', () => {
     'preserves armor %s through public services',
     (identity, name) => {
       const unit = parse(
-        `chassis:Armor\nmass:50\nengine:250 Fusion Engine\narmor:${name}\nLA armor:13\nCT armor:22\nRTC armor:7`,
+        withRequiredMtfLines(
+          `chassis:Armor\nmass:50\nengine:250 Fusion Engine\narmor:${name}\nLA armor:13\nCT armor:22\nRTC armor:7`,
+        ),
       );
       expect(unit.armor.type).toBe(identity);
       expect(unit.armor.allocation).toMatchObject({
@@ -150,8 +159,6 @@ describe('MTF component vocabulary preservation', () => {
     'UNSUPPORTED_ARMOR:Patchwork',
     'PATCHWORK',
     'FERRO_FIBROUS_PROTOTYPE',
-    'BALLISTIC_REINFORCED',
-    'HEAT_DISSIPATING',
     'AEROSPACE',
     'toString',
     '__proto__',
@@ -161,13 +168,14 @@ describe('MTF component vocabulary preservation', () => {
     expectRejected({ ...unit, armor: { ...unit.armor, type } }, type);
   });
   it.each([
-    'Patchwork',
-    'Ferro-Fibrous Prototype',
-    'Ballistic-Reinforced',
-    'Heat-Dissipating',
-    'Anti-Penetrative Ablation',
+    'Ferro-Fibrous PrototypeX',
+    'Ballistic-ReinforcedX',
+    'Heat-DissipatingX',
+    'Anti-Penetrative AblationX',
   ])('keeps unsupported source %s explicit', (name) => {
-    const unit = parse(`chassis:Unsupported\nmass:50\narmor:${name}`);
+    const unit = parse(
+      withRequiredMtfLines(`chassis:Unsupported\nmass:50\narmor:${name}`),
+    );
     expect(UnitContract.safeParse(unit).success).toBe(false);
     expectRejected(unit, unit.armor.type);
   });
@@ -175,7 +183,9 @@ describe('MTF component vocabulary preservation', () => {
     'rejects %s despite retained source and engine',
     (tech) => {
       const unit = parse(
-        `chassis:Mixed\nmass:50\ntechbase:${tech}\nengine:250 XL (Clan) Engine`,
+        withRequiredMtfLines(
+          `chassis:Mixed\nmass:50\ntechbase:${tech}\nengine:250 XL (Clan) Engine`,
+        ),
       );
       expect(unit.mtfSource.text).toContain(tech);
       expectRejected(unit, 'chassis-tech-context');
@@ -223,7 +233,8 @@ describe('MTF component vocabulary preservation', () => {
               .trim()
               .toLowerCase(),
       );
-      const supported = !!expected;
+      const patchwork = name === 'Patchwork';
+      const supported = !!expected || patchwork;
       if (expected) {
         let identity = expected[0];
         if (
@@ -246,7 +257,8 @@ describe('MTF component vocabulary preservation', () => {
       expect(unit.engine.rating).toBe(
         Number(source.fields.Engine.match(/^\d+/)?.[0]),
       );
-      if (!supported) expectRejected(unit, unit.armor.type);
+      if (patchwork) expectRejected(unit, 'Patchwork MTF export requires');
+      else if (!supported) expectRejected(unit, unit.armor.type);
       else if (unit.techBase === 'MIXED')
         expectRejected(unit, 'chassis-tech-context');
       else roundtrip(unit);

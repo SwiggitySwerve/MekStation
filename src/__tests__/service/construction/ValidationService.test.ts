@@ -9,11 +9,13 @@
 import {
   IEditableMech,
   IEquipmentSlot,
-} from '@/services/construction/MechBuilderService';
+} from '@/services/construction/editableMech.types';
 import {
   ValidationService,
   getValidationService,
 } from '@/services/construction/ValidationService';
+import { EngineType } from '@/types/construction/EngineType';
+import { GyroType } from '@/types/construction/GyroType';
 import { TechBase } from '@/types/enums/TechBase';
 
 describe('ValidationService', () => {
@@ -136,6 +138,90 @@ describe('ValidationService', () => {
 
       expect(errors.some((e) => e.code === 'OVERWEIGHT')).toBe(true);
     });
+
+    it('should account for armorType points-per-ton (MegaMek 48fcb2f64 TestEntity.java:588-598)', () => {
+      // 50t mech: structure 5 + engine(200)=8.5 + gyro 2 + cockpit 3 + HS 0 = 18.5 t.
+      // Remaining = 31.5 t. 264 points: Standard = 16.5 t (total 35 t, fits);
+      // Hardened (8 pts/t) = 33.0 t (total 51.5 t > 50 t, OVERWEIGHT).
+      const heavyArmor = {
+        head: 9,
+        centerTorso: 40,
+        centerTorsoRear: 15,
+        leftTorso: 30,
+        leftTorsoRear: 10,
+        rightTorso: 30,
+        rightTorsoRear: 10,
+        leftArm: 30,
+        rightArm: 30,
+        leftLeg: 30,
+        rightLeg: 30,
+      };
+      const stdMech = createValidMech({
+        tonnage: 50,
+        engineRating: 200,
+        heatSinkCount: 10,
+        armorType: 'Standard',
+        armorAllocation: heavyArmor,
+      });
+      const hardenedMech = createValidMech({
+        tonnage: 50,
+        engineRating: 200,
+        heatSinkCount: 10,
+        armorType: 'Hardened',
+        armorAllocation: heavyArmor,
+      });
+
+      expect(service.validateWeight(stdMech)).toHaveLength(0);
+      expect(
+        service
+          .validateWeight(hardenedMech)
+          .some((e) => e.code === 'OVERWEIGHT'),
+      ).toBe(true);
+    });
+
+    // A 20 t frame with a rating-300 engine is always overweight, so the OVERWEIGHT
+    // details expose totalWeight and the per-type deltas can be read off it.
+    function overweightTotal(overrides: Partial<IEditableMech>): number {
+      const error = service
+        .validateWeight(
+          createValidMech({ tonnage: 20, engineRating: 300, ...overrides }),
+        )
+        .find((e) => e.code === 'OVERWEIGHT');
+      return (error?.details as { totalWeight: number }).totalWeight;
+    }
+
+    // Standard fusion 19.0 t at rating 300; XL 9.5 t, XXL 6.5 t
+    // (MegaMek 48fcb2f64 Engine.java:409, 416-423).
+    it.each([
+      [EngineType.XL_IS, TechBase.INNER_SPHERE, -9.5],
+      [EngineType.XL_CLAN, TechBase.CLAN, -9.5],
+      [EngineType.XXL, TechBase.INNER_SPHERE, -12.5],
+      ['XXL', TechBase.CLAN, -12.5],
+    ])(
+      'engine weight for %s (%s) at rating 300 follows Engine.java:416-423',
+      (engineType, techBase, deltaFromStandard) => {
+        const std = overweightTotal({ techBase });
+        expect(overweightTotal({ engineType, techBase }) - std).toBe(
+          deltaFromStandard,
+        );
+      },
+    );
+
+    // Base 3 t at rating 300; XL /2, Compact x1.5, Heavy-Duty/Superheavy x2, None 0
+    // (MegaMek 48fcb2f64 TestMek.java:249-263).
+    it.each([
+      [GyroType.XL, -1.5],
+      [GyroType.COMPACT, 1.5],
+      [GyroType.HEAVY_DUTY, 3],
+      [GyroType.SUPERHEAVY, 3],
+      [GyroType.NONE, -3],
+    ])(
+      'gyro weight for %s at rating 300 follows TestMek.java:249-263',
+      (gyroType, deltaFromStandard) => {
+        const std = overweightTotal({});
+        expect(overweightTotal({ gyroType }) - std).toBe(deltaFromStandard);
+      },
+    );
   });
 
   // ============================================================================

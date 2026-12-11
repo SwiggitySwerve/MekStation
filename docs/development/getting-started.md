@@ -4,7 +4,7 @@ Quick guide to setting up and running the MekStation locally.
 
 ## Prerequisites
 
-- **Node.js 18+** - [Download](https://nodejs.org/)
+- **Node.js 22.12+** - [Download](https://nodejs.org/)
 - **npm** - Included with Node.js
 - **Git** - [Download](https://git-scm.com/)
 
@@ -139,7 +139,7 @@ mekstation/
 npm run dev             # Start development server
 npm run build           # Build for production
 npm run fetch:assets    # Download mm-data assets from CDN
-npm run lint            # Run ESLint
+npm run lint            # Run oxlint
 npm run test            # Run tests
 npm run typecheck       # TypeScript 7 checks for root and scripts projects
 npm run storybook       # Start Storybook dev server
@@ -177,11 +177,14 @@ npm run storybook
 All BattleTech construction rules are documented in OpenSpec:
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # List all specifications
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # View a specific spec
-npx openspec show engine-system --type spec
+node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 ```
 
 ### Type System
@@ -206,4 +209,4 @@ Business logic is in `src/services/`:
 
 1. Read [Coding Standards](./coding-standards.md) for development guidelines
 2. Explore OpenSpec specs for domain knowledge
-3. Check `.cursorrules` for project-specific rules
+3. Check the root `AGENTS.md` for project-specific rules

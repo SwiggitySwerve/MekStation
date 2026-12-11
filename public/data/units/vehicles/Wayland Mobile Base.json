@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2541,
   "tonnage": 150,
-  "weightClass": "SUPERHEAVY",
+  "weightClass": "LARGE_SUPPORT",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 3,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "FUSION",
-    "rating": 0
+    "rating": 450
   },
   "armor": {
     "type": "BAR",

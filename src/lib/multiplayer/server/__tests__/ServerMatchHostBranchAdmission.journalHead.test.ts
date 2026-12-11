@@ -4,11 +4,11 @@
  *
  * The pre-existing 14.2 suite builds its head with raw SQL, so it
  * proves the consult's logic and nothing about where a head comes
- * from. This file closes the S1-to-S2 join: a real combat batch
- * commits through the store's command
- * boundary, S1's mirror installs the journal head and the genesis /
- * effective-head rows, and the four shapes are then driven through
- * `handleIntent` against THAT head.
+ * from. This file closes the S1-to-S2 join: the create path seeds the
+ * match's opening events through S1's commit-path mirror, which
+ * installs the journal head and the genesis / effective-head rows, and
+ * the four shapes are then driven through `handleIntent` against THAT
+ * head.
  *
  * Two temp-file SQLite databases opened the way production opens them
  * (match file + campaign file), and one row restarts both so a head
@@ -39,12 +39,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  GameEventType,
-  GamePhase,
-  type IGameEvent,
-  type IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
@@ -57,6 +52,7 @@ import {
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
 } from '../matchJournalAuthority';
+import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import {
   HISTORY_INTEGRITY_BLOCKED_REASON,
@@ -133,14 +129,27 @@ async function openHost(matchId: string): Promise<ServerMatchHost> {
   );
 }
 
-/** Create the match, seed the head through the mirror, then open a host. */
+/**
+ * Create the match and open a host; the head is the one the create path
+ * installs. `ServerMatchHost.create` stores its opening events and then
+ * seeds them through `seedJournalFromInitialEvents`, which is S1's
+ * commit-path mirror (S7-a), so the mirror, not this test, installs the
+ * journal head and the genesis / effective-head rows. A foreign event
+ * planted at sequence 0 first would now refuse the host's own opening
+ * save, and a host whose opening is refused never serves.
+ */
 async function makeSeededMatch(matchId: string): Promise<{
   readonly host: ServerMatchHost;
   readonly head: IEventHistoryEffectiveHead;
 }> {
   await store.createMatch(meta(matchId));
-  const head = await seedJournalHead(matchId);
-  return { host: await openHost(matchId), head };
+  const host = await openHost(matchId);
+  const opening = (await store.getEvents(matchId)).length;
+  expect(opening).toBeGreaterThan(0);
+  expect(journalCount(matchId)).toBe(opening);
+  const head = store.readEffectiveHead(streamOf(matchId));
+  expect(head).not.toBeNull();
+  return { host, head: head! };
 }
 
 function envelope(
@@ -172,48 +181,6 @@ function journalCount(matchId: string): number {
       )
       .get(matchId) as { n: number }
   ).n;
-}
-
-function seedEvent(matchId: string): IGameEvent {
-  return {
-    id: `${matchId}-seed-0`,
-    sequence: 0,
-    type: GameEventType.PhaseChanged,
-    timestamp: AT,
-    phase: GamePhase.Movement,
-    payload: {},
-  } as unknown as IGameEvent;
-}
-
-/**
- * Commit one real combat batch through the store's command boundary —
- * the same `appendCommandBatch` the host's commit path calls — so S1's
- * mirror, not this test, installs the journal head and the genesis /
- * effective-head rows.
- *
- * It runs BEFORE the host exists on purpose. `ServerMatchHost.create`
- * persists its initial events outside the batch path, so a mirror that
- * starts after them is already behind the match log and every later
- * batch refuses `revision-conflict` (S1's disclosed no-catch-up). The
- * HEAD still stands, and the head is the only thing S2's consult
- * reads — which is exactly why the rows below assert on it and not on
- * the journal tail.
- */
-async function seedJournalHead(
-  matchId: string,
-): Promise<IEventHistoryEffectiveHead> {
-  const committed = await store.appendCommandBatch!(matchId, {
-    commandId: `${matchId}-seed`,
-    actorId: 'pid_host',
-    expectedRevision: 0,
-    events: [seedEvent(matchId)],
-    expectedPostStateDigest: 'a'.repeat(64),
-  });
-  expect(committed.kind).toBe('committed');
-  expect(journalCount(matchId)).toBe(1);
-  const head = store.readEffectiveHead(streamOf(matchId));
-  expect(head).not.toBeNull();
-  return head!;
 }
 
 /**
@@ -400,7 +367,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     );
 
     expect(errorOf(frames, 'INVALID_INTENT')).toMatchObject({
-      reason: 'accepted-for-gm-review',
+      reason: 'Intent could not be applied.',
     });
     expect((await store.getEvents(matchId)).length).toBe(before);
     expect(journalCount(matchId)).toBe(journalBefore);
@@ -412,19 +379,25 @@ describe('live branch admission against a mirror-installed journal head', () => 
 
   it('the head outlives the process: a cold reopen still refuses the stale shape', async () => {
     const matchId = 'cold-reopen';
-    const { head } = await makeSeededMatch(matchId);
+    const { host: first, head } = await makeSeededMatch(matchId);
     activateReplacement(matchId, head.branchId);
+    const session = first.getSessionForTests();
 
     // Both files closed and reopened from disk. A head living only in
     // an open handle would answer null here and admit the intent. The
-    // reopened host logs a sequence collision persisting its initial
-    // events over the existing log — expected, and beside the point:
-    // admission answers before any of that reaches the engine.
+    // log already holds the opening, so the reopened host is a
+    // recovered one (it does not re-persist), on the original live path.
     store.close();
     resetSQLiteService();
     openCampaign();
     store = openStore();
-    const host = await openHost(matchId);
+    const host = new ServerMatchHost(
+      matchId,
+      store,
+      await recoverServerInteractiveSession(session),
+      undefined,
+      { recovered: true, rollbackReader: { kind: 'legacy-compatible' } },
+    );
 
     expect(store.readEffectiveHead(streamOf(matchId))?.branchId).toBe(
       CANDIDATE,
@@ -447,13 +420,13 @@ describe('the shipped cutover mode', () => {
     // being on, and go red without it.
     //
     // CLEARING the override rather than naming 'off' is the point: the
-    // row runs on COMBAT_JOURNAL_AUTHORITY_MODE itself. Its VALUE is
-    // then pinned, because that is the only assertion here a cutover
-    // can falsify — measured, the outcome assertions below survive a
-    // flip to 'shadow' on their own, since the mirror's first batch
-    // still loses to `create`'s non-batch initial persist and never
-    // lands. So the day S6 flips the constant, this row reds and has to
-    // be rewritten instead of quietly restating a belief.
+    // row runs on COMBAT_JOURNAL_AUTHORITY_MODE itself, and its VALUE is
+    // pinned. The outcome assertions are a second tripwire: the create
+    // path now stores the opening and seeds it through the mirror before
+    // the host serves, so under 'shadow' a head is installed — measured,
+    // `readEffectiveHead` returns the `main` head and this row reds. So
+    // the day S6 flips the constant, this row reds and has to be
+    // rewritten instead of quietly restating a belief.
     _setCombatJournalAuthorityModeForTests(null);
     expect(getCombatJournalAuthorityMode()).toBe('off');
     expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');

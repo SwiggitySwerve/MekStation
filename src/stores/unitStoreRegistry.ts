@@ -9,7 +9,9 @@
 
 import { StoreApi } from 'zustand';
 
+import { mergeUnitDraftState } from '@/stores/unit/mergeUnitDraftState';
 import { safeGetItem, safeRemoveItem } from '@/stores/utils/clientSafeStorage';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { logger } from '@/utils/logger';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
@@ -152,8 +154,7 @@ export function hydrateOrCreateUnit(
           id: validUnitId,
         });
         const mergedState: UnitState = {
-          ...defaultState,
-          ...state,
+          ...mergeUnitDraftState(defaultState, state),
           id: validUnitId, // Always use the validated ID we were called with
         };
 
@@ -231,7 +232,11 @@ export function duplicateUnit(
     name: newName ?? `${sourceState.name} (Copy)`,
     tonnage: sourceState.tonnage,
     techBase: sourceState.techBase,
-    walkMP: Math.floor(sourceState.engineRating / sourceState.tonnage),
+    walkMP: calculateWalkMP(
+      sourceState.engineRating,
+      sourceState.tonnage,
+      sourceState.cockpitType,
+    ),
   });
 
   // Copy configuration from source

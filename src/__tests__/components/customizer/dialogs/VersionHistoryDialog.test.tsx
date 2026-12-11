@@ -26,7 +26,6 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: {
     getVersionHistory: jest.fn(),
     getVersion: jest.fn(),
-    revert: jest.fn(),
   },
 }));
 
@@ -36,7 +35,7 @@ describe('VersionHistoryDialog', () => {
     unitId: 'unit-1',
     unitName: 'Atlas AS7-D',
     currentVersion: 3,
-    onRevert: jest.fn(),
+    onRestoreDraft: jest.fn<Promise<void>, [number]>(),
     onClose: jest.fn(),
   };
 
@@ -88,10 +87,7 @@ describe('VersionHistoryDialog', () => {
       (_id: string, version: number) =>
         Promise.resolve(versionPayload(version, `Chassis-${version}`)),
     );
-    (customUnitApiService.revert as jest.Mock).mockResolvedValue({
-      success: true,
-      data: { id: 'unit-1', version: 4 },
-    });
+    defaultProps.onRestoreDraft.mockResolvedValue(undefined);
   });
 
   it('should render when open', () => {
@@ -238,7 +234,58 @@ describe('VersionHistoryDialog', () => {
     expect(result.current.isLoadingPreview).toBe(false);
   });
 
-  it('restores into the draft without calling the library revert API', async () => {
+  it('ignores a deferred preview after switching units', async () => {
+    const pending = Promise.withResolvers<ReturnType<typeof versionPayload>>();
+    const nextPreview = {
+      ...versionPayload(1, 'Locust'),
+      data: { ...versionPayload(1, 'Locust').data, id: 'unit-2' },
+    };
+    jest
+      .mocked(customUnitApiService.getVersion)
+      .mockImplementation((unitId) =>
+        unitId === 'unit-1' ? pending.promise : Promise.resolve(nextPreview),
+      );
+    const { result, rerender } = renderHook(
+      ({ unitId }) => useVersionHistoryDialog({ ...defaultProps, unitId }),
+      { initialProps: { unitId: 'unit-1' } },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.setSelectedVersion(1));
+    expect(customUnitApiService.getVersion).toHaveBeenCalledWith('unit-1', 1);
+
+    rerender({ unitId: 'unit-2' });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.selectedVersion).toBeNull();
+    act(() => result.current.setSelectedVersion(1));
+    await waitFor(() =>
+      expect(result.current.previewData).toEqual(nextPreview),
+    );
+
+    await act(async () => pending.resolve(versionPayload(1, 'Atlas')));
+
+    expect(result.current.previewData).toEqual(nextPreview);
+    expect(result.current.previewError).toBeNull();
+    expect(result.current.isLoadingPreview).toBe(false);
+  });
+
+  it('ignores a deferred restore after unmount', async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<void>();
+    defaultProps.onRestoreDraft.mockReturnValueOnce(pending.promise);
+    const { unmount } = render(<VersionHistoryDialog {...defaultProps} />);
+    await user.click(await screen.findByRole('button', { name: /v1/i }));
+    await user.click(
+      screen.getByRole('button', { name: 'Restore v1 into Draft' }),
+    );
+    expect(defaultProps.onRestoreDraft).toHaveBeenCalledWith(1);
+
+    unmount();
+    await act(async () => pending.resolve());
+
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+  });
+
+  it('restores the selected version into the draft and closes', async () => {
     const user = userEvent.setup();
     const onRestoreDraft = jest.fn().mockResolvedValue(undefined);
     render(
@@ -255,7 +302,6 @@ describe('VersionHistoryDialog', () => {
     await waitFor(() => {
       expect(onRestoreDraft).toHaveBeenCalledWith(1);
     });
-    expect(customUnitApiService.revert).not.toHaveBeenCalled();
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -276,7 +322,6 @@ describe('VersionHistoryDialog', () => {
     await waitFor(() => {
       expect(onRestoreDraft).toHaveBeenCalledWith(3);
     });
-    expect(customUnitApiService.revert).not.toHaveBeenCalled();
   });
 
   it('shows a restore failure and stays open', async () => {

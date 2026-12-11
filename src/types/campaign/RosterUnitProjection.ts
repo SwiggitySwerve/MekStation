@@ -37,12 +37,11 @@
  *
  * ## Naming rationale
  *
- * The projection is NOT named `IUnitDamageState` because three definitions
- * for that name already exist in the codebase:
+ * The projection is NOT named `IUnitDamageState` because other definitions
+ * for that name exist in the codebase:
  *
  * - `src/utils/gameplay/damage/types.ts` — canonical mech damage state used
  *   by the damage pipeline.
- * - `src/lib/combat/acar.ts` — autonomous-combat aggregate state.
  * - (formerly) `src/stores/campaign/useCampaignRosterStore.ts` — the
  *   carry-forward shape consumed by `applyDamageCarryForward`.
  *

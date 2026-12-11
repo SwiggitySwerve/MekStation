@@ -183,5 +183,9 @@
   "weaponQuirks": {
     "LA:4:ISLargeShield": ["jettison_capable"],
     "RA:3:CLHeavyLargeLaser": ["stable_weapon"]
+  },
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
   }
 }

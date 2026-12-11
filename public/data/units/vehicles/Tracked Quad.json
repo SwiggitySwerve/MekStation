@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2469,
   "tonnage": 2.263,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 4,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "ICE",
-    "rating": 10
+    "rating": 9.052
   },
   "armor": {
     "type": "BAR",

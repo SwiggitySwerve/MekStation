@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3151,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 9,
@@ -77,6 +77,7 @@
     }
   ],
   "isOmni": true,
+  "clanEngine": true,
   "armorTechRating": 0,
   "internalType": -1,
   "transporters": [
@@ -104,6 +105,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "INNER_SPHERE"
   }
 }

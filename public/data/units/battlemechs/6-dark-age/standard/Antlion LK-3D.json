@@ -169,5 +169,9 @@
   },
   "mulId": 6338,
   "role": "Missile Boat",
-  "source": "TR:3145:FS,TR:3150"
+  "source": "TR:3145:FS,TR:3150",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

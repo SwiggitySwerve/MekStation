@@ -4,12 +4,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { readTrustedReferences } from '../unit-bv-provenance';
 import {
   validateSourceManifest,
   writeSourceManifest,
-  readTrustedReferences,
-} from '../unit-bv-provenance';
-import { main } from '../vehicle-aero-bv-delta';
+} from '../unit-bv-source-manifest';
+import { main } from '../vehicle-aero-bv-delta-cli';
 
 describe('reference runtime/settings trust before numerical work', () => {
   let root: string;

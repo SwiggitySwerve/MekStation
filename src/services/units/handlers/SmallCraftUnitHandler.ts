@@ -26,6 +26,7 @@ import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { validateSmallCraftSourceLimits } from '@/utils/construction/aerospace/validationRules';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -34,7 +35,7 @@ import {
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
   mapLocationEquipment,
@@ -226,11 +227,14 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<ISmallCraft>,
   ): ISmallCraft {
-    const unit = combineAssaultUnitFields<ISmallCraft>({
+    const unit = combineCommonUnitFields<ISmallCraft>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'small-craft',
       unitType: UnitType.SMALL_CRAFT,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.SMALL_CRAFT,
+      }),
     });
     return withConstructionDiagnostics(unit, this.validate(unit));
   }
@@ -297,28 +301,6 @@ export class SmallCraftUnitHandler extends AbstractUnitTypeHandler<ISmallCraft> 
    */
   protected calculateTypeSpecificBV(unit: ISmallCraft): number {
     return calculateAerospaceBVFromUnit(unit).final;
-  }
-
-  /**
-   * Calculate small craft cost
-   */
-  protected calculateTypeSpecificCost(unit: ISmallCraft): number {
-    let cost = 0;
-
-    // Base cost per ton
-    cost += unit.tonnage * 30000;
-
-    // Engine cost
-    const thrustRating = unit.movement.safeThrust * unit.tonnage;
-    cost += thrustRating * 8000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Crew quarters and life support
-    cost += (unit.crew + unit.passengers) * 10000;
-
-    return Math.round(cost);
   }
 }
 

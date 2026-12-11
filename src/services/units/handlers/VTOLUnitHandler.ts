@@ -1,4 +1,3 @@
-import { VTOL_TONNAGE } from '@/services/construction/constructionConstants';
 /**
  * VTOL Unit Handler
  *
@@ -38,7 +37,8 @@ import {
   getVehicleMountFlags,
   getPrimaryVehicleTurretConfiguration,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { validateCombatVehicleEquipment } from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -49,11 +49,8 @@ import {
   UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
-  createValidationMessages,
   getRawTagString,
-  getVehicleWeightClass,
   mapLocationEquipment,
-  pushTonnageRangeErrors,
   pushSourceLoadNumberErrors,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -282,7 +279,11 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IVTOL>,
   ): IVTOL {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.VTOL,
+      typeSpecificFields.motionType ?? '',
+    );
 
     const unit = combineCommonUnitFields<IVTOL>({
       commonFields,
@@ -315,35 +316,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
    * Validate VTOL-specific rules
    */
   protected validateTypeSpecificRules(unit: IVTOL): UnitValidationMessages {
-    const { errors, warnings, infos } = createValidationMessages();
-    errors.push(...validateCombatVehicleEquipment(unit, true));
-
-    pushTonnageRangeErrors(errors, unit.tonnage, {
-      label: 'VTOL',
-      min: VTOL_TONNAGE.min,
-      max: VTOL_TONNAGE.max,
-    });
-
-    // Movement validation
-    if (unit.movement.cruiseMP < 1) {
-      errors.push('VTOLs must have at least 1 cruise MP');
-    }
-
-    // Armor validation
-    if (unit.armorLayoutError) errors.push(unit.armorLayoutError);
-    if (unit.totalArmorPoints > unit.maxArmorPoints) {
-      errors.push(
-        `Total armor (${unit.totalArmorPoints}) exceeds maximum (${unit.maxArmorPoints})`,
-      );
-    }
-
-    // Rotor cannot be armored beyond 2 points
-    const rotorArmor = unit.armorByLocation?.[VTOLLocation.ROTOR] || 0;
-    if (rotorArmor > 2) {
-      warnings.push('VTOL rotor armor exceeds typical maximum of 2 points');
-    }
-
-    return { errors, warnings, infos };
+    return validateVehicleSourceRules(unit);
   }
 
   /**
@@ -367,32 +340,6 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     bv *= movementMod;
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate VTOL cost
-   */
-  protected calculateTypeSpecificCost(unit: IVTOL): number {
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 15000;
-
-    // Engine cost
-    const engineRating = computeEngineRating(
-      unit.tonnage,
-      unit.movement.cruiseMP,
-      GroundMotionType.VTOL,
-    );
-    cost += engineRating * 6000;
-
-    // Rotor cost
-    cost += unit.tonnage * 40000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    return Math.round(cost);
   }
 }
 

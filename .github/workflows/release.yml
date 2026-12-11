@@ -361,6 +361,7 @@ jobs:
               require_artifact "MekStation-${APP_VERSION}-mac-${MAC_ARCH}.zip"
               ;;
           esac
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
       - name: Validate update manifest assets
         working-directory: desktop
@@ -411,7 +412,7 @@ jobs:
           retention-days: 30
 
   docker-build:
-    name: Build Docker image
+    name: Docker image health check
     needs: [release-context, validate-source]
     runs-on: ubuntu-latest
     if: startsWith(needs.release-context.outputs.tag, 'v')
@@ -430,86 +431,19 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: |
-            ghcr.io/${{ github.repository_owner }}/mekstation
-            docker.io/anaklumos/mekstation
-          tags: |
-            type=raw,value=${{ needs.release-context.outputs.tag }}
-            type=raw,value=latest
-
-      - name: Build image (no push)
+      - name: Build image (health check only, no push)
         uses: docker/build-push-action@v5
         with:
           context: .
           file: Dockerfile
           push: false
           platforms: linux/amd64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: mekstation:${{ needs.release-context.outputs.tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  docker-push:
-    name: Push Docker image
-    needs: [release-context, build, docker-build]
-    environment: release
-    runs-on: ubuntu-latest
-    # v2.2 installers are promoted byte-for-byte; unqualified container rebuilds cannot publish.
-    if: startsWith(needs.release-context.outputs.tag, 'v') && !startsWith(needs.release-context.outputs.tag, 'v2.2.') && !inputs.candidate_only
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          ref: ${{ needs.release-context.outputs.ref }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: anaklumos
-          password: ${{ secrets.DOCKERHUB_PAT }}
-
-      - name: Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: |
-            ghcr.io/${{ github.repository_owner }}/mekstation
-            docker.io/anaklumos/mekstation
-          tags: |
-            type=raw,value=${{ needs.release-context.outputs.tag }}
-            type=raw,value=latest
-
-      - name: Build and push image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: Dockerfile
-          push: true
-          platforms: linux/amd64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-
   release:
-    # Container publication must not block the installer release.
+    # Docker build is a health check only and must not block the installer release.
     needs: [release-context, build]
     environment: release
     runs-on: ubuntu-latest
@@ -588,7 +522,7 @@ jobs:
             echo "- No commits in this release" > commits.md
           fi
 
-      - name: Generate release notes with Docker links
+      - name: Generate release notes
         id: notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -616,12 +550,6 @@ jobs:
             echo "## Latest 100 commits in this release"
             echo ""
             cat commits.md
-            echo ""
-            echo "---"
-            echo "## Docker images"
-            echo "Built and published separately; check the Docker jobs for this tag before pulling."
-            echo "- Docker Hub: https://hub.docker.com/r/anaklumos/mekstation"
-            echo "- GHCR: https://ghcr.io/${{ github.repository_owner }}/mekstation"
           } > release-notes.md
           echo "body_path=release-notes.md" >> "$GITHUB_OUTPUT"
 

@@ -44,6 +44,14 @@ import {
 
 export type { CloseDialogState, SaveDialogState, HistoryDialogState };
 
+export interface ExportSession {
+  readonly tabId: string;
+  readonly data: IExportableUnit;
+  readonly seq: number;
+  /** A sign is in flight or a signed bundle awaits the user. */
+  readonly keepOpen: boolean;
+}
+
 interface UseMultiUnitTabsControllerResult {
   tabs: ReturnType<typeof useTabManagerStore.getState>['tabs'];
   activeTabId: string | null;
@@ -57,10 +65,10 @@ interface UseMultiUnitTabsControllerResult {
   isLoadDialogOpen: boolean;
   isLoadingUnit: boolean;
   cancelPendingLoad: () => void;
-  isExportDialogOpen: boolean;
+  canExport: boolean;
+  exportSession: ExportSession | null;
   isImportDialogOpen: boolean;
   tabBarTabs: Array<ReturnType<typeof getTabDisplayState>>;
-  activeUnitExportData: IExportableUnit | null;
   unitImportHandlers: IImportHandlers<IExportableUnit>;
   selectTab: (tabId: string) => void;
   closeTab: (tabId: string) => void;
@@ -71,6 +79,7 @@ interface UseMultiUnitTabsControllerResult {
   closeLoadDialog: () => void;
   openExportDialog: () => void;
   closeExportDialog: () => void;
+  setExportKeepOpen: (keepOpen: boolean) => void;
   openImportDialog: () => void;
   closeImportDialog: () => void;
   openSaveDialog: () => void;
@@ -114,7 +123,10 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     const requests = loadRequests.current;
     return () => requests.cancel();
   }, []);
-  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
+  const [exportSession, setExportSession] = useState<ExportSession | null>(
+    null,
+  );
+  const exportSeqRef = useRef(0);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
 
   const tabs = useTabManagerStore((s) => s.tabs);
@@ -208,6 +220,9 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   } = useSavedHistoryDialog(getTabById, activeTabId);
   useEffect(() => {
     closeHistoryDialog();
+    // The session belongs to the unit it was opened for: a tab change ends
+    // it unless ending it would lose a sign in flight or a signed bundle.
+    setExportSession((current) => (current?.keepOpen ? current : null));
   }, [activeTabId, closeHistoryDialog]);
 
   const activeTab = useMemo(
@@ -297,10 +312,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     [createTab, addTab, navigateToTab],
   );
 
-  const activeUnitExportData = useMemo(
-    (): IExportableUnit | null => buildActiveUnitExportData(activeTabId),
-    [activeTabId],
-  );
+  const canExport = buildActiveUnitExportData(activeTabId) !== null;
 
   const unitImportHandlers = useMemo(
     (): IImportHandlers<IExportableUnit> =>
@@ -337,11 +349,28 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   }, [openNewTabModal, openLoadDialog]);
 
   const openExportDialog = useCallback(() => {
-    setIsExportDialogOpen(true);
-  }, []);
+    if (!activeTabId) {
+      return;
+    }
+    const data = buildActiveUnitExportData(activeTabId);
+    if (!data) {
+      return;
+    }
+    exportSeqRef.current += 1;
+    const seq = exportSeqRef.current;
+    setExportSession({ tabId: activeTabId, data, seq, keepOpen: false });
+  }, [activeTabId]);
 
   const closeExportDialog = useCallback(() => {
-    setIsExportDialogOpen(false);
+    setExportSession(null);
+  }, []);
+
+  const setExportKeepOpen = useCallback((keepOpen: boolean) => {
+    setExportSession((current) =>
+      current && current.keepOpen !== keepOpen
+        ? { ...current, keepOpen }
+        : current,
+    );
   }, []);
 
   const openImportDialog = useCallback(() => {
@@ -376,10 +405,10 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     isLoadDialogOpen,
     isLoadingUnit,
     cancelPendingLoad,
-    isExportDialogOpen,
+    canExport,
+    exportSession,
     isImportDialogOpen,
     tabBarTabs,
-    activeUnitExportData,
     unitImportHandlers,
     selectTab,
     closeTab,
@@ -390,6 +419,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     closeLoadDialog,
     openExportDialog,
     closeExportDialog,
+    setExportKeepOpen,
     openImportDialog,
     closeImportDialog,
     openSaveDialog,

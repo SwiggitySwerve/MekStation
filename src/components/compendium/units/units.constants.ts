@@ -1,6 +1,10 @@
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
+import {
+  RulesLevel,
+  ALL_RULES_LEVELS,
+  RULES_LEVEL_TAGS,
+} from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 
@@ -23,16 +27,19 @@ export const WEIGHT_CLASS_ORDER: Record<string, number> = {
   [WeightClass.HEAVY]: 3,
   [WeightClass.ASSAULT]: 4,
   [WeightClass.SUPERHEAVY]: 5,
+  [WeightClass.SMALL_CRAFT]: 6,
+  [WeightClass.SMALL_DROPSHIP]: 7,
+  [WeightClass.MEDIUM_DROPSHIP]: 8,
+  [WeightClass.LARGE_DROPSHIP]: 9,
+  [WeightClass.SMALL_CAPITAL]: 10,
+  [WeightClass.LARGE_CAPITAL]: 11,
+  [WeightClass.SMALL_SUPPORT]: 12,
+  [WeightClass.MEDIUM_SUPPORT]: 13,
+  [WeightClass.LARGE_SUPPORT]: 14,
 };
 
-export const RULES_LEVEL_ORDER: Record<string, number> = {
-  [RulesLevel.INTRODUCTORY]: 0,
-  [RulesLevel.STANDARD]: 1,
-  [RulesLevel.ADVANCED]: 2,
-  [RulesLevel.EXPERIMENTAL]: 3,
-};
-
-export const RULES_LEVEL_LABELS: Record<string, string> = {
+/** Short table labels, keyed by level (decode a stored value with parseRulesLevel). */
+export const RULES_LEVEL_LABELS: Partial<Record<RulesLevel, string>> = {
   [RulesLevel.INTRODUCTORY]: 'Intro',
   [RulesLevel.STANDARD]: 'Std',
   [RulesLevel.ADVANCED]: 'Adv',
@@ -52,5 +59,9 @@ export const WEIGHT_CLASS_OPTIONS = [
 
 export const RULES_LEVEL_OPTIONS = [
   { value: '', label: 'All Levels' },
-  ...ALL_RULES_LEVELS.map((rl) => ({ value: rl, label: rl })),
+  // The index stores the contract tag, so the tag is the filter value.
+  ...ALL_RULES_LEVELS.map((rl) => ({
+    value: RULES_LEVEL_TAGS[rl],
+    label: rl,
+  })),
 ];

@@ -185,5 +185,9 @@
     }
   },
   "role": "Skirmisher",
-  "source": "Shrap22"
+  "source": "Shrap22",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

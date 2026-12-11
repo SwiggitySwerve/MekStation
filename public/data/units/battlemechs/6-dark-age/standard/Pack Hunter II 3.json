@@ -173,5 +173,9 @@
   "source": "TR:3085,TR:DA",
   "weaponQuirks": {
     "RT:10:CLERPPC": ["stable_weapon"]
+  },
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
   }
 }

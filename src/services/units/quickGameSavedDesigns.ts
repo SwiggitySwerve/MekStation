@@ -3,7 +3,10 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getCalculationService } from '@/services/construction/CalculationService';
-import { projectEditableMech } from '@/services/construction/editableMechProjection';
+import {
+  buildEditableMechProjectionInput,
+  projectEditableMech,
+} from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 
@@ -35,12 +38,17 @@ export async function listQuickGameSavedDesigns(): Promise<
 export async function loadQuickGameSavedDesign(
   id: string,
 ): Promise<IQuickGameUnitRequest> {
-  await getEquipmentLookupService().initialize();
-  if ((await getEquipmentRegistry().initialize()) !== 'ready') {
+  const registry = getEquipmentRegistry();
+  const outcome = await registry.initialize();
+  if (outcome !== 'ready') {
     throw new SavedQuickGameDesignError(
-      'Equipment loading was interrupted. Retry the saved design.',
+      outcome === 'interrupted'
+        ? 'Equipment loading was interrupted. Retry the saved design.'
+        : (registry.getError()?.message ??
+            "Can't load equipment data. Retry the saved design."),
     );
   }
+  await getEquipmentLookupService().initialize();
   const adapted = await adaptUnit(id);
   const definition = adapted?.customUnitDefinition;
   if (!adapted || !definition) {
@@ -50,7 +58,11 @@ export async function loadQuickGameSavedDesign(
   }
   const state = unitLoaderService.mapToUnitState(parseUnit(definition), false);
   const bv = getCalculationService().calculateBattleValue(
-    projectEditableMech(state, adapted.walkMP, id),
+    projectEditableMech(
+      buildEditableMechProjectionInput(state),
+      adapted.walkMP,
+      id,
+    ),
   );
   return {
     sourceUnitId: id,

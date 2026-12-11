@@ -185,5 +185,9 @@
   "source": "TR:3145:DC,TR:DA",
   "weaponQuirks": {
     "RA:3:CLERPPC": ["poor_cooling"]
+  },
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
   }
 }

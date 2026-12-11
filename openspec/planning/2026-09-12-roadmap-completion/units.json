@@ -3272,7 +3272,7 @@
         "src/lib/campaign",
         "src/pages/gameplay/campaigns/[id]/gm-ledger.tsx",
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
-        "openspec/changes/design-campaign-authority-and-sync",
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync",
         "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
         "src/__tests__/api/campaigns/coopGmInterventionHistory.test.ts",
         "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
@@ -3352,7 +3352,7 @@
           "src/__tests__/api/campaigns/coopGmInterventionHistory.test.ts",
           "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
           "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.approval.test.tsx",
-          "openspec/changes/design-campaign-authority-and-sync/specs/gm-campaign-intervention-boundaries/spec.md"
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/gm-campaign-intervention-boundaries/spec.md"
         ],
         "note": "the three test files sit in the node's test homes and join the unit's and the node's paths at closure (they must exist on disk); the spec delta file is under the unit's change path already"
       },
@@ -9598,7 +9598,7 @@
       "taskKeys": [],
       "behavior": "Register OpenSpec user-identity/player-identity/coop-campaign-sync deltas and contract for durable operator-managed LOCAL SEAT CREDENTIALS (identity-gap option B). GM/operator authorizes two durable local-seat keypairs distinct from the primary vault identity; each guest claims/unlocks its own seat credential in a separate browser profile. Tokens are ordinary verified player tokens through existing membership/owner checks; selecting a seat grants no role. Define renewal, reload, expired-token recovery and revocation. Explicit trust: operator-managed, same-host; operator can impersonate seats and shared OS access offers no isolation; this is not private multi-user hosting. Preserve primary vault semantics. B15 remains required before any remote claim; PRIV-1 is unchanged. Record pending owner questions and Root recommendations without inventing direct owner answers. Seat credentials are not vault identities (N4). Revocation is effective at the next mint or renewal; already-issued bearers retain their original lifetime (N5).",
       "ownershipPaths": [
-        "openspec/changes/design-campaign-authority-and-sync"
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync"
       ],
       "ownershipExceptions": [
         "openspec/planning/2026-09-12-roadmap-completion/units.json",
@@ -13443,7 +13443,7 @@
       "taskKeys": [],
       "behavior": "The CAMP roster's review rule (add-saved-custom-unit-campaign-roster P.2) is amended through a spec delta to accept a declared solo-maintainer exception proved by a head-bound OWNER-RULING, matching U59's validator rule; the CAMP-00 controller env passes CAMP01_NEXT_DIST_DIR (OD-camp00-controller-env); proof-02-triage gets an all-green terminal form (OD-proof02-empty-cause-graph). The three-witness gate stays owner-only and is not touched. Red-first: the controller refuses today without the env pass-through and proof-02-triage has no terminal form for an empty cause graph. Admitted after U59.",
       "ownershipPaths": [
-        "openspec/changes/add-saved-custom-unit-campaign-roster",
+        "openspec/changes/archive/2026-12-09-add-saved-custom-unit-campaign-roster",
         "scripts/qc",
         "scripts/__tests__/camp01-authority-receipt-writer.test.ts",
         "scripts/__tests__/camp01-camp00-listener-adapter.test.ts"
@@ -13537,7 +13537,7 @@
       "taskKeys": [],
       "behavior": "Spec delta narrowing design-campaign-authority-and-sync task 6.2's letter (PK-6-2b-single-player-seat option b): 6.2b covers co-op-host contract acceptance routing through /commands only; single-player acceptance stays on the client apply with the 6.4 compare-and-swap bridge, recorded as a non-claim for a future identity item (FN-ob2-identity-before-hosted-deployment). The delta is written in the change's spec and tasks prose; no checkbox is ticked by this unit. Admitted after U42, which gives rows 6.1-6.4 their holders. Folded 2026-09-22 (U35a finding): design.md D8 (line 40, as amended) says an adopted campaign records its imported baseline, while U35a makes adoption write a journal-native marker with importedBaseline null and a system-authored genesis; D8 is amended in the same delta to state that, and U58 (the 12.1 baseline predicate) reads it.",
       "ownershipPaths": [
-        "openspec/changes/design-campaign-authority-and-sync"
+        "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync"
       ],
       "ciClass": "product",
       "reviewClasses": [
@@ -14634,7 +14634,7 @@
         ".github/workflows/nightly-validation.yml"
       ],
       "state": "planned",
-      "admissionRequires": "U24a must be complete with an exact-main mainProof receipt before the parent releases this unit to planned. NEXT does not enforce these unit dependencies. Re-measure the files and both line budgets at admission; the registration allocation (15 files) is at the cap, so stop and split again rather than exceed 15 files/500 lines. A sensitive-class packet is registered at the local fold and the head is ruled before merge. The added nightly workflow exceeds the prior 15-file planning allocation: remeasure and register a split if needed before admission; no cap increase.",
+      "admissionRequires": "U24a must be complete with an exact-main mainProof receipt before the parent releases this unit to planned. NEXT does not enforce these unit dependencies. Re-measure the files and both line budgets at admission; the registration allocation (15 files) is at the cap, so stop and split again rather than exceed 15 files/500 lines. A sensitive-class packet is registered at the local fold and the head is ruled before merge. The added nightly workflow exceeds the prior 15-file planning allocation: remeasure and register a split if needed before admission; no cap increase. Cutover gate (Root ruling 2026-11-10; recorded by C5; owner C4; also in the parity ledger, openspec/changes/establish-all-unit-data-parity/tasks.md): this unit is not admitted until all three hold. (1) An armed real-death recovery test: journal-authority recovery has no test under a real host death, because commitJournalAuthorityCommand has no process-exit-after-commit seam (only the legacy outbox path has one, ServerMatchHostPublication.ts); C4 adds the seam, then E2E-01/02 rejoin the armed step with the same pin. (2) Store-failure behaviour reconciled: in journal-authority mode a failed save (persistenceFailure, ServerMatchHostJournalAuthority.ts) tells only the sender (as of #3365; main currently broadcasts it) and does not close the match, while the legacy path closes it (ServerMatchHostPublication.ts). The other players are told nothing and the match continues on a store that has just refused a write. Behaviour after a store failure must be the same on both paths, or the difference stated and accepted. (3) The restart assertion on every server-killing spec in both modes: E2E-01, E2E-02, E2E-05, E2E-06 and E2E-15, through e2e/helpers/serverRestartEvidence.ts (unarmed since #3367; armed after item 1).",
       "predecessors": [
         "U24a"
       ],
@@ -18174,9 +18174,6 @@
       "taskKeys": [],
       "behavior": "Tactical imports nothing above it at runtime, and oxlint enforces it. acar.ts:6 (src/lib/combat/acar.ts imports the PersonnelStatus enum from @/types/campaign/enums, a campaign path) is removed without editing src/types/campaign: the enum's only use in acar.ts is determineCasualties (:275-300, the statuses at :290-294), which is called only by resolveScenario (exported at :326; the call at :361, whose result it turns into personnelCasualties at :368-371, reading only the map's keys) and by the test helpers, and acar.ts is imported only by tests (git grep: its only importer is src/lib/combat/__tests__/acar.test-helpers.ts, which acar.test.ts imports), so no production code path reaches it. The unit records which of two options it takes: delete determineCasualties together with resolveScenario and their test rows, or pass the three statuses in as a parameter. Then, if U73 left tactical at 0 runtime violations in the gate, tactical's no-restricted-imports override goes to error; otherwise the receipt names the remaining statements and the override waits. Red-first: a scripts/__tests__ jest pin runs the gate and asserts that tactical reports no runtime violation from acar.ts (red today), and a second jest pin runs oxlint on a temp tactical-file fixture with a deliberate '@/types/campaign/...' import and expects an error once the override is at error; the gate's tactical count today and after is recorded. Main proof, with U71 and U72 the rest of the analysis's Phase 2 exit criterion: construction, printing and tactical show 0 runtime violations in the gate and their overrides are at error.",
       "ownershipPaths": [
-        "src/lib/combat/acar.ts",
-        "src/lib/combat/__tests__/acar.test.ts",
-        "src/lib/combat/__tests__/acar.test-helpers.ts",
         ".oxlintrc.json",
         "scripts/__tests__"
       ],
@@ -18210,6 +18207,15 @@
         "at": "2026-09-23T02:11:01.566Z",
         "cause": "prerequisite not yet main-verified: U73 main-verified or parked (the tactical override waits for U73's statements); --next cannot express a unit dependency, so the parent checks it at admission",
         "nextIndependentAction": "the docs(roadmap) edit that records the prerequisite's main proof returns this unit to planned; --next cannot express a unit-to-unit dependency, so the ledger holds it blocked until then"
+      },
+      "ownershipAmended20261209": {
+        "at": "2026-12-09T17:55:06.000Z",
+        "removed": [
+          "src/lib/combat/acar.ts",
+          "src/lib/combat/__tests__/acar.test.ts",
+          "src/lib/combat/__tests__/acar.test-helpers.ts"
+        ],
+        "reason": "W1.4-specs, PR #3488, under owner default D-g32 (gap-report row SA4: ACAR is dead code); the Engine lead's spec housekeeping. The three files are deleted: nothing outside ACAR's own tests imported src/lib/combat/acar.ts, and auto-resolve runs the full engine. That delivers U74's acar.ts half by the unit's own first option (delete determineCasualties with resolveScenario and their test rows). U74 keeps .oxlintrc.json and scripts/__tests__ for the tactical no-restricted-imports override and its pins, and stays blocked on U73."
       }
     },
     {
@@ -19245,7 +19251,7 @@
       "node": "R2.campaign-access",
       "taskKeys": [],
       "behavior": "Operator/member access contract: Document the operator versus active GM/player versus anonymous/stranger actor x all 17 campaign-method matrix, including conflict/omission disclosure, guest CampaignSnapshot projection, and the sensitive co-op session-create door. Operator administers every record in this single-operator deployment. Reconcile campaign-persistence and multiplayer identity requirements; preserve seatless solo U61. No owner column, schema migration or legacy quarantine. FN-ob2 owner-column/multi-operator clause remains open.",
-      "ownershipPaths": ["openspec/changes/design-campaign-authority-and-sync/design.md","openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md","openspec/changes/design-campaign-authority-and-sync/specs/campaign-access-projection/spec.md"],
+      "ownershipPaths": ["openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md","openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/campaign-persistence/spec.md","openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/campaign-access-projection/spec.md"],
       "ownershipExceptions": ["openspec/planning/2026-09-12-roadmap-completion/units.json"],
       "lifecycleOwnershipLimit": "Own authentic lifecycle only; no other task/packet/receipt changes. Literal prospective files only, not directory-wide ownership.",
       "ciClass": "product",
@@ -28230,7 +28236,7 @@
         "task": "34",
         "disposition": "owner-packet: PK-triage-checkpoint-day-effects",
         "evidence": [
-          "openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md:78-99"
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md:78-99"
         ]
       }
     },
@@ -28620,7 +28626,7 @@
         "task": "35",
         "disposition": "owner-packet: PK-triage-intervention-history-authority",
         "evidence": [
-          "openspec/changes/design-campaign-authority-and-sync/specs/gm-campaign-intervention-boundaries/spec.md:5-28",
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/gm-campaign-intervention-boundaries/spec.md:5-28",
           "evidence/u97-lane-a-review-20260926.md",
           "evidence/u61-lane-a-review-20260926.md"
         ]
@@ -29802,10 +29808,10 @@
     "prospectiveManifests": {
       "LSC-0": {
         "candidateSeams": [
-          "openspec/changes/design-campaign-authority-and-sync/design.md",
-          "openspec/changes/design-campaign-authority-and-sync/specs/user-identity/spec.md",
-          "openspec/changes/design-campaign-authority-and-sync/specs/player-identity/spec.md",
-          "openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md",
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md",
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/user-identity/spec.md",
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/player-identity/spec.md",
+          "openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md",
           "openspec/planning/2026-09-12-roadmap-completion/units.json",
           "openspec/planning/2026-09-12-roadmap-completion/evidence/lsc-0-admission-20261018.json",
           "openspec/planning/2026-09-12-roadmap-completion/evidence/lsc-0-red-20261018.json",

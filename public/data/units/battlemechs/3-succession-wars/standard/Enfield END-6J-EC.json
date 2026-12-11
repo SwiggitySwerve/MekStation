@@ -178,5 +178,9 @@
   },
   "mulId": 7679,
   "role": "Skirmisher",
-  "source": "TR:GC"
+  "source": "TR:GC",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "INNER_SPHERE"
+  }
 }

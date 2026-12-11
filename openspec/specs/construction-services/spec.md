@@ -331,19 +331,20 @@ The system SHALL calculate the Battle Value of a mech using BV2 formula.
 
 ---
 
-### Requirement: Calculate Cost
+### Requirement: Unit C-Bill Cost Deferred Until MegaMek Port
 
-The system SHALL calculate the C-Bill cost of a mech.
+Unit C-Bill cost SHALL NOT be computed by construction services or unit handlers until the MegaMek cost calculators are ported.
 
-**Rationale**: Cost tracking for campaign play.
+**Rationale**: The retired unported BattleMech cost formula diverged from MegaMek by roughly 4x (dropping equipment cost and using simplified engine, gyro, and multiplier terms), and non-BattleMech handler formulas were unported placeholders. Omitting unit cost prevents inaccurate figures from appearing in record-sheet exports or unit UI until the parity port lands.
 
 **Priority**: Medium
 
-#### Scenario: Calculate cost
+#### Scenario: CalculationService does not expose unported unit cost
 
 - **GIVEN** a complete mech build
-- **WHEN** calculateCost(mech) is called
-- **THEN** return total C-Bill cost
+- **WHEN** `CalculationService` is inspected or used for record-sheet preview projection
+- **THEN** `CalculationService` SHALL NOT expose `calculateCost`
+- **AND** the record-sheet preview projection and extracted sheet header SHALL omit `cost` (absent = not calculated, never `0`)
 
 ---
 
@@ -366,11 +367,12 @@ The system SHALL analyze heat generation vs dissipation using registry lookup.
 
 #### Scenario: Calculate heat profile before registry ready
 
-- **GIVEN** equipment registry is not initialized
+- **GIVEN** equipment registry is not ready
 - **WHEN** calculateHeatProfile(mech) is called
-- **THEN** heat generated SHALL be 0
-- **AND** heat dissipated SHALL still be calculated
-- **AND** registry initialization SHALL be triggered asynchronously
+- **THEN** it SHALL throw `EquipmentRegistryNotReadyError` instead of returning a partial heat profile
+- **AND** the error SHALL carry the registry's recorded load error, if any
+- **AND** registry initialization SHALL be triggered asynchronously only when no load error is recorded
+- **AND** after a recorded load error it SHALL NOT re-trigger initialization
 
 ---
 

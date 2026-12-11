@@ -237,6 +237,11 @@ export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;
 
   private readonly broadcaster = new ServerMatchBroadcaster();
+  private readonly intentConnections = new Map<string, IMatchSocket>();
+  private readonly socketReaderMaxVersions = new WeakMap<
+    IMatchSocket,
+    number
+  >();
   private readonly lifecycle: ServerMatchSocketLifecycle;
   private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
@@ -344,6 +349,7 @@ export class ServerMatchHost {
    * heals it through the boot fold, so it is never persisted.
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
+  private readonly openingSaved: Promise<void>;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -460,14 +466,25 @@ export class ServerMatchHost {
           ? sessionEvents[sessionEvents.length - 1].sequence
           : -1;
       this.acceptedIntents = AcceptedIntentTracker.fromEventLog(sessionEvents);
+      this.openingSaved = Promise.resolve();
     } else {
       // Fresh match: the engine appended `GameCreated` + `GameStarted`
       // during construction. Persist them BEFORE accepting any intents
-      // so the store + the in-memory session never drift.
+      // so the store + the in-memory session never drift. A refused
+      // save closes this host; the registry awaits `whenOpeningSaved`
+      // and registers nothing on rejection.
       this.lastBroadcastSeq = -1;
-      void this.persistInitialEvents(sessionEvents);
+      this.openingSaved = this.persistInitialEvents(sessionEvents);
+      this.openingSaved.catch(this.failOpening);
     }
   }
+
+  /**
+   * Settles when the opening events are stored (at once for a recovered
+   * host); rejects with the store's or serializer's refusal, by which
+   * time the host has already closed itself.
+   */
+  whenOpeningSaved = (): Promise<void> => this.openingSaved;
 
   /**
    * Convenience factory: build a `ServerMatchHost` from a bootstrap
@@ -771,7 +788,7 @@ export class ServerMatchHost {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
       const context = buildReplayContext(this.internals());
       try {
-        await handleSessionJoin(
+        const replayed = await handleSessionJoin(
           {
             ...context,
             safeSend: (target, message) =>
@@ -785,7 +802,10 @@ export class ServerMatchHost {
           socket,
           playerId,
           0,
+          this.matchId,
+          this.socketReaderMaxVersions.get(socket),
         );
+        if (!replayed) this.tearDownRefusedJoin(socket);
       } catch (error) {
         logger.warn(
           '[ServerMatchHost] rewind replay to an attached viewer failed; it resyncs on its next join',
@@ -794,6 +814,17 @@ export class ServerMatchHost {
       }
     }
   };
+
+  /**
+   * One owner for a refused join: forget the socket's reader maximum,
+   * take it out of live fan-out and close it. A refused SessionJoin and a
+   * refused rewind re-replay both end here.
+   */
+  private tearDownRefusedJoin(socket: IMatchSocket): void {
+    this.socketReaderMaxVersions.delete(socket);
+    this.lifecycle.detach(socket);
+    if (socket.readyState === 1) socket.close();
+  }
 
   // ---------------------------------------------------------------------------
   // Socket management
@@ -820,6 +851,8 @@ export class ServerMatchHost {
   admitSocket = async (
     socket: IMatchSocket,
     verifiedPlayerId: string,
+    connectionKey?: string,
+    deferAttachment = false,
   ): Promise<IAuthorizedViewer | null> => {
     try {
       const viewer = await this.viewerResolver.resolve(
@@ -835,7 +868,9 @@ export class ServerMatchHost {
         this.lifecycle.detach(socket);
         return null;
       }
-      this.attachSocket(socket, verifiedPlayerId);
+      if (!deferAttachment) this.attachSocket(socket, verifiedPlayerId);
+      if (connectionKey != null)
+        this.intentConnections.set(connectionKey, socket);
       return viewer;
     } catch (error) {
       if (error instanceof AuthorizedViewerError) {
@@ -931,6 +966,10 @@ export class ServerMatchHost {
    * path (client bye, heartbeat timeout, host shutdown).
    */
   detachSocket = (socket: IMatchSocket): void => {
+    this.socketReaderMaxVersions.delete(socket);
+    for (const [key, target] of this.intentConnections) {
+      if (target === socket) this.releaseConnection(key);
+    }
     this.lifecycle.detach(socket);
   };
 
@@ -1163,6 +1202,7 @@ export class ServerMatchHost {
     lastSeq?: number,
     requestedMatchId = this.matchId,
     deliveryCursor?: number,
+    replayFidelityReaderMaxVersion?: number,
   ): Promise<void> => {
     // Two different numbers arrive here and only this function knows
     // which is which, so this is where they are converted to the one
@@ -1201,8 +1241,24 @@ export class ServerMatchHost {
       playerId,
       resumeFrom,
       requestedMatchId,
+      replayFidelityReaderMaxVersion,
+      () => {
+        // Record the reader before the socket can see a re-replay: a
+        // rewind or isolation recovery may run before this join returns.
+        if (replayFidelityReaderMaxVersion !== undefined)
+          this.socketReaderMaxVersions.set(
+            socket,
+            replayFidelityReaderMaxVersion,
+          );
+        if (
+          !this.lifecycle
+            .attachedSockets()
+            .some((entry) => entry.socket === socket)
+        )
+          this.attachSocket(socket, playerId);
+      },
     );
-    if (!joined) this.lifecycle.detach(socket);
+    if (!joined) this.tearDownRefusedJoin(socket);
     if (joined) {
       await this.queueCommand(async () => {
         await this.retryPendingRewindRebuild();
@@ -1223,8 +1279,8 @@ export class ServerMatchHost {
   // ---------------------------------------------------------------------------
 
   /**
-   * Apply an intent. Returns a list of broadcast envelopes (events +
-   * any error) that have already been sent to all sockets. Returning
+   * Apply an intent. Returns published events and private refusal replies.
+   * Refusals are sent only to the submitting connection. Returning
    * them lets tests assert without reaching into the socket mock.
    *
    * `connectionKey` identifies the inbound socket so the per-connection
@@ -1298,7 +1354,7 @@ export class ServerMatchHost {
     return this.queueCommand(async () => {
       await this.retryPendingRewindRebuild();
       const messages = await handleIntentWithContext(
-        buildIntentContext(this.internals()),
+        buildIntentContext(this.internals(false, connectionKey)),
         envelope,
         connectionKey,
         verifiedPrincipalId,
@@ -1335,8 +1391,10 @@ export class ServerMatchHost {
    * connection's rate-limit bucket. The WebSocket upgrade handler calls
    * this on socket detach so per-socket state is not retained forever.
    */
-  releaseConnection = (connectionKey: string): void =>
-    void this.rateLimiter.release(connectionKey);
+  releaseConnection = (connectionKey: string): void => {
+    this.intentConnections.delete(connectionKey);
+    this.rateLimiter.release(connectionKey);
+  };
 
   /** Test/observability: number of accepted intent ids retained. */
   acceptedIntentCount = (): number => this.acceptedIntents.size();
@@ -1365,8 +1423,32 @@ export class ServerMatchHost {
     // kill) and the win-condition predicate happens to trip, this
     // catches it.
     this.tryPublishOutcome();
-    const socketList = this.lifecycle.snapshot();
-    for (const socket of socketList) {
+    this.dropAllSockets();
+    await this.store.closeMatch(this.matchId);
+  };
+
+  /**
+   * The opening save was refused: stop serving. Unlike `closeMatch`
+   * the stored match row is left as it is, so a later connection that
+   * builds a fresh host retries the save instead of finding the match
+   * completed. Never rethrows; the caller awaiting `whenOpeningSaved`
+   * receives the error.
+   */
+  private failOpening = (error: unknown): void => {
+    logger.error(
+      `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
+      error,
+    );
+    this.closed = true;
+    // Same teardown as closeMatch minus the store write: a socket that
+    // dropped mid-save must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
+    this.dropAllSockets();
+  };
+
+  private dropAllSockets(): void {
+    for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
@@ -1375,8 +1457,7 @@ export class ServerMatchHost {
       });
       this.detachSocket(socket);
     }
-    await this.store.closeMatch(this.matchId);
-  };
+  }
 
   /**
    * Wave 5: delegate to the outcome-publisher safety net. Kept as a
@@ -1481,7 +1562,10 @@ export class ServerMatchHost {
    * callbacks are bound arrows so the free-function modules can hold
    * stable references without `this` rebinding.
    */
-  private internals(internalCommand = false): IServerMatchHostInternals {
+  private internals(
+    internalCommand = false,
+    connectionKey?: string,
+  ): IServerMatchHostInternals {
     return {
       matchId: this.matchId,
       store: this.store,
@@ -1496,6 +1580,13 @@ export class ServerMatchHost {
       pauseSnapshot: this.pauseSnapshot,
       pauseRefusal: pauseRefusalReason(this.pauseSnapshot()?.reason ?? null),
       broadcast: (message) => this.broadcast(message),
+      sendRefusal: (message) => {
+        const socket =
+          connectionKey == null
+            ? undefined
+            : this.intentConnections.get(connectionKey);
+        if (socket != null) this.safeSend(socket, message);
+      },
       broadcastEvent: (message) => this.broadcastEvent(message),
       broadcastUndeliveredEvent: (message) =>
         this.broadcastUndeliveredEvent(message),
@@ -1503,10 +1594,14 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       installFreshCapture: () => this.installFreshCapture(),
+      peekNewEvents: () =>
+        drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
+          .events,
       drainNewEvents: () => this.drainNewEvents(),
       stampRollsOnNewEvents: (events) => this.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
-      handleLobbyIntent: (envelope) => this.handleLobbyIntent(envelope),
+      handleLobbyIntent: (envelope) =>
+        this.handleLobbyIntent(envelope, connectionKey),
       rateLimiter: this.rateLimiter,
       acceptedIntents: this.acceptedIntents,
       viewerResolver: this.viewerResolver,
@@ -1573,7 +1668,7 @@ export class ServerMatchHost {
    * the next engine call's consumed rolls land in a clean buffer.
    * Delegates to the capture collaborator.
    */
-  private installFreshCapture = (): void => void this.capture.installFresh();
+  private installFreshCapture = (): (() => void) => this.capture.installFresh();
 
   /**
    * Per Wave 3a: stamp the captured d6 sequence onto every fresh event
@@ -1586,10 +1681,8 @@ export class ServerMatchHost {
 
   /**
    * Persist whatever events the session emitted at construction time
-   * (typically `GameCreated` + `GameStarted`). Runs as fire-and-forget;
-   * any store failure here is logged and the host stays usable —
-   * subsequent `appendEvent` calls would surface the same store
-   * failure synchronously and shut the match down properly.
+   * (typically `GameCreated` + `GameStarted`). Rejects on the first
+   * refused event; the constructor turns that into `failOpening`.
    */
   private async persistInitialEvents(
     events: readonly IGameEvent[],
@@ -1693,6 +1786,7 @@ export class ServerMatchHost {
         undefined,
         this.matchId,
         deliverySequence,
+        this.socketReaderMaxVersions.get(attached.socket),
       );
     }
   };
@@ -1743,10 +1837,11 @@ export class ServerMatchHost {
    */
   private async handleLobbyIntent(
     envelope: IIntent,
+    connectionKey?: string,
   ): Promise<readonly IServerMessage[]> {
     const wasPaused = this.isPausedForReconnect();
     const messages = await handleLobbyIntentWithContext(
-      buildLobbyContext(this.internals()),
+      buildLobbyContext(this.internals(false, connectionKey)),
       envelope,
     );
     // Authority-audit PR 2: seats may have changed - revoked members

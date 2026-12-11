@@ -73,6 +73,34 @@ export function isQuadMekStandUpUnitType(unitType: string): boolean {
   }
 }
 
+/**
+ * Single owner for detecting Tripod BattleMech unit-type/configuration tokens
+ * (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
+ */
+export function isTripodMekUnitType(unitType: string): boolean {
+  switch (unitType) {
+    case 'tripod':
+    case 'tripodmech':
+    case 'tripodmek':
+    case 'tripodomnimech':
+    case 'tripodomnimek':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Single owner for determining whether a unit definition represents a Tripod
+ * BattleMech (configuration/unit-type metadata or explicit `isTripod` flag).
+ */
+export function isTripodUnitData(unitData: Record<string, unknown>): boolean {
+  return (
+    booleanField(unitData, 'isTripod', 'isTripodMek') ||
+    normalizedUnitTypeKeys(unitData).some(isTripodMekUnitType)
+  );
+}
+
 export function isConventionalInfantryUnitType(unitType: string): boolean {
   return unitType === 'infantry' || unitType === 'conventionalinfantry';
 }

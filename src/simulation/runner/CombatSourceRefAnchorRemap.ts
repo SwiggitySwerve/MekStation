@@ -28,83 +28,79 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/lib/p2p/intentTranslation.ts#L220-L470':
     'src/lib/p2p/intentTranslation.ts#L351-L386',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1027-L1115':
-    'src/simulation/runner/__tests__/criticalHitEvents.06.test.ts#L96-L174',
+    'src/simulation/runner/__tests__/criticalHitEvents.06.fragment.ts#L96-L174',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1394-L1457':
-    'src/simulation/runner/__tests__/criticalHitEvents.07.test.ts#L98-L184',
+    'src/simulation/runner/__tests__/criticalHitEvents.07.fragment.ts#L98-L184',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1418-L1547':
-    'src/simulation/runner/__tests__/criticalHitEvents.06.test.ts#L184-L232',
+    'src/simulation/runner/__tests__/criticalHitEvents.06.fragment.ts#L184-L232',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1459-L1513':
-    'src/simulation/runner/__tests__/criticalHitEvents.12.test.ts#L94-L149',
+    'src/simulation/runner/__tests__/criticalHitEvents.12.fragment.ts#L94-L149',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1459-L1518':
-    'src/simulation/runner/__tests__/criticalHitEvents.11.test.ts#L247-L307',
+    'src/simulation/runner/__tests__/criticalHitEvents.11.fragment.ts#L247-L307',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1515-L1562':
-    'src/simulation/runner/__tests__/criticalHitEvents.12.test.ts#L208-L254',
+    'src/simulation/runner/__tests__/criticalHitEvents.12.fragment.ts#L208-L254',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1564-L1624':
-    'src/simulation/runner/__tests__/criticalHitEvents.12.test.ts#L250-L310',
+    'src/simulation/runner/__tests__/criticalHitEvents.12.fragment.ts#L250-L310',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1677-L1770':
-    'src/simulation/runner/__tests__/criticalHitEvents.13.test.ts#L147-L240',
+    'src/simulation/runner/__tests__/criticalHitEvents.13.fragment.ts#L147-L240',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L1913-L1952':
-    'src/simulation/runner/__tests__/criticalHitEvents.11.test.ts#L159-L199',
+    'src/simulation/runner/__tests__/criticalHitEvents.11.fragment.ts#L159-L199',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2005-L2065':
-    'src/simulation/runner/__tests__/criticalHitEvents.11.test.ts#L201-L250',
+    'src/simulation/runner/__tests__/criticalHitEvents.11.fragment.ts#L201-L250',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2616-L2694':
-    'src/simulation/runner/__tests__/criticalHitEvents.15.test.ts#L94-L160',
+    'src/simulation/runner/__tests__/criticalHitEvents.15.fragment.ts#L94-L160',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2818-L2907':
-    'src/simulation/runner/__tests__/criticalHitEvents.14.test.ts#L94-L160',
+    'src/simulation/runner/__tests__/criticalHitEvents.14.fragment.ts#L94-L160',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2851-L2934':
-    'src/simulation/runner/__tests__/criticalHitEvents.14.test.ts#L177-L227',
+    'src/simulation/runner/__tests__/criticalHitEvents.14.fragment.ts#L177-L227',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2897-L2948':
-    'src/simulation/runner/__tests__/criticalHitEvents.15.test.ts#L174-L224',
+    'src/simulation/runner/__tests__/criticalHitEvents.15.fragment.ts#L174-L224',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L316-L365':
-    'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L247-L270',
+    'src/simulation/runner/__tests__/criticalHitEvents.01.fragment.ts#L247-L270',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L354-L372':
-    'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L293-L310',
+    'src/simulation/runner/__tests__/criticalHitEvents.01.fragment.ts#L293-L310',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L367-L393':
-    'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L273-L300',
+    'src/simulation/runner/__tests__/criticalHitEvents.01.fragment.ts#L273-L300',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L614-L755':
-    'src/simulation/runner/__tests__/criticalHitEvents.02.test.ts#L168-L269',
+    'src/simulation/runner/__tests__/criticalHitEvents.02.fragment.ts#L168-L269',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L718-L760':
-    'src/simulation/runner/__tests__/criticalHitEvents.07.test.ts#L188-L243',
+    'src/simulation/runner/__tests__/criticalHitEvents.07.fragment.ts#L188-L243',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L723-L797':
-    'src/simulation/runner/__tests__/criticalHitEvents.03.test.ts#L208-L273',
+    'src/simulation/runner/__tests__/criticalHitEvents.03.fragment.ts#L208-L273',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L723-L876':
-    'src/simulation/runner/__tests__/criticalHitEvents.03.test.ts#L208-L273',
+    'src/simulation/runner/__tests__/criticalHitEvents.03.fragment.ts#L208-L273',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L782-L865':
-    'src/simulation/runner/__tests__/criticalHitEvents.05.test.ts#L96-L162',
+    'src/simulation/runner/__tests__/criticalHitEvents.05.fragment.ts#L96-L162',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L797-L875':
-    'src/simulation/runner/__tests__/criticalHitEvents.04.test.ts#L178-L244',
+    'src/simulation/runner/__tests__/criticalHitEvents.04.fragment.ts#L178-L244',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L803-L876':
-    'src/simulation/runner/__tests__/criticalHitEvents.05.test.ts#L233-L285',
+    'src/simulation/runner/__tests__/criticalHitEvents.05.fragment.ts#L233-L285',
   'src/simulation/runner/__tests__/criticalHitEvents.test.ts#L938-L1023':
-    'src/simulation/runner/__tests__/criticalHitEvents.04.test.ts#L96-L158',
+    'src/simulation/runner/__tests__/criticalHitEvents.04.fragment.ts#L96-L158',
   'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L1855-L1935':
-    'src/simulation/runner/__tests__/movementPhase.behavior.07.test.ts#L92-L139',
+    'src/simulation/runner/__tests__/movementPhase.behavior.07.fragment.ts#L92-L139',
   'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L1917-L1965':
-    'src/simulation/runner/__tests__/movementPhase.behavior.16.test.ts#L205-L258',
-  'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L375-L436':
-    'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L139-L224',
-  'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L464-L596':
-    'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L219-L289',
+    'src/simulation/runner/__tests__/movementPhase.behavior.16.fragment.ts#L205-L258',
   'src/simulation/runner/__tests__/movementPhase.behavior.test.ts#L692-L752':
-    'src/simulation/runner/__tests__/movementPhase.behavior.03.test.ts#L172-L234',
+    'src/simulation/runner/__tests__/movementPhase.behavior.03.fragment.ts#L172-L234',
   'src/simulation/runner/__tests__/physicalAttackRunner.behavior.test.ts#L1746-L1798':
-    'src/simulation/runner/__tests__/physicalAttackRunner.behavior.17.test.ts#L88-L160',
+    'src/simulation/runner/__tests__/physicalAttackRunner.behavior.17.fragment.ts#L88-L160',
   'src/simulation/runner/__tests__/physicalAttackRunner.behavior.test.ts#L901-L1039':
-    'src/simulation/runner/__tests__/physicalAttackRunner.behavior.02.test.ts#L157-L295',
+    'src/simulation/runner/__tests__/physicalAttackRunner.behavior.02.fragment.ts#L157-L295',
   'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L226-L263':
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.04.test.ts#L17-L68',
+    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.04.fragment.ts#L17-L68',
   'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L283-L321':
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.04.test.ts#L74-L113',
+    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.04.fragment.ts#L74-L113',
   'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L322-L369':
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L17-L73',
+    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.01.fragment.ts#L17-L73',
   'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L494-L549':
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L181-L244',
+    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.01.fragment.ts#L181-L244',
   'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.test.ts#L1418-L1768':
-    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.05.test.ts#L208-L219',
+    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.05.fragment.ts#L208-L219',
   'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.test.ts#L2377-L2425':
-    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.10.test.ts#L181-L229',
+    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.10.fragment.ts#L181-L229',
   'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.test.ts#L2490-L2568':
-    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.11.test.ts#L84-L161',
+    'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.11.fragment.ts#L84-L161',
   'src/simulation/runner/phases/movementMines.ts#L1-L774':
     'src/simulation/runner/phases/movementMines.ts#L38-L199',
   'src/simulation/runner/phases/movementMines.ts#L132-L774':
@@ -206,33 +202,33 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/types/gameplay/TerrainTypes.ts#L409-L428':
     'src/types/gameplay/TerrainProperties.ts#L329-L344',
   'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts#L5349-L5390':
-    'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.18.test.ts#L79-L139',
+    'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.18.fragment.ts#L79-L139',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1354-L1465':
-    'src/utils/gameplay/__tests__/criticalHitResolution.11.test.ts#L4-L134',
+    'src/utils/gameplay/__tests__/criticalHitResolution.11.fragment.ts#L4-L134',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1452-L1611':
-    'src/utils/gameplay/__tests__/criticalHitResolution.07.test.ts#L43-L103',
+    'src/utils/gameplay/__tests__/criticalHitResolution.07.fragment.ts#L43-L103',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1476-L1519':
-    'src/utils/gameplay/__tests__/criticalHitResolution.07.test.ts#L103-L148',
+    'src/utils/gameplay/__tests__/criticalHitResolution.07.fragment.ts#L103-L148',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1521-L1615':
-    'src/utils/gameplay/__tests__/criticalHitResolution.07.test.ts#L245-L286',
+    'src/utils/gameplay/__tests__/criticalHitResolution.07.fragment.ts#L245-L286',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1574-L1627':
-    'src/utils/gameplay/__tests__/criticalHitResolution.07.test.ts#L195-L236',
+    'src/utils/gameplay/__tests__/criticalHitResolution.07.fragment.ts#L195-L236',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1756-L1875':
-    'src/utils/gameplay/__tests__/criticalHitResolution.08.test.ts#L179-L226',
+    'src/utils/gameplay/__tests__/criticalHitResolution.08.fragment.ts#L179-L226',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1808-L1905':
-    'src/utils/gameplay/__tests__/criticalHitResolution.08.test.ts#L51-L142',
+    'src/utils/gameplay/__tests__/criticalHitResolution.08.fragment.ts#L51-L142',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L1948-L2050':
-    'src/utils/gameplay/__tests__/criticalHitResolution.09.test.ts#L88-L168',
+    'src/utils/gameplay/__tests__/criticalHitResolution.09.fragment.ts#L88-L168',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L2033-L2090':
-    'src/utils/gameplay/__tests__/criticalHitResolution.10.test.ts#L91-L154',
+    'src/utils/gameplay/__tests__/criticalHitResolution.10.fragment.ts#L91-L154',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L2121-L2191':
-    'src/utils/gameplay/__tests__/criticalHitResolution.09.test.ts#L174-L258',
+    'src/utils/gameplay/__tests__/criticalHitResolution.09.fragment.ts#L174-L258',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L2212-L2260':
-    'src/utils/gameplay/__tests__/criticalHitResolution.10.test.ts#L4-L43',
+    'src/utils/gameplay/__tests__/criticalHitResolution.10.fragment.ts#L4-L43',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L2225-L2286':
-    'src/utils/gameplay/__tests__/criticalHitResolution.10.test.ts#L155-L212',
+    'src/utils/gameplay/__tests__/criticalHitResolution.10.fragment.ts#L155-L212',
   'src/utils/gameplay/__tests__/criticalHitResolution.test.ts#L692-L789':
-    'src/utils/gameplay/__tests__/criticalHitResolution.03.test.ts#L53-L143',
+    'src/utils/gameplay/__tests__/criticalHitResolution.03.fragment.ts#L53-L143',
   'src/utils/gameplay/__tests__/damagePipeline.test.ts#L136-L176':
     'src/utils/gameplay/__tests__/damagePipeline.01.fragment.ts#L136-L176',
   'src/utils/gameplay/__tests__/declareAttack.toHitStateHydration.test.ts#L487-L528':
@@ -246,23 +242,23 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/utils/gameplay/__tests__/gameSession.test.ts#L213-L250':
     'src/utils/gameplay/__tests__/gameSession.01.fragment.ts#L213-L249',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L1067-L1080':
-    'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.18.test.ts#L79-L139',
+    'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.18.fragment.ts#L79-L139',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L1494-L1585':
-    'src/utils/gameplay/__tests__/physicalAttacks.05.test.ts#L85-L169',
+    'src/utils/gameplay/__tests__/physicalAttacks.05.fragment.ts#L85-L169',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L1589-L1710':
-    'src/utils/gameplay/__tests__/physicalAttacks.05.test.ts#L173-L263',
+    'src/utils/gameplay/__tests__/physicalAttacks.05.fragment.ts#L173-L263',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L1714-L1864':
-    'src/utils/gameplay/__tests__/physicalAttacks.06.test.ts#L18-L111',
+    'src/utils/gameplay/__tests__/physicalAttacks.06.fragment.ts#L18-L111',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L1962-L2269':
-    'src/utils/gameplay/__tests__/physicalAttacks.07.test.ts#L62-L180',
+    'src/utils/gameplay/__tests__/physicalAttacks.07.fragment.ts#L62-L180',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L2033-L2262':
-    'src/utils/gameplay/__tests__/physicalAttacks.07.test.ts#L99-L180',
+    'src/utils/gameplay/__tests__/physicalAttacks.07.fragment.ts#L99-L180',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L2266-L2481':
-    'src/utils/gameplay/__tests__/physicalAttacks.08.test.ts#L142-L250',
+    'src/utils/gameplay/__tests__/physicalAttacks.08.fragment.ts#L142-L250',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L5233-L5303':
-    'src/utils/gameplay/__tests__/physicalAttacks.20.test.ts#L207-L252',
+    'src/utils/gameplay/__tests__/physicalAttacks.20.fragment.ts#L207-L252',
   'src/utils/gameplay/__tests__/physicalAttacks.test.ts#L846-L5639':
-    'src/utils/gameplay/__tests__/physicalAttacks.03.test.ts#L13-L117',
+    'src/utils/gameplay/__tests__/physicalAttacks.03.fragment.ts#L13-L117',
   'src/utils/gameplay/__tests__/spaModifiers.test.ts#L799-L899':
     'src/utils/gameplay/__tests__/spaModifiers.04.fragment.ts#L61-L169',
   'src/utils/gameplay/__tests__/spaModifiers.test.ts#L852-L899':

@@ -41,6 +41,16 @@ export enum GamePhase {
   End = 'end',
 }
 
+/** Phases in turn order. Initiative opens a turn, End closes it. */
+export const GAME_PHASE_ORDER = [
+  GamePhase.Initiative,
+  GamePhase.Movement,
+  GamePhase.WeaponAttack,
+  GamePhase.PhysicalAttack,
+  GamePhase.Heat,
+  GamePhase.End,
+] as const satisfies readonly GamePhase[];
+
 /**
  * Lock states for actions.
  */
@@ -477,6 +487,12 @@ export interface IGameEventBase {
    * `simulation-reports/games/<ts>/` flat layout.
    */
   readonly replaySource?: ReplaySource;
+  /** The stored image failed its reader schema; the recording is unverifiable. */
+  readonly replayIntegrity?: {
+    readonly status: 'unverifiable';
+    readonly reason: 'unreadable-stored-event';
+    readonly formatId: string;
+  };
 }
 
 export type MovementAnimationMode =

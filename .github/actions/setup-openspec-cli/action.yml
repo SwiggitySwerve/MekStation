@@ -1,0 +1,19 @@
+name: Install pinned OpenSpec CLI
+description: Restore tools/openspec/node_modules from cache, or install it from tools/openspec/package-lock.json on a miss. tools/openspec/run.mjs runs it with no registry access.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache tools/openspec/node_modules
+      id: openspec-cli-cache
+      uses: actions/cache@v5
+      with:
+        path: tools/openspec/node_modules
+        key: ${{ runner.os }}-openspec-cli-${{ hashFiles('tools/openspec/package-lock.json') }}
+
+    # Exact lockfile versions and integrity hashes; no live resolution.
+    # --ignore-scripts: the CLI's only install script adds shell completions.
+    - name: Install tools/openspec from its lockfile (cache miss only)
+      if: steps.openspec-cli-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --prefix tools/openspec --ignore-scripts --no-audit --no-fund

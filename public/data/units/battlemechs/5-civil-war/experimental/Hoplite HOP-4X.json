@@ -174,5 +174,9 @@
   },
   "mulId": 1544,
   "role": "Sniper",
-  "source": "XTR:Mercs"
+  "source": "XTR:Mercs",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

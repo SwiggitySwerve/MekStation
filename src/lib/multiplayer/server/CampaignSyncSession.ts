@@ -61,6 +61,7 @@ import {
   campaignScopeAdmits,
   type ICampaignWireViewer,
 } from './campaignWireScopeBoundary';
+import { ProgressionAckWait } from './progressionAckWait';
 
 /**
  * The resync gap threshold. When a reconnecting guest is more than this
@@ -214,6 +215,14 @@ export class CampaignSyncSession {
    * that nothing could ever drain.
    */
   private readonly liveByParticipant = new Map<string, Set<() => void>>();
+  /**
+   * The receipt arm's live application views, keyed by participant: each
+   * probe answers whether that view still owes its participant an
+   * acknowledgement of work it holds. The receipt arm never joins through
+   * `joinMember`, so `retained` has no row for it to read.
+   */
+  private readonly applicationViews = new Map<string, Set<() => boolean>>();
+  private readonly progressionAckWait = new ProgressionAckWait();
   private readonly progressionReaders: ICampaignProgressionReaders | undefined;
 
   constructor(
@@ -458,6 +467,9 @@ export class CampaignSyncSession {
       attached.delete(detach);
       if (attached.size === 0) this.liveByParticipant.delete(participantId);
       unsubscribe();
+      // A waiting progression re-judges now: a participant who left is no
+      // longer in flight, so it is refused without sitting out the wait.
+      this.progressionAckWait.notify();
     };
     attached.add(detach);
     this.liveByParticipant.set(participantId, attached);
@@ -758,7 +770,79 @@ export class CampaignSyncSession {
     if (revision > entry.delivered) return 'ahead-of-delivery';
     if (revision <= entry.acknowledged) return 'stale';
     this.retained.set(participantId, { ...entry, acknowledged: revision });
+    this.progressionAckWait.notify();
     return 'applied';
+  };
+
+  /**
+   * Register a receipt-arm application view for `participantId`. `owes`
+   * answers whether the view holds work its participant has yet to
+   * acknowledge; the returned function deregisters it. Either way a
+   * waiting progression re-judges.
+   */
+  trackApplicationView = (
+    participantId: string,
+    owes: () => boolean,
+  ): (() => void) => {
+    const views = this.applicationViews.get(participantId) ?? new Set();
+    views.add(owes);
+    this.applicationViews.set(participantId, views);
+    return () => {
+      views.delete(owes);
+      if (views.size === 0) this.applicationViews.delete(participantId);
+      this.progressionAckWait.notify();
+    };
+  };
+
+  /**
+   * A receipt-arm acknowledgement reached its end - committed, or refused,
+   * found stale or abandoned - so its view no longer owes it; a waiter
+   * re-judges now.
+   */
+  noteApplicationSettled = (): void => {
+    this.progressionAckWait.notify();
+  };
+
+  /**
+   * The ONE progression evaluation step both doors share - the legacy
+   * gate (`evaluateScenarioLaunch`) and the guarded durable launch view.
+   * `evaluate` runs the caller's gate; `behindOf` names the participants
+   * a verdict refuses for being behind. When every one of them has the
+   * head in flight - handed to a live connection, not yet acknowledged -
+   * this waits for those acknowledgements (`progressionAckWait.ts`);
+   * otherwise, and when the wait runs out, the verdict comes back as is.
+   * A `duplicate` of a command already committed never waits (master
+   * ruling 3): its answer stays the one it got before the wait existed.
+   */
+  evaluateProgression = async <T>(
+    evaluate: () => Promise<T>,
+    behindOf: (verdict: T) => readonly string[] | null,
+    duplicate: boolean,
+  ): Promise<T> =>
+    duplicate
+      ? evaluate()
+      : this.progressionAckWait.evaluate({
+          evaluate,
+          behindOf,
+          inFlight: this.acknowledgementInFlight,
+        });
+
+  /**
+   * Legacy arm: live, handed the head, and short of it. Receipt arm: a
+   * live application view still owes it an acknowledgement.
+   */
+  private acknowledgementInFlight = async (
+    participantId: string,
+  ): Promise<boolean> => {
+    for (const owes of this.applicationViews.get(participantId) ?? []) {
+      if (owes()) return true;
+    }
+    const entry = this.retained.get(participantId);
+    if (entry === undefined || !this.liveByParticipant.has(participantId)) {
+      return false;
+    }
+    const head = await this.currentRevision();
+    return entry.delivered >= head && entry.acknowledged < head;
   };
 
   /**

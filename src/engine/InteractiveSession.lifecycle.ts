@@ -11,11 +11,7 @@ import {
   isGameEnded,
 } from '@/services/game-resolution/GameOutcomeCalculator';
 import { CombatNotCompleteError } from '@/types/combat/CombatOutcome';
-import {
-  GameSide,
-  GameStatus,
-  type IGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { endGame } from '@/utils/gameplay/gameSession';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -158,6 +154,9 @@ export function tryFinalizeAndPublishInteractiveSession(
   if (result.session !== context.getSession())
     context.setSession(result.session);
   if (!result.outcome) return;
+  // A staged command may still be refused. Finalize its state, but do not
+  // mutate the publication journal or announce an outcome before validation.
+  if (context.getDeferCommandEffects?.()) return;
   const pending = context.outcomeJournal.begin(result.session);
   if (!pending) return;
   if (context.getSuppressOutcomePublication()) {
@@ -175,18 +174,6 @@ export function tryFinalizeAndPublishInteractiveSession(
   }
   context.outcomeJournal.acknowledge(pending);
   persistInteractiveOutcomeAcknowledgement(context, pending);
-}
-
-export function applyCorrectedInteractiveSessionState(
-  context: IInteractiveSessionRuntimeContext,
-  newState: IGameState,
-): void {
-  context.setSession({
-    ...context.getSession(),
-    currentState: newState,
-    updatedAt: new Date().toISOString(),
-  });
-  tryFinalizeAndPublishInteractiveSession(context);
 }
 
 export function concedeInteractiveSession(

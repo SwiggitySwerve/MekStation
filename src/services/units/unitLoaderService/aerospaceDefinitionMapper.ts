@@ -17,6 +17,7 @@ import {
 import {
   AerospaceState,
   IAerospaceArmorAllocation,
+  aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createEmptyAerospaceArmorAllocation,
 } from '@/stores/aerospaceState';
@@ -34,6 +35,7 @@ import { smallCraftArmorWeight } from '@/utils/construction/aerospace/armor';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
 import { FUEL_POINTS_PER_TON } from '@/utils/construction/aerospace/fuelCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { UnitDefinitionForFamily } from './definitionTypes';
 
@@ -42,6 +44,7 @@ import {
   mapEngineType,
   mapRulesLevel,
   mapTechBase,
+  mapUnitTechBaseIdentity,
 } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
@@ -211,7 +214,11 @@ export function mapAerospaceDefinitionToState(
     definition.aerospaceEditor === undefined
       ? undefined
       : aerospaceEditorSchema.parse(definition.aerospaceEditor);
-  const { mounts: _mounts, ...editorState } = editor ?? {};
+  const {
+    mounts: _mounts,
+    weightClass: _ignoredWeightClass,
+    ...editorState
+  } = editor ?? {};
   const subType = definitionSubType(definition);
   if (!SUPPORTED_SUBTYPES.has(subType)) {
     throw new UnsupportedUnitConfigurationError(
@@ -232,6 +239,7 @@ export function mapAerospaceDefinitionToState(
     techBase,
     isConventional,
     isSmallCraft,
+    isFixedWingSupport,
   });
 
   // Small craft ICE is a runtime placeholder (SmallCraft.java:128-130), not a
@@ -284,6 +292,15 @@ export function mapAerospaceDefinitionToState(
     : Math.ceil((armorPoints / pointsPerTon) * 2) / 2;
   const createdAt = session.createdAt ?? base.createdAt;
 
+  const resolvedIsFixedWingSupport = editor
+    ? editor.isFixedWingSupport
+    : isFixedWingSupport;
+  const weightClass = getAerospaceWeightClass(tonnage, {
+    unitType: base.unitType,
+    subType: base.aerospaceSubType,
+    isFixedWingSupport: resolvedIsFixedWingSupport,
+  });
+
   return {
     ...base,
     chassis,
@@ -316,7 +333,7 @@ export function mapAerospaceDefinitionToState(
       COCKPIT_BY_CONTRACT[definition.cockpit ?? 'STANDARD'] ??
       AerospaceCockpitType.STANDARD,
     heatSinks,
-    heatSinkPool: heatSinks * (doubleHeatSinks ? 2 : 1),
+    heatSinkPool: aerospaceHeatSinkPool(heatSinks, doubleHeatSinks ?? false),
     doubleHeatSinks: doubleHeatSinks ?? false,
     armorType,
     ...(isSmallCraft ? { smallCraftArmorType } : {}),
@@ -346,7 +363,9 @@ export function mapAerospaceDefinitionToState(
           })),
         }
       : {}),
+    weightClass,
     equipment: mapEquipment(definition, isSmallCraft, editor),
+    ...mapUnitTechBaseIdentity('aerospace', definition),
     isModified: false,
     createdAt,
     lastModifiedAt: createdAt,

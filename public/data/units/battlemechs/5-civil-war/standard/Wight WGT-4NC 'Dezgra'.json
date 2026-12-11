@@ -182,5 +182,9 @@
   },
   "mulId": 5600,
   "role": "Striker",
-  "source": "XTR:Phantoms"
+  "source": "XTR:Phantoms",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

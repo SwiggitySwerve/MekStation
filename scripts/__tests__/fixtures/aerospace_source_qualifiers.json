@@ -29,7 +29,7 @@
         "era": "CIVIL_WAR",
         "year": 3074,
         "tonnage": 100,
-        "weightClass": "ASSAULT",
+        "weightClass": "HEAVY",
         "motionType": "AERODYNE",
         "movement": {
           "safeThrust": 6,
@@ -346,7 +346,11 @@
           "manufacturer": "Vining Engineering and Salvage Team (VEST)",
           "primaryFactory": "Solaris VII"
         },
-        "sourceTechType": "Mixed (IS Chassis) Experimental"
+        "clanEngine": false,
+        "sourceTechType": "Mixed (IS Chassis) Experimental",
+        "componentTechBases": {
+          "chassis": "INNER_SPHERE"
+        }
       }
     },
     {
@@ -458,7 +462,7 @@
         "era": "SUCCESSION_WARS",
         "year": 2843,
         "tonnage": 100,
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "motionType": "AERODYNE",
         "movement": {
           "safeThrust": 3,
@@ -545,7 +549,7 @@
         "era": "CLAN_INVASION",
         "year": 3060,
         "tonnage": 150,
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "motionType": "SPHEROID",
         "movement": {
           "safeThrust": 5,
@@ -660,7 +664,7 @@
         "era": "SUCCESSION_WARS",
         "year": 2888,
         "tonnage": 4.999,
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "motionType": "AERODYNE",
         "movement": {
           "safeThrust": 4,
@@ -756,7 +760,7 @@
         "era": "SUCCESSION_WARS",
         "year": 3032,
         "tonnage": 80,
-        "weightClass": "ASSAULT",
+        "weightClass": "HEAVY",
         "motionType": "AERODYNE",
         "movement": {
           "safeThrust": 5,

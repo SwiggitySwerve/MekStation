@@ -18,6 +18,7 @@ import {
 } from '@/types/unit/CapitalShipInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -37,7 +38,7 @@ import { type ITransportBayTypeRule } from './transportBayParsing';
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineAssaultUnitFields,
+  combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
   getOptionalRawTagBoolean,
@@ -160,11 +161,14 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IDropShip>,
   ): IDropShip {
-    return combineAssaultUnitFields<IDropShip>({
+    return combineCommonUnitFields<IDropShip>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'dropship',
       unitType: UnitType.DROPSHIP,
+      weightClass: getAerospaceWeightClass(commonFields.tonnage, {
+        unitType: UnitType.DROPSHIP,
+      }),
     });
   }
 
@@ -259,39 +263,6 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     bv *= 1 + unit.movement.safeThrust * 0.1;
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate DropShip cost
-   */
-  protected calculateTypeSpecificCost(unit: IDropShip): number {
-    // Base cost per ton varies by design type
-    const baseCostPerTon =
-      unit.designType === DropShipDesignType.MILITARY ? 50000 : 30000;
-
-    let cost = unit.tonnage * baseCostPerTon;
-
-    // Add transport bay costs
-    for (const bay of unit.transportBays) {
-      switch (bay.type) {
-        case BayType.MECH:
-          cost += bay.capacity * 1000000;
-          break;
-        case BayType.FIGHTER:
-          cost += bay.capacity * 500000;
-          break;
-        case BayType.VEHICLE:
-          cost += bay.capacity * 250000;
-          break;
-        case BayType.INFANTRY:
-          cost += bay.capacity * 50000;
-          break;
-        default:
-          cost += bay.capacity * 10000;
-      }
-    }
-
-    return Math.round(cost);
   }
 }
 

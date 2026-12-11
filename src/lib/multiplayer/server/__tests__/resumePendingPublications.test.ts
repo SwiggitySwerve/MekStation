@@ -53,11 +53,13 @@ function meta(): IMatchMeta {
 function event(sequence: number): IGameEvent {
   return {
     id: `evt-${sequence}`,
+    gameId: MATCH_ID,
     sequence,
     type: GameEventType.PhaseChanged,
     timestamp: '2026-08-26T00:00:00.000Z',
+    turn: 1,
     phase: GamePhase.Movement,
-    data: {},
+    payload: { fromPhase: GamePhase.Initiative, toPhase: GamePhase.Movement },
   } as unknown as IGameEvent;
 }
 
@@ -200,7 +202,7 @@ describe('commitThenPublish with a publication outbox', () => {
       intentId: 'intent-2',
       publications: store,
       appendEvent: (evt) => store.appendEvent(MATCH_ID, evt),
-      broadcast: () => {},
+      sendRefusal: () => {},
       broadcastEvent: async (message) => {
         sent.push(message);
       },
@@ -235,7 +237,7 @@ describe('commitThenPublish with a publication outbox', () => {
         committed = true;
         await store.appendCommandBatch(MATCH_ID, batch());
       },
-      broadcast: () => {},
+      sendRefusal: () => {},
       broadcastEvent: async (message) => {
         sent.push(message);
       },
@@ -261,7 +263,7 @@ describe('commitThenPublish with a publication outbox', () => {
       appendEvent: async () => {
         throw new Error('disk full');
       },
-      broadcast: () => {},
+      sendRefusal: () => {},
       broadcastEvent: async (message) => {
         sent.push(message);
       },

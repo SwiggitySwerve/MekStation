@@ -2,15 +2,14 @@ import { renderHook } from '@testing-library/react';
 
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
-import {
-  calculateTotalArmorPoints,
-  calculateTotalStructurePoints,
-} from '@/services/construction/CalculationService.calculations';
+import { calculateTotalArmorPoints } from '@/services/construction/CalculationService.calculations';
 import { createDefaultUnitState } from '@/stores/unitState';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
+import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true, recheckReady: jest.fn() }),
@@ -57,7 +56,12 @@ it.each([
     expect(calculateTotalArmorPoints(preview.editableMech)).toBe(
       stats.armorPoints,
     );
-    expect(calculateTotalStructurePoints(preview.editableMech)).toBe(
+    expect(
+      calcTotalStructure(
+        preview.editableMech.tonnage,
+        preview.editableMech.configuration,
+      ),
+    ).toBe(
       configuration === MechConfiguration.QUAD
         ? 91
         : configuration === MechConfiguration.TRIPOD

@@ -3,7 +3,6 @@
 ## Purpose
 
 Defines Piloting Skill Rolls requirements for PSR Resolution Mechanic, PSR Trigger - 20+ Phase Damage, PSR Trigger - Leg Damage, and PSR Trigger - Hip Actuator Damage, preserving the source-of-truth scope introduced by archived change full-combat-parity.
-
 ## Requirements
 ### Requirement: PSR Resolution Mechanic
 
@@ -538,6 +537,8 @@ The `location` field SHALL be populated from the runner's PSR resolution context
 
 When the simulation runner triggers a `psr_triggered` event during the resolution of a movement step (skid on ice, leaping leg damage on elevation drop, jump landing on rough terrain, AttemptStand from a `'standUp'` step, swarm-dislodge from a `'shakeOffSwarm'` step, etc.), the runner SHALL populate `IPSRTriggeredPayload.triggerSource` with the string `'movement-step:<index>'` where `<index>` is the 0-based ordinal of the step in the corresponding `movement_declared.payload.steps` array.
 
+Interactive movement paths SHALL stamp the same `'movement-step:<index>'` form for terrain PSRs, where `<index>` is the 0-based ordinal of the step in the canonical decomposition of the declared path (`decomposeMovementSteps` with the declared origin, destination, facings, movement type, MP used, path, grid and movement capability). Interactive `movement_declared` payloads do not carry those steps; a consumer that needs them re-derives the decomposition from the same inputs.
+
 This contract lets consumers correlate per-step PSR events back to the originating step without joining on hex coordinate or timing alone. The `triggerSource` field is REQUIRED on `IPSRTriggeredPayload` (already in the type), so this requirement narrows the value space for movement-induced PSRs without adding a new field.
 
 For PSRs that fire OUTSIDE of movement-step resolution (damage-induced, heat-induced, recovery-induced), `triggerSource` SHALL retain its existing free-string semantics — for example `'damage-20-threshold'`, `'heat-26'`, `'gyro-destroyed'`, `'cockpit-recovery'`. PR E (`structure-psr-reason-as-discriminated-code`) tightens these into a discriminated `PSRReasonCode` union; this requirement does NOT depend on PR E.
@@ -564,13 +565,20 @@ For PSRs that fire OUTSIDE of movement-step resolution (damage-induced, heat-ind
 - **THEN** the event payload SHALL NOT have `triggerSource` starting with `'movement-step:'`
 - **AND** the event payload's `triggerSource` SHALL retain its existing free-string value (e.g. `'damage-20-threshold'`)
 
+#### Scenario: Interactive terrain PSR references the canonical decomposition step
+
+- **GIVEN** an interactive session commits a walk whose second decomposed step enters rubble
+- **WHEN** the `psr_triggered` event is emitted
+- **THEN** the event payload SHALL have `triggerSource: 'movement-step:1'`
+- **AND** the `movement_declared` payload SHALL be unchanged by the stamping
+
 ### Requirement: PSR Reason Code Discriminated Field
 
-`IPSRTriggeredPayload`, `IPSRResolvedPayload`, and `IUnitFellPayload` SHALL carry a `reasonCode?: PSRTrigger` field discriminated against the canonical 34-value `PSRTrigger` enum at `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`). The field is OPTIONAL on every payload to preserve back-compat with NDJSON event streams written before this contract.
+`IPSRTriggeredPayload`, `IPSRResolvedPayload`, and `IUnitFellPayload` SHALL carry a `reasonCode?: PSRTrigger` field discriminated against the canonical 35-value `PSRTrigger` enum at `src/types/gameplay/PSRTriggerCodes.ts` (re-exported by `src/utils/gameplay/pilotingSkillRolls/types.ts`). The field is OPTIONAL on every payload to preserve back-compat with NDJSON event streams written before this contract.
 
 The free-string `reason` field on the same payloads SHALL be RETAINED unchanged for display continuity. Display consumers (`EventLogDisplay`, the Python `format-event-log.py`) read `reason` to render human-readable text. Filter / aggregate consumers (`EventLogQuery`, `MetricsCollector`, scenario tests) read `reasonCode` for machine-readable filtering.
 
-The 34 canonical codes (cross-referenced against MegaMek's `Server.processPilotingRolls` and `MovePathHandler.checkSkid` taxonomy):
+The 35 canonical codes (cross-referenced against MegaMek's `Server.processPilotingRolls` and `MovePathHandler.checkSkid` taxonomy):
 
 | Code | Category | Trigger |
 |---|---|---|
@@ -597,6 +605,7 @@ The 34 canonical codes (cross-referenced against MegaMek's `Server.processPiloti
 | `exiting_water` | movement | Unit exited a water hex |
 | `skidding` | movement | Skid PSR triggered by unstable ground |
 | `swamp_bog_down` | movement | Unit entered swamp and bogged down |
+| `swamp_unstuck` | recovery | Stuck unit attempting to break free of swamp at movement start |
 | `airmek_landing` | movement | AirMek landing-control PSR triggered |
 | `running_damaged_hip` | movement | Unit ran with a damaged hip |
 | `running_damaged_gyro` | movement | Unit ran with a damaged gyro |
@@ -647,7 +656,7 @@ export type PSRReasonCategory = 'movement' | 'damage' | 'heat' | 'recovery';
 export function getPSRReasonCategory(code: PSRTrigger): PSRReasonCategory;
 ```
 
-The function SHALL deterministically map every `PSRTrigger` value to exactly one of the four categories per the table in `Requirement: PSR Reason Code Discriminated Field`. The helper enables consumers (the readable formatter, metrics aggregators) to bucket PSRs without enumerating all 34 codes.
+The function SHALL deterministically map every `PSRTrigger` value to exactly one of the four categories per the table in `Requirement: PSR Reason Code Discriminated Field`. The helper enables consumers (the readable formatter, metrics aggregators) to bucket PSRs without enumerating all 35 codes.
 
 #### Scenario: Recovery-PSR (StandingUp) lands in recovery bucket
 
@@ -663,12 +672,12 @@ The function SHALL deterministically map every `PSRTrigger` value to exactly one
 - **THEN** the payload SHALL have `reasonCode: PSRTrigger.Shutdown`
 - **AND** `getPSRReasonCategory(payload.reasonCode)` SHALL equal `'heat'`
 
-#### Scenario: getPSRReasonCategory is deterministic over all 34 codes
+#### Scenario: getPSRReasonCategory is deterministic over all 35 codes
 
-- **GIVEN** the full set of `PSRTrigger` enum values (34 codes)
+- **GIVEN** the full set of `PSRTrigger` enum values (35 codes)
 - **WHEN** `getPSRReasonCategory` is called for each
 - **THEN** every code SHALL map to exactly one of `'movement' | 'damage' | 'heat' | 'recovery'`
-- **AND** the partition SHALL match the category column in the spec's 34-code table
+- **AND** the partition SHALL match the category column in the spec's 35-code table
 
 ### Requirement: AirMek Landing PSR Trigger
 
@@ -686,3 +695,151 @@ end-phase pending-PSR resolver.
 - **AND** the pending AirMek landing PSR SHALL be cleared by replaying that
   `PSRResolved` event.
 
+### Requirement: Single Movement Terrain PSR Producer
+
+Movement terrain PSRs SHALL come from one producer, `planMovementTerrainEffects` in `src/utils/gameplay/movement/terrainPsrTriggers.ts`. It returns, in step order, each PSR to queue and each jump-entry bog-down that sticks a unit without a roll. The standalone runner and every interactive movement path SHALL apply these effects and SHALL NOT re-derive terrain triggers. Each committed movement SHALL apply its effects exactly once.
+
+#### Scenario: Runner and interactive paths agree
+
+- **GIVEN** the same unit, path, movement type and terrain
+- **WHEN** the runner and an interactive session commit that movement
+- **THEN** both SHALL queue PSRs with the same reason codes, modifiers, terrain levels and trigger sources
+
+#### Scenario: Effects apply once per committed movement
+
+- **WHEN** a movement through one rubble hex is committed on any path
+- **THEN** exactly one `entering_rubble` PSR SHALL be queued for that step
+- **AND** replaying the recorded events SHALL NOT queue another
+
+### Requirement: Terrain PSR Fall Eligibility
+
+Water entry, rubble, skid and ice PSRs SHALL be produced only for a unit that can fall under MegaMek 48fcb2f64 `Mek.canFall` (`Mek.java` L2154-L2156): a BattleMech-like unit that is not prone. Water entry SHALL also be skipped for hover, naval, hydrofoil, submarine, UMU, VTOL, WiGE and swim movement modes (`Entity.checkWaterMove`, L9615-L9641). Vehicle terrain outcomes are out of scope.
+
+#### Scenario: A tracked vehicle entering water queues nothing
+
+- **WHEN** a tracked vehicle enters a depth-1 water hex
+- **THEN** no `entering_water` PSR SHALL be queued
+
+#### Scenario: A BattleMech entering water still rolls
+
+- **WHEN** a standing BattleMech walks into a depth-1 water hex
+- **THEN** one `entering_water` PSR with modifier -1 SHALL be queued
+
+### Requirement: Interactive Movement Terrain PSRs
+
+Every interactive movement commit (the interactive session, its AI turn, `GameEngine` movement including `runToCompletion`, and P2P host translation) SHALL apply the shared terrain effects after the `MovementDeclared` event and before the `MovementLocked` event. Queued PSRs SHALL resolve in the existing End-phase PSR drain. A failed ground-movement bog-down SHALL emit `UnitStuck` with `canUnstickByJumping: true`, as in the runner.
+
+#### Scenario: A session walk into water queues a PSR resolved at End
+
+- **WHEN** an interactive session commits a BattleMech walk into depth-1 water
+- **THEN** a `PSRTriggered` event with `reasonCode: entering_water` SHALL follow `MovementDeclared` and precede `MovementLocked`
+- **AND** the End phase SHALL emit its `PSRResolved`
+
+#### Scenario: A failed interactive bog-down grants jump eligibility
+
+- **WHEN** an interactive bog-down PSR from a ground movement step fails
+- **THEN** `UnitStuck` SHALL carry `canUnstickByJumping: true`
+
+#### Scenario: Movement on clear terrain appends nothing new
+
+- **WHEN** an interactive movement crosses only clear terrain
+- **THEN** the appended events SHALL be unchanged from before this requirement
+
+### Requirement: Movement-Start Stuck Recovery In Every Path
+
+When an interactive session, `GameEngine.runToCompletion` or the standalone runner enters the Movement phase, every stuck unit that can act SHALL roll the shared recovery PSR before any unit moves (MegaMek 48fcb2f64 `TWGameManager.doTryUnstuck`, L31368-L31419). A pass SHALL free the unit and clear jump eligibility; a failure SHALL leave it stuck with no fall and no pilot damage. With no stuck unit, no event SHALL be emitted and no die SHALL be drawn.
+
+#### Scenario: Recovery precedes movement in a session
+
+- **GIVEN** a stuck BattleMech in a depth-1 swamp at the start of a turn
+- **WHEN** the session advances from Initiative into Movement
+- **THEN** a `swamp_unstuck` `PSRTriggered` and `PSRResolved` pair SHALL be emitted before any `MovementDeclared` of that turn
+
+#### Scenario: No stuck unit draws no dice
+
+- **WHEN** no unit is stuck as Movement begins
+- **THEN** no recovery event SHALL be emitted and the dice stream SHALL be unchanged
+
+### Requirement: Auto-Resolve Drains Pending PSRs
+
+`GameEngine.runToCompletion` SHALL resolve every pending PSR at the End phase of each turn with its seeded dice, as the interactive session does, before the next turn clears the queue.
+
+#### Scenario: A queued PSR resolves in auto-resolve
+
+- **WHEN** a unit has a pending PSR at the End phase of an auto-resolved turn
+- **THEN** a `PSRResolved` event SHALL be emitted for it before the next `TurnStarted`
+
+### Requirement: Idempotent Phase Damage PSR Queueing
+
+The interactive phase-close pass SHALL NOT duplicate a canonical damage PSR
+already pending for that unit in the same turn and phase. Both the inline
+and phase-close producers SHALL use PSRTrigger.PhaseDamage20Plus as their
+reasonCode. Existing trigger-event envelopes SHALL identify the phase of
+pending entries without adding persisted fields. Separate qualifying weapon
+and physical phases SHALL retain separate PSRs. The existing inline producer
+and runner threshold deduplication SHALL remain unchanged.
+
+#### Scenario: Weapon damage crosses the threshold
+
+- **GIVEN** real weapon damage raises a unit's phase total from 15 to 20
+- **WHEN** the weapon phase damage-PSR pass runs
+- **THEN** exactly one damage-threshold PSR SHALL be queued for that unit
+- **AND** resolving that queue SHALL roll that PSR exactly once
+
+#### Scenario: Auto-resolve preserves inline threshold emission
+
+- **GIVEN** runToCompletion resolves a hit that crosses 20 phase damage
+- **WHEN** the engine advances without a phase-close damage-PSR scan
+- **THEN** the inline producer SHALL emit exactly one damage-threshold trigger
+- **AND** auto-resolve phase orchestration SHALL remain unchanged
+
+#### Scenario: Repeated phase checks are idempotent
+
+- **GIVEN** a unit already has a canonical damage PSR pending for this phase
+- **WHEN** the phase-close producer runs again
+- **THEN** no additional damage-threshold trigger SHALL be emitted
+
+#### Scenario: Independent phases and controls
+
+- **GIVEN** a unit takes at least 20 damage in each attack phase
+- **WHEN** each phase closes
+- **THEN** each phase SHALL queue its own damage-threshold PSR
+- **AND** units below 20 damage and unrelated PSRs SHALL remain unchanged
+
+### Requirement: Falls Clear Hull-Down Posture
+
+The reducer and runner SHALL set prone to true and hull-down to false on
+a fall, including a runner DFA miss. Facing, damage, pilot consequences,
+and pending-PSR handling SHALL retain their existing behavior. Per-turn
+movement resets SHALL preserve persistent posture and stuck state.
+
+#### Scenario: A hull-down unit falls
+
+- **GIVEN** a unit is hull-down
+- **WHEN** a UnitFell event, runner PSR fall, or runner DFA miss is applied
+- **THEN** the resulting unit SHALL be prone and SHALL NOT be hull-down
+- **AND** unrelated units SHALL remain unchanged
+
+### Requirement: Swamp Unstuck Replay Shape
+
+The combat physical replay schema pack SHALL accept `swamp_unstuck` as a `reasonCode` on `PSRTriggered`, `PSRResolved`, `UnitFell`, and `UnitStuck`, and SHALL accept an optional boolean `canUnstickByJumping` on `UnitStuck`. These are in-place widenings of baseline v1 with no upcast transition: every earlier payload SHALL parse unchanged. The four widened variants SHALL register the schema id `combat.<type>.v1.swamp-unstuck-1`, so a checkpoint fingerprinted before the widening is incompatible for any history holding one of them, while histories holding only the other physical variants keep their fingerprint. Writers SHALL include `canUnstickByJumping` only when it is true.
+
+#### Scenario: Legacy stuck payload replays unchanged
+
+- **GIVEN** a stored `UnitStuck` payload with no `canUnstickByJumping`
+- **WHEN** replay validates it at baseline v1
+- **THEN** the payload SHALL parse byte-identically
+- **AND** it SHALL gain no `canUnstickByJumping` key
+
+#### Scenario: Ill-typed eligibility fails closed
+
+- **GIVEN** a stored `UnitStuck` payload whose `canUnstickByJumping` is not a boolean
+- **WHEN** replay validates it
+- **THEN** replay SHALL reject it as an invalid payload
+
+#### Scenario: Checkpoint fingerprinted before the widening
+
+- **GIVEN** a checkpoint whose schema-pipeline fingerprint was computed from the pre-widening `combat.<type>.v1` ids
+- **WHEN** its history holds a `PSRTriggered`, `PSRResolved`, `UnitFell`, or `UnitStuck` event
+- **THEN** checkpoint compatibility SHALL report a `schemaPipelineFingerprint` mismatch
+- **AND** recovery SHALL rebuild from an earlier compatible base or full replay

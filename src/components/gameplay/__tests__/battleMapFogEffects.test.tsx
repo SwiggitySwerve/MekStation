@@ -1,0 +1,726 @@
+/**
+ * Fog privacy of the battle-map effect layers (2.7.2 F6).
+ *
+ * The map receives the full event log, so every per-unit effect must fail
+ * closed: a unit the viewer can't currently see (token `fogStatus`
+ * `lastKnown` / `hidden`, or no token at all) gets no attack effect, damage
+ * number, crit, pilot, heat or persistent effect, and its accessible text
+ * carries only what the fog model gives the viewer (the last-known hex, not
+ * the live hex or facing). Destruction stays visible: the server fog filter
+ * delivers a reduced `UnitDestroyed` for out-of-sight units.
+ */
+import { act, render, renderHook, screen } from '@testing-library/react';
+import React from 'react';
+
+import type {
+  IGameEvent,
+  IHexCoordinate,
+  IUnitToken,
+  UnitFogStatus,
+} from '@/types/gameplay';
+
+import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
+import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
+import { formatIsometricSceneTokenLabel } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.isometricSceneLabels';
+import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
+import {
+  projectEvents,
+  projectThermalVisualState,
+} from '@/components/gameplay/UnitToken/UnitTokenForType.projectors';
+import { useScreenShake } from '@/hooks/useScreenShake';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  TokenUnitType,
+} from '@/types/gameplay';
+
+jest.mock('@/hooks/useReducedMotion', () => ({
+  ...jest.requireActual('@/hooks/useReducedMotion'),
+  usePrefersReducedMotion: jest.fn(() => false),
+}));
+
+const LIVE_HEX: IHexCoordinate = { q: 4, r: -1 };
+const GHOST_HEX: IHexCoordinate = { q: 1, r: 0 };
+
+const NOT_VISIBLE: readonly UnitFogStatus[] = ['lastKnown', 'hidden'];
+
+function mechToken(
+  unitId: string,
+  overrides: Partial<IUnitToken> = {},
+): IUnitToken {
+  return {
+    unitId,
+    name: unitId,
+    side: GameSide.Opponent,
+    position: LIVE_HEX,
+    facing: Facing.Southwest,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    designation: unitId.toUpperCase(),
+    unitType: TokenUnitType.Mech,
+    ...overrides,
+  } as IUnitToken;
+}
+
+function fogged(unitId: string, fogStatus: UnitFogStatus): IUnitToken {
+  return mechToken(unitId, { fogStatus, lastKnownPosition: GHOST_HEX });
+}
+
+let sequence = 0;
+function gameEvent(
+  id: string,
+  type: GameEventType,
+  payload: Record<string, unknown>,
+  actorId?: string,
+): IGameEvent {
+  sequence += 1;
+  return {
+    id,
+    gameId: 'game',
+    sequence,
+    timestamp: '2026-12-09T00:00:00.000Z',
+    type,
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    ...(actorId ? { actorId } : {}),
+    payload,
+  } as unknown as IGameEvent;
+}
+
+function attack(
+  id: string,
+  attackerId: string | undefined,
+  targetId: string,
+  extra: Record<string, unknown> = {},
+): IGameEvent {
+  return gameEvent(
+    id,
+    GameEventType.AttackResolved,
+    {
+      ...(attackerId ? { attackerId } : {}),
+      targetId,
+      weaponId: 'medium-laser',
+      weaponName: 'Medium Laser',
+      roll: 9,
+      toHitNumber: 7,
+      hit: true,
+      location: 'center_torso',
+      damage: 5,
+      ...extra,
+    },
+    attackerId,
+  );
+}
+
+/** Every per-unit event the token effects read, all aimed at `unitId`. */
+function perUnitEvents(unitId: string): IGameEvent[] {
+  return [
+    gameEvent('dmg', GameEventType.DamageApplied, {
+      unitId,
+      location: 'center_torso',
+      damage: 12,
+      armorRemaining: 4,
+      structureRemaining: 10,
+      locationDestroyed: false,
+    }),
+    gameEvent('crit', GameEventType.CriticalHitResolved, {
+      unitId,
+      location: 'center_torso',
+      slotIndex: 3,
+      componentType: 'engine',
+      componentName: 'Fusion Engine',
+      effect: 'engine hit',
+      destroyed: true,
+    }),
+    gameEvent('pilot', GameEventType.PilotHit, {
+      unitId,
+      wounds: 1,
+      totalWounds: 1,
+      source: 'head_hit',
+      consciousnessCheckRequired: true,
+      consciousnessCheckPassed: true,
+    }),
+    gameEvent('heat', GameEventType.HeatGenerated, {
+      unitId,
+      amount: 20,
+      source: 'weapons',
+      newTotal: 26,
+      previousTotal: 6,
+    }),
+    gameEvent('shutdown', GameEventType.ShutdownCheck, {
+      unitId,
+      heatLevel: 26,
+      targetNumber: 8,
+      roll: 4,
+      shutdownOccurred: true,
+    }),
+    gameEvent('ammo', GameEventType.AmmoExplosion, {
+      unitId,
+      location: 'left_torso',
+      damage: 20,
+    }),
+  ];
+}
+
+const TOKEN_EFFECT_TEST_IDS = [
+  'damage-floater-entry',
+  'crit-hit-burst',
+  'pilot-wound-flash',
+  'shutdown-overlay',
+  'ammo-explosion-aura',
+] as const;
+
+function renderToken(token: IUnitToken, events: readonly IGameEvent[]) {
+  const view = render(
+    <svg>
+      <UnitTokenForType
+        token={token}
+        onClick={jest.fn()}
+        events={events}
+        allTokens={[token]}
+      />
+    </svg>,
+  );
+  act(() => {
+    jest.advanceTimersByTime(0);
+  });
+  return view;
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  useAnimationQueue.getState().reset();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('AttackEffectsLayer under fog', () => {
+  function renderLayer(
+    events: readonly IGameEvent[],
+    tokens: readonly IUnitToken[],
+  ) {
+    return render(
+      <svg>
+        <AttackEffectsLayer mapId="fog-map" events={events} tokens={tokens} />
+      </svg>,
+    );
+  }
+
+  function queuedEffectIds(): string[] {
+    const { active, queue } = useAnimationQueue.getState();
+    return [...active, ...queue]
+      .filter((animation) => animation.mapId === 'fog-map')
+      .map((animation) => animation.id);
+  }
+
+  it('draws an attack between two units the viewer can see (control)', () => {
+    renderLayer(
+      [attack('seen', 'own', 'enemy')],
+      [mechToken('own', { side: GameSide.Player }), mechToken('enemy')],
+    );
+    expect(screen.getByTestId('attack-effect-event-seen')).toBeInTheDocument();
+  });
+
+  it.each(NOT_VISIBLE)(
+    'draws nothing and queues nothing when the target is %s',
+    (fogStatus) => {
+      renderLayer(
+        [attack('to-fog', 'own', 'enemy')],
+        [
+          mechToken('own', { side: GameSide.Player }),
+          fogged('enemy', fogStatus),
+        ],
+      );
+      expect(screen.queryByTestId('attack-effect-event-to-fog')).toBeNull();
+      expect(queuedEffectIds()).toEqual([]);
+    },
+  );
+
+  it.each(NOT_VISIBLE)('draws nothing when the attacker is %s', (fogStatus) => {
+    renderLayer(
+      [attack('from-fog', 'enemy', 'own')],
+      [mechToken('own', { side: GameSide.Player }), fogged('enemy', fogStatus)],
+    );
+    expect(screen.queryByTestId('attack-effect-event-from-fog')).toBeNull();
+    expect(queuedEffectIds()).toEqual([]);
+  });
+
+  it('ignores payload hex hints when an end is not visible', () => {
+    renderLayer(
+      [
+        attack('hinted', 'own', 'enemy', {
+          from: { q: 0, r: 0 },
+          to: LIVE_HEX,
+        }),
+      ],
+      [
+        mechToken('own', { side: GameSide.Player }),
+        fogged('enemy', 'lastKnown'),
+      ],
+    );
+    expect(screen.queryByTestId('attack-effect-event-hinted')).toBeNull();
+  });
+
+  it('draws nothing for an attack whose unit has no token', () => {
+    renderLayer(
+      [
+        attack('untracked', 'ghost', 'own', {
+          from: { q: 0, r: 0 },
+          to: LIVE_HEX,
+        }),
+      ],
+      [mechToken('own', { side: GameSide.Player })],
+    );
+    expect(screen.queryByTestId('attack-effect-event-untracked')).toBeNull();
+  });
+
+  it('never replays an attack that arrived while an end was unseen', () => {
+    const own = mechToken('own', { side: GameSide.Player });
+    const events = [attack('in-fog', 'own', 'enemy')];
+    const view = renderLayer(events, [own, fogged('enemy', 'lastKnown')]);
+    view.rerender(
+      <svg>
+        <AttackEffectsLayer
+          mapId="fog-map"
+          events={[...events, attack('in-view', 'own', 'enemy')]}
+          tokens={[own, mechToken('enemy')]}
+        />
+      </svg>,
+    );
+    expect(screen.queryByTestId('attack-effect-event-in-fog')).toBeNull();
+    expect(
+      screen.getByTestId('attack-effect-event-in-view'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws nothing for a redacted attack (hidden attacker removed)', () => {
+    renderLayer(
+      [attack('redacted', undefined, 'own')],
+      [mechToken('own', { side: GameSide.Player })],
+    );
+    expect(screen.queryByTestId('attack-effect-event-redacted')).toBeNull();
+  });
+});
+
+describe('unit token effects under fog', () => {
+  it('shows every per-unit effect on a visible enemy (control)', () => {
+    const { container } = renderToken(
+      mechToken('enemy'),
+      perUnitEvents('enemy'),
+    );
+    expect(
+      TOKEN_EFFECT_TEST_IDS.filter(
+        (testId) => !container.querySelector(`[data-testid="${testId}"]`),
+      ),
+    ).toEqual([]);
+    expect(
+      container.querySelector('[data-testid^="hit-location-flash-"]'),
+    ).not.toBeNull();
+  });
+
+  it.each(NOT_VISIBLE)(
+    'shows no damage number, crit, pilot, heat, shutdown, ammo or hit flash on a %s contact',
+    (fogStatus) => {
+      const { container } = renderToken(
+        fogged('enemy', fogStatus),
+        perUnitEvents('enemy'),
+      );
+      for (const testId of TOKEN_EFFECT_TEST_IDS) {
+        expect(container.querySelector(`[data-testid="${testId}"]`)).toBeNull();
+      }
+      expect(
+        container.querySelector('[data-testid^="hit-location-flash"]'),
+      ).toBeNull();
+      expect(container.textContent).not.toContain('12');
+    },
+  );
+
+  it.each([
+    [undefined, true],
+    ['lastKnown', false],
+    ['hidden', false],
+  ] as const)('a %s unit shows its heat glow: %s', (fogStatus, shown) => {
+    const token = fogStatus ? fogged('enemy', fogStatus) : mechToken('enemy');
+    const { container } = renderToken(
+      token,
+      perUnitEvents('enemy').filter((event) => event.id === 'heat'),
+    );
+    expect(container.querySelector('[data-testid="heat-glow"]') !== null).toBe(
+      shown,
+    );
+    expect(container.textContent?.includes('Heat 26') ?? false).toBe(shown);
+  });
+
+  it('never replays hits taken in fog once the contact is back in view', () => {
+    const hit = (id: string, damage: number) =>
+      gameEvent(id, GameEventType.DamageApplied, {
+        unitId: 'enemy',
+        location: 'left_arm',
+        damage,
+      });
+    const fogEvents = [hit('fog-hit', 7)];
+    const view = renderToken(fogged('enemy', 'lastKnown'), fogEvents);
+    const inView = mechToken('enemy');
+    view.rerender(
+      <svg>
+        <UnitTokenForType
+          token={inView}
+          onClick={jest.fn()}
+          events={fogEvents}
+          allTokens={[inView]}
+        />
+      </svg>,
+    );
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+    expect(
+      view.container.querySelector('[data-testid="damage-floater-entry"]'),
+    ).toBeNull();
+
+    view.rerender(
+      <svg>
+        <UnitTokenForType
+          token={inView}
+          onClick={jest.fn()}
+          events={[...fogEvents, hit('seen-hit', 3)]}
+          allTokens={[inView]}
+        />
+      </svg>,
+    );
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+    const entries = view.container.querySelectorAll(
+      '[data-testid="damage-floater-entry"]',
+    );
+    expect(Array.from(entries, (entry) => entry.textContent)).toEqual([
+      '-3 LA',
+    ]);
+  });
+
+  it('shows no startup pulse on a last-known contact', () => {
+    const { container } = renderToken(fogged('enemy', 'lastKnown'), [
+      gameEvent('startup', GameEventType.StartupAttempt, {
+        unitId: 'enemy',
+        targetNumber: 8,
+        roll: 10,
+        success: true,
+      }),
+    ]);
+    expect(container.querySelector('[data-testid="startup-pulse"]')).toBeNull();
+  });
+
+  it('still marks a last-known contact destroyed (reduced UnitDestroyed is delivered)', () => {
+    const { container } = renderToken(fogged('enemy', 'lastKnown'), [
+      gameEvent('kill', GameEventType.UnitDestroyed, {
+        unitId: 'enemy',
+        cause: 'damage',
+      }),
+    ]);
+    expect(
+      container.querySelector('[data-testid="unit-destroyed-overlay"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps the live hex and facing of a last-known contact out of its accessible text', () => {
+    renderToken(fogged('enemy', 'lastKnown'), []);
+    const token = screen.getByTestId('unit-token-enemy');
+    const label = token.getAttribute('aria-label') ?? '';
+    expect(label).toContain('position 1,0');
+    expect(label).not.toContain('4,-1');
+    expect(label).not.toMatch(/facing/);
+    expect(token.querySelector('title')?.textContent).not.toContain('4,-1');
+    expect(token).not.toHaveAttribute('data-token-source-position');
+    expect(token).not.toHaveAttribute('data-token-facing');
+  });
+
+  it('keeps live source position and facing for a visible unit (control)', () => {
+    renderToken(mechToken('enemy'), []);
+    const token = screen.getByTestId('unit-token-enemy');
+    expect(token.getAttribute('aria-label')).toContain('source position 4,-1');
+    expect(token).toHaveAttribute('data-token-facing', `${Facing.Southwest}`);
+  });
+
+  it('shows no damage number on a mounted battle armor passenger the viewer cannot see', () => {
+    const host = mechToken('host', { position: GHOST_HEX });
+    const passenger = {
+      ...mechToken('ba', {
+        fogStatus: 'lastKnown',
+        lastKnownPosition: GHOST_HEX,
+      }),
+      unitType: TokenUnitType.BattleArmor,
+      mountedOn: 'host',
+      trooperCount: 4,
+    } as IUnitToken;
+    const events = [
+      gameEvent('ba-dmg', GameEventType.DamageApplied, {
+        unitId: 'ba',
+        location: 'trooper_1',
+        damage: 9,
+      }),
+    ];
+    const { container } = render(
+      <svg>
+        <UnitTokenForType
+          token={host}
+          onClick={jest.fn()}
+          events={events}
+          allTokens={[host, passenger]}
+        />
+      </svg>,
+    );
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+    const badge = screen.getByTestId('unit-token-ba');
+    expect(
+      badge.querySelector('[data-testid="damage-floater-entry"]'),
+    ).toBeNull();
+    expect(badge.getAttribute('aria-label')).not.toContain('4,-1');
+    expect(badge.getAttribute('aria-label')).not.toMatch(/facing/);
+    expect(badge).not.toHaveAttribute('data-token-source-position');
+    expect(container.textContent).not.toContain('9');
+  });
+});
+
+describe('event projectors fail closed', () => {
+  const events = [
+    ...perUnitEvents('enemy'),
+    gameEvent('kill', GameEventType.UnitDestroyed, { unitId: 'enemy' }),
+  ];
+
+  it('keeps only destruction for a unit the viewer cannot see', () => {
+    expect(projectEvents('enemy', events, { visibleToViewer: false })).toEqual({
+      critCount: 0,
+      pilotHitCount: 0,
+      unconscious: false,
+      killed: false,
+      destroyed: true,
+      damageEntries: [],
+    });
+  });
+
+  it('projects everything for a unit the viewer can see', () => {
+    const state = projectEvents('enemy', events, { visibleToViewer: true });
+    expect(state.critCount).toBe(1);
+    expect(state.pilotHitCount).toBe(1);
+    expect(state.damageEntries).toEqual([
+      { id: 'dmg', amount: 12, variant: 'armor', location: 'CT' },
+    ]);
+  });
+
+  it('projects no heat, shutdown or ammo state for a unit the viewer cannot see', () => {
+    expect(
+      projectThermalVisualState('enemy', events, { visibleToViewer: false }),
+    ).toEqual({
+      heat: 0,
+      hasHeatEvent: false,
+      isShutdown: false,
+      startupAttemptId: null,
+      startupSucceeded: false,
+      ammoExplosionRisk: false,
+    });
+  });
+});
+
+describe('PersistentEffectsLayer under fog', () => {
+  const locationDestroyed = gameEvent('loc', GameEventType.LocationDestroyed, {
+    unitId: 'enemy',
+    location: 'left_arm',
+  });
+
+  it('smokes a destroyed location on a visible unit (control)', () => {
+    const { container } = render(
+      <svg>
+        <PersistentEffectsLayer
+          tokens={[mechToken('enemy')]}
+          events={[locationDestroyed]}
+        />
+      </svg>,
+    );
+    expect(
+      container.querySelector('[data-testid="persistent-effects-layer"]'),
+    ).not.toBeNull();
+  });
+
+  it.each(NOT_VISIBLE)(
+    'draws no wreck, smoke or fire at the live hex of a %s contact',
+    (fogStatus) => {
+      const { container } = render(
+        <svg>
+          <PersistentEffectsLayer
+            tokens={[
+              { ...fogged('enemy', fogStatus), isDestroyed: true },
+              fogged('other', fogStatus),
+            ]}
+            events={[
+              locationDestroyed,
+              {
+                ...locationDestroyed,
+                id: 'loc2',
+                payload: { unitId: 'other', location: 'left_arm' },
+              } as IGameEvent,
+              perUnitEvents('other')[1],
+            ]}
+          />
+        </svg>,
+      );
+      expect(
+        container.querySelector('[data-testid="persistent-effects-layer"]'),
+      ).toBeNull();
+    },
+  );
+});
+
+describe('isometric token label under fog', () => {
+  it('omits the live source hex and facing of a last-known contact', () => {
+    const token = fogged('enemy', 'lastKnown');
+    const label = formatIsometricSceneTokenLabel({
+      token,
+      displayPosition: GHOST_HEX,
+      occlusionInfo: undefined,
+      foregroundBoost: false,
+      combatProjectionValidTarget: undefined,
+    });
+    expect(label).toContain('map position 1,0');
+    expect(label).not.toContain('4,-1');
+    expect(label).not.toMatch(/facing/);
+  });
+});
+
+describe('screen shake under fog', () => {
+  const heavyHit = gameEvent('heavy', GameEventType.DamageApplied, {
+    unitId: 'enemy',
+    location: 'center_torso',
+    damage: 20,
+  });
+
+  it('announces a heavy hit on a unit the viewer can see (control)', () => {
+    const { result } = renderHook(() =>
+      useScreenShake({ events: [heavyHit], tokens: [mechToken('enemy')] }),
+    );
+    expect(result.current.liveMessage).toBe('heavy hit');
+  });
+
+  it.each(NOT_VISIBLE)(
+    'neither shakes nor announces a heavy hit on a %s contact',
+    (fogStatus) => {
+      const { result } = renderHook(() =>
+        useScreenShake({
+          events: [heavyHit],
+          tokens: [fogged('enemy', fogStatus)],
+        }),
+      );
+      expect(result.current.liveMessage).toBe('');
+      expect(result.current.isShaking).toBe(false);
+    },
+  );
+
+  it('neither shakes nor announces a heavy hit on a unit with no token', () => {
+    const { result } = renderHook(() =>
+      useScreenShake({ events: [heavyHit], tokens: [] }),
+    );
+    expect(result.current.liveMessage).toBe('');
+  });
+});
+
+describe('hidden attacker, visible defender', () => {
+  it('draws no attack line but keeps the defender’s own hit feedback', () => {
+    const own = mechToken('own', { side: GameSide.Player });
+    const tokens = [own, fogged('enemy', 'lastKnown')];
+    const events = [
+      attack('ambush', 'enemy', 'own'),
+      gameEvent(
+        'own-dmg',
+        GameEventType.DamageApplied,
+        {
+          unitId: 'own',
+          location: 'right_torso',
+          damage: 6,
+          armorRemaining: 2,
+          structureRemaining: 10,
+          locationDestroyed: false,
+          sourceUnitId: 'enemy',
+        },
+        'enemy',
+      ),
+      gameEvent('own-crit', GameEventType.CriticalHitResolved, {
+        unitId: 'own',
+        location: 'right_torso',
+        slotIndex: 1,
+        componentType: 'weapon',
+        componentName: 'Medium Laser',
+        effect: 'weapon destroyed',
+        destroyed: true,
+      }),
+      gameEvent('own-pilot', GameEventType.PilotHit, {
+        unitId: 'own',
+        wounds: 1,
+        totalWounds: 1,
+        source: 'head_hit',
+        consciousnessCheckRequired: false,
+      }),
+    ];
+    const { container } = render(
+      <svg>
+        <UnitTokenForType
+          token={own}
+          onClick={jest.fn()}
+          events={events}
+          allTokens={tokens}
+        />
+        <AttackEffectsLayer mapId="fog-map" events={events} tokens={tokens} />
+      </svg>,
+    );
+
+    expect(screen.queryByTestId('attack-effect-event-ambush')).toBeNull();
+
+    let flashSeen = false;
+    let critSeen = false;
+    let pilotSeen = false;
+    let floaterText: string | null = null;
+    for (let elapsed = 0; elapsed <= 3000; elapsed += 10) {
+      act(() => {
+        jest.advanceTimersByTime(elapsed === 0 ? 0 : 10);
+      });
+      floaterText ??=
+        container.querySelector('[data-testid="damage-floater-entry"]')
+          ?.textContent ?? null;
+      flashSeen ||=
+        container.querySelector('[data-testid^="hit-location-flash-own"]') !==
+        null;
+      critSeen ||=
+        container.querySelector('[data-testid="crit-hit-burst"]') !== null;
+      pilotSeen ||=
+        container.querySelector('[data-testid="pilot-wound-flash"]') !== null;
+    }
+    expect(floaterText).toBe('-6 RT');
+    expect(flashSeen).toBe(true);
+    expect(critSeen).toBe(true);
+    expect(pilotSeen).toBe(true);
+  });
+});
+
+describe('last-known facing on the SVG board', () => {
+  it('rotates the sprite to the token’s projected (last observed) facing', () => {
+    renderToken(
+      mechToken('enemy', {
+        fogStatus: 'lastKnown',
+        lastKnownPosition: GHOST_HEX,
+        facing: Facing.Northeast,
+      }),
+      [],
+    );
+    expect(screen.getByTestId('mech-sprite')).toHaveAttribute(
+      'data-facing',
+      `${Facing.Northeast}`,
+    );
+  });
+});

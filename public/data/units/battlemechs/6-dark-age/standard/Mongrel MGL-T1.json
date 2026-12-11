@@ -185,5 +185,9 @@
   "source": "TR:3145:LC,TR:3145",
   "weaponQuirks": {
     "LA:2:Autocannon/5": ["no_cooling"]
+  },
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
   }
 }

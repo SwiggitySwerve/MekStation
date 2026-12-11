@@ -1,0 +1,6 @@
+{
+  "name": "prepare-replay-fidelity-readers",
+  "status": "implemented",
+  "reason": "Reader preparation implemented and locally tested; inherited typecheck blocker remains for C4. No writer activation or push.",
+  "lastReviewed": "2026-11-10"
+}

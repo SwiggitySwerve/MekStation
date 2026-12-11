@@ -1,4 +1,5 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type {
   IEventMessage,
@@ -7,10 +8,11 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import { intentHasForbiddenDiceField } from '@/types/multiplayer/Protocol';
 import {
-  intentHasForbiddenDiceField,
-  nowIso,
-} from '@/types/multiplayer/Protocol';
+  prepareEventForSerialization,
+  UnreadableStoredEventError,
+} from '@/utils/gameplay/gameEvents/serialization';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { IAuthorizedViewer } from './authorization/AuthorizedViewer';
@@ -35,12 +37,17 @@ import {
 } from './authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from './authorization/MatchSeatMembershipSource';
 import {
+  intentRefusalMessage as errorMessage,
+  rejectAuditedIntent as rejectCommand,
+} from './intentRefusal';
+import {
   runLegacyShadowComparison,
   shadowAudienceInput,
 } from './journalAuthorityShadow';
 import { isSpectatorPlayer } from './lobby/spectatorSeats';
 import { markMatchCompleted } from './matchCompletion';
 import { isLobbyIntentKind } from './matchIntentKinds';
+import { preflightMatchPublications } from './MatchPublicationReadability';
 import {
   refuseDuringHistoryRebuild,
   refuseLiveBranchFromIntent,
@@ -55,7 +62,6 @@ import {
 import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
 import {
   commitThenPublish,
-  errorMessage,
   outboxCommitDeps,
 } from './ServerMatchHostPublication';
 import { sideOfPlayer } from './sideAssignments';
@@ -98,11 +104,13 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly matchId: string;
   readonly store: IMatchStore;
   readonly session: InteractiveSession;
+  /** Pending publication batch without advancing its cursor. */
+  readonly peekNewEvents: () => readonly IGameEvent[];
   readonly closed: boolean;
   readonly isPaused: boolean;
   /** M-H3: refusal text naming the active pause cause. */
   readonly pauseRefusal?: string;
-  readonly broadcast: (message: IServerMessage) => void;
+  readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
   /** Undelivered-only broadcast for the outbox resume pass (7.1); optional for test contexts, production always supplies it. */
   readonly broadcastUndeliveredEvent?: (
@@ -166,11 +174,14 @@ export async function handleIntent(
   connectionKey = 'default',
   verifiedPrincipalId: IntentVerifiedPrincipal = SERVER_INTERNAL_INTENT_CALLER,
 ): Promise<readonly IServerMessage[]> {
-  const broadcasts: IServerMessage[] = [];
-
   if (ctx.closed) {
-    const err = errorMessage(ctx.matchId, 'UNKNOWN_MATCH', 'Match is closed');
-    ctx.broadcast(err);
+    const err = errorMessage(
+      ctx.matchId,
+      'UNKNOWN_MATCH',
+      'Match is closed',
+      envelope.intentId,
+    );
+    ctx.sendRefusal(err);
     return [err];
   }
 
@@ -181,7 +192,7 @@ export async function handleIntent(
       'server-command-only',
       envelope.intentId,
     );
-    ctx.broadcast(err);
+    ctx.sendRefusal(err);
     return [err];
   }
 
@@ -219,7 +230,7 @@ export async function handleIntent(
       `rollback-reader-blocked:${ctx.rollbackBlockReason}`,
       envelope.intentId,
     );
-    ctx.broadcast(err);
+    ctx.sendRefusal(err);
     return [err];
   }
 
@@ -342,45 +353,64 @@ export async function handleIntent(
     return result.messages;
   }
 
-  ctx.installFreshCapture();
+  const rollbackDice = ctx.installFreshCapture();
   const headIndex = ctx.session.getSession().events.length;
+  let newEvents: readonly IGameEvent[] = [];
+  let shadowEvents: readonly IGameEvent[] = [];
   try {
-    dispatchToEngine(ctx.session, envelope.intent);
+    await ctx.session.withValidatedCommand(
+      () => dispatchToEngine(ctx.session, envelope.intent),
+      async () => {
+        // Include facts appended before this dispatch, such as domain lock
+        // events. Validation must cover the same batch the cursor drains.
+        shadowEvents = ctx.stampRollsOnNewEvents(ctx.peekNewEvents());
+        newEvents = stampIntentIdOnNewEvents(
+          envelope.intentId,
+          shadowEvents,
+        ).map((event) =>
+          prepareEventForSerialization(event, 'match-broadcast'),
+        );
+        await preflightMatchPublications(
+          ctx.matchId,
+          ctx.store,
+          ctx.session.getSession().events,
+          newEvents,
+        );
+      },
+    );
   } catch (e) {
+    if (typeof rollbackDice === 'function') rollbackDice();
     return rejectCommand(
       ctx,
       envelope,
       viewer,
-      'INVALID_INTENT',
+      e instanceof UnreadableStoredEventError
+        ? 'INTERNAL_ERROR'
+        : 'INVALID_INTENT',
       e instanceof Error ? e.message : 'Engine rejected intent',
     );
   }
 
-  // The engine accepted the intent. Record its id so a later replay of
-  // the same envelope is caught (design D7), and stamp the id onto the
-  // first produced event so recovery can rebuild the accepted-id set.
-  let newEvents = ctx.stampRollsOnNewEvents(ctx.drainNewEvents());
+  // Only a readable batch can advance the publication cursor. Its stamps
+  // were included in validation, before retaining the live command state.
+  ctx.drainNewEvents();
   if (ctx.journalAuthority?.shadow === true) {
     const audience = await shadowAudienceInput(ctx.store, ctx.matchId);
     runLegacyShadowComparison(ctx.journalAuthority, {
       liveSession: ctx.session,
       headIndex,
-      liveEvents: newEvents,
+      liveEvents: shadowEvents,
       intent: envelope.intent,
       intentId: envelope.intentId,
       ...(audience !== null ? { audience } : {}),
     });
-  }
-  if (envelope.intentId != null && newEvents.length > 0) {
-    ctx.acceptedIntents.record(envelope.intentId);
-    newEvents = stampIntentIdOnNewEvents(envelope.intentId, newEvents);
   }
   const published = await commitThenPublish({
     matchId: ctx.matchId,
     events: newEvents,
     intentId: envelope.intentId,
     appendEvent: (event) => ctx.store.appendEvent(ctx.matchId, event),
-    broadcast: ctx.broadcast,
+    sendRefusal: ctx.sendRefusal,
     broadcastEvent: ctx.broadcastEvent,
     closeMatch: ctx.closeMatch,
     ...(ctx.broadcastUndeliveredEvent != null
@@ -388,12 +418,13 @@ export async function handleIntent(
       : {}),
     ...outboxCommitDeps(ctx.store, ctx.matchId, envelope, newEvents),
   });
-  broadcasts.push(...published.messages);
-  if (!published.committed) return broadcasts;
+  if (!published.committed) return published.messages;
+  if (envelope.intentId != null && newEvents.length > 0)
+    ctx.acceptedIntents.record(envelope.intentId);
 
   await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
   ctx.tryPublishOutcome();
-  return broadcasts;
+  return published.messages;
 }
 
 /**
@@ -415,37 +446,7 @@ function rejectMismatchedPrincipal(
     'player-mismatch',
     envelope.intentId,
   );
-  ctx.broadcast(err);
-  return [err];
-}
-
-/**
- * Terminal command refusal WITH its audit row, in that order.
- *
- * The row is appended before the Error frame is built or broadcast, so
- * a reader who can observe the refusal on the wire can already observe
- * the record of it - "append then reject" cannot quietly become
- * "reject then append". Recording is deliberately best-effort (see
- * `CommandRejectionAudit`'s NEVER FATAL law): the command is refused
- * either way, and a failed audit must not upgrade a clean refusal into
- * an internal error.
- */
-function rejectCommand(
-  ctx: IServerMatchHostIntentContext,
-  envelope: IIntent,
-  viewer: IAuthorizedViewer,
-  code: Extract<IServerMessage, { kind: 'Error' }>['code'],
-  reason: string,
-): readonly IServerMessage[] {
-  ctx.commandRejectionAudit?.recordCommandRejection({
-    viewer,
-    matchId: ctx.matchId,
-    commandId: envelope.intentId ?? null,
-    intent: envelope.intent,
-    occurredAt: nowIso(),
-  });
-  const err = errorMessage(ctx.matchId, code, reason, envelope.intentId);
-  ctx.broadcast(err);
+  ctx.sendRefusal(err);
   return [err];
 }
 
@@ -459,7 +460,7 @@ type CommandAuthorizationResult =
 
 /**
  * Rechecks command authorization through the human-action gate before
- * any engine dispatch or store append. Broadcasts a typed Error and
+ * any engine dispatch or store append. Sends a typed Error to the submitting connection and
  * returns it on refusal; returns the branded viewer when the caller may
  * proceed.
  *
@@ -490,10 +491,10 @@ async function refuseUnauthorizedCommand(
       const infra = errorMessage(
         ctx.matchId,
         'INTERNAL_ERROR',
-        'membership verification unavailable',
+        error.message,
         envelope.intentId,
       );
-      ctx.broadcast(infra);
+      ctx.sendRefusal(infra);
       return { refusal: [infra] };
     }
     if (
@@ -503,10 +504,10 @@ async function refuseUnauthorizedCommand(
       const err = errorMessage(
         ctx.matchId,
         'AUTH_REJECTED',
-        `command refused: ${error.code}`,
+        `command refused: ${error.code}: ${error.message}`,
         envelope.intentId,
       );
-      ctx.broadcast(err);
+      ctx.sendRefusal(err);
       return { refusal: [err] };
     }
     throw error;
@@ -554,7 +555,15 @@ async function refuseForeignUnitCommand(
 
   const unitSide =
     ctx.session.getSession().currentState.units[actorUnitId]?.side;
-  if (unitSide === undefined) return null;
+  if (unitSide === undefined) {
+    return rejectCommand(
+      ctx,
+      envelope,
+      viewer,
+      'INVALID_INTENT',
+      'unit-unavailable',
+    );
+  }
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
 
@@ -577,7 +586,8 @@ async function refuseForeignUnitCommand(
     ctx,
     envelope,
     viewer,
-    'AUTH_REJECTED',
+    // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
+    'INVALID_INTENT',
     'unit-not-owned',
   );
 }
@@ -615,6 +625,6 @@ async function rejectSpectatorIntent(
     'spectator-cannot-act',
     envelope.intentId,
   );
-  ctx.broadcast(err);
+  ctx.sendRefusal(err);
   return [err];
 }

@@ -8,7 +8,7 @@
   "era": "CLAN_INVASION",
   "year": 3059,
   "tonnage": 56,
-  "weightClass": "HEAVY",
+  "weightClass": "LARGE_SUPPORT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 6,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "FUSION",
-    "rating": 335
+    "rating": 336
   },
   "armor": {
     "type": "BAR",

@@ -11,7 +11,7 @@ MekStation is a comprehensive unit construction application that implements offi
 - Armor allocation with visual diagram and auto-allocation
 - Record sheet live preview and PDF export using MegaMek templates
 - SQLite-backed custom unit persistence with version history and JSON export
-- Unit metrics: BV 2.0, C-Bill cost, rules level
+- Unit metrics: BV 2.0, rules level (unit C-Bill cost is not computed until the MegaMek cost calculators are ported)
 - Tech base support: Inner Sphere, Clan, Mixed
 - Era filtering across all canonical eras
 
@@ -33,7 +33,7 @@ MekStation is a comprehensive unit construction application that implements offi
 ### Unit Metrics System (December 2025)
 
 - Battle Value 2.0 calculations
-- C-Bill cost formulas per TechManual
+- Unit C-Bill cost is not computed (retired pending the MegaMek cost calculator port)
 - Rules level classification (Intro, Standard, Advanced, Experimental)
 
 ## Architecture
@@ -77,21 +77,22 @@ megamek-web/
 └── docs/                   # Documentation
 ```
 
-See `docs/architecture/project-structure.md` for the complete tree.
-
 ## OpenSpec System
 
 This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
 
 ```bash
+# Install the pinned OpenSpec CLI once per clone
+npm ci --prefix tools/openspec
+
 # List all specifications
-npx openspec list --specs
+node tools/openspec/run.mjs 1.5.0 list --specs
 
 # View a specific spec
-npx openspec show engine-system --type spec
+node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 
 # List active changes
-npx openspec list
+node tools/openspec/run.mjs 1.5.0 list
 ```
 
 ### Specification Categories
@@ -194,8 +195,7 @@ Useful scripts:
 
 ```bash
 npm run convert:mtf       # Convert MTF files to JSON
-npm run extract:equipment # Extract equipment data
-npm run generate:index    # Generate unit index with metrics
+npm run convert:blk       # Convert BLK files (vehicles, aerospace, infantry, ...)
 ```
 
 ## Roadmap (snapshot)
@@ -208,8 +208,8 @@ npm run generate:index    # Generate unit index with metrics
 
 ## Credits & Attribution
 
-- Inspired by **MegaMek** (https://megamek.org). Data/assets licensed CC-BY-NC-SA-4.0; original code GPLv3.
+- Inspired by **MegaMek** (https://megamek.org). Data/assets licensed CC BY-NC-SA 4.0; original code GPL-3.0-or-later.
 - Built by **SwerveLabs** as a modern TypeScript/React implementation with OpenSpec-driven rules.
-- Non-commercial use for derived data per CC-BY-NC-SA-4.0 and MegaMek content policy.
+- Non-commercial use for derived data per CC BY-NC-SA 4.0 and MegaMek content policy.
 
 BattleTech trademarks are owned by their respective holders. This is an unofficial, fan-created tool.

@@ -20,6 +20,8 @@ import {
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { nonPositiveTonnageErrors } from '@/utils/validation/unitTonnage';
+import { unitOverweightErrors } from '@/utils/validation/unitWeight';
 
 import {
   UnitValidationMessages,
@@ -100,13 +102,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * @returns BV components
    */
   protected abstract calculateTypeSpecificBV(unit: T): number;
-
-  /**
-   * Calculate unit-type-specific cost components
-   * @param unit The unit
-   * @returns Cost in C-Bills
-   */
-  protected abstract calculateTypeSpecificCost(unit: T): number;
 
   // ============================================================================
   // Common Parsing Logic
@@ -357,16 +352,12 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     // Tonnage validation
     if (unit.nativeAerospaceConstruction)
       errors.push(...validateAerospaceSource(unit.nativeAerospaceConstruction));
-    if (this.requiresUnitTonnage && unit.tonnage <= 0) {
-      errors.push('Tonnage must be greater than 0');
-    }
+    if (this.requiresUnitTonnage)
+      errors.push(...nonPositiveTonnageErrors(unit.tonnage));
 
     // Check total weight doesn't exceed tonnage
-    if (this.requiresUnitTonnage && unit.totalWeight > unit.tonnage) {
-      errors.push(
-        `Total weight (${unit.totalWeight.toFixed(2)}t) exceeds tonnage (${unit.tonnage}t)`,
-      );
-    }
+    if (this.requiresUnitTonnage)
+      errors.push(...unitOverweightErrors(unit.totalWeight, unit.tonnage));
 
     // Metadata validation
     if (!unit.metadata?.chassis) {
@@ -392,13 +383,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    */
   readonly calculateBV = (unit: T): number => {
     return this.calculateTypeSpecificBV(unit);
-  };
-
-  /**
-   * Calculate C-Bill cost for the unit
-   */
-  readonly calculateCost = (unit: T): number => {
-    return this.calculateTypeSpecificCost(unit);
   };
 
   // ============================================================================
@@ -470,47 +454,6 @@ export function createFailureResult<T extends IBaseUnit>(
     success: false,
     error: { errors, warnings },
   };
-}
-
-/**
- * Parse a numeric field from BLK tags with default
- */
-export function parseNumericField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: number = 0,
-): number {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  const parsed = parseFloat(value);
-  return isNaN(parsed) ? defaultValue : parsed;
-}
-
-/**
- * Parse an integer field from BLK tags with default
- */
-export function parseIntField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: number = 0,
-): number {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? defaultValue : parsed;
-}
-
-/**
- * Parse a boolean field from BLK tags
- */
-export function parseBooleanField(
-  tags: Record<string, string[]>,
-  field: string,
-  defaultValue: boolean = false,
-): boolean {
-  const value = tags[field]?.[0];
-  if (!value) return defaultValue;
-  return value.toLowerCase() === 'true' || value === '1';
 }
 
 /**

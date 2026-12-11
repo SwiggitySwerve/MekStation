@@ -1,20 +1,34 @@
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  IComponentTechBases,
+  TechBaseComponent,
+  TechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
+import {
+  resolveUnitChassisTechBase,
+  serializeComponentTechBases,
+  serializeTechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import type { UnitData } from '../../../scripts/validate-bv-types';
 import type {
   IEditableMech,
   IArmorAllocation as IEditableArmorAllocation,
-} from './MechBuilderService';
+  IEquipmentSlot,
+} from './editableMech.types';
 
 import { deriveEffectiveConfiguration } from '../../../scripts/validate-bv-calculator-setup';
 import { toMechLoc } from '../../../scripts/validate-bv-normalizers';
@@ -52,9 +66,21 @@ export interface IEditableMechProjectionInput {
   readonly tonnage: number;
   readonly configuration: MechConfiguration;
   readonly techBase: string;
+  readonly techBaseMode?: TechBaseMode;
+  readonly componentTechBases?: Pick<
+    IComponentTechBases,
+    TechBaseComponent.CHASSIS
+  >;
+  /**
+   * Explicit chassis provenance for a caller that has no `bvContext`. No editor read point supplies
+   * it any more: they all get `bvContext` from {@link buildEditableMechProjectionInput}, and the
+   * projection falls back to `bvContext.source`.
+   */
+  readonly chassisSource?: Pick<IRawSerializedUnit, 'componentTechBases'>;
   readonly engineType: IEditableMech['engineType'];
   readonly engineRating: number;
   readonly internalStructureType: IEditableMech['structureType'];
+  readonly frankenStructure?: IEditableMech['frankenStructure'];
   readonly gyroType: IEditableMech['gyroType'];
   readonly cockpitType: IEditableMech['cockpitType'];
   readonly armorType: IEditableMech['armorType'];
@@ -64,12 +90,90 @@ export interface IEditableMechProjectionInput {
   readonly equipment: readonly IMountedEquipmentInstance[];
 }
 
+/**
+ * Compile-time brand. The symbol is declared, never exported and never given a value, so only
+ * {@link buildEditableMechProjectionInput} (which casts to it) can produce a value of this type.
+ * `projectEditableMech` accepts only the branded type: a hand-built object, a raw `UnitState`, or an
+ * input built through an aliased or namespace import cannot be passed, whatever the caller imports.
+ */
+declare const projectionInputBrand: unique symbol;
+type ProjectionInputBrand = { readonly [projectionInputBrand]: true };
+
+/** What `projectEditableMech` accepts: the input as the one owner built it. */
+export type EditableMechProjectionInput = IEditableMechProjectionInput &
+  ProjectionInputBrand;
+
+/**
+ * Every field of {@link IEditableMechProjectionInput}. `satisfies` makes the list exhaustive: adding a
+ * field to the interface without listing it here is a compile error, so the owner can never silently
+ * drop one (this is how `PreviewTab` once lost `bvContext`).
+ */
+const PROJECTION_INPUT_FIELDS = {
+  bvContext: true,
+  jumpMP: true,
+  name: true,
+  chassis: true,
+  model: true,
+  tonnage: true,
+  configuration: true,
+  techBase: true,
+  techBaseMode: true,
+  componentTechBases: true,
+  chassisSource: true,
+  engineType: true,
+  engineRating: true,
+  internalStructureType: true,
+  frankenStructure: true,
+  gyroType: true,
+  cockpitType: true,
+  armorType: true,
+  armorAllocation: true,
+  heatSinkType: true,
+  heatSinkCount: true,
+  equipment: true,
+} as const satisfies Record<keyof IEditableMechProjectionInput, true>;
+
+/**
+ * The one owner of `projectEditableMech`'s input. Picks every projection field from the unit's state
+ * (a `UnitState`, the unit store's state, or a props object carrying the same fields) and nothing
+ * else. Read points pass their state to this function; none assembles the input field by field.
+ * Absent fields stay absent so `projectEditableMech`'s undefined checks keep their meaning.
+ */
+export function buildEditableMechProjectionInput<
+  S extends IEditableMechProjectionInput,
+>(
+  source: S,
+): Pick<S, Extract<keyof S, keyof IEditableMechProjectionInput>> &
+  ProjectionInputBrand {
+  // Generic so a caller keeps its own narrower field types (the store's engine and gyro enums).
+  const input: Record<string, unknown> = {};
+  for (const key of Object.keys(PROJECTION_INPUT_FIELDS)) {
+    const value = (source as unknown as Record<string, unknown>)[key];
+    if (value !== undefined) input[key] = value;
+  }
+  return input as Pick<
+    S,
+    Extract<keyof S, keyof IEditableMechProjectionInput>
+  > &
+    ProjectionInputBrand;
+}
+
 /** Shared construction-service projection for editor summaries and record sheets. */
 export function projectEditableMech(
-  state: IEditableMechProjectionInput,
+  state: EditableMechProjectionInput,
   walkMP: number,
   id = 'preview',
 ): IEditableMech {
+  const sourceChassis = resolveUnitChassisTechBase(
+    'battlemechs',
+    state.chassisSource ?? state.bvContext?.source ?? {},
+  );
+  // The loader's binary IS fallback is not construction evidence. Only a
+  // source-backed selection may replace the legacy BV owner's fallback.
+  const chassisTechBase =
+    sourceChassis === undefined
+      ? undefined
+      : (state.componentTechBases?.chassis ?? sourceChassis);
   return {
     id,
     bvContext: state.bvContext,
@@ -80,10 +184,15 @@ export function projectEditableMech(
     tonnage: state.tonnage,
     configuration: state.configuration,
     techBase: state.techBase as TechBase,
+    ...(state.techBaseMode === undefined
+      ? {}
+      : { techBaseMode: state.techBaseMode }),
+    ...(chassisTechBase === undefined ? {} : { chassisTechBase }),
     engineType: state.engineType,
     engineRating: state.engineRating,
     walkMP,
     structureType: state.internalStructureType,
+    frankenStructure: state.frankenStructure,
     gyroType: state.gyroType,
     cockpitType: state.cockpitType,
     armorType: state.armorType,
@@ -95,6 +204,8 @@ export function projectEditableMech(
       name: item.name,
       category: item.category,
       slots: item.slots,
+      splitSlots: item.splitSlots,
+      spreadSlots: item.spreadSlots,
       criticalSlots: item.criticalSlots,
       isRearMounted: item.isRearMounted,
       equipmentId: item.equipmentId,
@@ -118,6 +229,55 @@ export interface IMechBVContext {
     | 'armorType'
     | 'heatSinkType'
   >;
+}
+
+/** Every part of a projected mount; its location is '' when unallocated. */
+function liveSlotParts(item: IEquipmentSlot): readonly ICriticalSlotPart[] {
+  return getSlotParts({
+    ...item,
+    location: (item.location || undefined) as MechLocation | undefined,
+  });
+}
+
+/**
+ * The live mount that is each source mount, by source index, or undefined
+ * when that source mount is gone. A match has the same equipment id and the
+ * exact cells of every part, never the same instanceId: save fingerprints
+ * rename every live instanceId but keep bvContext's. Same-facing pairs are
+ * made first, so a mount whose rear flag changed never takes another mount's
+ * source. Each live mount stands for at most one source mount.
+ */
+export function matchSourceMounts<
+  T extends Pick<IEquipmentSlot, 'equipmentId' | 'isRearMounted'>,
+>(
+  originals: readonly IMountedEquipmentInstance[],
+  live: readonly T[],
+  partsOf: (item: T) => readonly ICriticalSlotPart[],
+): (T | undefined)[] {
+  const mountKey = (
+    item: Pick<IEquipmentSlot, 'equipmentId'>,
+    parts: readonly ICriticalSlotPart[],
+  ) => JSON.stringify([item.equipmentId, parts]);
+  const current = live.map((item) => ({
+    item,
+    key: mountKey(item, partsOf(item)),
+  }));
+  const keys = originals.map((original) =>
+    mountKey(original, getSlotParts(original)),
+  );
+  const matches: (T | undefined)[] = originals.map(() => undefined);
+  for (const sameFacing of [true, false]) {
+    originals.forEach((original, index) => {
+      if (matches[index]) return;
+      const match = current.findIndex(
+        ({ item, key }) =>
+          key === keys[index] &&
+          (!sameFacing || item.isRearMounted === original.isRearMounted),
+      );
+      if (match >= 0) matches[index] = current.splice(match, 1)[0].item;
+    });
+  }
+  return matches;
 }
 
 /** @spec openspec/specs/battle-value-system/spec.md */
@@ -145,40 +305,42 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     );
   };
   const equipment: UnitData['equipment'] = [];
-  const current = new Map(
-    mech.equipment.map((item, index) => [
-      item.instanceId ?? String(index),
-      item,
-    ]),
+  const matches = matchSourceMounts(
+    context?.equipment ?? [],
+    mech.equipment,
+    liveSlotParts,
   );
+  const kept = new Set<IEquipmentSlot>();
   context?.equipment.forEach((original, index) => {
-    const live = current.get(original.instanceId);
-    const unchanged =
-      live &&
-      live.equipmentId === original.equipmentId &&
-      live.location === (original.location ?? '') &&
-      live.isRearMounted === original.isRearMounted &&
-      JSON.stringify(live.slots) === JSON.stringify(original.slots);
-    if (unchanged) {
+    const live = matches[index];
+    // A changed rear flag rewrites the mount: source cells carry the old marker.
+    if (live && live.isRearMounted === original.isRearMounted) {
+      kept.add(live);
       const raw = source?.equipment?.[index];
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
-      if (raw) equipment.push({ id: raw.id, location: raw.location });
-      current.delete(original.instanceId);
-    } else if (original.location) {
-      const loc = critLocation(original.location);
-      for (const slot of original.slots ?? []) {
-        if (criticalSlots[loc]) criticalSlots[loc][slot] = null;
+      if (raw)
+        equipment.push({
+          id: raw.id,
+          location: raw.location,
+          category: live.category,
+        });
+    } else {
+      // Split and spread mounts fill cells outside their primary location.
+      for (const part of getSlotParts(original)) {
+        const cells = criticalSlots[critLocation(part.location)];
+        for (const slot of part.slots) if (cells) cells[slot] = null;
       }
     }
   });
-  for (const item of current.values()) {
+  for (const item of mech.equipment) {
+    if (kept.has(item)) continue;
     const loc = critLocation(item.location);
-    if (item.category !== EquipmentCategory.AMMUNITION)
-      equipment.push({
-        id: item.equipmentId,
-        location: loc + (item.isRearMounted ? ' (R)' : ''),
-      });
+    equipment.push({
+      id: item.equipmentId,
+      location: loc + (item.isRearMounted ? ' (R)' : ''),
+      category: item.category,
+    });
     if (!loc) continue;
     const slots = (criticalSlots[loc] ??= []);
     const name =
@@ -191,6 +353,10 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       const slot = item.slots?.[i];
       if (slot === undefined) slots.push(name);
       else slots[slot] = name;
+    }
+    for (const part of liveSlotParts(item).slice(1)) {
+      const cells = (criticalSlots[critLocation(part.location)] ??= []);
+      for (const slot of part.slots) cells[slot] = name;
     }
   }
   const a = mech.armorAllocation;
@@ -243,8 +409,17 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     configuration: mech.configuration ?? 'Biped',
     lamType: typeof source?.lamType === 'string' ? source.lamType : undefined,
     techBase:
-      source?.techBase ??
-      String(mech.techBase).toUpperCase().replace(/ /g, '_'),
+      mech.techBaseMode === undefined
+        ? (source?.techBase ??
+          String(mech.techBase).toUpperCase().replace(/ /g, '_'))
+        : serializeTechBaseMode(mech.techBaseMode),
+    ...(mech.chassisTechBase === undefined
+      ? {}
+      : {
+          componentTechBases: serializeComponentTechBases({
+            chassis: mech.chassisTechBase,
+          }),
+        }),
     tonnage: mech.tonnage,
     engine: { type: engine, rating: mech.engineRating },
     gyro: {
@@ -260,6 +435,9 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       source?.cockpit,
     ),
     structure: {
+      ...(mech.frankenStructure?.locationTonnage
+        ? { locationTonnage: { ...mech.frankenStructure.locationTonnage } }
+        : {}),
       type: sourceType(
         String(mech.structureType),
         types?.internalStructureType,

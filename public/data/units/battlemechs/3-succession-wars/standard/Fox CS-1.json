@@ -210,5 +210,9 @@
   },
   "mulId": 4182,
   "role": "Missile Boat",
-  "source": "TR:GC"
+  "source": "TR:GC",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "CLAN"
+  }
 }

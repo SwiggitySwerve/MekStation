@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3000,
   "tonnage": 3,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 8,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "ICE",
-    "rating": 25
+    "rating": 24
   },
   "armor": {
     "type": "BAR",

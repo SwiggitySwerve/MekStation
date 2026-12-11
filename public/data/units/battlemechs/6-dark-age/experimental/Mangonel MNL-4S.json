@@ -186,5 +186,9 @@
   },
   "mulId": 6871,
   "role": "Brawler",
-  "source": "TR:DA"
+  "source": "TR:DA",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

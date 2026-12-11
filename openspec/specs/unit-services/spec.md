@@ -8,7 +8,7 @@ Provides services for loading, browsing, searching, and managing BattleMech unit
 
 `CustomUnitApiService` describes the current customizer library-save, loading, and version-history flow. The retained `CustomUnitService` separately persists browser IndexedDB data and does not define that flow. Browser drafts and per-unit session Undo/Redo are governed by customizer-edit-recovery. Server version reversion and restoring a saved version into an unsaved draft are distinct operations. Persistence or a library-save receipt does not establish combat eligibility.
 
-**Source**: `src/components/customizer/tabs/useMultiUnitTabsController.dialogs.ts:151-320`, `src/components/customizer/tabs/restoreLibraryVersionToDraft.ts:56-98`, `src/services/units/CustomUnitApiService.ts:60-95`, `src/services/units/CustomUnitService.ts:51-181`, `src/services/units/VersionRepository.ts:123-215`
+**Source**: `src/components/customizer/tabs/unitLibrarySave.ts:170-324`, `src/components/customizer/tabs/restoreLibraryVersionToDraft.ts:56-98`, `src/services/units/CustomUnitApiService.ts:60-95`, `src/services/units/CustomUnitService.ts:51-181`, `src/services/units/VersionRepository.ts:123-215`
 ## Requirements
 ### Requirement: Canonical Unit Index Loading
 
@@ -964,7 +964,7 @@ The UnitSearchService SHALL expose an accessor over the merged canonical + custo
 
 Library-save-supported customizer tabs SHALL use CustomUnitApiService to save, load, list, and inspect versions through `/api/units/custom` and its unit/version routes. A successful server response with a complete id/version SHALL establish the library-save receipt.
 
-**Source**: `src/components/customizer/tabs/MultiUnitTabsUnitState.ts:23-39`, `src/components/customizer/tabs/useMultiUnitTabsController.dialogs.ts:46-62, 151-320`, `src/services/units/CustomUnitApiService.ts:153-233, 331-414`
+**Source**: `src/components/customizer/tabs/MultiUnitTabsUnitState.ts:23-39`, `src/components/customizer/tabs/unitLibrarySave.ts:73-102, 170-324`, `src/services/units/CustomUnitApiService.ts:153-233, 331-414`
 
 #### Scenario: Save and reload a server design
 

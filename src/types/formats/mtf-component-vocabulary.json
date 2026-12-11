@@ -1,0 +1,812 @@
+{
+  "authority": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587: Mek.java:185-229 (GYRO_STRING, GYRO_SHORT_STRING, COCKPIT_STRING, COCKPIT_SHORT_STRING), Mek.java:4879-4898 and 5141-5372 (getMtf writer), MtfFile.java:252-272 and 366-369 and 566-598 (reader). See MTF_COMPONENT_VOCABULARY.md.",
+  "criticalSlotSystems": [
+    "Life Support",
+    "Sensors",
+    "Cockpit",
+    "Gyro",
+    "Shoulder",
+    "Upper Arm Actuator",
+    "Lower Arm Actuator",
+    "Hand Actuator",
+    "Hip",
+    "Upper Leg Actuator",
+    "Lower Leg Actuator",
+    "Foot Actuator",
+    "Upper Arm",
+    "Lower Arm",
+    "Hand",
+    "Upper Leg",
+    "Lower Leg",
+    "Foot",
+    "Engine",
+    "-Empty-",
+    "Empty"
+  ],
+  "gyro": {
+    "Standard Gyro": "STANDARD",
+    "XL Gyro": "XL",
+    "Compact Gyro": "COMPACT",
+    "Heavy Duty Gyro": "HEAVY_DUTY",
+    "None": "NONE",
+    "Superheavy Gyro": "SUPERHEAVY",
+    "Standard": "STANDARD",
+    "XL": "XL",
+    "Compact": "COMPACT",
+    "Heavy Duty": "HEAVY_DUTY",
+    "Superheavy": "SUPERHEAVY"
+  },
+  "cockpit": {
+    "Standard Cockpit": "STANDARD",
+    "Small Cockpit": "SMALL",
+    "Command Console": "COMMAND_CONSOLE",
+    "Torso-Mounted Cockpit": "TORSO_MOUNTED",
+    "Industrial Cockpit": "INDUSTRIAL",
+    "Primitive Cockpit": "PRIMITIVE",
+    "Primitive Industrial Cockpit": "PRIMITIVE_INDUSTRIAL",
+    "Superheavy Cockpit": "SUPERHEAVY",
+    "Superheavy Tripod Cockpit": "SUPERHEAVY_TRIPOD",
+    "Tripod Cockpit": "TRIPOD",
+    "Interface Cockpit": "INTERFACE",
+    "Virtual Reality Piloting Pod": "VRRP",
+    "QuadVee Cockpit": "QUADVEE",
+    "Superheavy Industrial Cockpit": "SUPERHEAVY_INDUSTRIAL",
+    "Tripod Industrial Cockpit": "TRIPOD_INDUSTRIAL",
+    "Superheavy Tripod Industrial Cockpit": "SUPERHEAVY_TRIPOD_INDUSTRIAL",
+    "Standard": "STANDARD",
+    "Small": "SMALL",
+    "Torso Mounted": "TORSO_MOUNTED",
+    "Industrial": "INDUSTRIAL",
+    "Primitive": "PRIMITIVE",
+    "Primitive Industrial": "PRIMITIVE_INDUSTRIAL",
+    "Superheavy": "SUPERHEAVY",
+    "Superheavy Tripod": "SUPERHEAVY_TRIPOD",
+    "Tripod": "TRIPOD",
+    "Interface": "INTERFACE",
+    "VRPP": "VRRP",
+    "Quadvee": "QUADVEE",
+    "Superheavy Industrial": "SUPERHEAVY_INDUSTRIAL",
+    "Tripod Industrial": "TRIPOD_INDUSTRIAL",
+    "Superheavy Tripod Industrial": "SUPERHEAVY_TRIPOD_INDUSTRIAL",
+    "Dual Cockpit": "DUAL",
+    "Dual": "DUAL",
+    "Small Command Console": "SMALL_COMMAND_CONSOLE",
+    "Small Command": "SMALL_COMMAND_CONSOLE",
+    "Superheavy Command Console": "SUPERHEAVY_COMMAND_CONSOLE",
+    "Superheavy Command": "SUPERHEAVY_COMMAND_CONSOLE"
+  },
+  "cockpitOrder": [
+    ["Standard Cockpit", "Standard"],
+    ["Small Cockpit", "Small"],
+    ["Command Console", "Command Console"],
+    ["Torso-Mounted Cockpit", "Torso Mounted"],
+    ["Dual Cockpit", "Dual"],
+    ["Industrial Cockpit", "Industrial"],
+    ["Primitive Cockpit", "Primitive"],
+    ["Primitive Industrial Cockpit", "Primitive Industrial"],
+    ["Superheavy Cockpit", "Superheavy"],
+    ["Superheavy Tripod Cockpit", "Superheavy Tripod"],
+    ["Tripod Cockpit", "Tripod"],
+    ["Interface Cockpit", "Interface"],
+    ["Virtual Reality Piloting Pod", "VRPP"],
+    ["QuadVee Cockpit", "Quadvee"],
+    ["Superheavy Industrial Cockpit", "Superheavy Industrial"],
+    ["Superheavy Command Console", "Superheavy Command"],
+    ["Small Command Console", "Small Command"],
+    ["Tripod Industrial Cockpit", "Tripod Industrial"],
+    ["Superheavy Tripod Industrial Cockpit", "Superheavy Tripod Industrial"]
+  ],
+  "heatSink": {
+    "Single": "SINGLE",
+    "IS Double": "DOUBLE",
+    "Clan Double": "DOUBLE_CLAN",
+    "Laser": "LASER",
+    "Compact": "COMPACT"
+  },
+  "rulesLevel": {
+    "1": "INTRODUCTORY",
+    "2": "STANDARD",
+    "3": "ADVANCED",
+    "4": "EXPERIMENTAL",
+    "5": "UNOFFICIAL"
+  },
+  "criticalSlotMarkers": {
+    "IS Ferro-Fibrous": {
+      "kind": "armor-marker",
+      "material": "Ferro-Fibrous (IS)",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:388"
+    },
+    "Clan Ferro-Fibrous": {
+      "kind": "armor-marker",
+      "material": "Ferro-Fibrous (Clan)",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:426"
+    },
+    "IS Light Ferro-Fibrous": {
+      "kind": "armor-marker",
+      "material": "Light Ferro-Fibrous",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:459"
+    },
+    "IS Heavy Ferro-Fibrous": {
+      "kind": "armor-marker",
+      "material": "Heavy Ferro-Fibrous",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:491"
+    },
+    "IS Ferro-Fibrous Prototype": {
+      "kind": "armor-marker",
+      "material": "Ferro-Fibrous Prototype",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:522"
+    },
+    "IS Reactive": {
+      "kind": "armor-marker",
+      "material": "Reactive",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:793"
+    },
+    "Clan Reactive": {
+      "kind": "armor-marker",
+      "material": "Reactive",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:826"
+    },
+    "IS Reflective": {
+      "kind": "armor-marker",
+      "material": "Reflective",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:858"
+    },
+    "Clan Reflective": {
+      "kind": "armor-marker",
+      "material": "Reflective",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:891"
+    },
+    "IS Stealth": {
+      "kind": "armor-marker",
+      "material": "Stealth",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:957"
+    },
+    "Clan Ferro-Lamellor": {
+      "kind": "armor-marker",
+      "material": "Ferro-Lamellor",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:1021"
+    },
+    "IS Heat-Dissipating": {
+      "kind": "armor-marker",
+      "material": "Heat-Dissipating",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:1052"
+    },
+    "IS Impact-Resistant": {
+      "kind": "armor-marker",
+      "material": "Impact-Resistant",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:1082"
+    },
+    "IS Anti-Penetrative Ablation": {
+      "kind": "armor-marker",
+      "material": "Anti-Penetrative Ablation",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:1109"
+    },
+    "IS Ballistic-Reinforced": {
+      "kind": "armor-marker",
+      "material": "Ballistic-Reinforced",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 ArmorType.java:1140"
+    },
+    "IS Endo Steel": {
+      "kind": "structure-marker",
+      "material": "Endo Steel (IS)",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9743"
+    },
+    "IS Endo Steel Prototype": {
+      "kind": "structure-marker",
+      "material": "Endo Steel Prototype",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9777"
+    },
+    "Clan Endo Steel": {
+      "kind": "structure-marker",
+      "material": "Endo Steel (Clan)",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9804"
+    },
+    "IS Endo-Composite": {
+      "kind": "structure-marker",
+      "material": "Endo-Composite",
+      "techBase": "INNER_SPHERE",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9865"
+    },
+    "Clan Endo-Composite": {
+      "kind": "structure-marker",
+      "material": "Endo-Composite",
+      "techBase": "CLAN",
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9896"
+    }
+  },
+  "criticalSlotEquipment": [
+    {
+      "id": "case",
+      "spellings": ["ISCASE"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4713 (EquipmentTypeLookup.java:141 IS_CASE)"
+    },
+    {
+      "id": "caseii",
+      "spellings": ["ISCASEII"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4813"
+    },
+    {
+      "id": "clan-caseii",
+      "spellings": ["CLCASEII"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4843"
+    },
+    {
+      "id": "c3-slave",
+      "spellings": ["ISC3SlaveUnit"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4497"
+    },
+    {
+      "id": "c3iunit",
+      "spellings": ["ISC3iUnit"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4531"
+    },
+    {
+      "id": "c3boostedsystemslaveunit",
+      "spellings": ["ISC3BoostedSystemSlaveUnit"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4566"
+    },
+    {
+      "id": "c3emergencymaster",
+      "spellings": ["ISC3EmergencyMaster"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:4605"
+    },
+    {
+      "id": "remotedronecommandconsole",
+      "spellings": ["ISRemoteDroneCommandConsole"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5132"
+    },
+    {
+      "id": "beagle-active-probe",
+      "spellings": ["BeagleActiveProbe"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5645 (Sensor.java:89 BAP)"
+    },
+    {
+      "id": "bloodhound-active-probe",
+      "spellings": ["BloodhoundActiveProbe"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5724 (Sensor.java:92 BLOODHOUND)"
+    },
+    {
+      "id": "clan-active-probe",
+      "spellings": ["CLActiveProbe"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5807 (Sensor.java:91 CLAN_AP)"
+    },
+    {
+      "id": "clan-light-active-probe",
+      "spellings": ["CLLightActiveProbe"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5852 (Sensor.java:93 LIGHT_AP)"
+    },
+    {
+      "id": "guardian-ecm",
+      "spellings": ["ISGuardianECMSuite"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5891"
+    },
+    {
+      "id": "ecmsuite",
+      "spellings": ["CLECMSuite"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:5972"
+    },
+    {
+      "id": "angel-ecm",
+      "spellings": ["ISAngelECMSuite"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6016"
+    },
+    {
+      "id": "electronic-warfare-ew-equipment",
+      "spellings": ["ISElectronicWarfareEquipment"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6109 (Sensor.java:98 EW_EQUIPMENT)"
+    },
+    {
+      "id": "watchdog-cews",
+      "spellings": ["WatchdogECMSuite"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6143 (Sensor.java:87 WATCHDOG)"
+    },
+    {
+      "id": "nova-combined-electronic-warfare-system-cews",
+      "spellings": ["NovaCEWS"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6193 (lookup name)"
+    },
+    {
+      "id": "reconcamera",
+      "spellings": ["ISReconCamera"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6274"
+    },
+    {
+      "id": "remotesensordispenser",
+      "spellings": ["RemoteSensorDispenser"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6335"
+    },
+    {
+      "id": "artemisiv",
+      "spellings": ["ISArtemisIV", "CLArtemisIV"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6572 and 6657",
+      "note": "CLArtemisIV is a separate Java item with the same mass and criticals; the catalog has no Clan Artemis IV, so both resolve here."
+    },
+    {
+      "id": "artemisv",
+      "spellings": ["CLArtemisV"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6701"
+    },
+    {
+      "id": "apollo",
+      "spellings": ["ISApollo"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6747"
+    },
+    {
+      "id": "istargeting-computer-registry",
+      "spellings": ["ISTargeting Computer"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6799; mass MiscType.java:614-616, criticals MiscType.java:1098-1102",
+      "mountAs": "targeting-computer"
+    },
+    {
+      "id": "cltargeting-computer-registry",
+      "spellings": ["CLTargeting Computer"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:6836; mass MiscType.java:614-616, criticals MiscType.java:1098-1102",
+      "mountAs": "clan-targeting-computer"
+    },
+    {
+      "id": "searchlight",
+      "spellings": ["Searchlight"],
+      "source": "MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 MiscType.java:9199"
+    }
+  ],
+  "armor": [
+    {
+      "tag": "STANDARD",
+      "enum": "STANDARD",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Standard(Inner Sphere)",
+        "parse": "standard",
+        "spellings": [
+          "Standard",
+          "Standard Armor",
+          "Standard(Inner Sphere)",
+          "Standard(Clan)",
+          "Clan Standard(Clan)",
+          "IS Standard(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "FERRO_FIBROUS",
+      "enum": "FERRO_FIBROUS_IS",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Ferro-Fibrous",
+        "parse": "ferro-fibrous",
+        "spellings": [
+          "Ferro-Fibrous",
+          "Ferro-Fibrous Armor",
+          "Ferro-Fibrous(Inner Sphere)",
+          "IS Ferro-Fibrous",
+          "IS Ferro-Fibrous(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "LIGHT_FERRO_FIBROUS",
+      "enum": "LIGHT_FERRO",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Light Ferro-Fibrous",
+        "parse": "light ferro-fibrous",
+        "spellings": [
+          "Light Ferro-Fibrous",
+          "Light Ferro-Fibrous Armor",
+          "Light Ferro-Fibrous(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "HEAVY_FERRO_FIBROUS",
+      "enum": "HEAVY_FERRO",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Heavy Ferro-Fibrous",
+        "parse": "heavy ferro-fibrous",
+        "spellings": [
+          "Heavy Ferro-Fibrous",
+          "Heavy Ferro-Fibrous Armor",
+          "Heavy Ferro-Fibrous(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "STEALTH",
+      "enum": "STEALTH",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Stealth",
+        "parse": "stealth",
+        "spellings": ["Stealth Armor", "Stealth", "Stealth(Inner Sphere)"]
+      }
+    },
+    {
+      "tag": "REACTIVE",
+      "enum": "REACTIVE",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Reactive",
+        "parse": "reactive",
+        "spellings": [
+          "Reactive Armor",
+          "Reactive",
+          "Reactive(Clan)",
+          "Reactive(Inner Sphere)",
+          "IS Reactive(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "REFLECTIVE",
+      "enum": "REFLECTIVE",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Reflective",
+        "parse": "reflective",
+        "spellings": [
+          "Reflective Armor",
+          "Reflective",
+          "Laser-Reflective",
+          "Reflective(Clan)",
+          "Reflective(Inner Sphere)",
+          "IS Reflective(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "HARDENED",
+      "enum": "HARDENED",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Hardened",
+        "parse": "hardened",
+        "spellings": [
+          "Hardened Armor",
+          "Hardened",
+          "Hardened(Clan)",
+          "Hardened(Inner Sphere)",
+          "IS Hardened(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "PRIMITIVE",
+      "enum": "PRIMITIVE",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Primitive",
+        "parse": "primitive",
+        "spellings": ["Primitive Armor", "Primitive", "Primitive(Inner Sphere)"]
+      }
+    },
+    {
+      "tag": "INDUSTRIAL",
+      "enum": "INDUSTRIAL",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Industrial",
+        "parse": "industrial",
+        "spellings": [
+          "Industrial Armor",
+          "Industrial",
+          "Industrial(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "HEAVY_INDUSTRIAL",
+      "enum": "HEAVY_INDUSTRIAL",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Heavy Industrial",
+        "parse": "heavy industrial",
+        "spellings": [
+          "Heavy Industrial",
+          "Heavy Industrial Armor",
+          "Heavy Industrial(Clan)",
+          "Heavy Industrial(Inner Sphere)",
+          "IS Heavy Industrial(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "COMMERCIAL",
+      "enum": "COMMERCIAL",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Commercial",
+        "parse": "commercial",
+        "spellings": [
+          "Commercial",
+          "Commercial Armor",
+          "Commercial(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "IMPACT_RESISTANT",
+      "enum": "IMPACT_RESISTANT",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Impact-Resistant",
+        "parse": "impact-resistant",
+        "spellings": [
+          "Impact-Resistant",
+          "Impact-Resistant Armor",
+          "Impact-Resistant(Inner Sphere)"
+        ]
+      }
+    },
+    {
+      "tag": "FERRO_LAMELLOR",
+      "enum": "FERRO_LAMELLOR",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Ferro-Lamellor",
+        "parse": "ferro-lamellor",
+        "spellings": ["Ferro-Lamellor(Clan)"]
+      }
+    },
+    {
+      "tag": "FERRO_FIBROUS_PROTO",
+      "enum": "FERRO_FIBROUS_PROTO",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Ferro-Fibrous Prototype",
+        "parse": "ferro-fibrous prototype",
+        "spellings": [
+          "Ferro-Fibrous Prototype(Inner Sphere)",
+          "Ferro-Fibrous Prototype"
+        ]
+      }
+    },
+    {
+      "tag": "BALLISTIC_REINFORCED",
+      "enum": "BALLISTIC_REINFORCED",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Ballistic-Reinforced",
+        "parse": "ballistic-reinforced",
+        "spellings": [
+          "Ballistic-Reinforced(Inner Sphere)",
+          "Ballistic-Reinforced"
+        ]
+      }
+    },
+    {
+      "tag": "HEAT_DISSIPATING",
+      "enum": "HEAT_DISSIPATING",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Heat-Dissipating",
+        "parse": "heat-dissipating",
+        "spellings": [
+          "Heat-Dissipating(Clan)",
+          "Heat-Dissipating(Inner Sphere)",
+          "Heat-Dissipating"
+        ]
+      }
+    },
+    {
+      "tag": "ANTI_PENETRATIVE_ABLATION",
+      "enum": "ANTI_PENETRATIVE_ABLATION",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Anti-Penetrative Ablation",
+        "parse": "anti-penetrative ablation",
+        "spellings": [
+          "Anti-Penetrative Ablation(Inner Sphere)",
+          "Anti-Penetrative Ablation"
+        ]
+      }
+    },
+    {
+      "tag": "PATCHWORK",
+      "enum": "PATCHWORK",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Patchwork",
+        "parse": "patchwork",
+        "spellings": ["Patchwork"]
+      }
+    },
+    {
+      "tag": "FERRO_FIBROUS_CLAN",
+      "enum": "FERRO_FIBROUS_CLAN",
+      "family": "MTF:mech",
+      "mtf": {
+        "write": "Ferro-Fibrous(Clan)",
+        "parse": null,
+        "spellings": ["Clan Ferro-Fibrous", "Ferro-Fibrous(Clan)"]
+      }
+    },
+    {
+      "tag": "REACTIVE_CLAN",
+      "enum": "REACTIVE_CLAN",
+      "family": "MTF:mech",
+      "note": "No Python spelling on purpose: the converter reads Reactive(Clan) as REACTIVE, so it never produces this tag. Open defect, see the armor-names OPEN row in the fold PR (31 pinned mechs).",
+      "mtf": {
+        "write": "Reactive(Clan)",
+        "parse": null,
+        "spellings": []
+      }
+    },
+    {
+      "tag": "REFLECTIVE_CLAN",
+      "enum": "REFLECTIVE_CLAN",
+      "family": "MTF:mech",
+      "note": "No Python spelling on purpose: the converter reads Reflective(Clan) as REFLECTIVE, so it never produces this tag. Open defect, see the armor-names OPEN row in the fold PR (31 pinned mechs).",
+      "mtf": {
+        "write": "Reflective(Clan)",
+        "parse": null,
+        "spellings": []
+      }
+    },
+    {
+      "tag": "FIRE_RESISTANT",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "MIMETIC",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "STEALTH_IMPROVED",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "STEALTH_PROTOTYPE",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "BAR_2",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR_4",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR_5",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR_6",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR_7",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR_9",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "BAR",
+      "enum": null,
+      "family": "BLK:support-vehicle-BAR"
+    },
+    {
+      "tag": "AEROSPACE",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "FERRO_ALUMINUM",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "HEAVY_FERRO_ALUMINUM",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "PRIMITIVE_AERO",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "BA_STANDARD_ADVANCED",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "BA_STANDARD_PROTOTYPE",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "BA_STEALTH_BASIC",
+      "enum": null,
+      "family": "BLK:battle-armor"
+    },
+    {
+      "tag": "ELECTRIC_DISCHARGE",
+      "enum": null,
+      "family": "BLK:protomech"
+    },
+    {
+      "tag": "FERRO_ALUMINUM_PROTO",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "FERRO_CARBIDE",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "IMPROVED_FERRO_ALUMINUM",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "LAMELLOR_FERRO_CARBIDE",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "LIGHT_FERRO_ALUMINUM",
+      "enum": null,
+      "family": "BLK:aerospace"
+    },
+    {
+      "tag": "STANDARD_PROTOMEK",
+      "enum": null,
+      "family": "BLK:protomech"
+    }
+  ],
+  "clanTechLevels": {
+    "authority": "MegaMek 48fcb2f64: ArmorType.java:96-101 (forEntity picks the IS or Clan ArmorType by TechConstants.isClan of the location armor tech level), TechConstants.java:55-75 and 394-399 (isClan: CLAN_TW 2, CLAN_ADVANCED 6, CLAN_EXPERIMENTAL 8, CLAN_UNOFFICIAL 10, ALL_CLAN 12; unknown -1 is not Clan). BLK armor_tech_level and armor_tech carry these levels.",
+    "levels": [2, 6, 8, 10, 12]
+  },
+  "blkEngineSide": {
+    "authority": "MegaMek 48fcb2f64: engine side of a BLK unit without a clan_engine tag, by the loader its UnitType selects (MekFileParser.java:233-253; Tank, Naval, Surface and Hydrofoil all load through BLKTankFile, line 233). chassis: the unit's own tech level decides (t.isClan / a.isClan): BLKTankFile.java:144-151, BLKVTOLFile.java:94-102, BLKAeroSpaceFighterFile.java:115-123, BLKConvFighterFile.java:106-114, BLKLargeSupportTankFile.java:99-102. innerSphere: the loader never sets Engine.CLAN_ENGINE: BLKSupportTankFile.java:99, BLKSupportVTOLFile.java:99, BLKFixedWingSupportFile.java:100, BLKSmallCraftFile.java (no clan_engine read). A present clan_engine tag is kept as stated by both readers; the LargeSupportTank and innerSphere loaders ignore it in Java, and no pinned mm-data 50f7efef source tags one of them with a value that differs from this table.",
+    "loaders": {
+      "Tank": "chassis",
+      "Naval": "chassis",
+      "Surface": "chassis",
+      "Hydrofoil": "chassis",
+      "VTOL": "chassis",
+      "Aero": "chassis",
+      "AeroSpaceFighter": "chassis",
+      "ConvFighter": "chassis",
+      "LargeSupportTank": "chassis",
+      "SupportTank": "innerSphere",
+      "SupportVTOL": "innerSphere",
+      "FixedWingSupport": "innerSphere",
+      "SmallCraft": "innerSphere"
+    }
+  }
+}

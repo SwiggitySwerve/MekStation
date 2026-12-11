@@ -5,7 +5,11 @@
  * Tests all exported functions with high coverage.
  */
 
-import type { CombatLocation, IHexTerrain } from '@/types/gameplay';
+import type {
+  CombatLocation,
+  CombatLocationValues,
+  IHexTerrain,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 
@@ -22,7 +26,6 @@ import {
   getLocationDamageCapacity,
   getLocationHealthPercent,
   IUnitDamageState,
-  STANDARD_STRUCTURE_TABLE,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
 
@@ -112,7 +115,7 @@ function createTestState(
 /**
  * Create minimal armor values for testing.
  */
-function createZeroArmor(): Record<CombatLocation, number> {
+function createZeroArmor(): CombatLocationValues {
   return {
     head: 0,
     center_torso: 0,
@@ -131,7 +134,7 @@ function createZeroArmor(): Record<CombatLocation, number> {
 /**
  * Create minimal structure values for testing.
  */
-function createMinimalStructure(): Record<CombatLocation, number> {
+function createMinimalStructure(): CombatLocationValues {
   return {
     head: 1,
     center_torso: 1,

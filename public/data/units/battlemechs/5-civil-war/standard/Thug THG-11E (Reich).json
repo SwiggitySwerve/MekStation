@@ -183,5 +183,9 @@
   },
   "mulId": 5228,
   "role": "Brawler",
-  "source": "MSII"
+  "source": "MSII",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

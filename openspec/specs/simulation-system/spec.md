@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines Simulation System requirements for Replace applySimpleDamage with Full CombatResolver Pipeline, Physical Attack AI Decisions, PSR Resolution in Simulation, and SeededRandom for All Combat Randomness, preserving the source-of-truth scope introduced by archived change full-combat-parity.
-
 ## Requirements
-
 ### Requirement: Replace applySimpleDamage with Full CombatResolver Pipeline
 
 The simulation runner SHALL replace its simplified damage application (`applySimpleDamage()`) with the full `CombatResolver` pipeline used by the interactive game engine.
@@ -494,8 +492,9 @@ without busy-polling.
 
 The simulation system SHALL bind the `AbortSignal` exposed by
 `useQuickResolve()` to the batch runner's cancellation contract so the
-Cancel button in the result panel stops the batch after the current
-run finishes.
+Cancel button stops the batch after the current run finishes. The hook SHALL
+publish state only for its current batch while mounted. Cancellation SHALL
+remain distinct from successful completion.
 
 #### Scenario: Cancel from UI halts batch
 
@@ -503,8 +502,19 @@ run finishes.
 - **WHEN** the consumer calls the hook's `cancel()` method
 - **THEN** the underlying `AbortSignal` SHALL fire
 - **AND** the batch runner SHALL stop after the current run finishes
-- **AND** the hook SHALL transition to state
-  `{isRunning: false, result: <partial>}`
+- **AND** when the current batch returns its partial aggregate, the hook SHALL
+  transition to `{isRunning: false, wasCancelled: true, result: null,
+  partialResult: <partial>, error: null}`
+- **AND** the completed-run count SHALL reflect the partial aggregate while
+  the requested total remains unchanged
+- **AND** progress emitted after cancellation SHALL be ignored
+
+#### Scenario: Cancel before the completion continuation
+
+- **GIVEN** the current batch has resolved but the hook has not published it
+- **WHEN** the consumer cancels before the completion continuation runs
+- **THEN** the hook SHALL expose the aggregate only as cancelled partial output
+- **AND** `result` SHALL remain null
 
 #### Scenario: Cancel is idempotent
 
@@ -512,6 +522,47 @@ run finishes.
 - **WHEN** the consumer calls `cancel()` again
 - **THEN** no error SHALL be thrown
 - **AND** no additional state change SHALL occur
+
+#### Scenario: Cancellation suppresses a late rejection
+
+- **GIVEN** the current batch has been cancelled
+- **WHEN** its service promise rejects
+- **THEN** the hook SHALL settle with `isRunning: false`, `wasCancelled: true`,
+  `result: null`, and `error: null`
+- **AND** a systemic failure's attached aggregate SHALL appear only in
+  `partialResult`
+
+#### Scenario: Reset invalidates an in-flight batch
+
+- **GIVEN** a batch is in flight
+- **WHEN** the consumer calls `reset()`
+- **THEN** the batch SHALL be aborted and the hook SHALL return to idle defaults
+- **AND** `wasCancelled` SHALL be false
+- **AND** late progress, results, or errors from that batch SHALL be ignored
+
+#### Scenario: Replacement owns state and cancellation
+
+- **GIVEN** a batch is in flight
+- **WHEN** the consumer starts a replacement mutation
+- **THEN** the old batch SHALL be aborted and cancellation state SHALL be cleared
+- **AND** only the replacement SHALL publish progress, results, or errors
+- **AND** old settlement SHALL NOT clear the replacement's abort controller
+- **AND** the old batch SHALL remain unable to publish after replacement completes
+
+#### Scenario: Unmount aborts the current batch
+
+- **GIVEN** a batch is in flight
+- **WHEN** the hook unmounts
+- **THEN** its signal SHALL be aborted
+- **AND** subsequent progress and settlement SHALL NOT publish state
+
+#### Scenario: Ordinary completion and failure remain observable
+
+- **GIVEN** a current mounted batch that has not been cancelled
+- **WHEN** it completes successfully or fails
+- **THEN** `wasCancelled` SHALL remain false
+- **AND** success SHALL populate `result`
+- **AND** failure SHALL populate `error` and any systemic-failure `partialResult`
 
 ### Requirement: Pilot Skills Drive AI Decisions
 
@@ -1568,3 +1619,32 @@ The system SHALL validate game balance through statistical analysis. The statist
 - **WHEN** the push to main, or the next nightly run, executes PR Checks
 - **THEN** its statistical proof step SHALL fail
 - **AND** that run's `Lint and Test` check SHALL conclude failure, so main shows red at that commit range
+
+### Requirement: Standalone Runner Log Playback Scope
+
+Standalone runner-log replay SHALL provide ordered deterministic playback of the
+supplied event history. This guarantee SHALL NOT be interpreted as equality with
+runner-private unit state or as a guarantee of authoritative resume. This scope
+statement does not add a runtime admission fence.
+
+#### Scenario: Repeated playback of a real-bot runner log
+
+- **GIVEN** a completed standalone runner log starting with `GameCreated`
+- **WHEN** the same game identifier and unchanged ordered events are replayed twice
+- **THEN** both derived states SHALL be strictly equal
+- **AND** replay SHALL preserve the supplied events without mutation
+- **AND** roster identity, emitted turn boundaries and terminal interpretation SHALL follow that history
+
+#### Scenario: Characterize the current private-state gap
+
+- **GIVEN** seeds 1 through 8, four hydrated Atlas AS7-D units, ten turns and map radius 4
+- **WHEN** each real runner's last invariant-checked units (the final End phase, or for seed 4, which ends during turn 6, the state after its last weapon attack) are compared with replayed units
+- **THEN** the current characterization SHALL record fired-weapon differences for 17 of 32 units and phase-damage differences for 7 of 32
+- **AND** all 32 runner units SHALL lack `activeMASC`, `empInterferenceTurns` and `empShutdownTurns` own keys while replayed units SHALL carry explicit false/zero defaults
+- **AND** a future fix SHALL deliberately update the affected characterization rather than treating these differences as permanent game rules
+
+#### Scenario: Stand-still playback is insufficient fidelity evidence
+
+- **GIVEN** a stand-still log whose transient fields remain cleared
+- **WHEN** its cleared field values agree with runner values
+- **THEN** that observation SHALL NOT establish runner-private unit-state equality, matching key presence or authoritative resume

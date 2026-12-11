@@ -200,5 +200,9 @@
   },
   "mulId": 8459,
   "role": "Brawler",
-  "source": "RG24"
+  "source": "RG24",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

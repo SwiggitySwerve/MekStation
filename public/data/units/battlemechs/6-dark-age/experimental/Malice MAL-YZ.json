@@ -193,5 +193,9 @@
   },
   "mulId": 6727,
   "role": "Sniper",
-  "source": "TR:3145:RotS,TR:DA"
+  "source": "TR:3145:RotS,TR:DA",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
+  }
 }

@@ -6,10 +6,8 @@
  * schema, so the enum values are pinned here and must never be renamed.
  */
 
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GAME_PHASE_ORDER, GamePhase, GameSide } from '@/types/gameplay';
 import {
-  GAME_PHASE_ORDER,
-  isLegalPhaseTransition,
   isTurnBoundary,
   nextPhase,
 } from '@/utils/gameplay/gamePhaseTransitions';
@@ -63,20 +61,6 @@ describe('gamePhaseTransitions', () => {
   it('keeps the legacy fallback: a value outside the enum restarts at Initiative', () => {
     expect(nextPhase('not_a_phase' as GamePhase)).toBe(GamePhase.Initiative);
     expect(getNextPhase('not_a_phase' as GamePhase)).toBe(GamePhase.Initiative);
-  });
-
-  it('accepts only the table edge as a legal transition', () => {
-    for (const from of GAME_PHASE_ORDER) {
-      for (const to of GAME_PHASE_ORDER) {
-        expect(isLegalPhaseTransition(from, to)).toBe(nextPhase(from) === to);
-      }
-    }
-    expect(isLegalPhaseTransition(GamePhase.Movement, GamePhase.Heat)).toBe(
-      false,
-    );
-    expect(isLegalPhaseTransition(GamePhase.Initiative, GamePhase.End)).toBe(
-      false,
-    );
   });
 
   it('starts a new turn only when leaving a non-Initiative phase for Initiative', () => {

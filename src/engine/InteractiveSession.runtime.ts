@@ -1,5 +1,6 @@
 import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
   IGameSession,
@@ -14,7 +15,6 @@ import type {
   CombatOutcomeJournal,
   IOutcomePublicationStorage,
 } from './combatOutcomeJournal';
-import type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 
 export interface IInteractiveSessionRuntimeContext {
   readonly gameConfig: IGameConfig;
@@ -27,12 +27,13 @@ export interface IInteractiveSessionRuntimeContext {
   readonly botPlayer: BotPlayer;
   readonly d6Roller: D6Roller | undefined;
   readonly startedAt: string;
-  readonly linkage: IInteractiveSessionLinkage;
+  readonly linkage: IBattleLaunchLinkage;
   readonly getSession: () => IGameSession;
   readonly setSession: (session: IGameSession) => void;
   readonly outcomeJournal: CombatOutcomeJournal;
   readonly getOutcomePublicationStorage: () => IOutcomePublicationStorage;
   readonly getSuppressOutcomePublication: () => boolean;
+  readonly getDeferCommandEffects?: () => boolean;
   readonly markMatchLogDiverged: () => void;
   readonly hasMatchLogDiverged: () => boolean;
 }

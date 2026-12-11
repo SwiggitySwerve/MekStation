@@ -17,6 +17,7 @@ import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
   IGameUnit,
@@ -27,7 +28,6 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 
-import type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 import type { IAdaptedUnit } from './types';
 
 import { toMovementCapability } from './GameEngine.helpers';
@@ -129,6 +129,9 @@ function adaptedCombatSeedPatch(
     adapted.hasDNICockpitMod !== undefined
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
+  }
+  if (unit.isTripod === undefined && adapted.isTripod === true) {
+    patch.isTripod = true;
   }
 
   if (adapted.vehicleInit !== undefined) {
@@ -355,7 +358,7 @@ function mergeVehicleCriticalAvailability(
 export function buildInteractiveSessionGameConfig(
   mapRadius: number,
   turnLimit: number,
-  linkage: IInteractiveSessionLinkage,
+  linkage: IBattleLaunchLinkage,
   optionalRules: readonly string[] = [],
   victoryConditions: readonly string[] = ['elimination'],
   seed?: number,

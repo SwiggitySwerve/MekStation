@@ -10,17 +10,13 @@ import { logger } from '@/utils/logger';
 export interface UseVersionHistoryDialogArgs {
   isOpen: boolean;
   unitId: string;
-  currentVersion: number;
-  onRevert: (version: number) => void;
   onClose: () => void;
-  onRestoreDraft?: (version: number) => Promise<void>;
+  onRestoreDraft: (version: number) => Promise<void>;
 }
 
 export function useVersionHistoryDialog({
   isOpen,
   unitId,
-  currentVersion,
-  onRevert,
   onClose,
   onRestoreDraft,
 }: UseVersionHistoryDialogArgs): {
@@ -31,7 +27,7 @@ export function useVersionHistoryDialog({
   previewError: string | null;
   isLoading: boolean;
   isLoadingPreview: boolean;
-  isReverting: boolean;
+  isRestoring: boolean;
   error: string | null;
   confirmError: string | null;
   handleConfirm: () => Promise<void>;
@@ -42,17 +38,18 @@ export function useVersionHistoryDialog({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
-  const [isReverting, setIsReverting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const revertingRef = useRef(false);
+  const restoringRef = useRef(false);
   const sessionRef = useRef(0);
   useEffect(() => {
-    sessionRef.current++;
-    revertingRef.current = false;
-    setIsReverting(false);
+    const session = sessionRef;
+    session.current++;
+    restoringRef.current = false;
+    setIsRestoring(false);
     return () => {
-      sessionRef.current++;
+      session.current++;
     };
   }, [isOpen, unitId]);
 
@@ -125,52 +122,30 @@ export function useVersionHistoryDialog({
   }, [isOpen, unitId, selectedVersion]);
 
   const handleConfirm = useCallback(async () => {
-    if (!selectedVersion || revertingRef.current) return;
-    if (!onRestoreDraft && selectedVersion === currentVersion) return;
+    if (!selectedVersion || restoringRef.current) return;
 
     const session = sessionRef.current;
-    revertingRef.current = true;
-    setIsReverting(true);
+    restoringRef.current = true;
+    setIsRestoring(true);
     setConfirmError(null);
     try {
-      if (onRestoreDraft) {
-        await onRestoreDraft(selectedVersion);
-        if (session === sessionRef.current) onClose();
-        return;
-      }
-
-      const result = await customUnitApiService.revert(unitId, selectedVersion);
-      if (session !== sessionRef.current) return;
-      if (result.success) {
-        onRevert(selectedVersion);
-        onClose();
-      } else {
-        setConfirmError(result.error.message || 'Failed to revert');
-      }
+      await onRestoreDraft(selectedVersion);
+      if (session === sessionRef.current) onClose();
     } catch (err) {
       if (session !== sessionRef.current) return;
       logger.error('Version history confirm error:', err);
       setConfirmError(
         err instanceof Error
           ? err.message
-          : onRestoreDraft
-            ? 'Failed to restore the selected version into this draft'
-            : 'Failed to revert to selected version',
+          : 'Failed to restore the selected version into this draft',
       );
     } finally {
       if (session === sessionRef.current) {
-        revertingRef.current = false;
-        setIsReverting(false);
+        restoringRef.current = false;
+        setIsRestoring(false);
       }
     }
-  }, [
-    unitId,
-    selectedVersion,
-    currentVersion,
-    onRestoreDraft,
-    onRevert,
-    onClose,
-  ]);
+  }, [selectedVersion, onRestoreDraft, onClose]);
 
   return {
     versions,
@@ -185,7 +160,7 @@ export function useVersionHistoryDialog({
     previewError,
     isLoading,
     isLoadingPreview,
-    isReverting,
+    isRestoring,
     error: historyError,
     confirmError,
     handleConfirm,

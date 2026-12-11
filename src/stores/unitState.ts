@@ -1,6 +1,7 @@
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
+import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 /**
  * Unit State Interface
  *
@@ -45,6 +46,7 @@ import {
   calculateOptimalArmorAllocation,
   ArmorAllocationResult,
 } from '@/utils/construction/armorCalculations';
+import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
@@ -145,6 +147,8 @@ export function createEmptySelectionMemory(): ISelectionMemory {
  */
 export interface UnitState {
   readonly bvContext?: IMechBVContext;
+  /** Loader-owned loss notice; excluded from design, replay and edit fingerprints. */
+  readonly unrecoveredCriticalSlots?: readonly IUnrecoveredCriticalSlot[];
   /** Optional actuators omitted by the source design; absence keeps standard arms. */
   armActuators?: ArmActuatorConfig;
   // =========================================================================
@@ -434,7 +438,7 @@ export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
   const id = options.id ?? generateUnitId();
   const now = Date.now();
   const walkMP = options.walkMP ?? 4;
-  const engineRating = options.tonnage * walkMP;
+  const engineRating = calculateEngineRating(options.tonnage, walkMP);
   const techBaseMode: TechBaseMode =
     options.techBase === TechBase.CLAN
       ? TechBaseMode.CLAN
@@ -491,6 +495,7 @@ export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
     techBaseMode,
     componentTechBases: createDefaultComponentTechBases(options.techBase),
     selectionMemory: createEmptySelectionMemory(),
+    unrecoveredCriticalSlots: [],
 
     // Components
     engineType: EngineType.STANDARD,

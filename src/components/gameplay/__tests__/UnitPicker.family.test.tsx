@@ -151,3 +151,41 @@ it('recovers from a failed catalog when switching to another family', async () =
   ).toBeInTheDocument();
   expect(screen.queryByText(/Catalog error:/)).not.toBeInTheDocument();
 });
+
+// Vehicles size by type and motion mode (3.2.9), so their weight filter drops
+// the Mek tonnage ranges; Mechs keep them.
+it('labels the weight filter without Mek ranges for vehicles only', async () => {
+  render(
+    <UnitPicker
+      side="player"
+      title="Roster"
+      maxUnits={4}
+      selectedUnits={[]}
+      onAdd={jest.fn()}
+      onRemove={jest.fn()}
+    />,
+  );
+  await screen.findByRole('button', { name: /Add Tomahawk C/ });
+  const weightLabels = (): string[] =>
+    Array.from(
+      screen.getByTestId('player-tonnage-filter').querySelectorAll('option'),
+    ).map((option) => option.textContent ?? '');
+  expect(weightLabels()).toEqual([
+    'All weights',
+    'Light (≤35T)',
+    'Medium (36–55T)',
+    'Heavy (56–75T)',
+    'Assault (76T+)',
+  ]);
+  fireEvent.change(screen.getByRole('combobox', { name: /unit family/i }), {
+    target: { value: 'vehicles' },
+  });
+  await screen.findByRole('button', { name: /Add Schrek C/ });
+  expect(weightLabels()).toEqual([
+    'All weights',
+    'Light',
+    'Medium',
+    'Heavy',
+    'Assault',
+  ]);
+});

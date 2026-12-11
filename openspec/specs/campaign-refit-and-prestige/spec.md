@@ -3,7 +3,6 @@
 ## Purpose
 
 Defines Campaign Refit And Prestige requirements for Refit Order Model, Refit Classification, Refit Cost and Hours Estimation, and Refit Construction Validation Gate, preserving the source-of-truth scope introduced by archived change add-campaign-refit-and-prestige.
-
 ## Requirements
 ### Requirement: Refit Order Model
 
@@ -145,7 +144,10 @@ battle outcome is applied.
 
 The system SHALL model company morale as an ordered state machine that applies
 at most one step transition per day, driven by an enumerated set of
-morale-affecting signals.
+morale-affecting signals. Paying the company's daily costs SHALL be the
+baseline and SHALL NOT by itself raise morale; a missed payment SHALL lower it.
+Each applied battle outcome SHALL move morale once. The pay rule is an
+application design rule (Root ruling for K-M4), not a port of MekHQ.
 
 #### Scenario: Morale moves at most one step per day
 
@@ -156,14 +158,29 @@ morale-affecting signals.
 #### Scenario: Victories raise morale
 
 - **GIVEN** a campaign at a non-maximum morale state
-- **WHEN** the day's signals include recent victories and met pay
+- **WHEN** the day's signals include a recent victory
 - **THEN** the morale state SHALL move up by one step
+- **AND** whether or not the day's costs were paid SHALL NOT change that result
 
 #### Scenario: Defeats and missed pay lower morale
 
 - **GIVEN** a campaign at a non-minimum morale state
 - **WHEN** the day's signals include recent defeats, missed pay, or desertions
 - **THEN** the morale state SHALL move down by one step
+- **AND** paid costs SHALL NOT offset a defeat or a desertion
+
+#### Scenario: Paid costs are the baseline
+
+- **GIVEN** a solvent campaign that pays its daily costs each day and has no battle outcome or desertion
+- **WHEN** the morale processor evaluates many consecutive days
+- **THEN** the morale state SHALL remain unchanged on every day
+- **AND** the company SHALL NOT drift toward the maximum state by paying its way
+
+#### Scenario: A day with no costs event is neutral
+
+- **GIVEN** a campaign whose day carries no daily-costs event
+- **WHEN** the morale processor runs
+- **THEN** that day SHALL contribute no pay signal in either direction
 
 #### Scenario: No signal yields no transition
 
@@ -171,11 +188,18 @@ morale-affecting signals.
 - **WHEN** the morale processor runs
 - **THEN** the morale state SHALL be unchanged
 
+#### Scenario: Each applied outcome counts once
+
+- **GIVEN** a battle outcome that remains in the recently-applied window for many days
+- **WHEN** the morale processor evaluates each of those days, including after the campaign is saved and reloaded
+- **THEN** the outcome SHALL move morale only on the first evaluation after it was applied
+
 #### Scenario: A morale change emits a day event
 
 - **GIVEN** a day on which the morale state transitions
 - **WHEN** the morale processor completes
 - **THEN** a day event describing the transition SHALL be emitted
+- **AND** the stated reason SHALL name only signals that moved morale (victories, defeats, missed pay, desertions) and SHALL NOT cite paid costs
 
 ### Requirement: Prestige and Morale UI Surface
 
@@ -196,3 +220,86 @@ company morale state, recent morale transitions, and per-unit prestige scores.
 - **WHEN** the player inspects the page
 - **THEN** no control SHALL allow editing morale or prestige directly
 
+### Requirement: Applied Outcome Time Domain
+
+The system SHALL treat `ICombatOutcome.capturedAt` as a wall-clock instant that records when the outcome was derived, and SHALL NOT compare it with a campaign date. When a combat outcome is applied to a campaign, the system SHALL record the in-game application day (`appliedOn`, the campaign date at application) on the entry it keeps in `recentlyAppliedOutcomes`, on every application path. Retention of applied outcomes SHALL be counted in calendar days from `appliedOn`. The field SHALL be additive: a save without it SHALL load, and a reader that does not know it SHALL ignore it.
+
+#### Scenario: A battle counts on an era campaign
+
+- **GIVEN** a campaign dated in an era far from the wall clock
+- **WHEN** a won battle derived with the production wall-clock `capturedAt` is applied and the morale processor runs
+- **THEN** company morale SHALL move up one step, and a lost battle SHALL move it down one step
+- **AND** the outcome SHALL remain in `recentlyAppliedOutcomes`
+
+#### Scenario: A battle counts on a new campaign's first day and on a lagging campaign
+
+- **GIVEN** a campaign created at the wall clock, or one whose date lags the wall clock
+- **WHEN** a battle fought after the campaign's current instant is applied
+- **THEN** it SHALL be counted once, however the campaign date compares with the wall clock
+
+#### Scenario: Applied outcomes are retained for 31 in-game days
+
+- **GIVEN** an outcome applied on day 0
+- **WHEN** the morale processor runs on day 31
+- **THEN** the outcome SHALL still be in `recentlyAppliedOutcomes`
+- **AND WHEN** it runs on day 32 the outcome SHALL be removed
+- **AND** the outcome SHALL be counted for morale once
+
+#### Scenario: An old save loads
+
+- **GIVEN** a save whose applied outcomes have no `appliedOn`
+- **WHEN** it is loaded
+- **THEN** each such entry SHALL be stamped with the loaded campaign's date, none SHALL be dropped, and `capturedAt` SHALL NOT be read to date it
+
+### Requirement: Single Open Refit Admission
+
+The refit owner SHALL define active as in-progress and open as proposed or active. The campaign action SHALL refuse a new order for a unit with an open order, an unowned unit, a stale campaign context or a guest mirror before mutation.
+
+#### Scenario: A proposed order reserves its unit
+
+- **GIVEN** a unit with a proposed or in-progress order
+- **WHEN** another order is committed for that unit
+- **THEN** the action SHALL refuse without mutation or dirty marking
+- **AND** completed and cancelled history SHALL NOT prevent a later order
+
+#### Scenario: Guest mirrors cannot author refits
+
+- **GIVEN** a guest campaign mirror
+- **WHEN** creation or cancellation is requested
+- **THEN** the action SHALL refuse before changing the mirror
+
+### Requirement: Refit Cancellation
+
+The system SHALL allow cancellation by order ID from either open status, changing only status to cancelled. Terminal or missing orders SHALL remain unchanged. Cancellation SHALL NOT create money, inventory or configuration changes.
+
+#### Scenario: Cancel work already started
+
+- **GIVEN** an in-progress order with recorded hours
+- **WHEN** the host cancels that order
+- **THEN** its status SHALL become cancelled with all other fields preserved
+- **AND** subsequent days SHALL neither advance it nor apply its target
+- **AND** the saved record SHALL retain the cancelled order
+
+### Requirement: Read-Safe Legacy Refit Conflicts
+
+The system SHALL load and round-trip all duplicate orders without silently deduplicating them. Multiple open orders for a unit SHALL pause that unit's refit progress and report a conflict until explicit cancellations leave one open order.
+
+#### Scenario: Resolve old duplicate orders explicitly
+
+- **GIVEN** a saved campaign with multiple open orders for one unit
+- **WHEN** the campaign loads and advances a day
+- **THEN** all those orders and their hours SHALL remain intact
+- **AND** other units' unconflicted refits SHALL continue
+- **WHEN** the player cancels orders by ID until one open order remains
+- **THEN** the remaining active order SHALL progress normally
+
+### Requirement: Refit Cancellation Surface
+
+The Mech Bay SHALL list every open order with progress and a Cancel Refit control. Guest controls SHALL be disabled. Labels SHALL use Title Case and messages SHALL be short sentence-case sentences, using existing bay styling. Save failures SHALL remain visible and retryable, without claiming durable success.
+
+#### Scenario: A refit save is retried
+
+- **GIVEN** an order was created or cancelled locally but persistence failed
+- **WHEN** the player retries saving
+- **THEN** the same order SHALL be saved without creating a second order
+- **AND** durable success SHALL be reported only after acknowledgement

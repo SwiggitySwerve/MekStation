@@ -1,8 +1,9 @@
 # Advisory tsrs typecheck side-check
 
-`tsrs Side-Check (advisory)` is an extra, non-required Ubuntu job in
-`pr-checks.yml`. It is outside the `Lint and Test` aggregator's `needs`, uses
-`continue-on-error: true`, and must stay outside branch protection. The existing
+The tsrs side-check is two extra, advisory steps at the end of the Ubuntu
+`Simulation Checks and Linux Pack` job in `pr-checks.yml`, so it runs only on code
+changes. Each step uses `continue-on-error: true`, so it never fails that job or
+`Lint and Test`, and it must stay outside branch protection. The existing
 `npm run typecheck` TS7 gate remains authoritative. The historical 32-check-name
 comparison in
 `openspec/planning/2026-09-12-roadmap-completion/evidence/p2cg1s-local-20261018.json`
@@ -15,7 +16,10 @@ editor, watch, emit, warm incremental, or Windows compatibility.
 
 ## Pin and behavior
 
-- Isolated install: `npm install --no-save --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tsrs" tsrs@0.18.0-ts7.1.0-dev.20260929`.
+- Isolated install: `npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund`.
+  `tools/tsrs/package-lock.json` pins `tsrs@0.18.0-ts7.1.0-dev.20260929` and its
+  native packages by version and integrity, with no live resolution; the root
+  lockfile is untouched.
 - Native package: `@tsrs/linux-x64-gnu`; binary SHA256:
   `d0bd720c20e9900764811bb0f36e46d2d56916d3048e768053919d40db02a194`.
 - `scripts/qc/tsrs-side-check.mjs` verifies both package versions and the native binary hash
@@ -49,14 +53,15 @@ dependency or lockfile is modified.
 Before bumping, repeat Linux clean and seeded diagnostic parity against the
 required TS7 version, measure cold timings, and independently verify the new
 native executable's SHA256. Update `TSRS_VERSION` and `TSRS_SHA256` in the script
-and the exact install version in the workflow together, then update this note
+and the exact version in `tools/tsrs/package.json` together, regenerating
+`tools/tsrs/package-lock.json` outside the repository and copying it in, then update this note
 and run `scripts/__tests__/tsrs-side-check.test.ts` plus the CI contract checks.
 Keep the check advisory until separately approved evidence supports adoption.
 
 Local Linux rerun, after the isolated install:
 
 ```sh
-node scripts/qc/tsrs-side-check.mjs "$RUNNER_TEMP/tsrs"
+node scripts/qc/tsrs-side-check.mjs tools/tsrs
 ```
 
 Windows rerun trigger: `npm view @tsrs/win32-x64` no longer returns E404. When

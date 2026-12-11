@@ -184,5 +184,9 @@
     "LA:4:CLERMediumPulseLaser": ["em_interference"],
     "LA:6:CLERMediumPulseLaser": ["em_interference"],
     "RA:4:CLERLargeLaser": ["em_interference"]
+  },
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
   }
 }

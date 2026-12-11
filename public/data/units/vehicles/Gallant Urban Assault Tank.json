@@ -8,7 +8,7 @@
   "era": "STAR_LEAGUE",
   "year": 2574,
   "tonnage": 70,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 3,

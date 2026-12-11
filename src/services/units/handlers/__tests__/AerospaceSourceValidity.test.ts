@@ -85,6 +85,23 @@ const ship = (overrides: Partial<Source> = {}): Source => ({
   transporters: ['crewquarters:42:0:1'],
   ...overrides,
 });
+it('charges no fighter SI mass above the derived default (Thrush Maximillian)', () => {
+  // TestAero.java:1099-1118, MegaMek 48fcb2f64: no fighter SI component.
+  const fighter: Source = {
+    unitType: 'AeroSpaceFighter',
+    tonnage: 25,
+    safeThrust: 15,
+    year: 3000,
+    type: 'IS Level 2',
+    armor: [0, 0, 0, 0],
+    rawTags: {},
+    structuralIntegrity: 15,
+  };
+  expect(aerospaceSourceWeight(fighter)).toBe(26.5);
+  expect(aerospaceSourceWeight({ ...fighter, structuralIntegrity: 3 })).toBe(
+    aerospaceSourceWeight(fighter),
+  );
+});
 it('rounds officers up after deducting bay personnel', () => {
   expect(
     validateAerospaceSource(
@@ -175,6 +192,33 @@ it('preserves Java flooring at the one-point ferro-aluminum boundary', () => {
     mass: 90,
     available: 1935,
   });
+});
+// ArmorType.forEntity:96-101 -> TechConstants.isClan:394-399 (MegaMek 48fcb2f64):
+// CLAN_UNOFFICIAL 10 and ALL_CLAN 12 are Clan; IS_TW_ALL 4 is not.
+it('weighs the armor technology level by TechConstants.isClan', () => {
+  const s = ship({
+    unitType: 'Dropship',
+    tonnage: 18000,
+    structuralIntegrity: 25,
+    motionType: 'Spheroid',
+    type: 'IS Level 3',
+    armorType: 19,
+    armor: [1936],
+  });
+  const is = sourceArmor(s);
+  const clan = sourceArmor({ ...s, type: 'Clan Level 3' });
+  expect(clan).not.toEqual(is);
+  for (const level of ['10', '12'])
+    expect(sourceArmor({ ...s, rawTags: { armor_tech_level: level } })).toEqual(
+      clan,
+    );
+  expect(
+    sourceArmor({
+      ...s,
+      type: 'Clan Level 3',
+      rawTags: { armor_tech_level: '4' },
+    }),
+  ).toEqual(is);
 });
 it.each(fixtures.rows.filter((r) => r.diagnostics.startsWith('Weight:')))(
   'includes the omitted native mass terms: $path',

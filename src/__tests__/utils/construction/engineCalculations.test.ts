@@ -120,12 +120,19 @@ describe('Engine Calculations', () => {
       expect(calculateEngineRating(100, 3)).toBe(300);
     });
 
-    it('should round to nearest 5', () => {
-      // 55 tons, walk MP 3 = 165, which is already multiple of 5
+    // MegaMekLab 62bf193 BMStructureTab.recalculateEngineRating (:618-622):
+    // `int rating = walkMP * (int) tonnage;` with no rounding for a standard cockpit, and
+    // `rating = (int) Math.ceil((rating * 1.2) / 5.0) * 5` for a primitive one.
+    it('multiplies walk by tonnage with no rounding for a standard cockpit', () => {
       expect(calculateEngineRating(55, 3)).toBe(165);
+      expect(calculateEngineRating(52, 3)).toBe(156);
+    });
 
-      // 52 tons, walk MP 3 = 156, rounds to 155
-      expect(calculateEngineRating(52, 3)).toBe(155);
+    it('rounds a primitive cockpit rating up to the next multiple of 5', () => {
+      // 45 x 4 = 180, x 1.2 = 216 -> 220 (Math.round would give 215).
+      expect(calculateEngineRating(45, 4, 'Primitive')).toBe(220);
+      // 55 x 3 = 165, x 1.2 = 198 -> 200.
+      expect(calculateEngineRating(55, 3, 'Primitive Industrial')).toBe(200);
     });
   });
 

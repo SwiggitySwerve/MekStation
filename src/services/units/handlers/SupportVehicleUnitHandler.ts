@@ -1,4 +1,3 @@
-import { getSupportVehicleMaxTonnage } from '@/services/construction/constructionConstants';
 /**
  * Support Vehicle Unit Handler
  *
@@ -8,12 +7,15 @@ import { getSupportVehicleMaxTonnage } from '@/services/construction/constructio
  *
  * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
+import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import {
   blkEquipmentBlockLocation,
   blkVehicleArmorLengthError,
   placeRejectedBlkVehicleArmor,
   resolveBlkVehicleArmor,
 } from '@/services/conversion/blkVehicleArmorLayout';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import {
   SuperHeavyVehicleLocation,
   VTOLLocation,
@@ -30,24 +32,23 @@ import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import {
   ISupportVehicle,
   IVehicleMountedEquipment,
-  SupportVehicleSizeClass,
 } from '@/types/unit/VehicleInterfaces';
-import {
-  getSupportVehicleBarArmorPoints,
-  getSupportVehicleMaxTotalArmor,
-} from '@/utils/construction/vehicle/armor';
+import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
+  getSupportVehicleSizeClass,
 } from '@/utils/construction/vehicle/engine';
 import {
   getPrimaryVehicleTurretConfiguration,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { vehicleEquipmentIntroYearErrors } from '@/utils/construction/vehicle/introYear';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
-import { validateSupportVehicleEquipment } from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
+import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
 import {
   AbstractUnitTypeHandler,
   createFailureResult,
@@ -58,13 +59,12 @@ import {
   UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
-  createValidationMessages,
   getRawTagNumber,
   getRawTagString,
-  getVehicleWeightClass,
   serializeConfigurationWithRulesLevel,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
+import { resolveNativeVehicleMounts } from './vehicleHandlerWeight';
 
 // ============================================================================
 // Constants
@@ -190,7 +190,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     const barRating = this.parseBarRating(rawTags);
 
     // Size class
-    const sizeClass = this.determineSizeClass(document.tonnage);
+    const sizeClass = getSupportVehicleSizeClass(document.tonnage, motionType);
 
     // Equipment
     const equipment = this.parseEquipment(document, errors);
@@ -198,8 +198,8 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     // Cargo capacity
     const cargoCapacity = this.parseCargoCapacity(document);
 
-    // Crew and passengers
-    const crewSize = document.crew || 1;
+    // Crew is derived in combineFields (support BLK files carry no crew the
+    // loader reads, STEP-4-ACCEPTANCE A); passengers are a source fact.
     const passengerCapacity = document.passengers || 0;
 
     // Tech ratings
@@ -255,7 +255,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
           ? undefined
           : getRawTagNumber(rawTags, 'baseChassisSponsonPintleWeight'),
       transporters: document.transporters ?? [],
-      crewSize,
       passengerCapacity,
       structuralTechRating,
       armorTechRating,
@@ -320,15 +319,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     key: string,
   ): number {
     return getRawTagNumber(rawTags, key);
-  }
-
-  /**
-   * Determine size class from tonnage
-   */
-  private determineSizeClass(tonnage: number): SupportVehicleSizeClass {
-    if (tonnage <= 5) return SupportVehicleSizeClass.SMALL;
-    if (tonnage <= 80) return SupportVehicleSizeClass.MEDIUM;
-    return SupportVehicleSizeClass.LARGE;
   }
 
   /**
@@ -401,17 +391,47 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<ISupportVehicle>,
   ): ISupportVehicle {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.SUPPORT_VEHICLE,
+      typeSpecificFields.motionType ?? '',
+    );
 
-    const unit = combineCommonUnitFields<ISupportVehicle>({
+    const combined = combineCommonUnitFields<ISupportVehicle>({
       commonFields,
       typeSpecificFields,
       idPrefix: 'support-vehicle',
       unitType: UnitType.SUPPORT_VEHICLE,
       weightClass,
     });
+    const unit = { ...combined, crewSize: this.deriveCrew(combined) };
     const weighted = { ...unit, totalWeight: this.calculateWeight(unit) };
     return withConstructionDiagnostics(weighted, this.validate(weighted));
+  }
+
+  /**
+   * Required crew from the one owner (Compute.getFullCrewSize, crew.ts), over
+   * the native mounts resolved as the handlers weigh them.
+   */
+  private deriveCrew(unit: ISupportVehicle): number | null {
+    const lookup = getEquipmentLookupService();
+    return deriveVehicleCrew(
+      {
+        ...unit,
+        engineType:
+          blkEngineName(unit.engineType) === 'NONE'
+            ? VehicleOnlyEngineType.NONE
+            : undefined,
+        equipment: resolveNativeVehicleMounts(
+          unit.equipment,
+          unit.techBase,
+          mapTechBaseMode(unit.techBase),
+        ),
+        turret: unit.turret ?? null,
+        secondaryTurret: null,
+      },
+      (id, isAmmo) => lookup.getMountedById(id, isAmmo === true),
+    );
   }
 
   /**
@@ -441,61 +461,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
   protected validateTypeSpecificRules(
     unit: ISupportVehicle,
   ): UnitValidationMessages {
-    const { errors, warnings, infos } = createValidationMessages();
-    errors.push(...validateSupportVehicleEquipment(unit));
-    errors.push(...vehicleEquipmentIntroYearErrors(unit));
-
-    // Tonnage validation by size class
-    if (unit.sizeClass === SupportVehicleSizeClass.SMALL && unit.tonnage > 5) {
-      errors.push('Small support vehicles cannot exceed 5 tons');
-    }
-    if (
-      unit.sizeClass === SupportVehicleSizeClass.MEDIUM &&
-      unit.tonnage > 80
-    ) {
-      errors.push('Medium support vehicles cannot exceed 80 tons');
-    }
-    const maxTonnage = getSupportVehicleMaxTonnage(unit.motionType);
-    if (unit.tonnage > maxTonnage) {
-      errors.push(
-        `${unit.motionType} support vehicles cannot exceed ${maxTonnage} tons`,
-      );
-    }
-
-    // BAR rating validation
-    if (unit.barRating < 1 || unit.barRating > 10) {
-      errors.push('BAR rating must be between 1 and 10');
-    }
-
-    // Armor validation
-    if (unit.armorLayoutError) errors.push(unit.armorLayoutError);
-    if (unit.totalArmorPoints > unit.maxArmorPoints) {
-      errors.push(
-        `Total armor (${unit.totalArmorPoints}) exceeds maximum (${unit.maxArmorPoints})`,
-      );
-    }
-    // TestEntity.correctArmorOverAllocation: the points must fit the armor
-    // tonnage they weigh (BAR armor types 43-51 are BAR 2-10); points over the
-    // limit are already reported above
-    if (
-      unit.armorType >= 43 &&
-      unit.armorType <= 51 &&
-      unit.totalArmorPoints <= unit.maxArmorPoints
-    ) {
-      const available = getSupportVehicleBarArmorPoints(
-        unit.totalArmorPoints,
-        unit.barRating,
-        unit.armorTechRating,
-        unit.tonnage < 5, // RoundWeight.usesKilogramStandard: Small support
-        unit.maxArmorPoints,
-      );
-      if (unit.totalArmorPoints > available) {
-        errors.push(
-          `Armor allocated (${unit.totalArmorPoints}) exceeds the ${available} points its armor tonnage provides`,
-        );
-      }
-    }
-
+    const { errors, warnings, infos } = validateVehicleSourceRules(unit);
     const unresolved = computeSupportVehicleWeight(
       unit,
       createSupportRegistryMass(unit.techBase),
@@ -537,36 +503,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     }
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate support vehicle cost
-   */
-  protected calculateTypeSpecificCost(unit: ISupportVehicle): number {
-    // Support vehicles are cheaper than combat vehicles
-    let cost = 0;
-
-    // Base chassis cost
-    cost += unit.tonnage * 5000;
-
-    // Engine cost (if mobile)
-    if (unit.movement.cruiseMP > 0) {
-      const engineRating = computeStoredVehicleEngineRating(
-        unit.tonnage,
-        unit.movement.cruiseMP,
-        unit.motionType,
-        true,
-      );
-      cost += engineRating * 2000;
-    }
-
-    // Armor cost (cheaper BAR armor)
-    cost += unit.totalArmorPoints * 5000 * (unit.barRating / 10);
-
-    // Cargo capacity cost
-    cost += unit.cargoCapacity * 1000;
-
-    return Math.round(cost);
   }
 }
 

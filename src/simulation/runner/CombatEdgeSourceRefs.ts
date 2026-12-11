@@ -95,7 +95,7 @@ export const MEKSTATION_EDGE_MASC_SUPERCHARGER_SOURCE_REFS = [
   ),
   edgeMekStationRef(
     'MekStation runner PSR tests prove edge_when_masc_fails rerolls failed MASC and Supercharger checks, spends Edge, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes.',
-    'src/simulation/runner/__tests__/psrPhase.behavior.05.test.ts#L53-L108',
+    'src/simulation/runner/__tests__/psrPhase.behavior.05.fragment.ts#L53-L108',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

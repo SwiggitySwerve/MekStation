@@ -223,5 +223,9 @@
   },
   "mulId": 344,
   "role": "Striker",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
+  }
 }

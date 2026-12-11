@@ -11,6 +11,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
+import {
+  assertPortNotReserved,
+  avoidReservedPort,
+} from '../src/lib/server/reservedPorts.js';
+import {
+  SERVER_RUNTIME_BUNDLE_DIR,
+  SERVER_RUNTIME_BUNDLES,
+} from '../src/lib/server/serverRuntimeBundles.js';
+
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const PLAYER_ID_PREFIX = 'pid_';
@@ -41,8 +50,11 @@ function getArg(name) {
   return arg ? arg.slice(prefix.length) : null;
 }
 
-const defaultPort = 3700 + (process.pid % 1000);
-const port = Number.parseInt(process.env.PORT ?? String(defaultPort), 10);
+const defaultPort = avoidReservedPort(3700 + (process.pid % 1000));
+const port = assertPortNotReserved(
+  Number.parseInt(process.env.PORT ?? String(defaultPort), 10),
+  'PORT',
+);
 const host =
   process.env.HOSTNAME && process.env.HOSTNAME !== '0.0.0.0'
     ? process.env.HOSTNAME
@@ -157,6 +169,11 @@ function assertHydratedStandaloneServer() {
     'index.json',
   );
 
+  // Without these the server compiles its TypeScript at start (slow first start).
+  const prebuiltRuntimePaths = Object.values(SERVER_RUNTIME_BUNDLES).map(
+    ({ output }) => path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR, output),
+  );
+
   for (const filePath of [
     serverPath,
     configPath,
@@ -164,6 +181,7 @@ function assertHydratedStandaloneServer() {
     wsPath,
     sourcePath,
     battleMechCatalogPath,
+    ...prebuiltRuntimePaths,
   ]) {
     if (!fs.existsSync(filePath)) {
       throw new Error(
@@ -611,7 +629,7 @@ function waitExit(child,ms) { return new Promise((resolve,reject)=>{ if(child.ex
 // prettier-ignore
 async function stopChild(child,port) { if(child.pid&&process.platform==='win32') spawnSync('taskkill',['/pid',String(child.pid),'/t','/f'],{stdio:'ignore'}); else if(child.pid) child.kill('SIGTERM'); await waitExit(child,5000); await bindPort(port); }
 // prettier-ignore
-function withoutHostMode(base,overlay) { const env={...base,...overlay}; if(!Object.hasOwn(overlay,'HOSTNAME')) delete env.HOSTNAME; if(!Object.hasOwn(overlay,'NODE_ENV')) delete env.NODE_ENV; return env; }
+function withoutHostMode(base,overlay) { const env={...base,...overlay}; if(!Object.hasOwn(overlay,'HOSTNAME')) delete env.HOSTNAME; if(!Object.hasOwn(overlay,'NODE_ENV')) delete env.NODE_ENV; delete env.MEKSTATION_CONTAINER_LISTEN; return env; }
 // prettier-ignore
 function waitReady(child,requestedPort) { const parser=createReadyParser(requestedPort); return new Promise((resolve,reject)=>{ const timer=setTimeout(()=>reject(new Error('ready timeout')),60_000); const onData=(chunk)=>{ try { const ready=parser.push(chunk); if(ready){ clearTimeout(timer); child.stdout.off('data',onData); resolve(ready); } } catch(error) { clearTimeout(timer); reject(error); } }; child.stdout.on('data',onData); child.once('exit',(code)=>{ clearTimeout(timer); reject(new Error(`exited ${code}`)); }); }); }
 // prettier-ignore

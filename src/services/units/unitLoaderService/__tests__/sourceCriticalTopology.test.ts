@@ -48,10 +48,22 @@ it.each([
 ] as const)(
   '%s keeps identity and rear mounting',
   (token, lookupToken, isRearMounted) => {
-    expect(parseCriticalSlotToken(token)).toEqual({
+    expect(parseCriticalSlotToken(token)).toMatchObject({
       lookupToken,
       isRearMounted,
     });
+  },
+);
+
+it.each([
+  ['ISERPPC', false],
+  ['ISERPPC (ARMORED)', true],
+  ['ISERPPC (R) (OMNIPOD) (ARMORED)', true],
+  ['ISERPPC (ARMORED) suffix', false],
+] as const)(
+  '%s exposes its native armored suffix as %s',
+  (token, isArmored) => {
+    expect(parseCriticalSlotToken(token).isArmored).toBe(isArmored);
   },
 );
 

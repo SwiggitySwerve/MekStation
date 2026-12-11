@@ -14,7 +14,6 @@
  * Uses CSS-based responsive display (md: breakpoint) for smooth transitions
  * without layout shift on resize.
  *
- * @spec openspec/changes/pwa-implementation-tasks.md - Phase 3.3
  * @spec openspec/specs/customizer-responsive-layout/spec.md
  */
 
@@ -71,7 +70,7 @@ export interface ResponsiveLoadoutTrayProps {
   /** Whether this is an OmniMech */
   isOmni?: boolean;
   /** Unit stats for mobile status bar */
-  mobileStats?: MobileLoadoutStats;
+  mobileStats: MobileLoadoutStats;
 }
 
 // =============================================================================
@@ -176,7 +175,6 @@ export function ResponsiveLoadoutTray({
         <BottomSheetTray
           openRequest={openRequest}
           equipment={equipment}
-          equipmentCount={equipmentCount}
           onRemoveEquipment={onRemoveEquipment}
           onRemoveAllEquipment={onRemoveAllEquipment}
           selectedEquipmentId={selectedEquipmentId}

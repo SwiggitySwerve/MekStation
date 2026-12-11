@@ -215,6 +215,168 @@ function seqOf(events: readonly unknown[]): number[] {
 }
 
 describe('multiplayer client', () => {
+  it.each(['replay', 'live', 'queued-live'] as const)(
+    'refuses a future %s seed before delivery, receipts or readiness',
+    (path) => {
+      const f = makeMockSocketFactory();
+      const client = connect(
+        'ws://localhost/x',
+        'm1',
+        { playerId: 'p1', token: 'tok' },
+        { socketFactory: f.factory },
+      );
+      const delivered = jest.fn();
+      const ready = jest.fn();
+      const errors = jest.fn();
+      client.on('event', delivered);
+      client.on('ready', ready);
+      client.on('error', errors);
+      f.lastSocket().fireOpen();
+      if (path === 'live') finishReplay(f);
+      ready.mockClear();
+      const ts = nowIsoForTest();
+      const event = {
+        id: 'created',
+        sequence: 0,
+        type: 'game_created',
+        payload: { replayFidelityVersion: 3 },
+      };
+      if (path === 'replay') {
+        f.lastSocket().inject({
+          kind: 'ReplayStart',
+          matchId: 'm1',
+          ts,
+          fromSeq: 0,
+          totalEvents: 1,
+        });
+        f.lastSocket().inject({
+          kind: 'ReplayChunk',
+          matchId: 'm1',
+          ts,
+          events: [event],
+          deliverySequences: [0],
+        });
+      } else {
+        f.lastSocket().inject({
+          kind: 'Event',
+          matchId: 'm1',
+          ts,
+          event,
+          deliverySequence: 0,
+        });
+      }
+      f.lastSocket().inject({
+        kind: 'ReplayEnd',
+        matchId: 'm1',
+        ts,
+        toSeq: 0,
+        toDeliverySequence: 0,
+      });
+      expect(delivered).not.toHaveBeenCalled();
+      expect(ready).not.toHaveBeenCalled();
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'PROTOCOL_VIOLATION',
+          reason: expect.stringContaining('reload-required:'),
+        }),
+      );
+      expect(deliveryAcksOn(f.lastSocket())).toEqual([]);
+      expect(client.lastSeq()).toBe(-1);
+      expect(client.lifecycle()).toMatchObject({
+        ready: false,
+        reconnectScheduled: false,
+      });
+      jest.advanceTimersByTime(60_000);
+      expect(f.socketsCreated).toBe(1);
+      expect(f.lastSocket().readyState).toBe(3);
+      client.close();
+    },
+  );
+
+  it('keeps a server reload refusal terminal even if Close and ReplayEnd are already queued', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    const errors = jest.fn();
+    const closed = jest.fn();
+    const ready = jest.fn();
+    client.on('error', errors);
+    client.on('close', closed);
+    client.on('ready', ready);
+    f.lastSocket().fireOpen();
+    const refusal = {
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      code: 'PROTOCOL_VIOLATION',
+      reason: 'reload-required: Reload this tab to open this match.',
+    };
+    f.lastSocket().inject({ ...refusal, kind: 'Error' });
+    f.lastSocket().inject({ ...refusal, kind: 'Close' });
+    finishReplay(f);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(ready).not.toHaveBeenCalled();
+    expect(client.lifecycle()).toMatchObject({
+      ready: false,
+      reconnectScheduled: false,
+    });
+    client.close();
+  });
+
+  it('keeps a legacy client ready without opponent refusals and settles only its own reply', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory, reconnect: false },
+    );
+    const socket = f.lastSocket();
+    socket.fireOpen();
+    socket.inject({
+      kind: 'ReplayStart',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      fromSeq: 0,
+      toSeq: -1,
+      totalEvents: 0,
+    });
+    socket.inject({ kind: 'ReplayEnd', matchId: 'm1', ts: nowIsoForTest() });
+    client.send({ kind: 'AdvancePhase' });
+    const [intentId] = intentIdsOn(socket);
+    const errors: unknown[] = [];
+    client.on('error', (error) => {
+      errors.push(error);
+    });
+    const before = client.lifecycle();
+    // The opponent's refused intent produces no traffic here. Ordinary heartbeat continues.
+    socket.inject({ kind: 'Heartbeat', matchId: 'm1', ts: nowIsoForTest() });
+    expect(client.lifecycle()).toEqual(before);
+    expect(client.isReady()).toBe(true);
+    expect(errors).toEqual([]);
+    socket.inject({
+      kind: 'Error',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      code: 'INVALID_INTENT',
+      reason: 'Intent could not be applied.',
+      intentId,
+    });
+    expect(client.lifecycle().pendingIntentCount).toBe(0);
+    expect(client.isReady()).toBe(true);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        code: 'INVALID_INTENT',
+        reason: 'Intent could not be applied.',
+      }),
+    ]);
+    client.close();
+  });
+
   it('U4 settles only the answered lobby intent before notifying listeners', () => {
     const f = makeMockSocketFactory();
     const client = connect(

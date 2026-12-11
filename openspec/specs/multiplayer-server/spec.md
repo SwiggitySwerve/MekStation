@@ -1045,8 +1045,6 @@ The server SHALL bind actor, match, branch, command kind, and payload digest to 
 - **THEN** the server SHALL return the original receipt and committed event range
 - **AND** it SHALL not apply or publish the command a second time
 
-
-
 ### Requirement: Roster membership with observer seats
 
 For a match with no playing seats (absent seats, an empty array, or only spectator seats), the server SHALL continue deriving playing membership from the durable playerIds roster. Spectator occupants SHALL derive their own membership from spectator seats and SHALL own no forces. A playing-seat grid SHALL preserve the existing seat membership and lobby invitee rules. A rostered player SHALL NOT register as a spectator in a roster-mode match; POST spectate SHALL return 409 without changing the match.
@@ -1079,3 +1077,410 @@ The first side assignment for a player SHALL determine that player's side; entri
 - AND neither opposing player nor a spectator receives it before reveal
 
 This is a match-wire sealed delivery rule. It does not change the separate fog LOS ownership model, grant membership from side assignments, or grant per-unit command authority.
+
+### Requirement: Match status changes follow one transition table
+
+The server SHALL define match status as exactly `lobby`, `active` and `completed`
+in one list that the store type and the `LobbyUpdated` wire enum derive from.
+A status write SHALL be legal only as `lobby -> active`, `lobby -> completed`,
+`active -> completed`, or a same-status write. `completed` SHALL be terminal.
+Both match stores SHALL enforce this in the single metadata patch writer used by
+`updateMatchMeta` and `closeMatch`, and SHALL reject an illegal edge with a typed
+error before any field is merged or persisted. `createMatch` and the prepared
+create SHALL accept only `lobby` and `active`, and SHALL store nothing when they
+refuse. The SQLite `status` column SHALL always equal `meta_json.status`.
+
+#### Scenario: A completed match is not reopened
+
+- **GIVEN** a match that has completed
+- **WHEN** any writer patches its status to `active` or `lobby`
+- **THEN** the store SHALL reject the write and the stored metadata SHALL be unchanged
+
+#### Scenario: A match cannot be created finished
+
+- **WHEN** a caller creates a match with status `completed`
+- **THEN** the store SHALL reject it, store no row, and release any create hold
+
+### Requirement: A lobby intent that loses a status race is refused visibly
+
+The host SHALL answer a lobby intent whose metadata write is rejected because the
+match status changed after the handler read it with an `INVALID_INTENT` error
+frame carrying the originating intentId, and SHALL log the refused edge. It SHALL
+NOT broadcast `LobbyUpdated` or change the stored status.
+
+#### Scenario: LaunchMatch races completion
+
+- **GIVEN** the host reads a launchable lobby and the match completes before the write
+- **WHEN** the LaunchMatch metadata write runs
+- **THEN** the host SHALL return `INVALID_INTENT` for that intent and the match SHALL stay `completed`
+
+### Requirement: Automatic cleanup keeps the live host's own spectator seat
+
+The server SHALL release a spectator seat during automatic cleanup, meaning the
+last-socket detach and the boot sweep, only when that seat is not held by the
+match's `hostPlayerId` or the match is completed. While the match is live, the seat
+a co-op campaign GM host holds SHALL survive a detach in every match status, SHALL
+keep that GM a match member, and SHALL leave the host privilege with the GM when
+host migration is refused for a campaign GM. A viewer's seat SHALL still be
+released. The rule SHALL apply to automatic cleanup only: it SHALL NOT change the
+seat removal primitives, explicit close (`DELETE`, `closeMatch`), or the removal of
+a completed match.
+
+#### Scenario: The GM's socket drops in an active match
+
+- **GIVEN** an active co-op campaign match whose GM holds a spectator seat
+- **WHEN** the GM's last socket detaches
+- **THEN** the GM's seat and membership SHALL remain and the GM SHALL be able to bind again
+- **AND** `hostPlayerId` SHALL remain the GM
+
+#### Scenario: A viewer leaves beside the GM
+
+- **GIVEN** a registered viewer and the GM both hold spectator seats
+- **WHEN** the viewer's last socket detaches
+- **THEN** only the viewer's seat SHALL be released
+
+#### Scenario: The match is over
+
+- **GIVEN** a completed match whose GM still holds a spectator seat
+- **WHEN** the GM's last socket detaches
+- **THEN** the GM's seat SHALL be released like any other spectator seat
+
+#### Scenario: Explicit close
+
+- **GIVEN** a live match with a GM bound
+- **WHEN** the match is closed through `DELETE` or `closeMatch`
+- **THEN** the match SHALL be completed, the GM's socket SHALL be closed, and a later bind SHALL be refused as an unknown match
+
+### Requirement: Match metadata writes are compare-and-swap on a revision
+
+The server SHALL stamp every metadata write made through `updateMatchMeta`,
+`updateMatchMetaIf` and `closeMatch` with the next value of an optional revision
+held only in `meta_json`, where a row without one reads as 0, and SHALL leave the
+revision alone on an event append. `updateMatchMetaIf` SHALL apply its patch only
+when the stored revision equals the expected revision, and SHALL otherwise answer
+a conflict carrying the current metadata and write nothing. The durable store
+SHALL also refuse to overwrite a row that changed after it was read, even when the
+revision is unchanged. An illegal status edge SHALL still be refused.
+
+#### Scenario: A stale writer is told it lost
+
+- **GIVEN** a writer read the metadata at revision 0 and another write has since landed
+- **WHEN** the first writer applies its patch at revision 0
+- **THEN** the store SHALL answer a conflict with the current metadata and change nothing
+
+#### Scenario: A row from before the revision existed
+
+- **GIVEN** a stored row whose `meta_json` has no revision
+- **WHEN** a writer applies a patch at revision 0
+- **THEN** the patch SHALL be stored with revision 1 and the seats and status SHALL be unchanged
+
+### Requirement: Seat writers merge concurrent changes instead of overwriting them
+
+The server SHALL write seats, rosters and spectator removal only through one guarded
+writer that derives the patch from the metadata it read, stores it at the revision it
+read, and on a conflict derives again from the winning metadata, a bounded number of
+times, before answering busy. Derivations SHALL be free of side effects. A lobby
+intent SHALL be admitted by status against the metadata at write time, and the
+`LobbyUpdated` it broadcasts SHALL carry the stored metadata. MarkSeatAi SHALL drop
+its pending entry only after its seat write is applied.
+
+#### Scenario: Two registrations overlap
+
+- **GIVEN** two viewers register as spectators while the first is still bootstrapping its profile
+- **WHEN** both requests finish
+- **THEN** both spectator seats SHALL exist with distinct slot ids
+
+#### Scenario: A seat is taken while another intent is being stored
+
+- **GIVEN** a lobby intent has read the seats and another writer seats a player before it writes
+- **WHEN** the intent is stored
+- **THEN** the stored seats and the broadcast SHALL contain both changes
+
+#### Scenario: The match completes during a spectator registration
+
+- **GIVEN** a spectator registration is awaiting its profile bootstrap
+- **WHEN** the match completes before the seat is written
+- **THEN** the registration SHALL be refused with 409 and no spectator seat SHALL be added
+
+#### Scenario: A retry still finds the pending seat
+
+- **GIVEN** a pending disconnected human seat and a concurrent metadata write that forces MarkSeatAi to derive again
+- **WHEN** the host submits MarkSeatAi
+- **THEN** the seat SHALL become AI and its pending entry SHALL be cleared once
+
+### Requirement: Lobby seat mutations respect match lifecycle
+
+The server SHALL accept OccupySeat, LeaveSeat, ReassignSeat, SetAiSlot,
+SetHumanSlot, SetReady and LaunchMatch only in lobby status. MarkSeatAi SHALL
+require active status and exactly a pending, occupied human seat. ForfeitMatch
+SHALL retain lobby/active availability and SHALL reject completed status.
+Rejections SHALL preserve seats, status and engine events and correlate the
+originating intentId. SetAiSlot SHALL reject spectator seats. Lobby routing and
+engine exclusion SHALL derive from one exhaustive typed intent classification.
+
+#### Scenario: Host attempts to change running seats
+
+- **GIVEN** an active or completed match
+- **WHEN** the host submits a lobby seat setup or launch intent
+- **THEN** the server SHALL reject it without changing metadata or events
+
+#### Scenario: Host replaces a disconnected human
+
+- **GIVEN** an active match with an occupied human seat on the pending tracker
+- **WHEN** the host submits MarkSeatAi for that seat
+- **THEN** the server SHALL convert the seat to AI and clear its pending entry
+- **AND** connected humans, empty seats, AI seats and spectators SHALL be rejected
+
+### Requirement: Detached spectators release durable capacity
+
+The server SHALL remove a spectator seat after that viewer's final socket
+detaches. Removal SHALL run through the serialized host command queue and SHALL
+recheck for reattachment before writing metadata. Playing seats and campaign
+membership SHALL remain unchanged. Viewer delivery cursors and acknowledgements
+SHALL remain keyed to authenticated identity across detachment and restart.
+New spectators SHALL receive an unoccupied slot id even after a middle seat leaves.
+
+#### Scenario: Final socket leaves
+
+- **GIVEN** a registered spectator with one socket
+- **WHEN** the socket detaches and the queued removal completes
+- **THEN** the durable spectator seat SHALL be removed and capacity released
+- **AND** restart SHALL preserve the removal and retained delivery receipts
+
+#### Scenario: Viewer reconnects during removal
+
+- **GIVEN** the final socket detached and removal is waiting in the queue or reading metadata
+- **WHEN** another socket for that viewer attaches before the metadata write
+- **THEN** the spectator seat SHALL survive
+
+#### Scenario: Another spectator fills a vacant middle slot
+
+- **GIVEN** the spectator cap was reached and a middle spectator departed
+- **WHEN** another viewer registers through REST
+- **THEN** registration SHALL succeed with a unique slot id
+
+### Requirement: Match Pause Reasons
+
+The authoritative server SHALL tell every attached socket why a match is paused. `MatchPaused` SHALL carry a required `reason` of `peer-pending`, `gm-absent` or `opponent-fault`, chosen as the active cause with the highest precedence, from `opponent-fault` down to `peer-pending`. It SHALL list every pending seat in `pendingSlots` and SHALL carry the grace fields only while a seat is pending. The server SHALL broadcast a new `MatchPaused` snapshot whenever the set of active causes changes and SHALL broadcast `MatchResumed` only when no cause remains. The server SHALL send the current snapshot to each socket that joins a paused match. A refused engine intent SHALL name the active cause. Pause frames SHALL NOT be persisted or replayed.
+
+#### Scenario: Opponent fault is announced
+
+- **GIVEN** an active co-op mission whose server opponent command fails
+- **WHEN** the server stops the opponent
+- **THEN** every attached socket SHALL receive `MatchPaused` with `reason: 'opponent-fault'` and no pending seats
+
+#### Scenario: GM absence is announced and cleared
+
+- **GIVEN** an active co-op mission
+- **WHEN** the campaign GM disconnects and later reconnects
+- **THEN** players SHALL receive `MatchPaused` with `reason: 'gm-absent'` and then `MatchResumed`
+
+#### Scenario: A rejoin does not resume a match still waiting for the GM
+
+- **GIVEN** a match paused for a pending seat while the campaign GM is absent
+- **WHEN** the pending player rejoins
+- **THEN** the server SHALL broadcast a `gm-absent` snapshot
+- **AND** the server SHALL NOT broadcast `MatchResumed`
+
+#### Scenario: A late joiner learns of the pause
+
+- **GIVEN** a paused match
+- **WHEN** a player or spectator joins
+- **THEN** that socket SHALL receive the current `MatchPaused` snapshot after its replay and lobby frames
+
+### Requirement: Opponent Fault Exit
+
+A faulted server opponent SHALL keep the match paused until an explicit exit. A `SessionJoin` from a seated participant SHALL clear the fault and retry the opponent once; success SHALL resume the match when no other cause remains, and a repeated failure SHALL pause it again with `opponent-fault`. A spectator join SHALL NOT retry. A successful `ForfeitMatch` SHALL end the pause and broadcast `MatchResumed`. A refused `ForfeitMatch` SHALL leave every pause cause in place. The server SHALL NOT end a faulted match through the legacy abort path.
+
+#### Scenario: Seated rejoin retries the opponent
+
+- **GIVEN** a match paused by an opponent fault whose cause has cleared
+- **WHEN** a seated participant rejoins
+- **THEN** the opponent turn SHALL commit exactly once
+- **AND** the server SHALL broadcast `MatchResumed`
+
+#### Scenario: Spectator join leaves the fault latched
+
+- **GIVEN** a match paused by an opponent fault
+- **WHEN** a spectator joins
+- **THEN** the opponent SHALL NOT be retried
+- **AND** the spectator SHALL receive the `opponent-fault` snapshot
+
+#### Scenario: Refused forfeit keeps the pause
+
+- **GIVEN** a match paused for a pending seat
+- **WHEN** a non-host sends `ForfeitMatch`
+- **THEN** the match SHALL remain paused and engine intents SHALL still be refused
+
+### Requirement: Match stores own lobby invitation lifecycle
+
+Match stores SHALL retain a normalized room code only for lobby metadata.
+Creating, updating or closing a non-lobby match SHALL clear roomCode from
+metadata and the lookup index. A seat leave that keeps lobby status SHALL retain
+the code. An explicit null patch SHALL clear the code.
+
+#### Scenario: Match leaves the lobby
+
+- **GIVEN** a lobby with an invitation code
+- **WHEN** its status becomes active or completed
+- **THEN** metadata SHALL omit the code and lookup SHALL no longer resolve it
+- **AND** a later match SHALL be able to reuse the code safely
+
+### Requirement: Lobby invitation codes have one owner
+
+Stores SHALL reject normalized duplicate lobby codes without partial mutation.
+The creation service SHALL retry only RoomCodeCollisionError and SHALL attempt
+creation at most five times, preserving match identity while regenerating codes.
+
+#### Scenario: Generated invitation collides
+
+- **GIVEN** a generated code already belongs to another lobby
+- **WHEN** a match is created
+- **THEN** creation SHALL retry with a fresh code
+- **AND** unrelated failures SHALL propagate without retry
+
+### Requirement: Existing match files repair invitation ownership before recovery
+
+The durable store SHALL backfill its own SQLite file before exposing boot reads.
+It SHALL clear stale non-lobby codes and normalize lobby codes. Duplicate codes
+SHALL retain the earliest created_at row, breaking ties by match_id; other rows
+SHALL lose only their codes. A partial UNIQUE index SHALL enforce lobby ownership.
+Reapplication SHALL preserve rows and report zero additional cleared codes.
+
+#### Scenario: Restart with legacy duplicate invitations
+
+- **GIVEN** a match file containing duplicate lobby codes and stale active codes
+- **WHEN** DurableMatchStore opens before match and campaign recovery reads
+- **THEN** first reads SHALL show cleared active metadata and one duplicate owner
+- **AND** seats, events and other row fields SHALL be preserved
+
+### Requirement: DELETE closes matches without a live host
+
+An authorized DELETE SHALL close the store through the registry even when no
+host exists. Repeated deletion SHALL remain idempotent.
+
+#### Scenario: Hostless lobby is deleted
+
+- **GIVEN** a lobby persisted without a live host
+- **WHEN** its host deletes it
+- **THEN** it SHALL become completed with no metadata code or resolving invite
+
+### Requirement: Boot recovery releases crash-leftover spectator seats
+
+The server SHALL release every viewer's spectator seat of every active match during
+the full boot recovery pass, because no socket survives a restart, and SHALL do so
+through the guarded seat writer so the release is revision-checked. The seat the
+co-op GM host holds SHALL be kept, since it is that GM's match membership. The
+release SHALL leave playing seats, the roster, side assignments, match status and
+retained viewer delivery cursors unchanged, SHALL write nothing for a match without a spectator
+seat, and SHALL NOT stop recovery of other matches when one release fails. A
+recovery scoped to a single match id SHALL NOT release spectator seats.
+
+#### Scenario: A crash left spectators behind
+
+- **GIVEN** an active match whose persisted seats include spectator seats and no sockets
+- **WHEN** the server boots and runs the full recovery pass
+- **THEN** every spectator seat SHALL be gone and the playing seats SHALL be unchanged
+
+#### Scenario: A co-op GM sits in a spectator seat
+
+- **GIVEN** an active co-op campaign match whose GM host holds a spectator seat beside registered viewers
+- **WHEN** the server boots and runs the full recovery pass
+- **THEN** the viewers' seats SHALL be gone and the GM's seat and match membership SHALL remain
+
+#### Scenario: A co-op host is rebuilt at runtime
+
+- **GIVEN** a spectator has registered for an active match and not yet attached
+- **WHEN** recovery runs scoped to that match id
+- **THEN** the spectator seat SHALL remain
+
+#### Scenario: Lobby and completed matches
+
+- **GIVEN** lobby and completed matches that carry a spectator seat
+- **WHEN** the full recovery pass runs
+- **THEN** their metadata SHALL be unchanged
+
+### Requirement: A refused spectator registers again once and resumes
+
+The spectate page SHALL register again, once, when its socket is refused with
+`AUTH_REJECTED`, and SHALL then rebind so the viewer resumes without a page reload.
+It SHALL allow at most one such registration between two successful binds, SHALL
+NOT register for any other close, and SHALL show a registration the server refuses
+as an error without retrying.
+
+#### Scenario: The server restarted and released the seat
+
+- **GIVEN** a spectator is watching and the server restarts, releasing their seat
+- **WHEN** the reconnect is refused with `AUTH_REJECTED`
+- **THEN** the page SHALL register once, rejoin the session and drain the replay
+
+#### Scenario: Registration is refused
+
+- **GIVEN** the match completed while the viewer was disconnected
+- **WHEN** the page registers again and the server answers 409
+- **THEN** the page SHALL show "Cannot spectate" with the server's reason and open no further socket
+
+#### Scenario: The rebind is refused too
+
+- **GIVEN** a registration was accepted but the rebind is refused again
+- **WHEN** no successful bind has happened since
+- **THEN** the page SHALL NOT register a third time
+
+### Requirement: The runner wire-intent lists follow the intent table routes
+
+The repository SHALL fail its tests when the runner's engine wire-intent list differs
+from the intent table's engine-routed kinds, or its non-combat list differs from the
+table's lobby-routed and rewind-routed kinds.
+
+#### Scenario: A kind is dropped from a runner list
+
+- **GIVEN** a wire intent kind present in the intent table
+- **WHEN** it is missing from the runner list for its route
+- **THEN** the multiplayer intent-table test SHALL fail
+
+### Requirement: Private intent refusals
+The server SHALL send an intent refusal only to the connection that submitted that intent. It SHALL NOT publish a refusal frame, intent ID or refusal notification to any other player, spectator or second connection belonging to the sender. Successful event and lobby publication, existing fatal infrastructure shutdown, reconnect recovery and fog admission SHALL retain their existing behavior.
+
+#### Scenario: Refused player command
+- **GIVEN** two players and a spectator attached to a hosted match
+- **WHEN** one player submits an intent refused by an integrity, authorization, lifecycle or engine gate
+- **THEN** only the submitting connection SHALL receive the Error with its intent ID
+- **AND** other connections SHALL receive no frame from that refusal
+- **AND** the rejection audit SHALL be attempted before the reply where the existing audit applies
+
+#### Scenario: Refused spectator or lobby command
+- **GIVEN** attached players and a spectator
+- **WHEN** a spectator intent, lobby mutation, branch admission or commit-path (`commitJournalAuthorityCommand`) command is refused
+- **THEN** the refusal SHALL be addressed only to the submitting connection
+- **AND** successful lobby transitions SHALL still publish LobbyUpdated
+
+### Requirement: Fixed refusal diagnostics
+Every hosted intent refusal SHALL use an existing protocol code and fixed wording owned by the server refusal module. Raw engine, authorization and persistence diagnostics SHALL be logged server-side with match ID and intent ID and SHALL NOT appear on any wire frame. Generic INVALID_INTENT and AUTH_REJECTED wording SHALL NOT distinguish hidden-state causes.
+
+#### Scenario: Engine exception
+- **GIVEN** an engine throws a diagnostic containing private state
+- **WHEN** the host refuses the intent
+- **THEN** the sender SHALL receive INVALID_INTENT with fixed wording
+- **AND** the raw diagnostic SHALL appear only in the server logger
+
+#### Scenario: Existing client receives no opponent refusal
+- **GIVEN** an existing client with only its own pending intents
+- **WHEN** another player's intent is refused without broadcasting
+- **THEN** its readiness, pending intents and replay cursor SHALL remain unchanged
+- **AND** the sender's refusal SHALL still settle that sender's pending intent
+
+#### Scenario: Unit existence probes
+- **GIVEN** a socket submits a unit-scoped command for an unknown or foreign unit
+- **WHEN** the unit guard refuses that command
+- **THEN** both cases SHALL receive the same INVALID_INTENT code and fixed wording
+- **AND** the response SHALL NOT identify whether the unit exists
+
+#### Scenario: Submitting connection is replaced before refusal
+- **GIVEN** an intent is queued and its submitting connection is released before the server refuses it
+- **WHEN** the refusal is durably audited
+- **THEN** the old connection key SHALL deliver the refusal to no live connection
+- **WHEN** the sender reconnects and finishes replay
+- **THEN** the client SHALL resend the unanswered envelope with the same command identity as the already rejected audit row
+- **AND** the same refusal SHALL go only to the replacement connection
+- **AND** exactly one audit row SHALL remain and the sender's pending intent count SHALL reach zero
+- **AND** the sender's error callback SHALL receive INVALID_INTENT with the fixed wording

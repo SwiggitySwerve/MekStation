@@ -8,7 +8,7 @@
   "era": "AGE_OF_WAR",
   "year": 2500,
   "tonnage": 0.25,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 5,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "BATTERY",
-    "rating": 0
+    "rating": 1.25
   },
   "armor": {
     "type": "BAR",

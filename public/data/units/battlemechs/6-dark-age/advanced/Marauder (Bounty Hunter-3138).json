@@ -195,5 +195,9 @@
   "source": "RG06,RGv1",
   "weaponQuirks": {
     "RT:3:CLGaussRifle": ["exposed_linkage"]
+  },
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
   }
 }

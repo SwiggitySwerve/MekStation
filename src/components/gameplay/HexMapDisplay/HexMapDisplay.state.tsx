@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GameSide } from '@/types/gameplay';
@@ -57,7 +58,7 @@ import { getMapProjectionTransform, isIsometricProjection } from './projection';
 import { generateHexesInRadius } from './renderHelpers';
 import { useMapInteraction } from './useMapInteraction';
 
-const ELEVATION_BADGE_MIN_ZOOM = 0.75;
+export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
 
 export function useHexMapDisplayState({
   mapId = 'default-map',
@@ -87,8 +88,10 @@ export function useHexMapDisplayState({
 }: HexMapDisplayProps): HexMapDisplayState {
   const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
   const activeAnimations = useAnimationQueue((s) => s.active);
-  const screenShake = useScreenShake({ events });
-  const interaction = useMapInteraction(radius, projectionMode);
+  const screenShake = useScreenShake({ events, tokens });
+  // The default camera frames only what the viewer may know (fog-safe).
+  const cameraFitHexes = useMemo(() => viewerKnownTokenHexes(tokens), [tokens]);
+  const interaction = useMapInteraction(radius, projectionMode, cameraFitHexes);
   const projectionTransform = getMapProjectionTransform(
     interaction.projectionMode,
     interaction.isometricRotationStep,
@@ -119,8 +122,7 @@ export function useHexMapDisplayState({
     terrainLookup,
   });
 
-  const selectedToken = useSelectedToken(tokens);
-  const selectedUnitPosition = selectedToken?.position ?? null;
+  const { selectedToken, selectedUnitPosition } = useSelectedToken(tokens);
   const movementAnimationsByUnit = useMovementAnimationsByUnit(
     activeAnimations,
     mapId,
@@ -148,7 +150,8 @@ export function useHexMapDisplayState({
     unitWeapons,
   });
   const derivedCombatRangeLookup = useCombatRangeLookup({
-    selectedToken,
+    // A supplied frame already carries the combat projection (perf P5).
+    selectedToken: suppliedTacticalProjectionFrame ? null : selectedToken,
     friendlySide,
     hasConfiguredWeaponList: isWeaponCombatProjectionEnabled,
     hexes,

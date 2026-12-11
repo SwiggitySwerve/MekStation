@@ -58,6 +58,7 @@ function createAvailableSlotsByLocation(
         equipment,
         armActuators,
         cockpitType,
+        configuration,
       ).filter((index) => index < slotCount),
     );
   }

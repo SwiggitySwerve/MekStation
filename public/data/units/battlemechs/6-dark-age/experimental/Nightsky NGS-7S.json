@@ -185,5 +185,9 @@
   "source": "RG27",
   "weaponQuirks": {
     "RA:4:Hatchet": ["mod_weapons"]
+  },
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "CLAN"
   }
 }

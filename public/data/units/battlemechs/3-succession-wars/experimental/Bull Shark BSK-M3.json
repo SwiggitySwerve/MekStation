@@ -197,5 +197,9 @@
     ]
   },
   "quirks": ["distracting"],
-  "source": "Apocryphal (Videogame)"
+  "source": "Apocryphal (Videogame)",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

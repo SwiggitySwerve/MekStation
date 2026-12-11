@@ -13,13 +13,18 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomInt } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
 
-import { BOOTSTRAP } from './l1-built-server-spectator-context.mjs';
+import {
+  BOOTSTRAP,
+  offline,
+} from './l1-built-server-spectator-context.mjs';
 import { FP_REQUIRED_CASES } from './run-l1-built-server-spectator-fixture-proof.mjs';
 import {
   AUDIENCES,
@@ -432,4 +437,123 @@ test('prepare refuses a stray active gm row even without a co-op marker', () => 
     op(db, 'prepare', request(db, 'gm-unassigned')),
     /trusted state already present/,
   );
+});
+
+/** A stub server for offline(): spectate registrations and replay-only sockets, in arrival order. */
+async function offlineStub(spectateStatus) {
+  const events = [];
+  const server = http.createServer((req, res) => {
+    events.push(`${req.method} ${req.url}`);
+    res.writeHead(spectateStatus, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ slotId: 'spectator-1' }));
+  });
+  const wss = new WebSocketServer({ server });
+  wss.on('connection', (ws) => {
+    events.push('socket');
+    ws.on('message', () => {
+      ws.send(JSON.stringify({ kind: 'ReplayStart' }));
+      ws.send(JSON.stringify({ kind: 'ReplayEnd' }));
+    });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const { port } = server.address();
+  let log = '';
+  const ctx = {
+    origin: `http://127.0.0.1:${port}`,
+    wsOrigin: `ws://127.0.0.1:${port}`,
+    limits: { waitMs: 5000 },
+    redactor: { leaks: () => [] },
+    evidence: { record() {} },
+    serverOutput: () => log,
+    check: (cond, id, message) => {
+      if (!cond) throw new Error(`${id}: ${message}`);
+    },
+    stop: async () => events.push('stop'),
+    prepareOffline: async () => (events.push('offline-fixture'), { op: 'x' }),
+    restart: async () => events.push('restart'),
+  };
+  const identity = (role) => ({
+    label: role,
+    playerId: `p-${role}`,
+    wire: `w-${role}`,
+  });
+  const conn = (role) => ({ close: () => events.push(`close ${role}`) });
+  const state = {
+    label: 'row',
+    matchId: 'm1',
+    identities: {
+      host: identity('host'),
+      guest: identity('guest'),
+      watcher: identity('watcher'),
+    },
+    conns: {
+      host: conn('host'),
+      guest: conn('guest'),
+      watcher: conn('watcher'),
+    },
+  };
+  const sweep = () => {
+    log = '[MatchRecovery] released 1 leftover spectator seat(s) on m1\n';
+  };
+  const done = async () => {
+    Object.values(state.conns).forEach((c) => c.close());
+    wss.clients.forEach((ws) => ws.terminate());
+    await new Promise((ok) => server.close(ok));
+  };
+  return { ctx, state, events, sweep, done };
+}
+
+test('offline leaves the watcher socket to the hard stop; after the boot sweep the watcher registers again before any socket opens', async () => {
+  const stub = await offlineStub(201);
+  stub.ctx.restart = async () => (stub.events.push('restart'), stub.sweep());
+  try {
+    const result = await offline(stub.ctx, stub.state, 'script.ts', []);
+    assert.deepEqual(result, { op: 'x' });
+    assert.ok(
+      !stub.events.includes('close watcher'),
+      'the client closed the watcher socket, so 10e4c53d0 releases its seat before the stop',
+    );
+    const at = (e) => stub.events.indexOf(e);
+    assert.ok(
+      at('stop') < at('offline-fixture') &&
+        at('offline-fixture') < at('restart'),
+    );
+    assert.ok(
+      at('restart') < at('POST /api/multiplayer/matches/m1/spectate'),
+      'no registration after the restart',
+    );
+    assert.ok(
+      at('POST /api/multiplayer/matches/m1/spectate') < at('socket'),
+      'a socket opened before the watcher registered again',
+    );
+  } finally {
+    await stub.done();
+  }
+});
+
+test('offline refuses a restart whose boot sweep kept the watcher seat', async () => {
+  const stub = await offlineStub(201);
+  try {
+    await assert.rejects(
+      offline(stub.ctx, stub.state, 'script.ts', []),
+      /restart kept the stale spectator seat/,
+    );
+    assert.ok(!stub.events.some((e) => e.startsWith('POST')));
+  } finally {
+    await stub.done();
+  }
+});
+
+test('offline refuses a failed registration after the restart', async () => {
+  const stub = await offlineStub(409);
+  stub.ctx.restart = async () => (stub.events.push('restart'), stub.sweep());
+  try {
+    await assert.rejects(
+      offline(stub.ctx, stub.state, 'script.ts', []),
+      /spectator registration after the restart failed/,
+    );
+    assert.ok(!stub.events.includes('socket'));
+  } finally {
+    await stub.done();
+  }
 });

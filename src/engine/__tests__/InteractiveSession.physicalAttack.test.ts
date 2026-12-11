@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -14,6 +15,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { declareMovement } from '@/utils/gameplay/gameSession';
 
 import type { IAdaptedUnit } from '../types';
@@ -106,16 +108,20 @@ function makeSession(
 }
 
 function placeUnitsAdjacent(session: InteractiveSession): void {
-  const attacker = session.getState().units['unit-player'];
-  const target = session.getState().units['unit-opponent'];
-  (attacker as unknown as { position: { q: number; r: number } }).position = {
-    q: 0,
-    r: 5,
-  };
-  (target as unknown as { position: { q: number; r: number } }).position = {
-    q: 0,
-    r: 4,
-  };
+  replaceInteractiveState(session, (state) => ({
+    ...state,
+    units: {
+      ...state.units,
+      'unit-player': {
+        ...state.units['unit-player'],
+        position: { q: 0, r: 5 },
+      },
+      'unit-opponent': {
+        ...state.units['unit-opponent'],
+        position: { q: 0, r: 4 },
+      },
+    },
+  }));
 }
 
 function advanceToPhysicalAttack(session: InteractiveSession): void {
@@ -156,7 +162,10 @@ function advanceToAdjacentPlayerPhysicalActivation(
     );
   }
 
-  const replayedSession = InteractiveSession.fromSession(replayableSession);
+  const replayedSession = InteractiveSession.fromSession(
+    replayableSession,
+    defaultD6Roller,
+  );
   replayedSession.advancePhase();
   replayedSession.advancePhase();
   if (replayedSession.getState().firstMover === GameSide.Opponent) {
@@ -291,17 +300,21 @@ describe('InteractiveSession.applyPhysicalAttack', () => {
       makeGameUnits(),
     );
     advanceToPlayerPhysicalActivation(session);
-    const attacker = session.getState().units['unit-player'];
-    const target = session.getState().units['unit-opponent'];
-    (attacker as unknown as { position: { q: number; r: number } }).position = {
-      q: 0,
-      r: 5,
-    };
-    (target as unknown as { position: { q: number; r: number } }).position = {
-      q: 0,
-      r: 4,
-    };
-    (attacker as unknown as { unitQuirks: string[] }).unitQuirks = ['low_arms'];
+    replaceInteractiveState(session, (state) => ({
+      ...state,
+      units: {
+        ...state.units,
+        'unit-player': {
+          ...state.units['unit-player'],
+          position: { q: 0, r: 5 },
+          unitQuirks: ['low_arms'],
+        },
+        'unit-opponent': {
+          ...state.units['unit-opponent'],
+          position: { q: 0, r: 4 },
+        },
+      },
+    }));
 
     session.applyPhysicalAttack('unit-player', 'unit-opponent', 'punch');
 

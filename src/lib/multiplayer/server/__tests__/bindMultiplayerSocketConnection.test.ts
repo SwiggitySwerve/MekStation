@@ -46,7 +46,7 @@ function makeHost() {
     // cannot express the case the binder has to handle.
     admitSocket: jest.fn<
       Promise<{ kind: string; principalId: unknown } | null>,
-      [unknown, unknown]
+      [unknown, unknown, string?]
     >(async (socket: unknown, playerId: unknown) => {
       host.attachSocket(socket, playerId);
       return { kind: 'viewer', principalId: playerId };
@@ -265,6 +265,8 @@ describe('bindMultiplayerSocketConnection', () => {
       'match-live',
       // The client's own delivery cursor, absent on a first join.
       undefined,
+      // Legacy clients omit their reader capability (effective maximum 1).
+      undefined,
     );
     expect(socket.closes).toEqual([]);
   });
@@ -334,7 +336,7 @@ describe('bindMultiplayerSocketConnection', () => {
       expect.objectContaining({
         kind: 'Error',
         code: 'INVALID_INTENT',
-        reason: 'client-rolls-forbidden',
+        reason: 'Intent could not be applied.',
         intentId: 'roll-1',
       }),
     );

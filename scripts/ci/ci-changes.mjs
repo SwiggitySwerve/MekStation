@@ -2,7 +2,8 @@
 // Decides which PR Checks gates a change needs. Detect Changes runs it and
 // passes each gate to the jobs as an output ('true' or 'false').
 //
-// - code, desktop, e2e: path globs.
+// - code, desktop, e2e, packaging: path globs (packaging also reads the
+//   committed list of files server.js imports outside src/ and public/).
 // - equipment, combat, storybook: a changed file triggers the gate when it is
 //   in the import closure of that check's entry files, or matches one of the
 //   check's data rules (files the check reads at runtime, not by import).
@@ -13,6 +14,7 @@
 // change every check (dependencies, compiler and test config, CI itself).
 //
 // Usage: node scripts/ci/ci-changes.mjs [<base> [<head>]]
+//        node scripts/ci/ci-changes.mjs --write-packaging-server-inputs
 // Defaults: base HEAD^1, head HEAD. On a pull_request run actions/checkout
 // checks out the merge commit, so HEAD^1 is the base branch tip.
 
@@ -22,6 +24,20 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
+import {
+  ENV_GATED_TOOLING,
+  SHARED_FLOWS,
+  flowSpecsForChanges,
+  nightlyFlowHits,
+  nightlyOnlySpecs,
+} from '../playwright/shared-flows.mjs';
+import {
+  LIMIT,
+  changedUnitFiles,
+  refsForFiles,
+} from '../playwright/unit-spec-refs.mjs';
+
 export const GATES = [
   'code',
   'combat',
@@ -29,6 +45,7 @@ export const GATES = [
   'desktop',
   'e2e',
   'equipment',
+  'packaging',
   'roadmap',
   'storybook',
 ];
@@ -41,6 +58,8 @@ const CODE = [
   /^(next|jest|tailwind|postcss)\.config\.[^/]+$/,
   /^jest\.setup\.[^/]+$/,
   /^\.babelrc[^/]*$/,
+  // The lockfile-pinned tsrs (Simulation Checks' side-check and its contract test).
+  /^tools\/tsrs\//,
 ];
 
 // A change here can alter what every check does, so it turns every gate on.
@@ -64,6 +83,27 @@ const DESKTOP = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
+];
+
+// Inputs of the Linux installer step that PR Checks runs only for them: the
+// tar.gz archive, its artifact name and the installer byte census. Every PR
+// still builds `electron-builder --linux dir` (config, asar, afterPack, native
+// modules, server closure), so `src/` and `public/` are left out on purpose:
+// the unpacked build already proves them. The files `server.js` imports
+// outside `src/` and `public/` come from PACKAGING_SERVER_INPUTS in decide().
+const PACKAGING = [
+  /^desktop\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/,
+  /^desktop\/(electron|scripts|assets)\//,
+  /^(electron-builder\.yml|LICENSE|server\.js)$/,
+  /^package(-lock)?\.json$/,
+  /^next\.config\.[^/]+$/,
+  /^scripts\/next\//,
+  /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
+  /^scripts\/mm-data\/sync-browser-config\.mjs$/,
+  /^config\/mm-data-assets\.json$/,
+  /^scripts\/ci\/budget-(artifacts\.mjs|installer\.py|config\.mjs)$/,
+  /^\.github\/actions\/setup-node-and-install\//,
+  /^\.github\/workflows\/pr-checks\.yml$/,
 ];
 
 const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
@@ -120,6 +160,8 @@ export const CLOSURE_GATES = {
       /^public\/data\//,
       /^openspec\/(specs|changes)\//,
       /^scripts\/lib\//,
+      // The pinned OpenSpec CLI it spawns.
+      /^tools\/openspec\//,
     ],
   },
   // Corpus Tests: the whole-catalog Jest suites (Lane B's `corpus` project,
@@ -137,14 +179,27 @@ export const CLOSURE_GATES = {
       /^config\/jest\//,
     ],
   },
-  // The `roadmap` Jest project: tooling tests that spawn scripts/qc tools
-  // against temp ledgers and read openspec/ files.
+  // The `roadmap` Jest project: tooling tests that spawn roadmap scripts under
+  // scripts/qc against temp copies of openspec/planning/. Listing the spawned
+  // scripts as entries lets importClosure pull in their transitive helpers
+  // (e.g. preserve-run-logs.mjs, review-identity/*, gm-two-player-campaign-core.cjs)
+  // automatically, while unrelated openspec specs/changes and src/ files stay gated off.
   roadmap: {
     entries(root) {
-      return jestSuites(root).roadmapSuites;
+      return [
+        ...jestSuites(root).roadmapSuites,
+        ...listFiles(root, 'scripts/qc', /^roadmap-.*\.mjs$/),
+        'scripts/qc/machine-idle.mjs',
+        'scripts/qc/validate-exact-main-regression-ladder.mjs',
+        'scripts/qc/run-gm-two-player-campaign.mjs',
+        'scripts/qc/validate-qc-registry.mjs',
+      ];
     },
-    // These tests read openspec/ files, so docs/openspec-only PRs run them.
-    data: [/^scripts\/qc\//, /^openspec\//, /^config\/jest\//],
+    data: [
+      /^scripts\/qc\/(?:roadmap-|review-identity\/)/,
+      /^openspec\/planning\//,
+      /^config\/jest\//,
+    ],
   },
   // Build Storybook: every story, the .storybook config, and the CSS and
   // static files it bundles.
@@ -341,6 +396,47 @@ function allGates(value, reason) {
 
 const matchesAny = (file, rules) => rules.some((rule) => rule.test(file));
 
+// Whether a changed path turns on the code or e2e gate, which the E2E job's
+// checkout needs. A flow path outside them would run the data step uncloned.
+export const opensE2eCheckout = (file) =>
+  matchesAny(file, CODE) || matchesAny(file, E2E);
+
+// Files server.js imports outside src/ and public/ (hydrate copies them into
+// the packed server). Walking that closure on every PR would add seconds to
+// Detect Changes, so Detect reads a committed list and ci-changes.test.mjs
+// fails when the list no longer matches the real closure.
+export const PACKAGING_SERVER_INPUTS =
+  'scripts/ci/packaging-server-inputs.json';
+export const REGENERATE_PACKAGING_SERVER_INPUTS =
+  'node scripts/ci/ci-changes.mjs --write-packaging-server-inputs';
+
+export function packagingServerInputs(root) {
+  return [...importClosure(root, ['server.js'])]
+    .filter((file) => !/^(src|public)\//.test(file))
+    .sort();
+}
+
+/** A message naming the drift between `committed` and the real list, or null. */
+export function packagingServerInputsDrift(root, committed) {
+  const actual = packagingServerInputs(root);
+  const missing = actual.filter((file) => !committed.includes(file));
+  const extra = committed.filter((file) => !actual.includes(file));
+  if (missing.length === 0 && extra.length === 0) return null;
+  return (
+    `${PACKAGING_SERVER_INPUTS} does not match the server.js import closure ` +
+    `(missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'}). ` +
+    `Regenerate with ${REGENERATE_PACKAGING_SERVER_INPUTS}`
+  );
+}
+
+function readPackagingServerInputs(root) {
+  return new Set(
+    JSON.parse(
+      fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
+    ),
+  );
+}
+
 /** Gate decisions for a list of changed repo-relative paths. */
 export function decide(root, changed) {
   const global = changed.filter((file) => matchesAny(file, GLOBAL));
@@ -351,10 +447,14 @@ export function decide(root, changed) {
     );
   }
   const code = changed.some((file) => matchesAny(file, CODE));
+  const serverInputs = readPackagingServerInputs(root);
   const gates = {
     code,
     desktop: code && changed.some((file) => matchesAny(file, DESKTOP)),
     e2e: changed.some((file) => matchesAny(file, E2E)),
+    packaging: changed.some(
+      (file) => matchesAny(file, PACKAGING) || serverInputs.has(file),
+    ),
   };
   for (const [name, gate] of Object.entries(CLOSURE_GATES)) {
     // Runtime data rules apply whether or not code changed (an OpenSpec-only
@@ -397,15 +497,105 @@ export function detect(root, env, base = 'HEAD^1', head = 'HEAD') {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// The merge ref's first parent is the PR base. Depth 2 supplies both ends
+// and their merge base, so base...head needs no unbounded history fetch.
+// Env-gated tooling specs have no tests in the PR census, so the planner
+// would throw on them. Nightly-only specs never run on PRs; they come back in
+// `nightly` so the log can ask for a branch Nightly (§69).
+export function dataSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
+  const range = `${base}...${head}`;
+  const files = changedUnitFiles(range, { repo: root });
+  const { specs } = refsForFiles(root, files, {
+    range,
+    exclude: [
+      ...CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+      ...ENV_GATED_TOOLING,
+    ],
+  });
+  if (!specs.length) return { specs, nightly: [] };
+  const map = JSON.parse(
+    execFileSync('git', ['show', `${head}:${SHARED_FLOWS}`], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    }),
+  );
+  const nightlyOnly = nightlyOnlySpecs(map);
+  return {
+    specs: specs.filter((spec) => !nightlyOnly.has(spec)),
+    nightly: specs.filter((spec) => nightlyOnly.has(spec)),
+  };
+}
+
+// The flow-keyed trigger: changed paths to PR-tier flows in the shared-flow
+// map, flows to specs. A map change reads the base map too (see the selector).
+export function flowSpecsForDiff(root, base = 'HEAD^1', head = 'HEAD') {
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  const map = (rev) => JSON.parse(git('show', `${rev}:${SHARED_FLOWS}`));
+  const changed = changedFiles(root, base, head);
+  return {
+    ...flowSpecsForChanges(map(head), changed, map(base)),
+    nightly: nightlyFlowHits(map(head), changed),
+  };
+}
+
+if (
+  process.argv[1] === fileURLToPath(import.meta.url) &&
+  process.argv[2] === '--write-packaging-server-inputs'
+) {
+  const root = process.cwd();
+  fs.writeFileSync(
+    path.join(root, PACKAGING_SERVER_INPUTS),
+    `${JSON.stringify(packagingServerInputs(root), null, 2)}\n`,
+  );
+  console.log(`ci-changes: wrote ${PACKAGING_SERVER_INPUTS}`);
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
   const [base, head] = process.argv.slice(2);
   const { gates, reason } = detect(root, process.env, base, head);
+  // Selection errors fail Detect Changes: a broken lookup must not report
+  // a successful empty selection. Existing path-gate failure policy is unchanged.
+  // The data suite runs both triggers' specs; the fixed PR suites keep theirs.
+  const pr = process.env.GITHUB_EVENT_NAME === 'pull_request';
+  const flows = pr
+    ? flowSpecsForDiff(root, base, head)
+    : { flows: [], specs: [], dropped: [], nightly: [] };
+  const fixed = new Set(
+    CI_SUITES.flatMap(({ files }) => files.map((file) => `e2e/${file}`)),
+  );
+  const data = pr
+    ? dataSpecsForDiff(root, base, head)
+    : { specs: [], nightly: [] };
+  const dataSpecs = [...new Set([...data.specs, ...flows.specs])]
+    .filter((spec) => !fixed.has(spec))
+    .sort();
   const lines = GATES.map(
     (gate) => `${gate}=${gates[gate] ? 'true' : 'false'}`,
   );
+  lines.push(`data-specs=${JSON.stringify(dataSpecs)}`);
   console.log(`ci-changes: ${reason}`);
   for (const line of lines) console.log(`  ${line}`);
+  for (const { id, file } of flows.flows)
+    console.log(`  flow ${id} selected by ${file}`);
+  for (const spec of flows.dropped)
+    console.log(`  ${spec}: this map change takes it off PR selection`);
+  // An annotation, so the PR checks page shows it, not only this job's log.
+  for (const { id, file } of flows.nightly)
+    console.log(
+      `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+    );
+  if (data.nightly.length)
+    console.log(
+      `::warning title=Branch Nightly required::changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
+    );
+  // Always on PR runs, selected or not: a green or skipped data step does not
+  // mean no spec depends on this data (family/glob selection is not seen).
+  if (process.env.GITHUB_EVENT_NAME === 'pull_request') console.log(LIMIT);
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   }

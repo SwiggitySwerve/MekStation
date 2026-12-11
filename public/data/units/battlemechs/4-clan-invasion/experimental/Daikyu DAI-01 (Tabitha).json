@@ -185,5 +185,9 @@
     }
   },
   "mulId": 798,
-  "role": "Sniper"
+  "role": "Sniper",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

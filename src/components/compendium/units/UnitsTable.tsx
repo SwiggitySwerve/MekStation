@@ -5,8 +5,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { unitFamilyKey } from '@/types/unit/UnitIndex';
 
-import { RULES_LEVEL_LABELS } from './units.constants';
-import { SortColumn, SortDirection } from './units.helpers';
+import { rulesLevelLabel, SortColumn, SortDirection } from './units.helpers';
 
 interface UnitsTableProps {
   units: IUnitEntry[];
@@ -88,14 +87,6 @@ export function UnitsTable({
                 className="w-16"
               />
               <SortableHeader
-                label="Price"
-                column="cost"
-                currentColumn={sort.column}
-                direction={sort.direction}
-                onSort={onSort}
-                className="w-24 text-right"
-              />
-              <SortableHeader
                 label="BV"
                 column="bv"
                 currentColumn={sort.column}
@@ -109,7 +100,7 @@ export function UnitsTable({
             {units.length === 0 ? (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={9}
                   className="text-text-theme-secondary px-3 py-8 text-center"
                 >
                   No units found matching your filters
@@ -145,14 +136,7 @@ export function UnitsTable({
                     </Badge>
                   </td>
                   <td className="text-text-theme-secondary px-3 py-2 font-mono text-xs whitespace-nowrap">
-                    {RULES_LEVEL_LABELS[unit.rulesLevel ?? ''] ??
-                      unit.rulesLevel ??
-                      '—'}
-                  </td>
-                  <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono text-xs whitespace-nowrap">
-                    {unit.cost
-                      ? `${(unit.cost / 1000000).toPrecision(3)}M`
-                      : '—'}
+                    {rulesLevelLabel(unit.rulesLevel)}
                   </td>
                   <td className="text-accent px-3 py-2 text-right font-mono text-xs font-medium whitespace-nowrap">
                     {unit.bv?.toLocaleString() ?? '—'}

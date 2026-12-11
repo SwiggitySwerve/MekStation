@@ -82,9 +82,9 @@ describe('SQLiteService local seat credentials migration', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('is registered in the catalog as the head migration', () => {
-    expect(MIGRATION).toBeDefined();
-    expect(Math.max(...MIGRATIONS.map((m) => m.version))).toBe(VERSION);
+  it('is registered in the catalog at version 33', () => {
+    // The head pin lives in the replayCheckpointsBranch R6 test.
+    expect(MIGRATION?.version).toBe(33);
   });
 
   it('creates both tables on a fresh database with fencing and lockout columns', () => {
@@ -346,7 +346,9 @@ describe('SQLiteService local seat credentials migration', () => {
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();
     db = getSQLiteService().getDatabase();
-    db.prepare('DELETE FROM migrations WHERE version = ?').run(VERSION);
+    // The runner resumes after MAX(version): drop this record and every
+    // later one so this migration re-applies (later ones are guarded too).
+    db.prepare('DELETE FROM migrations WHERE version >= ?').run(VERSION);
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();
     db = getSQLiteService().getDatabase();
@@ -396,7 +398,9 @@ describe('SQLiteService local seat credentials migration', () => {
     let db = getSQLiteService().getDatabase();
     db.prepare(SEAT_INSERT).run(seat('local-seat-2', 4));
     const before = db.prepare('SELECT * FROM local_seat_credentials').all();
-    db.prepare('DELETE FROM migrations WHERE version = ?').run(VERSION);
+    // The runner resumes after MAX(version): drop this record and every
+    // later one so this migration re-applies (later ones are guarded too).
+    db.prepare('DELETE FROM migrations WHERE version >= ?').run(VERSION);
 
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();

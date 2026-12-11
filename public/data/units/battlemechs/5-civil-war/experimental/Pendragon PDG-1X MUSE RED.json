@@ -189,5 +189,9 @@
   },
   "mulId": 2464,
   "role": "Missile Boat",
-  "source": "XTR:Davion"
+  "source": "XTR:Davion",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

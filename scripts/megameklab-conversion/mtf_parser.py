@@ -13,6 +13,7 @@ from enum_mappings import (
     map_cockpit_type,
     map_chassis_tech_base,
     map_engine_type,
+    map_mixed_engine_tech_base,
     map_gyro_type,
     map_heat_sink_type,
     map_mech_location,
@@ -210,6 +211,16 @@ class MTFParser:
                 pass
         elif key == 'config':
             data['config'] = value
+        elif key == 'clanname':
+            # MtfFile.java:1745-1746; a blank name is not a name (Mek.java:5155 writes it only when not blank).
+            if value:
+                data['clan_name'] = value
+        elif key == 'base_chassis_heat_sinks':
+            # MtfFile.java:371 parses the value with Integer.parseInt, so an unparsable line fails the load there.
+            try:
+                data['base_chassis_heat_sinks'] = int(value)
+            except ValueError as error:
+                raise ValueError(f'Invalid base chassis heat sinks value: {value!r}') from error
         elif key == 'lam':
             data['lam_type'] = value
         elif key == 'techbase':
@@ -232,6 +243,7 @@ class MTFParser:
                 data['mass'] = 0
         elif key == 'engine':
             data['engine'] = self._parse_engine(value)
+            data['engine_line'] = value
         elif key == 'structure':
             data['structure'] = value
         elif key.endswith('_structure'):
@@ -327,8 +339,15 @@ class MTFParser:
 
         # Parse engine
         engine_data = data.get('engine', {'rating': 0, 'type': 'Fusion'})
+        engine_line = data.get('engine_line')
+        engine_tech_base = map_mixed_engine_tech_base(data.get('techbase', ''), engine_line) if engine_line else None
+        engine_type = map_engine_type(engine_data.get('type', 'Fusion'))
+        if engine_tech_base and engine_type in ('XL', 'CLAN_XL'):
+            # A Mixed mek's XL side is the engine-side rule's (MtfFile.java:387-392), the one owner shared with
+            # componentTechBases.engine, so the token and the field cannot disagree.
+            engine_type = 'CLAN_XL' if engine_tech_base == 'CLAN' else 'XL'
         engine = SerializedEngine(
-            type=map_engine_type(engine_data.get('type', 'Fusion')),
+            type=engine_type,
             rating=engine_data.get('rating', 0)
         )
 
@@ -364,7 +383,9 @@ class MTFParser:
         )
 
         # Build equipment list from weapons and selected critical-only mounted equipment.
-        equipment = build_equipment_list(data.get('weapons', []), data.get('criticals', {}))
+        equipment = build_equipment_list(
+            data.get('weapons', []), data.get('criticals', {}), data.get('mass', 0),
+            data.get('config', ''), map_tech_base(data.get('techbase', 'Inner Sphere')) == 'CLAN')
 
         # Build critical slots
         critical_slots = build_critical_slots(data.get('criticals', {}))
@@ -384,6 +405,9 @@ class MTFParser:
             )
 
         chassis_tech_base = map_chassis_tech_base(data.get('techbase', ''))
+        component_tech_bases = {'chassis': chassis_tech_base} if chassis_tech_base else None
+        if component_tech_bases and engine_tech_base:
+            component_tech_bases['engine'] = engine_tech_base
         return SerializedUnit(
             id=unit_id,
             chassis=chassis,
@@ -392,7 +416,11 @@ class MTFParser:
             configuration=map_mech_config(data.get('config', 'Biped')),
             lamType=data.get('lam_type'),
             techBase=map_tech_base(data.get('techbase', 'Inner Sphere')),
-            componentTechBases={'chassis': chassis_tech_base} if chassis_tech_base else None,
+            componentTechBases=component_tech_bases,
+            # MtfFile.java:358-359: the Omni suffix is a contains() test, independent of the geometry. Never written as False.
+            isOmni=True if 'Omni' in data.get('config', '') else None,
+            baseChassisHeatSinks=data.get('base_chassis_heat_sinks'),
+            clanName=data.get('clan_name'),
             rulesLevel=map_rules_level(data.get('rules_level', '1')),
             era=era,
             year=year,

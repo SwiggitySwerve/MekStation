@@ -21,7 +21,10 @@ import {
   type SingletonFactory,
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
-import { getUnitRepository } from './UnitRepository';
+import {
+  getUnitRepository,
+  malformedStoredUnitDataResult,
+} from './UnitRepository';
 
 /**
  * Database row type for unit_versions table
@@ -161,13 +164,19 @@ export class VersionRepository implements IVersionRepository {
     const now = new Date().toISOString();
     const revertNotes = notes || `Reverted from version ${targetVersion}`;
 
+    let targetData: unknown;
+    let targetMalformed = false;
     try {
-      const access = repository.checkUpdateAllowed(
-        currentUnit,
-        JSON.parse(targetVersionRecord.data),
-      );
-      if (!access.success) return access;
+      targetData = JSON.parse(targetVersionRecord.data);
+    } catch {
+      targetMalformed = true;
+    }
 
+    const access = repository.checkUpdateAllowed(currentUnit, targetData);
+    if (!access.success) return access;
+    if (targetMalformed) return malformedStoredUnitDataResult();
+
+    try {
       // Create revert in a transaction
       const revertTransaction = db.transaction(() => {
         // Update unit with data from target version

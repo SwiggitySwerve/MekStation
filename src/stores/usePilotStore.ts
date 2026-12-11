@@ -30,6 +30,7 @@ import {
   createStatblockLogic,
   deletePilotLogic,
   loadPilotsLogic,
+  savePilotAwardsLogic,
   updatePilotLogic,
 } from './usePilotStore.api';
 import {
@@ -70,7 +71,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   // CRUD actions (delegated to usePilotStore.api)
   // -------------------------------------------------------------------------
-  loadPilots: () => loadPilotsLogic(set),
+  loadPilots: () => loadPilotsLogic(set, get),
   createPilot: (options) => createPilotLogic(options, set, get),
   createFromTemplate: (level, identity) =>
     createFromTemplateLogic(level, identity, set, get),
@@ -78,6 +79,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
     createRandomLogic(identity, set, get, skills),
   createStatblock: (statblock) => createStatblockLogic(statblock),
   updatePilot: (id, updates) => updatePilotLogic(id, updates, set, get),
+  savePilotAwards: (id) => savePilotAwardsLogic(id, set, get),
   deletePilot: (id) => deletePilotLogic(id, set, get),
 
   // -------------------------------------------------------------------------

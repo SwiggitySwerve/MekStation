@@ -4,7 +4,13 @@ unit_index.py — per-family ``index.json`` generator for converted unit catalog
 Writes ``<units-dir>/<family>/index.json`` in the same shape as
 ``public/data/units/battlemechs/index.json`` (``version``, ``generatedAt``,
 ``totalUnits``, ``units[]``), with one addition: each entry carries ``unitType``,
-because the loader must not assume every catalog is BattleMechs.
+because the loader must not assume every catalog is BattleMechs. Aerospace-family
+entries also carry ``subType``: a Fixed-Wing Support unit is a "Conventional
+Fighter" by ``unitType`` but takes support-vehicle weight classes
+(EntityWeightClass.java:302-309 at 48fcb2f64), and the list reads weight class
+from the index. Support Vehicle entries carry ``motionType`` for the same reason:
+their Small/Medium/Large Support class depends on the movement mode
+(EntityWeightClass.java:80-97).
 
 A unit's identity is (family, id) (owner ruling 2026-11-01), so ids must be
 unique within a family and may repeat across families: ``tomahawk-c`` is both a
@@ -31,23 +37,20 @@ _UNITS_ROOT = _REPO_ROOT / "public" / "data" / "units"
 
 DEFAULT_FAMILIES = ("vehicles", "aerospace", "capital", "infantry", "battlearmor")
 ALLOWED_FAMILIES = (*DEFAULT_FAMILIES, "protomechs")
-# Files in a units tree that are not units. The one owner of this list;
-# run_schema_validation_only.py imports it.
-NON_UNIT_FILES = frozenset({"index.json", "units-manifest.json"})
-# Pre-ingest samples remain at their existing paths for fixture consumers.
-LEGACY_FIXTURES = {
-    "battlearmor": frozenset({
-        "clan-sylph-sqd5.json", "elemental-standard-sqd5.json", "is-cavalier-sqd4.json",
-    }),
-    "infantry": frozenset({
-        "foot-rifle-platoon.json", "jump-srm-platoon.json", "mechanized-tracked-platoon.json",
-    }),
-}
+# Shared with the Node catalog reader so CI identity joins need no Python.
+# Preserve these exports for the generator and schema-validation consumers.
+_INDEX_RULES = json.loads((Path(__file__).parent / "unit-index-rules.json").read_text(encoding="utf-8"))
+NON_UNIT_FILES = frozenset(_INDEX_RULES["nonUnits"])
+LEGACY_FIXTURES = {family: frozenset(files) for family, files in _INDEX_RULES["fixtures"].items()}
 
 # The one owner of the index file shape. mtf_converter.generate_index (the
 # BattleMech index) uses these too; family indexes add `unitType` after `model`.
 INDEX_VERSION = "1.0.0"
 INDEX_COLUMNS = ("id", "chassis", "model", "tonnage", "techBase", "year", "role", "rulesLevel", "path")
+# Unit types whose index entries add the catalog `subType` after `unitType`.
+SUBTYPE_UNIT_TYPES = frozenset(("Aerospace", "Conventional Fighter", "Small Craft"))
+# Unit types whose index entries add the catalog `motionType` after `unitType`.
+MOTION_TYPE_UNIT_TYPES = frozenset(("Support Vehicle",))
 
 
 def index_envelope(units: List[Dict[str, Any]], generated_at: Optional[str] = None) -> Dict[str, Any]:
@@ -73,6 +76,10 @@ def build_index_entry(unit: Dict[str, Any], path: str) -> Dict[str, Any]:
             entry[column] = unit[column]
         if column == "model":
             entry["unitType"] = unit["unitType"]
+            if unit["unitType"] in SUBTYPE_UNIT_TYPES:
+                entry["subType"] = unit["subType"]
+            if unit["unitType"] in MOTION_TYPE_UNIT_TYPES:
+                entry["motionType"] = unit["motionType"]
     return entry
 
 

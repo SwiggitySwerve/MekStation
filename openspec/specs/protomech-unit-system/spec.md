@@ -259,13 +259,11 @@ The system SHALL support three optional ProtoMech special systems.
 
 - **WHEN** raw tag `myomerbooster` is `"true"` or `"1"`
 - **THEN** `hasMyomerBooster` SHALL be `true`
-- **AND** cost SHALL increase by 100,000 C-bills per unit
 
 #### Scenario: Magnetic Clamps
 
 - **WHEN** raw tag `magneticclamps` is `"true"` or `"1"`
 - **THEN** `hasMagneticClamps` SHALL be `true`
-- **AND** cost SHALL increase by 75,000 C-bills per unit
 
 #### Scenario: Extended Torso Twist
 
@@ -347,11 +345,6 @@ The system SHALL model ProtoMechs operating in points (tactical groups).
 - **WHEN** calculating Battle Value
 - **THEN** per-unit BV SHALL be multiplied by `pointSize`
 
-#### Scenario: Cost scaling by point
-
-- **WHEN** calculating total cost
-- **THEN** per-unit cost SHALL be multiplied by `pointSize`
-
 ### Requirement: BLK Format Parsing
 
 The system SHALL parse ProtoMech units from BLK documents.
@@ -391,20 +384,6 @@ The system SHALL serialize ProtoMech units to a standard format.
 
 - **WHEN** attempting to deserialize a ProtoMech unit
 - **THEN** the system SHALL return a failure result: "ProtoMech deserialization not yet implemented"
-
-### Requirement: Cost Calculation
-
-The system SHALL calculate ProtoMech cost based on tonnage and special equipment.
-
-#### Scenario: Base cost formula
-
-- **WHEN** calculating cost
-- **THEN** base cost per unit SHALL be `weightPerUnit * 200,000` C-bills
-- **AND** engine cost per unit SHALL be `engineRating * 1,000` C-bills
-- **AND** glider cost per unit SHALL add 50,000 C-bills if `isGlider`
-- **AND** myomer booster cost per unit SHALL add 100,000 C-bills if `hasMyomerBooster`
-- **AND** magnetic clamps cost per unit SHALL add 75,000 C-bills if `hasMagneticClamps`
-- **AND** total cost SHALL be `costPerUnit * pointSize`
 
 ### Requirement: Scope — Full BV Calculation Included
 
@@ -836,11 +815,11 @@ The handler SHALL extend `AbstractUnitTypeHandler<IProtoMech>`:
 
 - Deserialization from standard format is not yet implemented (returns failure)
 - BV calculation is simplified (armor + movement only, no equipment BV contribution)
-- Cost calculation uses simplified base costs without detailed equipment cost additions
+- Unit C-Bill cost is not computed until the MegaMek cost calculators are ported
 - Internal structure calculation differs between handler (BLK parsing) and store (factory default) — both are simplified approximations
 - The `isSquadUnit` type guard in `BaseUnitInterfaces.ts` does not include `PROTOMECH`, though `IProtoMech` extends `ISquadUnit`
 - No ProtoMech-specific validation rules in `PersonnelCategoryRules.ts` — all ProtoMech validation is in the handler's `validateTypeSpecificRules`
-- Glider cost increase is 50,000 C-bills but no additional movement or weight penalties are modeled
+- No additional Glider movement or weight penalties are modeled
 - Equipment is registered as a tab but remains a placeholder pending
   `add-protomech-construction`; the Preview tab is available through the
   shared record-sheet preview path

@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-11-09T16:44:50.805Z",
-  "baseCommit": "cbb0053194f7a5e2f0d04d65fc3d461c82794c2b",
+  "mintedAt": "2026-12-09T21:49:55.549Z",
+  "baseCommit": "d84596ec32a79f70f2864ba3dc48eeef1162a0ce",
   "invariantSummary": {
     "battles": [
       {
@@ -111,7 +111,7 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "opponent",
+        "winner": "draw",
         "endReason": "turn_limit",
         "unitDeltas": [
           {
@@ -353,11 +353,11 @@
     "repairTickets": [
       {
         "kind": "armor",
-        "count": 10
+        "count": 11
       },
       {
         "kind": "structure",
-        "count": 2
+        "count": 1
       }
     ]
   }

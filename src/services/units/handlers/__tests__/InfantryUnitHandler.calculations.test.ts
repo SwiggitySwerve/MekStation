@@ -155,12 +155,17 @@ describe('InfantryUnitHandler', () => {
 
       it('should apply anti-mech ×1.1 uplift', () => {
         // Baseline: same platoon without anti-mech
+        // 'SRM' alone is no infantry weapon (it used to price as a rifle);
+        // both platoons carry the editor's SRM Launcher.
         const baseDoc = createMockBlkDocument({
           squadSize: 7,
           squadn: 4,
-          primary: 'SRM',
+          primary: 'SRM Launcher',
         });
-        const amDoc = createAntiMechInfantryDocument();
+        const amDoc = {
+          ...createAntiMechInfantryDocument(),
+          primary: 'SRM Launcher',
+        };
         const baseUnit = handler.parse(baseDoc).data!.unit;
         const amUnit = handler.parse(amDoc).data!.unit;
         expect(amUnit.hasAntiMechTraining).toBe(true);
@@ -192,67 +197,6 @@ describe('InfantryUnitHandler', () => {
 
         const bv = handler.calculateBV(result.data!.unit);
         expect(bv).toBeGreaterThanOrEqual(0);
-      });
-    });
-
-    describe('calculateCost', () => {
-      it('should calculate base cost', () => {
-        const doc = createMockBlkDocument({ squadSize: 7, squadn: 4 }); // 28 soldiers
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        // 28 * 1000 = 28000
-        expect(cost).toBe(28000);
-      });
-
-      it('should add cost for anti-mech training', () => {
-        const doc = createAntiMechInfantryDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        // 28 * (1000 + 500) = 42000
-        expect(cost).toBe(42000);
-      });
-
-      it('should add cost for standard armor', () => {
-        const doc = createMockBlkDocument({ armorKit: 'Standard' });
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        // 28 * (1000 + 500) = 42000
-        expect(cost).toBe(42000);
-      });
-
-      it('should add higher cost for clan armor', () => {
-        const doc = createClanInfantryDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        // 28 * (1000 + 2000) = 84000
-        expect(cost).toBe(84000);
-      });
-
-      it('should add cost for field guns', () => {
-        const doc = createFieldGunInfantryDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        // 16 * 1000 + 2 * 50000 = 16000 + 100000 = 116000
-        expect(cost).toBe(116000);
-      });
-
-      it('should return positive cost', () => {
-        const doc = createMockBlkDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const cost = handler.calculateCost(result.data!.unit);
-        expect(cost).toBeGreaterThan(0);
       });
     });
   });

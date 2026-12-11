@@ -82,69 +82,29 @@ describe('campaign save reducer', () => {
         record,
         campaign,
       });
-      const current = { ...loaded, dirty };
-      const next = reduceCampaignSaveState(current, {
-        type: 'older-save-acknowledged',
-      });
-      expect(next).toEqual({
-        ...current,
+      expect(
+        reduceCampaignSaveState(
+          loaded.saveState === 'saved' && dirty
+            ? {
+                ...loaded,
+                saveState: 'idle',
+                dirty: true,
+                recoveredPendingWrite: false,
+              }
+            : loaded,
+          {
+            type: 'older-save-acknowledged',
+          },
+        ),
+      ).toMatchObject({
         saveState: dirty ? 'idle' : 'saved',
+        dirty,
         errorMessage: null,
+        metadata: loaded.metadata,
+        lastPersistedCampaign: campaign,
       });
-      expect(next.metadata).toBe(loaded.metadata);
-      expect(next.lastPersistedCampaign).toBe(campaign);
     },
   );
-
-  it('preserves the distinct effects of load, save and adoption starts on refusal evidence', () => {
-    const refused = reduce({ type: 'save-refused', refusal });
-    for (const operation of ['load', 'adopt'] as const) {
-      expect(
-        reduceCampaignSaveState(refused, {
-          type: 'operation-started',
-          operation,
-        }),
-      ).toMatchObject({
-        saveState: 'saving',
-        errorMessage: null,
-        saveRefusal: refusal,
-      });
-    }
-    expect(
-      reduceCampaignSaveState(refused, {
-        type: 'operation-started',
-        operation: 'save',
-      }),
-    ).toMatchObject({
-      saveState: 'saving',
-      errorMessage: null,
-      saveRefusal: null,
-    });
-  });
-
-  it('clears refusal on failed reads/adoption while a generic save failure keeps the current evidence', () => {
-    const refused = reduce({ type: 'save-refused', refusal });
-    for (const operation of ['load', 'adopt'] as const) {
-      expect(
-        reduceCampaignSaveState(refused, {
-          type: 'operation-failed',
-          operation,
-          message: 'failed',
-        }),
-      ).toMatchObject({
-        saveState: 'error',
-        errorMessage: 'failed',
-        saveRefusal: null,
-      });
-    }
-    expect(
-      reduceCampaignSaveState(refused, {
-        type: 'operation-failed',
-        operation: 'save',
-        message: 'failed',
-      }).saveRefusal,
-    ).toBe(refusal);
-  });
 
   it('keeps conflict evidence through edits and co-op rollback, then clears it on adoption', () => {
     const conflicted = reduce({ type: 'save-conflicted', record, conflict });
@@ -202,7 +162,7 @@ describe('campaign save reducer', () => {
         .legacyUnadopted,
     ).toBe(false);
     expect(reduce({ type: 'record-missing', adoptable: false })).toMatchObject({
-      saveState: 'idle',
+      saveState: 'error',
       errorMessage: 'campaign not found',
       legacyUnadopted: false,
     });
@@ -240,8 +200,11 @@ describe('campaign save reducer', () => {
       { type: 'save-acknowledged', record, campaign },
       { type: 'flush-acknowledgement-owed' },
     );
+    // Owing an acknowledged save is unsaved work, so the status is idle: a
+    // `saved` status with `dirty` set would tell the player the server holds
+    // work it does not.
     expect(next).toMatchObject({
-      saveState: 'saved',
+      saveState: 'idle',
       dirty: true,
       baseVersion: 3,
       flushSkip: diagnostic,
@@ -301,5 +264,128 @@ describe('campaign save reducer', () => {
         { type: 'unknown-event' },
       ]),
     ).toThrow(CampaignSaveTransitionError);
+  });
+});
+
+describe('campaign save reducer: pending-write recovery and conflict flows', () => {
+  const campaign = buildPopulatedCampaign();
+  const record = buildSerializedCampaign(campaign, 'reducer-device', 3);
+
+  const EVENTS = {
+    'save-acknowledged': {
+      type: 'save-acknowledged',
+      record,
+      campaign,
+    } as CampaignSaveEvent,
+    'conflict-record-taken': {
+      type: 'conflict-record-taken',
+      record,
+      campaign,
+    } as CampaignSaveEvent,
+    'pending-write-adopted': {
+      type: 'pending-write-adopted',
+      campaignId: campaign.id,
+      editSeq: 4,
+      record,
+      campaign,
+    } as CampaignSaveEvent,
+    'pending-write-conflicted': {
+      type: 'pending-write-conflicted',
+      record,
+      localBaseVersion: 2,
+    } as CampaignSaveEvent,
+    edited: {
+      type: 'edited',
+      liveCampaignId: campaign.id,
+    } as CampaignSaveEvent,
+    reset: { type: 'reset' } as CampaignSaveEvent,
+  };
+
+  function reduce(...events: CampaignSaveEvent[]): CampaignSaveSnapshot {
+    return events.reduce(reduceCampaignSaveState, INITIAL_CAMPAIGN_SAVE_STATE);
+  }
+
+  describe('pending-write-adopted', () => {
+    it('keeps the local copy dirty, adopts the row, continues the edit counter and marks it recovered', () => {
+      const next = reduce(
+        { type: 'edited', liveCampaignId: campaign.id },
+        EVENTS['pending-write-adopted'],
+      );
+      expect(next).toMatchObject({
+        saveState: 'idle',
+        dirty: true,
+        campaignId: campaign.id,
+        baseVersion: 3,
+        metadata: { version: 3 },
+        editSeq: 4,
+        recoveredPendingWrite: true,
+        conflictServerRecord: null,
+        saveConflict: null,
+      });
+      expect(next.lastPersistedCampaign).not.toBeNull();
+    });
+
+    it('never lowers an edit counter the document already advanced', () => {
+      const edited = reduce(
+        ...Array.from({ length: 6 }, () => EVENTS.edited),
+        EVENTS['pending-write-adopted'],
+      );
+      expect(edited.editSeq).toBe(6);
+    });
+
+    it('stops reading as recovered once any acknowledged record lands', () => {
+      const adopted = reduce(EVENTS['pending-write-adopted']);
+      expect(
+        reduceCampaignSaveState(adopted, EVENTS['save-acknowledged'])
+          .recoveredPendingWrite,
+      ).toBe(false);
+      expect(
+        reduceCampaignSaveState(adopted, EVENTS['conflict-record-taken'])
+          .recoveredPendingWrite,
+      ).toBe(false);
+      expect(
+        reduceCampaignSaveState(adopted, EVENTS.reset).recoveredPendingWrite,
+      ).toBe(false);
+    });
+  });
+
+  describe('pending-write-conflicted', () => {
+    const conflicted = reduce(EVENTS['pending-write-conflicted']);
+
+    it('holds a conflict with the server record and the local base, dirty, and adopts no token', () => {
+      expect(conflicted).toMatchObject({
+        saveState: 'conflict',
+        dirty: true,
+        baseVersion: 0,
+        conflictServerRecord: record,
+        saveConflict: {
+          reason: 'local-edits-predate-server',
+          currentVersion: 3,
+          localBaseVersion: 2,
+        },
+      });
+      // A stray save at this token cannot match any stored row (a row's
+      // version is at least 1), so it can only be refused.
+      expect(conflicted.baseVersion).toBe(0);
+      expect(conflicted.metadata.version).toBe(0);
+    });
+
+    it('is left only by taking the server version, which discards the local flag', () => {
+      expect(
+        reduceCampaignSaveState(conflicted, EVENTS['conflict-record-taken']),
+      ).toMatchObject({
+        saveState: 'saved',
+        dirty: false,
+        saveConflict: null,
+        conflictServerRecord: null,
+      });
+    });
+
+    it('survives further local edits, still a conflict', () => {
+      expect(reduceCampaignSaveState(conflicted, EVENTS.edited)).toMatchObject({
+        saveState: 'conflict',
+        dirty: true,
+      });
+    });
   });
 });

@@ -40,9 +40,9 @@ export interface ICampaignMissionRecord {
  * projection's `readiness` field and (b) write deltas into the canonical
  * `ICampaign.unitCombatStates` via `useCampaignStore.updateCampaign`.
  *
- * NOTE: The name retains the legacy `IUnitDamageState` label because two
- * other shapes share the name elsewhere
- * (`src/utils/gameplay/damage/types.ts`, `src/lib/combat/acar.ts`) and
+ * NOTE: The name retains the legacy `IUnitDamageState` label because
+ * another shape shares the name elsewhere
+ * (`src/utils/gameplay/damage/types.ts`) and
  * this carry-forward shape has been the roster-store-local one all
  * along. The rename to a unique label is left to PR-C cleanup.
  */
@@ -164,9 +164,9 @@ export interface CampaignRosterActions {
   /**
    * Apply damage carry-forward from battle results.
    *
-   * Per PR-B: writes canonical combat-state deltas into
-   * `useCampaignStore.campaign.unitCombatStates` and refreshes the
-   * roster projection's `readiness` field. Does NOT store armor /
+   * Refreshes the roster projection's `readiness` field. Canonical
+   * `unitCombatStates` is written only by `postBattleProcessor` (T1);
+   * this no longer writes it. Does NOT store armor /
    * structure / destroyed-component lists on the projection itself
    * (that conflated legacy roster-unit shape was deleted in PR-C).
    */

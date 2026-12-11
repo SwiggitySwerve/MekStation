@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 
 import type {
   IExportableUnit,
@@ -54,6 +54,15 @@ export interface ExportDialogProps {
 
   /** Callback when export completes successfully */
   onExportComplete?: () => void;
+
+  /** Callback when the dialog unmounts mid-sign and the export is cancelled */
+  onExportCancelled?: () => void;
+
+  /**
+   * Reports whether the dialog holds work that closing it would lose: a sign
+   * in flight or a signed bundle not yet dismissed.
+   */
+  onKeepOpenChange?: (keepOpen: boolean) => void;
 }
 
 interface ExportContentHandlers {
@@ -113,6 +122,8 @@ export function ExportDialog({
   contentType,
   content,
   onExportComplete,
+  onExportCancelled,
+  onKeepOpenChange,
 }: ExportDialogProps): React.ReactElement | null {
   const [description, setDescription] = useState('');
   const [password, setPassword] = useState('');
@@ -131,6 +142,11 @@ export function ExportDialog({
     copyToClipboard,
     clear,
   } = useVaultExport();
+
+  const keepOpen = exporting || result?.success === true;
+  useEffect(() => {
+    onKeepOpenChange?.(keepOpen);
+  }, [keepOpen, onKeepOpenChange]);
 
   const handleExport = useCallback(async () => {
     if (!password) {
@@ -156,6 +172,8 @@ export function ExportDialog({
     if (exportResult?.success) {
       setPassword(''); // Clear password after successful export
       onExportComplete?.();
+    } else if (exportResult?.error.cancelled) {
+      onExportCancelled?.();
     }
   }, [
     contentType,
@@ -166,6 +184,7 @@ export function ExportDialog({
     exportPilots,
     exportForces,
     onExportComplete,
+    onExportCancelled,
   ]);
 
   const handleDownload = useCallback(() => {

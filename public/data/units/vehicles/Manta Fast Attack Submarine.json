@@ -8,7 +8,7 @@
   "era": "STAR_LEAGUE",
   "year": 2698,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Submarine",
   "movement": {
     "cruiseMP": 7,

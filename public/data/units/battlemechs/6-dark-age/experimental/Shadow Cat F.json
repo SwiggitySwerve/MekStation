@@ -179,5 +179,9 @@
   },
   "mulId": 6912,
   "role": "Sniper",
-  "source": "TR:3145"
+  "source": "TR:3145",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "CLAN"
+  }
 }

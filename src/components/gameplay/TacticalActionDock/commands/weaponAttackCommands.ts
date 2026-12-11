@@ -23,7 +23,7 @@ import {
 export function buildWeaponAttackCommands(
   ctx?: ITacticalCommandContext,
 ): readonly ITacticalCommand[] {
-  // Single Attack Authority (tactical-attack-intent spec, ADR 0002 D9):
+  // Single Attack Authority (tactical-attack-intent spec, `attack-phase-intent-composer` design D9):
   // while the Attack Intent Composer is active, the dock/menu declare
   // command routes into composer state (working-target focus) and the
   // fire/clear verbs drop — the composer's Volley Resolver is the ONLY

@@ -12,6 +12,32 @@ MekStation is a comprehensive toolkit for browsing, building, and battling with 
 
 ---
 
+## Multiplayer Availability
+
+<!-- multiplayer:hosted:start -->
+
+**Hosted Matches: Preview**
+
+You cannot yet select enemy targets, and some matches stop before they finish.
+
+<!-- multiplayer:hosted:end -->
+
+<!-- multiplayer:coop:start -->
+
+**Co-op Campaigns: Preview**
+
+Some campaign changes can be lost after saving or reloading.
+
+<!-- multiplayer:coop:end -->
+
+<!-- multiplayer:p2p:start -->
+
+**Peer-to-Peer Matches: Preview**
+
+Peer-to-peer lobbies can't connect because the connection service they use is unavailable. Battles also do not yet stay in sync between two players.
+
+<!-- multiplayer:p2p:end -->
+
 ## Features
 
 ### Compendium
@@ -40,7 +66,6 @@ Analyze and compare multiple units side-by-side.
 
 - **Multi-Unit Workspace** - Compare stats, weapons, and capabilities
 - **Battle Value Analysis** - BV 2.0 calculations per TechManual
-- **Cost Breakdown** - C-Bill pricing with component details
 
 ### Gameplay Tools
 
@@ -131,15 +156,15 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 
 ## Documentation
 
-| Topic            | Location                                 |
-| ---------------- | ---------------------------------------- |
-| Project Overview | `docs/overview.md`                       |
-| Getting Started  | `docs/development/getting-started.md`    |
-| Architecture     | `docs/architecture/project-structure.md` |
-| Coding Standards | `docs/development/coding-standards.md`   |
-| OpenSpec Guide   | `openspec/config.yaml`                   |
-| BattleTech Rules | `openspec/specs/`                        |
-| Contributing     | `docs/CONTRIBUTING.md`                   |
+| Topic            | Location                               |
+| ---------------- | -------------------------------------- |
+| Project Overview | `docs/overview.md`                     |
+| Getting Started  | `docs/development/getting-started.md`  |
+| Architecture     | `docs/architecture/`                   |
+| Coding Standards | `docs/development/coding-standards.md` |
+| OpenSpec Guide   | `openspec/config.yaml`                 |
+| BattleTech Rules | `openspec/specs/`                      |
+| Contributing     | `docs/CONTRIBUTING.md`                 |
 
 ---
 
@@ -154,18 +179,18 @@ MekStation uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) as the single
 /opsx:apply        # Implement tasks
 /opsx:archive      # Archive completed change
 
-# CLI Commands
-openspec list --specs            # List all specifications
-openspec show engine-system      # View a specification
-openspec validate --strict       # Validate specs and changes
+# CLI Commands (pinned CLI; install once with: npm ci --prefix tools/openspec)
+node tools/openspec/run.mjs 1.5.0 list --specs        # List all specifications
+node tools/openspec/run.mjs 1.5.0 show engine-system  # View a specification
+npm run openspec:validate                          # Validate all specs and changes (strict)
 ```
 
 ---
 
 ## License
 
-- **Code**: Apache 2.0 (`LICENSE.code`)
-- **Data/Assets**: CC-BY-NC-SA-4.0 (`LICENSE.assets`)
+- **Code**: GPL-3.0-or-later (`LICENSE.code`)
+- **Data/Assets**: CC BY-NC-SA 4.0 (`LICENSE.assets`)
 
 See `LICENSE` for full details.
 
@@ -174,7 +199,10 @@ See `LICENSE` for full details.
 ## Credits
 
 - Inspired by [MegaMek](https://megamek.org) - the open-source BattleTech game engine
-- Unit data and record sheet templates derived from MegaMek (CC-BY-NC-SA-4.0)
+- Unit data and record sheet templates derived from MegaMek (CC BY-NC-SA 4.0)
 - BattleTech is a registered trademark of The Topps Company, Inc.
+- MechWarrior, BattleMech, 'Mech, and AeroTech are registered trademarks of The Topps Company, Inc. All Rights Reserved.
+- Catalyst Game Labs and the Catalyst Game Labs logo are trademarks of InMediaRes Productions, LLC.
+- The BattleTech name for electronic games is a trademark of Microsoft Corporation.
 
-_This is an unofficial, fan-created tool. Not affiliated with or endorsed by Catalyst Game Labs or The Topps Company._
+_This is an unofficial, fan-created tool. Not affiliated with, endorsed by, or licensed by Microsoft Corporation, The Topps Company, Inc., or Catalyst Game Labs._

@@ -11,15 +11,19 @@ import type {
 
 import {
   buildEditableMechBVInput,
+  buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
 import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
+import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabulary';
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
+import { sidedArmorTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
@@ -30,7 +34,13 @@ import { GyroType, NO_GYRO_SOURCE_TAG } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import {
+  TechBaseComponent,
+  TechBaseMode,
+  applyUnitTechBaseIdentity,
+  serializeComponentTechBases,
+  serializeTechBaseMode,
+} from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -44,14 +54,22 @@ import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
-import { isRearLoc } from '../../../scripts/validate-bv-normalizers';
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
+import {
+  getFixedSlotIdentity,
+  getMountedRearSuffix,
+  getMountedSourceArmorSuffix,
+  preserveSourceSystemCells,
+} from './CustomUnitSerializer.sourceCells';
+import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
 import { cloneSerializedStructure } from './structureMetadata';
 
@@ -87,23 +105,6 @@ const JUMP_JET_TYPE = {
   [JumpJetType.IMPROVED]: 'IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
-
-const TECH_BASE = {
-  [TechBaseMode.INNER_SPHERE]: 'INNER_SPHERE',
-  [TechBaseMode.CLAN]: 'CLAN',
-  [TechBaseMode.MIXED]: 'MIXED',
-} as const satisfies Readonly<Record<TechBaseMode, string>>;
-
-function serializeComponentTechBases(
-  components: UnitState['componentTechBases'],
-): Record<string, 'INNER_SPHERE' | 'CLAN'> {
-  return Object.fromEntries(
-    Object.entries(components).map(([component, techBase]) => [
-      component,
-      techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
-    ]),
-  );
-}
 
 export type CustomUnitSaveIdentity = {
   readonly id: string;
@@ -166,26 +167,47 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
   // Reuse the source-aware projection: editor mounts alone cannot represent
   // original critical-grid details such as the Atlas's rear laser markers.
   const projected = state.bvContext
-    ? buildEditableMechBVInput(projectEditableMech(state, walk)).criticalSlots
+    ? buildEditableMechBVInput(
+        projectEditableMech(buildEditableMechProjectionInput(state), walk),
+      ).criticalSlots
     : undefined;
   const result: Record<string, (string | null)[]> = {};
   const locations = getLocationsForConfig(state.configuration);
-  for (const location of [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
+  // A source-backed save writes every current fixed cell: topology owns the
+  // positions, MTFVocabulary the spelling, and preserveSourceSystemCells keeps
+  // engine cells and same-identity source tokens. Context-free saves keep
+  // their arm-only body, so their library fingerprints do not move.
+  const complete = state.bvContext !== undefined;
+  for (const location of complete
+    ? locations
+    : [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
     if (!locations.includes(location)) continue;
-    const slots: (string | null)[] = Array.from(
-      { length: LOCATION_SLOT_COUNTS[location] },
-      () => null,
-    );
-    getFixedSlotNames(
+    const fixed = getFixedSlotNames(
       location,
       state.engineType,
       state.gyroType,
       state.armActuators,
-    ).forEach((name, index) => {
-      slots[index] = name;
+      state.cockpitType,
+      state.configuration,
+    );
+    if (fixed.size === 0) continue;
+    const slots: (string | null)[] = Array.from(
+      { length: LOCATION_SLOT_COUNTS[location] },
+      () => null,
+    );
+    fixed.forEach((name, index) => {
+      if (!complete) {
+        slots[index] = name;
+        return;
+      }
+      const identity = getFixedSlotIdentity(name, state.gyroType);
+      if (identity === 'engine') return;
+      // A topology name without a vocabulary token stays as topology spells it.
+      slots[index] = getMTFCriticalSlotSystemToken(identity ?? '') ?? name;
     });
     result[location] = slots;
   }
+  preserveSourceSystemCells(state, result);
 
   for (const item of state.equipment) {
     if (!item.location || !item.slots) continue;
@@ -197,7 +219,21 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
       for (const slot of slots) {
         if (slot >= 0 && slot < locationSlots.length) {
           locationSlots[slot] =
-            item.name + (isRearLoc(sourceSlots?.[slot] ?? '') ? ' (R)' : '');
+            getMountedAmmoSourceToken(
+              item,
+              sourceSlots?.[slot],
+              state.techBase,
+              state.techBaseMode,
+            ) ??
+            item.name +
+              getMountedRearSuffix(
+                state,
+                item,
+                location,
+                slot,
+                sourceSlots?.[slot],
+              ) +
+              getMountedSourceArmorSuffix(state, item, location, slot);
         }
       }
       result[location] = locationSlots;
@@ -214,15 +250,19 @@ export function serializeCustomUnitState(
   readonly schemaVersion: string;
   readonly lamType?: string;
 } {
-  const walk =
-    state.tonnage > 0 ? Math.floor(state.engineRating / state.tonnage) : 0;
+  // MegaMek writes Mek.calculateWalk() (Mek.java:1720-1734), which applies the primitive-cockpit rule.
+  const walk = calculateWalkMP(
+    state.engineRating,
+    state.tonnage,
+    state.cockpitType,
+  );
   const numericMulId = Number(state.mulId);
   const mulId =
     Number.isSafeInteger(numericMulId) && String(numericMulId) === state.mulId
       ? numericMulId
       : state.mulId;
 
-  return {
+  const written = {
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
     chassis: identity.chassis,
@@ -231,7 +271,7 @@ export function serializeCustomUnitState(
     unitType: state.unitType,
     configuration: state.configuration,
     lamType: state.lamType,
-    techBase: TECH_BASE[state.techBaseMode],
+    techBase: serializeTechBaseMode(state.techBaseMode),
     rulesLevel: RULES_LEVEL[state.rulesLevel],
     era: identity.era,
     year: state.year,
@@ -271,6 +311,7 @@ export function serializeCustomUnitState(
         : undefined,
     ...crewSeatSaveFields(state),
   };
+  return { ...written, ...sourceOnlyFacts(state) };
 }
 
 /** Vehicle store -> catalog contract; editor-only facts use a validated extension. */
@@ -293,11 +334,24 @@ export function serializeCustomVehicleState(
     if (!key) throw new TypeError(`Unknown vehicle location: ${location}`);
     return key;
   };
+  const { crewSize, ...editorState } = state;
   const vehicleEditor = vehicleEditorSchema.parse({
-    ...state,
+    ...editorState,
+    // Unknown crew (null) is omitted, never saved as a count.
+    ...(crewSize === null ? {} : { crewSize }),
+    // Derived from the owner for older builds that require it (3.2.7); never read back.
+    weightClass: getVehicleWeightClass(
+      state.tonnage,
+      state.unitType,
+      state.motionType,
+    ),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
     mounts: state.equipment,
   });
+  const armorSide =
+    state.techBaseMode === TechBaseMode.MIXED && !state.usesBarArmor
+      ? sidedArmorTechBase(state.armorType)
+      : undefined;
   const definition = UnitContract.parse({
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
@@ -349,9 +403,22 @@ export function serializeCustomVehicleState(
         ? `mount-${state.equipment.findIndex((mount) => mount.id === item.linkedAmmoId)}`
         : item.linkedAmmoId,
     })),
+    // A Mixed save states the armor side it was weighed on (row 2.1.5), so a
+    // reopen never has to infer it; side-neutral armor states none.
+    ...(armorSide === undefined
+      ? {}
+      : {
+          componentTechBases: serializeComponentTechBases({
+            [TechBaseComponent.ARMOR]: armorSide,
+          }),
+        }),
     vehicleEditor,
   });
-  return { ...definition, family: 'vehicles' as const, vehicleEditor };
+  return {
+    ...applyUnitTechBaseIdentity(definition, state, 'vehicles'),
+    family: 'vehicles' as const,
+    vehicleEditor,
+  };
 }
 
 /** Aerospace store -> catalog contract, sharing the custom-library save owner. */
@@ -437,7 +504,12 @@ export function serializeCustomAerospaceState(
     })),
     aerospaceEditor,
   });
-  return { ...definition, family: 'aerospace' as const, aerospaceEditor };
+  return {
+    ...applyUnitTechBaseIdentity(definition, state, 'aerospace'),
+    family: 'aerospace' as const,
+    aerospaceEditor,
+  };
 }
 
 export { serializeCustomSmallUnitState } from './CustomUnitSerializer.smallUnits';
+export { SOURCE_ONLY_FACTS } from './CustomUnitSerializer.sourceFacts';

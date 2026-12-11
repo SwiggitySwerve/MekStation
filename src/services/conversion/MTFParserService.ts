@@ -2,18 +2,26 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { mapGyroType } from '@/services/units/unitLoaderService/componentMappers';
-import { GyroType } from '@/types/construction/GyroType';
+import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { parseStructure } from './MTFParser.components';
 import { mapConfiguration } from './MTFParser.mapping';
 import { appendSourceWeapons } from './MTFParser.sourceEquipment';
 import {
+  MtfNumberFormatError,
+  findMtfLine,
+  javaTrim,
+  parseMtfInteger,
+} from './MTFParser.types';
+import {
   generateUnitId,
   mapArmorType,
+  mapCockpitType,
   mapEngineType,
   mapEraFromYear,
+  mapGyroType,
+  mapHeatSinkType,
   mapRulesLevel,
   mapTechBase,
   parseArmor,
@@ -28,12 +36,32 @@ import {
   parseWeapons,
 } from './MTFParserHelpers';
 
+/** Why a source component did not become its own identity. Saved with the
+ * unit in `mtfSource.diagnostics`, so the fact survives save and reopen. */
+export interface IMTFSourceDiagnostic {
+  readonly field: 'gyro' | 'cockpit' | 'heatSinks';
+  /** The source text, exactly as declared. */
+  readonly raw: string;
+  /** What the unit holds instead. */
+  readonly applied: string;
+  /** `java-default`: the pinned loader substitutes a default for this string. */
+  readonly reason: 'java-default';
+  readonly javaRef: string;
+}
+
 export interface IMTFParsedUnit extends ISerializedUnit {
   readonly mtfSource: {
     readonly text: string;
     readonly configuration: string;
     readonly engine?: string;
     readonly armor?: string;
+    /** Raw `gyro:`, `cockpit:` and `heat sinks:` values, kept beside the
+     * derived identities. Absent when the line is absent or blank. */
+    readonly gyro?: string;
+    readonly cockpit?: string;
+    readonly heatSinks?: string;
+    /** Present only when the loader had to default or stand in for a value. */
+    readonly diagnostics?: readonly IMTFSourceDiagnostic[];
   };
 }
 
@@ -52,33 +80,58 @@ export class MTFParserService {
     try {
       const lines = mtfContent.split(/\r?\n/);
 
-      const header = parseHeader(lines);
-      if (!header.chassis) {
+      if (!parseField(lines, 'chassis')) {
         errors.push('Missing required field: chassis');
         return { success: false, errors, warnings };
       }
+      const header = parseHeader(lines);
 
-      const mass = parseField(lines, 'mass');
+      // MtfFile.java:363-364 parse `mass:` and `jump mp:` untrimmed.
+      const tonnage = parseMtfInteger(findMtfLine(lines, 'mass'), 'mass');
       const engine = parseEngine(lines);
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
       const heatSinks = parseHeatSinks(lines);
-      const walkMP = parseInt(parseField(lines, 'walk mp') || '0', 10);
-      const jumpMP = parseInt(parseField(lines, 'jump mp') || '0', 10);
-      const armor = parseArmor(lines);
+      // Java ignores `walk mp:` (MtfFile.java:1722-1724); the unit stores it,
+      // so a present value must parse and a missing line stays 0.
+      const walkLine = findMtfLine(lines, 'walk mp');
+      const walkMP =
+        walkLine === undefined
+          ? 0
+          : parseMtfInteger(walkLine, 'walk mp', walkLine.value.trim());
+      const jumpMP = parseMtfInteger(findMtfLine(lines, 'jump mp'), 'jump mp');
+      const armor = parseArmor(lines, header.config);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);
-      const quirks = parseQuirks(lines);
-      const weaponQuirks = parseWeaponQuirks(lines);
-      const fluff = parseFluff(lines);
+      // These readers match whole lines, so they read them trimmed, as Java
+      // reads every line (MtfFile.java:737).
+      const trimmedLines = lines.map(javaTrim);
+      const quirks = parseQuirks(trimmedLines);
+      const weaponQuirks = parseWeaponQuirks(trimmedLines);
+      const fluff = parseFluff(trimmedLines);
 
       const id = generateUnitId(header.chassis, header.model);
       const era = mapEraFromYear(header.year);
       const techBase = mapTechBase(header.techBase);
-      const rulesLevel = mapRulesLevel(header.rulesLevel);
+      const rulesLevel = mapRulesLevel(
+        header.rulesLevel,
+        findMtfLine(lines, 'rules level'),
+      );
       const baseConfig = mapConfiguration(header.config);
       const engineType = mapEngineType(engine.type);
       const armorType = mapArmorType(armor.type);
+      const gyroName = parseField(lines, 'gyro') ?? '';
+      const cockpitName = parseField(lines, 'cockpit') ?? '';
+      const heatSinkLine = parseField(lines, 'heat sinks') ?? '';
+      const diagnostics: IMTFSourceDiagnostic[] = [];
+      const cockpitRef = 'MtfFile.java:262-269; Mek.java:4935-4950';
+      // mek.isClan() in the pinned loader: Clan, or Mixed with a Clan chassis
+      // (MtfFile.java:848-890).
+      const clanUnit = isClanSourceChassis(header.techBase.trim());
+      const gyro = mapGyroType(gyroName);
+      const cockpit = mapCockpitType(cockpitName);
+      const heatSink = mapHeatSinkType(heatSinks.type, clanUnit);
+      const cockpitType = cockpit.type;
       if (header.config.includes('FrankenMek')) {
         warnings.push(`Unsupported MTF configuration: ${header.config}`);
       }
@@ -87,6 +140,45 @@ export class MTFParserService {
       }
       if (armorType.startsWith('UNSUPPORTED_ARMOR:')) {
         warnings.push(`Unsupported MTF armor: ${armor.type}`);
+      }
+      // The pinned loader substitutes a default for an unrecognised string
+      // instead of refusing the file; so does the importer, and it says so in
+      // the import result and on the unit itself (mtfSource.diagnostics).
+      if (gyro.defaulted) {
+        warnings.push(
+          `Unsupported MTF gyro "${gyroName}" loaded as Standard (MtfFile.java:252-259)`,
+        );
+        diagnostics.push({
+          field: 'gyro',
+          raw: gyroName,
+          applied: gyro.type,
+          reason: 'java-default',
+          javaRef: 'MtfFile.java:252-259',
+        });
+      }
+      if (cockpit.defaulted) {
+        warnings.push(
+          `Unsupported MTF cockpit "${cockpitName}" loaded as Standard (MtfFile.java:262-269)`,
+        );
+        diagnostics.push({
+          field: 'cockpit',
+          raw: cockpitName,
+          applied: cockpitType,
+          reason: 'java-default',
+          javaRef: cockpitRef,
+        });
+      }
+      if (heatSink.defaulted) {
+        warnings.push(
+          `Unsupported MTF heat sink "${heatSinks.type}" loaded as Single (MtfFile.java:566-598)`,
+        );
+        diagnostics.push({
+          field: 'heatSinks',
+          raw: heatSinkLine,
+          applied: heatSink.type,
+          reason: 'java-default',
+          javaRef: 'MtfFile.java:566-598',
+        });
       }
 
       const unit: ISerializedUnit = {
@@ -99,25 +191,22 @@ export class MTFParserService {
         rulesLevel,
         era,
         year: header.year,
-        tonnage: parseInt(mass || '0', 10),
+        tonnage,
         engine: {
           type: engineType,
           rating: engine.rating,
         },
         gyro: {
-          type:
-            mapGyroType(parseField(lines, 'gyro') ?? '') === GyroType.XL
-              ? 'XL'
-              : 'STANDARD',
+          type: gyro.type,
         },
-        cockpit: 'STANDARD',
+        cockpit: cockpitType,
         structure: parsedStructure,
         armor: {
           type: armorType,
           allocation: armor.allocation,
         },
         heatSinks: {
-          type: heatSinks.type === 'Double' ? 'DOUBLE' : 'SINGLE',
+          type: heatSink.type,
           count: heatSinks.count,
         },
         movement: {
@@ -143,6 +232,10 @@ export class MTFParserService {
           configuration: header.config,
           engine: parseField(lines, 'engine'),
           armor: parseField(lines, 'armor'),
+          ...(gyroName ? { gyro: gyroName } : {}),
+          ...(cockpitName ? { cockpit: cockpitName } : {}),
+          ...(heatSinkLine ? { heatSinks: heatSinkLine } : {}),
+          ...(diagnostics.length ? { diagnostics } : {}),
         },
         mulId: header.mulId,
         role: header.role,
@@ -156,7 +249,9 @@ export class MTFParserService {
         warnings,
       };
     } catch (e) {
-      errors.push(`Parse error: ${e}`);
+      errors.push(
+        e instanceof MtfNumberFormatError ? e.message : `Parse error: ${e}`,
+      );
       return { success: false, errors, warnings };
     }
   }

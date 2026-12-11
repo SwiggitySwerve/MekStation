@@ -183,5 +183,9 @@
   },
   "mulId": 7513,
   "role": "Skirmisher",
-  "source": "RG05,RGv1"
+  "source": "RG05,RGv1",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "engine": "INNER_SPHERE"
+  }
 }

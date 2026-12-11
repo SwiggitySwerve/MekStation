@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 2998,
   "tonnage": 25,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 11,
@@ -31,7 +31,7 @@
   },
   "equipment": [
     {
-      "id": "rifle-cannon,-light",
+      "id": "light-rifle",
       "name": "Rifle (Cannon, Light)",
       "location": "TURRET"
     },

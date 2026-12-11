@@ -29,6 +29,7 @@ import {
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import { unitLoaderService } from '@/services/units/unitLoaderService';
 import {
   getCapitalShipView,
   mapCapitalDefinitionToView,
@@ -441,6 +442,95 @@ describe('capital custom-record read-only lifecycle', () => {
     ).toBe(403);
   });
 
+  it.each([
+    ['BattleMech', 400, 'VALIDATION_ERROR'],
+    ['DropShip', 403, 'READ_ONLY'],
+  ])(
+    'refuses malformed stored %s data through update and revert APIs',
+    async (unitType, status, errorCode) => {
+      const id = seed({
+        chassis: 'Malformed',
+        model: 'A',
+        unitType,
+        tonnage: 50,
+      });
+      getSQLiteService()
+        .getDatabase()
+        .prepare('UPDATE custom_units SET data = ? WHERE id = ?')
+        .run('{broken', id);
+      const before = snapshot(id);
+      for (const response of [
+        await api('PUT', id, { data: { unitType: 'BattleMech', tonnage: 55 } }),
+        await api('POST', id, {}, 'revert'),
+      ]) {
+        expect(response._getStatusCode()).toBe(status);
+        expect(JSON.parse(response._getData())).toMatchObject({
+          success: false,
+          error: { errorCode },
+        });
+        expect(snapshot(id)).toBe(before);
+      }
+    },
+  );
+
+  it('returns READ_ONLY when non-capital stored data is malformed and proposed or reverted data is capital', async () => {
+    const id = seed({
+      chassis: 'Malformed',
+      model: 'CapitalProposed',
+      unitType: 'BattleMech',
+      tonnage: 50,
+    });
+    const db = getSQLiteService().getDatabase();
+    db.prepare('UPDATE custom_units SET data = ? WHERE id = ?').run(
+      '{broken',
+      id,
+    );
+    db.prepare(
+      'UPDATE unit_versions SET data = ? WHERE unit_id = ? AND version = 1',
+    ).run(JSON.stringify({ unitType: 'DropShip', tonnage: 3600 }), id);
+    const before = snapshot(id);
+    for (const response of [
+      await api('PUT', id, { data: { unitType: 'DropShip', tonnage: 3600 } }),
+      await api('POST', id, {}, 'revert'),
+    ]) {
+      expect(response._getStatusCode()).toBe(403);
+      expect(JSON.parse(response._getData())).toMatchObject({
+        success: false,
+        error: { errorCode: 'READ_ONLY' },
+      });
+      expect(snapshot(id)).toBe(before);
+    }
+  });
+
+  it.each([
+    ['BattleMech', 400, 'VALIDATION_ERROR'],
+    ['DropShip', 403, 'READ_ONLY'],
+  ])(
+    'refuses malformed stored target version for %s through revert API',
+    async (unitType, status, errorCode) => {
+      const id = seed({
+        chassis: 'MalformedTarget',
+        model: 'A',
+        unitType,
+        tonnage: 50,
+      });
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          'UPDATE unit_versions SET data = ? WHERE unit_id = ? AND version = 1',
+        )
+        .run('{broken', id);
+      const before = snapshot(id);
+      const response = await api('POST', id, {}, 'revert');
+      expect(response._getStatusCode()).toBe(status);
+      expect(JSON.parse(response._getData())).toMatchObject({
+        success: false,
+        error: { errorCode },
+      });
+      expect(snapshot(id)).toBe(before);
+    },
+  );
+
   it('preserves noncapital update/revert and missing-record responses', async () => {
     const data = {
       chassis: 'Editable',
@@ -506,7 +596,11 @@ describe('capital custom-record read-only lifecycle', () => {
   it('saved capital details offer Open read-only and open the frozen custom-source viewer', async () => {
     const id = seed({ ...readCapital(capitalFiles[0]), family: 'capital' });
     mockDetailId = id;
-    render(<CustomUnitDetailPage />);
+    render(
+      <React.StrictMode>
+        <CustomUnitDetailPage />
+      </React.StrictMode>,
+    );
     const open = await screen.findByRole('button', { name: 'Open read-only' });
     expect(
       screen.queryByRole('button', { name: 'Edit' }),
@@ -520,5 +614,40 @@ describe('capital custom-record read-only lifecycle', () => {
     const tab = useTabManagerStore.getState().tabs.at(-1)!;
     expect(getCapitalShipView(tab.id)?.sourceDefinition?.id).toBe(id);
     expect(getUnitStore(tab.id)).toBeUndefined();
+  });
+
+  it('opens no tab and does not navigate when the page is left mid-open', async () => {
+    mockDetailId = seed({ ...readCapital(capitalFiles[0]), family: 'capital' });
+    const { unmount } = render(<CustomUnitDetailPage />);
+    const open = await screen.findByRole('button', { name: 'Open read-only' });
+    const realList = customUnitApiService.list.bind(customUnitApiService);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const list = jest
+      .spyOn(customUnitApiService, 'list')
+      .mockImplementation(async () => {
+        const entries = await realList();
+        await held;
+        return entries;
+      });
+    const getState = jest.spyOn(useTabManagerStore, 'getState');
+    const loadUnit = jest.spyOn(unitLoaderService, 'loadUnit');
+    try {
+      await userEvent.click(open);
+      await waitFor(() => expect(list).toHaveBeenCalled());
+      unmount();
+      expect(getState).not.toHaveBeenCalled();
+      release();
+      await waitFor(() => expect(getState).toHaveBeenCalled());
+      expect(loadUnit).not.toHaveBeenCalled();
+      expect(useTabManagerStore.getState().tabs).toHaveLength(0);
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      list.mockRestore();
+      getState.mockRestore();
+      loadUnit.mockRestore();
+    }
   });
 });

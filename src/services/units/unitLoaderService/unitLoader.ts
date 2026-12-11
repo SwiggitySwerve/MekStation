@@ -14,6 +14,7 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { createDefaultInfantryState } from '@/stores/infantryState';
 import {
   createEditorLibrarySaveReceipt,
@@ -31,7 +32,7 @@ import {
   isDefinitionForFamily,
   UNIT_DEFINITION_FAMILIES,
 } from './definitionTypes';
-import { mapEquipment } from './equipmentMapping';
+import { mapEquipmentWithDiagnostics } from './equipmentMapping';
 import { loadUnitDefinition } from './loadUnitDefinition';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 import { normalizeUnitConfiguration } from './normalizeUnitConfiguration';
@@ -125,12 +126,18 @@ export class UnitLoaderService {
    * Ensure equipment services are initialized for ID resolution
    */
   private async ensureEquipmentInitialized(): Promise<void> {
-    // Initialize equipment lookup service (loads JSON equipment data)
-    await getEquipmentLookupService().initialize();
-
-    // Initialize equipment registry (builds name-to-ID mappings)
+    // EquipmentRegistry is the single owner of equipment readiness.
     const registry = getEquipmentRegistry();
-    await registry.initialize();
+    const outcome = await registry.initialize();
+    if (outcome !== 'ready') {
+      throw new EquipmentRegistryNotReadyError(
+        'UnitLoaderService',
+        registry.getError(),
+      );
+    }
+
+    // Initialize equipment lookup service against the verified official load.
+    await getEquipmentLookupService().initialize();
   }
 
   async loadCanonicalUnit(
@@ -238,18 +245,30 @@ export class UnitLoaderService {
     _isCanonical: boolean,
     sourceDefinition?: IUnitDefinitionReference,
   ): UnitState {
-    const equipment = mapEquipment(
+    const configuration = normalizeUnitConfiguration(serialized, []);
+    const { equipment, unrecoveredCriticalSlots } = mapEquipmentWithDiagnostics(
       serialized.equipment,
       mapTechBase(serialized.techBase),
       mapTechBaseMode(serialized.techBase),
       serialized.criticalSlots,
       serialized.tonnage,
+      serialized.isOmni === true,
+      configuration,
     );
-    return createUnitSession(
-      normalizeUnitConfiguration(serialized, equipment),
-      { id: uuidv4(), createdAt: Date.now() },
-      sourceDefinition ?? serialized.sourceDefinition,
-    );
+    return {
+      ...createUnitSession(
+        {
+          ...configuration,
+          equipment,
+          bvContext: configuration.bvContext
+            ? { ...configuration.bvContext, equipment }
+            : undefined,
+        },
+        { id: uuidv4(), createdAt: Date.now() },
+        sourceDefinition ?? serialized.sourceDefinition,
+      ),
+      unrecoveredCriticalSlots,
+    };
   }
 }
 

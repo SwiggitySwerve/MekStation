@@ -203,5 +203,9 @@
   },
   "mulId": 9503,
   "role": "Skirmisher",
-  "source": "Shrap12"
+  "source": "Shrap12",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
+  }
 }

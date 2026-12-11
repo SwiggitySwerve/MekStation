@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3026,
   "tonnage": 80,
-  "weightClass": "ASSAULT",
+  "weightClass": "LARGE_SUPPORT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 6,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "FUEL_CELL",
-    "rating": 0
+    "rating": 480
   },
   "armor": {
     "type": "BAR",

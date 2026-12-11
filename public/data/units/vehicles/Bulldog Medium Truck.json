@@ -8,7 +8,7 @@
   "era": "SUCCESSION_WARS",
   "year": 3020,
   "tonnage": 3,
-  "weightClass": "LIGHT",
+  "weightClass": "SMALL_SUPPORT",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 4,
@@ -17,7 +17,7 @@
   },
   "engine": {
     "type": "ICE",
-    "rating": 10
+    "rating": 12
   },
   "armor": {
     "type": "BAR",

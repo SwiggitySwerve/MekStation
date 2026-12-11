@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -230,7 +232,7 @@ quirk:battle_fists_ra
 quirk:command_mech
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.errors).toHaveLength(0);
@@ -312,7 +314,7 @@ RTR armor:8
 RTC armor:11
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Timber Wolf');
@@ -322,7 +324,9 @@ RTC armor:11
       expect(result.unit?.engine.rating).toBe(375);
       expect(result.unit?.structure.type).toBe('ENDO_STEEL_CLAN');
       expect(result.unit?.armor.type).toBe('FERRO_FIBROUS_CLAN');
-      expect(result.unit?.heatSinks.type).toBe('DOUBLE');
+      // A bare "Double" with neither IS nor Clan in the text takes the unit's
+      // tech base in the pinned loader (MtfFile.java:581-594): a Clan double.
+      expect(result.unit?.heatSinks.type).toBe('DOUBLE_CLAN');
     });
 
     it('should parse Mixed tech base unit', () => {
@@ -337,7 +341,7 @@ mass:100
 engine:300 XL Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.techBase).toBe('MIXED');

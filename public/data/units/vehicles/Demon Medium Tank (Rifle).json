@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3084,
   "tonnage": 45,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "Wheeled",
   "movement": {
     "cruiseMP": 7,
@@ -31,7 +31,7 @@
   },
   "equipment": [
     {
-      "id": "rifle-cannon,-medium",
+      "id": "medium-rifle",
       "name": "Rifle (Cannon, Medium)",
       "location": "TURRET"
     },

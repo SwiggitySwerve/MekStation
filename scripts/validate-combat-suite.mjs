@@ -6,7 +6,7 @@ import { pipeFilteredOutput } from './lib/known-validation-output.mjs';
 const CHANGE_ID = 'add-battlemech-combat-validation-suite';
 const CHANGE_PATH = `openspec/changes/${CHANGE_ID}`;
 const SPEC_ID = 'combat-resolution';
-const OPENSPEC_NPX_ARGS = ['--yes', '@fission-ai/openspec@1.14.0'];
+const OPENSPEC_ARGS = ['tools/openspec/run.mjs', '1.14.0'];
 
 const COMBAT_VALIDATION_TESTS = [
   'src/simulation/runner/__tests__/combatValidationCatalog.contract.test.ts',
@@ -235,16 +235,16 @@ await run(
     'scripts/print-combat-validation-gaps.ts',
     '--format=summary',
     '--level=out-of-scope',
-    '--expect-total=151',
-    '--expect-level=out-of-scope:151',
+    '--expect-total=155',
+    '--expect-level=out-of-scope:155',
     '--expect-scope=aggregate:3',
-    '--expect-scope=leaf:148',
+    '--expect-scope=leaf:152',
     '--expect-section=actions:30',
     '--expect-section=damageAndDeath:6',
     '--expect-section=eventStream:16',
     '--expect-section=featureSupport:75',
-    '--expect-section=lifecycleAndPsr:4',
-    '--expect-section=pilotSkills:9',
+    '--expect-section=lifecycleAndPsr:6',
+    '--expect-section=pilotSkills:11',
     '--expect-section=ruleSupport:6',
     '--expect-section=validationScope:5',
     '--expect-ref=actions.physicalActionClassScope.battle-armor-vibro-claw',
@@ -338,17 +338,19 @@ await run(
 );
 
 if (existsSync(CHANGE_PATH)) {
-  await run(
-    'OpenSpec strict validation',
-    'npx',
-    [...OPENSPEC_NPX_ARGS, 'validate', CHANGE_ID, '--strict'],
-    { shellOnWindows: true },
-  );
+  await run('OpenSpec strict validation', process.execPath, [
+    ...OPENSPEC_ARGS,
+    'validate',
+    CHANGE_ID,
+    '--strict',
+  ]);
 } else {
-  await run(
-    'OpenSpec strict validation',
-    'npx',
-    [...OPENSPEC_NPX_ARGS, 'validate', SPEC_ID, '--type', 'spec', '--strict'],
-    { shellOnWindows: true },
-  );
+  await run('OpenSpec strict validation', process.execPath, [
+    ...OPENSPEC_ARGS,
+    'validate',
+    SPEC_ID,
+    '--type',
+    'spec',
+    '--strict',
+  ]);
 }

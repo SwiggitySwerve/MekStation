@@ -69,8 +69,37 @@ if (isStandaloneRuntime) {
   }
 }
 
+// Container deployments (only the Dockerfile sets this) may bind every
+// interface through an exact opt-in; desktop and packaged runs keep the
+// loopback-only rule. Electron always passes HOSTNAME=127.0.0.1, so an
+// inherited flag cannot widen its listener. Any other value, or the flag
+// without HOSTNAME=0.0.0.0, is ignored and the loopback rule applies. The
+// same-host guard (src/lib/api/sameHostGuard.ts) is unchanged in both modes.
+const CONTAINER_LISTEN_FLAG = 'MEKSTATION_CONTAINER_LISTEN';
+const CONTAINER_LISTEN_VALUE = 'all-interfaces';
+
+function containerListenOptIn(raw) {
+  const flag = process.env[CONTAINER_LISTEN_FLAG];
+  if (flag === undefined) return false;
+  if (
+    isStandaloneRuntime &&
+    flag === CONTAINER_LISTEN_VALUE &&
+    raw === '0.0.0.0'
+  ) {
+    console.log(
+      `[mp-boot] CONTAINER_LISTEN_ALL_INTERFACES HOSTNAME="0.0.0.0" ${CONTAINER_LISTEN_FLAG}=${CONTAINER_LISTEN_VALUE}`,
+    );
+    return true;
+  }
+  console.log(
+    `[mp-boot] ${CONTAINER_LISTEN_FLAG} ignored (value ${JSON.stringify(flag)}, HOSTNAME ${JSON.stringify(raw)}); loopback rule applies`,
+  );
+  return false;
+}
+
 function resolveListenerHostname() {
   const raw = process.env.HOSTNAME;
+  if (containerListenOptIn(raw)) return '0.0.0.0';
   // prettier-ignore
   if (isStandaloneRuntime ? raw !== undefined && raw !== '127.0.0.1' : raw !== undefined && raw !== 'localhost' && raw !== '127.0.0.1') {
     console.error(`[mp-boot] invalid HOSTNAME ${JSON.stringify(raw)}`);
@@ -390,6 +419,17 @@ const dev =
   !isStandaloneRuntime &&
   process.env.npm_lifecycle_event !== 'start';
 const port = parseInt(process.env.PORT ?? '3600', 10);
+try {
+  // Required here, not at the top: validate-multiplayer-packaged-socket's Jest
+  // test runs the host checks above with server.js copied alone, without src/.
+  require('./src/lib/server/reservedPorts.js').assertPortNotReserved(
+    port,
+    'PORT',
+  );
+} catch (error) {
+  console.error(`[mp-boot] ${error.message}`);
+  process.exit(1);
+}
 const appDir = isStandaloneRuntime ? __dirname : process.cwd();
 
 const app = next({
@@ -442,47 +482,76 @@ function sendWebSocketUpgradeRequired(res) {
 let multiplayerRuntime = null;
 
 /**
+ * A standalone image carries the TypeScript this server loads prebuilt by
+ * hydration (src/lib/server/serverRuntimeBundles.js): compiling about 1,100
+ * modules through tsx at start held the first start in a fresh image past
+ * its readiness window under CPU load. Returns null without one, as under
+ * `npm run dev`, and the caller loads the sources through tsx.
+ */
+function requirePrebuiltServerRuntime(name) {
+  if (!isStandaloneRuntime) return null;
+  const {
+    SERVER_RUNTIME_BUNDLE_DIR,
+    SERVER_RUNTIME_BUNDLES,
+  } = require('./src/lib/server/serverRuntimeBundles.js');
+  const file = path.join(
+    __dirname,
+    SERVER_RUNTIME_BUNDLE_DIR,
+    SERVER_RUNTIME_BUNDLES[name].output,
+  );
+  if (!fs.existsSync(file)) {
+    // Never silent: a packaging regression that drops a bundle brings back
+    // the run-time compile and its slow first start.
+    console.warn(
+      `[mp-boot] prebuilt server runtime missing: ${file}; compiling its TypeScript through tsx instead (slow first start). Re-run hydration to restore it.`,
+    );
+    return null;
+  }
+  // The bundles carry inline source maps into this image's src/, the files
+  // tsx compiled, so stack traces name the same paths.
+  process.setSourceMapsEnabled(true);
+  return require(file);
+}
+
+/**
  * Lazily resolve the multiplayer runtime. `server.js` is CommonJS while
  * the authoritative host/registry live in TypeScript with `@/` aliases,
- * so the custom server installs the repo-local or hydrated standalone
+ * so outside a standalone image the custom server installs the repo-local
  * `tsx` require hook before loading those modules.
  */
 function loadMultiplayerRuntime() {
   if (multiplayerRuntime) return multiplayerRuntime;
-  require('tsx/cjs');
-  const registryModule = require('./src/lib/multiplayer/server/MatchHostRegistry.ts');
-  const socketModule = require('./src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts');
-  const campaignSocketModule = require('./src/lib/multiplayer/server/bindCampaignSyncConnection.ts');
-  const membershipModule = require('./src/lib/multiplayer/server/campaignSessionMembershipPort.ts');
-  const forceClaimModule = require('./src/lib/multiplayer/server/campaignForceClaimPort.ts');
-  const durableStoreModule = require('./src/lib/multiplayer/server/DurableMatchStore.ts');
-  // The socket graph holds its OWN copy of the SQLite singleton - the
-  // tsx require hook builds a module graph separate from Next's API
-  // bundle, and only the API side ever called initialize(). The
-  // membership and force-claim ports read durable rows on every
+  let runtimeModule = requirePrebuiltServerRuntime('multiplayerRuntime');
+  if (!runtimeModule) {
+    require('tsx/cjs');
+    runtimeModule = require('./src/lib/server/customServerRuntime.ts');
+  }
+  // The socket graph holds its OWN copy of the SQLite singleton - it is
+  // a module graph separate from Next's API bundle, and only the API
+  // side ever called initialize(). The membership and force-claim ports
+  // read durable rows on every
   // campaign join, so the first dispatch threw "Database not
   // initialized" and closed the socket. initialize() is idempotent and
   // shares DATABASE_PATH with the API side; WAL makes the two graphs'
   // connections to the same file safe.
-  const sqliteModule = require('./src/services/persistence/SQLiteService.ts');
-  sqliteModule.getSQLiteService().initialize();
+  runtimeModule.getSQLiteService().initialize();
   multiplayerRuntime = {
-    bootstrapMultiplayerServer: registryModule.bootstrapMultiplayerServer,
+    bootstrapMultiplayerServer: runtimeModule.bootstrapMultiplayerServer,
     // Sourced from the store module rather than reimplemented here: the
     // sentinel path convention has exactly one owner, so a sweep in
     // server.js can never drift from the paths the store writes.
-    clearStaleE2EFaultSentinels: durableStoreModule.clearStaleE2EFaultSentinels,
+    clearStaleE2EFaultSentinels: runtimeModule.clearStaleE2EFaultSentinels,
     bindMultiplayerSocketConnection:
-      socketModule.bindMultiplayerSocketConnection,
-    bindCampaignSyncConnection: campaignSocketModule.bindCampaignSyncConnection,
+      runtimeModule.bindMultiplayerSocketConnection,
+    bindCampaignSyncConnection: runtimeModule.bindCampaignSyncConnection,
     // Supplied here rather than defaulted inside the bind function: a
     // default would reach for SQLite from every test that binds a
     // socket, and those tests have no database (umbrella 6.2).
     campaignSessionMembership:
-      membershipModule.createCampaignSessionMembershipPort(),
+      runtimeModule.createCampaignSessionMembershipPort(),
     // Same reasoning as the membership port above: supplied here so a
     // socket test never reaches for SQLite just by binding.
-    campaignForceClaims: forceClaimModule.createCampaignForceClaimPort(),
+    campaignForceClaims: runtimeModule.createCampaignForceClaimPort(),
   };
   return multiplayerRuntime;
 }
@@ -497,8 +566,11 @@ let sameHostGuard = null;
  */
 function loadSameHostGuard() {
   if (sameHostGuard) return sameHostGuard;
-  require('tsx/cjs');
-  sameHostGuard = require('./src/lib/api/sameHostGuard.ts');
+  sameHostGuard = requirePrebuiltServerRuntime('sameHostGuard');
+  if (!sameHostGuard) {
+    require('tsx/cjs');
+    sameHostGuard = require('./src/lib/api/sameHostGuard.ts');
+  }
   return sameHostGuard;
 }
 
@@ -562,6 +634,8 @@ app
       console.error('[mp-boot] same-host guard unavailable', err);
       process.exit(1);
     }
+    // The boot sweep's queued checkpoint writes, run once we listen.
+    let writeDeferredCheckpoints = null;
     try {
       const runtime = loadMultiplayerRuntime();
       // Clear any fault sentinel left behind by an ABORTED earlier run
@@ -575,7 +649,12 @@ app
           `[e2e-fault] cleared ${staleSentinels} stale fault sentinel dir(s) from earlier runs`,
         );
       }
-      await runtime.bootstrapMultiplayerServer();
+      // Checkpoint writes wait for the listener (see listen below): they
+      // are a cache, and recovery is what reconnecting players wait on.
+      const boot = await runtime.bootstrapMultiplayerServer({
+        deferCheckpointWrites: true,
+      });
+      writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[mp-boot] runtime load failed', err);
@@ -953,6 +1032,15 @@ app
       console.log(
         `> Ready on http://${hostname}:${port} (multiplayer socket: ${WS_UPGRADE_PATH})`,
       );
+      // Recovery, then listen, then the checkpoint writes recovery queued.
+      // A process that dies first loses only acceleration: the next boot
+      // recovers through an earlier checkpoint or a full replay.
+      if (writeDeferredCheckpoints) {
+        writeDeferredCheckpoints().catch((err) => {
+          // eslint-disable-next-line no-console
+          console.error('[mp-boot] deferred checkpoint writes failed', err);
+        });
+      }
     });
   })
   .catch((err) => {
