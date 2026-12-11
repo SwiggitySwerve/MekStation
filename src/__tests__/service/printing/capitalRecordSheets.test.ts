@@ -71,7 +71,8 @@ test('all 394 capital definitions retain every printed owner figure and source r
     check(
       'BV.total',
       data.header.battleValue,
-      bv.calculationScope === 'complete' ? bv.final : 0,
+      // Without a complete BV the header has none (absent, never 0).
+      bv.calculationScope === 'complete' ? bv.final : undefined,
     );
     check(
       'BV.value',
@@ -228,5 +229,5 @@ test('a source bay marker counts its first weapon and rear arcs retain their hea
   expect(data.heatByArc.find((a) => a.arc === 'AL')?.heat).toBe(10);
   expect(data.heatByArc.find((a) => a.arc === 'Aft')?.heat).toBeUndefined();
   expect(data.bv.scope).toBe('defensive-only');
-  expect(data.header.battleValue).toBe(0);
+  expect(data.header).not.toHaveProperty('battleValue');
 });
