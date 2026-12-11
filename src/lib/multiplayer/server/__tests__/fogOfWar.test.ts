@@ -32,9 +32,9 @@ const PLAYER_B = 'pid_b';
 // integration suites; the filtering itself is still asserted in every run.
 const BROADCAST_BUDGET_MS =
   Number(process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) || 15;
+const assertPerfBudgets = process.env.SIMULATION_PERF_ASSERTIONS === 'true';
 const assertBroadcastBudget =
-  Boolean(process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) ||
-  process.env.SIMULATION_PERF_ASSERTIONS === 'true';
+  Boolean(process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) || assertPerfBudgets;
 
 type TestCanSeeUnit = (
   playerId: string,
@@ -446,6 +446,7 @@ describe('fog-of-war event filtering', () => {
     }
     const elapsedMs = performance.now() - start;
 
-    expect(elapsedMs / iterations).toBeLessThan(1);
+    // Same perf-lane gate as the broadcast budget above.
+    if (assertPerfBudgets) expect(elapsedMs / iterations).toBeLessThan(1);
   });
 });

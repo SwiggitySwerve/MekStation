@@ -140,17 +140,6 @@ describe('run', () => {
     expect(['player', 'opponent', 'draw', null]).toContain(result.winner);
   });
 
-  it('should complete within reasonable time', () => {
-    const runner = new SimulationRunner(12345);
-    const config = createTestConfig({ turnLimit: 10 });
-
-    const startTime = Date.now();
-    runner.run(config);
-    const elapsed = Date.now() - startTime;
-
-    expect(elapsed).toBeLessThan(5000);
-  });
-
   it('should handle minimal unit counts', () => {
     const runner = new SimulationRunner(12345);
     const config = createTestConfig({

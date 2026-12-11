@@ -91,21 +91,17 @@ describe('BatchRunner', () => {
       expect(results[0].seed).toBe(config.seed);
     });
 
-    // 2026-07-11: widened 10s → 30s (3× per the repo perf-budget
-    // convention, first widening for this assertion). The coverage-lane
-    // run observed 10237ms once on 2026-07-10 — a single-digit-percent
-    // overshoot on a byte-identical assertion, i.e. nightly-runner
-    // contention, not a regression. Council: green-the-nightly, 2026-07-11.
-    it('should complete 10 simulations in reasonable time', () => {
+    // The batch's wall-clock budget (10 runs under 10 s) is asserted in
+    // simulation.test.ts, which runs it only in the perf lanes. A budget here
+    // ran in the unit shards and the Nightly coverage job, where it measured
+    // runner contention (10237 ms against 10 s on 2026-07-10).
+    it('should complete 10 simulations', () => {
       const batchRunner = new BatchRunner();
       const config = createTestConfig({ turnLimit: 10 });
 
-      const startTime = Date.now();
       const results = batchRunner.runBatch(10, config);
-      const elapsed = Date.now() - startTime;
 
       expect(results).toHaveLength(10);
-      expect(elapsed).toBeLessThan(30000);
     }, 40000);
 
     it('should produce different results for different seeds', () => {
