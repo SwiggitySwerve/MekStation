@@ -12,6 +12,12 @@
  * unbroken word or a long note run out of the box. Here an overwide word
  * breaks (`breakWords`) and the font keeps shrinking until every line is
  * inside the box. The lines concatenate back to the full notes text.
+ *
+ * Deviations from upstream, all to keep the glyphs inside the box: lines wrap
+ * at the box width less `2 * INSET` (upstream: the full width), the first
+ * baseline sits at top + `INSET` + ascent (upstream: on the top edge, so its
+ * first line crosses it), and the 0.25 pt shrink starts from whatever size the
+ * MegaMekLab estimate picked, so sizes such as 6.51 or 5.51 occur.
  */
 
 import { wrapMultilineText } from '../multilineText';
@@ -61,6 +67,9 @@ export function writeInfantryNotes(
   const lineEm =
     (em.fontBoundingBoxAscent + em.fontBoundingBoxDescent) /
     REFERENCE_FONT_SIZE;
+  if (!Number.isFinite(ascentEm) || !(lineEm > 0)) {
+    throw new Error('Could not measure infantry notes font height');
+  }
   let fontSize = START_FONT_SIZE;
   const measure = (text: string): number =>
     (context.measureText(text).width * fontSize) / REFERENCE_FONT_SIZE;

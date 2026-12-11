@@ -483,6 +483,35 @@ describe('infantry notes fit the notes box', () => {
     expect(baseline + DESCENT * size).toBeLessThanOrEqual(8);
   });
 
+  const notesDoc = () =>
+    new DOMParser().parseFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg"><g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g></svg>`,
+      'image/svg+xml',
+    );
+
+  it('estimates on the full rect, then shrinks in 0.25 pt steps from 6.76', () => {
+    // 31 four-letter words, 154 chars. PrintInfantry's estimate on the full
+    // rect keeps 6.76 (42.345 >= 40.51); on the inset rect it would drop to
+    // 5.76. At 6.76 and 6.51 six words fit a line, so six lines overflow;
+    // at 6.26 seven fit, five lines, inside. A 1 pt step would land on 5.76.
+    const doc = notesDoc();
+    writeInfantryNotes(doc, [Array(31).fill('abcd').join(' ')]);
+    const text = doc.querySelector('text') as Element;
+    expect(Number(text.getAttribute('font-size'))).toBeCloseTo(6.26, 10);
+    expect(text.querySelectorAll('tspan')).toHaveLength(5);
+  });
+
+  it('refuses a canvas without font-height metrics instead of writing NaN', () => {
+    jest.restoreAllMocks();
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: () => ({ width: 10 }),
+    } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
+    expect(() => writeInfantryNotes(notesDoc(), ['Phaser'])).toThrow(
+      'Could not measure infantry notes font height',
+    );
+  });
+
   it('a short reference keeps MegaMekLab FONT_SIZE_MEDIUM 6.76', async () => {
     const short = reason('no-such-weapon', 'Phaser');
     const notes = await renderNotes(withNotes(short));

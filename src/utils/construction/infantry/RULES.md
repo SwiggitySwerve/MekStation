@@ -15,7 +15,13 @@ callers, the editor shows BV unavailable with its message, and the record
 sheet marks the weapon (named, no numbers, damage row `-`) instead of failing.
 The sheet's notes block (`infantry/notes.ts`) prints that message in full and
 fits it inside the notes box: MegaMekLab 62bf193 `PrintInfantry.java:206-221`
-font shrink, then word breaks and further shrink where upstream would overflow.
+font shrink, then word breaks and further 0.25 pt shrink until every line is
+inside. Declared deviations, all to keep glyphs inside the box: lines wrap at
+the box width less a 1-unit inset per side (upstream: full width), the first
+baseline sits 1 unit below the top edge plus the ascent (upstream: on the top
+edge), and the 0.25 pt shrink starts from the size the MegaMekLab estimate
+picked, so sizes such as 6.51 occur and some notes upstream prints at 6.76
+print smaller or break differently here.
 `INFANTRY_WEAPON_TABLE` stays the editor's option list. Source-fact BV prices weapons by name through
 `getInfantryBVWeapon` and does not use the editor divisor.
 
