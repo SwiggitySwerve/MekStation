@@ -118,11 +118,14 @@ type ErrorResponse =
 
 /**
  * Shape of a `PUT` body — the envelope plus the `baseVersion` the client
- * last read (drives the stale-write guard).
+ * last read (drives the stale-write guard). A live co-op host also names
+ * the log revision its envelope was built from (`foldSequence`, 2.3.61),
+ * which the host records as the revision the saved row now includes.
  */
 interface PutBody {
   readonly envelope: SerializedCampaign;
   readonly baseVersion: number;
+  readonly foldSequence?: number;
 }
 
 /**
@@ -136,6 +139,12 @@ function isValidPutBody(value: unknown): value is PutBody {
   }
   const body = value as Partial<PutBody>;
   if (typeof body.baseVersion !== 'number' || body.baseVersion < 0) {
+    return false;
+  }
+  if (
+    body.foldSequence !== undefined &&
+    !(Number.isSafeInteger(body.foldSequence) && body.foldSequence >= 0)
+  ) {
     return false;
   }
   const envelope = body.envelope as Partial<SerializedCampaign> | undefined;
@@ -422,7 +431,11 @@ export default async function handler(
         const result =
           live === null
             ? await save()
-            : await live.host.adoptSavedCheckpoint(save);
+            : await live.host.adoptSavedCheckpoint(
+                save,
+                body.foldSequence,
+                (saved) => saved.kind === 'ok',
+              );
         if (result.kind === 'invalid-campaign-projection') {
           // Refused before the row or the snapshot was written.
           res.status(500).json({

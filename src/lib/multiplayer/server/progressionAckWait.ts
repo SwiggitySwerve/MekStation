@@ -67,6 +67,7 @@ export class ProgressionAckWait {
         // A notification during the judgement may have cleared a behind
         // participant (whose ACK then reads as not in flight): judge again
         // rather than answer, or wait on, a verdict it made stale.
+        if (deadline !== null && Date.now() >= deadline) return verdict;
         if (this.notifications !== seen && isBehind(verdict, input)) continue;
         if (!worth) return verdict;
         if (deadline === null) {
