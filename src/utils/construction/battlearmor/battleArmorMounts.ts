@@ -71,6 +71,8 @@ const ECM = nameSet(
   'CLSingle-Hex ECM',
   ...ANGEL_ECM,
 );
+// F_MINE: MiscType.java:8128-8132. Worth no BV: BVCalculator.java:1016 skips it.
+const MINES = nameSet('Mine');
 // F_AMS: ISBAAPDS.java:57-64.
 const AMS = nameSet('ISBAAPDS');
 // BA rocket launchers are one-shot missiles with linked ammo
@@ -295,10 +297,12 @@ export function projectBAMounts(
         : bv;
       continue;
     }
+    // The BA items BVCalculator.java:1000-1017 skips before asking a value.
     if (
       IMPROVED_SENSORS.has(native) ||
       ACTIVE_PROBES.has(native) ||
-      ECM.has(native)
+      ECM.has(native) ||
+      MINES.has(native)
     )
       continue;
     if (/ammo/i.test(id)) {

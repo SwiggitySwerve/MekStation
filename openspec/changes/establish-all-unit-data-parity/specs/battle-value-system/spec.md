@@ -1623,8 +1623,9 @@ mount that has no native location, SHALL create no section term.
 
 The BA calculation owner SHALL retain, for each misc mount that the pinned
 offensive-equipment pass visits (`BVCalculator.java:978-1039`; every misc mount
-except those carrying the flags at `:1000-1017`, which for battle armor are ECM,
-active probes and improved sensors), its Java name, its Java location (squad or
+except those carrying the flags at `:1000-1017`; at the pin the battle armor
+items with such a flag are the ECM suites (F_ECM), the BA active probes and
+improved sensors (F_BAP) and `Mine` (F_MINE, `MiscType.java:8128-8132`)), its Java name, its Java location (squad or
 point 0, `Trooper N` N, slotless equipment -1: `BattleArmor.java:274-276`,
 `Entity.java:254`) and its full catalog value, and SHALL derive from them, for
 each trooper, the value `BattleArmorBVCalculator.java:223-226` requests: the full
@@ -1633,8 +1634,9 @@ trooper 1's values as `equipment.native.<location>.<name>` and every trooper's
 as `trooper.N.equipment.native.<location>.<name>` without recalculating BV. The
 slotless block of a battle armor source SHALL be kept as equipment at the native
 location `NONE`. Existing scalar arithmetic, source inputs and totals SHALL
-remain unchanged. A mount without a numbered native location SHALL create no
-term, and a legacy input without equipment facts SHALL create none.
+remain unchanged, except that a `Mine` SHALL add no offensive equipment BV, as
+`BVCalculator.java:1016` skips it. A mount without a numbered native location
+SHALL create no term, and a legacy input without equipment facts SHALL create none.
 
 #### Scenario: Trooper-located and slotless equipment
 
@@ -1642,6 +1644,13 @@ term, and a legacy input without equipment facts SHALL create none.
 - **WHEN** its BA breakdown is projected
 - **THEN** `trooper.2.equipment.native.2.ISBAMineDispenser` SHALL equal 8 and the same term for every other trooper and for the squad level SHALL equal 0
 - **AND** `equipment.native.-1.BAJumpJet` and each `trooper.N.equipment.native.-1.BAJumpJet` SHALL equal 0
+
+#### Scenario: Excluded mine
+
+- **GIVEN** the pinned Achileus [David] squad with `Mine` carried by trooper 2
+- **WHEN** its BA breakdown is projected
+- **THEN** no `equipment.native` term SHALL name `Mine` for the squad or any trooper
+- **AND** every other term SHALL equal the same squad's without the mine, and the BV SHALL be 189
 
 ### Requirement: Canonical battle armor anti-Mek chassis projection
 

@@ -70,9 +70,11 @@ than a wrong 0.
 ## Native equipment diagnostics
 
 `BVCalculator.processOffensiveEquipment` (`BVCalculator.java:978-1039`) asks for
-the value of every misc mount that has none of the flags tested at `:1000-1017`
-(ECM, active probes and improved sensors are the only ones a BA carries), and
-the Java probe records each request as `equipment.native.<location>.<internalName>`
+the value of every misc mount that has none of the flags tested at `:1000-1017`.
+At the pin the BA items carrying one of those flags are the ECM suites (F_ECM),
+the BA active probes and improved sensors (F_BAP) and `Mine` (F_MINE,
+`MiscType.java:8128-8132`); no other BA item carries any of them. The
+Java probe records each request as `equipment.native.<location>.<internalName>`
 (`java_bv_terms.py:51-54`). `BattleArmorBVCalculator.java:223-226` answers 0
 unless the mount's location is the trooper being calculated, so a mount adds
 its catalog value to its own trooper only and 0 to every other.
@@ -80,14 +82,16 @@ its catalog value to its own trooper only and 0 to every other.
 `projectBAMounts` retains each such mount as a `nativeEquipment` fact: the
 Java name as written in the source, the Java location (`Squad` and `Point` are
 0, `Trooper N` is N: `BattleArmor.java:274-276`; `NONE` is -1: `Entity.java:254`)
-and the full catalog value. The ECM, sensor and probe sets that already feed the
-defensive bonus are the same exclusion, so there is one list. A mount without a
+and the full catalog value. The exclusion is one list in `projectBAMounts`: the
+ECM, sensor and probe sets that already feed the defensive bonus, plus `Mine`.
+Skipping `Mine` there also keeps it out of the averaged offensive equipment
+pass, where Java counts nothing for it. A mount without a
 numbered location adds no fact; the facts are independent, so that costs only
 its own term. `battleArmorNativeEquipmentBV` in `battleArmorBV.ts` is the owner of
 the per-trooper values (one entry per location and name, as the probe keys
 overwrite); `bvTrace.ts` formats trooper 1's at squad level and every trooper's
 under `trooper.N.`. Totals, the averaged `offensiveEquipmentBV` and every scalar
-are unchanged.
+are unchanged for every pinned source (none carries `Mine`).
 
 Jump jets, VTOL and UMU gear are `slotless_equipment` entries
 (`BLKFile.java:404,469`) placed at LOC_NONE. The converted catalog already lists
@@ -98,7 +102,7 @@ with 0 jump MP do too. `BLKBattleArmorFile.java:170-190` also adds the movement
 item when the file omits it; no pinned source does, so that is not modelled.
 
 The visited-name table lives in `scripts/__tests__/unit-bv-ba-terms.test.ts`:
-every misc name the 1,188 pinned sources reach, with the `MiscType.java` /
+every misc name the 1,188 pinned sources reach, plus `Mine`, with the `MiscType.java` /
 `ArmorType.java` line of its internal name and flags and its `misc.bv`. The test
 derives which names the probe visits from those flags and the list at
 `BVCalculator.java:1000-1017`, and checks that the projection agrees.

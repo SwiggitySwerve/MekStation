@@ -1105,6 +1105,15 @@ const BA_MISC_TABLE: readonly {
     flags: ['F_VARIABLE_SIZE', 'F_BA_EQUIPMENT', 'F_BA_MISSION_EQUIPMENT'],
     bv: 0,
   },
+  // No pinned source carries it, but MML can mount it on a suit; it is the
+  // only BA item with an excluded flag besides the ECM, probe and sensor sets.
+  {
+    name: 'Mine',
+    cite: 'MiscType.java:8129',
+    flagsAt: 8132,
+    flags: ['F_MINE', 'F_BA_EQUIPMENT'],
+    bv: 4,
+  },
 ];
 const MOVEMENT_MISC = ['BAJumpJet', 'BAVTOL', 'BAUMU'];
 const visitedMisc = BA_MISC_TABLE.filter(
@@ -1120,7 +1129,7 @@ const equipmentKeys = (trace: Record<string, number | undefined>) =>
 const nativeKey = (location: number, name: string, prefix = '') =>
   `${prefix}equipment.native.${location}.${name}`;
 
-test('BA misc table is derived from flags: the probe skips exactly ECM and active probe items', () => {
+test('BA misc table is derived from flags: the probe skips exactly ECM, active probe and mine items', () => {
   const skipped = BA_MISC_TABLE.filter(
     (entry) => !visitedMisc.includes(entry),
   ).map((entry) => entry.name);
@@ -1132,9 +1141,32 @@ test('BA misc table is derived from flags: the probe skips exactly ECM and activ
       'IS BA ECM',
       'ISBALightActiveProbe',
       'ISImprovedSensors',
+      'Mine',
     ].sort(),
   );
-  expect(visitedMisc).toHaveLength(BA_MISC_TABLE.length - 6);
+  // The projection agrees with the flags for every name: a squad mount of a
+  // visited name is a fact, a skipped name is none.
+  for (const entry of BA_MISC_TABLE) {
+    const facts = projectBAMounts(
+      [
+        {
+          id: 'm',
+          equipmentId: entry.name,
+          name: entry.name,
+          unitLocation: 'Squad',
+          location: 'Body' as never,
+          isAPMount: false,
+          isTurretMounted: false,
+          isModular: false,
+        },
+      ],
+      4,
+    ).nativeEquipment;
+    expect([entry.name, facts.length]).toEqual([
+      entry.name,
+      visitedMisc.includes(entry) ? 1 : 0,
+    ]);
+  }
   // The table is the pinned source of values: only the mine dispenser, the
   // clamp and the claws carry any (MiscType.java:11939,11685,11772,11799,12238).
   expect(
@@ -1165,7 +1197,7 @@ test('BA visited misc mounts create a 0-valued term per location for the squad a
   expect(equipmentKeys(trace)).toHaveLength(locatedVisited.length * 5);
 });
 
-test('BA ECM, sensor and probe mounts create no equipment term', () => {
+test('BA ECM, sensor, probe and mine mounts create no equipment term', () => {
   const skipped = BA_MISC_TABLE.filter((entry) => !visitedMisc.includes(entry));
   const { trace } = traceOf({
     'Squad Equipment': `${manipulators}\n${skipped.map((entry) => entry.name).join('\n')}`,
@@ -1245,6 +1277,68 @@ test('BA weapons, ammunition and AMS create no equipment term', () => {
       .map((key) => key.split('.').pop())
       .sort(),
   ).toEqual(['BABasicManipulator']);
+});
+
+// battlearmor/3058Uu/Achileus BA (Sqd 4) [David].blk, as pinned.
+const achileusDavid = {
+  'Squad Equipment': [
+    `${DAVID}:RA`,
+    'BAAPMount:LA',
+    'InfantryAssaultRifle:APM',
+    manipulators,
+    'IS BA Stealth (Improved):Body',
+  ].join('\n'),
+  slotless_equipment: 'BAJumpJet',
+};
+
+test('BA Mine on a trooper creates no equipment term and leaves every other term unchanged', () => {
+  const without = traceOf(achileusDavid).trace;
+  const withMine = traceOf({
+    ...achileusDavid,
+    'Trooper 2 Equipment': 'Mine:Body',
+  }).trace;
+  expect(Object.keys(withMine).filter((key) => /\.Mine$/.test(key))).toEqual(
+    [],
+  );
+  expect(withMine).toEqual(without);
+});
+
+test('BA Mine adds no BV: offensive equipment 0 and the pinned Achileus [David] total', () => {
+  // Pinned Java (48fcb2f64) for this suit with `Mine:Body` on trooper 2:
+  // - BVCalculator.java:1016 skips F_MINE before offensiveEquipmentBV is asked,
+  //   and BattleArmorBVCalculator.processDefensiveEquipment (:281-326) values
+  //   only sensors, probes, ECM and AMS, so the mine is worth 0 everywhere.
+  // - Defense per trooper: armor 1 + 6 x 2.5 = 16 (:257-275), x 1.6 = 25.6.
+  // - Offense per trooper: Weapons 7 + Anti-Mek 7 = 14, x speed 0.77 = 10.78.
+  // - Squad: (25.6 + 10.78) x 5.2 = 189.176, rounded to 189, the same as the
+  //   pinned row without the mine. Counting the mine (4 / 4 = 1 per trooper)
+  //   would give (14 + 1) x 0.77 = 11.55 and 193.
+  const { breakdown, trace } = traceOf({
+    ...achileusDavid,
+    'Trooper 2 Equipment': 'Mine:Body',
+  });
+  expect(breakdown.perTrooper.offensive.offensiveEquipmentBV).toBe(0);
+  expect(trace['trooper.2.offensiveEquipmentBV']).toBe(0);
+  expect(trace['trooper.2.offensiveValue']).toBeCloseTo(10.78, 10);
+  expect(trace['trooper.2.baseBV']).toBeCloseTo(36.38, 10);
+  expect(breakdown.final).toBe(189);
+});
+
+test('BA slotless mounts get ids after the located mounts', () => {
+  const parsed = new BlkParserService().parse(
+    blk({ ...achileusTags, ...achileusDavid }),
+  );
+  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+  const loaded = handler.parse(parsed.data.document);
+  if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
+  const ids = loaded.data.unit.equipment.map((mount) => mount.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const slotless = loaded.data.unit.equipment.filter(
+    (mount) => mount.unitLocation === 'NONE',
+  );
+  expect(slotless.map((mount) => [mount.id, mount.equipmentId])).toEqual([
+    [`mount-${ids.length - 1}`, 'BAJumpJet'],
+  ]);
 });
 
 test('BA without native equipment facts keeps the old trace', () => {
