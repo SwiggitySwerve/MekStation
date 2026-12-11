@@ -36,6 +36,7 @@ import {
 } from '@/lib/campaign/processors';
 import { applyScenarioEncounterBridge } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
@@ -177,6 +178,9 @@ function resetWorld(): void {
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();
+  // No pilot API here: the vault in memory is the whole vault, loaded as it
+  // stands (pilotVaultReadiness).
+  usePilotStore.setState({ vaultLoaded: true });
 }
 
 // ---------------------------------------------------------------------------
