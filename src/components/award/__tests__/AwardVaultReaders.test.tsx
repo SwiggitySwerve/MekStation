@@ -242,7 +242,7 @@ describe('award progress derives from the vault battle records (T10)', () => {
     expect(screen.getByText('Play games to track award progress')).toBeTruthy();
   });
 
-  it('AwardDetailModal shows 67% toward Warrior, and rendering it writes nothing to the award store', () => {
+  it('AwardDetailModal shows 67% career progress toward Warrior, and rendering it writes nothing to the award store', () => {
     seedVault([], recordsWithKills(2));
     const writes = jest.fn();
     const unsubscribe = useAwardStore.subscribe(writes);
@@ -256,6 +256,7 @@ describe('award progress derives from the vault battle records (T10)', () => {
       />,
     );
 
+    expect(screen.getByText('Career Progress')).toBeTruthy();
     expect(screen.getByText('67% complete')).toBeTruthy();
     expect(screen.getByText('2 / 3')).toBeTruthy();
     unsubscribe();
