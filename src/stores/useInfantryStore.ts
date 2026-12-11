@@ -32,7 +32,7 @@ import {
   CreateInfantryOptions,
   createDefaultInfantryState,
   getArmorKitDivisor,
-  computeInfantryStateBV,
+  infantryStateBVForDisplay,
   normalizeInfantryState,
 } from './infantryState';
 import {
@@ -53,15 +53,15 @@ export type { InfantryStore } from './infantryState';
 export function createInfantryStore(
   initialState: InfantryState,
 ): StoreApi<InfantryStore> {
-  // Seed the initial bvBreakdown so consumers have a value before the first
-  // BV-affecting action fires. See @spec .../infantry-unit-system/spec.md —
-  // "unit.bvBreakdown SHALL contain perTrooper, motiveMultiplier, ...".
+  // Compute the initial bvBreakdown so consumers have a value before the
+  // first BV-affecting action fires. A breakdown carried in (an import, a
+  // draft) is recomputed, never trusted. See @spec
+  // .../infantry-unit-system/spec.md — "unit.bvBreakdown SHALL contain
+  // perTrooper, motiveMultiplier, ...".
   const normalizedInitialState = normalizeInfantryState(initialState);
   const seededState: InfantryState = {
     ...normalizedInitialState,
-    bvBreakdown:
-      normalizedInitialState.bvBreakdown ??
-      computeInfantryStateBV(normalizedInitialState),
+    ...infantryStateBVForDisplay(normalizedInitialState),
   };
 
   return create<InfantryStore>()(
@@ -85,8 +85,10 @@ export function createInfantryStore(
               ...state,
               ...patch,
             };
-            const bvBreakdown = computeInfantryStateBV(nextCore);
-            return { ...patch, bvBreakdown } as Partial<InfantryStore>;
+            return {
+              ...patch,
+              ...infantryStateBVForDisplay(nextCore),
+            } as Partial<InfantryStore>;
           });
         };
 

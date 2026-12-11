@@ -201,18 +201,23 @@ export interface IInfantryWeaponSheet {
   readonly name: string;
   readonly damage: number | string;
   /**
-   * Canonical damage per trooper for this weapon, threaded from the
-   * construction-domain `IInfantryWeaponEntry.infantryDamage`. A
+   * Canonical damage per trooper for this weapon, from
+   * `resolveInfantryWeapon` (`InfantryWeapon.getInfantryDamage()`). A
    * non-negative number consumed by the infantry record sheet's
    * damage-per-trooper formula (MegaMek `Infantry.getDamagePerTrooper()`).
    * Distinct from the display `damage` field, which is a `1/divisor`
-   * string. Defaults to `0` when the weapon is not in the catalog.
+   * string. Absent, like the ranges, only for an `unresolved` weapon.
    */
-  readonly infantryDamage: number;
-  readonly minimumRange: number;
-  readonly shortRange: number;
-  readonly mediumRange: number;
-  readonly longRange: number;
+  readonly infantryDamage?: number;
+  readonly minimumRange?: number;
+  readonly shortRange?: number;
+  readonly mediumRange?: number;
+  readonly longRange?: number;
+  /**
+   * The `UnresolvedInfantryWeaponError` message for a reference the resolver
+   * could not resolve. The sheet names the weapon and prints no number for it.
+   */
+  readonly unresolved?: string;
   readonly ammoType?: string;
   readonly heat?: number;
   readonly special?: readonly string[];
