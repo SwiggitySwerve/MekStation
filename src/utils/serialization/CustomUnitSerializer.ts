@@ -2,7 +2,6 @@ import type { AerospaceState } from '@/stores/aerospaceState';
 import type { UnitState } from '@/stores/unitState';
 import type { VehicleState } from '@/stores/vehicleState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import type { Era } from '@/types/temporal/Era';
 import type {
   ISerializedArmor,
   ISerializedEquipment,
@@ -12,6 +11,8 @@ import type {
 import {
   buildEditableMechBVInput,
   buildEditableMechProjectionInput,
+  type IMechBVContext,
+  keepSourceValue,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
 import {
@@ -51,6 +52,7 @@ import { CURRENT_UNIT_SCHEMA_VERSION } from '@/types/contracts/generated/unit.zo
 import { RULES_LEVEL_TAGS as RULES_LEVEL } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
+import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
@@ -60,6 +62,7 @@ import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
@@ -113,6 +116,23 @@ export type CustomUnitSaveIdentity = {
   readonly era: Era;
 };
 
+/**
+ * The era every library save writes: the stored era while the year is the one
+ * loaded (GetPut, row 2.2.35), else the era of the year. Editing the year is
+ * the only thing that recomputes it.
+ */
+export function getSaveEra(
+  year: number,
+  loaded: IMechBVContext['types'] | undefined,
+): Era {
+  return keepSourceValue(
+    year,
+    loaded?.year,
+    loaded?.era,
+    getEraForYear(year) ?? Era.LATE_SUCCESSION_WARS,
+  );
+}
+
 function serializeArmor(state: UnitState): ISerializedArmor {
   const allocation: ISerializedArmor['allocation'] = {};
   const rearArmor: Readonly<Partial<Record<string, number>>> = {
@@ -134,9 +154,21 @@ function serializeArmor(state: UnitState): ISerializedArmor {
     allocation[location] = rear === undefined ? front : { front, rear };
   }
 
+  // An unedited armor type keeps the source's own tag, including the native-only
+  // ones the loader shows as Standard; the per-location Patchwork types go with it.
+  const source = state.bvContext?.source.armor;
+  const type = keepSourceValue(
+    state.armorType,
+    state.bvContext?.types.armorType,
+    source?.type,
+    ARMOR_TYPE[state.armorType],
+  );
   return {
-    type: ARMOR_TYPE[state.armorType],
+    type,
     allocation,
+    ...(type === source?.type && source.typeByLocation
+      ? { typeByLocation: { ...source.typeByLocation } }
+      : {}),
   };
 }
 
@@ -272,7 +304,12 @@ export function serializeCustomUnitState(
     configuration: state.configuration,
     lamType: state.lamType,
     techBase: serializeTechBaseMode(state.techBaseMode),
-    rulesLevel: RULES_LEVEL[state.rulesLevel],
+    rulesLevel: keepSourceValue(
+      state.rulesLevel,
+      state.bvContext?.types.rulesLevel,
+      state.bvContext?.source.rulesLevel,
+      RULES_LEVEL[state.rulesLevel],
+    ),
     era: identity.era,
     year: state.year,
     tonnage: state.tonnage,

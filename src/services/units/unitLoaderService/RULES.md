@@ -117,12 +117,24 @@ location and zero-based slot. Every library save path repeats that list and
 requires an explicit `Save anyway`; cancel leaves the open design unchanged.
 The notice states the loss without promising a recovery or timeline.
 
+The loader records what it made of the source beside it (`bvContext.types`):
+the component types, the year, the rules level and the stored era, read once
+through `findEra` (the catalog's `SUCCESSION_WARS` reads as Late Succession
+Wars). A live value still equal to its baseline is unedited
+(`keepSourceValue`), and the save then writes the source's own value (GetPut,
+row 2.2.35): the era while the year is unedited (`getSaveEra`, the one era
+owner for library saves and library fingerprints), the rules level (the
+catalog's UNOFFICIAL, which `RulesLevel` cannot name) and the armor type.
+
 Armor identity loss is a separate, clearly named diagnostic group. The source
 armor identity and per-location codes come from the loader's retained source;
 `componentMappers.resolveArmorType` is the single support decision used both by
 `mapArmorType` and `armorSaveLoss.ts`. The mapper's existing Standard fallback
-and the serialized design stay unchanged. There is no second unsupported-type
-list. Per-location names use the existing native armor-code vocabulary.
+stays unchanged. The mech writer keeps the source's armor tag, and Patchwork's
+per-location types, while the armor type is unedited (row 2.2.35), so a save
+of an unedited unit no longer writes Standard; a draft without its retained
+source (`bvContext`) still does. There is no second unsupported-type list.
+Per-location names use the existing native armor-code vocabulary.
 The existing editor diagnostics show this warning on open for both catalog and
 MTF-imported custom sources, before any save action. The sentence explains that
 the editor shows Standard armor and displayed weight and BV may differ.

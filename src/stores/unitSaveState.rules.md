@@ -75,6 +75,9 @@ crit-only CASE and electronics mounts the loader now recovers. Version 3 (S2)
 writes every current fixed-system cell in source-backed BattleMech saves.
 Version 4 (W2.2-ruleowner) writes the primitive-cockpit walk MP (MegaMek
 48fcb2f64 Mek.java:1720-1734) where earlier writers wrote rating / tonnage.
+Version 5 (row 2.2.35) keeps the loaded BattleMech's stored era while its year
+is unedited, and its rules level, armor type and Patchwork armor types while
+each is unedited.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted

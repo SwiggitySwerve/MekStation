@@ -808,11 +808,14 @@ describe('source ammo identity round trips', () => {
       // Rows 2.1.3/2.1.5 (#3448) add only Archer C's stated Clan engine side
       // (componentTechBases.engine, MtfFile.java:387-392); with that side reset
       // to Inner Sphere the S2 hash (211bfe03…) reproduces and BV stays.
+      // Row 2.2.35 changes only Archer C's era: an unedited save keeps the
+      // stored SUCCESSION_WARS (Late Succession Wars) instead of its year's
+      // Early Succession Wars; with that era the #3448 hash (b82fe09c…) reproduces.
       const writerFingerprints = {
         'sentinel-stn-3l':
           '151815cfc94b4fa65adfd616383c5206b87da80b6f0ca5aae9f16529a9fa18b9',
         'archer-c':
-          'b82fe09cfb74fa35265fddc4ca9993bebee8f042f5863daf70c3e97ce382f409',
+          'ca28d09d5e5ca547bf8dccaf3a0aad171776bb72685a6b49c8554a146ec3ba09',
       };
       expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
         writerFingerprints[id],

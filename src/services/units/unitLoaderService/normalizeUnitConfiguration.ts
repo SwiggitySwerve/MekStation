@@ -1,3 +1,4 @@
+import { findEra } from '@/services/units/EnumParserRegistry';
 import { UnitState, createEmptySelectionMemory } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
@@ -346,6 +347,13 @@ export function normalizeUnitConfiguration(
         cockpitType: normalized.cockpitType,
         armorType: normalized.armorType,
         heatSinkType: normalized.heatSinkType,
+        year: normalized.year,
+        rulesLevel: normalized.rulesLevel,
+        // The one read of the stored era: a library save keeps it while the
+        // year is unedited (getSaveEra, row 2.2.35).
+        ...(serialized.era === undefined
+          ? {}
+          : { era: findEra(serialized.era) }),
       },
     },
   };

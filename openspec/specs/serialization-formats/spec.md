@@ -299,6 +299,34 @@ The system SHALL validate data when saving.
 
 ---
 
+### Requirement: Unedited Save Keeps Stored Values
+
+A BattleMech library save SHALL write back the loaded document's own era, rules
+level, armor type and Patchwork per-location armor types for each value the
+user did not edit (the GetPut lens law). The era SHALL be recomputed from the
+year only when the year is edited.
+
+**Rationale**: Saving an unchanged unit must not change its stored document
+(row 2.2.35, W2.2-savedocumentlosses).
+
+**Priority**: High
+
+#### Scenario: Unedited catalog unit
+
+- **GIVEN** a catalog BattleMech with stored era `SUCCESSION_WARS` or `CIVIL_WAR`, rules level `UNOFFICIAL`, a native-only armor type such as `HEAVY_INDUSTRIAL`, or `PATCHWORK` armor
+- **WHEN** it is opened and saved to the library without an edit
+- **THEN** the saved era SHALL be the stored era read as an `Era` value (`SUCCESSION_WARS` reads as Late Succession Wars)
+- **AND** the saved rules level, armor type and per-location armor types SHALL equal the stored ones
+- **AND** reopening and saving again SHALL write the same values
+
+#### Scenario: Edited values
+
+- **WHEN** the user edits the year, rules level or armor type before saving
+- **THEN** the save SHALL write the era of the edited year, the edited rules level or the edited armor type
+- **AND** an edited armor type SHALL NOT carry the source's Patchwork per-location types
+
+---
+
 ### Requirement: Load Validation
 
 The system SHALL validate data integrity when loading.
