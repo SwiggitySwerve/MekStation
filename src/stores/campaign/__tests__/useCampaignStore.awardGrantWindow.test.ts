@@ -74,7 +74,10 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
+import {
+  markUnsavedPilotAwards,
+  resetPilotRequestsForTests,
+} from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -637,5 +640,96 @@ describe('row 2.3.44: a day that throws before its writes are recorded clears th
     expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
 
     await expectNextLoadReplacesFromSqlite(held, pilotId);
+  });
+});
+
+const EARLIER = {
+  awardId: 'earlier-unsaved',
+  earnedAt: '3025-05-15T00:00:00.000Z',
+  context: { campaignId: 'campaign-earlier' },
+  timesEarned: 1,
+};
+
+/**
+ * Give `pilotId` (added to the vault if absent) an award no save carries,
+ * marked unsaved, before the advance begins: what a grant left pending looks
+ * like to the rollback.
+ */
+function earlierUnsavedGrant(pilotId: string): void {
+  const inVault = usePilotStore.getState().pilots.some((p) => p.id === pilotId);
+  const base = inVault ? vaultPilot(pilotId) : serverPilot(pilotId);
+  if (!base) throw new Error(`expected pilot ${pilotId}`);
+  const withEarlier = { ...base, awards: [...(base.awards ?? []), EARLIER] };
+  usePilotStore.setState((state) => ({
+    pilots: inVault
+      ? state.pilots.map((p) => (p.id === pilotId ? withEarlier : p))
+      : [...state.pilots, withEarlier],
+  }));
+  markUnsavedPilotAwards([pilotId]);
+}
+
+/** Store ELSEWHERE in SQLite for each pilot, then run one load to the end. */
+async function loadAfterElsewhere(
+  held: HeldRequest[],
+  pilotIds: readonly string[],
+): Promise<void> {
+  pilotIds.forEach(awardElsewhere);
+  const load = usePilotStore.getState().loadPilots();
+  await drain(held);
+  await load;
+}
+
+describe('row 2.3.44: a rollback clears only the marks of the pilots the advance granted to', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it('single player, a throw before the writes are recorded: an earlier mark on another pilot survives', async () => {
+    const { store, held, pilotId } = await buildWorld('single');
+    const bravo = createVaultPilot('Bravo');
+    earlierUnsavedGrant(bravo);
+    getDayPipeline().register(malformedEventProcessor);
+
+    expect(store.getState().advanceDay()).toBeNull();
+    expect(awardIds(pilotId).vault).toEqual([]);
+    expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
+
+    await loadAfterElsewhere(held, [pilotId, bravo]);
+    // Alpha's grant was this attempt's: replaced from SQLite.
+    expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
+    // Bravo's mark was not this attempt's: the vault's awards are kept.
+    expect(awardIds(bravo)).toEqual({
+      vault: [EARLIER.awardId],
+      sqlite: [ELSEWHERE.awardId],
+    });
+  });
+
+  it('co-op with a live host, a throw before the writes are recorded: an earlier mark on another pilot survives', async () => {
+    const { store, held, host, pilotId } = await buildWorld('liveHost');
+    const bravo = createVaultPilot('Bravo');
+    earlierUnsavedGrant(bravo);
+    getDayPipeline().register(malformedEventProcessor);
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    expect(host.sent).toEqual([]);
+
+    await loadAfterElsewhere(held, [pilotId, bravo]);
+    expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
+    expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
+  });
+
+  it('co-op with a live host, the host refuses: an earlier mark on another pilot survives', async () => {
+    const { store, held, host, pilotId } = await buildWorld('liveHost');
+    const bravo = createVaultPilot('Bravo');
+    earlierUnsavedGrant(bravo);
+
+    const pending = store.getState().advanceDay();
+    await flush();
+    expect(awardIds(pilotId).vault.length).toBeGreaterThan(0);
+    host.refuse();
+    expect(await pending).toBeNull();
+
+    await loadAfterElsewhere(held, [pilotId, bravo]);
+    expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
+    expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
   });
 });

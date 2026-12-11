@@ -246,8 +246,9 @@ function restoreVault(snapshot: IDayAdvanceSnapshot): void {
 
 /**
  * The vault pilots whose awards the attempt changed: the ones it granted.
- * An attempt that threw before recording its writes is diffed on the live
- * vault, which restoreVault treats as the attempt's too.
+ * An attempt that recorded no vault writes (one that threw before recording
+ * them, or one that wrote none) is diffed on the live vault, which
+ * restoreVault treats as the attempt's too.
  */
 function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
   const before = new Map(
