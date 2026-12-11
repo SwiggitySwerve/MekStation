@@ -395,8 +395,10 @@ test('families are per ref: a PR entry never supersedes main, and closed PRs los
   ]);
 });
 
-test('families are per ref within one key family: a newer save on an open PR, another branch or a tag never supersedes main', () => {
-  const nextjs = (c) => `Linux-nextjs-22-${c.repeat(64)}`;
+// One key family on several refs: the newest is per ref, not across refs.
+const nextjs = (c) => `Linux-nextjs-22-${c.repeat(64)}`;
+
+test('families are per ref within one key family: a newer same-family save on an open PR never supersedes main', () => {
   // A PR that changes the lockfile saves its own nextjs entry on its merge
   // ref, newer than main's newest in the same family: main keeps its newest.
   const mainOld = cache(nextjs('0'), {
@@ -415,6 +417,9 @@ test('families are per ref within one key family: a newer save on an open PR, an
     deletedKeys([mainOld, mainNewest, prNewer], new Set(['77'])),
     [nextjs('0')],
   );
+});
+
+test('families are per ref within one key family: another branch and a tag each keep their own newest', () => {
   // A release branch keeps its own newest and is never a closed PR; a tag
   // keeps its only entry even though both branch entries are newer.
   const release = 'refs/heads/release-1.2';
