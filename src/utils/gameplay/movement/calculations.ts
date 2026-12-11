@@ -318,11 +318,21 @@ export function getJumpClearanceBlockedReason(
   return null;
 }
 
+export interface IPathMovementCostOptions {
+  /**
+   * False when the path continues a move already under way, so its first step
+   * is not the move's first step (MegaMek `MoveStep.evaluateFirstStep`).
+   * Defaults to true.
+   */
+  readonly startsMove?: boolean;
+}
+
 export function calculatePathMovementCost(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
   movementType: UnitMovementType = 'walk',
   context: IMovementCostContext = {},
+  { startsMove = true }: IPathMovementCostOptions = {},
 ): number {
   let total = 0;
   for (let i = 1; i < path.length; i++) {
@@ -333,7 +343,7 @@ export function calculatePathMovementCost(
       curr,
       movementType,
       prev,
-      movementCostContextForStep(context, i === 1),
+      movementCostContextForStep(context, startsMove && i === 1),
     );
   }
   return total;

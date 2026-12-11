@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
  */
 import { useEffect, useState, useCallback } from 'react';
 
+import { AwardRibbon } from '@/components/award';
 import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import {
   SkeletonText,
@@ -20,8 +21,9 @@ import {
   EmptyState,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { usePilotSelector, useFilteredPilots } from '@/stores/usePilotStore';
-import { IPilot, PilotStatus, getPilotRating } from '@/types/pilot';
+import { IPilot, PilotStatus, PilotType, getPilotRating } from '@/types/pilot';
 
 // =============================================================================
 // Status Badge Component
@@ -67,6 +69,9 @@ function PilotCard({ pilot }: PilotCardProps): React.ReactElement {
   const rating = getPilotRating(pilot.skills);
   const isInactive =
     pilot.status === PilotStatus.KIA || pilot.status === PilotStatus.Retired;
+  const { career, combat } = derivePilotStats(pilot.battleRecords);
+  const hasAwards =
+    pilot.type === PilotType.Persistent && (pilot.awards?.length ?? 0) > 0;
 
   return (
     <Link href={`/gameplay/pilots/${pilot.id}`}>
@@ -144,11 +149,18 @@ function PilotCard({ pilot }: PilotCardProps): React.ReactElement {
           </div>
         )}
 
-        {/* Career stats preview */}
-        {pilot.career && pilot.career.missionsCompleted > 0 && (
+        {/* Career stats preview, from the vault battle records */}
+        {career.missionsCompleted > 0 && (
           <div className="border-border-theme-subtle/50 text-text-theme-secondary mt-3 flex items-center gap-4 border-t pt-3 text-xs">
-            <span>{pilot.career.missionsCompleted} missions</span>
-            <span>{pilot.career.totalKills} kills</span>
+            <span>{career.missionsCompleted} missions</span>
+            <span>{combat.totalKills} kills</span>
+          </div>
+        )}
+
+        {/* Earned awards; the whole card links to the pilot page */}
+        {hasAwards && (
+          <div className="border-border-theme-subtle/50 mt-3 border-t pt-3">
+            <AwardRibbon pilotId={pilot.id} size="sm" maxDisplay={5} />
           </div>
         )}
 

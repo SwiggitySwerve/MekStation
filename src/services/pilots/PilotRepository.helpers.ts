@@ -2,6 +2,7 @@ import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
 import {
   IPilot,
+  IPilotBattleRecord,
   IPilotCareer,
   IPilotAbilityRef,
   ISPADesignation,
@@ -36,6 +37,8 @@ export interface PilotRow {
   updated_at: string;
   /** JSON array of IPilotAward; '[]' for rows saved before the column. */
   awards: string;
+  /** JSON array of IPilotBattleRecord; '[]' for rows saved before the column. */
+  battle_records: string;
 }
 
 export interface PilotAbilityRow {
@@ -144,6 +147,7 @@ export function rowToPilot(row: PilotRow): IPilot {
     career,
     abilities,
     awards: JSON.parse(row.awards) as IPilotAward[],
+    battleRecords: JSON.parse(row.battle_records) as IPilotBattleRecord[],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

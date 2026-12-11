@@ -62,6 +62,11 @@ export interface PilotStoreState {
   isLoading: boolean;
   /** Error message */
   error: string | null;
+  /**
+   * True once a list load has applied in this page session. The store is not
+   * persisted, so an empty vault that never loaded is not an empty vault.
+   */
+  vaultLoaded: boolean;
   /** Filter: show only active pilots */
   showActiveOnly: boolean;
   /** Search query */
