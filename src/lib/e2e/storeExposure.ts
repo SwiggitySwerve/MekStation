@@ -12,7 +12,6 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import * as unitRegistry from '@/stores/unitStoreRegistry';
-import { useAwardStore } from '@/stores/useAwardStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -45,7 +44,6 @@ export function exposeStoresForE2E(): void {
     encounter: useEncounterStore,
     gameplay: useGameplayStore,
     quickGame: useQuickGameStore,
-    award: useAwardStore,
     tabManager: useTabManagerStore,
   };
   window.__AEROSPACE_REGISTRY__ = aerospaceRegistry;

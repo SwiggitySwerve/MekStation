@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { A1_REQUIRED_CASES, issueIdentity, openSocket, runA1Cases, runBaseline } from './l1-built-server-socket-cases.mjs';
+import { A1_REQUIRED_CASES, api, issueIdentity, openSocket, runA1Cases, runBaseline } from './l1-built-server-socket-cases.mjs';
 import { FIXTURES_SCRIPT, createRedactor, parseReadyRecord, runHarness } from './run-l1-built-server-smoke.mjs';
 
 const require = createRequire(import.meta.url);
@@ -167,6 +167,8 @@ test('CF-SMOKE-1: stop, offline fixture, restart and reconnect callbacks are gua
     seen.refusedStatus = refused.status;
     await ctx.restart();
     seen.restartPid = ctx.pid;
+    // Boot recovery released the spectator seat (1cefff1b8); register again before reconnecting.
+    await api(ctx, 'POST', '/api/multiplayer/matches/m1/spectate', base.identities.watcher);
     const { conn, replay } = await ctx.reconnect(base.conns.spectator);
     seen.replayIds = replay.filter((m) => m.kind === 'ReplayChunk').flatMap((m) => m.events.map((e) => e.id));
     seen.baseIds = base.replayed.map((r) => r.event.id);
@@ -259,7 +261,9 @@ test('missing controls cannot pass: public replay/live, actions, refusals, seat 
   for (const [mode, pattern] of [['no-public', /\[spectator-replay-public\]/], ['reject-actions', /\[participant-action-accepted\]/], ['spectator-acts', /\[spectator-cannot-act\]/], ['drop-live', /timeout waiting for live public fact/],
     ['accept-malformed', /\[credential-malformed-refused\]/], ['accept-url-token', /\[credential-url-refused\]/], ['accept-foreign', /\[credential-foreign-refused\]/],
     ['seat-human', /\[spectator-seat-witnessed\]/], ['http-echo-token', /\[credential-redaction\]/], ['stall-after-refusal', /\[spectator-cannot-act\]/],
-    ['live-gap', /\[spectator-live-public\]/]]) {
+    ['live-gap', /\[spectator-live-public\]/], ['foreign-error-diagnostic', /\[credential-foreign-refused\]/], ['foreign-close-public', /\[credential-foreign-refused\]/],
+    ['spectator-diagnostic', /\[spectator-cannot-act\]/], ['spectator-other-cause', /\[spectator-cannot-act\]/], ['spectator-unlogged', /\[spectator-cannot-act\]/],
+    ['keep-spectator-seats', /\[callbacks-exercised\]/]]) {
     const fixture = stubRepo(mode);
     await assert.rejects(harness(fixture, runA1Cases), pattern, mode);
     assert.equal(summaryOf(fixture).verdict, 'FAIL');
@@ -329,6 +333,8 @@ const decode = (b64) => { try { const t = JSON.parse(Buffer.from(b64, 'base64').
 const bearer = (req) => decode(String(req.headers.authorization || '').replace(/^Bearer /, ''));
 const sockets = new Set();
 const spectatorIds = new Set();
+// Boot recovery releases every spectator seat (1cefff1b8): no socket survives a restart.
+if (mode !== 'keep-spectator-seats') { const swept = load('m1'); if (swept && swept.seats.some((s) => s.kind === 'spectator')) { swept.seats = swept.seats.filter((s) => s.kind !== 'spectator'); save(swept); } }
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 const server = http.createServer((req, res) => {
   const who = bearer(req);
@@ -358,7 +364,14 @@ server.on('upgrade', (req, socket, head) => {
   const wire = entry ? Buffer.from(entry.slice(17).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('base64') : '';
   const token = entry ? decode(wire) : null;
   if (!token && !(mode === 'accept-malformed' && entry)) return reject('401 Unauthorized');
-  wss.handleUpgrade(req, socket, head, (ws) => { ws.verified = token ? token.playerId : 'pid_malformed'; ws.wire = wire; ws.delivery = 0; sockets.add(ws); ws.on('close', () => sockets.delete(ws)); ws.on('message', (raw) => onMessage(ws, JSON.parse(String(raw)))); });
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    ws.verified = token ? token.playerId : 'pid_malformed'; ws.wire = wire; ws.delivery = 0; sockets.add(ws); ws.on('close', () => sockets.delete(ws));
+    // Admission: an active match admits only its roster and seat occupants.
+    const meta = load('m1');
+    const member = !meta || meta.status !== 'active' || meta.playerIds.includes(ws.verified) || meta.seats.some((s) => s.occupant && s.occupant.playerId === ws.verified);
+    if (!member) { send(ws, { kind: 'Error', code: 'AUTH_REJECTED', reason: 'admission refused: no-active-membership' }); send(ws, { kind: 'Close', code: 'AUTH_REJECTED', reason: 'not an active member of this match' }); return ws.close(1008, 'not an active member of this match'); }
+    ws.on('message', (raw) => onMessage(ws, JSON.parse(String(raw))));
+  });
 });
 const send = (ws, message) => ws.send(JSON.stringify({ matchId: 'm1', ts: now(), ...message }));
 const lobby = (intentId) => { const meta = load('m1'); return { kind: 'LobbyUpdated', ...(intentId ? { intentId } : {}), seats: meta.seats, status: meta.status, hostPlayerId: meta.hostPlayerId }; };
@@ -370,7 +383,7 @@ const broadcastEvent = (event) => { for (const ws of sockets) if (ws.joined && !
 function onMessage(ws, m) {
   if (m.kind === 'SessionJoin') {
     const foreign = m.playerId !== ws.verified;
-    if (foreign && mode !== 'accept-foreign') { send(ws, { kind: 'Error', code: 'AUTH_REJECTED', reason: 'player-mismatch' }); send(ws, { kind: 'Close', code: 'AUTH_REJECTED', reason: 'player-mismatch' }); return ws.close(1008, 'player-mismatch'); }
+    if (foreign && mode !== 'accept-foreign') { send(ws, { kind: 'Error', code: 'AUTH_REJECTED', reason: mode === 'foreign-error-diagnostic' ? 'player-mismatch' : 'Intent is not authorized.' }); send(ws, { kind: 'Close', code: 'AUTH_REJECTED', reason: mode === 'foreign-close-public' ? 'Intent is not authorized.' : 'player-mismatch' }); return ws.close(1008, 'player-mismatch'); }
     if (mode === 'close-on-join') return ws.terminate();
     const meta = load('m1');
     ws.spectator = spectatorIds.has(ws.verified) || meta.seats.some((s) => s.kind === 'spectator' && s.occupant && s.occupant.playerId === ws.verified);
@@ -390,7 +403,10 @@ function onMessage(ws, m) {
   const reply = (message) => { for (const peer of sockets) if (peer.joined) send(peer, message); };
   if (intent.kind === 'AdvancePhase') {
     if (ws.spectator && mode === 'stall-after-refusal') ws.stalled = true;
-    if (ws.spectator && mode !== 'spectator-acts') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: 'spectator-cannot-act', intentId: m.intentId });
+    if (ws.spectator && mode !== 'spectator-acts') {
+      if (mode !== 'spectator-unlogged') console.warn('[multiplayer] intent refused', { matchId: 'm1', intentId: m.intentId, code: 'INVALID_INTENT', diagnostic: mode === 'spectator-other-cause' ? 'not-in-phase' : 'spectator-cannot-act' });
+      return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: mode === 'spectator-diagnostic' ? 'spectator-cannot-act' : 'Intent could not be applied.', intentId: m.intentId });
+    }
     if (mode === 'reject-actions') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: 'out-of-phase', intentId: m.intentId });
     return broadcastEvent(append('m1', 'phase_changed', { intentId: m.intentId }));
   }

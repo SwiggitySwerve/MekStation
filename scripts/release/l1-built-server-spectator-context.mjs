@@ -5,6 +5,9 @@
  * Deployment rows, activation order, weapons and reveal state are never
  * restated here: the read-only stopped-DB witness reports them from the
  * product, and every command is sent by the principal owning the active unit.
+ * Amended 2026-12-10 (W1.2-l1proofrot): the watcher's socket is cut by the hard stop, not closed, so its seat
+ * reaches the stopped DB (10e4c53d0 releases it on detach); after each restart the boot sweep must have released it
+ * (1cefff1b8) and the watcher registers again before any socket opens.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,12 +132,41 @@ export function witnessRequest(ctx, state, command, extra = {}) {
   };
 }
 
-/** Close every socket, stop the owned server, run one offline script, restart and reconnect. */
+/** The boot sweep released the watcher's seat on this restart; the watcher registers again, as the spectate page does. */
+export async function registerAgain(ctx, state) {
+  ctx.check(
+    ctx
+      .serverOutput()
+      .includes(
+        `[MatchRecovery] released 1 leftover spectator seat(s) on ${state.matchId}`,
+      ),
+    state.label,
+    'restart kept the stale spectator seat',
+    null,
+  );
+  const spectate = await api(
+    ctx,
+    'POST',
+    `/api/multiplayer/matches/${state.matchId}/spectate`,
+    state.identities.watcher,
+  );
+  ctx.check(
+    spectate.status === 201 && spectate.json?.slotId === 'spectator-1',
+    state.label,
+    'spectator registration after the restart failed',
+    spectate,
+  );
+}
+
+/** Close the participant sockets, stop the owned server, run one offline script, restart, register and reconnect. */
 export async function offline(ctx, state, script, args) {
-  Object.values(state.conns).forEach((conn) => conn.close());
+  Object.entries(state.conns)
+    .filter(([role]) => role !== 'watcher')
+    .forEach(([, conn]) => conn.close());
   await ctx.stop();
   const result = await ctx.prepareOffline(script, args);
   await ctx.restart();
+  await registerAgain(ctx, state);
   await connect(ctx, state);
   return result;
 }

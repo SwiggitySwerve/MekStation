@@ -393,6 +393,13 @@ export function MultiUnitTabs({
               variant: 'success',
             });
           }}
+          onExportCancelled={() => {
+            showToast({
+              message:
+                'Export cancelled: you left the page before signing finished',
+              variant: 'warning',
+            });
+          }}
         />
       )}
 

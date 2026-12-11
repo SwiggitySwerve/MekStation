@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import http from 'node:http';
 import { test } from 'node:test';
 
 import { A1_REQUIRED_CASES } from './l1-built-server-socket-cases.mjs';
@@ -19,6 +20,7 @@ import {
   events,
   leaks,
   observe,
+  reconnectWatcher,
   runMatrixCases,
 } from './l1-built-server-spectator-privacy-cases.mjs';
 import { A2M_DIRECT_CASES } from './run-l1-built-server-spectator-privacy.mjs';
@@ -218,4 +220,100 @@ test('live stale-first: the audience is prepared and established before the acto
     'await accepted(',
   ].map((needle) => body.indexOf(needle));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
+});
+
+/** Scripted host and watcher sockets plus a spectate stub; the watcher's close makes the server broadcast `onClose`. */
+async function reconnectStub({ status = 201, onClose }) {
+  const events = [];
+  const server = http.createServer((req, res) => {
+    events.push(`${req.method} ${req.url}`);
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ slotId: 'spectator-1' }));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const host = {
+    frames: [],
+    async waitFor(predicate, label, { since }) {
+      const index = host.frames.findIndex(
+        (f, i) => i >= since && predicate(f.parsed),
+      );
+      if (index < 0)
+        throw new Error(`premature close while waiting for ${label}`);
+      return { frame: host.frames[index].parsed, index };
+    },
+  };
+  const watcher = {
+    close() {
+      events.push('watcher close');
+      host.frames.push({ parsed: onClose });
+    },
+  };
+  const ctxR = {
+    ...ctx,
+    origin: `http://127.0.0.1:${server.address().port}`,
+    limits: { waitMs: 5000 },
+    redactor: { leaks: () => [] },
+    evidence: { record() {} },
+    reconnect: async () => (events.push('reopen'), { conn: 'reopened' }),
+  };
+  const state = {
+    matchId: 'm1',
+    identities: {
+      host: { playerId: 'p-host', label: 'host', wire: 'w-host' },
+      guest: { playerId: 'p-guest', label: 'guest', wire: 'w-guest' },
+      watcher: { playerId: 'p-watch', label: 'watch', wire: 'w-watch' },
+    },
+    conns: { host, guest: {} },
+  };
+  return {
+    events,
+    run: () => reconnectWatcher(ctxR, state, watcher, 'row'),
+    done: () => new Promise((ok) => server.close(ok)),
+  };
+}
+const seats = (...ids) =>
+  ids.map((playerId) => ({ kind: 'spectator', occupant: { playerId } }));
+
+test('a spectator reconnect witnesses the seat release on its close, registers again, then reopens', async () => {
+  const stub = await reconnectStub({
+    onClose: { kind: 'LobbyUpdated', seats: seats('p-other') },
+  });
+  try {
+    assert.equal(await stub.run(), 'reopened');
+    assert.deepEqual(stub.events, [
+      'watcher close',
+      'POST /api/multiplayer/matches/m1/spectate',
+      'reopen',
+    ]);
+  } finally {
+    await stub.done();
+  }
+});
+
+test('a spectator reconnect refuses a close that kept the seat', async () => {
+  const stub = await reconnectStub({
+    onClose: { kind: 'LobbyUpdated', seats: seats('p-watch') },
+  });
+  try {
+    await assert.rejects(stub.run(), /spectator seat released on detach/);
+    assert.deepEqual(stub.events, ['watcher close']);
+  } finally {
+    await stub.done();
+  }
+});
+
+test('a spectator reconnect refuses a failed registration and never reopens', async () => {
+  const stub = await reconnectStub({
+    status: 409,
+    onClose: { kind: 'LobbyUpdated', seats: [] },
+  });
+  try {
+    await assert.rejects(
+      stub.run(),
+      /spectator registration after the detach failed/,
+    );
+    assert.ok(!stub.events.includes('reopen'));
+  } finally {
+    await stub.done();
+  }
 });
