@@ -174,6 +174,11 @@ interface IApplicationView {
   latest: IApplicationCandidate | null;
   inFlight: IApplicationCandidate | null;
   pendingAck: ICampaignAppliedView | null;
+  /**
+   * The offer whose acknowledgement last reached its end: committed, or
+   * refused, stale or abandoned. Either way the view no longer owes it.
+   */
+  settled: IApplicationCandidate | null;
   chain: Promise<void>;
   refreshQueued: boolean;
 }
@@ -249,6 +254,7 @@ export class CampaignApplicationConnection {
       latest: null,
       inFlight: null,
       pendingAck: null,
+      settled: null,
       chain: Promise.resolve(),
       refreshQueued: false,
     };
@@ -256,6 +262,12 @@ export class CampaignApplicationConnection {
     // Subscribed before the cut is prepared, so no commit falls between.
     const unsubscribe = this.deps.entry.host.subscribe(() => this.wake(view));
     view.abort.signal.addEventListener('abort', unsubscribe, { once: true });
+    // A progression waits on this view only while it owes an ACK.
+    const untrack = this.deps.entry.syncSession.trackApplicationView(
+      this.participantId,
+      () => this.owesAcknowledgement(view),
+    );
+    view.abort.signal.addEventListener('abort', untrack, { once: true });
     await this.enqueue(view, () => this.refresh(view));
     return this.current(view) && view.latest !== null;
   };
@@ -288,6 +300,19 @@ export class CampaignApplicationConnection {
 
   private current = (view: IApplicationView): boolean =>
     this.view === view && !view.abort.signal.aborted;
+
+  /**
+   * Work this live view holds that its participant has yet to acknowledge:
+   * a commit queued for delivery, an offer being written or written and not
+   * yet settled, or an ACK still committing. This is the receipt arm's "delivered, not yet
+   * acknowledged" - the server owes nothing to a participant with no view.
+   */
+  private owesAcknowledgement = (view: IApplicationView): boolean =>
+    this.current(view) &&
+    (view.refreshQueued ||
+      view.inFlight !== null ||
+      view.pendingAck !== null ||
+      (view.latest !== null && view.latest !== view.settled));
 
   private wake(view: IApplicationView): void {
     if (view.refreshQueued) return;
@@ -515,8 +540,12 @@ export class CampaignApplicationConnection {
         if (error === HEAD_DRIFT) continue;
         throw error;
       }
-      if (result.kind === 'stale') return;
+      if (result.kind === 'stale') {
+        this.settle(view, offer);
+        return;
+      }
       if (result.kind === 'refused') {
+        this.settle(view, offer);
         const reason = `campaign-application-${result.reason}`;
         send(socket, errorFrame(matchId, 'INVALID_INTENT', reason));
         if (result.reason === 'not-admitted') {
@@ -524,6 +553,7 @@ export class CampaignApplicationConnection {
         }
         return;
       }
+      this.settle(view, offer);
       const confirmation = await this.deps.broadcaster.sendConfirmed(
         socket,
         {
@@ -545,6 +575,17 @@ export class CampaignApplicationConnection {
       }
       return;
     }
+    this.settle(view, offer);
     send(socket, errorFrame(matchId, 'INVALID_INTENT', HEAD_DRIFT.message));
+  }
+
+  /**
+   * The offer's acknowledgement ended, accepted or not (master ruling 2):
+   * the view stops owing it, and a waiting progression re-judges at once
+   * instead of sitting out its window on an ACK that will never commit.
+   */
+  private settle(view: IApplicationView, offer: IApplicationCandidate): void {
+    view.settled = offer;
+    this.deps.entry.syncSession.noteApplicationSettled();
   }
 }
