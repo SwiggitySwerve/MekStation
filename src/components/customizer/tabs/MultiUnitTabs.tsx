@@ -231,6 +231,7 @@ export function MultiUnitTabs({
     closeLoadDialog,
     openExportDialog,
     closeExportDialog,
+    setExportKeepOpen,
     openImportDialog,
     closeImportDialog,
     openSaveDialog,
@@ -383,6 +384,7 @@ export function MultiUnitTabs({
           key={`export:${exportSession.tabId}:${exportSession.seq}`}
           isOpen
           onClose={closeExportDialog}
+          onKeepOpenChange={setExportKeepOpen}
           contentType="unit"
           content={exportSession.data}
           onExportComplete={() => {
