@@ -6,6 +6,7 @@ const {
   toIgnorePattern,
   toTestMatch,
 } = require('./config/jest/corpus-suites');
+const { perfSensitiveTestPatterns } = require('./config/jest/perf-sensitive');
 
 const createJestConfig = nextJest({
   // Provide the path to your Next.js app to load next.config.js and .env files
@@ -57,14 +58,6 @@ const sharedTestPathIgnorePatterns = [
 
 const sharedModulePathIgnorePatterns = ['<rootDir>/.claude/worktrees/'];
 
-const perfSensitiveSimulationTestPattern =
-  'src[/\\\\]simulation[/\\\\]__tests__[/\\\\](integration|simulation-combat-integration|swarm-pilot-skills-batch|swarm-throughput)\\.test\\.ts$';
-
-// Wall-clock frame budgets measured in jsdom; they fail on a loaded machine
-// (e.g. with the dev server running), so they run in the perf-sensitive lane.
-const perfSensitiveFrameBudgetTestPattern =
-  'src[/\\\\]components[/\\\\]gameplay[/\\\\]__tests__[/\\\\]perfBudgets\\.test\\.tsx$';
-
 const sharedCoveragePathIgnorePatterns = [
   '/node_modules/',
   '\\.fragment\\.[jt]sx?$',
@@ -76,10 +69,7 @@ const unitTestPathIgnorePatterns = [
 ];
 
 if (process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true') {
-  unitTestPathIgnorePatterns.push(
-    perfSensitiveSimulationTestPattern,
-    perfSensitiveFrameBudgetTestPattern,
-  );
+  unitTestPathIgnorePatterns.push(...perfSensitiveTestPatterns);
 }
 
 // JEST_SPLIT_CORPUS=true moves the whole-catalog `corpus` suites and the

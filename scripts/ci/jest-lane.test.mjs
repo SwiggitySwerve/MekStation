@@ -69,7 +69,7 @@ test('perf-sensitive refuses any extra argument with exit 2', () => {
 test('perf-sensitive with no extras runs one invocation per isolated path', () => {
   const plan = buildLaneInvocations('perf-sensitive', []);
   assert.deepEqual(plan.env, { SIMULATION_PERF_ASSERTIONS: 'true' });
-  assert.equal(plan.invocations.length, 10);
+  assert.equal(plan.invocations.length, 11);
   for (const { label, args } of plan.invocations) {
     assert.deepEqual(args, [...perfBaseArgs, label]);
   }

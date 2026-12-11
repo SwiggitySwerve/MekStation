@@ -37,6 +37,9 @@
  * The service body is answered VERBATIM: no lineage, no wrapper, nothing
  * this route invents on top of what the service returned.
  *
+ * Not replay-fidelity gated (row 2.1.7): it serves projected history
+ * facts, not the event log, and no client folds it into game state.
+ *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
