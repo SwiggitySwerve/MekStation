@@ -15,6 +15,10 @@ import {
   assertPortNotReserved,
   avoidReservedPort,
 } from '../src/lib/server/reservedPorts.js';
+import {
+  SERVER_RUNTIME_BUNDLE_DIR,
+  SERVER_RUNTIME_BUNDLES,
+} from '../src/lib/server/serverRuntimeBundles.js';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -165,6 +169,11 @@ function assertHydratedStandaloneServer() {
     'index.json',
   );
 
+  // Without these the server compiles its TypeScript at start (slow first start).
+  const prebuiltRuntimePaths = Object.values(SERVER_RUNTIME_BUNDLES).map(
+    ({ output }) => path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR, output),
+  );
+
   for (const filePath of [
     serverPath,
     configPath,
@@ -172,6 +181,7 @@ function assertHydratedStandaloneServer() {
     wsPath,
     sourcePath,
     battleMechCatalogPath,
+    ...prebuiltRuntimePaths,
   ]) {
     if (!fs.existsSync(filePath)) {
       throw new Error(

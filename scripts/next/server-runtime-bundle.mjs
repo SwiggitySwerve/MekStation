@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -17,14 +17,16 @@ const {
  * semantics match the sources `npm run dev` loads.
  * @param {string} root checkout root holding the entries and tsconfig.json
  * @param {string} imageDir directory that receives server-runtime/
- * @returns {Promise<string[]>} the written bundle paths
+ * @returns {Promise<{ files: string[], externals: string[] }>} the written
+ *   bundle paths, and the package requests the bundles leave external
  */
 export async function bundleServerRuntime(root, imageDir) {
   const outDir = path.join(imageDir, SERVER_RUNTIME_BUNDLE_DIR);
-  const written = [];
+  const files = [];
+  const externals = new Set();
   for (const { entry, output } of Object.values(SERVER_RUNTIME_BUNDLES)) {
     const outfile = path.join(outDir, output);
-    await build({
+    const { metafile } = await build({
       absWorkingDir: root,
       entryPoints: [path.join(root, entry)],
       outfile,
@@ -39,8 +41,14 @@ export async function bundleServerRuntime(root, imageDir) {
       sourcemap: 'inline',
       sourcesContent: false,
       logLevel: 'silent',
+      metafile: true,
     });
-    written.push(outfile);
+    for (const { imports } of Object.values(metafile.outputs)) {
+      for (const { path: request, external } of imports) {
+        if (external && !isBuiltin(request)) externals.add(request);
+      }
+    }
+    files.push(outfile);
   }
-  return written;
+  return { files, externals: [...externals].sort() };
 }

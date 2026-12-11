@@ -124,6 +124,19 @@ async function copyDir(source, target, label = 'directory', { link } = {}) {
   });
 }
 
+// Discovery follows server.js's literal requires; the bundles follow
+// serverRuntimeBundles.js. A package only a bundle imports would be missing
+// from the image, and the runtime would fail to load after READY.
+function assertBundlePackagesDiscovered(externals, requests) {
+  const discovered = new Set(requests);
+  const missing = externals.filter((request) => !discovered.has(request));
+  if (missing.length > 0) {
+    throw new Error(
+      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
+    );
+  }
+}
+
 function extractNextConfig(generatedServer) {
   const match = generatedServer.match(
     /const nextConfig = (\{[\s\S]*?\})\s*\r?\n\s*process\.env\.__NEXT_PRIVATE_STANDALONE_CONFIG/,
@@ -498,6 +511,10 @@ async function main() {
     force: true,
   });
   const serverRuntime = await bundleServerRuntime(root, standaloneDir);
+  assertBundlePackagesDiscovered(
+    serverRuntime.externals,
+    runtimePackages.requests,
+  );
 
   pruneDeploymentFiles(standaloneDir);
 
@@ -546,7 +563,7 @@ async function main() {
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
         sourceTree: rel(path.join(standaloneDir, 'src')),
         sourceClosure: sourceClosure.map(posixRel),
-        serverRuntime: serverRuntime.map(rel),
+        serverRuntime: serverRuntime.files.map(rel),
       },
       null,
       2,

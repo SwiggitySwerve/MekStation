@@ -16,6 +16,9 @@ const NODE = process.execPath;
 const bundlerUrl = pathToFileURL(
   path.join(repoRoot, 'scripts/next/server-runtime-bundle.mjs'),
 ).href;
+const discoveryUrl = pathToFileURL(
+  path.join(repoRoot, 'scripts/next/runtime-packages.mjs'),
+).href;
 const tempRoots: string[] = [];
 
 afterEach(() => {
@@ -34,15 +37,24 @@ Module._load = function (request, ...rest) {
   return load.call(this, request, ...rest);
 };`;
 
-function buildBundles(imageDir: string): string[] {
+// The written bundles, and the bundles' package requests that runtime package
+// discovery (which follows server.js's literal requires) did not find.
+function buildBundles(imageDir: string): {
+  files: string[];
+  externals: string[];
+  undiscovered: string[];
+} {
   const result = spawnSync(
     NODE,
     [
       '--input-type=module',
       '-e',
       `import { bundleServerRuntime } from ${JSON.stringify(bundlerUrl)};
-       const written = await bundleServerRuntime(${JSON.stringify(repoRoot)}, ${JSON.stringify(imageDir)});
-       console.log(JSON.stringify(written));`,
+       import { discoverRuntimeRequests, runtimeLoaders } from ${JSON.stringify(discoveryUrl)};
+       const { files, externals } = await bundleServerRuntime(${JSON.stringify(repoRoot)}, ${JSON.stringify(imageDir)});
+       const discovered = await discoverRuntimeRequests(${JSON.stringify(repoRoot)}, runtimeLoaders);
+       const undiscovered = externals.filter((request) => !discovered.includes(request));
+       console.log(JSON.stringify({ files, externals, undiscovered }));`,
     ],
     { cwd: repoRoot, encoding: 'utf8' },
   );
@@ -125,62 +137,95 @@ function writeStandaloneLayout(imageDir: string): void {
   );
 }
 
+// Starts server.js in imageDir and returns its output once it prints READY.
+async function bootStandalone(imageDir: string): Promise<string> {
+  // A standalone server exits unless it binds exactly the configured port.
+  const port = await new Promise<number>((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      probe.close(() =>
+        resolve(typeof address === 'object' && address ? address.port : 0),
+      );
+    });
+  });
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOSTNAME: '127.0.0.1',
+    PORT: String(port),
+    NODE_PATH: path.join(repoRoot, 'node_modules'),
+  };
+  delete env.MEKSTATION_FAULT_CONTROLS;
+  delete env.npm_lifecycle_event;
+  const child = spawn(NODE, ['--require', './preload.cjs', 'server.js'], {
+    cwd: imageDir,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => (output += chunk));
+  child.stderr.on('data', (chunk) => (output += chunk));
+  const exited = new Promise<number | null>((resolve) =>
+    child.on('exit', resolve),
+  );
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const poll = setInterval(() => {
+        if (output.includes('Ready on')) {
+          clearInterval(poll);
+          resolve();
+        } else if (child.exitCode !== null) {
+          clearInterval(poll);
+          reject(new Error(`server.js exited ${child.exitCode}:\n${output}`));
+        }
+      }, 50);
+    });
+  } finally {
+    child.kill();
+    await exited;
+  }
+  return output;
+}
+
+function makeStandaloneLayout(): string {
+  const imageDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'mekstation-standalone-boot-'),
+  );
+  tempRoots.push(imageDir);
+  writeStandaloneLayout(imageDir);
+  return imageDir;
+}
+
 describe('prebuilt standalone server runtime', () => {
   it('boots a standalone server.js from the prebuilt bundles without tsx', async () => {
-    const imageDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'mekstation-standalone-boot-'),
-    );
-    tempRoots.push(imageDir);
-    writeStandaloneLayout(imageDir);
-    // A standalone server exits unless it binds exactly the configured port.
-    const port = await new Promise<number>((resolve, reject) => {
-      const probe = net.createServer();
-      probe.once('error', reject);
-      probe.listen(0, '127.0.0.1', () => {
-        const address = probe.address();
-        probe.close(() =>
-          resolve(typeof address === 'object' && address ? address.port : 0),
-        );
-      });
-    });
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      HOSTNAME: '127.0.0.1',
-      PORT: String(port),
-      NODE_PATH: path.join(repoRoot, 'node_modules'),
-    };
-    delete env.MEKSTATION_FAULT_CONTROLS;
-    delete env.npm_lifecycle_event;
-    const child = spawn(NODE, ['--require', './preload.cjs', 'server.js'], {
-      cwd: imageDir,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let output = '';
-    child.stdout.on('data', (chunk) => (output += chunk));
-    child.stderr.on('data', (chunk) => (output += chunk));
-    const exited = new Promise<number | null>((resolve) =>
-      child.on('exit', resolve),
-    );
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const poll = setInterval(() => {
-          if (output.includes('Ready on')) {
-            clearInterval(poll);
-            resolve();
-          } else if (child.exitCode !== null) {
-            clearInterval(poll);
-            reject(new Error(`server.js exited ${child.exitCode}:\n${output}`));
-          }
-        }, 50);
-      });
-    } finally {
-      child.kill();
-      await exited;
-    }
+    const output = await bootStandalone(makeStandaloneLayout());
+
     expect(output).toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
     expect(output).not.toContain('runtime load failed');
     expect(output).not.toContain('run-time TypeScript load');
+    expect(output).not.toContain('prebuilt server runtime missing');
+  }, 60_000);
+
+  it('warns when a standalone image falls back to tsx for a missing bundle', async () => {
+    // A packaging regression that drops a bundle must not silently bring back
+    // the run-time compile (and its slow first start).
+    const imageDir = makeStandaloneLayout();
+    const missing = path.join(
+      imageDir,
+      'server-runtime',
+      'multiplayer-runtime.cjs',
+    );
+    fs.rmSync(missing);
+
+    const output = await bootStandalone(imageDir);
+
+    expect(output).toContain(
+      `[mp-boot] prebuilt server runtime missing: ${missing}; compiling its TypeScript through tsx instead (slow first start). Re-run hydration to restore it.`,
+    );
+    // The fallback ran: preload refuses tsx, so the runtime load then fails.
+    expect(output).toContain('run-time TypeScript load: tsx/cjs');
+    expect(output).not.toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
   }, 60_000);
 
   it('loads the same-host guard and the multiplayer runtime without compiling TypeScript', () => {
@@ -189,8 +234,12 @@ describe('prebuilt standalone server runtime', () => {
     );
     tempRoots.push(imageDir);
 
-    const written = buildBundles(imageDir);
+    const { files: written, externals, undiscovered } = buildBundles(imageDir);
 
+    // Hydration refuses an image whose bundles import a package discovery
+    // missed; the real entries must never trip that.
+    expect(externals.length).toBeGreaterThan(0);
+    expect(undiscovered).toEqual([]);
     expect(written.map((file) => path.relative(imageDir, file))).toEqual([
       path.join('server-runtime', 'same-host-guard.cjs'),
       path.join('server-runtime', 'multiplayer-runtime.cjs'),

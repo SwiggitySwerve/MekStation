@@ -482,6 +482,61 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     );
     expect(probe.stderr).toBe('');
     expect(probe.stdout.trim()).toBe('fixture fixture');
+    // Generated into the image, not hard-linked from the checkout like src/.
+    for (const bundle of bundles) {
+      expect(fs.statSync(path.join(root, bundle)).nlink).toBe(1);
+    }
+  });
+
+  function writeBundleOnlyPackageImport(root: string): void {
+    writeFile(
+      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      [
+        "import pad from 'left-pad';",
+        "export const bootstrapMultiplayerServer = (): string => pad('fixture');",
+      ].join('\n'),
+    );
+    writePackage(
+      root,
+      'node_modules/left-pad',
+      { name: 'left-pad', version: '1.0.0', main: 'index.js' },
+      { 'index.js': 'module.exports = (value) => value;' },
+    );
+  }
+
+  it('fails when a prebuilt bundle imports a package discovery did not find', () => {
+    // Discovery follows server.js's literal requires; the bundles follow
+    // serverRuntimeBundles.js. If they drift, the image misses a package and
+    // the runtime fails to load after READY, so hydration must refuse.
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    writeBundleOnlyPackageImport(root);
+
+    const result = runHydrator(root);
+
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stderr).error).toBe(
+      'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
+    );
+  });
+
+  it('accepts bundle packages that discovery finds through the literal requires', () => {
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    writeBundleOnlyPackageImport(root);
+    fs.appendFileSync(
+      path.join(root, 'server.js'),
+      "\nrequire('./src/lib/server/customServerRuntime.ts');",
+    );
+
+    const result = runHydrator(root);
+
+    expect(result.status).toBe(0);
+    expect(
+      fs.existsSync(
+        path.join(root, '.next/standalone/node_modules/left-pad/index.js'),
+      ),
+    ).toBe(true);
   });
 
   it('copies every file src imports from outside src, transitively, into the standalone tree', () => {

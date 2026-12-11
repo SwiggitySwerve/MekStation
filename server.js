@@ -499,7 +499,14 @@ function requirePrebuiltServerRuntime(name) {
     SERVER_RUNTIME_BUNDLE_DIR,
     SERVER_RUNTIME_BUNDLES[name].output,
   );
-  if (!fs.existsSync(file)) return null;
+  if (!fs.existsSync(file)) {
+    // Never silent: a packaging regression that drops a bundle brings back
+    // the run-time compile and its slow first start.
+    console.warn(
+      `[mp-boot] prebuilt server runtime missing: ${file}; compiling its TypeScript through tsx instead (slow first start). Re-run hydration to restore it.`,
+    );
+    return null;
+  }
   // The bundles carry inline source maps into src/, as tsx did.
   process.setSourceMapsEnabled(true);
   return require(file);
