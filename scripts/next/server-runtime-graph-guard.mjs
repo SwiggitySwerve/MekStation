@@ -56,6 +56,8 @@ function constructAt(node) {
     const callee = node.expression;
     const [specifier] = node.arguments;
     if (ts.isIdentifier(callee) && callee.text === 'require') {
+      // esbuild does not bundle an optional call, even with a literal.
+      if (node.questionDotToken) return 'require?.()';
       return isLiteralSpecifier(specifier)
         ? null
         : `require(${specifierKind(specifier)})`;
@@ -66,6 +68,20 @@ function constructAt(node) {
         : `import(${specifierKind(specifier)})`;
     }
     return null;
+  }
+  // module.require and module['require'] stay unbundled, literal or not, and
+  // resolve against the bundle's own module.
+  if (
+    (ts.isPropertyAccessExpression(node) ||
+      ts.isElementAccessExpression(node)) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'module' &&
+    (ts.isPropertyAccessExpression(node)
+      ? node.name.text === 'require'
+      : ts.isStringLiteralLike(node.argumentExpression) &&
+        node.argumentExpression.text === 'require')
+  ) {
+    return 'module.require';
   }
   if (!ts.isIdentifier(node)) return null;
   const { parent } = node;
@@ -108,42 +124,64 @@ function findInFile(file, text) {
 /**
  * Refuse a server bundle graph that uses a construct esbuild bundles without a
  * warning but whose meaning changes in server-runtime/*.cjs: a non-literal
- * require or import() (resolved at run time from server-runtime/), require.resolve
- * or require as a value (the same), and __dirname/__filename (server-runtime/,
- * not the source file's directory). Scans only the bundles' own inputs, so
- * code outside the server bundle may use them.
+ * require or import() (resolved at run time from server-runtime/), require?.(),
+ * module.require, require.resolve or require as a value (the same), and
+ * __dirname/__filename (server-runtime/, not the source file's directory).
+ * Scans only the bundles' own inputs, so code outside the server bundle may
+ * use them. Also refuses a stale allowlist entry, which would otherwise
+ * pre-approve the next use of its construct in its file without review.
  * @param {string} sourceDir the esbuild absWorkingDir the input paths are relative to
  * @param {string[]} inputs esbuild metafile input paths of every bundle
  * @param {{ file: string, construct: string, reason: string }[]} allowlist
  */
 export function assertServerRuntimeGraphSafe(sourceDir, inputs, allowlist) {
+  const isText = (value) => typeof value === 'string' && value.trim() !== '';
   for (const entry of allowlist) {
-    if (![entry.file, entry.construct, entry.reason].every((v) => v?.trim())) {
+    if (!entry || ![entry.file, entry.construct, entry.reason].every(isText)) {
       throw new Error(
         `Server runtime graph allowlist entry needs a file, a construct and a reason: ${JSON.stringify(entry)}`,
       );
     }
   }
-  const refused = inputs
+  const found = inputs
     .filter((file) => SCRIPT_KINDS.has(path.extname(file)))
     .flatMap((file) =>
       findInFile(file, fs.readFileSync(path.join(sourceDir, file), 'utf8')),
-    )
-    .filter(
-      ({ file, construct }) =>
-        !allowlist.some(
-          (entry) => entry.file === file && entry.construct === construct,
-        ),
     );
-  if (refused.length === 0) return;
-  throw new Error(
-    [
+  const matches = (entry, use) =>
+    entry.file === use.file && entry.construct === use.construct;
+  const refused = found.filter(
+    (use) => !allowlist.some((entry) => matches(entry, use)),
+  );
+  const stale = allowlist.flatMap((entry) => {
+    if (!inputs.includes(entry.file)) {
+      return [
+        `  ${entry.file} ${entry.construct}: the file is no longer in the bundled graph`,
+      ];
+    }
+    if (!found.some((use) => matches(entry, use))) {
+      return [
+        `  ${entry.file} ${entry.construct}: the file no longer uses the construct`,
+      ];
+    }
+    return [];
+  });
+  const lines = [];
+  if (refused.length > 0) {
+    lines.push(
       `The server runtime bundle graph uses ${refused.length} construct(s) that change meaning once bundled into server-runtime/ (they resolve from there, not from the source file):`,
       ...refused.map(
         ({ file, line, column, construct }) =>
           `  ${file}:${line}:${column} ${construct}`,
       ),
       'Use a literal require/import and an explicit path, or add a reviewed entry with a reason to SERVER_RUNTIME_GRAPH_ALLOWLIST in scripts/next/server-runtime-graph-guard.mjs.',
-    ].join('\n'),
-  );
+    );
+  }
+  if (stale.length > 0) {
+    lines.push(
+      `Remove ${stale.length} stale SERVER_RUNTIME_GRAPH_ALLOWLIST entry(ies) in scripts/next/server-runtime-graph-guard.mjs; a stale entry would pre-approve the next use without review:`,
+      ...stale,
+    );
+  }
+  if (lines.length > 0) throw new Error(lines.join('\n'));
 }

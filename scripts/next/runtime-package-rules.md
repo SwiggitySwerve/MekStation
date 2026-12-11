@@ -73,8 +73,9 @@ packaged-socket validator (`scripts/validate-multiplayer-packaged-socket.mjs`)
 fails when a bundle is missing. (c) Hydration fails when a module in the
 bundles' own graph (their esbuild metafile inputs) uses a construct that
 resolves from `server-runtime/` once bundled: a non-literal `require` or
-`import()`, `require.resolve`, `require` as a value, `__dirname` or
-`__filename` (`server-runtime-graph-guard.mjs`, whose allowlist takes only
-reviewed entries with a reason). Without all three checks there is no exception. Keep
+`import()`, `require?.()`, `module.require`, `require.resolve`, `require` as a
+value, `__dirname` or `__filename` (`server-runtime-graph-guard.mjs`, whose
+allowlist takes only reviewed entries with a reason and refuses a stale one).
+Without all three checks there is no exception. Keep
 the frozen built-server A1 and combined 34-row proofs unchanged; both must pass
 for packaging changes.

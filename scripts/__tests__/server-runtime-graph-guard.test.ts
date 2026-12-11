@@ -27,7 +27,8 @@ afterEach(() => {
 // returns its refusal, or null when it bundled.
 function bundleFixture(
   files: Record<string, string>,
-  allowlist?: { file: string; construct: string; reason: string }[],
+  // unknown: the malformed-entry tests pass shapes the guard must refuse.
+  allowlist?: unknown[],
 ): string | null {
   const sourceDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'mekstation-graph-guard-'),
@@ -114,8 +115,46 @@ describe('server runtime bundle graph guard', () => {
       2,
       'import(non-literal)',
     ],
+    [
+      'import(template)',
+      `${NAME}export default import(\`./d/\${name}\`);`,
+      2,
+      'import(template)',
+    ],
     ['__dirname', 'export default __dirname;', 1, '__dirname'],
+    [
+      'shorthand { __dirname }',
+      'export default { __dirname };',
+      1,
+      '__dirname',
+    ],
     ['__filename', 'export default __filename;', 1, '__filename'],
+    // esbuild bundles none of these, even with a literal: each resolves from
+    // server-runtime/ at run time, and no-require-imports does not flag them.
+    [
+      'module.require(x)',
+      `${NAME}export default module.require(name);`,
+      2,
+      'module.require',
+    ],
+    [
+      "module.require('literal')",
+      "export default module.require('./d/a');",
+      1,
+      'module.require',
+    ],
+    [
+      "module['require']('literal')",
+      "export default module['require']('./d/a');",
+      1,
+      'module.require',
+    ],
+    [
+      "require?.('literal')",
+      "export default require?.('./d/a');",
+      1,
+      'require?.()',
+    ],
   ])(
     'refuses %s, naming the file, line and construct',
     (_, entry, line, construct) => {
@@ -126,7 +165,7 @@ describe('server runtime bundle graph guard', () => {
 
       expect(refusal).toMatch(
         new RegExp(
-          `^\\s+entry\\.ts:${line}:\\d+ ${construct.replace(/[().]/g, '\\$&')}$`,
+          `^\\s+entry\\.ts:${line}:\\d+ ${construct.replace(/[().?]/g, '\\$&')}$`,
           'm',
         ),
       );
@@ -197,11 +236,48 @@ describe('server runtime bundle graph guard', () => {
     ).toMatch(/entry\.ts:1:\d+ __dirname/);
   });
 
-  it('refuses an allowlist entry without a reason', () => {
+  it.each([
+    [
+      'without a reason',
+      { file: 'entry.ts', construct: '__dirname', reason: ' ' },
+    ],
+    [
+      'with a non-string reason',
+      { file: 'entry.ts', construct: '__dirname', reason: 5 },
+    ],
+    ['that is null', null],
+  ])('refuses an allowlist entry %s', (_, entry) => {
     expect(
-      bundleFixture({ 'entry.ts': 'export default __dirname;' }, [
-        { file: 'entry.ts', construct: '__dirname', reason: ' ' },
-      ]),
+      bundleFixture({ 'entry.ts': 'export default __dirname;' }, [entry]),
     ).toMatch(/allowlist entry needs a file, a construct and a reason/);
+  });
+
+  // A stale entry would silently pre-approve the next use of its construct.
+  it('refuses an allowlist entry whose file is no longer in the bundled graph', () => {
+    const refusal = bundleFixture(
+      {
+        'entry.ts': 'export default __dirname;',
+        'gone.ts': 'export default __filename;',
+      },
+      [
+        { file: 'entry.ts', construct: '__dirname', reason: 'fixture: used' },
+        { file: 'gone.ts', construct: '__filename', reason: 'fixture: stale' },
+      ],
+    );
+
+    expect(refusal).toMatch(
+      /^\s+gone\.ts __filename: the file is no longer in the bundled graph$/m,
+    );
+    expect(refusal).not.toMatch(/entry\.ts/);
+  });
+
+  it('refuses an allowlist entry whose file no longer uses its construct', () => {
+    const refusal = bundleFixture({ 'entry.ts': 'export const ok = 1;' }, [
+      { file: 'entry.ts', construct: '__dirname', reason: 'fixture: stale' },
+    ]);
+
+    expect(refusal).toMatch(
+      /^\s+entry\.ts __dirname: the file no longer uses the construct$/m,
+    );
   });
 });
