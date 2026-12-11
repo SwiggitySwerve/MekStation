@@ -23,6 +23,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotAwardSavesForTests } from '@/stores/usePilotStore.api';
 import {
   AutoAwardCategory,
   createDefaultAutoAwardConfig,
@@ -134,6 +135,7 @@ function clearStores(): void {
     missionCount: 0,
   });
   usePilotStore.setState({ pilots: [] });
+  resetPilotAwardSavesForTests();
 }
 
 // ----------------------------------------------------------------------------

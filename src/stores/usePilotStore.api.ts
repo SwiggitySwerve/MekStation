@@ -170,6 +170,7 @@ async function putPilot(
   id: string,
   updates: Partial<IPilot>,
   set: PilotSetFn,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   set({ error: null });
 
@@ -178,6 +179,7 @@ async function putPilot(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
+      signal,
     });
 
     const data = (await response.json()) as UpdatePilotResponse;
@@ -208,6 +210,14 @@ export async function updatePilotLogic(
 /** Each pilot's latest award save; the next one waits for it. */
 const awardSaves = new Map<string, Promise<boolean>>();
 
+/** An award PUT not answered by then is aborted, so the pilot's next save can go. */
+const AWARD_SAVE_TIMEOUT_MS = 15_000;
+
+/** Forget every pending award save (test isolation only). */
+export function resetPilotAwardSavesForTests(): void {
+  awardSaves.clear();
+}
+
 /**
  * Save the awards the vault holds for a pilot, without reloading the list.
  * The vault is the authoritative record of awards; a reload answered before
@@ -215,8 +225,10 @@ const awardSaves = new Map<string, Promise<boolean>>();
  * lacks that award (row 2.3.20).
  *
  * A pilot's saves go out one after another, each carrying the vault's awards
- * when it is sent, so an older list never lands after a newer one. False,
- * without a request, when the pilot is not in the vault.
+ * when it is sent, so an older list never lands after a newer one. Each PUT
+ * is aborted after AWARD_SAVE_TIMEOUT_MS, so a hung request fails like any
+ * other and does not hold that pilot's later saves. False, without a
+ * request, when the pilot is not in the vault.
  */
 export function savePilotAwardsLogic(
   id: string,
@@ -226,7 +238,12 @@ export function savePilotAwardsLogic(
   const send = (): Promise<boolean> => {
     const pilot = get().pilots.find((p) => p.id === id);
     if (!pilot) return Promise.resolve(false);
-    return putPilot(id, { awards: pilot.awards }, set);
+    return putPilot(
+      id,
+      { awards: pilot.awards },
+      set,
+      AbortSignal.timeout(AWARD_SAVE_TIMEOUT_MS),
+    );
   };
   const previous = awardSaves.get(id);
   const save = previous ? previous.then(send) : send();

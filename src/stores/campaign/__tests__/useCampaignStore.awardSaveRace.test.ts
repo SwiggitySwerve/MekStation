@@ -12,7 +12,8 @@
  * real Pages Router handlers over the real `PilotService` / `PilotRepository`
  * on an in-memory SQLite database. Each request is held: the test chooses when
  * the server handles it (which fixes what a GET sees) and, separately, when
- * its response reaches the client. No sleeps.
+ * its response reaches the client. No sleeps: an award PUT's abort timeout
+ * is a controller the test fires itself.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -46,6 +47,7 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotAwardSavesForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -121,6 +123,7 @@ interface HeldRequest {
   readonly method: string;
   readonly path: string;
   readonly body: string | undefined;
+  readonly signal: AbortSignal | undefined;
   served: Response | null;
   settle: (response: Response) => void;
   fail: (error: Error) => void;
@@ -147,7 +150,10 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
 function holdPilotRequests(): HeldRequest[] {
   const held: HeldRequest[] = [];
   global.fetch = jest.fn(
-    (url: unknown, init?: { method?: string; body?: string }) => {
+    (
+      url: unknown,
+      init?: { method?: string; body?: string; signal?: AbortSignal },
+    ) => {
       const method = (init?.method ?? 'GET').toUpperCase();
       const path = String(url);
       if (path.startsWith('/api/campaigns/') && method === 'PUT') {
@@ -160,14 +166,22 @@ function holdPilotRequests(): HeldRequest[] {
         return Promise.resolve(jsonResponse(404, {}));
       }
       return new Promise<Response>((settle, fail) => {
-        held.push({
+        const request: HeldRequest = {
           method,
           path,
           body: init?.body,
+          signal: init?.signal,
           served: null,
           settle,
           fail,
           done: false,
+        };
+        held.push(request);
+        // Like fetch: an abort rejects the request with the signal's reason.
+        init?.signal?.addEventListener('abort', () => {
+          if (request.done) return;
+          request.done = true;
+          fail(init.signal?.reason as Error);
         });
       });
     },
@@ -223,6 +237,22 @@ async function drainNewestFirst(held: HeldRequest[]): Promise<void> {
   }
 }
 
+/** The request never gets a response: no drain answers it. */
+function hang(held: HeldRequest[], request: HeldRequest): void {
+  held.splice(held.indexOf(request), 1);
+}
+
+/** Abort timeouts the store asked for, in order: each is ours to fire. */
+function controlAbortTimeouts(): { ms: number; controller: AbortController }[] {
+  const timeouts: { ms: number; controller: AbortController }[] = [];
+  jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+    const controller = new AbortController();
+    timeouts.push({ ms, controller });
+    return controller.signal;
+  });
+  return timeouts;
+}
+
 /** Answer every open request in send order until none is left. */
 async function drain(held: HeldRequest[]): Promise<void> {
   await flush();
@@ -248,6 +278,7 @@ function resetWorld(): void {
   resetPilotRepository();
   resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
+  resetPilotAwardSavesForTests();
 }
 
 /**
@@ -316,6 +347,37 @@ async function grantJune(
     expect(Object.keys(granted[id]).length).toBeGreaterThan(0);
   }
   return granted;
+}
+
+/**
+ * Advance 1 July with every pilot's kills raised, so each gains new kill
+ * awards while its June saves may still be in flight (as a 30-day advance
+ * from 31 May would). Returns what the vault holds for each pilot.
+ */
+async function grantJuly(
+  store: ReturnType<typeof getCampaignStore>,
+  pilotIds: readonly string[],
+  june: Record<string, Awards>,
+): Promise<Record<string, Awards>> {
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(
+      new Map(pilotIds.map((id) => [id, { campaignKills: 1000 }])),
+    );
+  store.setState({
+    campaign: { ...currentCampaign(store), currentDate: JULY_1 },
+  });
+  expect(store.getState().advanceDay()).not.toBeNull();
+  await flush();
+  const july: Record<string, Awards> = {};
+  for (const id of pilotIds) {
+    july[id] = awardsOf(vaultPilot(id));
+    expect(Object.keys(july[id]).length).toBeGreaterThan(
+      Object.keys(june[id]).length,
+    );
+    expect(july[id]).toEqual(expect.objectContaining(june[id]));
+  }
+  return july;
 }
 
 /**
@@ -434,31 +496,48 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
   it('two award saves for one pilot, the older handled last, leave SQLite with the newer list', async () => {
     const { store, held, pilotIds } = buildWorld();
     const june = await grantJune(store, pilotIds);
-
-    // The June saves are still in flight when July grants each pilot a new
-    // kill award, as a 30-day advance from 31 May would.
-    useCampaignRosterStore
-      .getState()
-      .applyPilotPatches(
-        new Map(pilotIds.map((id) => [id, { campaignKills: 1000 }])),
-      );
-    store.setState({
-      campaign: { ...currentCampaign(store), currentDate: JULY_1 },
-    });
-    expect(store.getState().advanceDay()).not.toBeNull();
-    await flush();
-    const july: Record<string, Awards> = {};
-    for (const id of pilotIds) {
-      july[id] = awardsOf(vaultPilot(id));
-      expect(Object.keys(july[id]).length).toBeGreaterThan(
-        Object.keys(june[id]).length,
-      );
-      expect(july[id]).toEqual(expect.objectContaining(june[id]));
-    }
+    const july = await grantJuly(store, pilotIds, june);
 
     await drainNewestFirst(held);
 
     for (const id of pilotIds) {
+      expect({ id, vault: awardsOf(vaultPilot(id)) }).toEqual({
+        id,
+        vault: july[id],
+      });
+      expect({ id, sqlite: awardsOf(serverPilot(id)) }).toEqual({
+        id,
+        sqlite: july[id],
+      });
+    }
+  });
+
+  it('an award PUT that never answers is aborted after 15 s, and the next save for that pilot lands', async () => {
+    const timeouts = controlAbortTimeouts();
+    const { store, held, pilotIds } = buildWorld();
+    const [hungPilot, otherPilot] = pilotIds;
+    const june = await grantJune(store, pilotIds);
+
+    const hungPut = openPut(held, hungPilot);
+    hang(held, hungPut);
+    await drain(held);
+    const july = await grantJuly(store, pilotIds, june);
+    await drain(held);
+
+    // The bound expires: the store's abort timeout for the hung PUT fires.
+    timeouts
+      .find((t) => t.controller.signal === hungPut.signal)
+      ?.controller.abort(new DOMException('signal timed out', 'TimeoutError'));
+    await drain(held);
+
+    const hungPilotPuts = held.filter(
+      (r) => r.method === 'PUT' && r.path === `/api/pilots/${hungPilot}`,
+    );
+    expect({ laterSavesSent: hungPilotPuts.length }).toEqual({
+      laterSavesSent: 1,
+    });
+    expect(timeouts.map((t) => t.ms)).toEqual(timeouts.map(() => 15_000));
+    for (const id of [hungPilot, otherPilot]) {
       expect({ id, vault: awardsOf(vaultPilot(id)) }).toEqual({
         id,
         vault: july[id],
