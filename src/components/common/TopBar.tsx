@@ -114,7 +114,10 @@ const TopBar: React.FC = () => {
 
   return (
     <>
-      <header className="bg-surface-base border-border-theme-subtle sticky top-0 z-40 h-14 border-b print:hidden">
+      <header
+        className="bg-surface-base border-border-theme-subtle sticky top-0 z-40 h-14 border-b print:hidden"
+        data-testid="app-top-bar"
+      >
         <div className="flex h-full items-center px-4">
           {/* Left: Logo + Brand */}
           <Link
