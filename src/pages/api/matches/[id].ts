@@ -6,6 +6,10 @@
  * stored payload lacks a `version` field, and 400 if the version
  * doesn't match this build's `POST_BATTLE_REPORT_VERSION`.
  *
+ * D-8 reader gate (row 2.1.7): returns 409 with the reload reason, and no
+ * log, when the stored log's replay-fidelity version is above the
+ * requester's `replayFidelityReaderMax` (absent or invalid means 1).
+ *
  * Spec scenarios this satisfies:
  *  - "Unversioned report rejected on read"
  *  - "Unknown-version report rejected on read"
@@ -23,6 +27,12 @@ import {
   rejectMissingQueryString as readMatchId,
 } from '@/pages-modules/api/routeHelpers';
 import { readMatchLog } from '@/services/matchLog/MatchLogService';
+import {
+  isReplayLogAboveReaderMax,
+  parseReplayFidelityReaderMax,
+  REPLAY_FIDELITY_READER_MAX_PARAM,
+  REPLAY_FIDELITY_RELOAD_REASON,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { POST_BATTLE_REPORT_VERSION } from '@/utils/gameplay/postBattleReport';
 
 type ErrorResponse = { error: string };
@@ -45,6 +55,17 @@ export default async function handler(
   const result = readMatchLog(id);
   switch (result.kind) {
     case 'ok':
+      if (
+        isReplayLogAboveReaderMax(
+          result.report.log,
+          parseReplayFidelityReaderMax(
+            req.query[REPLAY_FIDELITY_READER_MAX_PARAM],
+          ),
+        )
+      ) {
+        res.status(409).json({ error: REPLAY_FIDELITY_RELOAD_REASON });
+        return;
+      }
       res.status(200).json(result.report);
       return;
     case 'not_found':

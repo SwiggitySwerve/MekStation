@@ -9,6 +9,10 @@
  * caller can't escape the replay partition with `..` segments. `source`
  * MUST be a recognized `ReplaySource` enum value — otherwise we 400.
  *
+ * D-8 reader gate (row 2.1.7), the same as `GET /api/matches/[id]`: a log
+ * stamped above the requester's `replayFidelityReaderMax` (absent or
+ * invalid means 1) answers 409 with the reload reason and no events.
+ *
  * Server-side only — see the sibling `index.ts` route for the `node:fs`
  * isolation rationale.
  *
@@ -28,6 +32,12 @@ import {
 } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { type ApiErrorResponse } from '@/pages-modules/api/routeHelpers';
 import { ReplaySource } from '@/types/gameplay';
+import {
+  isReplayLogAboveReaderMax,
+  parseReplayFidelityReaderMax,
+  REPLAY_FIDELITY_READER_MAX_PARAM,
+  REPLAY_FIDELITY_RELOAD_REASON,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -179,6 +189,16 @@ export default async function handler(
         blockedLines: result.blockedLines.slice(0, 20),
       },
     });
+    return;
+  }
+
+  if (
+    isReplayLogAboveReaderMax(
+      result.events,
+      parseReplayFidelityReaderMax(req.query[REPLAY_FIDELITY_READER_MAX_PARAM]),
+    )
+  ) {
+    res.status(409).json({ error: REPLAY_FIDELITY_RELOAD_REASON });
     return;
   }
 
