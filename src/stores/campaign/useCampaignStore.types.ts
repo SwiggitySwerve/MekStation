@@ -155,7 +155,7 @@ export interface CampaignActions {
   markBattleReviewed: (matchId: string) => void;
   getReviewedAt: (matchId: string) => number | null;
   getOutcomeApplyErrors: () => Readonly<Record<string, string>>;
-  retryOutcomeApplication: (matchId: string) => boolean;
+  retryOutcomeApplication: (matchId: string) => MaybePromise<boolean>;
   /**
    * Append an activity log entry, evicting the oldest entry when the
    * cap (`ACTIVITY_LOG_MAX_ENTRIES`) would be exceeded. FIFO,

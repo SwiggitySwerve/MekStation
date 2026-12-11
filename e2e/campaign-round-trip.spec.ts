@@ -75,7 +75,7 @@ test.describe('Campaign Round-Trip — single contract play loop', () => {
       //    and advance the day. Mirrors the in-process integration test
       //    so any wiring drift surfaces in both places.
       // ------------------------------------------------------------------
-      const result = await page.evaluate(() => {
+      const result = await page.evaluate(async () => {
         const win = window as unknown as {
           __ZUSTAND_STORES__?: {
             campaign: {
@@ -253,7 +253,10 @@ test.describe('Campaign Round-Trip — single contract play loop', () => {
         const pendingBefore = state.getPendingOutcomeCount();
 
         // 2e. Advance the day — the pipeline runs and drains the queue.
-        state.advanceDay();
+        // The day loads the pilot vault first when a queued battle needs
+        // it and it never loaded on this page, so the advance can settle
+        // later (pilotVaultReadiness).
+        await state.advanceDay();
 
         const pendingAfter = state.getPendingOutcomeCount();
         const processedIds = state.getProcessedBattleIds();

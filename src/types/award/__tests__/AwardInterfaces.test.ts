@@ -340,6 +340,9 @@ describe('IPilotStats interface', () => {
         campaignsWon: 1,
         gamesPlayed: 50,
         totalCombatTime: 36000,
+        victories: 12,
+        defeats: 6,
+        draws: 2,
       },
       updatedAt: new Date().toISOString(),
     };
