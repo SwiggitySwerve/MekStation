@@ -32,7 +32,7 @@ export function parseField(
 }
 
 /** A numeric MTF field with no integer value. The pinned loader refuses the
- * file (Integer.parseInt throws; MtfFile.java:241-243). */
+ * file (Integer.parseInt throws in getEntity; MtfFile.java:633-636). */
 export class MtfNumberFormatError extends Error {}
 
 /**

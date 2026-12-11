@@ -1,6 +1,6 @@
 /**
  * A numeric MTF field with no integer value refuses the file, as the pinned
- * loader does (Integer.parseInt throws; MtfFile.java:241-243), instead of
+ * loader does (Integer.parseInt throws in getEntity; MtfFile.java:633-636), instead of
  * passing NaN on to the unit contract.
  *
  * @spec openspec/specs/mtf-parity-validation/spec.md

@@ -24,5 +24,5 @@ produced by `scripts/generate-zod-schemas.mjs`.
 `parseMtfInteger` (`MTFParser.types.ts`) owns integer fields read by the API
 importer: armor, mass, walk/jump MP, era and base chassis heat sinks. A value
 with no leading integer refuses the file with `<field>: '<value>' is not a
-number`, as `MtfFile.java:241-243` refuses on `NumberFormatException`; the
-importer answers 400. Values with a leading integer keep parseInt's reading.
+number`, as pinned `MtfFile.getEntity` refuses (`Integer.parseInt` throws and
+the catch at `MtfFile.java:633-636` fails the load); the importer answers 400. Values with a leading integer keep parseInt's reading.
