@@ -33,6 +33,7 @@ import { resetPilotRepository, resetPilotService } from '@/services/pilots';
 import {
   answer,
   awardsOf,
+  controlAbortTimeouts,
   createVaultPilot,
   drain,
   flush,
@@ -51,7 +52,7 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotAwardSavesForTests } from '@/stores/usePilotStore.api';
+import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -97,17 +98,6 @@ function hang(held: HeldRequest[], request: HeldRequest): void {
   held.splice(held.indexOf(request), 1);
 }
 
-/** Abort timeouts the store asked for, in order: each is ours to fire. */
-function controlAbortTimeouts(): { ms: number; controller: AbortController }[] {
-  const timeouts: { ms: number; controller: AbortController }[] = [];
-  jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
-    const controller = new AbortController();
-    timeouts.push({ ms, controller });
-    return controller.signal;
-  });
-  return timeouts;
-}
-
 function currentCampaign(store: ReturnType<typeof getCampaignStore>) {
   const { campaign } = store.getState();
   if (!campaign) throw new Error('expected a campaign in the store');
@@ -125,7 +115,7 @@ function resetWorld(): void {
   resetPilotRepository();
   resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
-  resetPilotAwardSavesForTests();
+  resetPilotRequestsForTests();
 }
 
 /**
@@ -382,7 +372,7 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
     }
   });
 
-  it('resetPilotAwardSavesForTests drops a hung save, so the next save for that pilot goes out at once', async () => {
+  it('resetPilotRequestsForTests drops a hung save, so the next save for that pilot goes out at once', async () => {
     controlAbortTimeouts();
     const { store, held, pilotIds } = buildWorld();
     const [hungPilot] = pilotIds;
@@ -392,7 +382,7 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
     // test's saves for that pilot behind it until the 15 s bound.
     hang(held, openPut(held, hungPilot));
     await drain(held);
-    resetPilotAwardSavesForTests();
+    resetPilotRequestsForTests();
     const july = await grantJuly(store, pilotIds, june);
 
     const sentAtOnce = open(held, 'PUT').filter(

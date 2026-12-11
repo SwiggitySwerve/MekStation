@@ -166,6 +166,20 @@ export function openPut(held: HeldRequest[], pilotId: string): HeldRequest {
   return put;
 }
 
+/** Abort timeouts the store asked for, in order: each is ours to fire. */
+export function controlAbortTimeouts(): {
+  ms: number;
+  controller: AbortController;
+}[] {
+  const timeouts: { ms: number; controller: AbortController }[] = [];
+  jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+    const controller = new AbortController();
+    timeouts.push({ ms, controller });
+    return controller.signal;
+  });
+  return timeouts;
+}
+
 /** Answer every open request in send order until none is left. */
 export async function drain(held: HeldRequest[]): Promise<void> {
   await flush();

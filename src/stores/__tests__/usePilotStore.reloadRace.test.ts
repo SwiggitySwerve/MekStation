@@ -27,15 +27,17 @@ import {
   resetPilotService,
 } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotAwardSavesForTests } from '@/stores/usePilotStore.api';
+import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 
 import {
   answer,
   awardsOf,
+  controlAbortTimeouts,
   createVaultPilot,
   drain,
   flush,
   holdPilotRequests,
+  jsonResponse,
   open,
   serve,
   serverPilot,
@@ -49,7 +51,7 @@ function resetWorld(): void {
   resetPilotService();
   resetPilotRepository();
   resetSQLiteService();
-  resetPilotAwardSavesForTests();
+  resetPilotRequestsForTests();
 }
 
 /** Vault pilots loaded from SQLite, with every pilot request held. */
@@ -115,6 +117,23 @@ function openLoad(held: HeldRequest[], except?: HeldRequest): HeldRequest {
     throw new Error(`expected one open list load, found ${loads.length}`);
   }
   return loads[0];
+}
+
+/** The response reaches the client as a server error. */
+async function answerWith500(request: HeldRequest): Promise<void> {
+  request.done = true;
+  request.settle(jsonResponse(500, {}));
+  await flush();
+}
+
+/** Whether a promise has settled, read without awaiting it. */
+function track(promise: Promise<unknown>): { settled: boolean } {
+  const state = { settled: false };
+  const settle = (): void => {
+    state.settled = true;
+  };
+  void promise.then(settle, settle);
+  return state;
 }
 
 describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
@@ -296,4 +315,149 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
       isLoading: usePilotStore.getState().isLoading,
     }).toEqual({ resolvedBeforeNewer: false, ids: [kept], isLoading: false });
   });
+
+  it.each([
+    ['the reload is answered before the page load fails', true],
+    ['the page load fails before the reload is answered', false],
+  ])(
+    '(f) a wound reload answered OK still applies when a later page load fails: %s',
+    async (_label, reloadFirst) => {
+      const { held, pilotIds } = buildWorld(['Alpha']);
+      const [id] = pilotIds;
+
+      const wound = usePilotStore.getState().applyWound(id);
+      await flush();
+      await answer(openPutOf(held, id, 'wounds'));
+      const reload = openLoad(held);
+      const pageLoad = usePilotStore.getState().loadPilots();
+      await flush();
+      const page = openLoad(held, reload);
+      if (reloadFirst) {
+        await answer(reload);
+        await answerWith500(page);
+      } else {
+        await serve(reload);
+        await answerWith500(page);
+        await answer(reload);
+      }
+      await Promise.all([wound, pageLoad]);
+      const afterFailure = {
+        vault: vaultPilot(id)?.wounds,
+        errorSet: usePilotStore.getState().error !== null,
+        isLoading: usePilotStore.getState().isLoading,
+      };
+
+      // The next wound counts from the list the client had.
+      const wound2 = usePilotStore.getState().applyWound(id);
+      await drain(held);
+      await wound2;
+
+      expect({
+        afterFailure,
+        vault: vaultPilot(id)?.wounds,
+        sqlite: serverPilot(id)?.wounds,
+      }).toEqual({
+        afterFailure: { vault: 1, errorSet: true, isLoading: false },
+        vault: 2,
+        sqlite: 2,
+      });
+    },
+  );
+
+  it('(g) an older load failing after a newer load applied sets no error', async () => {
+    const { held } = buildWorld(['Alpha']);
+    const olderLoad = usePilotStore.getState().loadPilots();
+    await flush();
+    const older = openLoad(held);
+    const newerLoad = usePilotStore.getState().loadPilots();
+    await flush();
+    await answer(openLoad(held, older));
+
+    older.done = true;
+    older.fail(new TypeError('Failed to fetch'));
+    await flush();
+    await Promise.all([olderLoad, newerLoad]);
+
+    expect({
+      error: usePilotStore.getState().error,
+      isLoading: usePilotStore.getState().isLoading,
+    }).toEqual({ error: null, isLoading: false });
+  });
+
+  it('(h) a latest load that never answers is aborted after 15 s, and the older load waiting on it resolves', async () => {
+    const timeouts = controlAbortTimeouts();
+    const { held, pilotIds } = buildWorld(['Alpha', 'Bravo']);
+    const [kept, deleted] = pilotIds;
+
+    const olderLoad = usePilotStore.getState().loadPilots();
+    await flush();
+    const older = openLoad(held);
+    getPilotRepository().delete(deleted);
+    const latestLoad = usePilotStore.getState().loadPilots();
+    await flush();
+    const latest = openLoad(held, older);
+    const olderState = track(olderLoad);
+    const latestState = track(latestLoad);
+    await answer(older);
+    const settledWhileLatestOut = olderState.settled;
+
+    // The bound expires: the store's abort timeout for the latest load fires.
+    timeouts
+      .find((t) => t.controller.signal === latest.signal)
+      ?.controller.abort(new DOMException('signal timed out', 'TimeoutError'));
+    await flush();
+
+    expect({
+      settledWhileLatestOut,
+      olderSettled: olderState.settled,
+      latestSettled: latestState.settled,
+      error: usePilotStore.getState().error,
+      isLoading: usePilotStore.getState().isLoading,
+      ids: usePilotStore.getState().pilots.map((p) => p.id),
+      bounds: timeouts
+        .filter((t) =>
+          [older.signal, latest.signal].includes(t.controller.signal),
+        )
+        .map((t) => t.ms),
+    }).toEqual({
+      settledWhileLatestOut: false,
+      olderSettled: true,
+      latestSettled: true,
+      error: 'signal timed out',
+      isLoading: false,
+      ids: [kept],
+      bounds: [15_000, 15_000],
+    });
+  });
+
+  it.each([
+    ['fails', false],
+    ['is answered', true],
+  ])(
+    '(i) resetPilotRequestsForTests detaches a load still out: nothing changes when it later %s',
+    async (_label, answered) => {
+      const { held } = buildWorld(['Alpha']);
+      void usePilotStore.getState().loadPilots();
+      await flush();
+      const stale = openLoad(held);
+
+      // The next test starts: its world is empty and nothing is loading.
+      resetPilotRequestsForTests();
+      usePilotStore.setState({ pilots: [], error: null, isLoading: false });
+
+      if (answered) {
+        await answer(stale);
+      } else {
+        stale.done = true;
+        stale.fail(new TypeError('Failed to fetch'));
+        await flush();
+      }
+
+      expect({
+        pilots: usePilotStore.getState().pilots.length,
+        error: usePilotStore.getState().error,
+        isLoading: usePilotStore.getState().isLoading,
+      }).toEqual({ pilots: 0, error: null, isLoading: false });
+    },
+  );
 });
