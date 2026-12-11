@@ -7,7 +7,6 @@
  */
 import React, { useMemo } from 'react';
 
-import { useAwardStore } from '@/stores/useAwardStore';
 import {
   IAward,
   AwardRarity,
@@ -17,6 +16,7 @@ import {
 } from '@/types/award';
 
 import { RARITY_SORT_ORDER } from './awardRarityStyles';
+import { usePilotVaultAwards } from './usePilotVaultAwards';
 
 // =============================================================================
 // Types
@@ -95,14 +95,12 @@ export function AwardRibbon({
 }: AwardRibbonProps): React.ReactElement {
   const config = sizeConfig[size];
 
-  // Get pilot awards from store
-  const getPilotAwards = useAwardStore((state) => state.getPilotAwards);
-  const pilotAwards = getPilotAwards(pilotId);
+  const vaultAwards = usePilotVaultAwards(pilotId);
 
   // Sort awards by rarity (legendary first) and get display awards
   const { displayAwards, overflowCount } = useMemo(() => {
     // Map pilot awards to full award objects and sort by rarity
-    const fullAwards = pilotAwards
+    const fullAwards = vaultAwards
       .map((pa) => getAwardById(pa.awardId))
       .filter((a): a is IAward => a !== undefined)
       .sort(
@@ -113,10 +111,10 @@ export function AwardRibbon({
     const overflow = Math.max(0, fullAwards.length - maxDisplay);
 
     return { displayAwards: display, overflowCount: overflow };
-  }, [pilotAwards, maxDisplay]);
+  }, [vaultAwards, maxDisplay]);
 
   // Empty state
-  if (pilotAwards.length === 0) {
+  if (vaultAwards.length === 0) {
     return (
       <div className={`flex items-center ${config.gap} ${className}`}>
         <span className="text-text-theme-muted text-xs italic">No awards</span>
