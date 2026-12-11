@@ -66,10 +66,17 @@ Do not replace this discovery with a hand-maintained package list or change the
 server's imports to accommodate a bundler. One exception: hydration may prebuild
 the server's TypeScript entries into bundles, provided packages stay external
 and `server.js` keeps the literal source requires that discovery follows. The
-exception holds only while two checks stand. (a) Hydration fails when a bundle
+exception holds only while three checks stand. (a) Hydration fails when a bundle
 imports a package that discovery did not find. (b) A standalone server that
 falls back to `tsx` because a bundle is missing logs a warning, and the
 packaged-socket validator (`scripts/validate-multiplayer-packaged-socket.mjs`)
-fails when a bundle is missing. Without both checks there is no exception. Keep
+fails when a bundle is missing. (c) Hydration fails when a module in the
+bundles' own graph (their esbuild metafile inputs) uses a construct that
+resolves from `server-runtime/` once bundled: a non-literal `require` or
+`import()`, `require?.()`, `module.require` or `module` as a value,
+`process.mainModule`, `require.resolve`, `require` as a value, `__dirname` or
+`__filename` (`server-runtime-graph-guard.mjs`, whose
+allowlist takes only reviewed entries with a reason and refuses a stale one).
+Without all three checks there is no exception. Keep
 the frozen built-server A1 and combined 34-row proofs unchanged; both must pass
 for packaging changes.
