@@ -13,8 +13,9 @@ import {
 /**
  * L-E2E: open real catalog units per family through the library dialog,
  * covering all variants at desktop width and every distinct customizer shell
- * (plus cold-equipment Omni loading) at phone width. Figures come from the
- * committed catalog files and the existing family BV owners.
+ * and vehicle armor panel (plus cold-equipment Omni loading and its turret
+ * figures) at phone width. Figures come from the committed catalog files and
+ * the existing family BV owners.
  */
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
@@ -122,6 +123,7 @@ const OPEN_CASES: OpenCase[] = [
     armor: '267',
     movement: '3/5',
     panel: 'dual-turret',
+    narrow: true,
   },
 
   {
@@ -328,57 +330,76 @@ function statusItem(shell: ReturnType<Page['getByTestId']>, label: string) {
   return shell.locator(`div:has(> span:text-is("${label}"))`).first();
 }
 
+/** The Gulltoppr OmniMonitor (Prime) Turret section figures. */
+async function expectOmniTurretFigures(page: Page) {
+  for (const [name, allowance, required, remaining] of [
+    ['Primary Turret', '2.5 t', '2.5 t', '0.0 t'],
+    ['Secondary Turret', '3 t', '3.0 t', '0.0 t'],
+  ]) {
+    const panel = page.getByRole('region', { name: name + ' Figures' });
+    for (const [label, expected] of [
+      ['Omni Allowance', allowance],
+      ['Required Mechanism Mass', required],
+      ['Remaining Allowance', remaining],
+    ])
+      await expect(
+        panel
+          .getByText(label, { exact: true })
+          .locator('..')
+          .getByRole('definition'),
+      ).toHaveText(expected);
+  }
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`library open, ${viewport.name} layout`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    if (viewport.name === 'wide') {
-      test('edits Ajax armor above the former location limit @customizer', async ({
-        page,
-      }, testInfo) => {
-        const { dialog, row } = await findRow(page, {
-          chassis: 'Ajax Assault Tank',
-          model: 'Prime',
-        });
-        await row.dblclick();
-        await expect(dialog).toBeHidden();
-        const shell = page.getByTestId('vehicle-customizer');
-        await expect(shell).toBeVisible();
-        await section(page, 'Armor');
-        const front = shell.getByRole('spinbutton', {
-          name: 'Front armor allocation',
-          exact: true,
-        });
-        const diagramFront = shell
-          .getByTestId('vehicle-armor-allocation-section')
-          .getByTestId('vehicle-armor-input-Front');
-        await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
-          '355',
-        );
-        await expect(front).toHaveValue('76');
-        await expect(diagramFront).toHaveValue('76');
-        await expect(front).not.toHaveAttribute('max');
-        await expect(diagramFront).not.toHaveAttribute('max');
-        await fill(page, front, '80', false, '76');
-        await expect(front).toHaveValue('80');
-        await expect(diagramFront).toHaveValue('80');
-        await fill(page, diagramFront, '82', false, '80');
-        await expect(front).toHaveValue('82');
-        await expect(diagramFront).toHaveValue('82');
-        await expect(statusItem(shell, 'Armor')).toContainText('310');
-        await expect(statusItem(shell, 'Armor')).toContainText('-6 unalloc');
-        await page.reload();
-        await expect(shell).toBeVisible();
-        await section(page, 'Armor');
-        await expect(front).toHaveValue('82');
-        await expect(diagramFront).toHaveValue('82');
-        await page.screenshot({
-          path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
-          fullPage: true,
-          animations: 'disabled',
-        });
+    test('edits Ajax armor above the former location limit @customizer', async ({
+      page,
+    }, testInfo) => {
+      const { dialog, row } = await findRow(page, {
+        chassis: 'Ajax Assault Tank',
+        model: 'Prime',
       });
-    }
+      await row.dblclick();
+      await expect(dialog).toBeHidden();
+      const shell = page.getByTestId('vehicle-customizer');
+      await expect(shell).toBeVisible();
+      await section(page, 'Armor');
+      const front = shell.getByRole('spinbutton', {
+        name: 'Front armor allocation',
+        exact: true,
+      });
+      const diagramFront = shell
+        .getByTestId('vehicle-armor-allocation-section')
+        .getByTestId('vehicle-armor-input-Front');
+      await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
+        '355',
+      );
+      await expect(front).toHaveValue('76');
+      await expect(diagramFront).toHaveValue('76');
+      await expect(front).not.toHaveAttribute('max');
+      await expect(diagramFront).not.toHaveAttribute('max');
+      await fill(page, front, '80', viewport.name === 'narrow', '76');
+      await expect(front).toHaveValue('80');
+      await expect(diagramFront).toHaveValue('80');
+      await fill(page, diagramFront, '82', viewport.name === 'narrow', '80');
+      await expect(front).toHaveValue('82');
+      await expect(diagramFront).toHaveValue('82');
+      await expect(statusItem(shell, 'Armor')).toContainText('310');
+      await expect(statusItem(shell, 'Armor')).toContainText('-6 unalloc');
+      await page.reload();
+      await expect(shell).toBeVisible();
+      await section(page, 'Armor');
+      await expect(front).toHaveValue('82');
+      await expect(diagramFront).toHaveValue('82');
+      await page.screenshot({
+        path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    });
 
     test('waits for cold equipment before opening an Omni vehicle @customizer', async ({
       page,
@@ -417,19 +438,13 @@ for (const viewport of VIEWPORTS) {
         release();
         await expect(dialog).toBeHidden();
         await section(page, 'Turret');
-        const panel = page.getByRole('region', {
-          name: 'Primary Turret Figures',
-        });
-        await expect(
-          panel
-            .getByText('Required Mechanism Mass', { exact: true })
-            .locator('..')
-            .getByRole('definition'),
-        ).toHaveText('2.5 t');
-        await panel.screenshot({
-          path: info.outputPath(`cold-equipment-${viewport.name}.png`),
-          animations: 'disabled',
-        });
+        await expectOmniTurretFigures(page);
+        await page
+          .getByRole('region', { name: 'Primary Turret Figures' })
+          .screenshot({
+            path: info.outputPath(`cold-equipment-${viewport.name}.png`),
+            animations: 'disabled',
+          });
       } finally {
         release();
         await page.unroute(pattern);
@@ -525,22 +540,9 @@ for (const viewport of VIEWPORTS) {
 
         if (unit.panel === 'omni') {
           await section(page, 'Turret');
-          for (const [name, allowance, required, remaining] of [
-            ['Primary Turret', '2.5 t', '2.5 t', '0.0 t'],
-            ['Secondary Turret', '3 t', '3.0 t', '0.0 t'],
-          ]) {
+          await expectOmniTurretFigures(page);
+          for (const name of ['Primary Turret', 'Secondary Turret']) {
             const panel = page.getByRole('region', { name: name + ' Figures' });
-            for (const [label, expected] of [
-              ['Omni Allowance', allowance],
-              ['Required Mechanism Mass', required],
-              ['Remaining Allowance', remaining],
-            ])
-              await expect(
-                panel
-                  .getByText(label, { exact: true })
-                  .locator('..')
-                  .getByRole('definition'),
-              ).toHaveText(expected);
             await panel.screenshot({
               path: testInfo.outputPath(
                 `${name.replaceAll(' ', '-')}-${viewport.name}.png`,
@@ -744,100 +746,96 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    // Capital ships are also exercised at 390px in `library flows 390` below.
-    if (viewport.name === 'wide') {
-      for (const unit of CAPITAL_CASES) {
-        test(`opens ${unit.chassis} ${unit.scope} read-only @customizer`, async ({
-          page,
-        }, testInfo) => {
-          if ('unsupportedHull' in unit) {
-            await page.route(
-              '**/data/units/capital/Gaajian*',
-              async (route) => {
-                const response = await route.fetch();
-                const definition = await response.json();
-                definition.equipment.push({
-                  id: 'unsupported-hull-fixture',
-                  location: 'HULL',
-                });
-                await route.fulfill({ response, json: definition });
-              },
-            );
-          }
-          const { dialog, row } = await findRow(page, unit);
-          await expect(row).toContainText('Capital Ships');
-          await row.dblclick();
-          await expect(dialog).toBeHidden();
-          await expect(page).toHaveURL(/customizer\/[a-f0-9-]+\//);
-          const shell = page.getByTestId('capital-ship-customizer');
-          await expect(shell).toBeVisible();
-          for (const other of [
-            'customizer-workbench',
-            'vehicle-customizer',
-            'aerospace-customizer',
-          ])
-            await expect(page.getByTestId(other)).toHaveCount(0);
-          await expect(shell.getByText(/^Read-Only$/)).toBeVisible();
-          const tabs = shell.getByRole('tab', { includeHidden: true });
-          await expect(tabs).toHaveCount(3);
-          const panel = shell.getByRole('tabpanel');
-          const label =
-            unit.scope === 'complete' ? 'Battle Value' : 'Defensive BV';
-          const term = panel
-            .getByRole('term')
-            .filter({ hasText: new RegExp(`^${label}$`) });
-          await expect(term).toHaveCount(1);
-          await expect
-            .poll(() =>
-              term.evaluate((el) => el.nextElementSibling?.textContent),
-            )
-            .toBe(unit.bv);
-          const note = panel.getByText(
-            'Full battle value is not available yet. Only the defensive value is calculated for this ship.',
-            { exact: true },
-          );
-          if (unit.scope === 'complete') {
-            await expect(note).toHaveCount(0);
-            await expect(
-              panel.getByRole('term').filter({ hasText: /^Defensive BV$/ }),
-            ).toHaveCount(0);
-          } else {
-            await expect(note).toBeVisible();
-            await expect(
-              panel
-                .getByRole('term')
-                .filter({ hasText: /^(Battle Value|Total|Offensive)$/ }),
-            ).toHaveCount(0);
-            // The section heading remains Battle Value; no total label in the status bar.
-            await expect(
-              shell.getByText('Battle Value', { exact: true }),
-            ).toHaveCount(1);
-          }
-          for (const section of ['Overview', 'Structure'] as const) {
-            if (section === 'Structure') {
-              await expect(tabs.nth(0)).toHaveAccessibleName('Overview');
-              await expect(tabs.nth(1)).toHaveAccessibleName('Structure');
-              await shell
-                .getByRole('tab', { name: section, exact: true })
-                .click();
-              await expect(
-                panel.getByRole('heading', {
-                  name: 'Hull',
-                  level: 3,
-                  exact: true,
-                }),
-              ).toBeVisible();
-            }
-            await expectNoCapitalEdits(shell);
-            await page.screenshot({
-              path: testInfo.outputPath(
-                `capital-${unit.scope}-${section}-${viewport.name}.png`,
-              ),
-              animations: 'disabled',
+    for (const unit of CAPITAL_CASES) {
+      test(`opens ${unit.chassis} ${unit.scope} read-only @customizer`, async ({
+        page,
+      }, testInfo) => {
+        if ('unsupportedHull' in unit) {
+          await page.route('**/data/units/capital/Gaajian*', async (route) => {
+            const response = await route.fetch();
+            const definition = await response.json();
+            definition.equipment.push({
+              id: 'unsupported-hull-fixture',
+              location: 'HULL',
             });
+            await route.fulfill({ response, json: definition });
+          });
+        }
+        const { dialog, row } = await findRow(page, unit);
+        await expect(row).toContainText('Capital Ships');
+        await row.dblclick();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(/customizer\/[a-f0-9-]+\//);
+        const shell = page.getByTestId('capital-ship-customizer');
+        await expect(shell).toBeVisible();
+        for (const other of [
+          'customizer-workbench',
+          'vehicle-customizer',
+          'aerospace-customizer',
+        ])
+          await expect(page.getByTestId(other)).toHaveCount(0);
+        await expect(shell.getByText(/^Read-Only$/)).toBeVisible();
+        const tabs = shell.getByRole('tab', { includeHidden: true });
+        await expect(tabs).toHaveCount(3);
+        const panel = shell.getByRole('tabpanel');
+        const label =
+          unit.scope === 'complete' ? 'Battle Value' : 'Defensive BV';
+        const term = panel
+          .getByRole('term')
+          .filter({ hasText: new RegExp(`^${label}$`) });
+        await expect(term).toHaveCount(1);
+        await expect
+          .poll(() => term.evaluate((el) => el.nextElementSibling?.textContent))
+          .toBe(unit.bv);
+        const note = panel.getByText(
+          'Full battle value is not available yet. Only the defensive value is calculated for this ship.',
+          { exact: true },
+        );
+        if (unit.scope === 'complete') {
+          await expect(note).toHaveCount(0);
+          await expect(
+            panel.getByRole('term').filter({ hasText: /^Defensive BV$/ }),
+          ).toHaveCount(0);
+        } else {
+          await expect(note).toBeVisible();
+          await expect(
+            panel
+              .getByRole('term')
+              .filter({ hasText: /^(Battle Value|Total|Offensive)$/ }),
+          ).toHaveCount(0);
+          // The section heading remains Battle Value; no total label in the status bar.
+          await expect(
+            shell.getByText('Battle Value', { exact: true }),
+          ).toHaveCount(1);
+        }
+        for (const section of ['Overview', 'Structure'] as const) {
+          if (section === 'Structure') {
+            if (viewport.name === 'narrow')
+              await shell
+                .getByRole('button', { name: /^Section: Overview,/ })
+                .click();
+            await expect(tabs.nth(0)).toHaveAccessibleName('Overview');
+            await expect(tabs.nth(1)).toHaveAccessibleName('Structure');
+            await shell
+              .getByRole('tab', { name: section, exact: true })
+              .click();
+            await expect(
+              panel.getByRole('heading', {
+                name: 'Hull',
+                level: 3,
+                exact: true,
+              }),
+            ).toBeVisible();
           }
-        });
-      }
+          await expectNoCapitalEdits(shell);
+          await page.screenshot({
+            path: testInfo.outputPath(
+              `capital-${unit.scope}-${section}-${viewport.name}.png`,
+            ),
+            animations: 'disabled',
+          });
+        }
+      });
     }
   });
 }

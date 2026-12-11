@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
+import { SERVER_RUNTIME_BUNDLES } from '../../src/lib/server/serverRuntimeBundles.js';
 import { inducedWorkflowCensus } from './budget-workflow.mjs';
 
 const workflowFile = '.github/workflows/nightly-validation.yml';
@@ -73,7 +74,11 @@ function runScript(t, env = {}) {
       '  "info "*) printf "%s\\n" "${DOCKER_INFO-overlayfs [[\\"driver-type\\",\\"io.containerd.snapshotter.v1\\"]]}" ;;',
       '  "run "*) [ "${DOCKER_RUN_EXIT:-0}" = 0 ] && : > "$RAN"; exit "${DOCKER_RUN_EXIT:-0}" ;;',
       '  "container inspect") [ -f "$RAN" ]; exit $? ;;',
-      '  "logs "*) echo "MEKSTATION_LISTENER_READY" ;;',
+      // The image's /app/server-runtime is FAKE_RUNTIME; DOCKER_CP_EXIT fails the copy.
+      '  "cp "*) [ "${DOCKER_CP_EXIT:-0}" = 0 ] || exit "$DOCKER_CP_EXIT"; cp -r "$FAKE_RUNTIME" "$3" ;;',
+      // Like the real `docker logs` of a `docker run -d` container: its stdout on stdout, its stderr (where
+      // server.js writes the [mp-boot] warning) on stderr. DOCKER_LOGS_EXIT fails the command.
+      '  "logs "*) echo "MEKSTATION_LISTENER_READY"; [ -z "${CONTAINER_LOG-}" ] || echo "$CONTAINER_LOG" >&2; exit "${DOCKER_LOGS_EXIT:-0}" ;;',
       'esac',
       'exit 0',
       '',
@@ -92,6 +97,11 @@ function runScript(t, env = {}) {
     ].join('\n'),
     { mode: 0o755 },
   );
+  const runtime = path.join(root, 'server-runtime');
+  fs.mkdirSync(runtime);
+  for (const { output } of Object.values(SERVER_RUNTIME_BUNDLES))
+    if (output !== env.FAKE_RUNTIME_DROP)
+      fs.writeFileSync(path.join(runtime, output), 'module.exports = {};\n');
   const result = spawnSync('bash', [script, out], {
     cwd: root,
     encoding: 'utf8',
@@ -100,6 +110,7 @@ function runScript(t, env = {}) {
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
       CALLS: calls,
       RAN: path.join(root, 'ran'),
+      FAKE_RUNTIME: runtime,
       GITHUB_STEP_SUMMARY: '',
       HEALTH_ATTEMPTS: '3',
       HEALTH_INTERVAL: '0',
@@ -118,9 +129,11 @@ function runScript(t, env = {}) {
   return {
     status: result.status,
     stdout: result.stdout,
+    output: result.stdout + result.stderr,
     report: JSON.parse(read(path.join(out, 'report.json')) || 'null'),
     calls: read(calls).split('\n').filter(Boolean),
     out,
+    runtime,
   };
 }
 
@@ -168,6 +181,51 @@ test('a healthy image: loopback-only port, the image own env, a bounded probe, t
   assert.match(probes[0], /http:\/\/127\.0\.0\.1:3600\/api\/health$/);
   assert.equal(run.calls.at(-1), 'docker rm -f mekstation-nightly-health');
   assert.ok(fs.existsSync(path.join(run.out, 'container.log')));
+  // The prebuilt server runtime is copied out of the running container and checked.
+  assert.equal(run.report.serverRuntimeOk, true);
+  assert.match(run.stdout, /server runtime ok true/);
+  assert.ok(
+    run.calls.some((call) =>
+      /^docker cp mekstation-nightly-health:\/app\/server-runtime \S+\/server-runtime$/.test(
+        call,
+      ),
+    ),
+    run.calls.join('\n'),
+  );
+  assert.match(run.stdout, /server-runtime OK: /);
+});
+
+test('a healthy image without its prebuilt server runtime fails', (t) => {
+  const missing = Object.values(SERVER_RUNTIME_BUNDLES)[0].output;
+  for (const [label, env, expected] of [
+    [
+      'a bundle missing',
+      { FAKE_RUNTIME_DROP: missing },
+      new RegExp(`missing \\S*${missing.replace('.', '\\.')}`),
+    ],
+    ['copy fails (no /app/server-runtime)', { DOCKER_CP_EXIT: '1' }, null],
+    [
+      'boot warning in the log',
+      {
+        CONTAINER_LOG:
+          '[mp-boot] prebuilt server runtime missing: /app/server-runtime/x.cjs; compiling',
+      },
+      /prebuilt server runtime missing/,
+    ],
+    ['docker logs fails', { DOCKER_LOGS_EXIT: '1' }, null],
+  ]) {
+    const run = runScript(t, env);
+    assert.equal(run.status, 1, label);
+    assert.equal(run.report.verdict, 'server-runtime-missing', label);
+    assert.equal(run.report.serverRuntimeOk, false, label);
+    assert.equal(run.report.bodyOk, true, label);
+    if (expected) assert.match(run.output, expected, label);
+    assert.equal(
+      run.calls.at(-1),
+      'docker rm -f mekstation-nightly-health',
+      label,
+    );
+  }
 });
 
 test('every failure exits 1 with a report and still removes the container', (t) => {

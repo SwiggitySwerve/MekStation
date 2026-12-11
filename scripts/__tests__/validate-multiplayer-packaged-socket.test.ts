@@ -214,3 +214,62 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
     expect(unsafe).toEqual([]);
   });
 });
+
+describe('packaged image layout', () => {
+  // A hydrated-looking image whose server.js exits at once, so a layout that
+  // passes the check fails fast at the start instead of serving.
+  function writeImage(root: string, omit: string[] = []): string {
+    const image = path.join(root, '.next', 'standalone');
+    const files: Record<string, string> = {
+      'server.js': `// server.on('upgrade' /api/multiplayer/socket bindMultiplayerSocketConnection\nprocess.exit(7);`,
+      'server.next-config.json': '{}',
+      'node_modules/tsx/package.json': '{}',
+      'node_modules/ws/package.json': '{}',
+      'src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts': '',
+      'public/data/units/battlemechs/index.json': '[]',
+      'server-runtime/same-host-guard.cjs': '',
+      'server-runtime/multiplayer-runtime.cjs': '',
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      if (omit.includes(relative)) continue;
+      fs.mkdirSync(path.dirname(path.join(image, relative)), {
+        recursive: true,
+      });
+      fs.writeFileSync(path.join(image, relative), content);
+    }
+    return image;
+  }
+
+  function validate(root: string, image: string) {
+    // prettier-ignore
+    return spawnSync(process.execPath, [script, `--repo-root=${root}`, `--standalone-dir=${image}`], { cwd: root, encoding: 'utf8', timeout: 60_000, env: { ...process.env, PORT: '4791', HOSTNAME: '127.0.0.1' } });
+  }
+
+  it('refuses an image without the prebuilt server runtime', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-layout-'));
+    try {
+      const image = writeImage(root, [
+        'server-runtime/multiplayer-runtime.cjs',
+      ]);
+      const result = validate(root, image);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `Packaged multiplayer server is not hydrated; missing ${path.join('.next', 'standalone', 'server-runtime', 'multiplayer-runtime.cjs')}.`,
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts the layout with both bundles and goes on to start the server', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-layout-'));
+    try {
+      const result = validate(root, writeImage(root));
+      expect(result.status).toBe(1);
+      expect(result.stderr).not.toContain('is not hydrated');
+      expect(result.stderr).toContain('exited before readiness (code 7)');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

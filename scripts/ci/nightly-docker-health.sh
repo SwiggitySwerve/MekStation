@@ -2,9 +2,11 @@
 # Nightly production-image check (release gate row 8, 1.0.84): build the production Dockerfile, run the image the
 # way `npm run docker:run` does (port published on 127.0.0.1 only, the image's own container opt-in env, no
 # override), and require /api/health to answer 200 with a healthy body. The container is always removed.
+# A healthy image must also carry its prebuilt server runtime (W1.2-serverruntimeci): both bundles, checked by
+# check-server-runtime.mjs on a copy out of the container, and no "prebuilt server runtime missing" boot warning.
 #   usage: nightly-docker-health.sh <out-dir>
 # Writes <out-dir>/report.json (sha, build and health seconds, image sizes and layers, image store, HTTP code,
-# verdict) plus build.log, health.json and container.log, even on failure. Exit 0 healthy, 1 otherwise.
+# verdict, serverRuntimeOk) plus build.log, health.json and container.log, even on failure. Exit 0 healthy, 1 otherwise.
 # Image sizes: imageBytes is `docker image inspect .Size`, which on the containerd image store (the hosted runner's)
 # is the compressed content size; imageBytesUncompressed is the sum of the layer sizes from `docker history`
 # (VirtualSize where history gives nothing), comparable to an unpacked local figure. imageStore records which store.
@@ -25,13 +27,14 @@ mkdir -p "$OUT"
 sha=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 build_exit=null build_seconds=null image_bytes=null image_bytes_uncompressed=null layers=null
 image_store=unknown
-health_seconds=null http_code=none body_ok=false verdict=not-run
+health_seconds=null http_code=none body_ok=false server_runtime_ok=null verdict=not-run
+RUNTIME_COPY=$(mktemp -d)
 
 report() {
-  printf '{"sha":"%s","verdict":"%s","buildExit":%s,"buildSeconds":%s,"imageBytes":%s,"imageBytesUncompressed":%s,"layers":%s,"imageStore":"%s","healthSeconds":%s,"httpCode":"%s","bodyOk":%s}\n' \
+  printf '{"sha":"%s","verdict":"%s","buildExit":%s,"buildSeconds":%s,"imageBytes":%s,"imageBytesUncompressed":%s,"layers":%s,"imageStore":"%s","healthSeconds":%s,"httpCode":"%s","bodyOk":%s,"serverRuntimeOk":%s}\n' \
     "$sha" "$verdict" "$build_exit" "$build_seconds" "$image_bytes" "$image_bytes_uncompressed" \
-    "$layers" "$image_store" "$health_seconds" "$http_code" "$body_ok" > "$OUT/report.json"
-  local line="docker image: $verdict (build ${build_seconds} s, exit ${build_exit}; image ${image_bytes} bytes content (compressed), ${image_bytes_uncompressed} bytes uncompressed, ${layers} layers, store ${image_store}; /api/health HTTP ${http_code} after ${health_seconds} s)"
+    "$layers" "$image_store" "$health_seconds" "$http_code" "$body_ok" "$server_runtime_ok" > "$OUT/report.json"
+  local line="docker image: $verdict (build ${build_seconds} s, exit ${build_exit}; image ${image_bytes} bytes content (compressed), ${image_bytes_uncompressed} bytes uncompressed, ${layers} layers, store ${image_store}; /api/health HTTP ${http_code} after ${health_seconds} s; server runtime ok ${server_runtime_ok})"
   echo "$line"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$line" >> "$GITHUB_STEP_SUMMARY"; fi
 }
@@ -41,6 +44,7 @@ cleanup() {
     docker logs "$NAME" > "$OUT/container.log" 2>&1 || true
   fi
   docker rm -f "$NAME" > /dev/null 2>&1 || true
+  rm -rf "$RUNTIME_COPY"
 }
 trap cleanup EXIT
 
@@ -89,7 +93,19 @@ if [ "$http_code" = 200 ] && node -e '
   process.exit(ok ? 0 : 1);
 ' "$OUT/health.json" 2> /dev/null; then
   body_ok=true
-  verdict=healthy
+  # The Dockerfile copies .next/standalone to /app. server.js loads both bundles before it listens, so a missing
+  # one has already logged its warning (on stderr, which docker logs replays on stderr) by the time /api/health
+  # answers. A failed docker logs fails the check rather than hiding the warning.
+  if docker cp "$NAME:/app/server-runtime" "$RUNTIME_COPY/server-runtime" > /dev/null &&
+    node "$(dirname "$0")/check-server-runtime.mjs" --image "$RUNTIME_COPY" &&
+    boot_log=$(docker logs "$NAME" 2>&1) &&
+    ! printf '%s\n' "$boot_log" | grep -F 'prebuilt server runtime missing'; then
+    server_runtime_ok=true
+    verdict=healthy
+  else
+    server_runtime_ok=false
+    verdict=server-runtime-missing
+  fi
 else
   verdict=unhealthy
   echo "/api/health body: $(head -c 300 "$OUT/health.json" 2> /dev/null)"

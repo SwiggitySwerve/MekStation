@@ -29,21 +29,95 @@ import type {
   UpdatePilotResponse,
 } from './usePilotStore.types';
 
-/** Load every pilot from the REST endpoint and replace the in-memory list. */
-export async function loadPilotsLogic(set: PilotSetFn): Promise<void> {
+/**
+ * A pilot request not answered by then is aborted and fails like any other:
+ * an award PUT, so the pilot's next save can go, and a list GET, so the
+ * older loads waiting on it resolve.
+ */
+const PILOT_REQUEST_TIMEOUT_MS = 15_000;
+
+/** How many list loads have been sent. */
+let loadsSent = 0;
+
+/** The newest load that has applied its list; an older one never applies after it. */
+let lastApplied = 0;
+
+/** The latest list load sent; an older one resolves only after it. */
+let latestLoad: Promise<void> = Promise.resolve();
+
+/**
+ * For each load in flight, the pilots whose awards may have changed on the
+ * server while it was out, or that hold awards no save carries yet: an award
+ * save was in flight or a grant unsaved when it was sent, or either started
+ * since.
+ */
+const loadsInFlight = new Set<Set<string>>();
+
+/**
+ * Load every pilot from the REST endpoint and replace the in-memory list
+ * (row 2.3.32).
+ *
+ * A load applies its list unless a newer one already has: an older one
+ * answered last would roll the vault back. A load sent later was sent after
+ * every earlier mutation landed, so it holds them all. An older list still
+ * applies while no newer one has, so a newer load that fails doesn't leave
+ * the vault older than a list the client got. An older load resolves once
+ * the latest one has, so a caller that awaits a load finds the vault at least
+ * that new. Each GET is aborted after PILOT_REQUEST_TIMEOUT_MS, so a latest
+ * load that never answers fails and doesn't hold the older ones.
+ *
+ * A pilot whose award save may have landed after the server handled the
+ * load, or whose vault holds a grant not yet saved, keeps the vault's awards:
+ * the vault is the authoritative record of awards, and award PUTs carry
+ * nothing else.
+ */
+export function loadPilotsLogic(
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  const load = (loadsSent += 1);
+  latestLoad = applyPilotList(load, set, get);
+  return latestLoad;
+}
+
+async function applyPilotList(
+  load: number,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  const awardsChanging = new Set(awardSaves.keys());
+  loadsInFlight.add(awardsChanging);
   set({ isLoading: true, error: null });
 
   try {
-    const response = await fetch('/api/pilots');
+    const response = await fetch('/api/pilots', {
+      signal: AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`Failed to load pilots: ${response.statusText}`);
     }
     const data = (await response.json()) as ListPilotsResponse;
-    set({ pilots: data.pilots, isLoading: false });
+    if (load < lastApplied) return latestLoad;
+    lastApplied = load;
+    const vault = new Map(get().pilots.map((p) => [p.id, p]));
+    const pilots = data.pilots.map((p) => {
+      const awards = awardsChanging.has(p.id)
+        ? vault.get(p.id)?.awards
+        : undefined;
+      return awards ? { ...p, awards } : p;
+    });
+    if (load !== loadsSent) {
+      set({ pilots });
+      return latestLoad;
+    }
+    set({ pilots, isLoading: false });
   } catch (error) {
+    if (load !== loadsSent) return latestLoad;
     const message =
       error instanceof Error ? error.message : 'Failed to load pilots';
     set({ error: message, isLoading: false });
+  } finally {
+    loadsInFlight.delete(awardsChanging);
   }
 }
 
@@ -207,15 +281,70 @@ export async function updatePilotLogic(
   );
 }
 
-/** Each pilot's latest award save; the next one waits for it. */
-const awardSaves = new Map<string, Promise<boolean>>();
+/**
+ * A pilot whose vault awards are changing: its latest award save, which the
+ * next one waits for (null once that settled), and whether the vault holds
+ * awards a day granted that no save carries yet (row 2.3.44). A day's grants
+ * are written to the vault when the day is computed, but saved only once it
+ * stands, after the co-op host's answer and the day's campaign save.
+ */
+interface IAwardChange {
+  save: Promise<boolean> | null;
+  unsaved: boolean;
+}
 
-/** An award PUT not answered by then is aborted, so the pilot's next save can go. */
-const AWARD_SAVE_TIMEOUT_MS = 15_000;
+/** The pilots whose awards are changing; a list load keeps the vault's for them. */
+const awardSaves = new Map<string, IAwardChange>();
 
-/** Forget every pending award save (test isolation only). */
-export function resetPilotAwardSavesForTests(): void {
+/** The pilot's entry, added if new; every load still out keeps its awards. */
+function awardChange(id: string): IAwardChange {
+  let change = awardSaves.get(id);
+  if (!change) {
+    change = { save: null, unsaved: false };
+    awardSaves.set(id, change);
+  }
+  for (const awardsChanging of loadsInFlight) awardsChanging.add(id);
+  return change;
+}
+
+/** Drop the pilot once no save is out and nothing is left unsaved. */
+function forgetIfSettled(id: string, change: IAwardChange): void {
+  if (change.save || change.unsaved) return;
+  if (awardSaves.get(id) === change) awardSaves.delete(id);
+}
+
+/**
+ * Note that a day granted these pilots awards in the vault that no save
+ * carries yet. Until the save that carries them settles, or the day is
+ * rolled back (clearUnsavedPilotAwards), a list load keeps the vault's awards
+ * for them: one answered first would drop the grant, and the save would then
+ * carry the vault without it.
+ */
+export function markUnsavedPilotAwards(ids: Iterable<string>): void {
+  for (const id of ids) awardChange(id).unsaved = true;
+}
+
+/** The day that granted these pilots awards was rolled back. */
+export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
+  for (const id of ids) {
+    const change = awardSaves.get(id);
+    if (!change) continue;
+    change.unsaved = false;
+    forgetIfSettled(id, change);
+  }
+}
+
+/**
+ * Forget every pending award save and unsaved grant, and detach every list load still out so
+ * it can neither apply nor set state (test isolation only). The load count
+ * moves on rather than back to 0, so no load still out counts as the latest.
+ */
+export function resetPilotRequestsForTests(): void {
   awardSaves.clear();
+  loadsInFlight.clear();
+  loadsSent += 1;
+  lastApplied = loadsSent;
+  latestLoad = Promise.resolve();
 }
 
 /**
@@ -228,7 +357,7 @@ export function resetPilotAwardSavesForTests(): void {
  * after a newer one. Each carries the vault's awards from when it was asked
  * for: a save queued behind an earlier one must not pick up awards of a later
  * day that is still uncommitted and may be rolled back. Each PUT is aborted
- * after AWARD_SAVE_TIMEOUT_MS, so a hung request fails like any other and
+ * after PILOT_REQUEST_TIMEOUT_MS, so a hung request fails like any other and
  * does not hold that pilot's later saves. False, without a request, when the
  * pilot is not in the vault.
  */
@@ -244,14 +373,19 @@ export function savePilotAwardsLogic(
       id,
       { awards },
       set,
-      AbortSignal.timeout(AWARD_SAVE_TIMEOUT_MS),
+      AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
   };
-  const previous = awardSaves.get(id);
+  const change = awardChange(id);
+  // This save carries what was unsaved; the pilot stays until it settles.
+  change.unsaved = false;
+  const previous = change.save;
   const save = previous ? previous.then(send, send) : send();
-  awardSaves.set(id, save);
+  change.save = save;
   const forget = (): void => {
-    if (awardSaves.get(id) === save) awardSaves.delete(id);
+    if (change.save !== save) return;
+    change.save = null;
+    forgetIfSettled(id, change);
   };
   void save.then(forget, forget);
   return save;
