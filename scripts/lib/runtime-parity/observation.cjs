@@ -23,7 +23,7 @@ const previewFailure = (message, cause) => {
  * The record sheet's BV (and optional cost), accepted only if the preview's own calculation succeeded and produced that BV.
  *
  * recordSheetPreview.logic's calculateBattleValue catches a throwing calculation and returns undefined, and the
- * sheet extractor does `battleValue || 0`, so a failure reaches the sheet as a plain 0. `calculation` is what the mechBV
+ * sheet extractor leaves that unknown BV out of the header (the sheet prints it as unavailable). `calculation` is what the mechBV
  * calculator probe saw during the preview render: `{ result, error }`, or null if no calculation ran. Each of these is a
  * harness failure (ObservationError, stage 'preview', infrastructure), never a value:
  *   - no calculation ran (the projection failed before calculating, or the registry was not ready);
@@ -34,7 +34,7 @@ const previewFailure = (message, cause) => {
 function checkSheetCalculation(header, calculation) {
   if (!calculation)
     throw previewFailure(
-      "The sheet was handed a BV but no mechBV calculation ran for it (the projection failed before calculating, or the sheet's 0 fallback)",
+      'The sheet was handed a BV but no mechBV calculation ran for it (the projection failed before calculating)',
     );
   if (calculation.error)
     throw previewFailure(

@@ -31,10 +31,12 @@ import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerosp
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { bindBattleArmor } from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';
 import { selectBattleArmorTemplate } from '@/services/printing/svgRecordSheetRenderer/battlearmor/selectTemplate';
+import { formatSheetBattleValue } from '@/services/printing/svgRecordSheetRenderer/battleValueText';
 import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
 import { selectInfantryTemplate } from '@/services/printing/svgRecordSheetRenderer/infantry/selectTemplate';
 import { bindProtoMech } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';
 import { selectProtoMechTemplate } from '@/services/printing/svgRecordSheetRenderer/protomech/selectTemplate';
+import { INFANTRY_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
 import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { selectVehicleTemplate } from '@/services/printing/svgRecordSheetRenderer/vehicle/selectTemplate';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
@@ -261,7 +263,7 @@ export function verifyCatalogUnit(
       check(
         'binding.BV',
         bindings.texts.bv,
-        String(data.header.battleValue.toLocaleString()),
+        formatSheetBattleValue(data.header.battleValue),
       );
       if (data.equipment.length)
         check('binding.inventory', bindings.inventory, data.equipment);
@@ -511,6 +513,20 @@ export function verifyCatalogUnit(
       );
       check('primaryWeapon', data.primaryWeapon.name, state.primaryWeapon);
       check('fieldGunCount', data.fieldGun?.count ?? 0, state.fieldGuns.length);
+      // Catalog field guns carry no range facts yet (row 2.3.34): an unknown
+      // range prints '-', never a false 0.
+      if (data.fieldGun) {
+        const texts = bindInfantry(data).texts;
+        check(
+          'fieldGunRanges',
+          [
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunShort],
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunMed],
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunLong],
+          ],
+          ['-', '-', '-'],
+        );
+      }
       row.template = selectInfantryTemplate(data);
     } else if (family === 'protomechs') {
       const state = mapProtoMechDefinitionToState(source);
