@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 
-import { AwardGrid } from '@/components/award';
+import { AwardGrid, AwardProgress } from '@/components/award';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { SPAList, type ISPAListEntry } from '@/components/spa';
 import { Card, CardSection, Badge, StatRow, StatList } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import {
   IPilot,
   PilotStatus,
@@ -286,10 +287,12 @@ export function PilotOverviewTab({
   const isActive =
     pilot.status === PilotStatus.Active || pilot.status === PilotStatus.Injured;
 
+  // One career record: the vault's battle records, folded by
+  // derivePilotStats, the same numbers award progress shows.
   const careerStats = useMemo(() => {
-    if (!pilot?.career) return null;
-    const { missionsCompleted, victories, defeats, draws, totalKills } =
-      pilot.career;
+    if (!isPersistent) return null;
+    const { career, combat } = derivePilotStats(pilot.battleRecords);
+    const { missionsCompleted, victories, defeats, draws } = career;
     const winRate =
       missionsCompleted > 0
         ? Math.round((victories / missionsCompleted) * 100)
@@ -299,10 +302,10 @@ export function PilotOverviewTab({
       victories,
       defeats,
       draws,
-      totalKills,
+      totalKills: combat.totalKills,
       winRate,
     };
-  }, [pilot?.career]);
+  }, [isPersistent, pilot.battleRecords]);
 
   // Phase 5 Wave 3 — Read-only SPA summary. The progression panel on the
   // right hosts the Wave 2a editor; this card mirrors what the printed
@@ -336,6 +339,7 @@ export function PilotOverviewTab({
         {isPersistent && (
           <AwardGrid pilotId={pilotId!} showUnearned={true} columns={3} />
         )}
+        {isPersistent && <AwardProgress pilotId={pilotId} />}
       </div>
 
       <ProgressionColumn

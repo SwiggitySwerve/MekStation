@@ -1,6 +1,6 @@
-import type { IPilotStats } from '@/types/award';
+import type { IAward, IAwardCheckResult, IPilotStats } from '@/types/award';
 
-import { CriteriaType } from '@/types/award';
+import { CriteriaType, calculateProgress } from '@/types/award';
 
 type CriteriaValueGetter = (stats: IPilotStats) => number;
 
@@ -23,4 +23,18 @@ export function getCriteriaValue(
   criteriaType: CriteriaType,
 ): number {
   return criteriaValueGetters[criteriaType]?.(stats) ?? 0;
+}
+
+/** How far `stats` are toward `award`'s display criteria. Pure. */
+export function checkAwardCriteria(
+  stats: IPilotStats,
+  award: IAward,
+): IAwardCheckResult {
+  const currentValue = getCriteriaValue(stats, award.criteria.type);
+  const threshold = award.criteria.threshold;
+  return {
+    award,
+    earned: currentValue >= threshold,
+    progress: calculateProgress(currentValue, threshold),
+  };
 }

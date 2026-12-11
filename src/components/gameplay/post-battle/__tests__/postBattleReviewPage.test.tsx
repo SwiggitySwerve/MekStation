@@ -9,16 +9,20 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -27,6 +31,7 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
 
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<
@@ -133,5 +138,123 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     expect(store.getState().reviewReady('match-001')).toBe(false);
     expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
+  });
+});
+
+describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F1)', () => {
+  const PILOT = 'unit-1';
+  const realFetch = global.fetch;
+  let requests: string[];
+
+  const vaultPilot: IPilot = {
+    id: PILOT,
+    name: 'Review Pilot',
+    type: PilotType.Persistent,
+    status: PilotStatus.Active,
+    skills: { gunnery: 4, piloting: 5 },
+    wounds: 0,
+    abilities: [],
+    awards: [],
+    battleRecords: [],
+    createdAt: '3025-01-01T00:00:00Z',
+    updatedAt: '3025-01-01T00:00:00Z',
+  };
+
+  /** The pilot API: the list GET answers `listStatus`; award saves succeed. */
+  function mockPilotApi(listStatus: number): void {
+    global.fetch = jest.fn((url: unknown, init?: { method?: string }) => {
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (String(url).startsWith('/api/pilots')) {
+        requests.push(`${method} ${String(url)}`);
+      }
+      const body =
+        String(url) === '/api/pilots'
+          ? { pilots: [vaultPilot], count: 1 }
+          : { success: true };
+      const status = String(url) === '/api/pilots' ? listStatus : 200;
+      return Promise.resolve({
+        ok: status < 400,
+        status,
+        statusText: status < 400 ? 'OK' : 'Internal Server Error',
+        json: () => Promise.resolve(body),
+      } as Response);
+    }) as unknown as typeof fetch;
+  }
+
+  /** A campaign whose roster holds the vault pilot, on a fresh page. */
+  function seedUnloadedVault(listStatus: number) {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Review Vault', 'mercenary');
+    const roster = useCampaignRosterStore.getState();
+    roster.initRoster(store.getState().campaign!.id);
+    roster.addPilot({
+      pilotId: PILOT,
+      pilotName: 'Review Pilot',
+      status: CampaignPilotStatus.Active,
+      wounds: 0,
+      recoveryTime: 0,
+      xp: 0,
+      campaignXpEarned: 0,
+      campaignKills: 0,
+      campaignMissions: 0,
+      hireDate: new Date('3020-01-01T00:00:00Z'),
+      primaryRole: CampaignPersonnelRole.PILOT,
+      rankIndex: 0,
+    });
+    usePilotStore.setState({ pilots: [], error: null });
+    mockPilotApi(listStatus);
+    store.getState().enqueueOutcome(makeOutcome());
+    return store;
+  }
+
+  const missions = (): number =>
+    useCampaignRosterStore.getState().pilots[0].campaignMissions;
+  const records = (): readonly string[] =>
+    (
+      usePilotStore.getState().pilots.find((p) => p.id === PILOT)
+        ?.battleRecords ?? []
+    ).map((r) => r.matchId);
+
+  beforeEach(() => {
+    localStorage.clear();
+    resetCampaignStore();
+    routerPush.mockReset();
+    requests = [];
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
+    jest.restoreAllMocks();
+    useCampaignRosterStore.setState({
+      campaignId: null,
+      units: [],
+      pilots: [],
+    });
+    usePilotStore.setState({ pilots: [], error: null, vaultLoaded: false });
+  });
+
+  it('loads the vault, then applies: the roster and the record each move by one, and the record is saved', async () => {
+    seedUnloadedVault(200);
+    render(<PostBattleReviewPage />);
+
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalled());
+    expect(missions()).toBe(1);
+    expect(records()).toEqual(['match-001']);
+    expect(requests).toEqual(['GET /api/pilots', `PUT /api/pilots/${PILOT}`]);
+  });
+
+  it('a failed vault load applies nothing: the error shows, the outcome stays queued', async () => {
+    const store = seedUnloadedVault(500);
+    render(<PostBattleReviewPage />);
+
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/pilot vault/i);
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(missions()).toBe(0);
+    expect(records()).toEqual([]);
+    expect(store.getState().reviewReady('match-001')).toBe(true);
+    expect(requests).toEqual(['GET /api/pilots']);
   });
 });

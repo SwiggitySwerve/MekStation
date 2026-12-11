@@ -101,8 +101,8 @@ function writeAwardGrants(
 }
 
 /**
- * Persist the vault awards of `pilotIds` through the REST `savePilotAwards`
- * action (SQLite). Fire-and-forget: the in-memory vault is already right,
+ * Persist the vault awards and battle records of `pilotIds` through the REST
+ * `savePilotAwards` action (SQLite). Fire-and-forget: the in-memory vault is already right,
  * so a transient network failure does not regress the UI. Each PUT carries
  * the pilot's whole awards array as the vault holds it now, when the day
  * stands, even if the PUT waits behind that pilot's earlier one; a pilot's
@@ -116,7 +116,7 @@ function writeAwardGrants(
  * next pilot list load would bring it back. The store calls
  * `persistDayAwardGrants` once the day stands.
  */
-function persistPilotAwards(pilotIds: Iterable<string>): void {
+export function persistPilotAwards(pilotIds: Iterable<string>): void {
   const pilotStore = usePilotStore.getState();
   for (const pilotId of new Set(pilotIds)) {
     void pilotStore.savePilotAwards(pilotId);
@@ -124,15 +124,25 @@ function persistPilotAwards(pilotIds: Iterable<string>): void {
 }
 
 /**
- * Persist the awards a day granted (its `award_granted` events). Called by
- * the store after the day's save, never by the pipeline.
+ * Persist the vault writes a day made: the awards it granted (its
+ * `award_granted` events) and the battle records its applied outcomes wrote
+ * (`post_battle_applied` events). Called by the store after the day's save,
+ * never by the pipeline.
  */
 export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
   const pilotIds: string[] = [];
   for (const event of events) {
-    if (event.type !== 'award_granted') continue;
-    const personId = event.data?.personId;
-    if (typeof personId === 'string') pilotIds.push(personId);
+    if (event.type === 'award_granted') {
+      const personId = event.data?.personId;
+      if (typeof personId === 'string') pilotIds.push(personId);
+    } else if (event.type === 'post_battle_applied') {
+      const recorded = event.data?.battleRecordPilotIds;
+      if (Array.isArray(recorded)) {
+        pilotIds.push(
+          ...recorded.filter((id): id is string => typeof id === 'string'),
+        );
+      }
+    }
   }
   persistPilotAwards(pilotIds);
 }

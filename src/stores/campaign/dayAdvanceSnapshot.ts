@@ -18,9 +18,10 @@
  *
  * Not restorable, and not tried: the host's committed AdvanceDay (a retry
  * sends the same intent id, so the host replays its receipt) and toasts
- * already shown. The vault's award PUT needs no undo: the awards processor
- * only writes the vault in memory, and the store sends the PUT once the day
- * stands (persistDayAwardGrants), so a day rolled back here never sent one.
+ * already shown. The vault's award PUT needs no undo: the awards and
+ * post-battle processors only write the vault (awards, battle records) in
+ * memory, and the store sends the PUT once the day stands
+ * (persistDayAwardGrants), so a day rolled back here never sent one.
  *
  * The persistence layer rolls a refused co-op save back itself, but only the
  * campaign (switchCampaign, which also swaps in a fresh missions store) and,
@@ -219,9 +220,10 @@ function restoreRoster(snapshot: IDayAdvanceSnapshot): void {
  * The vault is restored whole when untouched since the attempt. When it was
  * replaced meanwhile (a pilot edit, or the reload after any pilot PUT, does
  * that), only the
- * awards the attempt granted are taken back, so the rest of an entry that
- * was edited in the meantime stays. The grants are no longer marked unsaved,
- * so a list load replaces those pilots' awards again.
+ * awards the attempt granted and the battle records it wrote are taken back,
+ * so the rest of an entry that was edited in the meantime stays. They are no
+ * longer marked unsaved, so a list load replaces those pilots' awards and
+ * records again.
  */
 function restoreVault(snapshot: IDayAdvanceSnapshot): void {
   clearUnsavedPilotAwards(grantedPilotIds(snapshot));
@@ -237,29 +239,36 @@ function restoreVault(snapshot: IDayAdvanceSnapshot): void {
   usePilotStore.setState({
     pilots: current.map((pilot) => {
       const old = before.get(pilot.id);
-      return old && pilot.awards !== old.awards
-        ? { ...pilot, awards: old.awards }
+      return old && vaultWritesDiffer(pilot, old)
+        ? { ...pilot, awards: old.awards, battleRecords: old.battleRecords }
         : pilot;
     }),
   });
 }
 
+/** The fields a day writes to a vault pilot: its awards and battle records. */
+function vaultWritesDiffer(pilot: IPilot, old: IPilot | undefined): boolean {
+  return (
+    pilot.awards !== old?.awards || pilot.battleRecords !== old?.battleRecords
+  );
+}
+
 /**
- * The vault pilots whose awards the attempt changed: the ones it granted.
- * An attempt that recorded no vault writes (one that threw before recording
- * them, or one that wrote none) is diffed on the live vault, which
- * restoreVault treats as the attempt's too.
+ * The vault pilots whose awards or battle records the attempt changed: the
+ * ones it granted to or recorded a battle for. An attempt that recorded no
+ * vault writes (one that threw before recording them, or one that wrote none)
+ * is diffed on the live vault, which restoreVault treats as the attempt's too.
  */
 function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
   const before = new Map(
-    snapshot.vaultPilots.map((pilot) => [pilot.id, pilot.awards]),
+    snapshot.vaultPilots.map((pilot) => [pilot.id, pilot]),
   );
   return (
     snapshot.appliedVaultPilots === snapshot.vaultPilots
       ? usePilotStore.getState().pilots
       : snapshot.appliedVaultPilots
   )
-    .filter((pilot) => pilot.awards !== before.get(pilot.id))
+    .filter((pilot) => vaultWritesDiffer(pilot, before.get(pilot.id)))
     .map((pilot) => pilot.id);
 }
 

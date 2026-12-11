@@ -60,6 +60,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
@@ -201,6 +202,9 @@ function resetWorld(): void {
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();
+  // No pilot API here: the vault in memory is the whole vault, loaded as it
+  // stands (pilotVaultReadiness).
+  usePilotStore.setState({ vaultLoaded: true });
 }
 
 describe('runFastForwardBattle', () => {

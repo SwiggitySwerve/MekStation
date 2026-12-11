@@ -8,7 +8,8 @@ import React, { useEffect, useCallback } from 'react';
 
 import { Badge, Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { useAwardStore } from '@/stores/useAwardStore';
+import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
+import { checkAwardCriteria } from '@/stores/awardStoreUtils';
 import {
   IAward,
   IPilotAward,
@@ -19,6 +20,7 @@ import {
 } from '@/types/award';
 
 import { getRarityBadgeVariant, getRarityRingColor } from './awardRarityStyles';
+import { usePilotCareerStats } from './usePilotCareerStats';
 
 // =============================================================================
 // Types
@@ -43,6 +45,8 @@ const CATEGORY_LABELS: Record<AwardCategory, string> = {
   [AwardCategory.Service]: 'Service',
   [AwardCategory.Special]: 'Special',
 };
+
+const NO_STATS = derivePilotStats();
 
 const RARITY_LABELS: Record<AwardRarity, string> = {
   [AwardRarity.Common]: 'Common',
@@ -73,10 +77,9 @@ export function AwardDetailModal({
   isOpen,
   onClose,
 }: AwardDetailModalProps): React.ReactElement | null {
-  const checkAwardCriteria = useAwardStore((state) => state.checkAwardCriteria);
-
-  // Check current progress
-  const progress = checkAwardCriteria(pilotId, award);
+  // Career progress, derived from the vault's battle records.
+  const stats = usePilotCareerStats(pilotId);
+  const progress = checkAwardCriteria(stats ?? NO_STATS, award);
   const isEarned = pilotAward !== undefined;
 
   const rarityColor = getRarityColor(award.rarity);
@@ -192,7 +195,9 @@ export function AwardDetailModal({
             {/* Progress Bar */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-text-theme-muted text-xs">Progress</span>
+                <span className="text-text-theme-muted text-xs">
+                  Career Progress
+                </span>
                 <span className="text-text-theme-secondary text-xs font-medium tabular-nums">
                   {progress.progress.current} / {progress.progress.target}
                 </span>

@@ -199,6 +199,10 @@ export interface IPilotCareerStats {
   readonly gamesPlayed: number;
   /** Total time in combat (seconds) */
   readonly totalCombatTime: number;
+  /** Battles won, lost and drawn */
+  readonly victories: number;
+  readonly defeats: number;
+  readonly draws: number;
 }
 
 /**
@@ -325,6 +329,9 @@ export function createEmptyCareerStats(): IPilotCareerStats {
     campaignsWon: 0,
     gamesPlayed: 0,
     totalCombatTime: 0,
+    victories: 0,
+    defeats: 0,
+    draws: 0,
   };
 }
 
