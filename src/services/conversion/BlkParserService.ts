@@ -32,11 +32,11 @@ import {
   extractBlkTags,
   getBlkString,
   mapBlkUnitType,
-  parseBlkArmorArray,
   parseBlkEquipmentBlocks,
   parseBlkLineList,
   parseBlkNumber,
   parseBlkWeaponQuirks,
+  readBlkIntBlock,
   resolveAerospaceStructuralIntegrity,
 } from './BlkParserService.helpers';
 import { resolveBlkVehicleArmor } from './blkVehicleArmorLayout';
@@ -100,8 +100,14 @@ export class BlkParserService {
         return { success: false, error: { errors, warnings } };
       }
 
-      // Parse armor array
-      const armor = parseBlkArmorArray(rawTags['armor'] ?? rawTags['Armor']);
+      // MegaMek loads an unreadable armor token with its fill; say so.
+      const armorBlock = readBlkIntBlock(rawTags['armor'] ?? rawTags['Armor']);
+      const armor = armorBlock?.values ?? [];
+      for (const { line, token } of armorBlock?.invalid ?? []) {
+        warnings.push(
+          `armor line ${line}: '${token}' is not an integer; MegaMek drops it, moves later values up and zeroes the first value, reading [${armor.join(', ')}]`,
+        );
+      }
 
       // Parse equipment blocks
       const equipmentByLocation = parseBlkEquipmentBlocks(rawTags);

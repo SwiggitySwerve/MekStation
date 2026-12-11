@@ -166,14 +166,66 @@ export function parseBlkNumber(
   return isNaN(num) ? undefined : num;
 }
 
-export function parseBlkArmorArray(
+/**
+ * Java Integer.parseInt: an optional sign and decimal digits (any Unicode Nd
+ * digit, as Character.digit reads them), within the int range.
+ */
+function parseJavaInt(token: string): number | undefined {
+  const match = /^([+-]?)(\p{Nd}+)$/u.exec(token);
+  if (!match) return undefined;
+  let magnitude = 0;
+  for (const digit of match[2]) magnitude = magnitude * 10 + digitValue(digit);
+  const value = match[1] === '-' ? 0 - magnitude : magnitude;
+  return value >= -2147483648 && value <= 2147483647 ? value : undefined;
+}
+
+/** Unicode lays out each Nd run as 0-9 in order, runs back to back. */
+function digitValue(digit: string): number {
+  let code = digit.codePointAt(0) ?? 0;
+  let offset = 0;
+  while (/\p{Nd}/u.test(String.fromCodePoint(code - 1))) {
+    code--;
+    offset++;
+  }
+  return offset % 10;
+}
+
+export interface BlkIntBlock {
+  readonly values: readonly number[];
+  /** Lines Integer.parseInt refused, 1-based among the block's non-blank lines. */
+  readonly invalid: readonly {
+    readonly line: number;
+    readonly token: string;
+  }[];
+}
+
+/**
+ * The BLK integer-block owner: pinned MegaMek 48fcb2f64
+ * BuildingBlock.getDataAsInt (BuildingBlock.java:245-291). Each non-blank line
+ * is one slot; commas are removed before Integer.parseInt. A line it refuses
+ * is logged and skipped: later values move up a slot, the last slot stays 0,
+ * and slot 0 is set to 0 at that point. A present but empty block reads [0];
+ * an absent one is undefined. See BlkParser.RULES.md.
+ */
+export function readBlkIntBlock(
   value: string | string[] | undefined,
-): readonly number[] {
-  if (value === undefined) return [];
-  const str = Array.isArray(value) ? value.join('\n') : value;
-  return splitBlkLines(str)
-    .map((line) => parseFloat(line))
-    .filter((num) => !isNaN(num));
+): BlkIntBlock | undefined {
+  if (value === undefined) return undefined;
+  const lines = splitBlkLines(Array.isArray(value) ? value.join('\n') : value);
+  if (lines.length === 0) return { values: [0], invalid: [] };
+  const values = new Array<number>(lines.length).fill(0);
+  const invalid: { line: number; token: string }[] = [];
+  let slot = 0;
+  lines.forEach((token, index) => {
+    const parsed = parseJavaInt(token.replace(/,/g, ''));
+    if (parsed === undefined) {
+      values[0] = 0;
+      invalid.push({ line: index + 1, token });
+    } else {
+      values[slot++] = parsed;
+    }
+  });
+  return { values, invalid };
 }
 
 export function parseBlkEquipmentBlocks(
