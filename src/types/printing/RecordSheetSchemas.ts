@@ -29,7 +29,8 @@ export const RecordSheetHeaderSchema = z.object({
   era: z.string(),
   role: z.string().optional(),
   engineDescription: z.string().optional(),
-  battleValue: z.number(),
+  /** Absent means unknown (never 0 for unknown). */
+  battleValue: z.number().optional(),
   /** Absent means not calculated (never 0 for unknown). */
   cost: z.number().optional(),
 });
@@ -267,10 +268,11 @@ export const InfantryFieldGunSheetSchema = z.object({
   name: z.string(),
   count: z.number(),
   damage: numberOrStringSchema,
-  minimumRange: z.number(),
-  shortRange: z.number(),
-  mediumRange: z.number(),
-  longRange: z.number(),
+  /** Ranges the source does not carry stay absent (printed as dashes). */
+  minimumRange: z.number().optional(),
+  shortRange: z.number().optional(),
+  mediumRange: z.number().optional(),
+  longRange: z.number().optional(),
   ammoRounds: z.number().optional(),
 });
 

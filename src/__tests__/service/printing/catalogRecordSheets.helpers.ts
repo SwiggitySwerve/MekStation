@@ -31,6 +31,7 @@ import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerosp
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { bindBattleArmor } from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';
 import { selectBattleArmorTemplate } from '@/services/printing/svgRecordSheetRenderer/battlearmor/selectTemplate';
+import { formatSheetBattleValue } from '@/services/printing/svgRecordSheetRenderer/battleValueText';
 import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
 import { selectInfantryTemplate } from '@/services/printing/svgRecordSheetRenderer/infantry/selectTemplate';
 import { bindProtoMech } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';
@@ -261,7 +262,7 @@ export function verifyCatalogUnit(
       check(
         'binding.BV',
         bindings.texts.bv,
-        String(data.header.battleValue.toLocaleString()),
+        formatSheetBattleValue(data.header.battleValue),
       );
       if (data.equipment.length)
         check('binding.inventory', bindings.inventory, data.equipment);

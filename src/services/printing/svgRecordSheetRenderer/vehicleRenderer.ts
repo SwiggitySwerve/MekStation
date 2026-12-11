@@ -10,6 +10,7 @@
 
 import { IVehicleRecordSheetData } from '@/types/printing';
 
+import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
   EquipmentColumns,
@@ -68,7 +69,7 @@ export function renderVehicleSVG(data: IVehicleRecordSheetData): string {
   let body = renderTitleBlock(
     '#1a1a2e',
     `${header.chassis} ${header.model}`,
-    `${esc(header.tonnage)}t · ${esc(header.techBase)} · BV ${esc(header.battleValue.toLocaleString())}`,
+    `${esc(header.tonnage)}t · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Motion type badge + MP ───────────────────────────────────────────────
