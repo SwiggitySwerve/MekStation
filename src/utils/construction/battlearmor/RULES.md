@@ -120,7 +120,10 @@ case-insensitively, and resolve to the internal name; an arm without one is null
 Raw-BLK import writes these internal names into the definition, as the catalog
 does, and the BLK handler and editor mapper read them with
 `parseBattleArmorManipulator`. A string the mapper cannot read is still refused,
-never defaulted to None.
+never defaulted to None. The exact string `"None"` is what raw-BLK imports wrote
+before row 2.2.33; the mapper refuses it with a message to re-import the BLK.
+The Python converter (`blk_battlearmor_fields.extract_manipulators`) also keeps
+the first manipulator per arm.
 
 Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right
 manipulator the same way the import does, and each imported suit opens with the

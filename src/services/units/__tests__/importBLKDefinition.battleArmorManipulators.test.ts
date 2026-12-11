@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
 
 import { importBLKDefinition } from '../importBLKDefinition';
+import { UnsupportedUnitConfigurationError } from '../unitLoaderService/movementConfiguration';
 import { mapBattleArmorDefinitionToState } from '../unitLoaderService/smallUnitDefinitionMapper';
 import fixtures from './fixtures/battle-armor-manipulators.pinned.json';
 
@@ -52,6 +53,25 @@ describe('raw-BLK battle armor import opens in the editor', () => {
         EDITOR_TYPE[left],
         EDITOR_TYPE[right],
       ]);
+    },
+  );
+
+  it.each([
+    [{ leftArm: 'BAModularEquipmentAdaptor', rightArm: null }, /cannot open/],
+    [{ leftArm: null, rightArm: 'Vibro-Shovel' }, /cannot open/],
+    [{ leftArm: 'None', rightArm: 'None' }, /Re-import the BLK file/],
+  ])(
+    'refuses manipulators %j rather than opening them as None',
+    async (manipulators, message) => {
+      const imported = await importBLKDefinition(fixtures.fixtures[0].blk);
+      if (!imported.success) throw new Error(JSON.stringify(imported.error));
+      const definition = { ...imported.data.definition, manipulators };
+      expect(() => mapBattleArmorDefinitionToState(definition)).toThrow(
+        UnsupportedUnitConfigurationError,
+      );
+      expect(() => mapBattleArmorDefinitionToState(definition)).toThrow(
+        message,
+      );
     },
   );
 

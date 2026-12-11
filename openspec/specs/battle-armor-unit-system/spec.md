@@ -200,6 +200,7 @@ The system SHALL support 11 manipulator types for left and right arms.
   9. `"drill"` -> `Industrial Drill`
   10. `"salvage"` -> `Salvage Arm`
 - **AND** the editor mapper SHALL refuse a non-null manipulator string it cannot read rather than open it as `None`
+- **AND** a stored manipulator of exactly `"None"` (written by raw-BLK imports before manipulators were read from arm mounts) SHALL be refused with a message telling the user to re-import the BLK file
 
 #### Scenario: Default manipulators
 
