@@ -25,6 +25,7 @@ import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { Button } from '@/components/ui/Button';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   derivePostBattleReport,
   victoryReasonLabel,
@@ -262,7 +263,7 @@ function usePersistedReportRecovery(
     let cancelled = false;
     setState('probing');
     const reportRoute = `/gameplay/matches/${matchId}`;
-    fetch(`/api/matches/${matchId}`)
+    fetch(`/api/matches/${matchId}?${REPLAY_FIDELITY_READER_MAX_QUERY}`)
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {

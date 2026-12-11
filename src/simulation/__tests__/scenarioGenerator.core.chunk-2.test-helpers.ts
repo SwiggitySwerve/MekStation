@@ -17,6 +17,19 @@ import {
   createDefaultTerrainWeights,
 } from '../generator';
 
+// The generation budgets below are wall-clock averages. A multi-worker unit
+// shard or the instrumented Nightly coverage job measures runner contention,
+// not the generator (PR Checks run 48866063258: 10.83 ms against 10 ms), so
+// they run only where a perf lane pins them: the Simulation Checks
+// "wall-clock budgets" step, the Nightly perf job and
+// `npm run test:perf-sensitive` set SIMULATION_PERF_ASSERTIONS=true; jobs that
+// set JEST_EXCLUDE_PERF_SENSITIVE=true skip them. Same gate as simulation.test.ts.
+const perfIt =
+  process.env.SIMULATION_PERF_ASSERTIONS === 'true' ||
+  process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true'
+    ? it
+    : it.skip;
+
 describe('ScenarioGenerator', () => {
   let generator: ScenarioGenerator;
 
@@ -36,7 +49,7 @@ describe('ScenarioGenerator', () => {
   });
 
   describe('performance', () => {
-    it('should generate scenarios in less than 10ms', () => {
+    perfIt('should generate scenarios in less than 10ms', () => {
       const iterations = 100;
       const totalStart = Date.now();
 
@@ -51,27 +64,30 @@ describe('ScenarioGenerator', () => {
       expect(avgDuration).toBeLessThan(10);
     });
 
-    it('should generate large scenarios (4v4, radius 10) in less than 10ms', () => {
-      const largeConfig: ISimulationConfig = {
-        seed: 12345,
-        turnLimit: 50,
-        unitCount: { player: 4, opponent: 4 },
-        mapRadius: 10,
-      };
+    perfIt(
+      'should generate large scenarios (4v4, radius 10) in less than 10ms',
+      () => {
+        const largeConfig: ISimulationConfig = {
+          seed: 12345,
+          turnLimit: 50,
+          unitCount: { player: 4, opponent: 4 },
+          mapRadius: 10,
+        };
 
-      const iterations = 50;
-      const totalStart = Date.now();
+        const iterations = 50;
+        const totalStart = Date.now();
 
-      for (let i = 0; i < iterations; i++) {
-        const random = new SeededRandom(i);
-        generator.generate(largeConfig, random);
-      }
+        for (let i = 0; i < iterations; i++) {
+          const random = new SeededRandom(i);
+          generator.generate(largeConfig, random);
+        }
 
-      const totalDuration = Date.now() - totalStart;
-      const avgDuration = totalDuration / iterations;
+        const totalDuration = Date.now() - totalStart;
+        const avgDuration = totalDuration / iterations;
 
-      expect(avgDuration).toBeLessThan(10);
-    });
+        expect(avgDuration).toBeLessThan(10);
+      },
+    );
   });
 
   describe('unit generation', () => {

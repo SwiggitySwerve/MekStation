@@ -11,6 +11,9 @@
  * streamId is the URL match id. A caller-supplied streamId would let
  * the request name a foreign stream after the token had already been
  * bound to this match.
+ *
+ * Not replay-fidelity gated (row 2.1.7): it serves projected history
+ * facts, not the event log, and no client folds it into game state.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

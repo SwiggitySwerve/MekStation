@@ -26,6 +26,7 @@ import {
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
+import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
 const KNOWN_PATH_EXT_RE =
   /\.(ts|tsx|js|jsx|mjs|cjs|json|yml|yaml|md|py|sh|css)$/;
@@ -368,6 +369,13 @@ export function auditAgentInvariants({
 
   for (const relFile of srcFiles) checkSrcFile(root, relFile, add);
   checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add);
+  // Same roots as the Jest `unit` project.
+  const openspecFiles = walkCodeFiles(path.join(root, 'openspec'), root);
+  checkWallClockBudgets(
+    root,
+    [...srcFiles, ...scriptFiles, ...openspecFiles],
+    add,
+  );
 
   for (const relFile of scriptFiles) {
     if (EXTERNAL_WORKFLOW_BLEED_ALLOWLIST.has(relFile)) continue;
@@ -402,7 +410,8 @@ export function auditAgentInvariants({
       srcFiles.length +
       e2eFiles.length +
       desktopFiles.length +
-      scriptFiles.length,
+      scriptFiles.length +
+      openspecFiles.length,
   };
 }
 
