@@ -25,6 +25,7 @@ import type { IInfantryRecordSheetData } from '@/types/printing';
 
 import type { TextBindings } from '../templateRecordSheetRenderer';
 
+import { formatSheetBattleValue } from '../battleValueText';
 import { INFANTRY_TEMPLATE_IDS } from '../templateElementIds';
 import { generateDamageRow, getDamagePerTrooper } from './infantryDamage';
 
@@ -123,7 +124,7 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   const texts: Record<string, string> = {
     [INFANTRY_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
     [INFANTRY_TEMPLATE_IDS.role]: header.role ?? '',
-    [INFANTRY_TEMPLATE_IDS.bv]: header.battleValue.toLocaleString(),
+    [INFANTRY_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [INFANTRY_TEMPLATE_IDS.armorKit]: data.armorKit,
     [INFANTRY_TEMPLATE_IDS.transportWt]: String(header.tonnage),
     [INFANTRY_TEMPLATE_IDS.mp1]: data.motiveType,
@@ -143,13 +144,16 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
     texts[INFANTRY_TEMPLATE_IDS.fieldGunType] = data.fieldGun.name;
     texts[INFANTRY_TEMPLATE_IDS.fieldGunQty] = String(data.fieldGun.count);
     texts[INFANTRY_TEMPLATE_IDS.fieldGunDmg] = String(data.fieldGun.damage);
+    // Unknown ranges print as dashes, like unknown damage.
     texts[INFANTRY_TEMPLATE_IDS.fieldGunShort] = String(
-      data.fieldGun.shortRange,
+      data.fieldGun.shortRange ?? '-',
     );
     texts[INFANTRY_TEMPLATE_IDS.fieldGunMed] = String(
-      data.fieldGun.mediumRange,
+      data.fieldGun.mediumRange ?? '-',
     );
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = String(data.fieldGun.longRange);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = String(
+      data.fieldGun.longRange ?? '-',
+    );
   }
 
   return { texts, pips: pipCounts, pipCounts, damageRow };

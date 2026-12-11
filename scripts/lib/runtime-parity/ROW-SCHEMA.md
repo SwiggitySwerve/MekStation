@@ -43,7 +43,7 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   `header.battleValue` and optional `header.cost` of the real `getRecordSheetService().extractData(unitConfig)` result, read after the status bar in
   the same store. Only canvas drawing is replaced. Rows written before this field existed (and historical rows carrying `cost`) still parse.
   **A failed sheet calculation is never recorded as a value.** The sheet code catches a throw and returns `undefined`,
-  and the extractor does `battleValue || 0`, so a failure reaches the sheet as a plain 0. The capture reads the same mechBV calculator probe
+  and the extractor leaves that unknown BV out of the header, so a failure reaches the sheet as no BV at all. The capture reads the same mechBV calculator probe
   the status observer uses, and a missing or thrown preview calculation, or a BV that is not the one the sheet was handed, is a harness
   failure at stage `preview` (infrastructure: the run fails with `CAPTURE_INFRASTRUCTURE_FAILURE`, the unit's record is an `error` row).
   **Deliberate:** a preview failure errors the WHOLE load row, so all of that unit's load facts become unknown, `bvExact` included, and
