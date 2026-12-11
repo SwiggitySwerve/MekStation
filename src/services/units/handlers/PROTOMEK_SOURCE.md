@@ -9,12 +9,15 @@ defines Head, Torso, Right Arm, Left Arm, Legs, Main Gun armor order.
 
 Native `ProtoMek` requires representable Biped/Quad/WiGE motion (Glider is a
 WiGE alias), finite tonnage, nonnegative integer cruise/jump and five or six
-numeric armor values representing safe integers. Decimal spellings such as
-`2.0` are accepted here; MegaMek's permissive integer reader can disagree.
-Explicit malformed numbers are rejected instead of trusting the generic
-parser's partial `parseFloat` projection. This is deliberately stricter than
-MegaMek's permissive integer reader (commas and multiple values) and only
-supports the three motion modes this domain can retain. Tag casing follows
+armor values. The armor values come from the shared BLK integer-block reader,
+which reads them exactly as MegaMek's `getDataAsInt` does
+(`conversion/BlkParser.RULES.md`), so a malformed armor token loads with
+MegaMek's values and a parser warning; only the count is checked here, as in
+`BLKProtoMekFile.java:109-118`. For tonnage and movement, explicit malformed
+numbers are rejected instead of trusting the generic parser's partial
+`parseFloat` projection. That is deliberately stricter than MegaMek's
+permissive integer reader (commas and multiple values). Only the three motion
+modes this domain can retain are supported. Tag casing follows
 the existing parser. Every spelling rejects missing/mixed/unknown technology
 explicitly; IS/Clan levels 1-4 retain their declared technology and rules level.
 
