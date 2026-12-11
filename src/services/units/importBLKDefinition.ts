@@ -125,6 +125,10 @@ export async function importBLKDefinition(
           ? 'aerospace'
           : 'vehicles';
   const warnings = [...parsed.data.warnings, ...result.data.warnings];
+  // MegaMek loads negative armor; the unit contract needs 0 or more. Name the
+  // line here, before the contract's location-only message (BlkParser.RULES.md).
+  if (!isInfantry && parsed.data.armorBelowZero)
+    return fail(parsed.data.armorBelowZero.join('\n'), [], warnings);
   let battleArmorFields: Record<string, unknown> = {};
   if (unit.unitType === UnitType.BATTLE_ARMOR) {
     try {
