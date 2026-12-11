@@ -1275,6 +1275,57 @@
                 "confirmation"
               ],
               "additionalProperties": false
+            },
+            "documentLosses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "change": {
+                    "type": "string",
+                    "enum": ["lost", "changed"]
+                  }
+                },
+                "required": ["path", "change"],
+                "additionalProperties": false
+              }
+            },
+            "saveDrift": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "change": {
+                    "type": "string",
+                    "enum": ["lost", "changed", "added"]
+                  }
+                },
+                "required": ["path", "change"],
+                "additionalProperties": false
+              }
+            },
+            "viewDrift": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "change": {
+                    "type": "string",
+                    "enum": ["lost", "changed", "added"]
+                  }
+                },
+                "required": ["path", "change"],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -1288,7 +1339,10 @@
             "changedLoadedMounts",
             "addedLoadedMounts",
             "saveLoss",
-            "saveLossAfter"
+            "saveLossAfter",
+            "documentLosses",
+            "saveDrift",
+            "viewDrift"
           ],
           "additionalProperties": false
         }

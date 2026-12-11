@@ -129,6 +129,9 @@ const record = (
   loadedMountLosses: [],
   changedLoadedMounts: [],
   addedLoadedMounts: [],
+  documentLosses: [],
+  saveDrift: [],
+  viewDrift: [],
   saveLoss:
     saveLoss ??
     lossOf(
