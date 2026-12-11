@@ -84,6 +84,10 @@ test('no default is elided and no spelling is normalised', () => {
     documentLosses({ techBase: 'IS' }, { techBase: 'INNER_SPHERE' }),
     [{ path: 'techBase', change: 'changed' }],
   );
+  // Case only is a difference too: the writer's `Star League` is not the source's `STAR_LEAGUE`.
+  assert.deepEqual(documentLosses({ techBase: 'CLAN' }, { techBase: 'Clan' }), [
+    { path: 'techBase', change: 'changed' },
+  ]);
   assert.deepEqual(documentLosses({ tonnage: 100 }, { tonnage: '100' }), [
     { path: 'tonnage', change: 'changed' },
   ]);

@@ -63,6 +63,42 @@ const sqlite = {
 const harnessFailure = (message) =>
   Object.assign(new Error(message), { infrastructure: true });
 
+/**
+ * L2 and L3 for one reopened state: the same writer on it (d2) against the first save (d1), and its draft fingerprint
+ * against the loaded view (v). The measure and the positive control below both go through this one function.
+ */
+const reopenLaws = (item, reopenedState) => ({
+  saveDrift: laws.saveDrift(
+    item.saved,
+    JSON.parse(JSON.stringify(serializeCustomLibraryState(reopenedState))),
+  ),
+  viewDrift: laws.viewDrift(
+    item.view,
+    getEditorDraftFingerprint(getLibrarySaveEditor(reopenedState)),
+  ),
+});
+
+/**
+ * Positive control, once per capture process: a reopened state 5 t heavier must show `changed:tonnage` in both L2 and
+ * L3. L2 and L3 are empty for every catalog unit today, so without this a law that compared d1 or v with itself would
+ * write the same rows; with it, such a miswiring fails the capture as a harness failure.
+ */
+let lawControlPassed = false;
+function checkLawControl(item, reopenedState) {
+  const control = reopenLaws(item, {
+    ...reopenedState,
+    tonnage: reopenedState.tonnage + 5,
+  });
+  for (const law of ['saveDrift', 'viewDrift'])
+    if (
+      !control[law].some((d) => d.path === 'tonnage' && d.change === 'changed')
+    )
+      throw harnessFailure(
+        `Law positive control: ${law} did not see a 5 t heavier reopened unit (${JSON.stringify(control[law])})`,
+      );
+  lawControlPassed = true;
+}
+
 beforeAll(() => {
   expect(new Set(plans.map((p) => p.unitId)).size).toBe(plans.length);
   global.fetch = o.makeTransport();
@@ -226,15 +262,16 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
         throw harnessFailure('The reopened store is the saved one');
       // Observe the reopened store first: its save-loss facts are part of the comparison.
       item.after = await o.observeStore(store);
-      // L2's d2 = put(get(d1), d1): the same writer on the reopened unit.
+      // L2's d2 = put(get(d1), d1): the same writer on the reopened unit. A throw here is the product's, not the harness's.
       stage = 'resave';
+      infrastructure = false;
       const reopenedState = store.getState();
-      const resaved = JSON.parse(
-        JSON.stringify(serializeCustomLibraryState(reopenedState)),
-      );
-      const reopenedView = getEditorDraftFingerprint(
-        getLibrarySaveEditor(reopenedState),
-      );
+      const drift = reopenLaws(item, reopenedState);
+      if (!lawControlPassed) {
+        stage = 'law-control';
+        infrastructure = true;
+        checkLawControl(item, reopenedState);
+      }
       stage = 'comparison';
       infrastructure = false;
       const comparison = compareRoundTrip({
@@ -249,8 +286,8 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
         before: item.before,
         after: item.after,
         documentLosses: laws.documentLosses(item.source, item.saved),
-        saveDrift: laws.saveDrift(item.saved, resaved),
-        viewDrift: laws.viewDrift(item.view, reopenedView),
+        saveDrift: drift.saveDrift,
+        viewDrift: drift.viewDrift,
       });
       counts.ok++;
     } catch (error) {
