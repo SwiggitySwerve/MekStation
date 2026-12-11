@@ -163,12 +163,16 @@ export interface IAwardGrantResult {
  * are saved once the day stands (persistDayAwardGrants reads the
  * `award_granted` events); a grant outside the pipeline is saved by its
  * caller (applyPostBattle) with `persistPilotAwards(pilotIds)`.
+ * `participantPilotIds` limits it to a battle's pilots (processAutoAwards).
  */
 export function grantAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
+  participantPilotIds?: readonly string[],
 ): IAwardGrantResult {
-  const grantEvents = processAutoAwards(campaign, trigger);
+  const grantEvents = processAutoAwards(campaign, trigger, {
+    participantPilotIds,
+  });
   const pilotIds = writeAwardGrants(campaign, grantEvents);
   const events: IDayEvent[] = grantEvents.map((event) => ({
     type: 'award_granted',

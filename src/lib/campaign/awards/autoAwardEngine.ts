@@ -95,11 +95,20 @@ export function getEligiblePersonnel(
  * (PR3 task 5.5). Builds the pilotsByPilotId lookup once to avoid O(N²).
  *
  * NPC behavior: SKIP — each category checker short-circuits when pilot===null.
+ *
+ * `participantPilotIds` limits the run to those roster pilots: a battle's
+ * awards go to the pilots who fought it (MekHQ's PostScenarioController
+ * takes the scenario's personnel); a pilot who sat it out is picked up by
+ * the next monthly run. Absent = the whole roster.
  */
 export function processAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
-  _context?: { missionId?: string; scenarioId?: string },
+  context?: {
+    missionId?: string;
+    scenarioId?: string;
+    participantPilotIds?: readonly string[];
+  },
 ): IAwardGrantEvent[] {
   const config = campaign.options.autoAwardConfig;
   if (!config?.enableAutoAwards) return [];
@@ -107,8 +116,14 @@ export function processAutoAwards(
   // Pre-join vault once per processor run (O(N) map build, O(1) lookups).
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // entry source — no personnel-Map fallback.
-  const rosterEntries: readonly ICampaignRosterEntry[] =
+  const roster: readonly ICampaignRosterEntry[] =
     useCampaignRosterStore.getState().pilots;
+  const participants = context?.participantPilotIds
+    ? new Set(context.participantPilotIds)
+    : null;
+  const rosterEntries = participants
+    ? roster.filter((entry) => participants.has(entry.pilotId))
+    : roster;
   const vault = usePilotStore.getState().pilots;
   const pilotsByPilotId = buildPilotLookup(vault);
 

@@ -319,7 +319,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     expect(saves.mock.calls).toEqual([[VAULT]]);
   });
 
-  it('a roster pilot who sat the battle out but qualifies is granted and saved at once too (no battle record carries the save)', () => {
+  it('a roster pilot who sat the battle out is not granted at battle end; the next monthly tick grants it', () => {
     const BENCH = 'pilot-bench';
     seed(
       [
@@ -341,15 +341,24 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       ],
       [vaultPilot(VAULT), vaultPilot(BENCH)],
     );
-    applyPostBattle(outcome('match-1'), campaign());
+    const battle = applyPostBattle(outcome('match-1'), campaign());
+    expect(awardIds(BENCH)).toEqual([]);
+    expect(grantEvents(battle.events).map((d) => d.personId)).not.toContain(
+      BENCH,
+    );
+    expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
+    expect(saves.mock.calls).toEqual([[VAULT]]);
+
+    const monthly = autoAwardsProcessor.process(
+      campaign({ currentDate: FIRST_OF_JULY }),
+      FIRST_OF_JULY,
+    );
     expect(awardIds(BENCH)).toEqual(['purple-heart']);
     expect(
-      usePilotStore.getState().pilots.find((p) => p.id === BENCH)
-        ?.battleRecords,
-    ).toEqual([]);
-    expect(saves.mock.calls.map(([id]) => id).sort()).toEqual(
-      [BENCH, VAULT].sort(),
-    );
+      grantEvents(monthly.events)
+        .filter((d) => d.personId === BENCH)
+        .map((d) => d.awardId),
+    ).toEqual(['purple-heart']);
   });
 
   it('a re-apply after the ledger lost the matchId grants nothing again (timesEarned stays 1)', () => {

@@ -265,12 +265,15 @@ function applyOutcome(
   // The vault's career records, with the roster patch above.
   commitBattleRecords(battleRecords);
   // The awards this battle earned, evaluated on the tallies just committed
-  // (P3(b): only the categories a battle can move). A co-op guest grants
-  // nothing; its pilots earn through the host's apply (P4(a)).
+  // (P3(b): only the categories a battle can move), for the roster pilots
+  // who fought it (`pilotsUpdated`); the rest wait for the monthly run. A
+  // co-op guest grants nothing; its pilots earn through the host's apply
+  // (P4(a)).
   const awards = writesVault
     ? grantAutoAwards(
         updatedCampaign,
         outcome.scenarioId ? 'post_scenario' : 'post_mission',
+        pilotsUpdated,
       )
     : null;
   if (awards) events.push(...awards.events);
