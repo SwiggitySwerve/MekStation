@@ -64,6 +64,8 @@ describe('exposeStoresForE2E (PT-004)', () => {
     ).__ZUSTAND_STORES__;
 
     expect(stores).toBeDefined();
+    // Awards live in the pilot vault; the award store is not exposed.
+    expect(stores?.award).toBeUndefined();
     // The other six stores in storeExposure.ts are still raw Zustand
     // hooks (functions with `.getState`/`.setState`/`.subscribe`
     // attached). This test guards against a future refactor accidentally
@@ -75,7 +77,6 @@ describe('exposeStoresForE2E (PT-004)', () => {
       'encounter',
       'gameplay',
       'quickGame',
-      'award',
       'tabManager',
     ]) {
       expect(typeof stores?.[key]?.getState).toBe('function');
