@@ -10,7 +10,6 @@ import React, { useMemo } from 'react';
 import { Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { getCriteriaValue } from '@/stores/awardStoreUtils';
-import { useAwardStore } from '@/stores/useAwardStore';
 import {
   IAward,
   IPilotAward,
@@ -24,6 +23,7 @@ import {
 
 import { getAwardIcon, getRarityStrokeWidth } from './awardIcons';
 import { RARITY_SORT_ORDER } from './awardRarityStyles';
+import { usePilotCareerStats } from './usePilotCareerStats';
 import { usePilotVaultAwards } from './usePilotVaultAwards';
 
 // =============================================================================
@@ -286,9 +286,7 @@ export function AwardProgress({
   className = '',
 }: AwardProgressProps): React.ReactElement {
   const vaultAwards = usePilotVaultAwards(pilotId);
-  const pilotStats = useAwardStore((state) => state.pilotStats);
-
-  const stats = pilotStats[pilotId];
+  const stats = usePilotCareerStats(pilotId);
 
   // Build set of already-earned award IDs
   const earnedAwardIds = useMemo(
@@ -332,8 +330,10 @@ export function AwardProgress({
     <Card className={className}>
       {/* Header */}
       <div className="border-border-theme-subtle mb-4 flex items-center justify-between border-b pb-3">
+        {/* Career-wide: every campaign battle, while awards are granted on
+            per-campaign tallies (ruling P6). */}
         <h3 className="text-text-theme-primary text-lg font-bold">
-          Award Progress
+          Career Award Progress
         </h3>
         <span className="text-text-theme-muted text-xs">
           {progressList.length} in progress
@@ -366,9 +366,7 @@ export function AwardProgressCompact({
   className = '',
 }: AwardProgressCompactProps): React.ReactElement {
   const vaultAwards = usePilotVaultAwards(pilotId);
-  const pilotStats = useAwardStore((state) => state.pilotStats);
-
-  const stats = pilotStats[pilotId];
+  const stats = usePilotCareerStats(pilotId);
 
   // Build set of already-earned award IDs
   const earnedAwardIds = useMemo(

@@ -6,6 +6,7 @@ import type {
   IAppliedCombatOutcome,
   ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
+import type { IPilotBattleRecord } from '@/types/pilot';
 
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -28,7 +29,12 @@ import {
   quarantineUnappliedDeltas,
   unappliedDeltaEffects,
 } from '../quarantineUnappliedDeltas';
+import { persistPilotAwards } from './autoAwardsProcessor';
 import { applyContractClosure } from './contractClosure';
+import {
+  buildBattleRecord,
+  commitBattleRecords,
+} from './postBattleProcessor.battleRecords';
 import {
   applyContractDelta,
   applyPilotDelta,
@@ -68,10 +74,13 @@ interface IOutcomeDeltaApplicationContext {
   readonly wonByPlayer: boolean;
   readonly unitStates: Record<string, IUnitCombatState>;
   readonly nowIso: string;
+  /** False on a co-op guest mirror, which must not write host pilots' records. */
+  readonly writesVault: boolean;
 }
 
 interface IOutcomeDeltaApplicationResult {
   readonly pilotPatches: Map<string, Partial<ICampaignRosterEntry>>;
+  readonly battleRecords: Map<string, IPilotBattleRecord>;
   readonly pilotsUpdated: string[];
   readonly unitsUpdated: string[];
   readonly errors: string[];
@@ -85,6 +94,7 @@ function applyOutcomeDeltas({
   wonByPlayer,
   unitStates,
   nowIso,
+  writesVault,
 }: IOutcomeDeltaApplicationContext): IOutcomeDeltaApplicationResult {
   const rosterEntries = useCampaignRosterStore.getState().pilots;
   const vault = usePilotStore.getState().pilots;
@@ -96,6 +106,7 @@ function applyOutcomeDeltas({
     outcome.report.units.map((u) => [u.unitId, u]),
   );
   const pilotPatches = new Map<string, Partial<ICampaignRosterEntry>>();
+  const battleRecords = new Map<string, IPilotBattleRecord>();
   const pilotsUpdated: string[] = [];
   const unitsUpdated: string[] = [];
   const errors: string[] = [...plan.errors];
@@ -133,6 +144,19 @@ function applyOutcomeDeltas({
     if (pilotResult) {
       pilotPatches.set(resolvedPilotId, pilotResult.patch);
       pilotsUpdated.push(resolvedPilotId);
+      // The career record goes with the roster patch that moves this pilot's
+      // per-campaign counters: one owner of outcome application (RULES.md).
+      if (pilot && writesVault) {
+        battleRecords.set(
+          resolvedPilotId,
+          buildBattleRecord(
+            campaign,
+            outcome,
+            delta,
+            reportUnitsById.get(delta.unitId),
+          ),
+        );
+      }
     }
     // T1: campaign unit state is keyed by the ROSTER unit the write plan
     // (`planOutcomeUnitWrites`) attributes. Opponent, not-on-roster and
@@ -166,6 +190,7 @@ function applyOutcomeDeltas({
 
   return {
     pilotPatches,
+    battleRecords,
     pilotsUpdated,
     unitsUpdated,
     errors,
@@ -180,10 +205,13 @@ function applyOutcome(
   campaign: ICampaignWithBattleState;
   summary: IPostBattleApplied;
   events: IDayEvent[];
+  /** The vault pilots this battle has a record for. */
+  battleRecordPilotIds: readonly string[];
 } {
   const processed = campaign.processedBattleIds ?? [];
   if (processed.includes(outcome.matchId)) {
     return {
+      battleRecordPilotIds: [],
       campaign,
       summary: {
         matchId: outcome.matchId,
@@ -210,6 +238,7 @@ function applyOutcome(
 
   const {
     pilotPatches,
+    battleRecords,
     pilotsUpdated,
     unitsUpdated,
     errors,
@@ -221,6 +250,8 @@ function applyOutcome(
     wonByPlayer,
     unitStates,
     nowIso,
+    // 2.3.68 W2.3: a guest mirror cannot save, and the pilots are the host's.
+    writesVault: campaign.coopSession?.mode !== 'guest',
   });
   // T3: a per-unit failure fails the whole outcome. Throwing here, before
   // the commit point, keeps it queued and out of `processedBattleIds`
@@ -236,6 +267,7 @@ function applyOutcome(
   // outcome retained in the retry queue can be re-applied safely. The
   // matchId dedup against processedBattleIds (above) stays the
   // apply-once guard; this ordering makes it sound.
+  const battleRecordPilotIds = [...battleRecords.keys()];
   const contractDelta = applyContractDelta(campaign, missions, outcome);
   const updatedContract = contractDelta?.contract ?? null;
   const remainingQueue = (campaign.pendingBattleOutcomes ?? []).filter(
@@ -315,6 +347,8 @@ function applyOutcome(
         unitsUpdated,
         contractUpdated: updatedContract?.id ?? null,
         skippedNonFiniteLocations,
+        // Saved once the day stands (persistDayAwardGrants).
+        battleRecordPilotIds,
       },
     },
   ];
@@ -356,10 +390,13 @@ function applyOutcome(
   if (pilotPatches.size > 0) {
     useCampaignRosterStore.getState().applyPilotPatches(pilotPatches);
   }
+  // The vault's career records, with the roster patch above.
+  commitBattleRecords(battleRecords);
   // R3: an unattributed player delta is written to no unit; it is
   // flagged above and its delta quarantined outside the payload.
   quarantineUnappliedDeltas(campaign.id, unapplied.records);
   return {
+    battleRecordPilotIds,
     campaign: updatedCampaign,
     summary: {
       matchId: outcome.matchId,
@@ -382,6 +419,10 @@ export function applyPostBattle(
   events: IDayEvent[];
 } {
   const result = applyOutcome(campaign, outcome);
+  // Outside the day pipeline nothing persists the vault later: save the
+  // records now. Safe even if the campaign save then fails, because a
+  // re-apply finds the matchId already recorded.
+  persistPilotAwards(result.battleRecordPilotIds);
   return {
     campaign: result.campaign,
     summary: result.summary,

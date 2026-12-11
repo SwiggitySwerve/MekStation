@@ -1,6 +1,9 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState, useCallback } from 'react';
 
+import type { IAward } from '@/types/award';
+
+import { AwardDetailModal, AwardRibbon } from '@/components/award';
 import {
   DeleteConfirmModal,
   EditIdentityModal,
@@ -12,6 +15,7 @@ import { useToast } from '@/components/shared/Toast';
 import { PageLayout, PageError, Button } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { usePilotSelector, usePilotById } from '@/stores/usePilotStore';
+import { PilotType } from '@/types/pilot';
 
 type PilotTab = 'overview' | 'career';
 
@@ -33,6 +37,7 @@ export default function PilotDetailPage(): React.ReactElement {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [selectedAward, setSelectedAward] = useState<IAward | null>(null);
 
   const [activeTab, setActiveTab] = useState<PilotTab>('overview');
 
@@ -135,6 +140,14 @@ export default function PilotDetailPage(): React.ReactElement {
       backLabel="Back to Roster"
       headerContent={
         <div className="flex items-center gap-3">
+          {pilot.type === PilotType.Persistent &&
+            (pilot.awards?.length ?? 0) > 0 && (
+              <AwardRibbon
+                pilotId={pilot.id}
+                size="md"
+                onAwardClick={setSelectedAward}
+              />
+            )}
           <Button
             variant="secondary"
             size="sm"
@@ -232,6 +245,18 @@ export default function PilotDetailPage(): React.ReactElement {
         onConfirm={handleDelete}
         onCancel={() => setIsDeleteModalOpen(false)}
       />
+
+      {selectedAward && (
+        <AwardDetailModal
+          award={selectedAward}
+          pilotAward={pilot.awards?.find(
+            (earned) => earned.awardId === selectedAward.id,
+          )}
+          pilotId={pilot.id}
+          isOpen
+          onClose={() => setSelectedAward(null)}
+        />
+      )}
 
       <EditIdentityModal
         pilot={pilot}

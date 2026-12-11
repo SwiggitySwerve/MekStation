@@ -11,14 +11,15 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import type { IPilotAward, IPilotStats } from '@/types/award';
-import type { IPilot } from '@/types/pilot';
+import type { IPilotAward } from '@/types/award';
+import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
 
 import { useAwardStore } from '@/stores/useAwardStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { AWARD_CATALOG, createEmptyPilotStats } from '@/types/award';
+import { AWARD_CATALOG, getAwardById } from '@/types/award';
 import { PilotStatus, PilotType } from '@/types/pilot';
 
+import { AwardDetailModal } from '../AwardDetailModal';
 import { AwardGrid } from '../AwardGrid';
 import { AwardProgress } from '../AwardProgress';
 import { AwardRibbon } from '../AwardRibbon';
@@ -32,7 +33,10 @@ const FIRST_BLOOD: IPilotAward = {
   timesEarned: 1,
 };
 
-function vaultPilot(awards: readonly IPilotAward[]): IPilot {
+function vaultPilot(
+  awards: readonly IPilotAward[],
+  battleRecords: readonly IPilotBattleRecord[] = [],
+): IPilot {
   return {
     id: PILOT_ID,
     name: 'Vault Pilot',
@@ -42,28 +46,43 @@ function vaultPilot(awards: readonly IPilotAward[]): IPilot {
     wounds: 0,
     abilities: [],
     awards,
+    battleRecords,
     createdAt: '3020-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
   };
 }
 
-function seedVault(awards: readonly IPilotAward[]): void {
-  usePilotStore.setState({ pilots: [vaultPilot(awards)] });
+function seedVault(
+  awards: readonly IPilotAward[],
+  battleRecords: readonly IPilotBattleRecord[] = [],
+): void {
+  usePilotStore.setState({ pilots: [vaultPilot(awards, battleRecords)] });
 }
 
-function statsWithKills(totalKills: number): IPilotStats {
-  const empty = createEmptyPilotStats();
-  return { ...empty, combat: { ...empty.combat, totalKills } };
+/** Campaign battle records totalling `kills` kills, one kill a battle. */
+function recordsWithKills(kills: number): IPilotBattleRecord[] {
+  return Array.from({ length: kills }, (_, i) => ({
+    matchId: `match-${i + 1}`,
+    campaignId: 'campaign-test',
+    contractId: 'contract-test',
+    scenarioId: null,
+    appliedOn: `3025-06-0${i + 1}T00:00:00.000Z`,
+    kills: 1,
+    damageDealt: 10,
+    damageReceived: 3,
+    survived: true,
+    result: 'victory' as const,
+  }));
 }
 
 beforeEach(() => {
   usePilotStore.setState({ pilots: [] });
-  useAwardStore.setState({ pilotStats: {}, notifications: [] });
+  useAwardStore.setState({ notifications: [] });
 });
 
 afterEach(() => {
   usePilotStore.setState({ pilots: [] });
-  useAwardStore.setState({ pilotStats: {}, notifications: [] });
+  useAwardStore.setState({ notifications: [] });
 });
 
 describe('award UI reads IPilot.awards from the pilot vault', () => {
@@ -180,12 +199,66 @@ describe('award UI reads IPilot.awards from the pilot vault', () => {
   });
 
   it('AwardProgress leaves out a non-repeatable award the vault already holds', () => {
-    seedVault([FIRST_BLOOD]);
-    useAwardStore.setState({ pilotStats: { [PILOT_ID]: statsWithKills(2) } });
+    seedVault([FIRST_BLOOD], recordsWithKills(2));
 
     render(<AwardProgress pilotId={PILOT_ID} maxItems={50} />);
 
     expect(screen.getByText('Warrior')).toBeTruthy();
     expect(screen.queryByText('First Blood')).toBeNull();
+  });
+});
+
+describe('award progress derives from the vault battle records (T10)', () => {
+  it('AwardProgress shows Warrior at 2/3 for records totalling 2 kills, labelled career-wide', () => {
+    seedVault([FIRST_BLOOD], recordsWithKills(2));
+
+    render(<AwardProgress pilotId={PILOT_ID} maxItems={50} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Career Award Progress' }),
+    ).toBeTruthy();
+    const warrior = screen.getByText('Warrior').parentElement!;
+    expect(within(warrior).getByText('2/3')).toBeTruthy();
+  });
+
+  it('AwardProgress follows a record the vault gains', () => {
+    seedVault([FIRST_BLOOD], recordsWithKills(1));
+    render(<AwardProgress pilotId={PILOT_ID} maxItems={50} />);
+    expect(
+      within(screen.getByText('Warrior').parentElement!).getByText('1/3'),
+    ).toBeTruthy();
+
+    act(() => {
+      seedVault([FIRST_BLOOD], recordsWithKills(2));
+    });
+    expect(
+      within(screen.getByText('Warrior').parentElement!).getByText('2/3'),
+    ).toBeTruthy();
+  });
+
+  it('a pilot with no records shows the empty state', () => {
+    seedVault([]);
+    render(<AwardProgress pilotId={PILOT_ID} />);
+    expect(screen.getByText('Play games to track award progress')).toBeTruthy();
+  });
+
+  it('AwardDetailModal shows 67% toward Warrior, and rendering it writes nothing to the award store', () => {
+    seedVault([], recordsWithKills(2));
+    const writes = jest.fn();
+    const unsubscribe = useAwardStore.subscribe(writes);
+
+    render(
+      <AwardDetailModal
+        award={getAwardById('warrior')!}
+        pilotId={PILOT_ID}
+        isOpen
+        onClose={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText('67% complete')).toBeTruthy();
+    expect(screen.getByText('2 / 3')).toBeTruthy();
+    unsubscribe();
+    expect(writes).not.toHaveBeenCalled();
   });
 });

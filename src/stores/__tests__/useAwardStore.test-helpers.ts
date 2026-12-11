@@ -1,15 +1,18 @@
 /**
  * Award Store Tests
  *
- * Tests for the useAwardStore Zustand store: pilot statistics, award
- * criteria checks and award notifications. Earned awards live in the pilot
- * vault (`IPilot.awards`), not in this store.
+ * Tests for the useAwardStore Zustand store (award notifications) and the
+ * award criteria check. Earned awards live in the pilot vault
+ * (`IPilot.awards`) and pilot stats derive from its battle records, not from
+ * this store.
  */
 
 import { act, renderHook } from '@testing-library/react';
 
+import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { CriteriaType, getAwardById, AWARD_CATALOG } from '@/types/award';
 
+import { checkAwardCriteria } from '../awardStoreUtils';
 import { useAwardStore } from '../useAwardStore';
 
 // =============================================================================
@@ -25,7 +28,6 @@ const TEST_PILOT_ID_2 = 'test-pilot-002';
 function resetStore() {
   // Clear all data
   useAwardStore.setState({
-    pilotStats: {},
     notifications: [],
   });
 }
@@ -40,137 +42,35 @@ describe('useAwardStore', () => {
   });
 
   // ===========================================================================
-  // Pilot Stats
-  // ===========================================================================
-
-  describe('Pilot Statistics', () => {
-    it('should create empty stats for a new pilot', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      let stats: ReturnType<typeof result.current.getPilotStats>;
-      act(() => {
-        stats = result.current.getPilotStats(TEST_PILOT_ID);
-      });
-
-      expect(stats!.combat.totalKills).toBe(0);
-      expect(stats!.combat.totalDamageDealt).toBe(0);
-      expect(stats!.career.missionsCompleted).toBe(0);
-      expect(stats!.career.gamesPlayed).toBe(0);
-    });
-
-    it('should return existing stats for a pilot', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, { totalKills: 5 });
-      });
-
-      let stats: ReturnType<typeof result.current.getPilotStats>;
-      act(() => {
-        stats = result.current.getPilotStats(TEST_PILOT_ID);
-      });
-
-      expect(stats!.combat.totalKills).toBe(5);
-    });
-
-    it('should update combat stats', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, {
-          totalKills: 10,
-          maxKillsInMission: 3,
-          totalDamageDealt: 500,
-        });
-      });
-
-      const stats = result.current.getPilotStats(TEST_PILOT_ID);
-      expect(stats.combat.totalKills).toBe(10);
-      expect(stats.combat.maxKillsInMission).toBe(3);
-      expect(stats.combat.totalDamageDealt).toBe(500);
-    });
-
-    it('should update career stats', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCareerStats(TEST_PILOT_ID, {
-          missionsCompleted: 15,
-          consecutiveSurvival: 10,
-          gamesPlayed: 20,
-        });
-      });
-
-      const stats = result.current.getPilotStats(TEST_PILOT_ID);
-      expect(stats.career.missionsCompleted).toBe(15);
-      expect(stats.career.consecutiveSurvival).toBe(10);
-      expect(stats.career.gamesPlayed).toBe(20);
-    });
-
-    it('should track multiple pilots independently', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, { totalKills: 5 });
-        result.current.updateCombatStats(TEST_PILOT_ID_2, { totalKills: 10 });
-      });
-
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID).combat.totalKills,
-      ).toBe(5);
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID_2).combat.totalKills,
-      ).toBe(10);
-    });
-
-    it('should reset survival streak explicitly', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCareerStats(TEST_PILOT_ID, {
-          consecutiveSurvival: 2,
-        });
-      });
-
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID).career.consecutiveSurvival,
-      ).toBe(2);
-
-      act(() => {
-        result.current.resetSurvivalStreak(TEST_PILOT_ID);
-      });
-
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID).career.consecutiveSurvival,
-      ).toBe(0);
-    });
-  });
-
-  // ===========================================================================
   // Award Criteria
   // ===========================================================================
 
   describe('Award Criteria', () => {
-    it('should check award criteria correctly', () => {
-      const { result } = renderHook(() => useAwardStore());
+    it('checks award criteria against stats derived from battle records', () => {
       const firstBlood = getAwardById('first-blood')!;
 
       // Before any kills
-      let checkResult = result.current.checkAwardCriteria(
-        TEST_PILOT_ID,
-        firstBlood,
-      );
+      let checkResult = checkAwardCriteria(derivePilotStats([]), firstBlood);
       expect(checkResult.earned).toBe(false);
       expect(checkResult.progress.current).toBe(0);
       expect(checkResult.progress.target).toBe(1);
 
       // After one kill
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, { totalKills: 1 });
-      });
-
-      checkResult = result.current.checkAwardCriteria(
-        TEST_PILOT_ID,
+      checkResult = checkAwardCriteria(
+        derivePilotStats([
+          {
+            matchId: 'match-1',
+            campaignId: 'campaign-1',
+            contractId: null,
+            scenarioId: 'scenario-1',
+            appliedOn: '3025-06-01T00:00:00.000Z',
+            kills: 1,
+            damageDealt: 10,
+            damageReceived: 0,
+            survived: true,
+            result: 'victory',
+          },
+        ]),
         firstBlood,
       );
       expect(checkResult.earned).toBe(true);
@@ -256,51 +156,6 @@ describe('useAwardStore', () => {
       });
 
       expect(result.current.notifications.length).toBe(0);
-    });
-  });
-
-  // ===========================================================================
-  // Data Reset
-  // ===========================================================================
-
-  describe('Data Reset', () => {
-    it('should reset all data for a pilot', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, { totalKills: 5 });
-      });
-
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID).combat.totalKills,
-      ).toBe(5);
-
-      act(() => {
-        result.current.resetPilotData(TEST_PILOT_ID);
-      });
-
-      // Should have empty stats (recreated on access)
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID).combat.totalKills,
-      ).toBe(0);
-    });
-
-    it('should not affect other pilots when resetting', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        result.current.updateCombatStats(TEST_PILOT_ID, { totalKills: 5 });
-        result.current.updateCombatStats(TEST_PILOT_ID_2, { totalKills: 10 });
-      });
-
-      act(() => {
-        result.current.resetPilotData(TEST_PILOT_ID);
-      });
-
-      // Pilot 2 should be unaffected
-      expect(
-        result.current.getPilotStats(TEST_PILOT_ID_2).combat.totalKills,
-      ).toBe(10);
     });
   });
 

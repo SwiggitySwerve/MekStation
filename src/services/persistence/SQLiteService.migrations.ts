@@ -428,4 +428,20 @@ export const MIGRATIONS: readonly IMigration[] = [
       );
     },
   },
+  {
+    version: 35,
+    name: 'pilot_battle_records',
+    // IPilot.battleRecords (row 2.3.13 PR3a): JSON array of
+    // IPilotBattleRecord, one per applied campaign battle; career stats derive
+    // from it. Rows saved before this column read as no records. Guarded so a
+    // half-applied run re-runs cleanly.
+    up: (db: Database.Database): void => {
+      addColumnIfMissing(
+        db,
+        'pilots',
+        'battle_records',
+        "battle_records TEXT NOT NULL DEFAULT '[]'",
+      );
+    },
+  },
 ];

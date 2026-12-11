@@ -69,11 +69,22 @@ function MiniBadge({
   const iconLetter = award.name.charAt(0).toUpperCase();
 
   const isLegendary = award.rarity === AwardRarity.Legendary;
+  const className = ` ${config.badge} flex items-center justify-center rounded-full border font-bold uppercase transition-all duration-200 ${rarityBg} ${rarityColor} ${isLegendary ? 'border-amber-500/60' : 'border-transparent'}`;
+
+  // Without a handler the badge is not a control: inside a link (the pilot
+  // card) a button would nest one interactive element in another.
+  if (!onClick) {
+    return (
+      <span className={className} title={award.name}>
+        {iconLetter}
+      </span>
+    );
+  }
 
   return (
     <button
       onClick={onClick}
-      className={` ${config.badge} flex items-center justify-center rounded-full border font-bold uppercase transition-all duration-200 ${rarityBg} ${rarityColor} ${isLegendary ? 'border-amber-500/60' : 'border-transparent'} focus:ring-accent/50 hover:z-10 hover:scale-110 focus:ring-2 focus:outline-none`}
+      className={`${className} focus:ring-accent/50 hover:z-10 hover:scale-110 focus:ring-2 focus:outline-none`}
       title={award.name}
     >
       {iconLetter}
@@ -135,14 +146,21 @@ export function AwardRibbon({
       ))}
 
       {/* Overflow indicator */}
-      {overflowCount > 0 && (
-        <button
-          onClick={onOverflowClick}
-          className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted hover:text-text-theme-secondary focus:ring-accent/50 h-full rounded-full border py-0.5 transition-colors focus:ring-2 focus:outline-none`}
-        >
-          +{overflowCount}
-        </button>
-      )}
+      {overflowCount > 0 &&
+        (onOverflowClick ? (
+          <button
+            onClick={onOverflowClick}
+            className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted hover:text-text-theme-secondary focus:ring-accent/50 h-full rounded-full border py-0.5 transition-colors focus:ring-2 focus:outline-none`}
+          >
+            +{overflowCount}
+          </button>
+        ) : (
+          <span
+            className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted h-full rounded-full border py-0.5`}
+          >
+            +{overflowCount}
+          </span>
+        ))}
     </div>
   );
 }

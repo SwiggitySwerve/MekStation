@@ -67,9 +67,9 @@ const loadsInFlight = new Set<Set<string>>();
  * load that never answers fails and doesn't hold the older ones.
  *
  * A pilot whose award save may have landed after the server handled the
- * load, or whose vault holds a grant not yet saved, keeps the vault's awards:
- * the vault is the authoritative record of awards, and award PUTs carry
- * nothing else.
+ * load, or whose vault holds a grant or battle record not yet saved, keeps the
+ * vault's awards and battle records: the vault is their authoritative record,
+ * and award PUTs carry nothing else.
  */
 export function loadPilotsLogic(
   set: PilotSetFn,
@@ -101,10 +101,13 @@ async function applyPilotList(
     lastApplied = load;
     const vault = new Map(get().pilots.map((p) => [p.id, p]));
     const pilots = data.pilots.map((p) => {
-      const awards = awardsChanging.has(p.id)
-        ? vault.get(p.id)?.awards
-        : undefined;
-      return awards ? { ...p, awards } : p;
+      const kept = awardsChanging.has(p.id) ? vault.get(p.id) : undefined;
+      if (!kept) return p;
+      return {
+        ...p,
+        awards: kept.awards ?? p.awards,
+        battleRecords: kept.battleRecords ?? p.battleRecords,
+      };
     });
     if (load !== loadsSent) {
       set({ pilots });
@@ -348,10 +351,10 @@ export function resetPilotRequestsForTests(): void {
 }
 
 /**
- * Save the awards the vault holds for a pilot, without reloading the list.
- * The vault is the authoritative record of awards; a reload answered before
- * a sibling pilot's award save landed would replace it with a list that
- * lacks that award (row 2.3.20).
+ * Save the awards and battle records the vault holds for a pilot, without
+ * reloading the list. The vault is their authoritative record; a reload
+ * answered before a sibling pilot's award save landed would replace it with a
+ * list that lacks that award (row 2.3.20).
  *
  * A pilot's saves go out one after another, so an older list never lands
  * after a newer one. Each carries the vault's awards from when it was asked
@@ -366,12 +369,13 @@ export function savePilotAwardsLogic(
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  const awards = get().pilots.find((p) => p.id === id)?.awards;
+  const pilot = get().pilots.find((p) => p.id === id);
+  const { awards, battleRecords } = pilot ?? {};
   const send = (): Promise<boolean> => {
-    if (!awards) return Promise.resolve(false);
+    if (!awards && !battleRecords) return Promise.resolve(false);
     return putPilot(
       id,
-      { awards },
+      { awards, battleRecords },
       set,
       AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
