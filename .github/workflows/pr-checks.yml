@@ -659,7 +659,11 @@ jobs:
       - name: Verify linux build output
         if: ${{ !cancelled() }}
         working-directory: desktop
-        run: test -d release/linux-unpacked
+        # The packed server runtime must match what hydration wrote, or the
+        # app compiles its TypeScript at first start (W1.2-serverruntimeci).
+        run: |
+          test -d release/linux-unpacked
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
       - name: Prepare complete Linux installer inventory
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
@@ -1382,6 +1386,7 @@ jobs:
             mac_apps="$(compgen -G "release/mac*/MekStation.app")"
             [ -n "$mac_apps" ] || exit 1
           fi
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
   # D-macretry option 1 (2026-12-09): GitHub's hosted macOS arm64 pool
   # sometimes assigns a machine that never comes online; the leg is
