@@ -43,6 +43,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { usePilotStore } from '@/stores/usePilotStore';
+import { clearUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 
 import type { CampaignStore } from './useCampaignStore.types';
 
@@ -219,9 +220,11 @@ function restoreRoster(snapshot: IDayAdvanceSnapshot): void {
  * replaced meanwhile (a pilot edit, or the reload after any pilot PUT, does
  * that), only the
  * awards the attempt granted are taken back, so the rest of an entry that
- * was edited in the meantime stays.
+ * was edited in the meantime stays. The grants are no longer marked unsaved,
+ * so a list load replaces those pilots' awards again.
  */
 function restoreVault(snapshot: IDayAdvanceSnapshot): void {
+  clearUnsavedPilotAwards(grantedPilotIds(snapshot));
   const current = usePilotStore.getState().pilots;
   if (current === snapshot.vaultPilots) return;
   if (current === snapshot.appliedVaultPilots) {
@@ -239,6 +242,16 @@ function restoreVault(snapshot: IDayAdvanceSnapshot): void {
         : pilot;
     }),
   });
+}
+
+/** The vault pilots whose awards the attempt changed: the ones it granted. */
+function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
+  const before = new Map(
+    snapshot.vaultPilots.map((pilot) => [pilot.id, pilot.awards]),
+  );
+  return snapshot.appliedVaultPilots
+    .filter((pilot) => pilot.awards !== before.get(pilot.id))
+    .map((pilot) => pilot.id);
 }
 
 /**
