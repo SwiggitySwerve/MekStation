@@ -119,12 +119,14 @@ const swampWalkHexes = swampWalkPath
     0,
   );
 
+let hexesMovedMappings = 0;
 function mapInteractiveHexesMoved(
   state: IGameState,
   eventCount: number,
 ): IGameState {
   if (eventCount <= swampWalkIndex || state.turn !== swampWalk.turn)
     return state;
+  hexesMovedMappings++;
   // Edit a v8 clone in place, as mapPendingDeepSwamp does: object literals
   // would carry the test realm's prototype and fail isDeepStrictEqual.
   const mapped = deserialize(serialize(state)) as IGameState;
@@ -201,6 +203,25 @@ it('checks the immutable old-writer continuation provenance and bytes', () => {
       expected.sha256,
     );
   }
+});
+
+it('replays the old c33afb8 log, which has no hexesMoved, to every recorded command state', () => {
+  expect(swampWalkPayload).not.toHaveProperty('hexesMoved');
+  oldRolls.commands.forEach((expected, command) => {
+    const replayed = hydrateGameSessionFromEvents(
+      old.session.id,
+      old.session.events.slice(0, expected.eventsAfter),
+    ).currentState;
+    expect(
+      isDeepStrictEqual(
+        replayFidelityState(replayed),
+        replayFidelityState(oldStates[command].state),
+      ),
+    ).toBe(true);
+    // The mpUsed fallback: the walker keeps the old writer's 2 in turn 1.
+    if (expected.eventsAfter > swampWalkIndex && replayed.turn === 1)
+      expect(replayed.units['player-0'].hexesMovedThisTurn).toBe(2);
+  });
 });
 
 it('preserves all four interactive swamp draws, 38 later draws, and every later roll', async () => {
@@ -402,7 +423,10 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
   // Full stored bytes: ONLY the two authorized target fields and the swamp
   // walk's `hexesMoved` (row 2.5.27 F1, above) may change.
   expect(swampWalks).toHaveLength(1);
+  expect(swampWalk.sequence).toBe(5);
+  expect(swampWalkPayload.mpUsed).toBe(2);
   expect(swampWalkHexes).toBe(1);
+  expect(hexesMovedMappings).toBe(5);
   let changedEvents = 0;
   const expectedBytes = `[${old.session.events
     .map((event) => {
