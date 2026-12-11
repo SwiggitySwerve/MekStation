@@ -9,10 +9,10 @@ name: Actions Cache Prune
 # family (and the one before it while it was used in the last day) and
 # deletes the rest, plus any closed pull request's caches. No PR job changes.
 #
-# Off until enabled: scheduled runs do nothing unless the repository variable
-# ACTIONS_CACHE_PRUNE is `enabled` (gh variable set ACTIONS_CACHE_PRUNE
-# --body enabled). A manual dispatch only lists what it would delete unless
-# dry_run is unticked.
+# Nothing is deleted unless PRUNE_LIVE below is "true". Until then every run,
+# scheduled or dispatched (dry_run ticked or not), lists and logs the plan
+# and exits 0. Once live, a scheduled run deletes, and a dispatch deletes
+# only with dry_run unticked.
 
 on:
   schedule:
@@ -26,6 +26,10 @@ on:
 
 permissions: {}
 
+# Go-live switch: a one-line PR sets it to "true".
+env:
+  PRUNE_LIVE: 'false'
+
 # A delayed cron run waits for the one in progress instead of racing it.
 concurrency:
   group: actions-cache-prune
@@ -35,9 +39,8 @@ jobs:
   prune:
     name: Delete unreachable Actions caches
     # Trusted code only: a dispatch from another branch would run that
-    # branch's script with the write token. Scheduled runs wait for the
-    # repository variable.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ACTIONS_CACHE_PRUNE == 'enabled')
+    # branch's script with the write token.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

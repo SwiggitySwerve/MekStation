@@ -11,6 +11,8 @@ import {
   planPrune,
   prNumber,
   pruneCaches,
+  REQUEST_BUDGET,
+  runCli,
 } from './actions-cache-prune.mjs';
 
 const root = process.cwd();
@@ -490,6 +492,10 @@ test('the runner pages through every cache, keeps open PRs and deletes only the 
     deleted: 149,
     gone: 0,
     failed: 0,
+    stopped: null,
+    left: 0,
+    // 2 cache pages, 2 open-PR pages, 149 deletes.
+    requests: 153,
   });
   assert.deepEqual(families['Linux-jest-results-unit-2-main-<n>'], {
     kept: 2,
@@ -553,7 +559,7 @@ test('logging: each deletion names key, ref, size and last access; the summary g
   }
 });
 
-test('404 counts as gone, a rate limit stops the run red, a dry run deletes nothing', async () => {
+test('404 counts as gone, a rate limit stops the run cleanly, a dry run deletes nothing', async () => {
   const doomed = [1, 2, 3].map((i) =>
     cache(`Linux-npm-${String(i).repeat(64)}`, {
       created: NOW - (100 - i) * HOUR,
@@ -586,9 +592,12 @@ test('404 counts as gone, a rate limit stops the run red, a dry run deletes noth
     { request: limited.request, now: NOW, ...quiet },
   );
   assert.equal(limited.calls.filter((c) => c.startsWith('DELETE')).length, 1);
-  assert.equal(stopped.failed, 1);
-  // The stopped run's unattempted entries stay, and count as kept.
-  assert.equal(stopped.kept, 3);
+  // Not a failure: the next run deletes the rest.
+  assert.equal(stopped.failed, 0);
+  assert.equal(stopped.stopped, 'rate-limit');
+  assert.equal(stopped.left, 3);
+  // The stopped run's entries stay, and count as kept.
+  assert.equal(stopped.kept, 4);
   const dry = fakeGh(listing);
   const planned = await pruneCaches(
     { repo: REPO, dryRun: true },
@@ -598,7 +607,7 @@ test('404 counts as gone, a rate limit stops the run red, a dry run deletes noth
   assert.ok(!dry.calls.some((c) => c.startsWith('DELETE')));
 });
 
-test('workflow: off until enabled, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
+test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
   const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
   const text = fs.readFileSync(file, 'utf8');
   const workflow = parse(text);
@@ -623,11 +632,13 @@ test('workflow: off until enabled, dry run by default on dispatch, actions:write
   const jobs = Object.values(workflow.jobs);
   assert.equal(jobs.length, 1);
   const [job] = jobs;
-  // Main only; the schedule does nothing until the repository variable is set.
-  assert.equal(
-    job.if,
-    "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ACTIONS_CACHE_PRUNE == 'enabled')",
-  );
+  // Main only. The go-live switch is an in-repo constant at workflow level,
+  // which neither the job nor the step overrides; no repository settings.
+  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  assert.ok(['false', 'true'].includes(workflow.env.PRUNE_LIVE));
+  assert.deepEqual(Object.keys(workflow.env), ['PRUNE_LIVE']);
+  assert.equal(job.env, undefined);
+  assert.doesNotMatch(text, /\bvars\./);
   assert.deepEqual(job.permissions, {
     actions: 'write',
     contents: 'read',
@@ -652,8 +663,8 @@ test('workflow: off until enabled, dry run by default on dispatch, actions:write
   const step = job.steps.find((s) =>
     s.run?.includes('actions-cache-prune.mjs'),
   );
-  // A dispatch passes --dry-run unless dry_run is unticked; a schedule run
-  // (only once enabled) deletes.
+  // A dispatch passes --dry-run unless dry_run is unticked; whether anything
+  // deletes is then up to PRUNE_LIVE (next test).
   assert.equal(
     step.run,
     `node scripts/ci/actions-cache-prune.mjs --repo "$REPO" \${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}`,
@@ -662,4 +673,153 @@ test('workflow: off until enabled, dry run by default on dispatch, actions:write
     GH_TOKEN: '${{ github.token }}',
     REPO: '${{ github.repository }}',
   });
+});
+
+/** A stateful cache API: deletes really remove entries from later listings. */
+function liveGh(initial) {
+  const state = { caches: [...initial], deletes: 0 };
+  const request = async (endpoint, { method = 'GET' } = {}) => {
+    const url = new URL(`https://x/${endpoint}`);
+    if (method === 'DELETE') {
+      const id = Number(url.pathname.split('/').pop());
+      const before = state.caches.length;
+      state.caches = state.caches.filter((c) => c.id !== id);
+      if (state.caches.length === before)
+        throw Object.assign(new Error('HTTP 404'), { status: 404 });
+      state.deletes++;
+      return null;
+    }
+    const page = Number(url.searchParams.get('page'));
+    if (url.pathname.endsWith('/pulls')) return [];
+    return {
+      actions_caches: state.caches.slice((page - 1) * 100, page * 100),
+    };
+  };
+  return { state, request };
+}
+const seeds = (n) =>
+  Array.from({ length: n + 1 }, (_, i) =>
+    cache(`Linux-jest-results-unit-1-main-${48000000000 + i}`, {
+      created: NOW - (2000 - i) * HOUR,
+    }),
+  );
+
+test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or either dispatch', async () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const step = Object.values(workflow.jobs)[0].steps.find((s) =>
+    s.run?.includes('actions-cache-prune.mjs'),
+  );
+  assert.equal(step.env.PRUNE_LIVE, undefined);
+  // The CLI arguments the workflow's run line gives each trigger.
+  const expr = /\$\{\{\s*(.*?)\s*\}\}/.exec(step.run)[1];
+  const argsFor = (event, dryRunInput) => {
+    const js = expr
+      .replaceAll('==', '===')
+      .replaceAll('github.event_name', JSON.stringify(event))
+      .replaceAll('inputs.dry_run', JSON.stringify(dryRunInput));
+    const flag = new Function(`return (${js});`)();
+    return step.run
+      .replace(/\$\{\{.*?\}\}/, flag)
+      .replace('"$REPO"', REPO)
+      .trim()
+      .split(/\s+/)
+      .slice(2);
+  };
+  const paths = {
+    schedule: argsFor('schedule', null),
+    'dispatch dry_run=true': argsFor('workflow_dispatch', true),
+    'dispatch dry_run=false': argsFor('workflow_dispatch', false),
+  };
+  assert.deepEqual(paths.schedule, ['--repo', REPO]);
+  assert.deepEqual(paths['dispatch dry_run=true'], [
+    '--repo',
+    REPO,
+    '--dry-run',
+  ]);
+  assert.deepEqual(paths['dispatch dry_run=false'], ['--repo', REPO]);
+  for (const live of [
+    workflow.env.PRUNE_LIVE,
+    'false',
+    undefined,
+    'TRUE',
+    'true',
+  ])
+    for (const [name, argv] of Object.entries(paths)) {
+      const gh = liveGh(seeds(5));
+      const lines = [];
+      const code = await runCli(
+        argv,
+        { ...workflow.env, PRUNE_LIVE: live },
+        {
+          request: gh.request,
+          now: NOW,
+          log: (l) => lines.push(l),
+          warn: () => {},
+          error: () => {},
+        },
+      );
+      const deletes =
+        live === 'true' && name !== 'dispatch dry_run=true' ? 5 : 0;
+      assert.equal(gh.state.deletes, deletes, `PRUNE_LIVE=${live} ${name}`);
+      assert.equal(code, 0, `PRUNE_LIVE=${live} ${name} exits 0`);
+      // A dry run still lists and logs the full plan.
+      if (!deletes)
+        assert.equal(
+          lines.filter((l) => l.startsWith('Would delete ')).length,
+          5,
+        );
+    }
+});
+
+test('budget: a live run stops cleanly at the request budget, exits 0, and the next run resumes', async () => {
+  assert.ok(REQUEST_BUDGET < 1000, 'below the token budget of 1,000 an hour');
+  const all = seeds(700);
+  const newest = all.at(-1);
+  const gh = liveGh(all);
+  const run = async () => {
+    const lines = [];
+    const code = await runCli(
+      ['--repo', REPO],
+      { PRUNE_LIVE: 'true' },
+      {
+        request: gh.request,
+        now: NOW,
+        log: (l) => lines.push(l),
+        warn: () => {},
+        error: () => {},
+      },
+    );
+    return { code, lines };
+  };
+  // Run 1: 8 listing pages and 1 PR page, then deletes up to the budget.
+  const first = await run();
+  assert.equal(first.code, 0);
+  const firstDeletes = REQUEST_BUDGET - 9;
+  assert.equal(gh.state.deletes, firstDeletes);
+  assert.ok(
+    first.lines.includes(
+      `Stopped at the request budget (${REQUEST_BUDGET}) after ${REQUEST_BUDGET} requests; ${700 - firstDeletes} planned deletion(s) left for the next run.`,
+    ),
+  );
+  // Oldest first, and the family's newest is never touched mid-way.
+  assert.deepEqual(
+    gh.state.caches.map((c) => c.id),
+    all.slice(firstDeletes).map((c) => c.id),
+  );
+  // Run 2 plans afresh from the new listing and finishes.
+  const second = await run();
+  assert.equal(second.code, 0);
+  assert.equal(gh.state.deletes, 700);
+  assert.ok(!second.lines.some((l) => l.startsWith('Stopped')));
+  assert.deepEqual(gh.state.caches, [newest]);
+  // Run 3 has nothing left to do: idempotent.
+  const third = await run();
+  assert.equal(third.code, 0);
+  assert.equal(gh.state.deletes, 700);
+  assert.deepEqual(gh.state.caches, [newest]);
 });
