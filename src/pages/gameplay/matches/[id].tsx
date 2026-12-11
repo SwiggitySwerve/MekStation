@@ -10,6 +10,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   victoryReasonLabel,
   type IPostBattleReport,
@@ -251,7 +252,7 @@ export default function MatchReportPage(): React.ReactElement {
     if (!matchId) return;
     let cancelled = false;
     setState({ status: 'loading' });
-    void fetch(`/api/matches/${matchId}`)
+    void fetch(`/api/matches/${matchId}?${REPLAY_FIDELITY_READER_MAX_QUERY}`)
       .then(async (res) => {
         if (cancelled) return;
         if (res.ok) {

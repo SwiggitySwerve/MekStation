@@ -349,9 +349,9 @@ test.describe('Phase 2 — replay viewer', { tag: ['@playtest', '@sp'] }, () => 
         'Expected the exact quick game saved by this test in the library.',
       ).toBeVisible({ timeout: 15_000 });
       const loadResponsePromise = page.waitForResponse((response) =>
-        response
-          .url()
-          .endsWith(`/api/replay-library/quick/${saved.manifestEntry.id}`),
+        new URL(response.url()).pathname.endsWith(
+          `/api/replay-library/quick/${saved.manifestEntry.id}`,
+        ),
       );
       await watchBtn.click();
       const loadResponse = await loadResponsePromise;

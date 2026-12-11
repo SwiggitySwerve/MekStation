@@ -334,7 +334,9 @@ describe('Standalone replay load recovery', () => {
     fireEvent.click(retry);
     expect(screen.getByRole('button', { name: 'Retrying...' })).toBeDisabled();
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenLastCalledWith('/api/matches/g-replay-test');
+    expect(request).toHaveBeenLastCalledWith(
+      '/api/matches/g-replay-test?replayFidelityReaderMax=2',
+    );
     expect(mockRefresh).toHaveBeenCalledTimes(1);
 
     await act(async () => pending.resolve(matchResponse(200)));
@@ -502,5 +504,87 @@ describe('Standalone replay load recovery', () => {
       screen.queryByTestId('replay-loaded-source'),
     ).not.toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(/not found/i);
+  });
+});
+
+/**
+ * Row 2.1.7 (D-8 reader side). The page declares this build's reader
+ * maximum on the match-log request, and refuses a log stamped above it
+ * before any replay state exists. The non-OK branch is not changed by
+ * this row, so a 409 here is what every page since 0230bd7ec shows.
+ */
+describe('Standalone replay replay-fidelity reader gate', () => {
+  function stampedLog(version: number): readonly IGameEvent[] {
+    return makeStandardEvents().map((event) =>
+      event.type === GameEventType.GameCreated
+        ? ({
+            ...event,
+            payload: { replayFidelityVersion: version, ...event.payload },
+          } as IGameEvent)
+        : event,
+    );
+  }
+
+  function expectNoReplayState(): void {
+    expect(
+      screen.queryByTestId('replay-loaded-source'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('attack-effects-layer-mock'),
+    ).not.toBeInTheDocument();
+  }
+
+  it("sends this build's reader maximum on the match-log request", async () => {
+    render(<GameReplayPage />);
+    await screen.findByRole('alert');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/matches/g-replay-test?replayFidelityReaderMax=2',
+    );
+  });
+
+  it('a 409 reload-required answer shows the existing load-failure banner and builds no state', async () => {
+    const refused: Pick<Response, 'ok' | 'status' | 'json'> = {
+      ok: false,
+      status: 409,
+      json: jest.fn().mockResolvedValue({
+        error: 'reload-required: Reload this tab to open this match.',
+      }),
+    };
+    jest.mocked(global.fetch).mockResolvedValueOnce(refused as Response);
+    render(<GameReplayPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load the replay. Retry or load a .jsonl file.',
+    );
+    expectNoReplayState();
+  });
+
+  it('refuses a served log stamped above the reader maximum with the same banner and no state', async () => {
+    jest
+      .mocked(global.fetch)
+      .mockResolvedValueOnce(matchResponse(200, stampedLog(3)));
+    render(<GameReplayPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load the replay. Retry or load a .jsonl file.',
+    );
+    expectNoReplayState();
+  });
+
+  it.each([
+    ['an unstamped v1 log', makeStandardEvents()],
+    ['a v2 log', stampedLog(2)],
+  ])('loads %s within the reader maximum', async (_label, log) => {
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+
+    expect(await screen.findByTestId('replay-loaded-source')).toHaveTextContent(
+      'loaded from match log',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      '1',
+    );
   });
 });
