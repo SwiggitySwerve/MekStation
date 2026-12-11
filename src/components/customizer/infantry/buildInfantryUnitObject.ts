@@ -21,6 +21,7 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { UnresolvedInfantryWeaponError } from '@/utils/construction/infantry/infantryWeaponResolver';
 
 /** Store fields the infantry unit-object builder reads. */
 export interface InfantryUnitObjectInput {
@@ -51,25 +52,21 @@ export interface InfantryUnitObjectInput {
  * The full source supplies nominal BV and transport tonnage through their
  * owners. Legacy partial inputs retain zero tonnage. Composition, weapons
  * and field guns pass through by name / id.
+ *
+ * A weapon BV cannot price leaves BV unavailable: the sheet still renders,
+ * prints 'BV unavailable' and marks the weapon the extractor cannot resolve.
  */
 export function buildInfantryUnitObject(
   input: InfantryUnitObjectInput,
 ): IInfantryRecordSheetUnitInput {
-  const bv = input.source
-    ? calculateBattleValueForUnit({
-        unitType: input.source.unitType,
-        editorState: input.source,
-      })
-    : undefined;
-  if (input.source && bv?.kind !== 'infantry')
-    throw new TypeError('Expected infantry BV');
+  const bv = input.source ? infantryBV(input.source) : undefined;
   return {
     id: input.id,
     name: input.name,
     chassis: input.chassis || input.name.split(' ')[0] || 'Unknown',
     model: input.model || input.name.split(' ').slice(1).join(' ') || 'Custom',
     tonnage: input.source ? calculateInfantryTransportWeight(input.source) : 0,
-    battleValue: bv?.breakdown.final,
+    battleValue: bv?.final,
     techBase: String(input.techBase),
     rulesLevel: String(input.rulesLevel),
     era: `Year ${input.year}`,
@@ -87,4 +84,18 @@ export function buildInfantryUnitObject(
     specialization: String(input.specialization),
     hasAntiMechTraining: input.hasAntiMechTraining,
   };
+}
+
+function infantryBV(source: InfantryState) {
+  try {
+    const bv = calculateBattleValueForUnit({
+      unitType: source.unitType,
+      editorState: source,
+    });
+    if (bv.kind !== 'infantry') throw new TypeError('Expected infantry BV');
+    return bv.breakdown;
+  } catch (error) {
+    if (error instanceof UnresolvedInfantryWeaponError) return undefined;
+    throw error;
+  }
 }

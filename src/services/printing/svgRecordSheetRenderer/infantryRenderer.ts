@@ -87,7 +87,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <!-- Primary weapon -->
   <text x="${MARGIN}" y="${afterPips}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">PRIMARY WEAPON</text>
   <text x="${MARGIN + 4}" y="${afterPips + 13}" font-family="${FONT}" font-size="8" fill="#000">${esc(primaryWeapon.name)}</text>
-  <text x="${MARGIN + 4}" y="${afterPips + 25}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(primaryWeapon.damage)}  Sht: ${esc(primaryWeapon.shortRange)}  Med: ${esc(primaryWeapon.mediumRange)}  Lng: ${esc(primaryWeapon.longRange)}${primaryWeapon.ammoType ? `  Ammo: ${esc(primaryWeapon.ammoType)}` : ''}</text>`;
+  <text x="${MARGIN + 4}" y="${afterPips + 25}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(primaryWeapon.damage)}  Sht: ${esc(primaryWeapon.shortRange ?? '-')}  Med: ${esc(primaryWeapon.mediumRange ?? '-')}  Lng: ${esc(primaryWeapon.longRange ?? '-')}${primaryWeapon.ammoType ? `  Ammo: ${esc(primaryWeapon.ammoType)}` : ''}</text>`;
 
   let secY = afterPips + 40;
   if (secondaryWeapons.length > 0) {
@@ -96,7 +96,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${MARGIN}" y="${secY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">SECONDARY WEAPONS</text>`;
     secondaryWeapons.forEach((sw, i) => {
       body += `
-  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(sw.name)}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  Count: ${esc(sw.count)}` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange)}/${esc(sw.mediumRange)}/${esc(sw.longRange)}</text>`;
+  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(sw.name)}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  Count: ${esc(sw.count)}` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange ?? '-')}/${esc(sw.mediumRange ?? '-')}/${esc(sw.longRange ?? '-')}</text>`;
     });
     secY += 14 + secondaryWeapons.length * 12;
   }

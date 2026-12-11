@@ -20,7 +20,11 @@ import {
   IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 import { findFieldGunById } from '@/utils/construction/infantry/fieldGuns';
-import { resolveInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
+import {
+  resolveInfantryWeapon,
+  UnresolvedInfantryWeaponError,
+  type IResolvedInfantryWeapon,
+} from '@/utils/construction/infantry/infantryWeaponResolver';
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
@@ -51,7 +55,7 @@ type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
   readonly weaponId?: string;
 };
 
-type InfantryWeaponCatalogEntry = ReturnType<typeof findWeapon>;
+type InfantryWeaponCatalogEntry = IResolvedInfantryWeapon | undefined;
 
 const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
   new Map([
@@ -131,8 +135,14 @@ function platoonSizeFromComposition(
   return fallback ?? composition.squads * composition.troopersPerSquad;
 }
 
-/** No reference at all is no weapon; an unresolvable one throws. */
-function findWeapon(raw: InfantryWeaponInput | undefined, id?: string) {
+/**
+ * No reference at all is no weapon. A reference the resolver refuses comes
+ * back as its named error, so the sheet can mark the field instead of failing.
+ */
+function findWeapon(
+  raw: InfantryWeaponInput | undefined,
+  id?: string,
+): InfantryWeaponCatalogEntry | UnresolvedInfantryWeaponError {
   const explicitId =
     id ??
     (typeof raw === 'object' && raw !== null
@@ -140,7 +150,21 @@ function findWeapon(raw: InfantryWeaponInput | undefined, id?: string) {
       : undefined);
   const name = typeof raw === 'string' ? raw : raw?.name;
   if (!explicitId && !name) return undefined;
-  return resolveInfantryWeapon({ id: explicitId, name });
+  try {
+    return resolveInfantryWeapon({ id: explicitId, name });
+  } catch (error) {
+    if (error instanceof UnresolvedInfantryWeaponError) return error;
+    throw error;
+  }
+}
+
+/** Editor facts of a resolved weapon; none for a catalog or unresolved one. */
+function editorOf(
+  found: ReturnType<typeof findWeapon>,
+): IResolvedInfantryWeapon['editor'] {
+  return found instanceof UnresolvedInfantryWeaponError
+    ? undefined
+    : found?.editor;
 }
 
 function buildWeaponSheet(
@@ -149,6 +173,14 @@ function buildWeaponSheet(
   fallbackName: string,
 ): IInfantryWeaponSheet {
   const catalog = findWeapon(raw, id);
+  if (catalog instanceof UnresolvedInfantryWeaponError) {
+    const { reference } = catalog;
+    return {
+      name: reference.name || reference.id || fallbackName,
+      damage: '-',
+      unresolved: catalog.message,
+    };
+  }
   const objectRaw = weaponObjectInput(raw);
 
   return {
@@ -210,7 +242,7 @@ function buildSecondaryWeapons(
       return {
         ...weapon,
         perTrooperRatio:
-          raw.perTrooperRatio ?? catalog?.editor?.secondaryRatio ?? 4,
+          raw.perTrooperRatio ?? editorOf(catalog)?.secondaryRatio ?? 4,
         count: raw.count,
       };
     });
@@ -228,7 +260,7 @@ function buildSecondaryWeapons(
   return [
     {
       ...weapon,
-      perTrooperRatio: catalog?.editor?.secondaryRatio ?? 4,
+      perTrooperRatio: editorOf(catalog)?.secondaryRatio ?? 4,
       count: unit.secondaryWeaponCount,
     },
   ];

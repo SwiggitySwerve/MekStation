@@ -7,6 +7,8 @@ interface StatusItemProps {
   value: string | number;
   subValue?: string;
   status?: StatusLevel;
+  /** Hover text, e.g. why a value is unavailable. */
+  title?: string;
 }
 
 const STATUS_COLORS: Record<StatusLevel, string> = {
@@ -21,9 +23,10 @@ export function StatusItem({
   value,
   subValue,
   status = 'normal',
+  title,
 }: StatusItemProps): React.ReactElement {
   return (
-    <div className="flex flex-col items-center px-3 py-1">
+    <div className="flex flex-col items-center px-3 py-1" title={title}>
       <span className="text-text-theme-secondary text-[10px] tracking-wide uppercase">
         {label}
       </span>

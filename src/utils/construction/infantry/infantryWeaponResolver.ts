@@ -75,6 +75,19 @@ function fromEditor(entry: IInfantryWeaponEntry): IResolvedInfantryWeapon {
   };
 }
 
+/**
+ * An entry with neither damage nor range carries no weapon facts: the curated
+ * placeholders in `weapons/ballistic-other.json` (SMGs, sniper rifles). Every
+ * pinned InfantryWeapon has one or the other; the only one at damage 0,
+ * InfantryTAG, reaches 9 hexes.
+ */
+function hasWeaponFacts(
+  damage: number,
+  ranges: Readonly<Record<string, number>>,
+): boolean {
+  return damage > 0 || Object.values(ranges).some((range) => range > 0);
+}
+
 function catalogWeapon(key: string | undefined) {
   if (!key) return undefined;
   const entry = getEquipmentEntry(key);
@@ -83,7 +96,8 @@ function catalogWeapon(key: string | undefined) {
     allowed?.length === 1 &&
     allowed[0] === 'Infantry' &&
     typeof entry.damage === 'number' &&
-    entry.ranges
+    entry.ranges &&
+    hasWeaponFacts(entry.damage, entry.ranges)
     ? { entry, damage: entry.damage, ranges: entry.ranges }
     : undefined;
 }

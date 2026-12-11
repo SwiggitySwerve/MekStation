@@ -206,13 +206,18 @@ export interface IInfantryWeaponSheet {
    * non-negative number consumed by the infantry record sheet's
    * damage-per-trooper formula (MegaMek `Infantry.getDamagePerTrooper()`).
    * Distinct from the display `damage` field, which is a `1/divisor`
-   * string. An unresolvable weapon throws `UnresolvedInfantryWeaponError`.
+   * string. Absent, like the ranges, only for an `unresolved` weapon.
    */
-  readonly infantryDamage: number;
-  readonly minimumRange: number;
-  readonly shortRange: number;
-  readonly mediumRange: number;
-  readonly longRange: number;
+  readonly infantryDamage?: number;
+  readonly minimumRange?: number;
+  readonly shortRange?: number;
+  readonly mediumRange?: number;
+  readonly longRange?: number;
+  /**
+   * The `UnresolvedInfantryWeaponError` message for a reference the resolver
+   * could not resolve. The sheet names the weapon and prints no number for it.
+   */
+  readonly unresolved?: string;
   readonly ammoType?: string;
   readonly heat?: number;
   readonly special?: readonly string[];

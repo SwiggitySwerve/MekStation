@@ -69,6 +69,37 @@ describe('resolveInfantryWeapon', () => {
       );
   });
 
+  it('refuses a curated placeholder that has neither damage nor range', () => {
+    // weapons/ballistic-other.json carries 38 SMG and sniper rows at damage 0,
+    // ranges 0/0/0; pinned InfantrySMGBoudicca4.java has 0.27 / range 1.
+    for (const reference of [
+      { name: 'SMG (Boudicca-4)' },
+      { id: 'smg-boudicca-4' },
+      { id: 'sniper-rifle-barton-amr-standard' },
+    ])
+      expect(thrown(() => resolveInfantryWeapon(reference))).toBeInstanceOf(
+        UnresolvedInfantryWeaponError,
+      );
+  });
+
+  it('keeps pinned weapons with zero damage or zero range', () => {
+    // InfantrySupportTAGWeapon.java: damage 0, ranges 3/6/9 (8 catalog units).
+    expect(resolveInfantryWeapon({ id: 'infantrytag' })).toMatchObject({
+      id: 'infantrytag-registry',
+      infantryDamage: 0,
+      longRange: 9,
+    });
+    // A same-hex weapon: real damage, every range 0.
+    expect(resolveInfantryWeapon({ id: 'auto-pistol' })).toMatchObject({
+      id: 'auto-pistol-registry',
+      longRange: 0,
+    });
+    // Curated with its real damage (7 catalog units).
+    expect(
+      resolveInfantryWeapon({ id: 'sniper-rifle-hammel-marksman' }),
+    ).toMatchObject({ infantryDamage: 0.28 });
+  });
+
   it('names the reference it could not resolve', () => {
     const error = thrown(() =>
       resolveInfantryWeapon({ id: 'no-such-weapon', name: 'Phaser' }),

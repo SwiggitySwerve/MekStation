@@ -6,11 +6,14 @@
 reference (editor `inf-*` id or name, catalog id or name) into per-trooper
 damage, ranges and, for editor weapons only, the editor divisor and secondary
 ratio. The record sheet and the BV adapter both call it. Catalog infantry
-weapons are the equipment-catalog entries allowed only on infantry; their
-damage and ranges are generated from pinned MegaMek 48fcb2f64
-(`EquipmentFacts.java`). An unresolvable reference throws
-`UnresolvedInfantryWeaponError`. `INFANTRY_WEAPON_TABLE` stays the editor's
-option list. Source-fact BV prices weapons by name through
+weapons are the equipment-catalog entries allowed only on infantry that carry
+damage or a range; their damage and ranges are generated from pinned MegaMek
+48fcb2f64 (`EquipmentFacts.java`). Curated rows with damage 0 and every range
+0 are placeholders and do not resolve. An unresolvable reference throws
+`UnresolvedInfantryWeaponError`: BV and the BV dispatcher carry it to their
+callers, the editor shows BV unavailable with its message, and the record
+sheet marks the weapon (named, no numbers, damage row `-`) instead of failing.
+`INFANTRY_WEAPON_TABLE` stays the editor's option list. Source-fact BV prices weapons by name through
 `getInfantryBVWeapon` and does not use the editor divisor.
 
 `infantryBV.ts` owns platoon arithmetic. Field guns and bins use the shared

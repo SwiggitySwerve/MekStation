@@ -4,13 +4,17 @@
  * a rifle, and one weapon reference means the same weapon on both.
  */
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { createDefaultInfantryState } from '@/stores/infantryState';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
   computeInfantryBVFromState,
   type InfantryStateLike,
 } from '../infantryBVAdapter';
+import { UnresolvedInfantryWeaponError } from '../infantryWeaponResolver';
 
 function state(overrides: Partial<InfantryStateLike>): InfantryStateLike {
   return {
@@ -99,11 +103,30 @@ describe('infantry BV adapter weapon resolution', () => {
   it('refuses the same unresolvable reference on the sheet and in BV', () => {
     // A hyphenated slug matched the BV table but not the sheet.
     const ref = { primaryWeapon: 'machine-gun', primaryWeaponId: undefined };
-    expect(thrown(() => computeInfantryBVFromState(state(ref)))).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
+    const error = thrown(() => computeInfantryBVFromState(state(ref)));
+    expect(error).toBeInstanceOf(UnresolvedInfantryWeaponError);
+    // The sheet names the weapon and prints no number for it.
+    expect(sheetPrimary('machine-gun')).toEqual({
+      name: 'machine-gun',
+      damage: '-',
+      unresolved: (error as Error).message,
     });
-    expect(thrown(() => sheetPrimary('machine-gun'))).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
+  });
+
+  it('carries the named error through the BV dispatcher', () => {
+    const editorState = {
+      ...createDefaultInfantryState({ chassis: 'Imported Platoon' }),
+      primaryWeapon: 'Phaser',
+      primaryWeaponId: 'no-such-weapon',
+    };
+    const error = thrown(() =>
+      calculateBattleValueForUnit({ unitType: UnitType.INFANTRY, editorState }),
+    );
+    expect(error).toBeInstanceOf(UnresolvedInfantryWeaponError);
+    expect(error).toMatchObject({
+      message:
+        "Infantry weapon 'no-such-weapon' / 'Phaser' is not an editor or catalog infantry weapon",
+      reference: { id: 'no-such-weapon', name: 'Phaser' },
     });
   });
 });
