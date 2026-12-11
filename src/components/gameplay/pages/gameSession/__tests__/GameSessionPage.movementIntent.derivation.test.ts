@@ -171,6 +171,7 @@ describe('phase-3 hover preview re-anchor (3.2)', () => {
         capability,
         currentHeat: 0,
         consumedMp: 0,
+        startsMove: true,
       },
       cache,
     );
@@ -236,6 +237,7 @@ describe('phase-3 click-adds-waypoint (3.3)', () => {
         capability,
         currentHeat: 0,
         consumedMp: 0,
+        startsMove: true,
       },
       cache,
     );

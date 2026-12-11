@@ -91,6 +91,12 @@ export interface IRouteLegRequest {
   readonly currentHeat: number;
   /** MP already consumed by the composition so far (posture + prior legs). */
   readonly consumedMp: number;
+  /**
+   * True only for the move's first locomotion leg. A later leg's first hex is
+   * not the move's first step (MegaMek `MoveStep.evaluateFirstStep`), so a Run
+   * may not enter water there.
+   */
+  readonly startsMove: boolean;
   readonly movementContext?: IMovementCostContext;
   /** Opaque terrain-revision token; only affects memoization, never routing. */
   readonly terrainRevision?: number | string;
@@ -142,6 +148,7 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
     capability,
     currentHeat,
     consumedMp,
+    startsMove,
     movementContext,
   } = request;
 
@@ -165,14 +172,15 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
     maxCost: remainingMp,
     movementType: unitMovementType,
     context: movementContext,
+    startsMove,
   });
   if (!rawPath || rawPath.length < 2) return null;
 
   // The final facing is the direction of travel into the destination hex — the
   // pivot at `to`. The leg costs the per-hex terrain MP the projected envelope
-  // charges (`calculatePathMovementCost`, which prices the first step as the
-  // first step, as `findPath` does) plus the turning MP needed to arrive at
-  // that facing from the anchor's facing.
+  // charges (`calculatePathMovementCost`, which prices the move's first step
+  // as the first step, as `findPath` does) plus the turning MP needed to
+  // arrive at that facing from the anchor's facing.
   const finalFacing = facingForPathEnd(rawPath, from.facing);
   const mpCost =
     calculatePathMovementCost(
@@ -180,6 +188,7 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
       rawPath,
       unitMovementType,
       movementContext,
+      { startsMove },
     ) +
     calculateGroundPathTurningMpCost({
       path: rawPath,
@@ -237,6 +246,7 @@ export function routeLegMemoKey(request: IRouteLegRequest): string {
     request.from.facing,
     request.to.q,
     request.to.r,
+    request.startsMove,
   ].join(':');
 }
 
