@@ -62,6 +62,20 @@ test('a critical-slot notice change selects both editor-commit and unit-save-loa
   assert.ok(ids.includes('editor-commit') && ids.includes('unit-save-load'));
 });
 
+test("#3590's movement-rule change selects movement-rules", () => {
+  const { flows, specs } = flowSpecsForChanges(map, [
+    'src/utils/gameplay/movement/__tests__/intentRouting.test.ts',
+    'src/utils/gameplay/movement/intentRouting.ts',
+  ]);
+  assert.deepEqual(flows, [
+    {
+      id: 'movement-rules',
+      file: 'src/utils/gameplay/movement/intentRouting.ts',
+    },
+  ]);
+  assert.deepEqual(specs, specsOf('movement-rules'));
+});
+
 test('unmapped, test-only and docs-only changes select nothing', () => {
   for (const changed of [
     ['docs/audits/README.md'],
