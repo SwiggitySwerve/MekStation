@@ -2,6 +2,11 @@ import { build } from 'esbuild';
 import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
+import {
+  assertServerRuntimeGraphSafe,
+  SERVER_RUNTIME_GRAPH_ALLOWLIST,
+} from './server-runtime-graph-guard.mjs';
+
 const require = createRequire(import.meta.url);
 const {
   SERVER_RUNTIME_BUNDLE_DIR,
@@ -18,14 +23,26 @@ const {
  * @param {string} sourceDir directory holding the entries and tsconfig.json;
  *   hydration passes the image itself, so source maps name its own src/
  * @param {string} imageDir directory that receives server-runtime/
+ * @param {{
+ *   bundles?: Record<string, { entry: string, output: string }>,
+ *   allowlist?: { file: string, construct: string, reason: string }[],
+ * }} [options] fixture entries and allowlist in place of the real ones (tests only)
  * @returns {Promise<{ files: string[], externals: string[] }>} the written
  *   bundle paths, and the package requests the bundles leave external
  */
-export async function bundleServerRuntime(sourceDir, imageDir) {
+export async function bundleServerRuntime(
+  sourceDir,
+  imageDir,
+  {
+    bundles = SERVER_RUNTIME_BUNDLES,
+    allowlist = SERVER_RUNTIME_GRAPH_ALLOWLIST,
+  } = {},
+) {
   const outDir = path.join(imageDir, SERVER_RUNTIME_BUNDLE_DIR);
   const files = [];
   const externals = new Set();
-  for (const { entry, output } of Object.values(SERVER_RUNTIME_BUNDLES)) {
+  const inputs = new Set();
+  for (const { entry, output } of Object.values(bundles)) {
     const outfile = path.join(outDir, output);
     const { metafile, warnings } = await build({
       absWorkingDir: sourceDir,
@@ -56,6 +73,7 @@ export async function bundleServerRuntime(sourceDir, imageDir) {
           .join('; ')}`,
       );
     }
+    for (const input of Object.keys(metafile.inputs)) inputs.add(input);
     for (const { imports } of Object.values(metafile.outputs)) {
       for (const { path: request, external } of imports) {
         if (external && !isBuiltin(request)) externals.add(request);
@@ -63,5 +81,7 @@ export async function bundleServerRuntime(sourceDir, imageDir) {
     }
     files.push(outfile);
   }
+  // esbuild bundles these without a warning, but they change meaning once bundled.
+  assertServerRuntimeGraphSafe(sourceDir, [...inputs], allowlist);
   return { files, externals: [...externals].sort() };
 }

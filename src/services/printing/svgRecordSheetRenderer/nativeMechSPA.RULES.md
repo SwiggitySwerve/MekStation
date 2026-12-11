@@ -22,7 +22,8 @@ Pinned MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`:
   wrap on literal spaces with italic metrics, retain delimiter spaces, emit an
   unbroken overwide token whole. No clipping, truncation, line cap or additional
   shrink. Long lists can overflow below the native rectangle; this is accepted
-  upstream behavior, not a containment guarantee.
+  upstream behavior, not a containment guarantee. The loop is
+  `multilineText.wrapMultilineText` without `breakWords`.
 - [PrintMek.java:112-131](https://github.com/MegaMek/megameklab/blob/62bf19360382049e2e6a1e8f24e859e27bdc5878/megameklab/src/megameklab/printing/PrintMek.java#L112):
   quad Mechs select `mek_quad_default.svg` (or `_toheat` when configured).
   `writeTextFields` at line287 calls the common PrintEntity fitting path.

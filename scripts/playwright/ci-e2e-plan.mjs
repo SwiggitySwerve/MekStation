@@ -305,7 +305,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   for (const test of tests)
     fileCounts.set(test.file, (fileCounts.get(test.file) ?? 0) + 1);
   const groups = new Map();
-  let unknown = 0;
+  const unknownKeys = [];
   for (const test of tests) {
     const suite = suiteFor(test, suites);
     // Keep file-level suites (data, nightly) intact; gates and library-smoke
@@ -334,7 +334,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     // so they weigh nothing instead of the largest recorded weight.
     if (rawDuration === undefined && test.expectedStatus === 'skipped')
       rawDuration = 0;
-    if (rawDuration === undefined) unknown++;
+    if (rawDuration === undefined) unknownKeys.push(test.key);
     group.tests.push(test);
     // Weigh by effective wall-clock duration (raw test time divided by the
     // suite's worker count) so 1-worker gate files balance evenly across shards
@@ -371,9 +371,27 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     version: 1,
     censusHash: censusHash(tests),
     count: tests.length,
-    unknown,
+    unknown: unknownKeys.length,
+    unknownKeys: unknownKeys.sort(compare),
     shards,
   };
+}
+
+/**
+ * One GitHub warning naming the tests that took the fallback weight, or
+ * undefined when none did. With files kept whole (Nightly), a few of them can
+ * unbalance every shard. A warning only: the plan and the run are unchanged.
+ */
+export function unknownWeightWarning(plan, source, limit = 20) {
+  const keys = plan.unknownKeys;
+  if (!keys.length) return undefined;
+  const shown = keys.slice(0, limit);
+  if (keys.length > limit) shown.push(`... and ${keys.length - limit} more`);
+  // Workflow-command data escaping; a test key cannot hold CR or LF.
+  const lines = shown.map((line) => line.replaceAll('%', '%25'));
+  const count = keys.length === 1 ? '1 test has' : `${keys.length} tests have`;
+  const weigh = keys.length === 1 ? 'weighs' : 'weigh';
+  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the largest recorded one:%0A${lines.join('%0A')}`;
 }
 
 export function assertSameTests(expected, observed) {

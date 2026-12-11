@@ -124,6 +124,20 @@ export async function expectClickable(
 // inventory declares, not only the hex map).
 // ============================================================================
 
+/** Options for {@link expectNonBlankRender}. */
+export interface NonBlankRenderOptions {
+  /**
+   * Elements painted over the locator that are not the surface under test
+   * (control rows, legends, the app top bar). They are filled with flat grey
+   * (#808080: zero channel spread) before measuring, so they add one colour
+   * and no contrasted pixels. Without a mask, high-contrast chrome inside the
+   * locator's box can pass a blank surface on its own.
+   */
+  readonly mask?: readonly Locator[];
+  /** Contrasted pixels the render must exceed. Default 150. */
+  readonly minContrastedPixels?: number;
+}
+
 /**
  * Assert a canvas-like locator renders more than a flat color -- catches a
  * canvas/SVG surface that mounted but never painted (blank/flat-color
@@ -131,11 +145,18 @@ export async function expectClickable(
  * screenshot-diff-free by design). Retries up to 3 times with a short
  * settle delay because canvas paints can lag one animation frame behind
  * `toBeVisible`.
+ *
+ * The screenshot is of the locator's box, so it also captures whatever is
+ * painted over it. Pass `mask` (for the hex map: {@link hexMapNonBoardMask})
+ * so only the surface itself is measured; a masked surface may need a lower
+ * `minContrastedPixels` than the default 150.
  */
 export async function expectNonBlankRender(
   locator: Locator,
   label: string,
+  options: NonBlankRenderOptions = {},
 ): Promise<void> {
+  const minContrastedPixels = options.minContrastedPixels ?? 150;
   let lastMetrics:
     | {
         readonly quantizedColorCount: number;
@@ -147,11 +168,15 @@ export async function expectNonBlankRender(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       await expect(locator).toBeVisible();
-      const screenshot = await locator.screenshot({ animations: 'disabled' });
+      const screenshot = await locator.screenshot({
+        animations: 'disabled',
+        mask: options.mask ? [...options.mask] : undefined,
+        maskColor: '#808080',
+      });
       lastMetrics = await measureRenderedContrast(screenshot);
       if (
         lastMetrics.quantizedColorCount > 8 &&
-        lastMetrics.contrastedPixels > 150
+        lastMetrics.contrastedPixels > minContrastedPixels
       ) {
         return;
       }
@@ -170,7 +195,36 @@ export async function expectNonBlankRender(
   expect(
     lastMetrics.contrastedPixels,
     `${label} should contain visible terrain/token/overlay contrast`,
-  ).toBeGreaterThan(150);
+  ).toBeGreaterThan(minContrastedPixels);
+}
+
+/**
+ * Mask for {@link expectNonBlankRender} on the tactical map's
+ * `hex-map-container`: everything painted over the board that is not the
+ * board. That is the map's overlays and the app top bar, which the
+ * container's box can reach under when the page is scrolled. The overlays
+ * are every `data-map-fit-inset` element, plus the hint badge and control
+ * row by test id (they carry those ids from before the attribute existed),
+ * the minimap, the MP legend and hover tooltips.
+ *
+ * A yielded minimap (`data-minimap-yielded`: `visibility:hidden` in a short
+ * map panel) is left out. Playwright masks an element's box even when it is
+ * hidden, so masking it would blank the board beneath it.
+ */
+export function hexMapNonBoardMask(container: Locator): Locator[] {
+  return [
+    container.locator(
+      [
+        '[data-map-fit-inset]',
+        '[data-testid="hotkey-hint-badge"]',
+        '[data-testid="zoom-controls"]',
+        '[data-testid="minimap"]:not([data-minimap-yielded])',
+        '[data-testid="mp-legend"]',
+        '[data-testid$="-tooltip"]',
+      ].join(', '),
+    ),
+    container.page().getByTestId('app-top-bar'),
+  ];
 }
 
 /**
