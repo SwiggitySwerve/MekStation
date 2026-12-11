@@ -400,6 +400,8 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
     const latestState = track(latestLoad);
     await answer(older);
     const settledWhileLatestOut = olderState.settled;
+    // The older list applied, but the latest load still owns the spinner.
+    const loadingWhileLatestOut = usePilotStore.getState().isLoading;
 
     // The bound expires: the store's abort timeout for the latest load fires.
     timeouts
@@ -409,6 +411,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
 
     expect({
       settledWhileLatestOut,
+      loadingWhileLatestOut,
       olderSettled: olderState.settled,
       latestSettled: latestState.settled,
       error: usePilotStore.getState().error,
@@ -421,6 +424,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
         .map((t) => t.ms),
     }).toEqual({
       settledWhileLatestOut: false,
+      loadingWhileLatestOut: true,
       olderSettled: true,
       latestSettled: true,
       error: 'signal timed out',
