@@ -1,6 +1,7 @@
 import type { ISPASectionData } from '../recordsheet/spaSection';
 
 import { SVG_NS } from './constants';
+import { wrapMultilineText } from './multilineText';
 
 /**
  * Single-pilot biped/quad/LAM placement, not a new SPA resolver or crew-slot model.
@@ -32,7 +33,7 @@ export function renderNativeMechSPASection(
     context.font = `${italic ? 'italic ' : ''}${size}px ${fontFamily}`;
     return context.measureText(text).width;
   };
-  let remaining = `Abilities: ${block.entries.map((entry) => entry.headline).join(', ')}`;
+  const remaining = `Abilities: ${block.entries.map((entry) => entry.headline).join(', ')}`;
   // Preserve the source's float arithmetic before double-precision line spacing.
   let fontSize = Math.fround(Math.fround(6.76) * Math.fround(0.9));
   if (measure(remaining, fontSize) > width) {
@@ -65,24 +66,8 @@ export function renderNativeMechSPASection(
 
   // Literal delimiter algorithm: emitted lines retain the trailing space.
   // An overwide token without delimiters is emitted whole, exactly as upstream.
-  let pos = 0;
-  while (remaining.trim().length) {
-    if (measure(remaining, fontSize, true) <= width) {
-      append(remaining);
-      return;
-    }
-    const index = remaining.substring(pos).indexOf(' ');
-    if (index < 0 && pos === 0) {
-      append(remaining);
-      return;
-    }
-    const subText = remaining.substring(0, pos + index);
-    if (index < 0 || (measure(subText, fontSize, true) > width && pos > 0)) {
-      append(remaining.substring(0, pos));
-      remaining = remaining.substring(pos);
-      pos = 0;
-    } else {
-      pos += index + 1;
-    }
-  }
+  for (const line of wrapMultilineText(remaining, width, (text) =>
+    measure(text, fontSize, true),
+  ))
+    append(line);
 }
