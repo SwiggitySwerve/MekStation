@@ -261,24 +261,43 @@ export interface BlkIntLine {
 /**
  * A message about one BLK source line in MTF's form (mtfLineError): its file
  * line number, its JSON-quoted text and the rule. Separators other than the
- * space and format characters such as a BOM are escaped too, so no character
+ * space, control characters such as NEL and DEL that JSON quoting leaves raw,
+ * and format characters such as a BOM are escaped too, so no character
  * MegaMek refused is invisible.
  */
 export function blkLineMessage(
   line: { readonly number: number; readonly text: string },
   rule: string,
 ): string {
-  const text = JSON.stringify(line.text).replace(/[\p{Z}\p{Cf}]/gu, (char) =>
-    char === ' '
-      ? char
-      : char
-          .split('')
-          .map(
-            (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
-          )
-          .join(''),
+  const text = JSON.stringify(line.text).replace(
+    /[\p{Z}\p{Cc}\p{Cf}]/gu,
+    (char) =>
+      char === ' '
+        ? char
+        : char
+            .split('')
+            .map(
+              (unit) =>
+                `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
+            )
+            .join(''),
   );
   return `line ${line.number} ${text}: ${rule}`;
+}
+
+/**
+ * The rule text for an armor line Integer.parseInt refuses, given the block's
+ * values. MegaMek's infantry loader never reads the armor block.
+ */
+export function blkArmorRefusedRule(
+  unitType: UnitType,
+  armor: readonly number[],
+): string {
+  const effect =
+    unitType === UnitType.INFANTRY
+      ? 'MegaMek never reads an infantry armor block, and MekStation skips the line'
+      : 'MegaMek skips the line, moves later values up and zeroes the first value if one was read before it';
+  return `armor is not an integer; ${effect}, reading [${armor.join(', ')}]`;
 }
 
 export interface BlkIntBlock {

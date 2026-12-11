@@ -7,7 +7,11 @@
  * Observations: BlkArmorInt.pinned-cases.json.
  */
 import { BlkParserService } from '../BlkParserService';
-import { BLK_ARMOR_CASES, blkArmorCaseText } from './BlkArmorInt.test-helpers';
+import {
+  BLK_ARMOR_CASES,
+  blkArmorCaseText,
+  blkInfantryArmorText,
+} from './BlkArmorInt.test-helpers';
 
 const parser = new BlkParserService();
 
@@ -82,6 +86,26 @@ describe('BLK armor block', () => {
     ]);
   });
 
+  it('shows control characters that JSON quoting leaves raw', () => {
+    const tank = firstArmorLine('tank');
+    expect(
+      parse('tank', ['11', '12\u0085', '13\u007f', '14', '15']).warnings.map(
+        (warning) => warning.split(':')[0],
+      ),
+    ).toEqual([`line ${tank + 1} "12\\u0085"`, `line ${tank + 2} "13\\u007f"`]);
+  });
+
+  it('says MegaMek ignores an infantry armor block', () => {
+    const text = blkInfantryArmorText(['abc', '12']);
+    const result = parser.parse(text);
+    if (!result.success) throw new Error(result.error.errors.join('; '));
+    expect(
+      result.data.warnings.filter((warning) => warning.includes('"abc"')),
+    ).toEqual([
+      `line ${text.split('\n').indexOf('abc') + 1} "abc": armor is not an integer; MegaMek never reads an infantry armor block, and MekStation skips the line, reading [12, 0]`,
+    ]);
+  });
+
   it('lists negative armor for importers that refuse it, by line', () => {
     const tank = firstArmorLine('tank');
     const data = parse('tank', ['11', '-12', '13', '-0', '15']);
@@ -108,6 +132,9 @@ describe('BLK armor block', () => {
     'ctrl_line_mid',
     'idsp_line_mid',
     'lone_cr_mid',
+    'fs_line_mid',
+    'idsp_fs_us_line_mid',
+    'comment_ws_mid',
   ])('adds no warning for %s', (name) => {
     const c = BLK_ARMOR_CASES.find(
       (row) => row.family === 'tank' && row.case === name,

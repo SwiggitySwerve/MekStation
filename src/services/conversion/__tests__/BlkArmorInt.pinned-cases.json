@@ -1,7 +1,7 @@
 {
   "megaMekCommit": "48fcb2f64a1b3f2d575707ce5653dad64927b587",
   "mmDataCommit": "50f7efef0c9f775b0258f8283525ed4f906e1985",
-  "authority": "MegaMek BuildingBlock.readInputStream + getDataAsInt and MekFileParser.getEntity, probe parity-lane/w2329-fix-r1/probe (BlkArmorProbe.java)",
+  "authority": "MegaMek BuildingBlock.readInputStream + getDataAsInt and MekFileParser.getEntity, probe parity-lane/w2329-fix-r2/probe (BlkArmorProbe.java)",
   "regenerate": [
     "git -C <mm-data> archive 50f7efef data/mekfiles | tar -x -C <mmdata>",
     "python -B make_cases.py <mmdata>/data/mekfiles cases",
@@ -125,6 +125,14 @@
     },
     {
       "family": "tank",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -181,6 +189,22 @@
     },
     {
       "family": "tank",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -194,6 +218,21 @@
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "idsp_fs_us_line_mid",
+      "lines": [
+        "11",
+        "\u3000\u001c\u001d\u001e\u001f\u3000",
+        "12",
+        "13",
+        "14",
+        "15"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
     },
     {
       "family": "tank",
@@ -271,6 +310,14 @@
       "family": "tank",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
@@ -405,6 +452,14 @@
     },
     {
       "family": "vtol",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -461,6 +516,22 @@
     },
     {
       "family": "vtol",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -474,6 +545,21 @@
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "idsp_fs_us_line_mid",
+      "lines": [
+        "11",
+        "\u3000\u001c\u001d\u001e\u001f\u3000",
+        "12",
+        "13",
+        "14",
+        "15"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
     },
     {
       "family": "vtol",
@@ -551,6 +637,14 @@
       "family": "vtol",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
@@ -685,6 +779,14 @@
     },
     {
       "family": "supporttank",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -741,6 +843,22 @@
     },
     {
       "family": "supporttank",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -754,6 +872,14 @@
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
     },
     {
       "family": "supporttank",
@@ -831,6 +957,14 @@
       "family": "supporttank",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
@@ -965,6 +1099,23 @@
     },
     {
       "family": "largesupport",
+      "case": "comment_ws_mid",
+      "lines": [
+        "11",
+        " \t# indented comment",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14", "15", "16", "17"],
       "javaArmor": [11, 12, 13, 14, 15, 16, 17],
@@ -1021,6 +1172,22 @@
     },
     {
       "family": "largesupport",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14", "15", "16", "17"],
       "javaArmor": [11, 12, 13, 14, 15, 16, 17],
@@ -1034,6 +1201,23 @@
       "javaArmor": [0, 13, 14, 15, 16, 17, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "idsp_fs_us_line_mid",
+      "lines": [
+        "11",
+        "\u3000\u001c\u001d\u001e\u001f\u3000",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
     },
     {
       "family": "largesupport",
@@ -1111,6 +1295,14 @@
       "family": "largesupport",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14", "15", "16", "17"],
       "javaArmor": [0, 13, 14, 15, 16, 17, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
@@ -1245,6 +1437,14 @@
     },
     {
       "family": "supportvtol",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -1301,6 +1501,22 @@
     },
     {
       "family": "supportvtol",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
@@ -1314,6 +1530,21 @@
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "idsp_fs_us_line_mid",
+      "lines": [
+        "11",
+        "\u3000\u001c\u001d\u001e\u001f\u3000",
+        "12",
+        "13",
+        "14",
+        "15"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
     },
     {
       "family": "supportvtol",
@@ -1391,6 +1622,14 @@
       "family": "supportvtol",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
@@ -1525,6 +1764,14 @@
     },
     {
       "family": "asf",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -1581,6 +1828,22 @@
     },
     {
       "family": "asf",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -1594,6 +1857,14 @@
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
     },
     {
       "family": "asf",
@@ -1671,6 +1942,14 @@
       "family": "asf",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
@@ -1805,6 +2084,14 @@
     },
     {
       "family": "convfighter",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -1861,6 +2148,22 @@
     },
     {
       "family": "convfighter",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -1874,6 +2177,14 @@
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
     },
     {
       "family": "convfighter",
@@ -1951,6 +2262,14 @@
       "family": "convfighter",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
@@ -2085,6 +2404,14 @@
     },
     {
       "family": "fws",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -2141,6 +2468,22 @@
     },
     {
       "family": "fws",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -2154,6 +2497,14 @@
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
     },
     {
       "family": "fws",
@@ -2231,6 +2582,14 @@
       "family": "fws",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
@@ -2365,6 +2724,14 @@
     },
     {
       "family": "smallcraft",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -2421,6 +2788,22 @@
     },
     {
       "family": "smallcraft",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
@@ -2434,6 +2817,14 @@
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
     },
     {
       "family": "smallcraft",
@@ -2511,6 +2902,14 @@
       "family": "smallcraft",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
@@ -2637,6 +3036,14 @@
     },
     {
       "family": "ba",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment"],
+      "javaArmor": [11],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=11;Trooper 2=11;Trooper 3=11;Trooper 4=11"
+    },
+    {
+      "family": "ba",
       "case": "ctrl_lead_mid",
       "lines": ["\u000112"],
       "javaArmor": [12],
@@ -2693,6 +3100,22 @@
     },
     {
       "family": "ba",
+      "case": "figsp_only_mid",
+      "lines": ["\u2007"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c"],
+      "javaArmor": [11],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=11;Trooper 2=11;Trooper 3=11;Trooper 4=11"
+    },
+    {
+      "family": "ba",
       "case": "fullwidth_mid",
       "lines": ["１２"],
       "javaArmor": [12],
@@ -2706,6 +3129,14 @@
       "javaArmor": [0],
       "javaOutcome": "LOADED",
       "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "idsp_fs_us_line_mid",
+      "lines": ["11", "\u3000\u001c\u001d\u001e\u001f\u3000"],
+      "javaArmor": [11],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=11;Trooper 2=11;Trooper 3=11;Trooper 4=11"
     },
     {
       "family": "ba",
@@ -2775,6 +3206,14 @@
       "family": "ba",
       "case": "nbsp_trail_mid",
       "lines": ["12\u00a0"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "nnbsp_only_mid",
+      "lines": ["\u202f"],
       "javaArmor": [0],
       "javaOutcome": "LOADED",
       "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
@@ -2901,6 +3340,14 @@
     },
     {
       "family": "proto",
+      "case": "comment_ws_mid",
+      "lines": ["11", " \t# indented comment", "12", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
       "case": "ctrl_lead_mid",
       "lines": ["11", "\u000112", "13", "14", "15", "16"],
       "javaArmor": [11, 12, 13, 14, 15, 16],
@@ -2957,6 +3404,22 @@
     },
     {
       "family": "proto",
+      "case": "figsp_only_mid",
+      "lines": ["11", "\u2007", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "fs_line_mid",
+      "lines": ["11", "\u001c", "12", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
       "case": "fullwidth_mid",
       "lines": ["11", "１２", "13", "14", "15", "16"],
       "javaArmor": [11, 12, 13, 14, 15, 16],
@@ -2970,6 +3433,22 @@
       "javaArmor": [0, 13, 14, 15, 16, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "idsp_fs_us_line_mid",
+      "lines": [
+        "11",
+        "\u3000\u001c\u001d\u001e\u001f\u3000",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
     },
     {
       "family": "proto",
@@ -3047,6 +3526,14 @@
       "family": "proto",
       "case": "nbsp_trail_mid",
       "lines": ["11", "12\u00a0", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "nnbsp_only_mid",
+      "lines": ["11", "\u202f", "13", "14", "15", "16"],
       "javaArmor": [0, 13, 14, 15, 16, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"

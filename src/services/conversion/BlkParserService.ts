@@ -29,6 +29,7 @@ import {
 } from '../core/createSingleton';
 import { parseBlkEngineTag } from './blkEngineIdentity';
 import {
+  blkArmorRefusedRule,
   blkLineMessage,
   extractBlkSource,
   getBlkString,
@@ -110,10 +111,7 @@ export class BlkParserService {
       for (const line of armorBlock?.lines ?? []) {
         if (line.value === undefined)
           warnings.push(
-            blkLineMessage(
-              line,
-              `armor is not an integer; MegaMek skips the line, moves later values up and zeroes the first value if one was read before it, reading [${armor.join(', ')}]`,
-            ),
+            blkLineMessage(line, blkArmorRefusedRule(mappedUnitType, armor)),
           );
         else if (line.value < 0)
           armorBelowZero.push(

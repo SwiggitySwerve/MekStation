@@ -34,9 +34,11 @@ parser loads the same values and adds one warning per refused line, in the
 MTF line-message form (`mtfLineError`): `line N "<value>": <rule>`. `N` is
 the line number in the file, counting comment and blank lines and each lone
 carriage return. The value is JSON-quoted, and separators other than the
-space and format characters such as a BOM are escaped, so `"12 "` shows
-its no-break space. The fill is a MegaMek quirk with no product value. It is
-matched under the owner's standing ruling for proven pinned-Java parity.
+space, control characters such as NEL and DEL, and format characters such as
+a BOM are escaped, so `"12 "` shows its no-break space. MegaMek's
+infantry loader never reads `<armor>`, so an infantry warning says MegaMek
+ignores the block rather than describing its fill. The fill is a MegaMek
+quirk with no product value. It is matched under the owner's standing ruling for proven pinned-Java parity.
 
 ## Declared deviations
 
@@ -48,13 +50,27 @@ matched under the owner's standing ruling for proven pinned-Java parity.
   refuses them before the contract would. Infantry is exempt: MegaMek's
   infantry loader never reads `<armor>` and the infantry contract has no
   minimum, so it keeps loading as before.
-- **Block length and a missing block** (row 2.3.57). MegaMek refuses an armor
-  array of the wrong length for the family and a missing block. MekStation
+- **Block length and a block MegaMek does not find** (row 2.3.57: refuse an
+  armor block MegaMek does not find). MegaMek refuses an armor array of the
+  wrong length for the family and an armor block it does not find. MekStation
   loads them (vehicles with a diagnostic). A length change that drops or adds
   a turret can also surface in MegaMek as `Error loading unit quirks!`.
+- **Block delimiting** (row 2.3.72 W2.3-blkblockdelimiting). Pinned
+  `BuildingBlock.java:135-196` finds a block by line: the start is the first
+  line that is `<armor>` after `String.trim`, ignoring case, and the end is
+  the first such `</armor>` line, so each tag must stand alone on its line.
+  MekStation finds blocks with a case-sensitive regex over the text, where the
+  last match wins and text on a tag's line belongs to the block. So
+  `<ARMOR>`, `<armor>` closed by `</Armor>`, a second `<armor>` block, and a
+  value on a tag line read differently, and a file with only carriage-return
+  line ends does not parse outside ProtoMek. One case changed in this row: a no-break space
+  after `<armor>` on its line, a block MegaMek does not find, now adds one
+  refused slot and a warning; before, MekStation read the values without the
+  slot. Neither matched MegaMek before or after. The fix belongs in the shared
+  block finder, under 2.3.72.
 
 Evidence: `__tests__/BlkArmorInt.pinned-cases.json` holds pinned-Java
-observations for 382 armor blocks across 11 BLK families. Its `regenerate`
+observations for 437 armor blocks across 11 BLK families. Its `regenerate`
 field lists the commands that rebuild it.
 
 Other numeric tags still use `parseBlkNumber` (`parseFloat`) and are not yet

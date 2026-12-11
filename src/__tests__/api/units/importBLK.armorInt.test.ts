@@ -13,6 +13,7 @@ import {
   BLK_ARMOR_CASES,
   BLK_ARMOR_LENGTH_CASES,
   blkArmorCaseText,
+  blkInfantryArmorText,
 } from '@/services/conversion/__tests__/BlkArmorInt.test-helpers';
 import {
   getSQLiteService,
@@ -99,6 +100,18 @@ it.each(
   expect(parseImportResponse(res).error?.message).toBe(
     `line ${line} "-12": MegaMek loads negative armor; MekStation refuses armor below 0`,
   );
+});
+
+// Pinned BLKInfantryFile and BLKFile never read "armor", so MegaMek loads an
+// infantry unit whatever its armor block holds; the import is not refused.
+it('imports infantry with negative armor, as MegaMek ignores the block', async () => {
+  const res = await post(blkInfantryArmorText(['-12']));
+  expect(res._getStatusCode()).toBe(201);
+  const id = parseImportResponse(res).data?.unitId;
+  if (!id) throw new Error('Expected saved custom identity');
+  const record = getUnitRepository().getById(id);
+  if (!record) throw new Error('Expected saved record');
+  expect(JSON.parse(record.data)).toMatchObject({ armorPerTrooper: -12 });
 });
 
 it('keeps the later tank locations in place after a non-numeric token', async () => {

@@ -3,6 +3,8 @@
  * BuildingBlock.getDataAsInt("armor") and MekFileParser.getEntity for one
  * mm-data 50f7efef source per BLK family, with the armor block varied.
  */
+import mixedTechnology from '@/services/units/__tests__/fixtures/mixed-blk-technology.pinned.json';
+
 import pinned from './BlkArmorInt.pinned-cases.json';
 
 export interface BlkArmorCase {
@@ -38,4 +40,16 @@ export function blkArmorCaseText(
       ? ''
       : `<armor>\n${lines.map((line) => `${line}\n`).join('')}</armor>\n`,
   );
+}
+
+/**
+ * A pinned mm-data 50f7efef infantry source with an armor block added. Pinned
+ * BLKInfantryFile and BLKFile never read "armor", so MegaMek ignores it.
+ */
+export function blkInfantryArmorText(lines: readonly string[]): string {
+  const source = mixedTechnology.fixtures.find(
+    (row) => row.unitType === 'Infantry',
+  );
+  if (!source) throw new Error('Missing pinned infantry fixture');
+  return `${source.blk}<armor>\n${lines.map((line) => `${line}\n`).join('')}</armor>\n`;
 }
