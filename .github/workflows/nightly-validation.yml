@@ -313,6 +313,16 @@ jobs:
   # (b) coverage instrumentation distorts their wall-clock budgets.
   # The thresholds in jest.config.js are calibrated against exactly
   # this surface.
+  #
+  # Row 2.3.76: this job was the Nightly's long pole (1,236-2,003 s).
+  # It now restores its own Jest transform cache, which holds the
+  # coverage-instrumented transforms (the unit shards' cache holds
+  # uninstrumented ones under a different config, so it cannot hit).
+  # Entries are keyed by file content, transformer config and the
+  # instrument flag, so a restored entry never stands in for changed
+  # source; one snapshot is saved per UTC day, like the unit shards'.
+  # It also uses 4 workers on the 4 vCPUs, as the unit shards do,
+  # instead of Jest's default of 3. Same tests, same thresholds.
   # ---------------------------------------------------------------
   coverage:
     name: Coverage Thresholds
@@ -329,10 +339,30 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Pick the Jest transform cache day
+        id: jest-transform-day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore coverage Jest transform cache
+        id: jest-transform
+        uses: actions/cache/restore@v5
+        with:
+          path: .jest-cache
+          key: ${{ runner.os }}-jest-coverage-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ steps.jest-transform-day.outputs.day }}
+          restore-keys: |
+            ${{ runner.os }}-jest-coverage-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-
+
       - name: Run unit tests with coverage thresholds
-        run: npx jest --selectProjects unit --ci --coverage
+        run: npx jest --selectProjects unit --ci --coverage --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+
+      - name: Save coverage Jest transform cache
+        if: ${{ !cancelled() && steps.jest-transform.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .jest-cache
+          key: ${{ runner.os }}-jest-coverage-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ steps.jest-transform-day.outputs.day }}
 
       - name: Upload coverage report
         if: always()
