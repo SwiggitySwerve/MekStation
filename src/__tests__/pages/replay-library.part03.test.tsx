@@ -293,7 +293,10 @@ describe('ReplayLibraryPage', () => {
           json: () => Promise.resolve({ entries, total: entries.length }),
         });
       }
-      if (url === '/api/replay-library/encounter/enc-watch-1') {
+      if (
+        url ===
+        '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=2'
+      ) {
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -324,6 +327,48 @@ describe('ReplayLibraryPage', () => {
       (call: ReadonlyArray<unknown>) => call[0],
     );
     expect(calledUrls).toContain('/api/replay-library');
-    expect(calledUrls).toContain('/api/replay-library/encounter/enc-watch-1');
+    expect(calledUrls).toContain(
+      '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=2',
+    );
+  });
+
+  // Row 2.1.7: the load route answers 409 reload-required for a log
+  // stamped above the requester's reader maximum. The page's non-OK
+  // branch is unchanged since v2.1.3, so a v2.1.3 tab shows this too.
+  it('shows the existing load-failure card on a 409 reload-required answer', async () => {
+    const entries = [makeEncounterEntry({ id: 'enc-gated-1' })];
+    fetchMock = jest.fn().mockImplementation((url: string) => {
+      if (url === '/api/replay-library') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ entries, total: entries.length }),
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 409,
+        json: () =>
+          Promise.resolve({
+            error: 'reload-required: Reload this tab to open this match.',
+          }),
+      });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await renderLibrary();
+    await waitFor(() => {
+      expect(screen.getByTestId('replay-row-enc-gated-1')).toBeInTheDocument();
+    });
+    await act(async () => {
+      screen.getByTestId('replay-watch-enc-gated-1').click();
+    });
+
+    expect(await screen.findByTestId('replay-viewer-error')).toHaveTextContent(
+      'Failed to load replay events',
+    );
+    expect(
+      screen.queryByTestId('quickgame-replay-panel-mock'),
+    ).not.toBeInTheDocument();
   });
 });

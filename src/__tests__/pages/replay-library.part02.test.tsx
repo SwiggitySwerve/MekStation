@@ -253,7 +253,9 @@ describe('ReplayLibraryPage', () => {
           json: () => Promise.resolve({ entries, total: entries.length }),
         });
       }
-      if (url === '/api/replay-library/quick/quick-9') {
+      if (
+        url === '/api/replay-library/quick/quick-9?replayFidelityReaderMax=2'
+      ) {
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -293,7 +295,9 @@ describe('ReplayLibraryPage', () => {
       (call: ReadonlyArray<unknown>) => call[0],
     );
     expect(calledUrls).toContain('/api/replay-library');
-    expect(calledUrls).toContain('/api/replay-library/quick/quick-9');
+    expect(calledUrls).toContain(
+      '/api/replay-library/quick/quick-9?replayFidelityReaderMax=2',
+    );
 
     // Back button returns to the list.
     expect(screen.getByTestId('back-to-library')).toBeInTheDocument();
