@@ -60,7 +60,8 @@ export interface IRecordSheetHeader {
   readonly era: string;
   readonly role?: string;
   readonly engineDescription?: string;
-  readonly battleValue: number;
+  /** Absent means unknown (failed or missing); never substitute 0 for unknown. */
+  readonly battleValue?: number;
   /** C-bills. Absent means not calculated; never substitute 0 for unknown. */
   readonly cost?: number;
 }

@@ -20,6 +20,7 @@ import type {
 
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
+import { formatSheetBattleValue } from '../battleValueText';
 import {
   AEROSPACE_TEMPLATE_IDS,
   VEHICLE_TEMPLATE_IDS,
@@ -121,7 +122,7 @@ export function bindAerospace(
     [AEROSPACE_TEMPLATE_IDS.techBase]: header.techBase,
     [AEROSPACE_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [AEROSPACE_TEMPLATE_IDS.role]: header.role ?? '',
-    [AEROSPACE_TEMPLATE_IDS.bv]: header.battleValue.toLocaleString(),
+    [AEROSPACE_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     // MML PrintEntity.drawArmor: BAR armor prints "BAR: <rating>" as the type.
     [AEROSPACE_TEMPLATE_IDS.armorType]:
       data.barRating !== undefined ? `BAR: ${data.barRating}` : data.armorType,

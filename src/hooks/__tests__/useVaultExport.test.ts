@@ -6,6 +6,7 @@
  */
 
 import { renderHook, act } from '@testing-library/react';
+import { StrictMode } from 'react';
 
 import {
   cleanupVaultExportTest,
@@ -119,6 +120,8 @@ describe('useVaultExport', () => {
           description: options.description,
           tags: options.tags,
         }),
+        // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -235,6 +238,156 @@ describe('useVaultExport', () => {
       });
 
       expect(result.current.error).toBeNull();
+    });
+  });
+
+  // W2.2-vaultsignpageleave: no bundle can reach a user who has left.
+  describe('unmount mid-sign', () => {
+    it('aborts the sign request and reports the export cancelled', async () => {
+      let releaseSign: () => void = () => undefined;
+      let signal: AbortSignal | undefined;
+      mockFetch.mockImplementation(
+        (_url: string, init?: RequestInit) =>
+          new Promise((resolve, reject) => {
+            signal = init?.signal ?? undefined;
+            releaseSign = () =>
+              resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    success: true,
+                    bundle: createMockBundle(),
+                  }),
+              });
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      );
+      const { result, unmount } = renderHook(() => useVaultExport());
+
+      let pending: Promise<unknown> = Promise.resolve();
+      act(() => {
+        pending = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      unmount();
+      releaseSign();
+
+      await expect(pending).resolves.toEqual({
+        success: false,
+        error: { message: 'Export cancelled', cancelled: true },
+      });
+      expect(signal?.aborted).toBe(true);
+    });
+
+    // Signs the test releases by hand; an aborted one rejects like fetch.
+    function heldSigns(): {
+      signal?: AbortSignal;
+      resolve: (v: unknown) => void;
+    }[] {
+      const calls: { signal?: AbortSignal; resolve: (v: unknown) => void }[] =
+        [];
+      mockFetch.mockImplementation(
+        (_url: string, init?: RequestInit) =>
+          new Promise((resolve, reject) => {
+            const signal = init?.signal ?? undefined;
+            calls.push({ signal, resolve });
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      );
+      return calls;
+    }
+    const signed = () => ({
+      ok: true,
+      json: () =>
+        Promise.resolve({ success: true, bundle: createMockBundle() }),
+    });
+
+    it('never aborts a sign across an in-page remount (StrictMode)', async () => {
+      const calls = heldSigns();
+      const { result, rerender } = renderHook(() => useVaultExport(), {
+        wrapper: StrictMode,
+      });
+      let pending: Promise<unknown> = Promise.resolve();
+      act(() => {
+        pending = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      rerender();
+      await act(async () => {
+        calls[0].resolve(signed());
+      });
+
+      await expect(pending).resolves.toMatchObject({ success: true });
+      expect(calls[0].signal?.aborted).toBe(false);
+      expect(result.current.result?.success).toBe(true);
+    });
+
+    it('gives each sign its own controller; unmount aborts only the live one', async () => {
+      const calls = heldSigns();
+      const { result, unmount } = renderHook(() => useVaultExport());
+      let first: Promise<unknown> = Promise.resolve();
+      act(() => {
+        first = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      await act(async () => {
+        calls[0].resolve(signed());
+      });
+      await expect(first).resolves.toMatchObject({ success: true });
+      let live: Promise<unknown> = Promise.resolve();
+      act(() => {
+        live = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+      });
+      unmount();
+
+      await expect(live).resolves.toEqual({
+        success: false,
+        error: { message: 'Export cancelled', cancelled: true },
+      });
+      expect(calls.map((c) => c.signal?.aborted)).toEqual([false, true]);
+    });
+
+    it('cancels a sign whose body arrives after the unmount', async () => {
+      let releaseBody: () => void = () => undefined;
+      mockFetch.mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            new Promise((resolve) => {
+              releaseBody = () =>
+                resolve({ success: true, bundle: createMockBundle() });
+            }),
+        }),
+      );
+      const { result, unmount } = renderHook(() => useVaultExport());
+      let pending: Promise<unknown> = Promise.resolve();
+      await act(async () => {
+        pending = result.current.exportUnits(
+          [createMockUnit()],
+          createExportOptions(),
+        );
+        await Promise.resolve();
+      });
+      unmount();
+      releaseBody();
+
+      await expect(pending).resolves.toEqual({
+        success: false,
+        error: { message: 'Export cancelled', cancelled: true },
+      });
     });
   });
 

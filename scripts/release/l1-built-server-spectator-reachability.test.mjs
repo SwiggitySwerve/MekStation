@@ -70,7 +70,10 @@ if (spec.act === 'move' || spec.act === 'both') { const [a, o] = active(); move(
 if (spec.pastReveal) s.advancePhase();
 const stamp = (e) => (/_declared$/.test(e.type) ? { ...e, payload: { ...e.payload, intentId: 'intent-' + e.sequence } } : e);
 const events = s.getSession().events.map(stamp);
-await new DurableMatchStore({ path: file }).createMatch(meta, events);
+// Since 9c8ad3931 a match is created only as lobby or active; a completed match reaches that status through the active -> completed edge.
+const store = new DurableMatchStore({ path: file });
+await store.createMatch({ ...meta, status: meta.status === 'lobby' ? 'lobby' : 'active' }, events);
+if (meta.status !== 'lobby' && meta.status !== 'active') await store.updateMatchMeta(meta.matchId, { status: meta.status });
 const [a, o] = spec.act ? [acted, Object.keys(state().units).find((u) => u !== acted)] : active();
 const first = events.findIndex((e) => /_declared$/.test(e.type));
 const ready = first < 0 ? null : { count: first, sha256: (await import('node:crypto')).createHash('sha256').update(JSON.stringify(events.slice(0, first))).digest('hex') };

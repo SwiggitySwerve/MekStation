@@ -236,18 +236,6 @@ export interface IAwardNotification {
 }
 
 /**
- * Input for granting an award.
- */
-export interface IGrantAwardInput {
-  /** Pilot ID to grant award to */
-  pilotId: string;
-  /** Award ID to grant */
-  awardId: string;
-  /** Context of the award */
-  context: IAwardContext;
-}
-
-/**
  * Result of checking award criteria.
  */
 export interface IAwardCheckResult {

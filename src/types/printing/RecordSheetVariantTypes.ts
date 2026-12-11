@@ -177,10 +177,11 @@ export interface IInfantryFieldGunSheet {
   readonly name: string;
   readonly count: number;
   readonly damage: number | string;
-  readonly minimumRange: number;
-  readonly shortRange: number;
-  readonly mediumRange: number;
-  readonly longRange: number;
+  /** Ranges the source does not carry stay absent; never substitute 0. */
+  readonly minimumRange?: number;
+  readonly shortRange?: number;
+  readonly mediumRange?: number;
+  readonly longRange?: number;
   readonly ammoRounds?: number;
 }
 

@@ -55,6 +55,8 @@ export interface IExportData {
 
 export interface IExportError {
   message: string;
+  /** The sign was abandoned because its caller unmounted. */
+  cancelled?: boolean;
 }
 
 export type IExportResult = ResultType<IExportData, IExportError>;

@@ -261,6 +261,68 @@ test('customizer export captures post-activation edits and resets dialog state a
       .click();
     await expect(heldDialog).toBeHidden();
     await page.unroute('**/api/vault/sign');
+
+    // W2.2-vaultsignpageleave: leaving the customizer mid-sign loses the
+    // bundle, so the export must end as cancelled and never as a success.
+    // Visit the unit library first so browser Back leaves the customizer.
+    await page
+      .getByRole('button', { name: 'MekStation menu', exact: true })
+      .click();
+    await page
+      .getByRole('navigation', { name: 'Application navigation' })
+      .getByRole('link', { name: 'My Units', exact: true })
+      .click();
+    await page.waitForURL(/\/units(?:[/?#]|$)/);
+    await page.getByRole('button', { name: 'Tools', exact: true }).hover();
+    await page
+      .getByRole('menuitem', { name: 'Customizer', exact: true })
+      .click();
+    await page.waitForURL(/\/customizer/);
+
+    let releaseLeftSign: () => void = () => undefined;
+    const leftSignGate = new Promise<void>((resolve) => {
+      releaseLeftSign = resolve;
+    });
+    let markLeftSignStarted: () => void = () => undefined;
+    const leftSignStarted = new Promise<void>((resolve) => {
+      markLeftSignStarted = resolve;
+    });
+    let markLeftSignSettled: () => void = () => undefined;
+    const leftSignSettled = new Promise<void>((resolve) => {
+      markLeftSignSettled = resolve;
+    });
+    await page.route('**/api/vault/sign', async (route) => {
+      markLeftSignStarted();
+      await leftSignGate;
+      // The page may have cancelled the request by now.
+      await route.continue().catch(() => undefined);
+      markLeftSignSettled();
+    });
+    await expect(page.getByText('Unit exported successfully')).toHaveCount(0);
+    const leftDialog = await openExportDialog(page);
+    await leftDialog
+      .getByPlaceholder('Enter your vault password')
+      .fill(password);
+    await leftDialog
+      .getByRole('button', { name: 'Export', exact: true })
+      .click();
+    await leftSignStarted;
+    await expect(
+      leftDialog.getByRole('button', { name: 'Exporting...', exact: true }),
+    ).toBeDisabled();
+
+    await page.goBack();
+    await page.waitForURL(/\/units(?:[/?#]|$)/);
+    releaseLeftSign();
+    await leftSignSettled;
+    const cancelledMessage =
+      'Export cancelled: you left the page before signing finished';
+    const exportOutcome = page.getByText(
+      new RegExp(`^(Unit exported successfully|${cancelledMessage})$`),
+    );
+    await expect(exportOutcome.first()).toHaveText(cancelledMessage);
+    await expect(page.getByText('Unit exported successfully')).toHaveCount(0);
+    await page.unroute('**/api/vault/sign');
   } finally {
     const cleanup = await request.delete('/api/e2e/vault-identity', {
       headers: { [RUN_ID_HEADER]: runId },

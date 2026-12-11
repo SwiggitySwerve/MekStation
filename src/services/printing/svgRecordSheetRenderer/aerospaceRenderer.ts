@@ -10,6 +10,7 @@
 
 import { IAerospaceRecordSheetData } from '@/types/printing';
 
+import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
   EquipmentColumns,
@@ -62,7 +63,7 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
   let body = renderTitleBlock(
     '#1a2e3a',
     `${header.chassis} ${header.model}`,
-    `${esc(header.tonnage)}t · ${esc(header.techBase)} · BV ${esc(header.battleValue.toLocaleString())}`,
+    `${esc(header.tonnage)}t · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Thrust / velocity table ──────────────────────────────────────────────

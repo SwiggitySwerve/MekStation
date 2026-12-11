@@ -255,10 +255,11 @@ function resolveFieldGun(
     name: firstGun.name ?? catalog?.name ?? weaponId ?? 'Field Gun',
     count: fieldGunCount,
     damage: firstGun.damage ?? '-',
-    minimumRange: firstGun.minimumRange ?? 0,
-    shortRange: firstGun.shortRange ?? 0,
-    mediumRange: firstGun.mediumRange ?? 0,
-    longRange: firstGun.longRange ?? 0,
+    // The editor's field gun carries no ranges; unknown stays absent, not 0.
+    minimumRange: firstGun.minimumRange,
+    shortRange: firstGun.shortRange,
+    mediumRange: firstGun.mediumRange,
+    longRange: firstGun.longRange,
     ammoRounds: firstGun.ammoRounds ?? catalog?.defaultAmmoRounds,
   };
 }

@@ -91,13 +91,16 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-function expectedFitViewBox(tokens: readonly IUnitToken[]): string {
+function expectedFitViewBox(
+  tokens: readonly IUnitToken[],
+  viewport: { width: number; height: number } = VIEWPORT,
+): string {
   const viewBox = buildMapViewBox(RADIUS);
   const camera = fitCameraToHexes({
     hexes: viewerKnownTokenHexes(tokens),
     layers: { projectionMode: 'topDown', isometricRotationStep: 0 },
     viewBox,
-    viewport: VIEWPORT,
+    viewport,
   });
   if (!camera) throw new Error('expected a fit');
   return formatViewBox(cameraViewBox({ ...camera, viewBox }));
@@ -213,6 +216,51 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       act(() => resize?.(VIEWPORT));
       expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
       expect(layerTransform()).toBe('');
+    });
+
+    // Nightly 48676409396: the sweep fitted at 1280x720, resized to a
+    // phone and kept the desktop framing, with the units under the overlays.
+    const PHONE = { width: 375, height: 224 };
+
+    it('re-fits when the viewport is resized while the camera is still the fit', () => {
+      const { rerender } = renderMap(TOKENS);
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
+      const phoneFit = expectedFitViewBox(TOKENS, PHONE);
+      expect(phoneFit).not.toBe(expectedFitViewBox(TOKENS));
+
+      sizerBox = { ...PHONE };
+      act(() => resize?.(PHONE));
+      expect(sizerViewBox()).toBe(phoneFit);
+      expect(layerTransform()).toBe('');
+
+      // Unit moves still never re-fit.
+      rerender(
+        TOKENS.map((t) =>
+          t.unitId === 'own-a' ? { ...t, position: { q: -5, r: 4 } } : t,
+        ),
+      );
+      expect(sizerViewBox()).toBe(phoneFit);
+    });
+
+    it('keeps a camera the user moved when the viewport is resized', () => {
+      const { interaction } = renderMap(TOKENS);
+      act(() => interaction().panBy(120, -80));
+      const panned = sizerViewBox();
+
+      sizerBox = { ...PHONE };
+      act(() => resize?.(PHONE));
+      expect(sizerViewBox()).toBe(panned);
+    });
+
+    it('follows the viewport again after Reset View', () => {
+      const { interaction } = renderMap(TOKENS);
+      act(() => interaction().panBy(120, -80));
+      fireEvent.click(screen.getByTestId('reset-view-btn'));
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));
+
+      sizerBox = { ...PHONE };
+      act(() => resize?.(PHONE));
+      expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS, PHONE));
     });
   });
 
