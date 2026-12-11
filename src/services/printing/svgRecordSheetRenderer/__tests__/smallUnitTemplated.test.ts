@@ -23,8 +23,10 @@ import type {
 
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
+import { UnresolvedInfantryWeaponError } from '@/utils/construction/infantry/infantryWeaponResolver';
 
 import { renderBattleArmorSVG } from '../battleArmorRenderer';
+import { writeInfantryNotes } from '../infantry/notes';
 import { renderInfantrySVG } from '../infantryRenderer';
 import {
   CANONICAL_TEMPLATE_MARKER,
@@ -36,6 +38,14 @@ import {
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
+
+/** The notes rect of mm-data 50f7efef `templates_us/conventional_infantry_platoon.svg`. */
+const NOTES_BOX = {
+  x: 3.4595354,
+  y: 100.441,
+  width: 110.14046,
+  height: 42.345001,
+};
 
 /**
  * Build a minimal canonical-shaped `conventional_infantry_platoon`
@@ -57,7 +67,7 @@ function buildInfantryTemplate(soldierSlots: number): string {
   <text id="type"></text>
   <text id="bv"></text>
   <text id="armor_kit"></text>
-  <g><rect id="notes" x="3" y="100" width="110" height="42"/></g>
+  <g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g>
   ${damage.join('\n')}
   <g id="platoon">${slots.join('\n')}</g>
 </svg>`;
@@ -306,7 +316,34 @@ describe('silent-fallback guard', () => {
   });
 });
 
+// Notes text metrics for the canvas the notes fitter measures with: Times-like
+// and a little wide (advance 0.5 em, ascent 0.9 em, descent 0.22 em).
+const ASCENT = 0.9;
+const DESCENT = 0.22;
+const metricWidth = (text: string, size: number) => text.length * size * 0.5;
+function mockNotesMetrics() {
+  const context = {
+    font: '',
+    measureText(text: string) {
+      const size = parseFloat(this.font);
+      return {
+        width: metricWidth(text, size),
+        fontBoundingBoxAscent: ASCENT * size,
+        fontBoundingBoxDescent: DESCENT * size,
+      };
+    },
+  };
+  jest
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue(
+      context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+    );
+}
+
 describe('unresolved infantry weapon', () => {
+  beforeEach(mockNotesMetrics);
+  afterEach(() => jest.restoreAllMocks());
+
   const message =
     "Infantry weapon 'no-such-weapon' / 'Phaser' is not an editor or catalog infantry weapon";
   const unresolved = (): IInfantryRecordSheetData => ({
@@ -332,5 +369,200 @@ describe('unresolved infantry weapon', () => {
     expect(svg).toContain('BV unavailable');
     expect(svg).toContain('>Phaser<');
     expect(svg).toContain('Dmg: -  Sht: -  Med: -  Lng: -');
+  });
+});
+
+describe('infantry notes fit the notes box', () => {
+  beforeEach(mockNotesMetrics);
+  afterEach(() => jest.restoreAllMocks());
+
+  const reason = (id: string, name?: string) =>
+    new UnresolvedInfantryWeaponError({ id, name }).message;
+  // Longest real ids and names (catalog java-registry.json; neither resolves
+  // as an infantry weapon, the kit because it has no damage or range).
+  const KIT = reason(
+    'lyran-alliance-lyran-commonwealth-3060-infantry-kit-registry',
+    'Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit',
+  );
+  const SECOND_KIT = reason(
+    'fed-suns-fed-commonwealth-infantry-kit-3030-3066-registry',
+    'Fed Suns/Fed Commonwealth Infantry Kit (3030-3066)',
+  );
+  const LONGEST_WEAPON = reason(
+    'sniper-rifle-minolta-9000-advanced-sniper-system-registry',
+    'Sniper Rifle (Minolta 9000 Advanced Sniper System)',
+  );
+  const NAME_200 = 'Experimental Plasma Phaser '.repeat(8).slice(0, 200);
+  const LONG_200 = reason('long-phaser', NAME_200);
+  const TOKEN_200 = reason('X'.repeat(200));
+
+  const withNotes = (
+    primary: string,
+    secondary?: string,
+  ): IInfantryRecordSheetData => ({
+    ...infantryFixture(28),
+    header: { ...header(), battleValue: undefined },
+    primaryWeapon: { name: 'Unknown', damage: '-', unresolved: primary },
+    secondaryWeapons: secondary
+      ? [
+          {
+            name: 'Unknown',
+            damage: '-',
+            unresolved: secondary,
+            perTrooperRatio: 0,
+            count: 2,
+          },
+        ]
+      : [],
+  });
+
+  /** Render, then measure each notes line with the mocked metrics. */
+  async function renderNotes(data: IInfantryRecordSheetData) {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated(data, PaperSize.LETTER);
+    expect(svg).toContain(CANONICAL_TEMPLATE_MARKER);
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const block = doc.getElementById('notes')?.parentNode as Element;
+    const text = block.querySelector('text') as Element;
+    const fontSize = Number(text.getAttribute('font-size'));
+    const lines = Array.from(text.querySelectorAll('tspan')).map((tspan) => {
+      const x = Number(tspan.getAttribute('x'));
+      const y = Number(tspan.getAttribute('y'));
+      return {
+        text: tspan.textContent ?? '',
+        left: x,
+        right: x + metricWidth((tspan.textContent ?? '').trimEnd(), fontSize),
+        top: y - ASCENT * fontSize,
+        bottom: y + DESCENT * fontSize,
+      };
+    });
+    return { fontSize, lines, content: block.textContent };
+  }
+
+  function expectInsideBox(
+    lines: Awaited<ReturnType<typeof renderNotes>>['lines'],
+  ) {
+    // One unit in from every edge: room for the browser's whole-pixel
+    // rounding of font ascent and descent at its render scale.
+    const { x, y, width, height } = NOTES_BOX;
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line.left).toBeGreaterThanOrEqual(x + 1);
+      expect(line.right).toBeLessThanOrEqual(x + width - 1);
+      expect(line.top).toBeGreaterThanOrEqual(y + 1);
+      expect(line.bottom).toBeLessThanOrEqual(y + height - 1 + 1e-9);
+    }
+  }
+
+  it('a mid-length reference takes the MegaMekLab (fontHeight + 1) step to 5.76', async () => {
+    // At 6.76 this would still wrap inside the box after a 0.25 shrink or two;
+    // PrintInfantry's estimate (height < (fontHeight + 1) * width / boxWidth)
+    // drops a whole point first, and the port follows it.
+    const mid = reason(
+      'no-such-weapon',
+      'Plasma Phaser Carbine Mk II Field Refit Davion Guards Pattern Republic Remnant Upgrade',
+    );
+    const notes = await renderNotes(withNotes(mid));
+    expect(notes.content).toBe(mid);
+    expectInsideBox(notes.lines);
+    expect(notes.fontSize).toBe(5.76);
+  });
+
+  it('keeps one unit of the box free above and below a single line', () => {
+    const doc = new DOMParser().parseFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg"><g><rect id="notes" x="0" y="0" width="110" height="9"/></g></svg>',
+      'image/svg+xml',
+    );
+    writeInfantryNotes(doc, ['Phaser']);
+    const text = doc.querySelector('text') as Element;
+    const size = Number(text.getAttribute('font-size'));
+    const baseline = Number(text.querySelector('tspan')?.getAttribute('y'));
+    // 6.76 needs a 7.57 line: too tall for the 7 units inside the margins.
+    expect(size).toBeLessThan(6.76);
+    expect(baseline - ASCENT * size).toBeGreaterThanOrEqual(1);
+    expect(baseline + DESCENT * size).toBeLessThanOrEqual(8);
+  });
+
+  const notesDoc = () =>
+    new DOMParser().parseFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg"><g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g></svg>`,
+      'image/svg+xml',
+    );
+
+  it('estimates on the full rect, then shrinks in 0.25 pt steps from 6.76', () => {
+    // 31 four-letter words, 154 chars. PrintInfantry's estimate on the full
+    // rect keeps 6.76 (42.345 >= 40.51); on the inset rect it would drop to
+    // 5.76. At 6.76 and 6.51 six words fit a line, so six lines overflow;
+    // at 6.26 seven fit, five lines, inside. A 1 pt step would land on 5.76.
+    const doc = notesDoc();
+    writeInfantryNotes(doc, [Array(31).fill('abcd').join(' ')]);
+    const text = doc.querySelector('text') as Element;
+    expect(Number(text.getAttribute('font-size'))).toBeCloseTo(6.26, 10);
+    expect(text.querySelectorAll('tspan')).toHaveLength(5);
+  });
+
+  it('refuses a canvas without font-height metrics instead of writing NaN', () => {
+    jest.restoreAllMocks();
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: () => ({ width: 10 }),
+    } as unknown as ReturnType<HTMLCanvasElement['getContext']>);
+    expect(() => writeInfantryNotes(notesDoc(), ['Phaser'])).toThrow(
+      'Could not measure infantry notes font height',
+    );
+  });
+
+  it('a short reference keeps MegaMekLab FONT_SIZE_MEDIUM 6.76', async () => {
+    const short = reason('no-such-weapon', 'Phaser');
+    const notes = await renderNotes(withNotes(short));
+    expect(notes.fontSize).toBe(6.76);
+    expect(notes.content).toBe(short);
+    expectInsideBox(notes.lines);
+  });
+
+  it.each([
+    ['the longest real reference (catalog kit, 60/54 chars)', KIT, 5.76],
+    ['the longest real weapon (57/50 chars)', LONGEST_WEAPON, 5.76],
+  ])(
+    '%s shrinks one MegaMekLab step and fits, the slug broken at hyphens',
+    async (_label, primary, size) => {
+      const notes = await renderNotes(withNotes(primary));
+      expect(notes.content).toBe(primary);
+      expectInsideBox(notes.lines);
+      expect(notes.fontSize).toBe(size);
+      const breaks = notes.lines.slice(0, -1).map((line) => line.text.at(-1));
+      expect(breaks).toContain('-');
+      for (const end of breaks) expect([' ', '-']).toContain(end);
+    },
+  );
+
+  it.each([
+    // MegaMekLab's floor of 5 fits these two...
+    ['a 200-character name', [LONG_200], 5],
+    ['a 200-character unbroken id', [TOKEN_200], 5],
+    // ...this one needs four further 0.25 steps.
+    ['two unresolved weapons, primary and secondary', [KIT, SECOND_KIT], 4],
+  ])(
+    '%s fits the box with the full reference kept',
+    async (_label, refs, size) => {
+      expect(NAME_200).toHaveLength(200);
+      const notes = await renderNotes(withNotes(refs[0], refs[1]));
+      expect(notes.content).toBe(refs.join(' '));
+      expectInsideBox(notes.lines);
+      expect(notes.fontSize).toBe(size);
+    },
+  );
+
+  it('a resolved platoon writes no notes and measures nothing', async () => {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated(
+      infantryFixture(28),
+      PaperSize.LETTER,
+    );
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(doc.getElementById('notes')?.parentNode?.textContent?.trim()).toBe(
+      '',
+    );
+    expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled();
   });
 });
