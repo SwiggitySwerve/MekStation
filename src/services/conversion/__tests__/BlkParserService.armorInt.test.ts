@@ -1,8 +1,10 @@
 /**
  * BLK armor reads as pinned MegaMek 48fcb2f64 BuildingBlock.getDataAsInt
- * (BuildingBlock.java:245-291): every non-blank line is a slot, commas are
- * removed, Integer.parseInt reads it, and a token it refuses shifts later
- * values up and zeroes the first slot. Observations: BlkArmorInt.pinned-cases.json.
+ * (BuildingBlock.java:245-291) over readInputStream's lines (:99-121): lines
+ * split on \r\n, \r or \n and trimmed as String.trim does, every line that is
+ * not String.isBlank is a slot, commas are removed, Integer.parseInt reads it,
+ * and a token it refuses shifts later values up and zeroes the first slot.
+ * Observations: BlkArmorInt.pinned-cases.json.
  */
 import { BlkParserService } from '../BlkParserService';
 import { BLK_ARMOR_CASES, blkArmorCaseText } from './BlkArmorInt.test-helpers';
@@ -13,6 +15,12 @@ function parse(family: string, lines: readonly string[] | null) {
   const result = parser.parse(blkArmorCaseText(family, lines));
   if (!result.success) throw new Error(result.error.errors.join('; '));
   return result.data;
+}
+
+/** File line number of the armor block's first value in a family's case text. */
+function firstArmorLine(family: string): number {
+  const lines = blkArmorCaseText(family, ['0']).split('\n');
+  return lines.indexOf('<armor>') + 2;
 }
 
 describe('BLK armor block', () => {
@@ -31,18 +39,59 @@ describe('BLK armor block', () => {
     }
   });
 
-  it('names the field, line and value of each token MegaMek cannot read', () => {
+  it('names the file line, value and field of each token MegaMek cannot read', () => {
+    const tank = firstArmorLine('tank');
     expect(parse('tank', ['11', 'abc', '13', '14', '15']).warnings).toEqual([
-      "armor line 2: 'abc' is not an integer; MegaMek drops it, moves later values up and zeroes the first value, reading [0, 13, 14, 15, 0]",
+      `line ${tank + 1} "abc": armor is not an integer; MegaMek skips the line, moves later values up and zeroes the first value if one was read before it, reading [0, 13, 14, 15, 0]`,
     ]);
+    const asf = firstArmorLine('asf');
     expect(
-      parse('asf', ['abc', '12', 'xyz', '14']).warnings.map(
+      parse('asf', ['abc', '12', '', 'xyz', '14']).warnings.map(
         (warning) => warning.split(';')[0],
       ),
     ).toEqual([
-      "armor line 1: 'abc' is not an integer",
-      "armor line 3: 'xyz' is not an integer",
+      `line ${asf} "abc": armor is not an integer`,
+      `line ${asf + 3} "xyz": armor is not an integer`,
     ]);
+  });
+
+  it('counts a comment line and a lone carriage return as file lines', () => {
+    const tank = firstArmorLine('tank');
+    expect(
+      parse('tank', ['11', '# note', '12\r13', 'abc', '15']).warnings.map(
+        (warning) => warning.split(';')[0],
+      ),
+    ).toEqual([`line ${tank + 4} "abc": armor is not an integer`]);
+  });
+
+  it('shows invisible characters in the refused value', () => {
+    const tank = firstArmorLine('tank');
+    expect(
+      parse('tank', [
+        '\ufeff11',
+        '12\u00a0',
+        '\u00a0',
+        '14\u3000',
+        '15',
+      ]).warnings.map((warning) => warning.split(':')[0]),
+    ).toEqual([
+      `line ${tank} "\\ufeff11"`,
+      `line ${tank + 1} "12\\u00a0"`,
+      `line ${tank + 2} "\\u00a0"`,
+      `line ${tank + 3} "14\\u3000"`,
+    ]);
+  });
+
+  it('lists negative armor for importers that refuse it, by line', () => {
+    const tank = firstArmorLine('tank');
+    const data = parse('tank', ['11', '-12', '13', '-0', '15']);
+    expect(data.warnings).toEqual([]);
+    expect(data.armorBelowZero).toEqual([
+      `line ${tank + 1} "-12": MegaMek loads negative armor; MekStation refuses armor below 0`,
+    ]);
+    expect(parse('tank', ['11', '12', '13', '14', '15'])).not.toHaveProperty(
+      'armorBelowZero',
+    );
   });
 
   it.each([
@@ -53,6 +102,12 @@ describe('BLK armor block', () => {
     'minus_mid',
     'comma_mid',
     'fullwidth_mid',
+    'arabic_indic_mid',
+    'ctrl_lead_mid',
+    'ctrl_trail_mid',
+    'ctrl_line_mid',
+    'idsp_line_mid',
+    'lone_cr_mid',
   ])('adds no warning for %s', (name) => {
     const c = BLK_ARMOR_CASES.find(
       (row) => row.family === 'tank' && row.case === name,

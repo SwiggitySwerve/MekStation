@@ -15,14 +15,30 @@ export function trimBlkWhitespace(value: string): string {
   return value.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
 }
 
-function removeBlkComments(content: string, native = false): string {
+function removeBlkComments(content: string): string {
   return content
-    .split(native ? /\r\n|\r|\n/ : /\r?\n/)
-    .filter(
-      (line) =>
-        !(native ? trimBlkWhitespace(line) : line.trim()).startsWith('#'),
-    )
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('#'))
     .join('\n');
+}
+
+/** A source line as BufferedReader.readLine returns it, untrimmed, with its 1-based line number in the file. */
+export interface BlkSourceLine {
+  readonly text: string;
+  readonly number: number;
+}
+
+/**
+ * The file's lines as pinned MegaMek 48fcb2f64 BuildingBlock.readInputStream
+ * reads them (BuildingBlock.java:99-121): split on \r\n, \r or \n, and a line
+ * that starts with # after String.trim is a comment. Blank lines stay here;
+ * each block reader drops them.
+ */
+function readNativeBlkLines(content: string): BlkSourceLine[] {
+  return content
+    .split(/\r\n|\r|\n/)
+    .map((text, index) => ({ text, number: index + 1 }))
+    .filter(({ text }) => !trimBlkWhitespace(text).startsWith('#'));
 }
 
 export function isBlkEquipmentBlock(tagName: string): boolean {
@@ -31,26 +47,56 @@ export function isBlkEquipmentBlock(tagName: string): boolean {
   );
 }
 
-export function extractBlkTags(content: string): BlkRawTags {
-  // Classify before legacy preprocessing can discard native CR/Unicode lines.
-  const nativeTags = readBlkTags(removeBlkComments(content, true));
-  return mapBlkUnitType(getBlkString(nativeTags.UnitType) ?? '') ===
-    UnitType.PROTOMECH
-    ? nativeTags
-    : readBlkTags(removeBlkComments(content));
+export interface BlkSource {
+  readonly tags: BlkRawTags;
+  /** Each block's lines as pinned BuildingBlock reads them (readNativeBlkLines), for every family. */
+  readonly blockLines: Readonly<Record<string, readonly BlkSourceLine[]>>;
 }
 
-function readBlkTags(content: string): BlkRawTags {
+export function extractBlkTags(content: string): BlkRawTags {
+  return extractBlkSource(content).tags;
+}
+
+export function extractBlkSource(content: string): BlkSource {
+  // Classify before legacy preprocessing can discard native CR/Unicode lines.
+  const nativeLines = readNativeBlkLines(content);
+  const native = readBlkTags(nativeLines.map(({ text }) => text).join('\n'));
+  const blockLines: Record<string, readonly BlkSourceLine[]> = {};
+  for (const [tag, { text, startLine }] of Object.entries(native.blocks)) {
+    blockLines[tag] = text.split('\n').map((line, index) => ({
+      text: line,
+      number: nativeLines[startLine + index].number,
+    }));
+  }
+  return {
+    tags:
+      mapBlkUnitType(getBlkString(native.tags.UnitType) ?? '') ===
+      UnitType.PROTOMECH
+        ? native.tags
+        : readBlkTags(removeBlkComments(content)).tags,
+    blockLines,
+  };
+}
+
+function readBlkTags(content: string): {
+  tags: BlkRawTags;
+  /** Each tag's untrimmed text and the 0-based line of content it starts on. */
+  blocks: Record<string, { text: string; startLine: number }>;
+} {
   const tags: BlkRawTags = {};
-  const equipmentText: Record<string, string> = {};
+  const blocks: Record<string, { text: string; startLine: number }> = {};
   const tagPattern = /<([^>]+)>([\s\S]*?)<\/\1>/g;
+  let line = 0;
+  let scanned = 0;
   let match;
   while ((match = tagPattern.exec(content)) !== null) {
     const tagName = match[1].trim();
     const tagContent = match[2].trim();
+    const start = match.index + match[1].length + 2;
+    for (; scanned < start; scanned++) if (content[scanned] === '\n') line++;
+    blocks[tagName] = { text: match[2], startLine: line };
     if (isBlkEquipmentBlock(tagName)) {
       tags[tagName] = splitBlkLines(tagContent);
-      equipmentText[tagName] = match[2];
     } else if (tagContent.includes('\n')) {
       const lines = splitBlkLines(tagContent);
       tags[tagName] = lines.every((line) => !isNaN(parseFloat(line)))
@@ -64,14 +110,15 @@ function readBlkTags(content: string): BlkRawTags {
   if (
     mapBlkUnitType(getBlkString(tags.UnitType) ?? '') === UnitType.PROTOMECH
   ) {
-    for (const [tag, text] of Object.entries(equipmentText)) {
+    for (const [tag, { text }] of Object.entries(blocks)) {
+      if (!isBlkEquipmentBlock(tag)) continue;
       tags[tag] = text
         .split('\n')
         .map(trimBlkWhitespace)
         .filter((line) => line.length > 0);
     }
   }
-  return tags;
+  return { tags, blocks };
 }
 
 export function mapBlkUnitType(unitTypeStr: string): UnitType | undefined {
@@ -167,12 +214,14 @@ export function parseBlkNumber(
 }
 
 /**
- * Java Integer.parseInt: an optional sign and decimal digits (any Unicode Nd
- * digit, as Character.digit reads them), within the int range.
+ * Java Integer.parseInt: an optional sign and decimal digits, within the int
+ * range. It reads each UTF-16 unit with Character.digit(char, 10), so any BMP
+ * Nd digit counts and an astral digit does not: its surrogate halves are not
+ * digits.
  */
 function parseJavaInt(token: string): number | undefined {
   const match = /^([+-]?)(\p{Nd}+)$/u.exec(token);
-  if (!match) return undefined;
+  if (!match || /[\ud800-\udfff]/.test(token)) return undefined;
   let magnitude = 0;
   for (const digit of match[2]) magnitude = magnitude * 10 + digitValue(digit);
   const value = match[1] === '-' ? 0 - magnitude : magnitude;
@@ -190,42 +239,82 @@ function digitValue(digit: string): number {
   return offset % 10;
 }
 
+/**
+ * Java String.isBlank: every char is Character.isWhitespace, which is true
+ * for tab to carriage return, U+001C-U+001F and space separators other than
+ * the no-break spaces U+00A0, U+2007 and U+202F.
+ */
+function isJavaBlank(text: string): boolean {
+  return (
+    /^[\t-\r\u001c-\u001f\p{Zs}\p{Zl}\p{Zp}]*$/u.test(text) &&
+    !/[\u00a0\u2007\u202f]/.test(text)
+  );
+}
+
+/** One slot line of an integer block: Java-trimmed, with Integer.parseInt's value, or undefined where it refused the line. */
+export interface BlkIntLine {
+  readonly number: number;
+  readonly text: string;
+  readonly value: number | undefined;
+}
+
+/**
+ * A message about one BLK source line in MTF's form (mtfLineError): its file
+ * line number, its JSON-quoted text and the rule. Separators other than the
+ * space and format characters such as a BOM are escaped too, so no character
+ * MegaMek refused is invisible.
+ */
+export function blkLineMessage(
+  line: { readonly number: number; readonly text: string },
+  rule: string,
+): string {
+  const text = JSON.stringify(line.text).replace(/[\p{Z}\p{Cf}]/gu, (char) =>
+    char === ' '
+      ? char
+      : char
+          .split('')
+          .map(
+            (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
+          )
+          .join(''),
+  );
+  return `line ${line.number} ${text}: ${rule}`;
+}
+
 export interface BlkIntBlock {
   readonly values: readonly number[];
-  /** Lines Integer.parseInt refused, 1-based among the block's non-blank lines. */
-  readonly invalid: readonly {
-    readonly line: number;
-    readonly token: string;
-  }[];
+  readonly lines: readonly BlkIntLine[];
 }
 
 /**
  * The BLK integer-block owner: pinned MegaMek 48fcb2f64
- * BuildingBlock.getDataAsInt (BuildingBlock.java:245-291). Each non-blank line
- * is one slot; commas are removed before Integer.parseInt. A line it refuses
- * is logged and skipped: later values move up a slot, the last slot stays 0,
- * and slot 0 is set to 0 at that point. A present but empty block reads [0];
- * an absent one is undefined. See BlkParser.RULES.md.
+ * BuildingBlock.getDataAsInt (BuildingBlock.java:245-291) over the lines
+ * readInputStream keeps (:99-121). Each line is trimmed as String.trim does
+ * and a blank one is dropped; every other line is one slot, and commas are
+ * removed before Integer.parseInt. A line it refuses is logged and skipped:
+ * later values move up a slot, the last slot stays 0, and slot 0 is set to 0
+ * at that point. A present but empty block reads [0]; an absent one is
+ * undefined. See BlkParser.RULES.md.
  */
 export function readBlkIntBlock(
-  value: string | string[] | undefined,
+  block: readonly BlkSourceLine[] | undefined,
 ): BlkIntBlock | undefined {
-  if (value === undefined) return undefined;
-  const lines = splitBlkLines(Array.isArray(value) ? value.join('\n') : value);
-  if (lines.length === 0) return { values: [0], invalid: [] };
+  if (block === undefined) return undefined;
+  const lines = block
+    .map(({ text, number }) => ({ number, text: trimBlkWhitespace(text) }))
+    .filter(({ text }) => !isJavaBlank(text))
+    .map((line) => ({
+      ...line,
+      value: parseJavaInt(line.text.replace(/,/g, '')),
+    }));
+  if (lines.length === 0) return { values: [0], lines };
   const values = new Array<number>(lines.length).fill(0);
-  const invalid: { line: number; token: string }[] = [];
   let slot = 0;
-  lines.forEach((token, index) => {
-    const parsed = parseJavaInt(token.replace(/,/g, ''));
-    if (parsed === undefined) {
-      values[0] = 0;
-      invalid.push({ line: index + 1, token });
-    } else {
-      values[slot++] = parsed;
-    }
-  });
-  return { values, invalid };
+  for (const { value } of lines) {
+    if (value === undefined) values[0] = 0;
+    else values[slot++] = value;
+  }
+  return { values, lines };
 }
 
 export function parseBlkEquipmentBlocks(

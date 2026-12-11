@@ -1,5 +1,14 @@
 {
-  "authority": "MegaMek 48fcb2f64 BuildingBlock.getDataAsInt + MekFileParser.getEntity, probe parity-lane/w2329/probe (BlkArmorProbe.java)",
+  "megaMekCommit": "48fcb2f64a1b3f2d575707ce5653dad64927b587",
+  "mmDataCommit": "50f7efef0c9f775b0258f8283525ed4f906e1985",
+  "authority": "MegaMek BuildingBlock.readInputStream + getDataAsInt and MekFileParser.getEntity, probe parity-lane/w2329-fix-r1/probe (BlkArmorProbe.java)",
+  "regenerate": [
+    "git -C <mm-data> archive 50f7efef data/mekfiles | tar -x -C <mmdata>",
+    "python -B make_cases.py <mmdata>/data/mekfiles cases",
+    "bash run_java.sh cases java-rows.tsv  # runs BlkArmorProbe, then keeps only probe rows: grep -P '^[a-z]+__[^\\t]+\\t[^\\t]+\\t(LOADED|REFUSED)\\t' (the MegaMek logger shares stdout)",
+    "python -B make_fixture.py <mmdata>/data/mekfiles cases java-rows.tsv BlkArmorInt.pinned-cases.json",
+    "npx oxfmt src/services/conversion/__tests__/BlkArmorInt.pinned-cases.json"
+  ],
   "families": {
     "tank": {
       "source": "mm-data 50f7efef:data/mekfiles/vehicles/2750 IS Land/Puma Assault Tank PAT-001.blk",
@@ -60,6 +69,22 @@
   "cases": [
     {
       "family": "tank",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14", "15"],
       "javaArmor": [0, 14, 15, 0, 0],
@@ -76,8 +101,48 @@
     },
     {
       "family": "tank",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14", "15"],
+      "javaArmor": [12, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=12;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
       "javaOutcome": "LOADED",
       "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
@@ -132,11 +197,35 @@
     },
     {
       "family": "tank",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
+    },
+    {
+      "family": "tank",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=11;Right=12;Left=13;Rear=14;Turret=15"
     },
     {
       "family": "tank",
@@ -161,6 +250,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "tank",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14", "15\u00a0"],
+      "javaArmor": [0, 12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=12;Left=13;Rear=14;Turret=0"
+    },
+    {
+      "family": "tank",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "Tank Body=0;Front=0;Right=13;Left=14;Rear=15;Turret=0"
     },
     {
       "family": "tank",
@@ -236,6 +349,22 @@
     },
     {
       "family": "vtol",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14", "15"],
       "javaArmor": [0, 14, 15, 0, 0],
@@ -252,8 +381,48 @@
     },
     {
       "family": "vtol",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14", "15"],
+      "javaArmor": [12, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=12;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
       "javaOutcome": "LOADED",
       "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
@@ -308,11 +477,35 @@
     },
     {
       "family": "vtol",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "vtol",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
     },
     {
       "family": "vtol",
@@ -337,6 +530,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "vtol",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14", "15\u00a0"],
+      "javaArmor": [0, 12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=12;Left=13;Rear=14;Rotor=0"
+    },
+    {
+      "family": "vtol",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "VTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
     },
     {
       "family": "vtol",
@@ -412,6 +629,22 @@
     },
     {
       "family": "supporttank",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14"],
       "javaArmor": [0, 14, 0, 0],
@@ -428,8 +661,48 @@
     },
     {
       "family": "supporttank",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14"],
+      "javaArmor": [12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=12;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
@@ -484,11 +757,35 @@
     },
     {
       "family": "supporttank",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
+    },
+    {
+      "family": "supporttank",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=11;Right=12;Left=13;Rear=14"
     },
     {
       "family": "supporttank",
@@ -513,6 +810,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "supporttank",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14\u00a0"],
+      "javaArmor": [0, 12, 13, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=12;Left=13;Rear=0"
+    },
+    {
+      "family": "supporttank",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportTank Body=0;Front=0;Right=13;Left=14;Rear=0"
     },
     {
       "family": "supporttank",
@@ -588,6 +909,22 @@
     },
     {
       "family": "largesupport",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14", "15", "16", "17"],
       "javaArmor": [0, 14, 15, 16, 17, 0, 0],
@@ -604,8 +941,48 @@
     },
     {
       "family": "largesupport",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14", "15", "16", "17"],
+      "javaArmor": [12, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=12;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14", "15", "16", "17"],
       "javaArmor": [11, 12, 13, 14, 15, 16, 17],
       "javaOutcome": "LOADED",
       "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
@@ -660,11 +1037,35 @@
     },
     {
       "family": "largesupport",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
+    },
+    {
+      "family": "largesupport",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14", "15", "16", "17"],
       "javaArmor": [0, 13, 14, 15, 16, 17, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14", "15", "16", "17"],
+      "javaArmor": [11, 12, 13, 14, 15, 16, 17],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=11;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=17"
     },
     {
       "family": "largesupport",
@@ -689,6 +1090,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "largesupport",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14", "15", "16", "17\u00a0"],
+      "javaArmor": [0, 12, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=12;Front Left=13;Rear Right=14;Rear Left=15;Rear=16;Turret=0"
+    },
+    {
+      "family": "largesupport",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14", "15", "16", "17"],
+      "javaArmor": [0, 13, 14, 15, 16, 17, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "LargeSupportTank Body=0;Front=0;Front Right=13;Front Left=14;Rear Right=15;Rear Left=16;Rear=17;Turret=0"
     },
     {
       "family": "largesupport",
@@ -764,6 +1189,22 @@
     },
     {
       "family": "supportvtol",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14", "15"],
       "javaArmor": [0, 14, 15, 0, 0],
@@ -780,8 +1221,48 @@
     },
     {
       "family": "supportvtol",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14", "15"],
+      "javaArmor": [12, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=12;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14", "15"],
       "javaArmor": [11, 12, 13, 14, 15],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
@@ -836,11 +1317,35 @@
     },
     {
       "family": "supportvtol",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
+    },
+    {
+      "family": "supportvtol",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14", "15"],
       "javaArmor": [0, 13, 14, 15, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14", "15"],
+      "javaArmor": [11, 12, 13, 14, 15],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=11;Right=12;Left=13;Rear=14;Rotor=15"
     },
     {
       "family": "supportvtol",
@@ -865,6 +1370,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "supportvtol",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14", "15\u00a0"],
+      "javaArmor": [0, 12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=12;Left=13;Rear=14;Rotor=0"
+    },
+    {
+      "family": "supportvtol",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14", "15"],
+      "javaArmor": [0, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SupportVTOL Body=0;Front=0;Right=13;Left=14;Rear=15;Rotor=0"
     },
     {
       "family": "supportvtol",
@@ -940,6 +1469,22 @@
     },
     {
       "family": "asf",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14"],
       "javaArmor": [0, 14, 0, 0],
@@ -956,8 +1501,48 @@
     },
     {
       "family": "asf",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14"],
+      "javaArmor": [12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=12;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
       "javaOutcome": "LOADED",
       "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
@@ -1012,11 +1597,35 @@
     },
     {
       "family": "asf",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=-1"
     },
     {
       "family": "asf",
@@ -1041,6 +1650,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "asf",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14\u00a0"],
+      "javaArmor": [0, 12, 13, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=13;Right Wing=12;Aft=0;Wings=0;Fuselage=-1"
+    },
+    {
+      "family": "asf",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "AeroSpaceFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=-1"
     },
     {
       "family": "asf",
@@ -1116,6 +1749,22 @@
     },
     {
       "family": "convfighter",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14"],
       "javaArmor": [0, 14, 0, 0],
@@ -1132,8 +1781,48 @@
     },
     {
       "family": "convfighter",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14"],
+      "javaArmor": [12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=12;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
       "javaOutcome": "LOADED",
       "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
@@ -1188,11 +1877,35 @@
     },
     {
       "family": "convfighter",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Fuselage=0"
     },
     {
       "family": "convfighter",
@@ -1217,6 +1930,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "convfighter",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14\u00a0"],
+      "javaArmor": [0, 12, 13, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=13;Right Wing=12;Aft=0;Wings=0;Fuselage=0"
+    },
+    {
+      "family": "convfighter",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ConvFighter Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Fuselage=0"
     },
     {
       "family": "convfighter",
@@ -1292,6 +2029,22 @@
     },
     {
       "family": "fws",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14"],
       "javaArmor": [0, 14, 0, 0],
@@ -1308,8 +2061,48 @@
     },
     {
       "family": "fws",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14"],
+      "javaArmor": [12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=12;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
       "javaOutcome": "LOADED",
       "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
@@ -1364,11 +2157,35 @@
     },
     {
       "family": "fws",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=11;Left Wing=13;Right Wing=12;Aft=14;Wings=0;Body=0"
     },
     {
       "family": "fws",
@@ -1393,6 +2210,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "fws",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14\u00a0"],
+      "javaArmor": [0, 12, 13, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=13;Right Wing=12;Aft=0;Wings=0;Body=0"
+    },
+    {
+      "family": "fws",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "FixedWingSupport Nose=0;Left Wing=14;Right Wing=13;Aft=0;Wings=0;Body=0"
     },
     {
       "family": "fws",
@@ -1468,6 +2309,22 @@
     },
     {
       "family": "smallcraft",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14"],
       "javaArmor": [0, 14, 0, 0],
@@ -1484,8 +2341,48 @@
     },
     {
       "family": "smallcraft",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14"],
+      "javaArmor": [12, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=12;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14"],
       "javaArmor": [11, 12, 13, 14],
       "javaOutcome": "LOADED",
       "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
@@ -1540,11 +2437,35 @@
     },
     {
       "family": "smallcraft",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14"],
       "javaArmor": [0, 13, 14, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14"],
+      "javaArmor": [11, 12, 13, 14],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=11;Left Side=13;Right Side=12;Aft=14;Hull=-1"
     },
     {
       "family": "smallcraft",
@@ -1569,6 +2490,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "smallcraft",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14\u00a0"],
+      "javaArmor": [0, 12, 13, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=13;Right Side=12;Aft=0;Hull=-1"
+    },
+    {
+      "family": "smallcraft",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14"],
+      "javaArmor": [0, 13, 14, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "SmallCraft Nose=0;Left Side=14;Right Side=13;Aft=0;Hull=-1"
     },
     {
       "family": "smallcraft",
@@ -1644,6 +2589,22 @@
     },
     {
       "family": "ba",
+      "case": "arabic_indic_mid",
+      "lines": ["١٢"],
+      "javaArmor": [12],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=12;Trooper 2=12;Trooper 3=12;Trooper 4=12"
+    },
+    {
+      "family": "ba",
+      "case": "astral_digits_mid",
+      "lines": ["𝟏𝟐"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
       "case": "base",
       "lines": ["11"],
       "javaArmor": [11],
@@ -1652,8 +2613,48 @@
     },
     {
       "family": "ba",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "bom_lead_mid",
+      "lines": ["\ufeff12"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
       "case": "comma_mid",
       "lines": ["1,2"],
+      "javaArmor": [12],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=12;Trooper 2=12;Trooper 3=12;Trooper 4=12"
+    },
+    {
+      "family": "ba",
+      "case": "ctrl_lead_mid",
+      "lines": ["\u000112"],
+      "javaArmor": [12],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=12;Trooper 2=12;Trooper 3=12;Trooper 4=12"
+    },
+    {
+      "family": "ba",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001"],
+      "javaArmor": [11],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=11;Trooper 2=11;Trooper 3=11;Trooper 4=11"
+    },
+    {
+      "family": "ba",
+      "case": "ctrl_trail_mid",
+      "lines": ["12\u001f"],
       "javaArmor": [12],
       "javaOutcome": "LOADED",
       "javaDetail": "BattleArmor Squad=-1;Trooper 1=12;Trooper 2=12;Trooper 3=12;Trooper 4=12"
@@ -1708,6 +2709,22 @@
     },
     {
       "family": "ba",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000"],
+      "javaArmor": [11],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=11;Trooper 2=11;Trooper 3=11;Trooper 4=11"
+    },
+    {
+      "family": "ba",
+      "case": "idsp_trail_mid",
+      "lines": ["12\u3000"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
       "case": "inner_space_mid",
       "lines": ["1 2"],
       "javaArmor": [0],
@@ -1737,6 +2754,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "ba",
+      "case": "nbsp_only_mid",
+      "lines": ["\u00a0"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "nbsp_trail_last",
+      "lines": ["11\u00a0"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
+    },
+    {
+      "family": "ba",
+      "case": "nbsp_trail_mid",
+      "lines": ["12\u00a0"],
+      "javaArmor": [0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "BattleArmor Squad=-1;Trooper 1=0;Trooper 2=0;Trooper 3=0;Trooper 4=0"
     },
     {
       "family": "ba",
@@ -1804,6 +2845,22 @@
     },
     {
       "family": "proto",
+      "case": "arabic_indic_mid",
+      "lines": ["11", "١٢", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
+      "case": "astral_digits_mid",
+      "lines": ["11", "𝟏𝟐", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
       "case": "bad_first_and_third",
       "lines": ["abc", "12", "xyz", "14", "15", "16"],
       "javaArmor": [0, 14, 15, 16, 0, 0],
@@ -1820,8 +2877,48 @@
     },
     {
       "family": "proto",
+      "case": "bom_lead_first",
+      "lines": ["\ufeff11", "12", "13", "14", "15", "16"],
+      "javaArmor": [12, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=12;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "bom_lead_mid",
+      "lines": ["11", "\ufeff12", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
       "case": "comma_mid",
       "lines": ["11", "1,2", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
+      "case": "ctrl_lead_mid",
+      "lines": ["11", "\u000112", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
+      "case": "ctrl_line_mid",
+      "lines": ["11", "\u0001", "12", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
+      "case": "ctrl_trail_mid",
+      "lines": ["11", "12\u001f", "13", "14", "15", "16"],
       "javaArmor": [11, 12, 13, 14, 15, 16],
       "javaOutcome": "LOADED",
       "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
@@ -1876,11 +2973,35 @@
     },
     {
       "family": "proto",
+      "case": "idsp_line_mid",
+      "lines": ["11", "\u3000", "12", "13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
+    },
+    {
+      "family": "proto",
+      "case": "idsp_trail_mid",
+      "lines": ["11", "12\u3000", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
       "case": "inner_space_mid",
       "lines": ["11", "1 2", "13", "14", "15", "16"],
       "javaArmor": [0, 13, 14, 15, 16, 0],
       "javaOutcome": "LOADED",
       "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "lone_cr_mid",
+      "lines": ["11", "12\r13", "14", "15", "16"],
+      "javaArmor": [11, 12, 13, 14, 15, 16],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=11;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=16"
     },
     {
       "family": "proto",
@@ -1905,6 +3026,30 @@
       "javaArmor": null,
       "javaOutcome": "REFUSED",
       "javaDetail": "EntityLoadingException: Could not find armor block."
+    },
+    {
+      "family": "proto",
+      "case": "nbsp_only_mid",
+      "lines": ["11", "\u00a0", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "nbsp_trail_last",
+      "lines": ["11", "12", "13", "14", "15", "16\u00a0"],
+      "javaArmor": [0, 12, 13, 14, 15, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=12;Right Arm=13;Left Arm=14;Legs=15;Main Gun=0"
+    },
+    {
+      "family": "proto",
+      "case": "nbsp_trail_mid",
+      "lines": ["11", "12\u00a0", "13", "14", "15", "16"],
+      "javaArmor": [0, 13, 14, 15, 16, 0],
+      "javaOutcome": "LOADED",
+      "javaDetail": "ProtoMek Body=0;Head=0;Torso=13;Right Arm=14;Left Arm=15;Legs=16;Main Gun=0"
     },
     {
       "family": "proto",

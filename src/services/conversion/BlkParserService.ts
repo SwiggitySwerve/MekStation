@@ -29,7 +29,8 @@ import {
 } from '../core/createSingleton';
 import { parseBlkEngineTag } from './blkEngineIdentity';
 import {
-  extractBlkTags,
+  blkLineMessage,
+  extractBlkSource,
   getBlkString,
   mapBlkUnitType,
   parseBlkEquipmentBlocks,
@@ -54,7 +55,7 @@ export class BlkParserService {
 
     try {
       // Extract tags through the shared source-text boundary.
-      const rawTags = extractBlkTags(blkContent);
+      const { tags: rawTags, blockLines } = extractBlkSource(blkContent);
 
       // Get required fields
       const blockVersion = parseBlkNumber(rawTags['BlockVersion']) ?? 1;
@@ -101,12 +102,26 @@ export class BlkParserService {
       }
 
       // MegaMek loads an unreadable armor token with its fill; say so.
-      const armorBlock = readBlkIntBlock(rawTags['armor'] ?? rawTags['Armor']);
+      const armorBlock = readBlkIntBlock(
+        blockLines['armor'] ?? blockLines['Armor'],
+      );
       const armor = armorBlock?.values ?? [];
-      for (const { line, token } of armorBlock?.invalid ?? []) {
-        warnings.push(
-          `armor line ${line}: '${token}' is not an integer; MegaMek drops it, moves later values up and zeroes the first value, reading [${armor.join(', ')}]`,
-        );
+      const armorBelowZero: string[] = [];
+      for (const line of armorBlock?.lines ?? []) {
+        if (line.value === undefined)
+          warnings.push(
+            blkLineMessage(
+              line,
+              `armor is not an integer; MegaMek skips the line, moves later values up and zeroes the first value if one was read before it, reading [${armor.join(', ')}]`,
+            ),
+          );
+        else if (line.value < 0)
+          armorBelowZero.push(
+            blkLineMessage(
+              line,
+              'MegaMek loads negative armor; MekStation refuses armor below 0',
+            ),
+          );
       }
 
       // Parse equipment blocks
@@ -182,7 +197,14 @@ export class BlkParserService {
         rawTags,
       };
 
-      return { success: true, data: { document, warnings } };
+      return {
+        success: true,
+        data: {
+          document,
+          warnings,
+          ...(armorBelowZero.length ? { armorBelowZero } : {}),
+        },
+      };
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Unknown parse error';

@@ -84,17 +84,20 @@ it.each(
   );
 });
 
-// MegaMek loads -12 in place; the unit contract's armor minimum of 0 refuses it.
+// MegaMek loads -12 in place; MekStation's unit contract needs armor of 0 or
+// more, so the import refuses it and names the line (BlkParser.RULES.md).
 it.each(
   BLK_ARMOR_CASES.filter((c) => c.case === 'minus_mid').map(
     (c) => [c.family, c] as const,
   ),
-)('refuses negative %s armor at the unit contract', async (_, c) => {
+)('refuses negative %s armor naming the line and value', async (_, c) => {
   expect(c.javaArmor).toContain(-12);
-  const res = await post(blkArmorCaseText(c.family, c.lines));
+  const text = blkArmorCaseText(c.family, c.lines);
+  const res = await post(text);
   expect(res._getStatusCode()).toBe(400);
-  expect(parseImportResponse(res).error?.validationErrors?.join(' ')).toMatch(
-    /armor.*>=0/,
+  const line = text.split('\n').indexOf('-12') + 1;
+  expect(parseImportResponse(res).error?.message).toBe(
+    `line ${line} "-12": MegaMek loads negative armor; MekStation refuses armor below 0`,
   );
 });
 
@@ -107,7 +110,20 @@ it('keeps the later tank locations in place after a non-numeric token', async ()
     byLocation: { Front: 0, Right: 13, Left: 14, Rear: 15, Turret: 0 },
   });
   expect(warnings).toContainEqual(
-    expect.stringContaining("armor line 2: 'abc' is not an integer"),
+    expect.stringMatching(/^line \d+ "abc": armor is not an integer; /),
+  );
+});
+
+it('keeps the tank locations in place after a value with a trailing no-break space', async () => {
+  const { armor, warnings } = await importCase(
+    'tank',
+    caseLines('tank', 'nbsp_trail_mid'),
+  );
+  expect(armor.armor).toMatchObject({
+    byLocation: { Front: 0, Right: 13, Left: 14, Rear: 15, Turret: 0 },
+  });
+  expect(warnings).toContainEqual(
+    expect.stringMatching(/^line \d+ "12\\u00a0": armor is not an integer; /),
   );
 });
 
