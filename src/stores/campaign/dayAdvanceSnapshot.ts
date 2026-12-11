@@ -244,12 +244,20 @@ function restoreVault(snapshot: IDayAdvanceSnapshot): void {
   });
 }
 
-/** The vault pilots whose awards the attempt changed: the ones it granted. */
+/**
+ * The vault pilots whose awards the attempt changed: the ones it granted.
+ * An attempt that threw before recording its writes is diffed on the live
+ * vault, which restoreVault treats as the attempt's too.
+ */
 function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
   const before = new Map(
     snapshot.vaultPilots.map((pilot) => [pilot.id, pilot.awards]),
   );
-  return snapshot.appliedVaultPilots
+  return (
+    snapshot.appliedVaultPilots === snapshot.vaultPilots
+      ? usePilotStore.getState().pilots
+      : snapshot.appliedVaultPilots
+  )
     .filter((pilot) => pilot.awards !== before.get(pilot.id))
     .map((pilot) => pilot.id);
 }

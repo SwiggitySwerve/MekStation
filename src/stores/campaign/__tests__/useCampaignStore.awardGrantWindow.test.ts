@@ -28,7 +28,12 @@ import {
   registerCampaignSyncTransport,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
+import {
+  DayPhase,
+  getDayPipeline,
+  _resetDayPipeline,
+  type IDayProcessor,
+} from '@/lib/campaign/dayPipeline';
 import {
   autoAwardsProcessor,
   registerBuiltinProcessors,
@@ -589,4 +594,48 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
       await expectNextLoadReplacesFromSqlite(held, pilotId);
     },
   );
+});
+
+/**
+ * A processor whose event makes convertToLegacyDayReport throw (a
+ * turnover_departure with no data): processDay completes with the grant in
+ * the vault, then computeDay throws before it records the pipeline's writes.
+ */
+const malformedEventProcessor: IDayProcessor = {
+  id: 'malformed-event',
+  phase: DayPhase.EVENTS,
+  displayName: 'Malformed event',
+  process: (campaign) => ({
+    campaign,
+    events: [
+      { type: 'turnover_departure', description: 'x', severity: 'info' },
+    ],
+  }),
+};
+
+describe('row 2.3.44: a day that throws before its writes are recorded clears the mark', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it('single player: the day is rolled back, the grant dropped, and the next load replaces from SQLite', async () => {
+    const { store, held, pilotId } = await buildWorld('single');
+    getDayPipeline().register(malformedEventProcessor);
+
+    expect(store.getState().advanceDay()).toBeNull();
+    expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
+    expect(open(held, 'PUT')).toEqual([]);
+
+    await expectNextLoadReplacesFromSqlite(held, pilotId);
+  });
+
+  it('co-op: computeDay throws before AdvanceDay is sent; the next load replaces from SQLite', async () => {
+    const { store, held, host, pilotId } = await buildWorld('liveHost');
+    getDayPipeline().register(malformedEventProcessor);
+
+    expect(await store.getState().advanceDay()).toBeNull();
+    expect(host.sent).toEqual([]);
+    expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
+
+    await expectNextLoadReplacesFromSqlite(held, pilotId);
+  });
 });
