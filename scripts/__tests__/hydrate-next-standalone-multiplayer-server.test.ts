@@ -488,6 +488,91 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     }
   });
 
+  it('maps every prebuilt bundle source to the src/ copy inside the image', () => {
+    // An installed desktop app has no checkout: stack traces must name the
+    // image's own src/, not the directory hydration ran in.
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+
+    expect(runHydrator(root).status).toBe(0);
+
+    const imageDir = fs.realpathSync(path.join(root, '.next/standalone'));
+    for (const output of ['same-host-guard.cjs', 'multiplayer-runtime.cjs']) {
+      const bundle = path.join(imageDir, 'server-runtime', output);
+      const inlineMap = fs
+        .readFileSync(bundle, 'utf8')
+        .match(/sourceMappingURL=data:application\/json;base64,(\S+)\s*$/);
+      expect(inlineMap).not.toBeNull();
+      const { sources } = JSON.parse(
+        Buffer.from(inlineMap?.[1] ?? '', 'base64').toString('utf8'),
+      ) as { sources: string[] };
+      expect(sources.length).toBeGreaterThan(0);
+      for (const source of sources) {
+        const resolved = path.resolve(path.dirname(bundle), source);
+        expect(path.relative(imageDir, resolved)).toMatch(/^src[\\/]/);
+        expect(fs.existsSync(resolved)).toBe(true);
+      }
+    }
+  });
+
+  it('leaves no prebuilt bundle behind when a re-hydration fails partway', () => {
+    // A re-hydration that fails after it replaced server.js and src/ must not
+    // leave the previous bundles beside them: server.js would load the old
+    // code with no warning. Without bundles it warns and compiles src/.
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    expect(runHydrator(root).status).toBe(0);
+    const bundleDir = path.join(root, '.next/standalone/server-runtime');
+    expect(fs.existsSync(bundleDir)).toBe(true);
+    writeFile(
+      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      "export const bootstrapMultiplayerServer = (): string => 'second';",
+    );
+    // Copying the Next static assets, after src/, now fails.
+    fs.rmSync(path.join(root, '.next/static/chunks'), { recursive: true });
+
+    const result = runHydrator(root);
+
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stderr).error).toBe(
+      `Missing standalone Next static chunks: ${path.join('.next', 'standalone', '.next', 'static', 'chunks')}`,
+    );
+    expect(
+      fs.readFileSync(
+        path.join(
+          root,
+          '.next/standalone/src/lib/server/customServerRuntime.ts',
+        ),
+        'utf8',
+      ),
+    ).toContain("'second'");
+    expect(fs.existsSync(bundleDir)).toBe(false);
+  });
+
+  it('fails when esbuild warns about a prebuilt entry, and leaves no bundle', () => {
+    // import.meta is empty in the CommonJS bundle, so a path built from it
+    // would differ from the tsx run of the same source; esbuild warns.
+    const root = makeTempRoot();
+    prepareStandaloneFixture(root);
+    writeFile(
+      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      [
+        "export const bootstrapMultiplayerServer = (): string => 'fixture';",
+        "export const dataUrl = (): string => new URL('./data.json', import.meta.url).href;",
+      ].join('\n'),
+    );
+
+    const result = runHydrator(root);
+
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stderr).error).toMatch(
+      /^esbuild warned while prebuilding src\/lib\/server\/customServerRuntime\.ts: /,
+    );
+    expect(
+      fs.existsSync(path.join(root, '.next/standalone/server-runtime')),
+    ).toBe(false);
+  });
+
   function writeBundleOnlyPackageImport(root: string): void {
     writeFile(
       path.join(root, 'src/lib/server/customServerRuntime.ts'),
@@ -518,6 +603,9 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(JSON.parse(result.stderr).error).toBe(
       'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
     );
+    expect(
+      fs.existsSync(path.join(root, '.next/standalone/server-runtime')),
+    ).toBe(false);
   });
 
   it('accepts bundle packages that discovery finds through the literal requires', () => {

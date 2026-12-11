@@ -507,7 +507,8 @@ function requirePrebuiltServerRuntime(name) {
     );
     return null;
   }
-  // The bundles carry inline source maps into src/, as tsx did.
+  // The bundles carry inline source maps into this image's src/, the files
+  // tsx compiled, so stack traces name the same paths.
   process.setSourceMapsEnabled(true);
   return require(file);
 }

@@ -446,6 +446,11 @@ async function main() {
     );
   }
 
+  // Drop the previous bundles before the first image write: if hydration then
+  // fails, server.js warns and compiles the new src/ instead of silently
+  // loading bundles built from the old one.
+  const serverRuntimeDir = path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR);
+  fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
   fs.writeFileSync(standaloneConfigPath, `${nextConfigJson}\n`);
   fs.copyFileSync(
     path.join(root, 'server.js'),
@@ -505,16 +510,19 @@ async function main() {
   await copyPublicAssets();
   copyMegaMekBVCache();
   await copyNextStaticAssets();
-  // server.js loads these instead of compiling src through tsx at start.
-  fs.rmSync(path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR), {
-    recursive: true,
-    force: true,
-  });
-  const serverRuntime = await bundleServerRuntime(root, standaloneDir);
-  assertBundlePackagesDiscovered(
-    serverRuntime.externals,
-    runtimePackages.requests,
-  );
+  // server.js loads these instead of compiling src through tsx at start. They
+  // build from the image's own src/ copy, so their source maps name it.
+  let serverRuntime;
+  try {
+    serverRuntime = await bundleServerRuntime(standaloneDir, standaloneDir);
+    assertBundlePackagesDiscovered(
+      serverRuntime.externals,
+      runtimePackages.requests,
+    );
+  } catch (error) {
+    fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
+    throw error;
+  }
 
   pruneDeploymentFiles(standaloneDir);
 
