@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
@@ -181,6 +182,85 @@ test('customizer export captures post-activation edits and resets dialog state a
     await reopenedAtlasDialog
       .getByRole('button', { name: 'Cancel', exact: true })
       .click();
+    await expect(reopenedAtlasDialog).toBeHidden();
+
+    // W2.2-vaultsignnav: Forward/Back while a sign is held open must keep the
+    // dialog and hand over the signed bundle, with no early success toast.
+    let releaseSign: () => void = () => undefined;
+    const signGate = new Promise<void>((resolve) => {
+      releaseSign = resolve;
+    });
+    let markSignStarted: () => void = () => undefined;
+    const signStarted = new Promise<void>((resolve) => {
+      markSignStarted = resolve;
+    });
+    await page.route('**/api/vault/sign', async (route) => {
+      markSignStarted();
+      await signGate;
+      await route.continue();
+    });
+    // The first export's success toast must be gone before the held leg.
+    await expect(page.getByText('Unit exported successfully')).toHaveCount(0);
+    const heldDialog = await openExportDialog(page);
+    await heldDialog
+      .getByPlaceholder('Enter your vault password')
+      .fill(password);
+    await heldDialog
+      .getByRole('button', { name: 'Export', exact: true })
+      .click();
+    await signStarted;
+    await expect(
+      heldDialog.getByRole('button', { name: 'Exporting...', exact: true }),
+    ).toBeDisabled();
+
+    await page.goForward();
+    await expect(
+      page.getByRole('tab', { name: 'Locust LCT-1V', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      heldDialog.getByRole('button', { name: 'Exporting...', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Unit exported successfully')).toHaveCount(0);
+
+    const heldSignResponse = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/vault/sign') &&
+        res.request().method() === 'POST',
+    );
+    releaseSign();
+    expect((await heldSignResponse).status()).toBe(200);
+    await expect(
+      heldDialog.getByRole('heading', { name: 'Export Complete' }),
+    ).toBeVisible();
+
+    // A further Back with the bundle still unclaimed keeps it too.
+    await page.goBack();
+    await expect(
+      page.getByRole('tab', { name: 'Atlas AS7-A93', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      heldDialog.getByRole('heading', { name: 'Export Complete' }),
+    ).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await heldDialog
+      .getByRole('button', { name: 'Download File', exact: true })
+      .click();
+    const download = await downloadPromise;
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toMatch(/[.]mekbundle$/);
+    const downloadPath = await download.path();
+    const bundle = JSON.parse(await readFile(downloadPath, 'utf8')) as {
+      payload: string;
+    };
+    const heldItems = JSON.parse(bundle.payload) as Array<{ name: string }>;
+    expect(heldItems.map((item) => item.name)).toEqual(['Atlas AS7-A93']);
+
+    await heldDialog
+      .getByRole('button', { name: 'Close', exact: true })
+      .click();
+    await expect(heldDialog).toBeHidden();
+    await page.unroute('**/api/vault/sign');
   } finally {
     const cleanup = await request.delete('/api/e2e/vault-identity', {
       headers: { [RUN_ID_HEADER]: runId },

@@ -80,6 +80,9 @@ prints merged first-attempt and retry-only lists.
 The first seed comes from one unsharded run (44284322346, converted from its
 HTML report). After the first green sharded Nightly, reseed from the three
 `nightly-e2e-timings-I/nightly.json` reports, adding green runs as they come.
+The current seed (2026-12-11) is the per-test median of four sharded runs:
+three green, plus red 48676409396, whose one failing test contributes no
+duration because the recorder keeps first-attempt passes only.
 
 ## Shared-flow map schema
 

@@ -1,7 +1,7 @@
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { mapStructureType } from './MTFParser.mapping';
-import { parseField } from './MTFParser.types';
+import { parseField, parseMtfInteger } from './MTFParser.types';
 
 export function parseEngine(lines: string[]): { type: string; rating: number } {
   const engineLine = parseField(lines, 'engine');
@@ -132,13 +132,7 @@ export function parseArmor(lines: string[]): {
   for (const [field, location] of Object.entries(armorFields)) {
     const value = parseField(lines, field);
     if (value) {
-      let numValue: number;
-      if (value.includes(':')) {
-        const parts = value.split(':');
-        numValue = parseInt(parts[parts.length - 1], 10);
-      } else {
-        numValue = parseInt(value, 10);
-      }
+      const numValue = parseMtfInteger(value.split(':').pop() ?? '', field);
 
       if (location.endsWith('_REAR')) {
         const baseLocation = location.replace('_REAR', '');

@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 
 import type {
   IExportableUnit,
@@ -54,6 +54,12 @@ export interface ExportDialogProps {
 
   /** Callback when export completes successfully */
   onExportComplete?: () => void;
+
+  /**
+   * Reports whether the dialog holds work that closing it would lose: a sign
+   * in flight or a signed bundle not yet dismissed.
+   */
+  onKeepOpenChange?: (keepOpen: boolean) => void;
 }
 
 interface ExportContentHandlers {
@@ -113,6 +119,7 @@ export function ExportDialog({
   contentType,
   content,
   onExportComplete,
+  onKeepOpenChange,
 }: ExportDialogProps): React.ReactElement | null {
   const [description, setDescription] = useState('');
   const [password, setPassword] = useState('');
@@ -131,6 +138,11 @@ export function ExportDialog({
     copyToClipboard,
     clear,
   } = useVaultExport();
+
+  const keepOpen = exporting || result?.success === true;
+  useEffect(() => {
+    onKeepOpenChange?.(keepOpen);
+  }, [keepOpen, onKeepOpenChange]);
 
   const handleExport = useCallback(async () => {
     if (!password) {
