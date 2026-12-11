@@ -74,10 +74,16 @@ fails when a bundle is missing. (c) Hydration fails when a module in the
 bundles' own graph (their esbuild metafile inputs) uses a construct that
 resolves from `server-runtime/` once bundled: a non-literal `require` or
 `import()`, `require?.()`, `module.require` or `module` as a value,
-`process.mainModule` or any destructured `mainModule`, `require.resolve`,
-`require` as a value, `__dirname` or `__filename`
-(`server-runtime-graph-guard.mjs`, whose
+`process.mainModule`, `require.resolve`, `require` as a value, `__dirname` or
+`__filename` (`server-runtime-graph-guard.mjs`, whose
 allowlist takes only reviewed entries with a reason and refuses a stale one).
+`process.mainModule` covers a `.mainModule` or `['mainModule']` member access
+and a `mainModule` key, named, quoted or a constant computed key, taken by
+destructuring (`const { mainModule } = process`), destructuring assignment
+(`({ mainModule: m } = process)`), `import { mainModule }` or
+`export { mainModule } from`. It goes by the name, whatever the source; a
+non-constant key (`process[k]`, `{ [k]: m }`) is not refused. Type-only code,
+including body-less signatures and `import type`, is ignored.
 Without all three checks there is no exception. Keep
 the frozen built-server A1 and combined 34-row proofs unchanged; both must pass
 for packaging changes.

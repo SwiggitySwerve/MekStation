@@ -62,6 +62,66 @@ function memberName(node) {
   return undefined;
 }
 
+// The text of a property key that is a name or a constant string, including
+// a computed ['name'], [`name`] or [('name')]; otherwise undefined.
+function keyName(key) {
+  if (ts.isComputedPropertyName(key)) {
+    let expression = key.expression;
+    while (ts.isParenthesizedExpression(expression)) {
+      expression = expression.expression;
+    }
+    return ts.isStringLiteralLike(expression) ? expression.text : undefined;
+  }
+  return ts.isIdentifier(key) || ts.isStringLiteralLike(key)
+    ? key.text
+    : undefined;
+}
+
+// An object or array literal that a destructuring assignment writes to: the
+// left of =, a for-of/for-in target, or nested inside one.
+function isAssignmentPattern(node) {
+  const { parent } = node;
+  if (ts.isBinaryExpression(parent)) {
+    return (
+      parent.left === node &&
+      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    );
+  }
+  if (ts.isForOfStatement(parent) || ts.isForInStatement(parent)) {
+    return parent.initializer === node;
+  }
+  if (ts.isArrayLiteralExpression(parent) || ts.isSpreadElement(parent)) {
+    return isAssignmentPattern(parent);
+  }
+  if (ts.isPropertyAssignment(parent)) {
+    return parent.initializer === node && isAssignmentPattern(parent.parent);
+  }
+  return false;
+}
+
+// The key a destructuring or import takes from its source, or undefined:
+// const { key } = o, ({ key } = o), import { key } from 'm' and
+// export { key } from 'm'.
+function destructuredKey(node) {
+  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+    return keyName(node.propertyName ?? node.name);
+  }
+  if (
+    (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+    isAssignmentPattern(node.parent)
+  ) {
+    return keyName(node.name);
+  }
+  if (
+    (ts.isImportSpecifier(node) ||
+      (ts.isExportSpecifier(node) && node.parent.parent.moduleSpecifier)) &&
+    !ts.isTypeOnlyImportOrExportDeclaration(node)
+  ) {
+    return keyName(node.propertyName ?? node.name);
+  }
+  return undefined;
+}
+
 function isModuleRequire(node) {
   return (
     memberName(node) === 'require' &&
@@ -94,13 +154,9 @@ function constructAt(node) {
   // unbundled, literal or not, and resolve against a module of the bundle's.
   if (isModuleRequire(node)) return 'module.require';
   if (memberName(node) === 'mainModule') return 'process.mainModule';
-  // const { mainModule } = process reaches it without a member access.
-  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
-    const key = node.propertyName ?? node.name;
-    if (ts.isIdentifier(key) || ts.isStringLiteralLike(key)) {
-      return key.text === 'mainModule' ? 'process.mainModule' : null;
-    }
-  }
+  // Destructuring and imports reach it without a member access. Like the
+  // member check, this goes by the name, whatever the source is.
+  if (destructuredKey(node) === 'mainModule') return 'process.mainModule';
   if (!ts.isIdentifier(node)) return null;
   const { parent } = node;
   if (MEMBER_NAME_PARENTS.has(parent.kind) && parent.name === node) return null;
@@ -131,6 +187,9 @@ function findInFile(file, text) {
   const found = [];
   const visit = (node) => {
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
+    // A signature without a body (declare function, an overload, an interface
+    // method) is erased too.
+    if (ts.isFunctionLike(node) && !node.body) return;
     const construct = constructAt(node);
     if (construct) {
       const { line, character } = source.getLineAndCharacterOfPosition(
@@ -151,6 +210,10 @@ function findInFile(file, text) {
  * module.require, module as a value, process.mainModule, require.resolve or
  * require as a value (the same), and
  * __dirname/__filename (server-runtime/, not the source file's directory).
+ * process.mainModule is a .mainModule/['mainModule'] access or a mainModule key
+ * (named, quoted or constant computed) taken by destructuring, destructuring
+ * assignment, import or export-from, from any source. Type-only code, body-less
+ * signatures and import type are ignored.
  * Scans only the bundles' own inputs, so code outside the server bundle may
  * use them. Also refuses a stale allowlist entry, which would otherwise
  * pre-approve the next use of its construct in its file without review.
