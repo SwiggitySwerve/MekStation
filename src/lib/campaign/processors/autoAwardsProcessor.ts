@@ -137,7 +137,11 @@ export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
       if (typeof personId === 'string') pilotIds.push(personId);
     } else if (event.type === 'post_battle_applied') {
       const recorded = event.data?.battleRecordPilotIds;
-      if (Array.isArray(recorded)) pilotIds.push(...(recorded as string[]));
+      if (Array.isArray(recorded)) {
+        pilotIds.push(
+          ...recorded.filter((id): id is string => typeof id === 'string'),
+        );
+      }
     }
   }
   persistPilotAwards(pilotIds);

@@ -14,15 +14,9 @@
  * (campaignDayWorld, heldPilotRequests). No sleeps.
  */
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilotBattleRecord } from '@/types/pilot';
 
-import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
-import {
-  applyPostBattle,
-  postBattleProcessor,
-} from '@/lib/campaign/processors/postBattleProcessor';
+import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { getPilotRepository } from '@/services/pilots';
 import {
   answer,
@@ -36,116 +30,17 @@ import {
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import {
-  CombatEndReason,
-  COMBAT_OUTCOME_VERSION,
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  buildDayWorld,
+  BATTLE,
+  battleRosterEntry as rosterEntry,
+  buildBattleWorld as buildWorld,
   loadServedNow,
   pilotPuts,
   resetDayWorld,
-  type DayWorldMode,
 } from './campaignDayWorld.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-const JUNE_10 = new Date('3025-06-10T00:00:00Z');
-const MATCH_ID = 'match-record-window';
-const BATTLE = 'battle-1';
-
-const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
-  pilotId,
-  pilotName: pilotId,
-  status: CampaignPilotStatus.Active,
-  wounds: 0,
-  recoveryTime: 0,
-  xp: 0,
-  campaignXpEarned: 0,
-  campaignKills: 0,
-  campaignMissions: 0,
-  hireDate: new Date('3020-01-01T00:00:00Z'),
-  primaryRole: CampaignPersonnelRole.PILOT,
-  rankIndex: 0,
-});
-
-/** A campaign battle in which the vault pilot scored two kills. */
-function battleOutcome(pilotId: string): ICombatOutcome {
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId: BATTLE,
-    contractId: 'contract-1',
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: {
-      version: 1,
-      matchId: BATTLE,
-      winner: GameSide.Player,
-      reason: 'destruction',
-      turnCount: 4,
-      units: [
-        {
-          unitId: 'unit-alpha',
-          side: GameSide.Player,
-          designation: 'Alpha',
-          damageDealt: 30,
-          damageReceived: 8,
-          kills: 2,
-          heatProblems: 0,
-          physicalAttacks: 0,
-          xpPending: true,
-        },
-      ],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [
-      {
-        unitId: 'unit-alpha',
-        pilotRef: pilotId,
-        side: GameSide.Player,
-        destroyed: false,
-        finalStatus: UnitFinalStatus.Damaged,
-        armorRemaining: { CT: 20 },
-        internalsRemaining: { CT: 10 },
-        destroyedLocations: [],
-        destroyedComponents: [],
-        heatEnd: 0,
-        ammoRemaining: {},
-        pilotState: {
-          conscious: true,
-          wounds: 0,
-          killed: false,
-          finalStatus: PilotFinalStatus.Active,
-        },
-      },
-    ],
-    capturedAt: '2026-12-11T10:00:00Z',
-  });
-}
-
-/** A campaign with the battle queued for the vault pilot. */
-async function buildWorld(mode: DayWorldMode) {
-  const world = await buildDayWorld(mode, {
-    matchId: MATCH_ID,
-    date: JUNE_10,
-    processor: postBattleProcessor,
-    rosterEntry,
-  });
-  const outcome = battleOutcome(world.pilotId);
-  const campaign = world.store.getState().campaign!;
-  world.store.setState({
-    pendingBattleOutcomes: [outcome],
-    campaign: { ...campaign, pendingBattleOutcomes: [outcome] },
-  });
-  return { ...world, outcome };
-}
 
 const matchIds = (records: readonly IPilotBattleRecord[] | undefined) =>
   (records ?? []).map((r) => r.matchId);

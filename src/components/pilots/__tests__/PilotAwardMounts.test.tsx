@@ -4,13 +4,19 @@
  * through one fold, `derivePilotStats` (row 2.3.13 PR3a, rulings P5/P6).
  */
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IPilotAward } from '@/types/award';
 import type { IPilot, IPilotBattleRecord } from '@/types/pilot';
 
-import { AwardProgress } from '@/components/award';
+import { AwardProgress, AwardRibbon } from '@/components/award';
 import { ToastProvider } from '@/components/shared/Toast';
 import PilotRosterPage from '@/pages/gameplay/pilots/index';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -108,6 +114,9 @@ describe('the pilot list card (T12)', () => {
     expect(badge.closest('a')?.getAttribute('href')).toBe(
       `/gameplay/pilots/${PILOT_ID}`,
     );
+    // The letters are decorative there: they stay out of the link's name,
+    // which keeps the pilot's name and the missions and kills line.
+    expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('shows no ribbon for a pilot with no awards', async () => {
@@ -120,6 +129,22 @@ describe('the pilot list card (T12)', () => {
     renderList(pilot([], RECORDS));
     expect(await screen.findByText('2 missions')).toBeTruthy();
     expect(screen.getByText('2 kills')).toBeTruthy();
+  });
+});
+
+describe('the pilot page header ribbon (review F2)', () => {
+  it('names each award badge button by the award, and it opens a dialog', () => {
+    usePilotStore.setState({ pilots: [pilot([award('first-blood')], [])] });
+    const onAwardClick = jest.fn();
+
+    render(<AwardRibbon pilotId={PILOT_ID} onAwardClick={onAwardClick} />);
+
+    const badge = screen.getByRole('button', { name: 'First Blood' });
+    expect(badge.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(badge);
+    expect(onAwardClick).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'first-blood' }),
+    );
   });
 });
 

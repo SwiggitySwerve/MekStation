@@ -25,6 +25,16 @@ A record is written only where the roster patch is (a roster entry resolved
 for the delta), and only for a pilot the vault holds. No other code adds to
 either tally.
 
+The pilot store is not persisted, so after a reload the vault is empty until a
+list load applies. `applyOutcome` refuses an outcome while the vault has never
+loaded (`outcomesAwaitPilotVault` in `pilotVaultReadiness.ts`: no list load
+applied, the vault empty, a delta resolving to a roster entry). The refusal
+throws before the commit point, so nothing moves and the outcome stays queued
+with its error, as any failed apply does. The entry points load the vault
+first (`loadPilotVaultFor`): the day advance (`advanceOneDay`), the review
+page's Apply and the store's retry. A vault that loaded empty is ready; a
+guest loads nothing.
+
 A co-op guest mirror writes no vault record: its pilots are the host's and it
 cannot save. The guard sits in `applyOutcome` because every apply path goes
 through it; enqueueing an outcome writes no pilot state.

@@ -110,10 +110,10 @@ async function applyPilotList(
       };
     });
     if (load !== loadsSent) {
-      set({ pilots });
+      set({ pilots, vaultLoaded: true });
       return latestLoad;
     }
-    set({ pilots, isLoading: false });
+    set({ pilots, vaultLoaded: true, isLoading: false });
   } catch (error) {
     if (load !== loadsSent) return latestLoad;
     const message =

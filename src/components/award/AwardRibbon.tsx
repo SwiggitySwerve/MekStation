@@ -81,11 +81,14 @@ function MiniBadge({
     );
   }
 
+  // Named by the award, not its letter: the opened details are a dialog.
   return (
     <button
       onClick={onClick}
       className={`${className} focus:ring-accent/50 hover:z-10 hover:scale-110 focus:ring-2 focus:outline-none`}
       title={award.name}
+      aria-label={award.name}
+      aria-haspopup="dialog"
     >
       {iconLetter}
     </button>
@@ -105,6 +108,9 @@ export function AwardRibbon({
   className = '',
 }: AwardRibbonProps): React.ReactElement {
   const config = sizeConfig[size];
+  // A ribbon with no controls (the pilot card, inside its link) is
+  // decorative: its letters and "+N" would only clutter the link's name.
+  const decorative = !onAwardClick && !onOverflowClick;
 
   const vaultAwards = usePilotVaultAwards(pilotId);
 
@@ -134,7 +140,10 @@ export function AwardRibbon({
   }
 
   return (
-    <div className={`flex items-center ${config.gap} ${className}`}>
+    <div
+      className={`flex items-center ${config.gap} ${className}`}
+      aria-hidden={decorative || undefined}
+    >
       {/* Display awards */}
       {displayAwards.map((award) => (
         <MiniBadge

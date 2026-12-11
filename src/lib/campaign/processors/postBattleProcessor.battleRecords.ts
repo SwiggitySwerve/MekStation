@@ -9,7 +9,8 @@ import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import { playerWon } from './postBattleProcessor.helpers';
 
 /** What one applied campaign battle did for one vault pilot. */
 export function buildBattleRecord(
@@ -18,7 +19,6 @@ export function buildBattleRecord(
   delta: IUnitCombatDelta,
   report: IUnitReport | undefined,
 ): IPilotBattleRecord {
-  const { winner } = outcome.report;
   return {
     matchId: outcome.matchId,
     campaignId: campaign.id,
@@ -31,12 +31,11 @@ export function buildBattleRecord(
     survived:
       !delta.pilotState.killed &&
       delta.pilotState.finalStatus !== PilotFinalStatus.KIA,
-    result:
-      winner === GameSide.Player
-        ? 'victory'
-        : winner === 'draw'
-          ? 'draw'
-          : 'defeat',
+    result: playerWon(outcome)
+      ? 'victory'
+      : outcome.report.winner === 'draw'
+        ? 'draw'
+        : 'defeat',
   };
 }
 

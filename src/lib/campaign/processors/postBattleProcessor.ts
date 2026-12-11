@@ -1,16 +1,12 @@
 ﻿import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type {
   IAppliedCombatOutcome,
   ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
-import type { IPilotBattleRecord } from '@/types/pilot';
 
-import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
 
 import type { IDayProcessor, IDayProcessorResult } from '../dayPipeline';
@@ -19,7 +15,6 @@ import { withAppliedOn } from '../appliedOutcomes';
 import {
   planOutcomeUnitWrites,
   withPrunedBattleUnitManifests,
-  type IOutcomeUnitWritePlan,
 } from '../battleUnitManifest';
 import { publishContractFulfilled } from '../contractFulfillmentBus';
 import { getDayPipeline } from '../dayPipeline';
@@ -32,16 +27,15 @@ import {
 import { persistPilotAwards } from './autoAwardsProcessor';
 import { applyContractClosure } from './contractClosure';
 import {
-  buildBattleRecord,
-  commitBattleRecords,
-} from './postBattleProcessor.battleRecords';
+  outcomesAwaitPilotVault,
+  PILOT_VAULT_NOT_LOADED,
+  writesPilotVault,
+} from './pilotVaultReadiness';
+import { commitBattleRecords } from './postBattleProcessor.battleRecords';
+import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
 import {
   applyContractDelta,
-  applyPilotDelta,
-  applyUnitDelta,
-  isLostOnField,
   playerWon,
-  recordSkippedLocation,
   type ISkippedNonFiniteUnitLocation,
 } from './postBattleProcessor.helpers';
 export type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
@@ -65,137 +59,6 @@ export interface IPostBattleApplied {
    * number (an engine-side gap; see `applyUnitDelta`). Empty when clean.
    */
   readonly skippedNonFiniteLocations: readonly ISkippedNonFiniteUnitLocation[];
-}
-
-interface IOutcomeDeltaApplicationContext {
-  readonly campaign: ICampaignWithBattleState;
-  readonly outcome: ICombatOutcome;
-  readonly plan: IOutcomeUnitWritePlan;
-  readonly wonByPlayer: boolean;
-  readonly unitStates: Record<string, IUnitCombatState>;
-  readonly nowIso: string;
-  /** False on a co-op guest mirror, which must not write host pilots' records. */
-  readonly writesVault: boolean;
-}
-
-interface IOutcomeDeltaApplicationResult {
-  readonly pilotPatches: Map<string, Partial<ICampaignRosterEntry>>;
-  readonly battleRecords: Map<string, IPilotBattleRecord>;
-  readonly pilotsUpdated: string[];
-  readonly unitsUpdated: string[];
-  readonly errors: string[];
-  readonly skippedNonFiniteLocations: ISkippedNonFiniteUnitLocation[];
-}
-
-function applyOutcomeDeltas({
-  campaign,
-  outcome,
-  plan,
-  wonByPlayer,
-  unitStates,
-  nowIso,
-  writesVault,
-}: IOutcomeDeltaApplicationContext): IOutcomeDeltaApplicationResult {
-  const rosterEntries = useCampaignRosterStore.getState().pilots;
-  const vault = usePilotStore.getState().pilots;
-  const pilotsByPilotId = buildPilotLookup(vault);
-  const entriesByPilotId = new Map(rosterEntries.map((e) => [e.pilotId, e]));
-  // D-8 remediation (2026-06-09 audit): kill attribution comes from the
-  // after-action report's per-unit rows so campaignKills can increment.
-  const reportUnitsById = new Map(
-    outcome.report.units.map((u) => [u.unitId, u]),
-  );
-  const pilotPatches = new Map<string, Partial<ICampaignRosterEntry>>();
-  const battleRecords = new Map<string, IPilotBattleRecord>();
-  const pilotsUpdated: string[] = [];
-  const unitsUpdated: string[] = [];
-  const errors: string[] = [...plan.errors];
-  const skippedNonFiniteLocations: ISkippedNonFiniteUnitLocation[] = [];
-  const rosterUnitIdOf = new Map(
-    plan.writes.map((write) => [write.delta, write.rosterUnitId]),
-  );
-
-  for (const delta of outcome.unitDeltas) {
-    // Design D9 (`add-campaign-fast-forward-api`, `campaign-combat-loop`
-    // ADDED requirement "Engine-Derived Outcome Pilot Attribution"):
-    // prefer the delta's pilot linkage (the session unit's vault
-    // `pilotRef`) over the session-scoped `unitId` when resolving roster
-    // entries and vault pilots — `unitId` is a composite
-    // (`${side}-${slot}-${unitRef}`) and was never actually a pilot id;
-    // it only "worked" when a fixture rigged `unitId === pilotId`.
-    // Falling back to `unitId` when `pilotRef` is absent (persisted
-    // outcomes, hand-built fixtures predating this field) keeps every
-    // existing linkage-free outcome resolving byte-for-byte as before.
-    // Kill attribution (`reportUnitsById`) stays keyed on `unitId` —
-    // after-action report rows are session-scoped and already
-    // consistent on that key.
-    const resolvedPilotId = delta.pilotRef ?? delta.unitId;
-    const entry = entriesByPilotId.get(resolvedPilotId) ?? null;
-    const pilot = pilotsByPilotId.get(resolvedPilotId) ?? null;
-    const pilotResult = applyPilotDelta({
-      campaign,
-      pilotId: resolvedPilotId,
-      delta,
-      outcomeWonByPlayer: wonByPlayer,
-      entry,
-      pilot,
-      killCount: reportUnitsById.get(delta.unitId)?.kills ?? 0,
-    });
-    if (pilotResult) {
-      pilotPatches.set(resolvedPilotId, pilotResult.patch);
-      pilotsUpdated.push(resolvedPilotId);
-      // The career record goes with the roster patch that moves this pilot's
-      // per-campaign counters: one owner of outcome application (RULES.md).
-      if (pilot && writesVault) {
-        battleRecords.set(
-          resolvedPilotId,
-          buildBattleRecord(
-            campaign,
-            outcome,
-            delta,
-            reportUnitsById.get(delta.unitId),
-          ),
-        );
-      }
-    }
-    // T1: campaign unit state is keyed by the ROSTER unit the write plan
-    // (`planOutcomeUnitWrites`) attributes. Opponent, not-on-roster and
-    // unattributed units are not written.
-    const rosterUnitId = rosterUnitIdOf.get(delta);
-    if (rosterUnitId === undefined) continue;
-    try {
-      const next = applyUnitDelta(
-        unitStates[rosterUnitId],
-        { ...delta, unitId: rosterUnitId },
-        outcome.matchId,
-        nowIso,
-        isLostOnField(outcome, delta, wonByPlayer),
-        recordSkippedLocation(
-          skippedNonFiniteLocations,
-          rosterUnitId,
-          outcome.matchId,
-        ),
-      );
-      unitStates[rosterUnitId] = next;
-      unitsUpdated.push(rosterUnitId);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      errors.push(`unit ${delta.unitId}: ${message}`);
-      logger.error(
-        `[postBattleProcessor] Failed to apply unit delta for ${delta.unitId}:`,
-        err,
-      );
-    }
-  }
-
-  return {
-    pilotPatches,
-    battleRecords,
-    pilotsUpdated,
-    unitsUpdated,
-    errors,
-    skippedNonFiniteLocations,
-  };
 }
 
 function applyOutcome(
@@ -225,6 +88,12 @@ function applyOutcome(
       events: [],
     };
   }
+  // F1: refused while the vault never loaded, before anything is computed; the
+  // outcome stays queued (each caller's catch reports it) and the entry points
+  // load the vault first (loadPilotVaultFor).
+  if (outcomesAwaitPilotVault(campaign, [outcome])) {
+    throw new Error(PILOT_VAULT_NOT_LOADED);
+  }
   const missions = new Map(campaign.missions);
   const unitStates: Record<string, IUnitCombatState> = {
     ...(campaign.unitCombatStates ?? {}),
@@ -250,8 +119,7 @@ function applyOutcome(
     wonByPlayer,
     unitStates,
     nowIso,
-    // 2.3.68 W2.3: a guest mirror cannot save, and the pilots are the host's.
-    writesVault: campaign.coopSession?.mode !== 'guest',
+    writesVault: writesPilotVault(campaign),
   });
   // T3: a per-unit failure fails the whole outcome. Throwing here, before
   // the commit point, keeps it queued and out of `processedBattleIds`

@@ -274,7 +274,9 @@ test.describe(
       await expect(stat('Total Kills')).toHaveText('Total Kills2');
 
       // The header ribbon opens the award's detail.
-      await page.locator('button[title="First Blood"]').click();
+      await page
+        .getByRole('button', { name: 'First Blood', exact: true })
+        .click();
       await expect(
         page.getByRole('heading', { name: 'First Blood' }),
       ).toBeVisible();

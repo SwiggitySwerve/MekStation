@@ -135,6 +135,7 @@ function unitReport(
 function outcome(
   matchId: string,
   pilotState: Partial<IUnitCombatDelta['pilotState']> = {},
+  { winner = GameSide.Player as GameSide | 'draw', vaultKills = 2 } = {},
 ): ICombatOutcome {
   return withIdentityManifest({
     version: COMBAT_OUTCOME_VERSION,
@@ -145,11 +146,11 @@ function outcome(
     report: {
       version: 1,
       matchId,
-      winner: GameSide.Player,
+      winner,
       reason: 'destruction',
       turnCount: 5,
       units: [
-        unitReport('unit-vault', GameSide.Player, 2, 48, 9),
+        unitReport('unit-vault', GameSide.Player, vaultKills, 48, 9),
         unitReport('unit-npc', GameSide.Player, 1, 20, 4),
         unitReport('unit-opp', GameSide.Opponent, 0, 13, 68),
       ],
@@ -271,6 +272,32 @@ describe('applyOutcome writes one battle record per vault pilot (T3)', () => {
     expect(records().map((r) => r.survived)).toEqual([false]);
   });
 
+  it('records a KIA pilot as not surviving even without the killed flag', () => {
+    applyPostBattle(
+      outcome('match-kia-status', { finalStatus: PilotFinalStatus.KIA }),
+      campaign(),
+    );
+    expect(records().map((r) => r.survived)).toEqual([false]);
+  });
+
+  it('records a draw as a draw, and a loss as a defeat', () => {
+    applyPostBattle(outcome('match-draw', {}, { winner: 'draw' }), campaign());
+    applyPostBattle(
+      outcome('match-loss', {}, { winner: GameSide.Opponent }),
+      campaign(),
+    );
+    expect(records().map((r) => [r.matchId, r.result])).toEqual([
+      ['match-draw', 'draw'],
+      ['match-loss', 'defeat'],
+    ]);
+  });
+
+  it('records negative report kills as zero, like the roster tally', () => {
+    applyPostBattle(outcome('match-neg', {}, { vaultKills: -3 }), campaign());
+    expect(records().map((r) => r.kills)).toEqual([0]);
+    expect(roster(VAULT).campaignKills).toBe(0);
+  });
+
   it('a re-apply of the same matchId adds no record, even past the processed ledger', () => {
     const first = applyPostBattle(outcome('match-1'), campaign());
     expect(records()).toHaveLength(1);
@@ -373,5 +400,49 @@ describe('a co-op guest mirror writes no vault record (T9, 2.3.68 W2.3)', () => 
       campaign({ coopSession: createHostCoopSession('ROOM-H', 'host-match') }),
     );
     expect(records().map((r) => r.matchId)).toEqual(['match-host']);
+  });
+});
+
+describe('F1: an empty vault that no load has filled refuses the apply (review round 2)', () => {
+  beforeEach(() => {
+    seed();
+    // A campaign page opened fresh: the pilot store is not persisted.
+    usePilotStore.setState({ pilots: [] });
+  });
+
+  it('the day pipeline keeps the outcome queued with its error; nothing moves', () => {
+    const result = postBattleProcessor.process(
+      campaign({ pendingBattleOutcomes: [outcome('match-unloaded')] }),
+      CAMPAIGN_DATE,
+    );
+    const queued = (result.campaign as ICampaignWithBattleState)
+      .pendingBattleOutcomes;
+    expect(queued?.map((o) => o.matchId)).toEqual(['match-unloaded']);
+    const failed = result.events.find(
+      (e) => e.type === 'post_battle_apply_failed',
+    );
+    expect(String(failed?.data?.error)).toMatch(/pilot vault/i);
+    expect(roster(VAULT).campaignMissions).toBe(0);
+    expect(roster(NPC).campaignMissions).toBe(0);
+    usePilotStore.setState({ pilots: [vaultPilot()] });
+    expect(records()).toEqual([]);
+  });
+
+  it('applyPostBattle throws before the commit point and sends no save', () => {
+    expect(() =>
+      applyPostBattle(outcome('match-unloaded'), campaign()),
+    ).toThrow(/pilot vault/i);
+    expect(roster(VAULT).campaignMissions).toBe(0);
+    expect(saves).not.toHaveBeenCalled();
+  });
+
+  it('a co-op guest is not refused: it writes no record either way', () => {
+    applyPostBattle(
+      outcome('match-guest-unloaded'),
+      campaign({ coopSession: createGuestCoopSession('host-match', 'ROOM-G') }),
+    );
+    expect(saves).not.toHaveBeenCalled();
+    usePilotStore.setState({ pilots: [vaultPilot()] });
+    expect(records()).toEqual([]);
   });
 });
