@@ -42,6 +42,10 @@ export function capturedToRow(record) {
       loadedMountLosses: record.loadedMountLosses,
       changedLoadedMounts: record.changedLoadedMounts,
       addedLoadedMounts: record.addedLoadedMounts,
+      // The save lens laws L1-L3 (lens-laws.cjs), measured by the capture.
+      documentLosses: record.documentLosses,
+      saveDrift: record.saveDrift,
+      viewDrift: record.viewDrift,
       // The dialog's predicate comes from the schema module's one definition, over the same fields.
       saveLoss: {
         ...record.saveLoss,

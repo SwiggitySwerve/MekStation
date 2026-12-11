@@ -29,6 +29,13 @@ export const FACT_DEFS = {
     rawIdentityLosses: 'set',
     loadedMountLosses: 'set',
     reopenValid: 'bool',
+    // The save lens laws (lens-laws.cjs): `<lost|changed|added>:<leaf path>` per difference.
+    // L1: source leaves the save lost or changed (criticalSlots and equipment are the cell and mount facts above).
+    documentLosses: 'set',
+    // L2: leaves where saving the reopened unit again differs from the first save.
+    saveDrift: 'set',
+    // L3: leaves where the reopened editor view's draft fingerprint differs from the loaded view's.
+    viewDrift: 'set',
   },
 };
 
@@ -133,6 +140,10 @@ function noLossConfirmationBefore(loss) {
   return loss.noticeBefore.length === 0 && !loss.armorSaveLoss;
 }
 
+/** A law's differences as set members. */
+const lawMembers = (differences) =>
+  sortedSet(differences.map(({ change, path }) => `${change}:${path}`));
+
 /** Reopen row + the unit's Java reference row -> facts. */
 export function reopenFacts(row, ref) {
   if (row.status !== 'ok')
@@ -168,6 +179,9 @@ export function reopenFacts(row, ref) {
         r.loadedMountLosses.map((m) => canonicalJson(m)),
       ),
       reopenValid: r.after.validity === 'valid',
+      documentLosses: lawMembers(r.documentLosses),
+      saveDrift: lawMembers(r.saveDrift),
+      viewDrift: lawMembers(r.viewDrift),
     },
     reported: {},
   };

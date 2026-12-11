@@ -9,7 +9,11 @@
 // saved document has (the writer's `schemaVersion`, `variant`, `family`, `vehicleEditor` extension, explicit
 // defaults) are not losses and are not listed. Equipment is compared as a multiset (mountDiff), not by path,
 // so a reordered list is not a loss.
-import { canonicalJson } from './rows.mjs';
+import {
+  documentLeaves as leavesOf,
+  isUnderKey,
+  leafDiff,
+} from './document-leaves.cjs';
 
 /**
  * Source keys the editor legitimately rewrites, so a difference there is not a loss. Every entry names its
@@ -24,35 +28,16 @@ export const MOUNT_LIST_KEY = 'equipment';
 
 /** True when `path` is an editor-owned key or lies under one. */
 export function isEditorOwned(path, owned = EDITOR_OWNED_KEYS) {
-  return owned.some(
-    ({ key }) =>
-      path === key || path.startsWith(`${key}.`) || path === `${key}[]`,
-  );
+  return isUnderKey(path, owned);
 }
 
-const isPlainObject = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /**
- * Every leaf of a document as path -> canonical value text. Objects are walked (`armor.barRating`); an array is
- * one leaf compared whole (`quirks[]`); an empty object is a leaf (`{}`). The mount list is left out.
+ * Every leaf of a document as path -> canonical value text (document-leaves.cjs, the one owner). Objects are walked
+ * (`armor.barRating`); an array is one leaf compared whole (`quirks[]`); an empty object is a leaf (`{}`). The mount
+ * list is left out.
  */
 export function documentLeaves(document) {
-  const leaves = new Map();
-  const walk = (value, path) => {
-    if (isPlainObject(value)) {
-      const keys = Object.keys(value);
-      if (!keys.length) leaves.set(path, '{}');
-      for (const key of keys) {
-        if (!path && key === MOUNT_LIST_KEY) continue;
-        walk(value[key], path ? `${path}.${key}` : key);
-      }
-    } else if (Array.isArray(value))
-      leaves.set(`${path}[]`, canonicalJson(value));
-    else leaves.set(path, canonicalJson(value));
-  };
-  walk(document, '');
-  return leaves;
+  return leavesOf(document, [MOUNT_LIST_KEY]);
 }
 
 /**
@@ -60,18 +45,7 @@ export function documentLeaves(document) {
  * `[{path, change: 'lost' | 'changed'}]`.
  */
 export function documentDiff(source, saved, owned = EDITOR_OWNED_KEYS) {
-  const before = documentLeaves(source);
-  const after = documentLeaves(saved);
-  const losses = [];
-  for (const [path, value] of before) {
-    if (isEditorOwned(path, owned)) continue;
-    if (!after.has(path)) losses.push({ path, change: 'lost' });
-    else if (after.get(path) !== value)
-      losses.push({ path, change: 'changed' });
-  }
-  return losses.sort((a, b) =>
-    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
-  );
+  return leafDiff(source, saved, { skip: [MOUNT_LIST_KEY], exempt: owned });
 }
 
 /**
