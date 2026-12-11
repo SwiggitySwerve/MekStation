@@ -344,8 +344,9 @@ export function projectBAMounts(
       'Physical',
     ].includes(entry.category);
     if (!weaponCategory) {
-      // Every misc mount that is not ECM, sensors or a probe (skipped above) is
-      // visited by BVCalculator.java:978-1039, claws included, at its location.
+      // Every misc mount that is not ECM, sensors, a probe or a Mine (skipped
+      // above) is visited by BVCalculator.java:978-1039, claws included, at its
+      // location.
       const location = javaLocationOfMount(mount);
       if (location !== undefined)
         nativeEquipment.push({ id, location, battleValue: entry.battleValue });
