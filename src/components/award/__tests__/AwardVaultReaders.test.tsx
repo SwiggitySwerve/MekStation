@@ -126,17 +126,32 @@ describe('award UI reads IPilot.awards from the pilot vault', () => {
   });
 
   describe('west of UTC (America/Los_Angeles)', () => {
-    const originalTz = process.env.TZ;
-    beforeAll(() => {
-      process.env.TZ = 'America/Los_Angeles';
+    // A host whose default zone is Los Angeles: a date format that names no
+    // zone uses it. Jest gives each test file its own copy of process.env, so
+    // setting TZ here never reaches Node's zone cache.
+    let hostZone: jest.SpyInstance;
+    beforeEach(() => {
+      const format = Date.prototype.toLocaleDateString;
+      hostZone = jest
+        .spyOn(Date.prototype, 'toLocaleDateString')
+        .mockImplementation(function (this: Date, locales, options) {
+          return format.call(this, locales, {
+            timeZone: 'America/Los_Angeles',
+            ...options,
+          });
+        });
     });
-    afterAll(() => {
-      process.env.TZ = originalTz;
+    afterEach(() => {
+      hostZone.mockRestore();
     });
 
     it('the detail modal shows the stored calendar date, not the day before', () => {
-      // The pin took effect: UTC midnight is still 31 May here.
-      expect(new Date(FIRST_BLOOD.earnedAt).getDate()).toBe(31);
+      // The host zone took effect: UTC midnight is still 31 May here.
+      expect(
+        new Date(FIRST_BLOOD.earnedAt).toLocaleDateString('en-US', {
+          day: 'numeric',
+        }),
+      ).toBe('31');
       seedVault([FIRST_BLOOD]);
 
       render(<AwardGrid pilotId={PILOT_ID} />);
