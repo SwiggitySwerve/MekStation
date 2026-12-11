@@ -20,10 +20,7 @@ import {
   IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 import { findFieldGunById } from '@/utils/construction/infantry/fieldGuns';
-import {
-  findWeaponById,
-  INFANTRY_WEAPON_TABLE,
-} from '@/utils/construction/infantry/weaponTable';
+import { resolveInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
@@ -134,16 +131,16 @@ function platoonSizeFromComposition(
   return fallback ?? composition.squads * composition.troopersPerSquad;
 }
 
+/** No reference at all is no weapon; an unresolvable one throws. */
 function findWeapon(raw: InfantryWeaponInput | undefined, id?: string) {
   const explicitId =
     id ??
     (typeof raw === 'object' && raw !== null
       ? (raw.id ?? raw.weaponId)
       : undefined);
-  if (explicitId) return findWeaponById(explicitId);
-
   const name = typeof raw === 'string' ? raw : raw?.name;
-  return INFANTRY_WEAPON_TABLE.find((w) => w.name === name);
+  if (!explicitId && !name) return undefined;
+  return resolveInfantryWeapon({ id: explicitId, name });
 }
 
 function buildWeaponSheet(
@@ -158,13 +155,13 @@ function buildWeaponSheet(
     name: resolveWeaponName(raw, objectRaw, catalog, fallbackName),
     damage: resolveWeaponDamage(objectRaw, catalog),
     infantryDamage: resolveInfantryDamage(objectRaw, catalog),
-    minimumRange: objectRaw?.minimumRange ?? 0,
-    shortRange: objectRaw?.shortRange ?? catalog?.rangeShort ?? 0,
-    mediumRange: objectRaw?.mediumRange ?? catalog?.rangeMedium ?? 0,
-    longRange: objectRaw?.longRange ?? catalog?.rangeLong ?? 0,
-    ammoType: objectRaw?.ammoType ?? catalog?.ammoType,
-    heat: objectRaw?.heat ?? catalog?.heat,
-    special: objectRaw?.special ?? catalog?.special,
+    minimumRange: objectRaw?.minimumRange ?? catalog?.minimumRange ?? 0,
+    shortRange: objectRaw?.shortRange ?? catalog?.shortRange ?? 0,
+    mediumRange: objectRaw?.mediumRange ?? catalog?.mediumRange ?? 0,
+    longRange: objectRaw?.longRange ?? catalog?.longRange ?? 0,
+    ammoType: objectRaw?.ammoType ?? catalog?.editor?.ammoType,
+    heat: objectRaw?.heat ?? catalog?.editor?.heat,
+    special: objectRaw?.special ?? catalog?.editor?.special,
   };
 }
 
@@ -191,8 +188,8 @@ function resolveWeaponDamage(
   const rawDamage = objectRaw?.damage;
   return rawDamage !== undefined
     ? String(rawDamage)
-    : catalog
-      ? `1/${catalog.damageDivisor}`
+    : catalog?.editor
+      ? `1/${catalog.editor.damageDivisor}`
       : '-';
 }
 
@@ -212,7 +209,8 @@ function buildSecondaryWeapons(
       const catalog = findWeapon(raw, raw.id ?? raw.weaponId);
       return {
         ...weapon,
-        perTrooperRatio: raw.perTrooperRatio ?? catalog?.secondaryRatio ?? 4,
+        perTrooperRatio:
+          raw.perTrooperRatio ?? catalog?.editor?.secondaryRatio ?? 4,
         count: raw.count,
       };
     });
@@ -230,7 +228,7 @@ function buildSecondaryWeapons(
   return [
     {
       ...weapon,
-      perTrooperRatio: catalog?.secondaryRatio ?? 4,
+      perTrooperRatio: catalog?.editor?.secondaryRatio ?? 4,
       count: unit.secondaryWeaponCount,
     },
   ];
