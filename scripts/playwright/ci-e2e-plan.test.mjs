@@ -31,6 +31,7 @@ import {
   shardTestLists,
   suitesForDataSpecs,
   testDescription,
+  unknownWeightWarning,
 } from './ci-e2e-plan.mjs';
 import { checkSharedFlows } from './shared-flows.mjs';
 
@@ -639,9 +640,10 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   }
   // Pinned from the planner with gates at 1 worker, library-smoke at 4 workers,
   // per-test split on both, and worker-adjusted effective wall-clock weights.
+  // Every test here is weighed, so each plan's unknownKeys is [].
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    'efc622e65c689727569f7bd39cc1a4ae3b9d42a7ba06f0fc6ab877f2a1211b50',
+    '653468a7dc80b4523e025c20d7926cf4610dd44a923132a8ceb3c4221bb0f5f5',
   );
 });
 
@@ -908,6 +910,57 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
     plan.shards.map(({ milliseconds }) => milliseconds),
     [5000, 5000, 0],
   );
+});
+
+test('the plan names its unweighted tests and warns about them, skipped rows excluded', () => {
+  const tests = [
+    ['a.spec.ts', 'passed'],
+    ['b.spec.ts', 'passed'],
+    ['c.spec.ts', 'skipped'],
+    ['d.spec.ts', 'passed'],
+  ].map(([file, expectedStatus]) => {
+    const row = {
+      file,
+      titles: ['100% case'],
+      project: 'chromium',
+      expectedStatus,
+    };
+    return { ...row, key: testDescription(row) };
+  });
+  const timing = { version: 1, milliseconds: { [tests[0].key]: 5000 } };
+  const plan = planSuiteShards(
+    [...tests].reverse(),
+    timing,
+    3,
+    nightlySuites(tests),
+  );
+  // Sorted, so the plan stays independent of census order.
+  assert.deepEqual(plan.unknownKeys, [tests[1].key, tests[3].key]);
+  assert.equal(plan.unknown, 2);
+  assert.equal(
+    unknownWeightWarning(plan, 'w.json'),
+    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the largest recorded one:' +
+      '%0A[chromium] › b.spec.ts › 100%25 case%0A[chromium] › d.spec.ts › 100%25 case',
+  );
+  // A long list names the first `limit` keys and counts the rest.
+  assert.equal(
+    unknownWeightWarning(plan, 'w.json', 1).split('%0A').slice(1).join('\n'),
+    '[chromium] › b.spec.ts › 100%25 case\n... and 1 more',
+  );
+  // Fully weighed (the skipped row needs no weight): no warning.
+  const weighed = planSuiteShards(
+    tests,
+    {
+      version: 1,
+      milliseconds: Object.fromEntries(
+        [0, 1, 3].map((i) => [tests[i].key, 1000]),
+      ),
+    },
+    3,
+    nightlySuites(tests),
+  );
+  assert.deepEqual(weighed.unknownKeys, []);
+  assert.equal(unknownWeightWarning(weighed, 'w.json'), undefined);
 });
 
 test('retry accounting names retry-only passes and keeps expected failures first-attempt', () => {

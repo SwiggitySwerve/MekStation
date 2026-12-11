@@ -24,6 +24,7 @@ import {
   prTaskArgs,
   shardTestLists,
   suitesForDataSpecs,
+  unknownWeightWarning,
 } from './ci-e2e-plan.mjs';
 import { LIMIT } from './unit-spec-refs.mjs';
 
@@ -142,6 +143,11 @@ console.log(
     ),
   }),
 );
+const unknownWarning = unknownWeightWarning(
+  plan,
+  path.relative(root, durations).replaceAll('\\', '/'),
+);
+if (unknownWarning) console.log(unknownWarning);
 
 async function runTask(task) {
   const suite = suites.find(({ name }) => name === task.suite);
