@@ -451,6 +451,9 @@ describe('SaveUnitDialog', () => {
   });
   it('ignores the initial name response after the user changes the designation', async () => {
     jest.useFakeTimers();
+    let finishTyped!: (
+      value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
+    ) => void;
     let finishInitial!: (
       value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
     ) => void;
@@ -462,11 +465,12 @@ describe('SaveUnitDialog', () => {
             finishInitial = resolve;
           }),
       )
-      .mockResolvedValue({
-        isValid: true,
-        isCanonicalConflict: false,
-        isCustomConflict: false,
-      });
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishTyped = resolve;
+          }),
+      );
     render(<SaveUnitDialog {...defaultProps} />);
     fireEvent.change(screen.getByDisplayValue('AS7-D'), {
       target: { value: 'NEW-1' },
@@ -475,6 +479,20 @@ describe('SaveUnitDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(defaultProps.onSave).not.toHaveBeenCalled();
     await settleNameCheck();
+    expect(unitNameValidator.validateUnitName).toHaveBeenLastCalledWith(
+      'Atlas',
+      'NEW-1',
+      undefined,
+    );
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    await act(async () => {
+      finishTyped({
+        isValid: true,
+        isCanonicalConflict: false,
+        isCustomConflict: false,
+      });
+    });
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
     expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'NEW-1');
     await act(async () => {
       finishInitial({
