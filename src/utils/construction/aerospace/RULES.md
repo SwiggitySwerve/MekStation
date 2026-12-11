@@ -25,6 +25,11 @@ Enforcement: `sourceWeight.test.ts`, `AerospaceUnitHandler.test.ts`,
 Native source BV resolves numeric armor codes through `getNativeArmorName`, the
 same owner used by vehicle/mech armor valuation; string inputs retain their
 existing spelling and unknown numeric codes retain the standard fallback.
+Code 22 (`T_ARMOR_STEALTH_VEHICLE`, EquipmentType.java:107) names `stealth`, the
+type `BLK_ARMOR_CODES` decodes it to, so raw BLK aircraft receive the stealth
+type-modifier bonus (AeroBVCalculator.java:126-129; Entity.java:16132-16136).
+Enforcement: `aerospaceBV.stealthArmorCode22.test.ts` (all twelve code-22
+aircraft at pinned BV).
 Targeting-computer capability is owned by `hasBVTargetingComputer`, including
 the pinned native IS/Clan registry identities and Omni aliases. Their current
 Miscellaneous category is a catalog fact, not a reason to lose the capability.

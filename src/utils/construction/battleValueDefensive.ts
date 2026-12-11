@@ -159,6 +159,8 @@ export function getNativeArmorName(type: string | number): string {
     4: 'hardened',
     10: 'commercial',
     16: 'ferro-lamellor',
+    // T_ARMOR_STEALTH_VEHICLE (EquipmentType.java:107); BLK_ARMOR_CODES STEALTH.
+    22: 'stealth',
     23: 'anti-penetrative',
     24: 'heat-dissipating',
     26: 'ballistic-reinforced',
