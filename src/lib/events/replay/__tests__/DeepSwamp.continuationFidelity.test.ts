@@ -10,6 +10,7 @@ import { v4 } from 'uuid';
 import type {
   IGameSession,
   IGameState,
+  IMovementDeclaredPayload,
   IPSRTriggeredPayload,
   IPSRResolvedPayload,
 } from '@/types/gameplay';
@@ -93,6 +94,44 @@ function mapPendingDeepSwamp(state: IGameState): {
     }
   }
   return { state: mapped, count };
+}
+
+// Row 2.5.27 (F1): an interactive Lock In now also writes `hexesMoved`, the
+// hexes entered along the committed path (MegaMek delta_distance), and the
+// fold reads it ahead of `mpUsed`. The opening swamp walk enters 1 hex for
+// 2 MP, so its event gains `"hexesMoved":1` and the walker's
+// `hexesMovedThisTurn` reads 1, not 2, until the turn ends. That is the only
+// other authorized old/new difference.
+const swampWalks = old.session.events.filter(
+  (event) =>
+    event.type === GameEventType.MovementDeclared &&
+    event.actorId === 'player-0' &&
+    (event.payload as IMovementDeclaredPayload).mode === 'walk',
+);
+const swampWalk = swampWalks[0];
+const swampWalkIndex = old.session.events.indexOf(swampWalk);
+const swampWalkPayload = swampWalk.payload as IMovementDeclaredPayload;
+const swampWalkPath = swampWalkPayload.path ?? [];
+const swampWalkHexes = swampWalkPath
+  .slice(1)
+  .reduce(
+    (hexes, hex, index) => hexes + hexDistance(swampWalkPath[index], hex),
+    0,
+  );
+
+function mapInteractiveHexesMoved(
+  state: IGameState,
+  eventCount: number,
+): IGameState {
+  if (eventCount <= swampWalkIndex || state.turn !== swampWalk.turn)
+    return state;
+  // Edit a v8 clone in place, as mapPendingDeepSwamp does: object literals
+  // would carry the test realm's prototype and fail isDeepStrictEqual.
+  const mapped = deserialize(serialize(state)) as IGameState;
+  const walker = mapped.units[swampWalkPayload.unitId];
+  expect(walker.hexesMovedThisTurn).toBe(swampWalkPayload.mpUsed);
+  Reflect.set(walker, 'hexesMovedThisTurn', swampWalkHexes);
+  return mapped;
 }
 
 function journalPendingCount(eventCount: number): number {
@@ -314,7 +353,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
     expect(
       isDeepStrictEqual(
-        mapped.state,
+        mapInteractiveHexesMoved(mapped.state, expected.eventsAfter),
         deserialize(serialize(session.getState())),
       ),
     ).toBe(true);
@@ -360,11 +399,19 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     roll: 9,
   });
   expect(events[19].payload).not.toHaveProperty('targetNumber');
-  // Full stored bytes: ONLY the two authorized target fields may change.
+  // Full stored bytes: ONLY the two authorized target fields and the swamp
+  // walk's `hexesMoved` (row 2.5.27 F1, above) may change.
+  expect(swampWalks).toHaveLength(1);
+  expect(swampWalkHexes).toBe(1);
   let changedEvents = 0;
   const expectedBytes = `[${old.session.events
     .map((event) => {
       const line = JSON.stringify(event);
+      if (event === swampWalk) {
+        changedEvents++;
+        expect(line.endsWith('"heatGenerated":1}}')).toBe(true);
+        return `${line.slice(0, -2)},"hexesMoved":${swampWalkHexes}}}`;
+      }
       if (
         event.type === GameEventType.PSRTriggered &&
         (event.payload as IPSRTriggeredPayload).fixedTargetNumber === Infinity
@@ -385,7 +432,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
       return line;
     })
     .join(',')}]`;
-  expect(changedEvents).toBe(2);
+  expect(changedEvents).toBe(3);
   expect(JSON.stringify(events)).toBe(expectedBytes);
   expect(session.getState().status).toBe(GameStatus.Completed);
 });
