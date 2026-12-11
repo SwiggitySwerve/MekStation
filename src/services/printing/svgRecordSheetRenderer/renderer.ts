@@ -17,6 +17,7 @@ import {
 import { renderAerospaceSVG } from './aerospaceRenderer';
 import { fillArmorPips } from './armor';
 import { renderBattleArmorSVG } from './battleArmorRenderer';
+import { formatSheetBattleValue } from './battleValueText';
 import { ELEMENT_IDS } from './constants';
 import { renderCriticalSlots } from './criticals';
 import { renderEquipmentTable } from './equipment';
@@ -93,7 +94,7 @@ export class SVGRecordSheetRenderer {
       [ELEMENT_IDS.WALK_MP]: String(data.movement.walkMP),
       [ELEMENT_IDS.RUN_MP]: String(data.movement.runMP),
       [ELEMENT_IDS.JUMP_MP]: String(data.movement.jumpMP),
-      [ELEMENT_IDS.BV]: data.header.battleValue.toLocaleString(),
+      [ELEMENT_IDS.BV]: formatSheetBattleValue(data.header.battleValue),
       [ELEMENT_IDS.ARMOR_TYPE]: data.armor.type,
       [ELEMENT_IDS.STRUCTURE_TYPE]: data.structure.type,
       [ELEMENT_IDS.HEAT_SINK_TYPE]: data.heatSinks.type,

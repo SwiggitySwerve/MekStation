@@ -57,7 +57,11 @@ export function extractHeader(
     rulesLevel: unit.rulesLevel,
     era: unit.era,
     role: unit.role,
-    battleValue: unit.battleValue || 0,
+    // A failed or missing BV stays absent like cost; 0 would read as computed.
+    ...(typeof unit.battleValue === 'number' &&
+    Number.isFinite(unit.battleValue)
+      ? { battleValue: unit.battleValue }
+      : {}),
     // Not available stays absent; 0 would read as a computed zero-C-bill unit.
     ...(unit.cost !== undefined ? { cost: unit.cost } : {}),
   };
