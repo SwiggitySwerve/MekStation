@@ -47,11 +47,13 @@ const identity = {
   era: '3025',
 };
 
-/** Failure values a caller can hand over today: undefined, a stray null, NaN. */
+/** Failure values a caller can hand over: undefined, a stray null, NaN, an overflow. */
 const UNKNOWN_BV: readonly [string, number | undefined][] = [
   ['undefined', undefined],
   ['null', null as unknown as number],
   ['NaN', NaN],
+  ['Infinity', Infinity],
+  ['-Infinity', -Infinity],
 ];
 
 function mech(battleValue: number | undefined): IUnitConfig {
@@ -218,13 +220,22 @@ describe('every sheet prints an unknown BV as unavailable', () => {
     },
   );
 
-  it('the vehicle skeleton fallback prints an unknown BV as unavailable', async () => {
-    jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
-    const svg = await service.getSVGString(vehicle(undefined));
-    expect(svg).toContain('BV unavailable');
-    expect(svg).not.toMatch(/BV 0\b|undefined|NaN/);
-  });
+  it.each([
+    ['vehicle', () => vehicle(undefined)],
+    ['aerospace', () => aerospace(undefined)],
+    ['BattleArmor', () => battleArmor(undefined)],
+    ['infantry', () => infantry(undefined)],
+    ['ProtoMech', () => protoMech(undefined)],
+  ] as const)(
+    'the %s skeleton fallback prints an unknown BV as unavailable',
+    async (_label, sheet) => {
+      jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+      jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
+      const svg = await service.getSVGString(sheet());
+      expect(svg).toContain('BV unavailable');
+      expect(svg).not.toMatch(/BV 0\b|undefined|NaN|∞/);
+    },
+  );
 
   it('every templated family binds an unknown BV as unavailable', () => {
     expect([

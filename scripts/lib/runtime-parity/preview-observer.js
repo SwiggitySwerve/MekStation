@@ -10,8 +10,8 @@
  * nothing that computes BV is mocked, spied results are returned unchanged, and nothing here changes the status read.
  *
  * A failed sheet calculation is NEVER recorded as a value. recordSheetPreview.logic's calculateBattleValue
- * catches a throw and returns undefined, and extractHeader does `battleValue || 0`, so a calculation
- * failure (or a registry that is not ready) reaches the sheet as a plain 0. The mechBV probe from ./install-mocks (the one
+ * catches a throw and returns undefined, and extractHeader leaves that unknown BV out of the header, so a calculation
+ * failure (or a registry that is not ready) reaches the sheet as no BV at all. The mechBV probe from ./install-mocks (the one
  * the status observer uses) sees the calculation the preview made: a missing call, a thrown call, or a BV that is not the
  * one the sheet was handed is a harness failure (ObservationError, stage 'preview'), so the unit becomes an
  * infrastructure failure and never a fake `previewEqualsStatus: false`.

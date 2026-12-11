@@ -36,6 +36,7 @@ import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantr
 import { selectInfantryTemplate } from '@/services/printing/svgRecordSheetRenderer/infantry/selectTemplate';
 import { bindProtoMech } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';
 import { selectProtoMechTemplate } from '@/services/printing/svgRecordSheetRenderer/protomech/selectTemplate';
+import { INFANTRY_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
 import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { selectVehicleTemplate } from '@/services/printing/svgRecordSheetRenderer/vehicle/selectTemplate';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
@@ -512,6 +513,20 @@ export function verifyCatalogUnit(
       );
       check('primaryWeapon', data.primaryWeapon.name, state.primaryWeapon);
       check('fieldGunCount', data.fieldGun?.count ?? 0, state.fieldGuns.length);
+      // Catalog field guns carry no range facts yet (row 2.3.34): an unknown
+      // range prints '-', never a false 0.
+      if (data.fieldGun) {
+        const texts = bindInfantry(data).texts;
+        check(
+          'fieldGunRanges',
+          [
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunShort],
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunMed],
+            texts[INFANTRY_TEMPLATE_IDS.fieldGunLong],
+          ],
+          ['-', '-', '-'],
+        );
+      }
       row.template = selectInfantryTemplate(data);
     } else if (family === 'protomechs') {
       const state = mapProtoMechDefinitionToState(source);
