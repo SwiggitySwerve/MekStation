@@ -65,6 +65,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   selectedPilotId: null,
   isLoading: false,
   error: null,
+  vaultLoaded: false,
   showActiveOnly: false,
   searchQuery: '',
 

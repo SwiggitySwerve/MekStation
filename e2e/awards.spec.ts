@@ -80,6 +80,70 @@ async function putAwards(
   expect(response.status()).toBe(200);
 }
 
+interface VaultBattleRecord {
+  readonly matchId: string;
+  readonly campaignId: string;
+  readonly contractId: string | null;
+  readonly scenarioId: string | null;
+  readonly appliedOn: string;
+  readonly kills: number;
+  readonly damageDealt: number;
+  readonly damageReceived: number;
+  readonly survived: boolean;
+  readonly result: 'victory' | 'defeat' | 'draw';
+}
+
+/** Write a pilot's vault awards and battle records in one PUT. */
+async function putVault(
+  request: APIRequestContext,
+  pilotId: string,
+  vault: {
+    readonly awards: readonly VaultAward[];
+    readonly battleRecords: readonly VaultBattleRecord[];
+  },
+): Promise<void> {
+  const response = await request.put(
+    `/api/pilots/${encodeURIComponent(pilotId)}`,
+    { data: vault },
+  );
+  expect(response.status()).toBe(200);
+}
+
+function battleRecord(
+  matchId: string,
+  result: VaultBattleRecord['result'],
+  appliedOn: string,
+): VaultBattleRecord {
+  return {
+    matchId,
+    campaignId: 'e2e-awards',
+    contractId: null,
+    scenarioId: null,
+    appliedOn,
+    kills: 1,
+    damageDealt: 40,
+    damageReceived: 10,
+    survived: true,
+    result,
+  };
+}
+
+/** A pilot with one award and two campaign battles: 2 kills, 1-1. */
+async function createRecordedPilot(
+  request: APIRequestContext,
+  name: string,
+): Promise<string> {
+  const pilotId = await createPilot(request, name);
+  await putVault(request, pilotId, {
+    awards: [vaultAward('first-blood')],
+    battleRecords: [
+      battleRecord('e2e-match-1', 'victory', '3025-01-02T00:00:00.000Z'),
+      battleRecord('e2e-match-2', 'defeat', '3025-01-05T00:00:00.000Z'),
+    ],
+  });
+  return pilotId;
+}
+
 function vaultAward(awardId: string, timesEarned = 1): VaultAward {
   return {
     awardId,
@@ -175,6 +239,71 @@ test.describe(
       await expect(page.getByText('First Blood', { exact: true })).toHaveCount(
         0,
       );
+    });
+
+    test('battle records saved through the pilot API drive career stats, career progress and the header ribbon', async ({
+      page,
+    }) => {
+      const pilotId = await createRecordedPilot(
+        page.request,
+        'Career Record Pilot',
+      );
+
+      // The records reached SQLite, not just the response.
+      const saved = await page.request.get(
+        `/api/pilots/${encodeURIComponent(pilotId)}`,
+      );
+      const savedBody = (await saved.json()) as {
+        pilot?: { battleRecords?: VaultBattleRecord[] };
+      };
+      expect(
+        (savedBody.pilot?.battleRecords ?? []).map((record) => record.matchId),
+      ).toEqual(['e2e-match-1', 'e2e-match-2']);
+
+      await openPilotOverview(page, pilotId);
+
+      await expect(
+        page.getByRole('heading', { name: 'Career Award Progress' }),
+      ).toBeVisible();
+      const stat = (label: string) =>
+        page.getByText(label, { exact: true }).locator('..');
+      await expect(stat('Missions')).toHaveText('Missions2');
+      await expect(stat('Victories')).toHaveText('Victories1');
+      await expect(stat('Defeats')).toHaveText('Defeats1');
+      await expect(stat('Win Rate')).toHaveText('Win Rate50%');
+      await expect(stat('Total Kills')).toHaveText('Total Kills2');
+
+      // The header ribbon opens the award's detail.
+      await page
+        .getByRole('button', { name: 'First Blood', exact: true })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'First Blood' }),
+      ).toBeVisible();
+      await expect(page.getByText('Award Earned')).toBeVisible();
+    });
+
+    test('the pilot list card shows the award ribbon and missions and kills from the battle records', async ({
+      page,
+    }) => {
+      const pilotId = await createRecordedPilot(
+        page.request,
+        'Roster Record Pilot',
+      );
+
+      await page.goto('/gameplay/pilots');
+      await waitForHydration(page);
+      await page
+        .getByPlaceholder('Search by name, callsign, or affiliation...')
+        .fill('Roster Record Pilot');
+
+      const card = page.locator(
+        `a[href="/gameplay/pilots/${encodeURIComponent(pilotId)}"]`,
+      );
+      await expect(card).toBeVisible({ timeout: 15000 });
+      await expect(card.locator('[title="First Blood"]')).toBeVisible();
+      await expect(card.getByText('2 missions', { exact: true })).toBeVisible();
+      await expect(card.getByText('2 kills', { exact: true })).toBeVisible();
     });
   },
 );

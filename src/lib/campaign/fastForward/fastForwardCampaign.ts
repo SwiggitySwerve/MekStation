@@ -54,6 +54,7 @@ import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 
 // =============================================================================
 // Types
@@ -201,6 +202,10 @@ export async function fastForwardCampaign(
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const store = useCampaignStore();
   store.getState().switchCampaign(campaign);
+  // A headless run has no pilot API to load from: the vault it was handed in
+  // memory is the whole vault, so outcomes apply against it as it stands
+  // (pilotVaultReadiness).
+  usePilotStore.setState({ vaultLoaded: true });
 
   // 10.3: one head for the whole run. An unreachable authority throws
   // rather than running ungated - an outage must not silently become a

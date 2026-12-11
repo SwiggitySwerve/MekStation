@@ -9,9 +9,10 @@
  *  - D2 (task 2.1 / 2.2): route the cheapest legal leg between two consecutive
  *    Locomotion Path anchors using the same A* pathfinder the hover preview
  *    already uses (`findPath`), and price it — terrain-adjusted MP per hex plus
- *    facing-change MP at the pivot — via `calculateGroundPathMpCost`. The route
- *    is memoized per (unitId, mode, remainingMp, terrain revision) so a
- *    re-render or repeated hover does not re-run A* on large maps.
+ *    facing-change MP at the pivot — via `calculatePathMovementCost` (the
+ *    envelope's own per-hex pricing) and `calculateGroundPathTurningMpCost`.
+ *    The route is memoized per (unitId, mode, remainingMp, terrain revision)
+ *    so a re-render or repeated hover does not re-run A* on large maps.
  *
  *  - D3 (task 2.3): Live Intersection. After every composition edit, recompute
  *    the set of hexes still placeable as a waypoint — the union, over every
@@ -22,8 +23,8 @@
  *    ledger grows without any local cost formula.
  *
  * Every MP value returned by this module originates from `movement-system`
- * (`findPath`, `calculateGroundPathMpCost`, `getMaxMP`, `getHeatMovementPenalty`,
- * `deriveReachableHexes`). The composer's Live Intersection guarantee — that a
+ * (`findPath`, `calculatePathMovementCost`, `calculateGroundPathTurningMpCost`,
+ * `getMaxMP`, `getHeatMovementPenalty`, `deriveReachableHexes`). The composer's Live Intersection guarantee — that a
  * player cannot compose an intent no budget affords — follows by construction:
  * `placeableWaypointHexes` never returns a hex whose reach cost exceeds every
  * remaining budget, so appending it is impossible.
@@ -46,13 +47,18 @@ import {
 } from '@/types/gameplay';
 
 import { hexEquals, coordToKey } from '../hexMath';
-import { type IMovementCostContext } from './calculations';
-import { facingForPathEnd } from './eventPath';
+import {
+  calculatePathMovementCost,
+  type IMovementCostContext,
+} from './calculations';
+import {
+  calculateGroundPathTurningMpCost,
+  facingForPathEnd,
+} from './eventPath';
 import { movementModeForPath } from './mode';
 import { getMaxMP } from './movementCapability';
 import { findPath } from './pathfinding';
 import { deriveReachableHexes } from './reachable';
-import { calculateGroundPathMpCost } from './validation';
 
 // ---------------------------------------------------------------------------
 // Leg routing (D2, tasks 2.1 / 2.2)
@@ -85,6 +91,12 @@ export interface IRouteLegRequest {
   readonly currentHeat: number;
   /** MP already consumed by the composition so far (posture + prior legs). */
   readonly consumedMp: number;
+  /**
+   * True only for the move's first locomotion leg. A later leg's first hex is
+   * not the move's first step (MegaMek `MoveStep.evaluateFirstStep`), so a Run
+   * may not enter water there.
+   */
+  readonly startsMove: boolean;
   readonly movementContext?: IMovementCostContext;
   /** Opaque terrain-revision token; only affects memoization, never routing. */
   readonly terrainRevision?: number | string;
@@ -120,7 +132,7 @@ export function remainingMpForMode(
  *    the shape the intent slice concatenates (`useGameplayStore.movementIntent`
  *    `intentToMovementDeclaration`).
  *  - `mpCost`: terrain-adjusted per-hex MP + facing-change (pivot) MP, from
- *    `calculateGroundPathMpCost`.
+ *    `calculatePathMovementCost` + `calculateGroundPathTurningMpCost`.
  *  - `to.facingChange`: the hexsides turned arriving at the destination (the
  *    pivot cost's driver), so the ledger can render the pivot indicator.
  *
@@ -136,6 +148,7 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
     capability,
     currentHeat,
     consumedMp,
+    startsMove,
     movementContext,
   } = request;
 
@@ -159,21 +172,29 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
     maxCost: remainingMp,
     movementType: unitMovementType,
     context: movementContext,
+    startsMove,
   });
   if (!rawPath || rawPath.length < 2) return null;
 
   // The final facing is the direction of travel into the destination hex — the
-  // pivot at `to`. `calculateGroundPathMpCost` sums per-hex terrain MP plus the
-  // turning MP needed to arrive at that facing from the anchor's facing.
+  // pivot at `to`. The leg costs the per-hex terrain MP the projected envelope
+  // charges (`calculatePathMovementCost`, which prices the move's first step
+  // as the first step, as `findPath` does) plus the turning MP needed to
+  // arrive at that facing from the anchor's facing.
   const finalFacing = facingForPathEnd(rawPath, from.facing);
-  const mpCost = calculateGroundPathMpCost(
-    grid,
-    rawPath,
-    unitMovementType,
-    from.facing,
-    finalFacing,
-    movementContext,
-  );
+  const mpCost =
+    calculatePathMovementCost(
+      grid,
+      rawPath,
+      unitMovementType,
+      movementContext,
+      { startsMove },
+    ) +
+    calculateGroundPathTurningMpCost({
+      path: rawPath,
+      fromFacing: from.facing,
+      toFacing: finalFacing,
+    });
   if (!Number.isFinite(mpCost) || mpCost > remainingMp) return null;
 
   // Facing change accrued at the destination pivot (hexsides turned).
@@ -225,6 +246,7 @@ export function routeLegMemoKey(request: IRouteLegRequest): string {
     request.from.facing,
     request.to.q,
     request.to.r,
+    request.startsMove,
   ].join(':');
 }
 

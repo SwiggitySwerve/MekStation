@@ -32,6 +32,7 @@ import {
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
 import { Button } from '@/components/ui/Button';
+import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { appendContractPaymentActivityEntries } from '@/stores/campaign/contractPaymentActivity';
@@ -267,8 +268,21 @@ export default function PostBattleReviewPage(): React.ReactElement {
    * mapping logic the day pipeline runs is exercised here too.
    * `markBattleReviewed` stamps the reviewed-at timestamp AND drains
    * the pending queue so the dashboard banner stops surfacing it.
+   * A pilot vault that never loaded loads first (loadPilotVaultFor); if
+   * it fails, the apply below is refused like any other failed apply.
    */
   const handleApply = (): void => {
+    const campaign = store.getState().campaign;
+    const vaultLoad = campaign ? loadPilotVaultFor(campaign, [outcome]) : null;
+    if (!vaultLoad) {
+      applyOutcomeNow();
+      return;
+    }
+    setIsApplying(true);
+    void vaultLoad.then(applyOutcomeNow);
+  };
+
+  const applyOutcomeNow = (): void => {
     setIsApplying(true);
     try {
       const state = store.getState();
@@ -339,8 +353,17 @@ export default function PostBattleReviewPage(): React.ReactElement {
   const handleRetry = (): void => {
     setIsRetrying(true);
     setRetryFailureMessage(null);
+    // A pilot vault that never loaded loads first (the store's retry).
+    const retried = store.getState().retryOutcomeApplication(outcome.matchId);
+    if (typeof retried === 'boolean') {
+      settleRetry(retried);
+      return;
+    }
+    void retried.then(settleRetry);
+  };
+
+  const settleRetry = (ok: boolean): void => {
     try {
-      const ok = store.getState().retryOutcomeApplication(outcome.matchId);
       if (ok) {
         setApplied(true);
         const campaign = store.getState().campaign;

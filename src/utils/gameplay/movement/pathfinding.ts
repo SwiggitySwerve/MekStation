@@ -28,6 +28,8 @@ export interface IFindPathRequest {
   readonly movementType?: UnitMovementType;
   readonly context?: IMovementCostContext;
   readonly options?: IFindPathOptions;
+  /** As `calculatePathMovementCost`'s `startsMove`; defaults to true. */
+  readonly startsMove?: boolean;
 }
 
 type FindPathArgs =
@@ -108,6 +110,7 @@ function uncachedPathSearchSpace(
   start: IHexCoordinate,
   movementType: UnitMovementType,
   context: IMovementCostContext,
+  startsMove: boolean,
 ): IPathSearchSpace {
   return {
     grid,
@@ -119,7 +122,7 @@ function uncachedPathSearchSpace(
         to,
         movementType,
         from,
-        movementCostContextForStep(context, isFirstStep),
+        movementCostContextForStep(context, startsMove && isFirstStep),
       ),
   };
 }
@@ -139,10 +142,11 @@ export function findPath(
     movementType = 'walk',
     context = {},
     options = {},
+    startsMove = true,
   } = normalizeFindPathRequest(args);
 
   return findPathInSearchSpace(
-    uncachedPathSearchSpace(grid, start, movementType, context),
+    uncachedPathSearchSpace(grid, start, movementType, context, startsMove),
     end,
     maxCost,
     options,

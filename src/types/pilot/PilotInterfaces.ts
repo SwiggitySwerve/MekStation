@@ -5,7 +5,7 @@
  * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
-import type { IPilotAward, IPilotStats } from '../award/AwardInterfaces';
+import type { IPilotAward } from '../award/AwardInterfaces';
 import type { ISPADesignation } from './SPADesignation';
 
 import { IEntity } from '../core/IEntity';
@@ -96,6 +96,25 @@ export interface IMissionRecord {
   readonly xpEarned: number;
   /** Kills in this mission */
   readonly kills: number;
+}
+
+/**
+ * What one applied campaign battle did for a vault pilot. Written once per
+ * matchId when the outcome is applied (`postBattleProcessor`); never edited.
+ */
+export interface IPilotBattleRecord {
+  readonly matchId: string;
+  readonly campaignId: string;
+  readonly contractId: string | null;
+  readonly scenarioId: string | null;
+  /** The campaign date the outcome was applied on (ISO), never wall clock. */
+  readonly appliedOn: string;
+  readonly kills: number;
+  readonly damageDealt: number;
+  readonly damageReceived: number;
+  /** The pilot was not killed. */
+  readonly survived: boolean;
+  readonly result: 'victory' | 'defeat' | 'draw';
 }
 
 /**
@@ -374,8 +393,11 @@ export interface IPilot extends IEntity, IPilotIdentity {
   readonly abilities: readonly IPilotAbilityRef[];
   /** Awards earned by this pilot */
   readonly awards?: readonly IPilotAward[];
-  /** Detailed combat and career statistics for award tracking */
-  readonly stats?: IPilotStats;
+  /**
+   * One record per campaign battle applied to this pilot, keyed by matchId.
+   * The pilot's career stats derive from these (`derivePilotStats`).
+   */
+  readonly battleRecords?: readonly IPilotBattleRecord[];
   /** Creation timestamp */
   readonly createdAt: string;
   /** Last update timestamp */

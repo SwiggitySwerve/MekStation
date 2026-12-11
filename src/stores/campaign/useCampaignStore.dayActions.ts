@@ -1,5 +1,6 @@
 import { toast } from '@/components/shared/Toast';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
+import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import {
   logTravelCommitSucceeded,
   logTravelInvalidAction,
@@ -94,8 +95,10 @@ function advanceDayAction(
 /**
  * One day's advance, with the clock lock already held by the caller. A guest
  * mirror refuses: it cannot save, and the host's clock is the only one, so
- * running the pipeline there would only diverge the mirror from the host. A
- * co-op campaign whose host transport is active advances through the host
+ * running the pipeline there would only diverge the mirror from the host.
+ * When a queued battle needs the pilot vault and it never loaded, the vault
+ * loads first (loadPilotVaultFor); if that fails the battle stays queued.
+ * A co-op campaign whose host transport is active advances through the host
  * first (advanceCoopDayThroughHost). Any other campaign runs the day locally
  * and saves it; a co-op host whose socket is not up then warns that guests
  * may need to refetch once the save committed.
@@ -115,6 +118,21 @@ function advanceOneDay(
     });
     return null;
   }
+  const vaultLoad = loadPilotVaultFor(campaign, get().pendingBattleOutcomes);
+  if (vaultLoad) {
+    return vaultLoad.then(() => {
+      const loaded = get().campaign;
+      return loaded ? advanceHostOrLocalDay(set, get, loaded) : null;
+    });
+  }
+  return advanceHostOrLocalDay(set, get, campaign);
+}
+
+function advanceHostOrLocalDay(
+  set: CampaignSet,
+  get: CampaignGet,
+  campaign: ICampaign,
+): MaybePromise<DayReport | null> {
   const transport = coopHostTransport(campaign);
   if (transport) {
     return advanceCoopDayThroughHost(set, get, transport, campaign);
