@@ -280,6 +280,12 @@ export interface ICampaignSnapshotPublishedPayload {
   readonly matchId?: string;
   /** Inclusive high-water sequence represented by `state`. */
   readonly revision?: number;
+  /**
+   * Inclusive sequence the campaign's saved row includes (2.3.61). Only a
+   * live host's framing baseline carries it; a stored checkpoint and an
+   * older server do not, and a reader treats it missing as `revision`.
+   */
+  readonly savedThrough?: number;
 }
 
 /**

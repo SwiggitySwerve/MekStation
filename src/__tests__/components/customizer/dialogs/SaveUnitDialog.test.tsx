@@ -43,6 +43,22 @@ describe('SaveUnitDialog', () => {
       .mocked(unitNameValidator.validateUnitName)
       .mockImplementation(() => new Promise(() => undefined));
   });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // Tests that edit a name use Jest's clock: the dialog's 300 ms name-check
+  // debounce on the wall clock left a waitFor too little time on a loaded
+  // worker (Nightly coverage run 48765965896).
+  function useFakeClock() {
+    jest.useFakeTimers();
+    return userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  }
+  async function settleNameCheck() {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+  }
 
   it.each(['create', 'overwrite'] as const)(
     'locks %s controls while saving and restores them after failure',
@@ -221,7 +237,7 @@ describe('SaveUnitDialog', () => {
   });
 
   it('should disable save button when canonical conflict', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: false,
       isCanonicalConflict: true,
@@ -235,22 +251,18 @@ describe('SaveUnitDialog', () => {
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    // Wait for the settled conflict - the button is then disabled
-    await waitFor(
-      () => {
-        expect(
-          screen.getByText('Conflicts with official unit'),
-        ).toBeInTheDocument();
-      },
-      { timeout: 2000 },
-    );
+    // The settled conflict - the button is then disabled
+    await settleNameCheck();
+    expect(
+      screen.getByText('Conflicts with official unit'),
+    ).toBeInTheDocument();
 
     const saveButton = screen.getByRole('button', { name: /Save/i });
     expect(saveButton).toBeDisabled();
   });
 
   it('should call onSave when save button is clicked with valid name', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -264,13 +276,9 @@ describe('SaveUnitDialog', () => {
     await user.clear(variantInput);
     await user.type(variantInput, 'AS7-D');
 
-    // Wait for validation to complete and button to be enabled
-    await waitFor(
-      () => {
-        expect(screen.getByText('Name is available')).toBeInTheDocument();
-      },
-      { timeout: 2000 },
-    );
+    // Validation completes and the button is enabled
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     const saveButton = screen.getByRole('button', { name: /Save/i });
     expect(saveButton).not.toBeDisabled();
@@ -280,7 +288,7 @@ describe('SaveUnitDialog', () => {
   });
 
   it('blocks save when construction has errors while preserving name validation', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -302,9 +310,8 @@ describe('SaveUnitDialog', () => {
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    await waitFor(() => {
-      expect(screen.getByText('Name is available')).toBeInTheDocument();
-    });
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     expect(
       screen.getByText(
@@ -316,7 +323,7 @@ describe('SaveUnitDialog', () => {
   });
 
   it('queues save while construction validation is pending and saves when it settles', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -336,9 +343,8 @@ describe('SaveUnitDialog', () => {
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    await waitFor(() => {
-      expect(screen.getByText('Name is available')).toBeInTheDocument();
-    });
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     expect(
       screen.getByText('Checking construction readiness...'),
@@ -444,6 +450,10 @@ describe('SaveUnitDialog', () => {
     expect(unitNameValidator.validateUnitName).toHaveBeenCalledTimes(2);
   });
   it('ignores the initial name response after the user changes the designation', async () => {
+    jest.useFakeTimers();
+    let finishTyped!: (
+      value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
+    ) => void;
     let finishInitial!: (
       value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
     ) => void;
@@ -455,11 +465,12 @@ describe('SaveUnitDialog', () => {
             finishInitial = resolve;
           }),
       )
-      .mockResolvedValue({
-        isValid: true,
-        isCanonicalConflict: false,
-        isCustomConflict: false,
-      });
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishTyped = resolve;
+          }),
+      );
     render(<SaveUnitDialog {...defaultProps} />);
     fireEvent.change(screen.getByDisplayValue('AS7-D'), {
       target: { value: 'NEW-1' },
@@ -467,9 +478,22 @@ describe('SaveUnitDialog', () => {
     // A click while the new name is checked waits, then saves the new name.
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(defaultProps.onSave).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'NEW-1'),
+    await settleNameCheck();
+    expect(unitNameValidator.validateUnitName).toHaveBeenLastCalledWith(
+      'Atlas',
+      'NEW-1',
+      undefined,
     );
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    await act(async () => {
+      finishTyped({
+        isValid: true,
+        isCanonicalConflict: false,
+        isCustomConflict: false,
+      });
+    });
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
+    expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'NEW-1');
     await act(async () => {
       finishInitial({
         isValid: false,

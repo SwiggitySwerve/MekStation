@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { expectNonBlankRender } from './helpers/layout';
+import { expectNonBlankRender, hexMapNonBoardMask } from './helpers/layout';
 
 const ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON =
   'TAG designation is nullified by ECM; semi-guided indirect fire is unavailable';
@@ -172,6 +172,16 @@ async function pinchZoomOnLocator(
   await dispatchPinch('touchmove', endDistance);
   await page.waitForTimeout(25);
   await dispatchPinch('touchend', endDistance);
+}
+
+/**
+ * Assert the tactical map's board rendered, measuring the board only: the
+ * map's overlays and the app top bar are masked (`hexMapNonBoardMask`), so
+ * chrome over the container's box cannot pass a blank board.
+ */
+async function expectBoardRendered(page: Page, label: string): Promise<void> {
+  const map = page.getByTestId('hex-map-container');
+  await expectNonBlankRender(map, label, { mask: hexMapNonBoardMask(map) });
 }
 
 async function tapLocatorWithTouchscreen(
@@ -806,10 +816,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(
       page.getByTestId('hex-combat-invalid-badge--1-2'),
     ).toHaveAttribute('data-invalid-badge-code', 'TargetNotVisible');
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'top-down tactical map',
-    );
+    await expectBoardRendered(page, 'top-down tactical map');
 
     await switchToIsometric(page, projectionLayer);
     await expect(projectionToggle).toHaveAttribute(
@@ -957,10 +964,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     expect(eastFaceDepth).toBeLessThan(eastTopDepth);
     expect(eastFaceDepth).toBeGreaterThan(eastTopDepth - 10);
 
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'isometric tactical map',
-    );
+    await expectBoardRendered(page, 'isometric tactical map');
     const rotateRight = page.getByTestId('projection-rotate-right');
     await expect(rotateRight).toHaveAttribute(
       'data-isometric-camera-source',
@@ -1115,10 +1119,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const initialViewBox = await hexGrid.getAttribute('viewBox');
     await dragMouseOnLocator(hexGrid, 80, -60);
     await expect(hexGrid).not.toHaveAttribute('viewBox', initialViewBox ?? '');
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'large top-down tactical map after pan',
-    );
+    await expectBoardRendered(page, 'large top-down tactical map after pan');
   });
 
   // Split from the large-board test above (run 48624112278): every zoom click
@@ -1194,8 +1195,8 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       zoomOutClicks += 1;
       await expectBadgeMatchesZoom(`after zoom-out ${zoomOutClicks}`);
     }
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
+    await expectBoardRendered(
+      page,
       'top-down tactical map below badge readability zoom',
     );
 
@@ -1208,10 +1209,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       await expectBadgeMatchesZoom(`after zoom-in ${zoomInClicks}`);
     }
     await expect(centralElevationLabel).toContainText('+4');
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'top-down tactical map after zoom',
-    );
+    await expectBoardRendered(page, 'top-down tactical map after zoom');
   });
 
   test('renders every isometric occluder layer that may hide one unit in browser', async ({
@@ -1388,10 +1386,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       await expect(
         page.getByTestId('hex-isometric-occluder-highlight--1-0'),
       ).toHaveAttribute('data-isometric-occludes-units', 'occluded');
-      await expectNonBlankRender(
-        page.getByTestId('hex-map-container'),
-        'mobile isometric interaction smoke',
-      );
+      await expectBoardRendered(page, 'mobile isometric interaction smoke');
     });
   });
 
@@ -1455,10 +1450,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       page.getByTestId('isometric-extrusion-face-1-0-southeast'),
     ).toHaveAttribute('data-isometric-extrusion-height', '72');
 
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'capped isometric elevation stack',
-    );
+    await expectBoardRendered(page, 'capped isometric elevation stack');
   });
 
   test('shows elevation LOS blockers as attack rejection evidence in browser', async ({

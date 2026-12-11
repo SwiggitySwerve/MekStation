@@ -24,6 +24,13 @@ import {
 /** The cell the legacy fold and the receipt consumer both write. */
 export interface ICampaignHostFoldCell {
   current: ICampaignAuthoritativeFold;
+  /**
+   * The log revision the folded state includes (2.3.61), which the host's
+   * save names: a snapshot's payload revision, else the folded event's
+   * sequence. Not `current.lastSequence`: a framing baseline is adopted at
+   * cursor 0 so the events after it pass the ordering guard.
+   */
+  revision?: number;
 }
 
 export interface ICampaignHostFoldBinding {
@@ -58,6 +65,13 @@ function continues(
     getActiveCampaignSyncTransport(matchId) === transport &&
     lineage.cell.current.lastSequence >= transport.lastSeq()
   );
+}
+
+/** The held host fold's revision, when this graph holds one for `campaignId`. */
+export function heldCampaignHostFoldRevision(
+  campaignId: string,
+): number | undefined {
+  return held?.campaignId === campaignId ? held.cell.revision : undefined;
 }
 
 /**

@@ -14,6 +14,7 @@ import type {
   CampaignHostCommand,
   CampaignIntentResult,
   ICampaignAuthoritativeState,
+  ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
@@ -33,6 +34,7 @@ import type {
   ICampaignIntentContext,
   UnsequencedCampaignEvent,
 } from './CampaignMatchHostIntent';
+import type { IMatchMeta } from './IMatchStore';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 import {
@@ -273,4 +275,62 @@ export async function applyRosterUnitChangeLocked(
     },
   ]);
   return resultOfCommit(outcome);
+}
+
+export class CampaignMissionLaunchRefusal extends Error {
+  readonly status = 409;
+  constructor(
+    readonly code:
+      | 'COOP_MISSION_INVALID_SESSION'
+      | 'COOP_MISSION_LEGACY_RECEIPT'
+      | 'COOP_MISSION_JOURNAL_REQUIRED'
+      | 'COOP_MISSION_STALE_HEAD',
+  ) {
+    super(code);
+    this.name = 'CampaignMissionLaunchRefusal';
+  }
+}
+
+/** Server-only producer: commit the launch a persisted receipt records. */
+export async function announceMissionLaunchedLocked(
+  host: ICampaignMatchHostLockedContext,
+  meta: IMatchMeta,
+): Promise<readonly ICampaignEvent[]> {
+  const receipt = meta.coopMission;
+  if (host.isClosed() || receipt?.campaignId !== host.campaignId) {
+    throw new CampaignMissionLaunchRefusal('COOP_MISSION_INVALID_SESSION');
+  }
+  if (receipt.deployingPlayerIds === undefined) {
+    throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
+  }
+  if (!host.eventStore.appendCommandBatch) {
+    throw new CampaignMissionLaunchRefusal('COOP_MISSION_JOURNAL_REQUIRED');
+  }
+  const outcome = await host.commitEvents(
+    [
+      {
+        type: 'CampaignMissionLaunched',
+        campaignId: host.campaignId,
+        authorPlayerId: host.hostPlayerId,
+        ts: new Date().toISOString(),
+        scope: 'campaign',
+        payload: {
+          missionId: receipt.missionId,
+          missionMatchId: meta.matchId,
+          acceptedHead: receipt.acceptedHead,
+          deployingPlayerIds: receipt.deployingPlayerIds,
+        },
+      },
+    ],
+    {
+      commandId: `campaign-mission-launched:${host.campaignId}:${meta.matchId}`,
+      intentFingerprint: receipt.requestFingerprint,
+    },
+  );
+  if (outcome.kind === 'lost-race') {
+    throw new CampaignMissionLaunchRefusal('COOP_MISSION_STALE_HEAD');
+  }
+  return outcome.kind === 'committed'
+    ? outcome.events
+    : throwCommitFailure(outcome);
 }
