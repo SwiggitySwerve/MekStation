@@ -30,6 +30,7 @@ import {
   createStatblockLogic,
   deletePilotLogic,
   loadPilotsLogic,
+  savePilotAwardsLogic,
   updatePilotLogic,
 } from './usePilotStore.api';
 import {
@@ -78,6 +79,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
     createRandomLogic(identity, set, get, skills),
   createStatblock: (statblock) => createStatblockLogic(statblock),
   updatePilot: (id, updates) => updatePilotLogic(id, updates, set, get),
+  savePilotAwards: (id, awards) => savePilotAwardsLogic(id, awards, set),
   deletePilot: (id) => deletePilotLogic(id, set, get),
 
   // -------------------------------------------------------------------------

@@ -1,0 +1,398 @@
+/**
+ * Row 2.3.20: the award saves of a day must not lose an award or move its
+ * `earnedAt`, whatever order the server's responses arrive in.
+ *
+ * Since #3497 `persistPilotAwards` sent one un-awaited `updatePilot` per pilot,
+ * and each one reloaded the whole pilot list after its PUT. With two pilots
+ * granted in one day, the first pilot's reload could be answered from a server
+ * that had not stored the second pilot's award yet, and replace the vault
+ * (the authoritative `IPilot.awards`) with that stale list.
+ *
+ * The processor and stores here are the real ones. Pilot requests go to the
+ * real Pages Router handlers over the real `PilotService` / `PilotRepository`
+ * on an in-memory SQLite database. Each request is held: the test chooses when
+ * the server handles it (which fixes what a GET sees) and, separately, when
+ * its response reaches the client. No sleeps.
+ */
+
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks, type RequestMethod } from 'node-mocks-http';
+
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IPilot } from '@/types/pilot';
+
+import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
+import {
+  autoAwardsProcessor,
+  persistDayAwardGrants,
+  registerBuiltinProcessors,
+  _resetBuiltinRegistration,
+} from '@/lib/campaign/processors';
+import pilotByIdHandler from '@/pages/api/pilots/[id]';
+import pilotsHandler from '@/pages/api/pilots/index';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import {
+  getPilotRepository,
+  resetPilotRepository,
+  resetPilotService,
+} from '@/services/pilots';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as getCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
+import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+const JUNE_1 = new Date('3025-06-01T00:00:00Z');
+const JULY_1 = new Date('3025-07-01T00:00:00Z');
+
+const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
+  pilotId,
+  pilotName: pilotId,
+  status: CampaignPilotStatus.Active,
+  wounds: 0,
+  recoveryTime: 0,
+  xp: 0,
+  campaignXpEarned: 0,
+  campaignKills: 10,
+  campaignMissions: 0,
+  hireDate: new Date('3020-01-01T00:00:00Z'),
+  primaryRole: CampaignPersonnelRole.PILOT,
+  rankIndex: 0,
+});
+
+function createVaultPilot(name: string): string {
+  const result = getPilotRepository().create({
+    identity: { name },
+    type: PilotType.Persistent,
+    skills: { gunnery: 4, piloting: 5 },
+  });
+  if (!result.success || !result.id) throw new Error(result.error);
+  return result.id;
+}
+
+const serverPilot = (pilotId: string): IPilot | null =>
+  getPilotRepository().getById(pilotId);
+
+const vaultPilot = (pilotId: string): IPilot | undefined =>
+  usePilotStore.getState().pilots.find((p) => p.id === pilotId);
+
+function jsonResponse(status: number, body: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: status === 200 ? 'OK' : 'Error',
+    json: async () => body,
+  } as unknown as Response;
+}
+
+async function callPilotHandler(
+  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
+  method: string,
+  query: Record<string, string>,
+  body: string | undefined,
+): Promise<Response> {
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: method as RequestMethod,
+    query,
+    body: body ? (JSON.parse(body) as Record<string, unknown>) : undefined,
+  });
+  await handler(req, res);
+  const raw = res._getData() as unknown;
+  return jsonResponse(
+    res._getStatusCode(),
+    typeof raw === 'string' && raw.length > 0 ? JSON.parse(raw) : raw,
+  );
+}
+
+/** A pilot request the client sent and the test has not answered yet. */
+interface HeldRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly body: string | undefined;
+  served: Response | null;
+  settle: (response: Response) => void;
+  fail: (error: Error) => void;
+  done: boolean;
+}
+
+function routePilotRequest(request: HeldRequest): Promise<Response> {
+  if (request.path === '/api/pilots') {
+    return callPilotHandler(pilotsHandler, request.method, {}, request.body);
+  }
+  const id = /^\/api\/pilots\/([^/]+)$/.exec(request.path)?.[1] ?? '';
+  return callPilotHandler(
+    pilotByIdHandler,
+    request.method,
+    { id },
+    request.body,
+  );
+}
+
+/**
+ * Hold every pilot request until the test serves and answers it; answer
+ * campaign saves at once. Returns the list of held requests, in send order.
+ */
+function holdPilotRequests(): HeldRequest[] {
+  const held: HeldRequest[] = [];
+  global.fetch = jest.fn(
+    (url: unknown, init?: { method?: string; body?: string }) => {
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const path = String(url);
+      if (path.startsWith('/api/campaigns/') && method === 'PUT') {
+        const body = JSON.parse(init?.body ?? '{}') as {
+          envelope: Record<string, unknown>;
+        };
+        return Promise.resolve(jsonResponse(200, { ...body.envelope }));
+      }
+      if (!path.startsWith('/api/pilots')) {
+        return Promise.resolve(jsonResponse(404, {}));
+      }
+      return new Promise<Response>((settle, fail) => {
+        held.push({
+          method,
+          path,
+          body: init?.body,
+          served: null,
+          settle,
+          fail,
+          done: false,
+        });
+      });
+    },
+  ) as unknown as typeof fetch;
+  return held;
+}
+
+/** Let the client run until it is waiting on a held request again. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/** The server handles the request now; its response is kept for later. */
+async function serve(request: HeldRequest): Promise<void> {
+  if (!request.served) request.served = await routePilotRequest(request);
+}
+
+/** The response reaches the client (served now if it was not already). */
+async function answer(request: HeldRequest): Promise<void> {
+  await serve(request);
+  request.done = true;
+  request.settle(request.served!);
+  await flush();
+}
+
+const open = (held: HeldRequest[], method: string): HeldRequest[] =>
+  held.filter((r) => !r.done && r.method === method);
+
+const openPut = (held: HeldRequest[], pilotId: string) =>
+  open(held, 'PUT').find((r) => r.path === `/api/pilots/${pilotId}`);
+
+/** Answer every open request in send order until none is left. */
+async function drain(held: HeldRequest[]): Promise<void> {
+  await flush();
+  for (let r = held.find((h) => !h.done); r; r = held.find((h) => !h.done)) {
+    await answer(r);
+  }
+}
+
+function resetWorld(): void {
+  jest.restoreAllMocks();
+  resetCampaignStore();
+  _resetDayPipeline();
+  _resetBuiltinRegistration();
+  useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
+  usePilotStore.setState({ pilots: [], error: null });
+  resetPilotService();
+  resetPilotRepository();
+  resetSQLiteService();
+  clientSafeStorage.removeItem('campaign-store');
+}
+
+/**
+ * A single-player campaign on 1 June whose two vault pilots both qualify for
+ * monthly kill awards, with only the real awards processor registered.
+ */
+function buildWorld() {
+  getSQLiteService({ path: ':memory:' }).initialize();
+  const pilotIds = [createVaultPilot('Alpha'), createVaultPilot('Bravo')];
+  const held = holdPilotRequests();
+  const store = getCampaignStore();
+  store.getState().createCampaign('Award Race Co.', 'mercenary');
+  const campaign = store.getState().campaign!;
+  store.setState({
+    campaign: {
+      ...campaign,
+      currentDate: JUNE_1,
+      options: {
+        ...campaign.options,
+        autoAwardConfig: createDefaultAutoAwardConfig(),
+      },
+    },
+  });
+  useCampaignRosterStore.getState().initRoster(campaign.id);
+  for (const id of pilotIds) {
+    useCampaignRosterStore.getState().addPilot(rosterEntry(id));
+  }
+  usePilotStore.setState({ pilots: pilotIds.map((id) => serverPilot(id)!) });
+  registerBuiltinProcessors();
+  const pipeline = getDayPipeline();
+  pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
+  pipeline.register(autoAwardsProcessor);
+  return { store, held, pilotIds };
+}
+
+type Awards = Record<string, { earnedAt: string; count: number }>;
+
+/** awardId -> its earnedAt and how many entries carry that id. */
+function awardsOf(pilot: IPilot | null | undefined): Awards {
+  const out: Awards = {};
+  for (const a of pilot?.awards ?? []) {
+    out[a.awardId] = {
+      earnedAt: out[a.awardId]?.earnedAt ?? a.earnedAt,
+      count: (out[a.awardId]?.count ?? 0) + 1,
+    };
+  }
+  return out;
+}
+
+/** Advance 1 June; returns what the vault granted each pilot in memory. */
+async function grantJune(
+  store: ReturnType<typeof getCampaignStore>,
+  pilotIds: readonly string[],
+): Promise<Record<string, Awards>> {
+  expect(store.getState().advanceDay()).not.toBeNull();
+  await flush();
+  const granted: Record<string, Awards> = {};
+  for (const id of pilotIds) {
+    granted[id] = awardsOf(vaultPilot(id));
+    expect(Object.keys(granted[id]).length).toBeGreaterThan(0);
+  }
+  return granted;
+}
+
+/**
+ * The race of row 2.3.20, `first` pilot's save answered first:
+ * 1. the first pilot's PUT lands and is answered; it sends a list reload;
+ * 2. the server answers that reload before the second PUT lands, so the
+ *    list it returns lacks the second pilot's award; the response is held;
+ * 3. the second PUT lands and is answered, and so is its own reload;
+ * 4. the stale reload from step 2 reaches the client last.
+ * Steps that need a reload are skipped when the client sent none.
+ */
+async function raceSaves(
+  held: HeldRequest[],
+  first: string,
+  second: string,
+): Promise<void> {
+  await answer(openPut(held, first)!);
+  const staleReload = open(held, 'GET')[0];
+  if (staleReload) await serve(staleReload);
+  await answer(openPut(held, second)!);
+  for (const reload of open(held, 'GET')) {
+    if (reload !== staleReload) await answer(reload);
+  }
+  if (staleReload) await answer(staleReload);
+  await drain(held);
+}
+
+describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it.each([
+    ['first pilot answered first', 0],
+    ['second pilot answered first', 1],
+  ])(
+    '(a) no award is dropped from the vault or SQLite: %s',
+    async (_label, firstIndex) => {
+      const { store, held, pilotIds } = buildWorld();
+      const granted = await grantJune(store, pilotIds);
+      expect(open(held, 'PUT').map((r) => r.path)).toEqual(
+        pilotIds.map((id) => `/api/pilots/${id}`),
+      );
+
+      await raceSaves(held, pilotIds[firstIndex], pilotIds[1 - firstIndex]);
+
+      for (const id of pilotIds) {
+        expect({ id, vault: awardsOf(vaultPilot(id)) }).toEqual({
+          id,
+          vault: granted[id],
+        });
+        expect({ id, sqlite: awardsOf(serverPilot(id)) }).toEqual({
+          id,
+          sqlite: granted[id],
+        });
+      }
+    },
+  );
+
+  it('(b) an award granted in June keeps its June earnedAt after the July tick', async () => {
+    const { store, held, pilotIds } = buildWorld();
+    const granted = await grantJune(store, pilotIds);
+    await raceSaves(held, pilotIds[0], pilotIds[1]);
+
+    const campaign = store.getState().campaign!;
+    store.setState({ campaign: { ...campaign, currentDate: JULY_1 } });
+    expect(store.getState().advanceDay()).not.toBeNull();
+    await drain(held);
+
+    for (const id of pilotIds) {
+      expect({ id, vault: awardsOf(vaultPilot(id)) }).toEqual({
+        id,
+        vault: granted[id],
+      });
+      expect({ id, sqlite: awardsOf(serverPilot(id)) }).toEqual({
+        id,
+        sqlite: granted[id],
+      });
+    }
+  });
+
+  it('a failed award PUT keeps the award in the vault, and the next persist stores it', async () => {
+    const { store, held, pilotIds } = buildWorld();
+    const [first, second] = pilotIds;
+    const granted = await grantJune(store, pilotIds);
+
+    // The first save lands and its reload (if any) is answered before the
+    // second save is handled; then the second save fails in the network.
+    await answer(openPut(held, first)!);
+    for (const reload of open(held, 'GET')) await answer(reload);
+    const failed = openPut(held, second)!;
+    failed.done = true;
+    failed.fail(new TypeError('Failed to fetch'));
+    await drain(held);
+
+    expect(awardsOf(vaultPilot(second))).toEqual(granted[second]);
+    expect(awardsOf(serverPilot(second))).toEqual({});
+    expect(usePilotStore.getState().error).toBe('Failed to fetch');
+
+    // No retry: the award reaches SQLite with the next persist of that
+    // pilot, which carries the whole vault awards array.
+    persistDayAwardGrants([
+      {
+        type: 'award_granted',
+        description: 'retry',
+        severity: 'info',
+        data: { personId: second },
+      },
+    ]);
+    await drain(held);
+    expect(awardsOf(serverPilot(second))).toEqual(granted[second]);
+    expect(awardsOf(vaultPilot(second))).toEqual(granted[second]);
+    expect(awardsOf(serverPilot(first))).toEqual(granted[first]);
+  });
+});

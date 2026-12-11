@@ -164,11 +164,11 @@ export function createStatblockLogic(statblock: IPilotStatblock): IPilot {
   };
 }
 
-export async function updatePilotLogic(
+/** PUT `updates` to the pilot. False, with the error set, unless the server stored them. */
+async function putPilot(
   id: string,
   updates: Partial<IPilot>,
   set: PilotSetFn,
-  get: PilotGetFn,
 ): Promise<boolean> {
   set({ error: null });
 
@@ -181,9 +181,7 @@ export async function updatePilotLogic(
 
     const data = (await response.json()) as UpdatePilotResponse;
 
-    if (data.success) {
-      return await reloadPilotsAfterMutation(set, get);
-    }
+    if (data.success) return true;
     set({ error: data.error || 'Failed to update pilot' });
     return false;
   } catch (error) {
@@ -192,6 +190,32 @@ export async function updatePilotLogic(
     set({ error: message });
     return false;
   }
+}
+
+export async function updatePilotLogic(
+  id: string,
+  updates: Partial<IPilot>,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<boolean> {
+  return (
+    (await putPilot(id, updates, set)) &&
+    (await reloadPilotsAfterMutation(set, get))
+  );
+}
+
+/**
+ * Save the awards the vault already holds, without reloading the list. The
+ * vault is the authoritative record of awards; a reload answered before a
+ * sibling pilot's award save landed would replace it with a list that lacks
+ * that award (row 2.3.20).
+ */
+export function savePilotAwardsLogic(
+  id: string,
+  awards: IPilot['awards'],
+  set: PilotSetFn,
+): Promise<boolean> {
+  return putPilot(id, { awards }, set);
 }
 
 export async function deletePilotLogic(
