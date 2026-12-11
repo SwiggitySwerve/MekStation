@@ -55,6 +55,9 @@ export interface ExportDialogProps {
   /** Callback when export completes successfully */
   onExportComplete?: () => void;
 
+  /** Callback when the dialog unmounts mid-sign and the export is cancelled */
+  onExportCancelled?: () => void;
+
   /**
    * Reports whether the dialog holds work that closing it would lose: a sign
    * in flight or a signed bundle not yet dismissed.
@@ -119,6 +122,7 @@ export function ExportDialog({
   contentType,
   content,
   onExportComplete,
+  onExportCancelled,
   onKeepOpenChange,
 }: ExportDialogProps): React.ReactElement | null {
   const [description, setDescription] = useState('');
@@ -168,6 +172,8 @@ export function ExportDialog({
     if (exportResult?.success) {
       setPassword(''); // Clear password after successful export
       onExportComplete?.();
+    } else if (exportResult?.error.cancelled) {
+      onExportCancelled?.();
     }
   }, [
     contentType,
@@ -178,6 +184,7 @@ export function ExportDialog({
     exportPilots,
     exportForces,
     onExportComplete,
+    onExportCancelled,
   ]);
 
   const handleDownload = useCallback(() => {
