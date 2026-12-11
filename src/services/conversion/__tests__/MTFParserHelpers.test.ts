@@ -87,8 +87,12 @@ describe('MTFParserHelpers', () => {
     });
 
     it('refuses a missing era or rules level, as MegaMek does', () => {
-      expect(() => parseHeader(['rules level:2'])).toThrow('era: missing');
-      expect(() => parseHeader(['era:3025'])).toThrow('rules level: missing');
+      expect(() => parseHeader(['rules level:2'])).toThrow(
+        'no "era:" line (era is required)',
+      );
+      expect(() => parseHeader(['era:3025'])).toThrow(
+        'no "rules level:" line (rules level is required)',
+      );
     });
 
     it('extracts clanname when present', () => {

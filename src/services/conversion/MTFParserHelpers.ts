@@ -1,7 +1,12 @@
 import { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
-import { parseField, parseMtfInteger, parseRawField } from './MTFParser.types';
+import {
+  findMtfLine,
+  javaTrim,
+  parseField,
+  parseMtfInteger,
+} from './MTFParser.types';
 
 export {
   parseEngine,
@@ -82,33 +87,36 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
   const isOmni = /\bomni(?:mek|mech)\b/i.test(config);
   // A missing line is Java's "-1" default (MtfFile.java:98); a present one
   // must parse (MtfFile.java:370-371).
-  const baseHSField = parseField(lines, 'Base Chassis Heat Sinks');
+  const baseHS = findMtfLine(lines, 'Base Chassis Heat Sinks');
   const baseChassisHeatSinks =
-    baseHSField === undefined
+    baseHS === undefined
       ? undefined
-      : parseMtfInteger(baseHSField, 'Base Chassis Heat Sinks');
+      : parseMtfInteger(baseHS, 'Base Chassis Heat Sinks', baseHS.value.trim());
   // MtfFile.java:1823 parses `mul id:` untrimmed; a missing line is -1.
-  const mulIdField = parseRawField(lines, 'mul id');
+  const mulIdLine = findMtfLine(lines, 'mul id');
   const mulId =
-    mulIdField === undefined
+    mulIdLine === undefined
       ? undefined
-      : parseMtfInteger(mulIdField, 'mul id') || undefined;
+      : parseMtfInteger(mulIdLine, 'mul id') || undefined;
   // Read only to refuse what Java refuses: `bv:` (MtfFile.java:1808) and a
   // non-blank `original era:` (MtfFile.java:335-341).
-  const bv = parseRawField(lines, 'bv');
+  const bv = findMtfLine(lines, 'bv');
   if (bv !== undefined) parseMtfInteger(bv, 'bv');
-  const originalEra = parseField(lines, 'original era');
-  if (originalEra) parseMtfInteger(originalEra, 'original era');
+  const originalEra = findMtfLine(lines, 'original era');
+  if (originalEra?.value.trim())
+    parseMtfInteger(originalEra, 'original era', originalEra.value.trim());
+  const era = findMtfLine(lines, 'era');
+  const rulesLevel = findMtfLine(lines, 'rules level');
 
   return {
     chassis,
     model: model || '',
     config,
     techBase: parseField(lines, 'techbase') || 'Inner Sphere',
-    year: parseMtfInteger(parseField(lines, 'era'), 'era'),
+    year: parseMtfInteger(era, 'era', era?.value.trim()),
     // MtfFile.java:831 parses the trimmed level.
     rulesLevel: String(
-      parseMtfInteger(parseField(lines, 'rules level'), 'rules level'),
+      parseMtfInteger(rulesLevel, 'rules level', rulesLevel?.value.trim()),
     ),
     mulId,
     role: parseField(lines, 'role') || undefined,
@@ -131,11 +139,12 @@ export function parseWeapons(
   let inWeaponsSection = false;
   let _weaponCount = 0;
 
-  for (const line of lines) {
-    if (line.startsWith('Weapons:')) {
-      // MtfFile.java:1885 parses the count untrimmed.
+  for (const [index, line] of lines.entries()) {
+    // MtfFile.java:737 trims the line; 1885 parses the count after the colon.
+    const text = javaTrim(line);
+    if (text.startsWith('Weapons:')) {
       _weaponCount = parseMtfInteger(
-        line.slice('Weapons:'.length).trimEnd(),
+        { number: index + 1, text, value: text.slice('Weapons:'.length) },
         'Weapons',
       );
       inWeaponsSection = true;

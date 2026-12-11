@@ -122,7 +122,9 @@ mass:100
       );
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(['heat sinks: missing']);
+      expect(result.errors).toEqual([
+        'no "heat sinks:" line (heat sinks is required)',
+      ]);
     });
 
     it('should refuse a malformed heat sink line, as the pinned loader does', () => {
@@ -133,10 +135,14 @@ mass:100
 heat sinks:Invalid
 `;
 
-      const result = service.parse(withRequiredMtfLines(mtf));
+      const text = withRequiredMtfLines(mtf);
+      const result = service.parse(text);
+      const line = text.split('\n').indexOf('heat sinks:Invalid') + 1;
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(["heat sinks: 'Invalid' is not a number"]);
+      expect(result.errors).toEqual([
+        `line ${line} "heat sinks:Invalid": heat sink count must be a whole number in the two characters after the colon`,
+      ]);
     });
   });
 });

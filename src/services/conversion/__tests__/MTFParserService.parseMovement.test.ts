@@ -135,7 +135,9 @@ walk mp:3
       );
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(['jump mp: missing']);
+      expect(result.errors).toEqual([
+        'no "jump mp:" line (jump mp is required)',
+      ]);
     });
   });
 });

@@ -287,7 +287,9 @@ LA armor:34
       );
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(['RA armor: missing']);
+      expect(result.errors).toEqual([
+        'no "RA armor:" line (RA armor is required)',
+      ]);
     });
   });
 });

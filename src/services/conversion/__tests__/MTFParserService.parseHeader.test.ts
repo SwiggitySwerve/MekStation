@@ -135,7 +135,9 @@ mass:100
         );
 
         expect(result.success).toBe(false);
-        expect(result.errors).toEqual([`${field}: missing`]);
+        expect(result.errors).toEqual([
+          `no "${field}:" line (${field} is required)`,
+        ]);
       },
     );
 

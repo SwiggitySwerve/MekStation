@@ -231,7 +231,8 @@ export function writeArmorValues(
     fieldMap['CENTER_LEG'] = 'CL armor';
   }
 
-  // An editor save keys the allocation by location name ("Left Arm").
+  // An editor save keys the allocation by location name ("Left Arm"), and
+  // catalog Quad and QuadVee JSON key the legs by MTF code ("FLL").
   const values = Object.fromEntries(
     Object.entries(allocation).map(([location, value]) => [
       normalizeLocation(location),

@@ -48,13 +48,15 @@ describe('MTFParser.components', () => {
 
     it('refuses a missing engine line (MtfFile.java:399)', () => {
       const lines = ['chassis:Atlas'];
-      expect(() => parseEngine(lines)).toThrow('engine: missing');
+      expect(() => parseEngine(lines)).toThrow(
+        'no "engine:" line (engine is required)',
+      );
     });
 
     it('refuses a value that does not start with a number (MtfFile.java:399)', () => {
       const lines = ['engine:Fusion Engine'];
       expect(() => parseEngine(lines)).toThrow(
-        "engine: 'Fusion Engine' is not a number",
+        'line 1 "engine:Fusion Engine": engine rating must be a whole number followed by a space and the engine type',
       );
     });
 
@@ -82,13 +84,15 @@ describe('MTFParser.components', () => {
     });
 
     it('refuses a missing heat sinks line (MtfFile.java:369)', () => {
-      expect(() => parseHeatSinks([])).toThrow('heat sinks: missing');
+      expect(() => parseHeatSinks([])).toThrow(
+        'no "heat sinks:" line (heat sinks is required)',
+      );
     });
 
     it('refuses a value whose first two characters are not a number (MtfFile.java:369)', () => {
       const lines = ['heat sinks:Unknown'];
       expect(() => parseHeatSinks(lines)).toThrow(
-        "heat sinks: 'Unknown' is not a number",
+        'line 1 "heat sinks:Unknown": heat sink count must be a whole number in the two characters after the colon',
       );
     });
   });
@@ -132,7 +136,7 @@ describe('MTFParser.components', () => {
       (code) => {
         const lines = BIPED.filter((l) => !l.startsWith(`${code} armor:`));
         expect(() => parseArmor(lines, 'Biped')).toThrow(
-          `${code} armor: missing`,
+          `no "${code} armor:" line (${code} armor is required)`,
         );
       },
     );
@@ -157,14 +161,16 @@ describe('MTFParser.components', () => {
           lines.filter((l) => !l.startsWith('FLL armor:')),
           'Quad',
         ),
-      ).toThrow('FLL armor: missing');
+      ).toThrow('no "FLL armor:" line (FLL armor is required)');
     });
 
     it('handles tripod center leg (CL armor)', () => {
       const lines = ['armor:Standard', ...BIPED, 'CL armor:18'];
       const result = parseArmor(lines, 'Tripod');
       expect(result.allocation.CENTER_LEG).toBe(18);
-      expect(() => parseArmor(BIPED, 'Tripod')).toThrow('CL armor: missing');
+      expect(() => parseArmor(BIPED, 'Tripod')).toThrow(
+        'no "CL armor:" line (CL armor is required)',
+      );
     });
 
     it('falls back to default armor type when the armor line is missing', () => {

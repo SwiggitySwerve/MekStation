@@ -248,7 +248,7 @@ mass:100
       );
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(['engine: missing']);
+      expect(result.errors).toEqual(['no "engine:" line (engine is required)']);
     });
 
     it('should refuse a malformed engine line, as the pinned loader does', () => {
@@ -259,11 +259,13 @@ mass:100
 engine:InvalidEngineFormat
 `;
 
-      const result = service.parse(withRequiredMtfLines(mtf));
+      const text = withRequiredMtfLines(mtf);
+      const result = service.parse(text);
+      const line = text.split('\n').indexOf('engine:InvalidEngineFormat') + 1;
 
       expect(result.success).toBe(false);
       expect(result.errors).toEqual([
-        "engine: 'InvalidEngineFormat' is not a number",
+        `line ${line} "engine:InvalidEngineFormat": engine rating must be a whole number followed by a space and the engine type`,
       ]);
     });
   });

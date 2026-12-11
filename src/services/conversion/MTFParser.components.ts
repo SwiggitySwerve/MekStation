@@ -1,21 +1,25 @@
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import { mapStructureType } from './MTFParser.mapping';
+import { MTF_LOCATION_CODES, mapStructureType } from './MTFParser.mapping';
 import {
+  findMtfLine,
+  javaTrim,
   parseField,
   parseMtfInteger,
   parseRawField,
-  requireMtfField,
+  requireMtfLine,
 } from './MTFParser.types';
 
 export function parseEngine(lines: string[]): { type: string; rating: number } {
   // MtfFile.java:399 reads the rating up to the first space of the line.
-  const raw = requireMtfField(parseRawField(lines, 'engine'), 'engine');
+  const line = requireMtfLine(findMtfLine(lines, 'engine'), 'engine');
+  const raw = line.value;
   const space = raw.indexOf(' ');
   const rating = parseMtfInteger(
-    raw,
+    line,
     'engine',
     space < 0 ? '' : raw.slice(0, space),
+    'engine rating must be a whole number followed by a space and the engine type',
   );
   return { rating, type: raw.slice(space + 1).trim() };
 }
@@ -25,11 +29,13 @@ export function parseHeatSinks(lines: string[]): {
   count: number;
 } {
   // MtfFile.java:369 reads the count from the two characters after the colon.
-  const raw = requireMtfField(parseRawField(lines, 'heat sinks'), 'heat sinks');
+  const line = requireMtfLine(findMtfLine(lines, 'heat sinks'), 'heat sinks');
+  const raw = line.value;
   const count = parseMtfInteger(
-    raw,
+    line,
     'heat sinks',
-    raw.length < 2 ? '' : raw.slice(0, 2).trim(),
+    raw.length < 2 ? '' : javaTrim(raw.slice(0, 2)),
+    'heat sink count must be a whole number in the two characters after the colon',
   );
   const type =
     raw
@@ -38,23 +44,6 @@ export function parseHeatSinks(lines: string[]): {
       .trim() ?? 'Single';
   return { count, type };
 }
-
-/** MTF location codes for mek body locations (armor and structure lines). */
-const MTF_LOCATION_CODES: Readonly<Record<string, string>> = {
-  LA: 'LEFT_ARM',
-  RA: 'RIGHT_ARM',
-  LT: 'LEFT_TORSO',
-  RT: 'RIGHT_TORSO',
-  CT: 'CENTER_TORSO',
-  HD: 'HEAD',
-  LL: 'LEFT_LEG',
-  RL: 'RIGHT_LEG',
-  FLL: 'FRONT_LEFT_LEG',
-  FRL: 'FRONT_RIGHT_LEG',
-  RLL: 'REAR_LEFT_LEG',
-  RRL: 'REAR_RIGHT_LEG',
-  CL: 'CENTER_LEG',
-};
 
 /** FrankenMek structure tonnage per location (MtfFile.java:362-411,669-702).
  * Hybrid structure, or a value with its own type, is `<type>:<tonnage>`;
@@ -75,15 +64,17 @@ export function parseStructure(
     parseField(lines, 'techbase') ?? '',
   );
   for (const [code, location] of Object.entries(MTF_LOCATION_CODES)) {
-    const value = parseField(lines, `${code} structure`);
-    if (!value) continue;
-    const raw = hybrid || value.includes(':') ? value.split(':').pop() : value;
-    if (!/^\s*\d+\s*$/.test(raw ?? ''))
-      throw new Error(
-        `Invalid FrankenMek structure tonnage for ${code}: ${raw}`,
-      );
-    tonnage[location] = Number(raw);
+    const line = findMtfLine(lines, `${code} structure`);
+    const value = line?.value.trim();
+    if (!line || !value) continue;
     const split = value.lastIndexOf(':');
+    // MtfFile.java:693-701 reads the tonnage with Integer.parseInt.
+    tonnage[location] = parseMtfInteger(
+      line,
+      `${code} structure`,
+      javaTrim(value.slice(split + 1)),
+      `${code} structure tonnage must be a whole number`,
+    );
     // Java ignores scalar Hybrid entries and initializes missing donors to Standard.
     if (split >= 0 || !hybrid) {
       const name = split >= 0 ? value.slice(0, split).trim() : structure.trim();
@@ -153,23 +144,24 @@ export function parseArmor(
     if (
       codes.every((code) => parseRawField(lines, `${code} armor`) === undefined)
     )
-      requireMtfField(undefined, `${codes[0]} armor`);
+      requireMtfLine(undefined, `${codes[0]} armor`);
   }
 
   const frontValues: Record<string, number> = {};
   const rearValues: Record<string, number> = {};
 
   for (const [field, location] of Object.entries(armorFields)) {
-    const value = parseRawField(lines, field);
-    if (value === undefined) continue;
+    const line = findMtfLine(lines, field);
+    if (line === undefined) continue;
     if (location.endsWith('_REAR')) {
       // MtfFile.java:530 parses the whole rear value.
-      rearValues[location.replace('_REAR', '')] = parseMtfInteger(value, field);
+      rearValues[location.replace('_REAR', '')] = parseMtfInteger(line, field);
     } else {
       // MtfFile.java:478 parses the text after the last colon.
       frontValues[location] = parseMtfInteger(
-        value.slice(value.lastIndexOf(':') + 1),
+        line,
         field,
+        line.value.slice(line.value.lastIndexOf(':') + 1),
       );
     }
   }

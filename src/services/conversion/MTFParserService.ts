@@ -10,8 +10,8 @@ import { mapConfiguration } from './MTFParser.mapping';
 import { appendSourceWeapons } from './MTFParser.sourceEquipment';
 import {
   MtfNumberFormatError,
+  findMtfLine,
   parseMtfInteger,
-  parseRawField,
 } from './MTFParser.types';
 import {
   generateUnitId,
@@ -86,20 +86,19 @@ export class MTFParserService {
       const header = parseHeader(lines);
 
       // MtfFile.java:363-364 parse `mass:` and `jump mp:` untrimmed.
-      const tonnage = parseMtfInteger(parseRawField(lines, 'mass'), 'mass');
+      const tonnage = parseMtfInteger(findMtfLine(lines, 'mass'), 'mass');
       const engine = parseEngine(lines);
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
       const heatSinks = parseHeatSinks(lines);
       // Java ignores `walk mp:` (MtfFile.java:1722-1724); the unit stores it,
       // so a present value must parse and a missing line stays 0.
-      const walkField = parseField(lines, 'walk mp');
+      const walkLine = findMtfLine(lines, 'walk mp');
       const walkMP =
-        walkField === undefined ? 0 : parseMtfInteger(walkField, 'walk mp');
-      const jumpMP = parseMtfInteger(
-        parseRawField(lines, 'jump mp'),
-        'jump mp',
-      );
+        walkLine === undefined
+          ? 0
+          : parseMtfInteger(walkLine, 'walk mp', walkLine.value.trim());
+      const jumpMP = parseMtfInteger(findMtfLine(lines, 'jump mp'), 'jump mp');
       const armor = parseArmor(lines, header.config);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);

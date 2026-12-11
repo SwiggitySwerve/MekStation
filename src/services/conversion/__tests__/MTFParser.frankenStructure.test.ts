@@ -137,6 +137,28 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     expect(importStructure(text).locationTonnage).toEqual({ LEFT_ARM: 35 });
   });
 
+  // MtfFile.java:693-701 reads the tonnage with Integer.parseInt.
+  it('reads a signed tonnage as Java Integer.parseInt does', () => {
+    const text = GUSTAV.join('\n').replace(
+      'LA structure:IS Endo Steel:65',
+      'LA structure:IS Endo Steel:+5',
+    );
+    expect(importStructure(text).locationTonnage?.LEFT_ARM).toBe(5);
+  });
+
+  it('refuses a tonnage Java cannot parse, naming the line', () => {
+    const text = withRequiredMtfLines(
+      GUSTAV.join('\n').replace(
+        'LA structure:IS Endo Steel:65',
+        'LA structure:IS Endo Steel:6.5',
+      ),
+    );
+    const line = text.split('\n').indexOf('LA structure:IS Endo Steel:6.5') + 1;
+    expect(new MTFParserService().parse(text).errors).toEqual([
+      `line ${line} "LA structure:IS Endo Steel:6.5": LA structure tonnage must be a whole number`,
+    ]);
+  });
+
   it('adds nothing for other meks', () => {
     const text = GUSTAV.join('\n').replace('Biped FrankenMek', 'Biped');
     expect(importStructure(text)).toEqual({ type: 'STANDARD' });

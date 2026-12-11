@@ -63,6 +63,23 @@ function expectRefused(text: string, message: string) {
   expect(result.unit).toBeUndefined();
 }
 
+/** The refusal for a `field:` line Java cannot parse: its number and text. */
+function badLine(
+  text: string,
+  field: string,
+  rule = `${field} must be a whole number`,
+): string {
+  const lines = text.split('\n');
+  const index = lines.findIndex((line) => line.startsWith(`${field}:`));
+  expect(index).toBeGreaterThanOrEqual(0);
+  return `line ${index + 1} ${JSON.stringify(lines[index])}: ${rule}`;
+}
+
+const ENGINE_RULE =
+  'engine rating must be a whole number followed by a space and the engine type';
+const HEAT_SINK_RULE =
+  'heat sink count must be a whole number in the two characters after the colon';
+
 describe('MTFParserService numeric fields', () => {
   it('parses the valid control', () => {
     const result = parse(VALID);
@@ -86,24 +103,60 @@ describe('MTFParserService numeric fields', () => {
   });
 
   it.each([
-    ['LA armor', 'abc', "LA armor: 'abc' is not a number"],
-    ['RTL armor', 'abc', "RTL armor: 'abc' is not a number"],
+    [
+      'LA armor',
+      'abc',
+      'line 16 "LA armor:abc": LA armor must be a whole number',
+    ],
+    [
+      'RTL armor',
+      'abc',
+      'line 24 "RTL armor:abc": RTL armor must be a whole number',
+    ],
     [
       'LA armor',
       'Standard(Inner Sphere):abc',
-      "LA armor: 'abc' is not a number",
+      'line 16 "LA armor:Standard(Inner Sphere):abc": LA armor must be a whole number',
     ],
-    ['mass', 'abc', "mass: 'abc' is not a number"],
-    ['walk mp', 'abc', "walk mp: 'abc' is not a number"],
-    ['jump mp', 'abc', "jump mp: 'abc' is not a number"],
-    ['era', 'abc', "era: 'abc' is not a number"],
+    ['mass', 'abc', 'line 8 "mass:abc": mass must be a whole number'],
+    ['mass', '50.0', 'line 8 "mass:50.0": mass must be a whole number'],
+    ['walk mp', 'abc', 'line 13 "walk mp:abc": walk mp must be a whole number'],
+    ['jump mp', 'abc', 'line 14 "jump mp:abc": jump mp must be a whole number'],
+    ['era', 'abc', 'line 6 "era:abc": era must be a whole number'],
     [
       'Base Chassis Heat Sinks',
       'abc',
-      "Base Chassis Heat Sinks: 'abc' is not a number",
+      'line 12 "Base Chassis Heat Sinks:abc": Base Chassis Heat Sinks must be a whole number',
     ],
-  ])('refuses %s:%s and names the field', (field, value, message) => {
-    expectRefused(withField(field, value), message);
+    ['engine', '300', `line 9 "engine:300": ${ENGINE_RULE}`],
+    ['heat sinks', '9', `line 11 "heat sinks:9": ${HEAT_SINK_RULE}`],
+    [
+      'mass',
+      '2147483648',
+      'line 8 "mass:2147483648": mass must be between -2147483648 and 2147483647',
+    ],
+  ])(
+    'refuses %s:%s, naming the line and the field',
+    (field, value, message) => {
+      expectRefused(withField(field, value), message);
+    },
+  );
+
+  it('accepts the largest int Java reads', () => {
+    const result = parse(withField('mass', '2147483647'));
+    expect(result.errors).toEqual([]);
+    expect(result.unit?.tonnage).toBe(2147483647);
+  });
+
+  it('names a missing required line', () => {
+    expectRefused(without('mass'), 'no "mass:" line (mass is required)');
+  });
+
+  it('numbers the line from the top of the file', () => {
+    expectRefused(
+      `\n\n${withField('mass', 'abc')}`,
+      'line 10 "mass:abc": mass must be a whole number',
+    );
   });
 
   // Pinned Integer.parseInt refuses a numeric prefix, an empty value, a
@@ -139,18 +192,19 @@ describe('MTFParserService numeric fields', () => {
     ['Weapons', ''],
     ['Weapons', ' 0'],
   ])('refuses %s:%j as pinned MegaMek does', (field, value) => {
-    expectRefused(
-      withField(field, value),
-      `${field}: '${value}' is not a number`,
-    );
+    const text = withField(field, value);
+    expectRefused(text, badLine(text, field));
   });
 
   it('refuses a walk mp prefix or empty value (stored, so not ignored as in Java)', () => {
     expectRefused(
       withField('walk mp', '4abc'),
-      "walk mp: '4abc' is not a number",
+      'line 13 "walk mp:4abc": walk mp must be a whole number',
     );
-    expectRefused(withField('walk mp', ''), "walk mp: '' is not a number");
+    expectRefused(
+      withField('walk mp', ''),
+      'line 13 "walk mp:": walk mp must be a whole number',
+    );
   });
 
   it('reads the front armor value after the last colon, the rear armor value whole', () => {
@@ -160,27 +214,25 @@ describe('MTFParserService numeric fields', () => {
     ).toBe(12);
     expectRefused(
       withField('RTC armor', 'Standard(Inner Sphere):6'),
-      "RTC armor: 'Standard(Inner Sphere):6' is not a number",
+      'line 26 "RTC armor:Standard(Inner Sphere):6": RTC armor must be a whole number',
     );
   });
 
   it.each([
-    ['engine', 'abc Fusion Engine'],
-    ['engine', '200abc Fusion Engine'],
-    ['engine', '200Fusion'],
-    ['engine', ''],
-    ['engine', ' 200 Fusion Engine'],
-    ['heat sinks', 'ab Single'],
-    ['heat sinks', '1x Single'],
-    ['heat sinks', ''],
-    ['heat sinks', '9'],
+    ['engine', 'abc Fusion Engine', ENGINE_RULE],
+    ['engine', '200abc Fusion Engine', ENGINE_RULE],
+    ['engine', '200Fusion', ENGINE_RULE],
+    ['engine', '', ENGINE_RULE],
+    ['engine', ' 200 Fusion Engine', ENGINE_RULE],
+    ['heat sinks', 'ab Single', HEAT_SINK_RULE],
+    ['heat sinks', '1x Single', HEAT_SINK_RULE],
+    ['heat sinks', '', HEAT_SINK_RULE],
+    ['heat sinks', '9', HEAT_SINK_RULE],
   ])(
     'refuses %s:%j where the pinned substring is not an integer',
-    (field, value) => {
-      expectRefused(
-        withField(field, value),
-        `${field}: '${value}' is not a number`,
-      );
+    (field, value, rule) => {
+      const text = withField(field, value);
+      expectRefused(text, badLine(text, field, rule));
     },
   );
 
@@ -189,10 +241,8 @@ describe('MTFParserService numeric fields', () => {
     ['bv', ''],
     ['original era', 'abc'],
   ])('refuses %s:%j although the importer does not keep it', (field, value) => {
-    expectRefused(
-      `${VALID}\n${field}:${value}`,
-      `${field}: '${value}' is not a number`,
-    );
+    const text = `${VALID}\n${field}:${value}`;
+    expectRefused(text, badLine(text, field));
   });
 
   it.each([
@@ -205,7 +255,7 @@ describe('MTFParserService numeric fields', () => {
     'LA armor',
     'RTC armor',
   ])('refuses a file without a %s line, as Java has no default', (field) => {
-    expectRefused(without(field), `${field}: missing`);
+    expectRefused(without(field), `no "${field}:" line (${field} is required)`);
   });
 
   it('refuses a quad without front-leg armor and names the quad line', () => {
@@ -215,12 +265,15 @@ describe('MTFParserService numeric fields', () => {
       .replace(/^LL armor:/m, 'RLL armor:')
       .replace(/^RL armor:/m, 'RRL armor:');
     expect(parse(quad).errors).toEqual([]);
-    expectRefused(quad.replace(/^FLL armor:.*\n/m, ''), 'FLL armor: missing');
+    expectRefused(
+      quad.replace(/^FLL armor:.*\n/m, ''),
+      'no "FLL armor:" line (FLL armor is required)',
+    );
   });
 
   it('refuses a tripod without center-leg armor', () => {
     const tripod = VALID.replace('Config:Biped', 'Config:Tripod');
-    expectRefused(tripod, 'CL armor: missing');
+    expectRefused(tripod, 'no "CL armor:" line (CL armor is required)');
     expect(parse(`${tripod}\nCL armor:16`).errors).toEqual([]);
   });
 
@@ -251,6 +304,36 @@ describe('MTFParserService numeric fields', () => {
     const result = parse(withField(field, value));
     expect(result.errors).toEqual([]);
     expect(result.unit).toMatchObject(expected);
+  });
+
+  // MtfFile.java:737 trims every line, with String.trim (chars <= U+0020).
+  it.each([
+    ['mass', '  mass:100', { tonnage: 100 }],
+    ['mass', '\tmass:100', { tonnage: 100 }],
+    ['mass', 'mass:100\u0001', { tonnage: 100 }],
+    ['LA armor', ' LA armor:34', { armor: { allocation: { LEFT_ARM: 34 } } }],
+    ['LA armor', '\tLA armor:34', { armor: { allocation: { LEFT_ARM: 34 } } }],
+    ['era', '  era:3050', { year: 3050 }],
+    ['engine', '\tengine:250 Fusion Engine', { engine: { rating: 250 } }],
+  ])('trims the %s line first, as Java does: %j', (field, line, expected) => {
+    const result = parse(VALID.replace(new RegExp(`^${field}:.*$`, 'm'), line));
+    expect(result.errors).toEqual([]);
+    expect(result.unit).toMatchObject(expected);
+  });
+
+  it('reads an indented Weapons line, as Java does', () => {
+    const result = parse(
+      VALID.replace(/^Weapons:0$/m, '  Weapons:1\nMedium Laser, Left Arm'),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.unit?.equipment).toEqual([
+      expect.objectContaining({ id: 'medium-laser', location: 'LEFT_ARM' }),
+    ]);
+  });
+
+  it('keeps a trailing no-break space, which Java trim does not remove', () => {
+    const text = withField('mass', '100 ');
+    expectRefused(text, badLine(text, 'mass'));
   });
 
   it('accepts a blank original era, which Java skips', () => {

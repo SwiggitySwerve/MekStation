@@ -24,14 +24,17 @@ produced by `scripts/generate-zod-schemas.mjs`.
 `parseMtfInteger` (`MTFParser.types.ts`) is the one integer reader for every
 numeric MTF field the API importer reads. It accepts what pinned MegaMek
 `48fcb2f64` `Integer.parseInt` accepts: an optional sign, then ASCII digits,
-within int range. Anything else refuses the file with
-`<field>: '<value>' is not a number` and the importer answers 400. MegaMek
-refuses the same file: the throw ends `getEntity` (`MtfFile.java:633-636`) or
-the constructor (`MtfFile.java:234-243`).
+within int range. Anything else refuses the file and the importer answers 400
+with the line number, the line and what Java reads there:
+`line 38 "mass:50.0": mass must be a whole number`. MegaMek refuses the same
+file: the throw ends `getEntity` (`MtfFile.java:633-636`) or the constructor
+(`MtfFile.java:234-243`).
 
 Each caller passes the substring Java parses, trimmed only where Java trims.
-Java trims the whole line (`MtfFile.java:737`); `parseRawField` keeps the value
-untrimmed and `parseField` trims it.
+Java first trims every line with `String.trim`, which removes chars up to
+U+0020 (`MtfFile.java:737`); `findMtfLine` does the same (`javaTrim`), so
+`  mass:100` loads. `parseRawField` keeps the value after the colon untrimmed
+and `parseField` trims it.
 
 | Field                                           | Java read                                   | Value passed |
 | ----------------------------------------------- | ------------------------------------------- | ------------ |
@@ -44,6 +47,7 @@ untrimmed and `parseField` trims it.
 | `era`, `rules level`, `Base Chassis Heat Sinks` | `.trim()` (334, 831, 371)                   | trimmed      |
 | `original era`                                  | `.trim()`, skipped when blank (335-341)     | trimmed      |
 | `walk mp`                                       | ignored (1722-1724)                         | trimmed      |
+| FrankenMek `<loc> structure` tonnage            | after the last `:`, `.trim()` (693-701)     | trimmed      |
 
 So `mass: 50`, `LA armor:12abc`, `mass:` and `mass:50.0` are refused, and
 `era: 3025` and `mass:+50` are accepted. `walk mp` is the declared deviation:
@@ -57,13 +61,14 @@ A missing line defaults only where Java defaults it. `walk mp` is ignored and
 stays 0. `mul id` and `Base Chassis Heat Sinks` are absent, as Java's -1
 (`MtfFile.java:75, 98`). `bv`, `original era` and the `Weapons` count are
 optional. Every other numeric line is required: Java dereferences it and
-refuses the file, and the importer answers `<field>: missing` through the same
-`MtfNumberFormatError` (`requireMtfField`). The required lines are `era`,
-`rules level`, `mass`, `jump mp`, `engine`, `heat sinks` and every armor
-location the configuration reads (`MtfFile.java:474-532`). A quad may write a
-front slot with its leg code or the biped code (`MtfFile.java:1536-1551`); a
-tripod also needs `CL armor`. The exporter writes every one of these lines,
-including for an allocation keyed by location name, as an editor save is.
+refuses the file, and the importer answers `no "<field>:" line (<field> is
+required)` through the same `MtfNumberFormatError` (`requireMtfLine`). The
+required lines are `era`, `rules level`, `mass`, `jump mp`, `engine`,
+`heat sinks` and every armor location the configuration reads
+(`MtfFile.java:474-532`). A quad may write a front slot with its leg code or the
+biped code (`MtfFile.java:1536-1551`); a tripod also needs `CL armor`. The exporter writes every one of these lines
+for an allocation keyed by location name (an editor save), by MTF code (catalog
+Quad and QuadVee legs) or by enum key; `normalizeLocation` reads all three.
 
 Known deviation: Java's `Character.digit` also accepts non-ASCII digits
 (`LA armor:٣٤` loads as 34). The importer refuses them.

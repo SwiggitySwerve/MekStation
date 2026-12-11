@@ -357,19 +357,23 @@ it.each([
   ['rules level', 'abc'],
   ['mul id', 'abc'],
 ])(
-  'refuses a non-numeric %s with 400 naming the field',
+  'refuses a non-numeric %s with 400 naming the line and the field',
   async (field, value) => {
     const pattern = new RegExp(`^${field}:.*$`, 'im');
     const sourceText = pattern.test(text)
       ? text.replace(pattern, `${field}:${value}`)
       : `${text}\n${field}:${value}`;
+    const line = sourceText.split(/\r?\n/).indexOf(`${field}:${value}`) + 1;
+    expect(line).toBeGreaterThan(0);
     const res = await post({ sourceFormat: 'mtf', sourceText });
     expect(res._getStatusCode()).toBe(400);
     expect(parseImportResponse(res)).toMatchObject({
       success: false,
       error: {
         message: 'MTF source parsing failed',
-        validationErrors: [`${field}: '${value}' is not a number`],
+        validationErrors: [
+          `line ${line} ${JSON.stringify(`${field}:${value}`)}: ${field} must be a whole number`,
+        ],
       },
     });
     expect(getUnitRepository().list()).toHaveLength(0);
@@ -385,11 +389,39 @@ it('refuses an MTF without its mass line with 400 naming the field', async () =>
     success: false,
     error: {
       message: 'MTF source parsing failed',
-      validationErrors: ['mass: missing'],
+      validationErrors: ['no "mass:" line (mass is required)'],
     },
   });
   expect(getUnitRepository().list()).toHaveLength(0);
 });
+
+it.each([
+  ['mass:50.0', 'line 34 "mass:50.0": mass must be a whole number'],
+  [
+    'engine:300',
+    'line 35 "engine:300": engine rating must be a whole number followed by a space and the engine type',
+  ],
+])(
+  'answers 400 for %s with the line, its text and the rule',
+  async (line, message) => {
+    const field = line.slice(0, line.indexOf(':'));
+    const sourceText = text.replace(new RegExp(`^${field}:.*$`, 'm'), line);
+    expect(sourceText.split(/\r?\n/)[33 + Number(field === 'engine')]).toBe(
+      line,
+    );
+    const res = await post({ sourceFormat: 'mtf', sourceText });
+    expect(res._getStatusCode()).toBe(400);
+    expect(parseImportResponse(res)).toEqual({
+      success: false,
+      error: {
+        message: 'MTF source parsing failed',
+        validationErrors: [message],
+        warnings: [],
+      },
+    });
+    expect(getUnitRepository().list()).toHaveLength(0);
+  },
+);
 
 it('retains unsupported source diagnostics rather than admitting substituted fields', async () => {
   const unsupported = fixtures.rows.find((row) =>

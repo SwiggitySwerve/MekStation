@@ -12,6 +12,40 @@
  */
 
 /**
+ * A line as the pinned loader reads it: `String.trim` removes every char up to
+ * U+0020 from both ends of each line first (MtfFile.java:737).
+ */
+export function javaTrim(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text.charCodeAt(start) <= 0x20) start++;
+  while (end > start && text.charCodeAt(end - 1) <= 0x20) end--;
+  return text.slice(start, end);
+}
+
+/** The first `<field>:` line, numbered from 1, with its text trimmed as Java
+ * trims it and the untrimmed value after the colon. */
+export interface MtfLine {
+  readonly number: number;
+  readonly text: string;
+  readonly value: string;
+}
+
+/** The first line whose trimmed text starts with `<fieldName>:`, any case. */
+export function findMtfLine(
+  lines: string[],
+  fieldName: string,
+): MtfLine | undefined {
+  const pattern = new RegExp(`^${fieldName}:(.*)$`, 'i');
+  for (const [index, line] of lines.entries()) {
+    const text = javaTrim(line);
+    const match = text.match(pattern);
+    if (match) return { number: index + 1, text, value: match[1] };
+  }
+  return undefined;
+}
+
+/**
  * Parse a field by its case-insensitive name from a list of MTF lines.
  *
  * Matches the `^<fieldName>:(.*)$` pattern and returns the trimmed value,
@@ -33,14 +67,7 @@ export function parseRawField(
   lines: string[],
   fieldName: string,
 ): string | undefined {
-  const pattern = new RegExp(`^${fieldName}:(.*)$`, 'i');
-  for (const line of lines) {
-    const match = line.match(pattern);
-    if (match) {
-      return match[1].trimEnd();
-    }
-  }
-  return undefined;
+  return findMtfLine(lines, fieldName)?.value;
 }
 
 /** A numeric MTF field the pinned loader cannot read. MegaMek refuses the
@@ -52,32 +79,43 @@ export class MtfNumberFormatError extends Error {}
 const JAVA_INT = /^[+-]?[0-9]+$/;
 
 /**
- * The value of a line the pinned loader dereferences, such as `mass:`
- * (MtfFile.java:363): a missing line (`undefined`) refuses the file, as Java's
- * NullPointerException does. A field Java defaults does not call this.
+ * A line the pinned loader dereferences, such as `mass:` (MtfFile.java:363):
+ * a missing line refuses the file, as Java's NullPointerException does. A
+ * field Java defaults does not call this.
  */
-export function requireMtfField(
-  value: string | undefined,
+export function requireMtfLine(
+  line: MtfLine | undefined,
   field: string,
-): string {
-  if (value === undefined) throw new MtfNumberFormatError(`${field}: missing`);
-  return value;
+): MtfLine {
+  if (line === undefined)
+    throw new MtfNumberFormatError(
+      `no "${field}:" line (${field} is required)`,
+    );
+  return line;
 }
 
 /**
  * Integer value of a numeric MTF field, read as pinned `Integer.parseInt`
  * reads it: a prefix (`12abc`), an empty value, a space, a decimal or a value
- * outside int range is refused, and so is a missing line (`requireMtfField`).
- * `digits` is the part Java parses when that is not the whole value; the
- * message shows `value`.
+ * outside int range is refused, and so is a missing line (`requireMtfLine`).
+ * `digits` is the part of the line Java parses when that is not the whole
+ * value, and `rule` says what that part must be.
  */
 export function parseMtfInteger(
-  value: string | undefined,
+  line: MtfLine | undefined,
   field: string,
-  digits = requireMtfField(value, field),
+  digits?: string,
+  rule = `${field} must be a whole number`,
 ): number {
-  const parsed = JAVA_INT.test(digits) ? Number(digits) : NaN;
-  if (!(parsed >= -2147483648 && parsed <= 2147483647))
-    throw new MtfNumberFormatError(`${field}: '${value}' is not a number`);
-  return parsed;
+  const found = requireMtfLine(line, field);
+  const text = digits ?? found.value;
+  const parsed = JAVA_INT.test(text) ? Number(text) : NaN;
+  if (parsed >= -2147483648 && parsed <= 2147483647) return parsed;
+  throw new MtfNumberFormatError(
+    `line ${found.number} ${JSON.stringify(found.text)}: ${
+      Number.isNaN(parsed)
+        ? rule
+        : `${field} must be between -2147483648 and 2147483647`
+    }`,
+  );
 }
