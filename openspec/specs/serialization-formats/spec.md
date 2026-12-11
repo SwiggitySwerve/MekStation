@@ -315,7 +315,7 @@ year only when the year is edited.
 
 - **GIVEN** a catalog BattleMech with stored era `SUCCESSION_WARS` or `CIVIL_WAR`, rules level `UNOFFICIAL`, a native-only armor type such as `HEAVY_INDUSTRIAL`, or `PATCHWORK` armor
 - **WHEN** it is opened and saved to the library without an edit
-- **THEN** the saved era SHALL be the stored era read as an `Era` value (`SUCCESSION_WARS` reads as Late Succession Wars)
+- **THEN** the saved era SHALL be the stored era read as an `Era` value (`SUCCESSION_WARS` reads as Early Succession Wars for a year through 2900 and as Late Succession Wars after)
 - **AND** the saved rules level, armor type and per-location armor types SHALL equal the stored ones
 - **AND** reopening and saving again SHALL write the same values
 

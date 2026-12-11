@@ -119,8 +119,9 @@ The notice states the loss without promising a recovery or timeline.
 
 The loader records what it made of the source beside it (`bvContext.types`):
 the component types, the year, the rules level and the stored era, read once
-through `findEra` (the catalog's `SUCCESSION_WARS` reads as Late Succession
-Wars). A live value still equal to its baseline is unedited
+through `findEra` (the catalog's `SUCCESSION_WARS` spans two eras: the unit's
+year reads it as Early Succession Wars through 2900, `ERA_DEFINITIONS`, and
+as Late after). A live value still equal to its baseline is unedited
 (`keepSourceValue`), and the save then writes the source's own value (GetPut,
 row 2.2.35): the era while the year is unedited (`getSaveEra`, the one era
 owner for library saves and library fingerprints), the rules level (the

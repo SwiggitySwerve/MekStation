@@ -353,7 +353,7 @@ export function normalizeUnitConfiguration(
         // year is unedited (getSaveEra, row 2.2.35).
         ...(serialized.era === undefined
           ? {}
-          : { era: findEra(serialized.era) }),
+          : { era: findEra(serialized.era, normalized.year) }),
       },
     },
   };

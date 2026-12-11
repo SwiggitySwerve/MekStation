@@ -21,7 +21,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { ALL_ERAS, Era } from '@/types/enums/Era';
+import { ALL_ERAS, Era, isYearInEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -386,9 +386,21 @@ export const parseRulesLevel = (value: string): RulesLevel =>
 export const parseEra = (value: string): Era =>
   getEnumParserRegistry().parseEra(value);
 
-/** The era a stored era string names, or undefined (where `parseEra` defaults). */
-export function findEra(value: string): Era | undefined {
-  return ERA_MAP.get(value.toUpperCase().trim());
+/**
+ * The era a stored era string names, or undefined (where `parseEra` defaults).
+ * The catalog's `SUCCESSION_WARS` spans two eras, so the unit's year picks
+ * Early Succession Wars (through 2900, `ERA_DEFINITIONS`) or Late.
+ */
+export function findEra(value: string, year?: number): Era | undefined {
+  const key = value.toUpperCase().trim();
+  if (
+    key === 'SUCCESSION_WARS' &&
+    year !== undefined &&
+    isYearInEra(year, Era.EARLY_SUCCESSION_WARS)
+  ) {
+    return Era.EARLY_SUCCESSION_WARS;
+  }
+  return ERA_MAP.get(key);
 }
 
 export const parseMechConfiguration = (value: string): MechConfiguration =>
