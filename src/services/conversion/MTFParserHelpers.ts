@@ -1,7 +1,7 @@
 import { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
-import { parseField } from './MTFParser.types';
+import { parseField, parseMtfInteger } from './MTFParser.types';
 
 export {
   parseEngine,
@@ -82,7 +82,7 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
   const isOmni = /\bomni(?:mek|mech)\b/i.test(config);
   const baseHSField = parseField(lines, 'Base Chassis Heat Sinks');
   const baseChassisHeatSinks = baseHSField
-    ? parseInt(baseHSField, 10)
+    ? parseMtfInteger(baseHSField, 'Base Chassis Heat Sinks')
     : undefined;
 
   return {
@@ -90,7 +90,7 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
     model: model || '',
     config,
     techBase: parseField(lines, 'techbase') || 'Inner Sphere',
-    year: parseInt(parseField(lines, 'era') || '3025', 10),
+    year: parseMtfInteger(parseField(lines, 'era') || '3025', 'era'),
     rulesLevel: parseField(lines, 'rules level') || '2',
     mulId: parseInt(parseField(lines, 'mul id') || '0', 10) || undefined,
     role: parseField(lines, 'role') || undefined,
