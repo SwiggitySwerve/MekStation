@@ -152,8 +152,15 @@ const BA_MANIPULATOR_INTERNAL_NAMES: ReadonlyMap<string, string> = new Map(
  * mount location from the first of `:Body`, `:LA`, `:RA`, `:TU` the line
  * contains, then strips that tag and the DWP/SSWM/APM/Shots/SIZE qualifiers.
  * A line with a second location tag keeps it in its name and resolves nothing.
+ * Slotless lines (unit location NONE) never count: BLKFile strips their tags
+ * and mounts them at LOC_NONE (BLKFile.java:431-469).
  */
-export function battleArmorArmManipulators(lines: readonly string[]): {
+export function battleArmorArmManipulators(
+  mounts: readonly {
+    readonly equipmentId: string;
+    readonly unitLocation?: string;
+  }[],
+): {
   readonly leftArm: string | null;
   readonly rightArm: string | null;
 } {
@@ -161,7 +168,8 @@ export function battleArmorArmManipulators(lines: readonly string[]): {
     leftArm: null as string | null,
     rightArm: null as string | null,
   };
-  for (const line of lines) {
+  for (const { equipmentId: line, unitLocation } of mounts) {
+    if (unitLocation === 'NONE') continue;
     const [arm, tag] = line.includes(':LA')
       ? (['leftArm', ':LA'] as const)
       : line.includes(':RA')

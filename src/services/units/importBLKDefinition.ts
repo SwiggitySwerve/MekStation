@@ -140,9 +140,7 @@ export async function importBLKDefinition(
           groundMP: unit.movement.groundMP,
         }),
         // Internal names, as the catalog carries them; editor types are lossy.
-        manipulators: battleArmorArmManipulators(
-          unit.equipment.map((mount) => mount.equipmentId),
-        ),
+        manipulators: battleArmorArmManipulators(unit.equipment),
       };
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;

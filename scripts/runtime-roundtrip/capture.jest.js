@@ -11,6 +11,10 @@ import fs from 'fs';
  * manager are cleared before any read, so nothing a read returns can come from memory. A readback
  * that differs from what was saved, or a reopened store that is the saved one, is a harness failure.
  *
+ * The save is the save dialog's writer (serializeCustomLibraryState). The save lens laws (lens-laws.cjs) are measured
+ * per unit: L1 source s against the saved d1, L2 d1 against d2 (the same writer on the reopened unit), and L3 the
+ * loaded view's draft fingerprint against the reopened one's.
+ *
  * Launched only by scripts/runtime-roundtrip/run.mjs through config/jest/runtime-roundtrip.config.js
  * (file name deliberately not *.test.*). Reads RUNTIME_ROUNDTRIP_CONTEXT (planFile, outputDirectory,
  * dbPath) and writes captured.jsonl, capture-summary.json, resources.json and sqlite-receipt.json.
@@ -18,17 +22,19 @@ import fs from 'fs';
 import assert from 'node:assert/strict';
 import path from 'path';
 
+import { getLibrarySaveEditor } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
+import { serializeCustomLibraryState } from '@/components/customizer/tabs/unitLibrarySave';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
+import { getEditorDraftFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
-import { Era } from '@/types/temporal/Era';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 // The mocks (the mechBV probe among them) are registered by config/jest/runtime-roundtrip.config.js's
 // setupFilesAfterEnv before this file loads, so the formatter's import order here does not matter.
+import * as laws from '../lib/runtime-parity/lens-laws.cjs';
 import * as observer from '../lib/runtime-parity/status-observer';
 import { createRoundTripDiff } from './round-trip-diff';
 
@@ -56,6 +62,42 @@ const sqlite = {
 
 const harnessFailure = (message) =>
   Object.assign(new Error(message), { infrastructure: true });
+
+/**
+ * L2 and L3 for one reopened state: the same writer on it (d2) against the first save (d1), and its draft fingerprint
+ * against the loaded view (v). The measure and the positive control below both go through this one function.
+ */
+const reopenLaws = (item, reopenedState) => ({
+  saveDrift: laws.saveDrift(
+    item.saved,
+    JSON.parse(JSON.stringify(serializeCustomLibraryState(reopenedState))),
+  ),
+  viewDrift: laws.viewDrift(
+    item.view,
+    getEditorDraftFingerprint(getLibrarySaveEditor(reopenedState)),
+  ),
+});
+
+/**
+ * Positive control, once per capture process: a reopened state 5 t heavier must show `changed:tonnage` in both L2 and
+ * L3. L2 and L3 are empty for every catalog unit today, so without this a law that compared d1 or v with itself would
+ * write the same rows; with it, such a miswiring fails the capture as a harness failure.
+ */
+let lawControlPassed = false;
+function checkLawControl(item, reopenedState) {
+  const control = reopenLaws(item, {
+    ...reopenedState,
+    tonnage: reopenedState.tonnage + 5,
+  });
+  for (const law of ['saveDrift', 'viewDrift'])
+    if (
+      !control[law].some((d) => d.path === 'tonnage' && d.change === 'changed')
+    )
+      throw harnessFailure(
+        `Law positive control: ${law} did not see a 5 t heavier reopened unit (${JSON.stringify(control[law])})`,
+      );
+  lawControlPassed = true;
+}
 
 beforeAll(() => {
   expect(new Set(plans.map((p) => p.unitId)).size).toBe(plans.length);
@@ -150,16 +192,13 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
       item.source = JSON.parse(bytes.toString('utf8'));
       item.noticeBefore = state.unrecoveredCriticalSlots;
       item.equipmentBefore = state.equipment;
+      // The save dialog's own writer (unitLibrarySave.ts): its identity defaults are this store's id, chassis and
+      // model, and it owns the era (getEraForYear of the unit's year).
       item.saved = JSON.parse(
-        JSON.stringify(
-          serializeCustomUnitState(state, {
-            id: state.id,
-            chassis: state.chassis,
-            variant: state.model,
-            era: Era.LATE_SUCCESSION_WARS,
-          }),
-        ),
+        JSON.stringify(serializeCustomLibraryState(state)),
       );
+      // L3's v = get(s): the loaded view as the save path fingerprints it.
+      item.view = getEditorDraftFingerprint(getLibrarySaveEditor(state));
       item.savedStore = new WeakRef(store);
       item.stage = 'sqlite-write';
       const result = new UnitRepository().create({
@@ -223,6 +262,16 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
         throw harnessFailure('The reopened store is the saved one');
       // Observe the reopened store first: its save-loss facts are part of the comparison.
       item.after = await o.observeStore(store);
+      // L2's d2 = put(get(d1), d1): the same writer on the reopened unit. A throw here is the product's, not the harness's.
+      stage = 'resave';
+      infrastructure = false;
+      const reopenedState = store.getState();
+      const drift = reopenLaws(item, reopenedState);
+      if (!lawControlPassed) {
+        stage = 'law-control';
+        infrastructure = true;
+        checkLawControl(item, reopenedState);
+      }
       stage = 'comparison';
       infrastructure = false;
       const comparison = compareRoundTrip({
@@ -236,6 +285,9 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
       Object.assign(record, comparison, {
         before: item.before,
         after: item.after,
+        documentLosses: laws.documentLosses(item.source, item.saved),
+        saveDrift: drift.saveDrift,
+        viewDrift: drift.viewDrift,
       });
       counts.ok++;
     } catch (error) {
@@ -261,6 +313,7 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
     counts.emitted++;
     item.source =
       item.saved =
+      item.view =
       item.before =
       item.after =
       item.noticeBefore =
