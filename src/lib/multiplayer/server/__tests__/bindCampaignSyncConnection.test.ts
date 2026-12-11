@@ -2575,6 +2575,50 @@ describe('bindCampaignSyncConnection', () => {
         expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
       });
 
+      // Review S6 (#3577 delta): only a RESUBMITTED proposal skips the wait.
+      // A fresh auto-approved AdvanceDay still waits for the in-flight ack.
+      it('holds a fresh auto-approved AdvanceDay proposal for an in-flight ack, then commits it', async () => {
+        const { registry, host, guest } =
+          await openHostAndGuest('auto-approve');
+        await putGuestBehind(host);
+        const timers = jest.getTimerCount();
+        guest.inbound({
+          kind: 'CampaignProposal',
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          playerId: 'pid_guest',
+          proposal: {
+            proposalId: 'proposal-auto-advance-fresh',
+            campaignId: 'campaign-sync',
+            proposingPlayerId: 'pid_guest',
+            ts: nowIso(),
+            intent: {
+              kind: 'AdvanceDay',
+              campaignId: 'campaign-sync',
+              intentId: 'guest-auto-advance-fresh',
+              payload: { days: 1 },
+            },
+          },
+        });
+        await flushAsyncHandlers();
+        const during = {
+          refused: sawError(guest, 'CAMPAIGN_NOT_CONVERGED'),
+          timers: jest.getTimerCount() - timers,
+        };
+        sendCampaignAck(guest, 'pid_guest', latestGuestEventSequence(guest));
+        await flushAsyncHandlers();
+
+        expect({
+          during,
+          refused: sawError(guest, 'CAMPAIGN_NOT_CONVERGED'),
+          day: registry.get('match-campaign')?.host.getState().day,
+        }).toEqual({
+          during: { refused: false, timers: 1 },
+          refused: false,
+          day: 1,
+        });
+      });
+
       // Review S4: a participant who leaves during the wait is no longer in
       // flight, so the detach wakes the wait and the refusal goes out at once.
       it('refuses at once when the behind guest disconnects during the wait', async () => {

@@ -10,6 +10,7 @@ import type { IForce } from '@/types/campaign/Force';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
 import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaignSessionState,
   writeCampaignSessionActiveBranch,
@@ -352,12 +353,17 @@ export class CampaignHostRegistry {
       // K14b: hires and acceptances are judged against the market the
       // campaign's saved row holds. With no database there is no saved
       // market, and the host refuses both rather than trust the caller.
+      // 2.3.61: the marker the saved-row rewrite (U35e) branches on.
       ...(sqliteReady()
         ? {
             intentContext: sourceRowMarketIntentContext(
               snapshot.campaignId,
               () => getSQLiteService().getDatabase(),
             ),
+            isJournalNative: () => {
+              const read = readCampaignMigrationMarker(snapshot.campaignId);
+              return read.kind === 'ok' && read.marker.state === 'journal';
+            },
           }
         : {}),
     });

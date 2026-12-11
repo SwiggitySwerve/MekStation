@@ -82,6 +82,35 @@ export function projectStateOntoCampaignStore(
   else store.setState({ campaign: projected });
 }
 
+/**
+ * The log revision a folded frame's state includes (2.3.61): a snapshot's
+ * payload revision, else the event's sequence. `undefined` when the frame
+ * names none (a framing snapshot without a revision).
+ */
+export function foldedRevisionOf(event: ICampaignEvent): number | undefined {
+  const revision =
+    event.type === 'CampaignSnapshotPublished'
+      ? (event.payload.revision ?? event.sequence)
+      : event.sequence;
+  return revision >= 0 ? revision : undefined;
+}
+
+/**
+ * Whether a baseline says the campaign's saved row is behind the state it
+ * carries (2.3.61), so its fold is not server state the row already holds.
+ * A baseline without `savedThrough` (an older server, a stored checkpoint)
+ * reads as current, which is what every baseline did before.
+ */
+export function savedRowBehindBaseline(event: ICampaignEvent): boolean {
+  if (event.type !== 'CampaignSnapshotPublished') return false;
+  const { revision, savedThrough } = event.payload;
+  return (
+    revision !== undefined &&
+    savedThrough !== undefined &&
+    revision > savedThrough
+  );
+}
+
 /** Replaces any pending entry for the same proposal with `entry`. */
 export function upsertPendingProposal(
   current: readonly IPendingProposal[],

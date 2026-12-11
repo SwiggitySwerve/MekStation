@@ -39,11 +39,13 @@ import {
   type CampaignCoopRouteId,
 } from './CampaignCoopRouteSurface';
 import {
+  foldedRevisionOf,
   guestMirrorSummaryOf,
   projectStateOntoCampaignStore,
   refreshSavedRecordAfterCommit,
   refusalFromFrame,
   removePendingProposal,
+  savedRowBehindBaseline,
   submitGuestProposalOverTransport,
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
@@ -189,6 +191,8 @@ export function CampaignCoopRouteSurfaceConnected({
     // edit: a snapshot-authority row does not move on a co-op command, so
     // the host's save is what persists it, and on a journal-native campaign
     // refreshSavedRecordAfterCommit adopts the rewritten row and clears it.
+    // So does a baseline whose saved row is behind it (2.3.61): after a
+    // full reload, the commands the row lacks are the host's to save.
     const projectHostFoldToCampaign = (serverState: boolean): void =>
       projectStateOntoCampaignStore(
         store,
@@ -229,7 +233,11 @@ export function CampaignCoopRouteSurfaceConnected({
           : foldCampaignFrame(hostFold.current, auditable);
         if (folded !== hostFold.current) {
           hostFold.current = folded;
-          projectHostFoldToCampaign(message.kind !== 'CampaignEvent');
+          hostFold.revision = foldedRevisionOf(auditable);
+          projectHostFoldToCampaign(
+            message.kind !== 'CampaignEvent' &&
+              !savedRowBehindBaseline(auditable),
+          );
           // A committed event, never the CampaignSnapshot-kind baseline a
           // (re)connect hydrates with: on a journal-native campaign the
           // command behind it rewrote the saved record at the next row
