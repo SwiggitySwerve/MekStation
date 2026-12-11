@@ -76,7 +76,9 @@ function runScript(t, env = {}) {
       '  "container inspect") [ -f "$RAN" ]; exit $? ;;',
       // The image's /app/server-runtime is FAKE_RUNTIME; DOCKER_CP_EXIT fails the copy.
       '  "cp "*) [ "${DOCKER_CP_EXIT:-0}" = 0 ] || exit "$DOCKER_CP_EXIT"; cp -r "$FAKE_RUNTIME" "$3" ;;',
-      '  "logs "*) echo "MEKSTATION_LISTENER_READY"; [ -z "${CONTAINER_LOG-}" ] || echo "$CONTAINER_LOG" ;;',
+      // Like the real `docker logs` of a `docker run -d` container: its stdout on stdout, its stderr (where
+      // server.js writes the [mp-boot] warning) on stderr. DOCKER_LOGS_EXIT fails the command.
+      '  "logs "*) echo "MEKSTATION_LISTENER_READY"; [ -z "${CONTAINER_LOG-}" ] || echo "$CONTAINER_LOG" >&2; exit "${DOCKER_LOGS_EXIT:-0}" ;;',
       'esac',
       'exit 0',
       '',
@@ -210,6 +212,7 @@ test('a healthy image without its prebuilt server runtime fails', (t) => {
       },
       /prebuilt server runtime missing/,
     ],
+    ['docker logs fails', { DOCKER_LOGS_EXIT: '1' }, null],
   ]) {
     const run = runScript(t, env);
     assert.equal(run.status, 1, label);

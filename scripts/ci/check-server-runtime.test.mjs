@@ -142,6 +142,32 @@ test('fails when the output dir holds no packed app, and on bad usage', (t) => {
   assert.equal(run('--pack', empty, '--image', empty).status, 1);
 });
 
+test('a flag without a value is an error, never a skipped comparison', (t) => {
+  const { release } = fixture(t);
+  for (const args of [
+    ['--pack', release, '--expect'],
+    ['--pack', release, '--expect', '--image'],
+    ['--pack'],
+  ]) {
+    const result = run(...args);
+    assert.equal(result.status, 1, `${args.join(' ')}: ${result.out}`);
+    assert.match(result.out, /usage: check-server-runtime\.mjs/);
+  }
+});
+
+test('a packed app without next-standalone fails even when another app passes', (t) => {
+  const { release, standalone, images } = fixture(t);
+  fs.rmSync(images[0], { recursive: true });
+  const result = run('--pack', release, '--expect', standalone);
+  assert.equal(result.status, 1, result.out);
+  assert.ok(
+    result.out.includes(
+      `missing ${path.join(images[0], SERVER_RUNTIME_BUNDLE_DIR, outputs[0])}`,
+    ),
+    result.out,
+  );
+});
+
 test('--image checks one standalone image, such as the one copied out of the Docker container', (t) => {
   const { standalone, bundle } = fixture(t);
   assert.equal(run('--image', standalone).status, 0);

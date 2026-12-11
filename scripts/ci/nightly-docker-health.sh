@@ -94,10 +94,12 @@ if [ "$http_code" = 200 ] && node -e '
 ' "$OUT/health.json" 2> /dev/null; then
   body_ok=true
   # The Dockerfile copies .next/standalone to /app. server.js loads both bundles before it listens, so a missing
-  # one has already logged its warning by the time /api/health answers.
+  # one has already logged its warning (on stderr, which docker logs replays on stderr) by the time /api/health
+  # answers. A failed docker logs fails the check rather than hiding the warning.
   if docker cp "$NAME:/app/server-runtime" "$RUNTIME_COPY/server-runtime" > /dev/null &&
     node "$(dirname "$0")/check-server-runtime.mjs" --image "$RUNTIME_COPY" &&
-    ! docker logs "$NAME" 2>&1 | grep -F 'prebuilt server runtime missing'; then
+    boot_log=$(docker logs "$NAME" 2>&1) &&
+    ! printf '%s\n' "$boot_log" | grep -F 'prebuilt server runtime missing'; then
     server_runtime_ok=true
     verdict=healthy
   else

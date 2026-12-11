@@ -40,7 +40,7 @@ export function findPackedImages(releaseDir) {
             path.join(outDir, app, 'Contents', 'Resources', PACKED_IMAGE_DIR),
           );
   }
-  return images.filter(isDirectory);
+  return images;
 }
 
 function sha256(file) {
@@ -76,16 +76,22 @@ export function checkServerRuntime(images, expectDir = null) {
   return problems;
 }
 
+// A flag given without a value yields undefined, so it is refused rather than read as absent.
 function argValue(argv, name) {
   const index = argv.indexOf(name);
-  return index === -1 ? null : (argv[index + 1] ?? null);
+  if (index === -1) return null;
+  const value = argv[index + 1];
+  return value && !value.startsWith('--') ? value : undefined;
 }
 
 export function main(argv) {
   const pack = argValue(argv, '--pack');
   const image = argValue(argv, '--image');
   const expectDir = argValue(argv, '--expect');
-  if (!pack === !image) {
+  if (
+    !pack === !image ||
+    [pack, image, expectDir].some((value) => value === undefined)
+  ) {
     console.error(
       'usage: check-server-runtime.mjs (--pack <dir> | --image <dir>) [--expect <dir>]',
     );
