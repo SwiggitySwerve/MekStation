@@ -97,15 +97,16 @@ function advanceDayAction(
  * mirror refuses: it cannot save, and the host's clock is the only one, so
  * running the pipeline there would only diverge the mirror from the host.
  * When a queued battle needs the pilot vault and it never loaded, the vault
- * loads first (loadPilotVaultFor); if that fails the battle stays queued.
- * A co-op campaign whose host transport is active advances through the host
- * first (advanceCoopDayThroughHost). Any other campaign runs the day locally
- * and saves it; a co-op host whose socket is not up then warns that guests
- * may need to refetch once the save committed.
+ * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
+ * battle stays queued. A co-op campaign whose host transport is active
+ * advances through the host first (advanceCoopDayThroughHost). Any other
+ * campaign runs the day locally and saves it; a co-op host whose socket is
+ * not up then warns that guests may need to refetch once the save committed.
  */
 function advanceOneDay(
   set: CampaignSet,
   get: CampaignGet,
+  loadVault: typeof loadPilotVaultFor = loadPilotVaultFor,
 ): MaybePromise<DayReport | null> {
   const { campaign } = get();
   if (!campaign) {
@@ -118,7 +119,7 @@ function advanceOneDay(
     });
     return null;
   }
-  const vaultLoad = loadPilotVaultFor(campaign, get().pendingBattleOutcomes);
+  const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);
   if (vaultLoad) {
     return vaultLoad.then(() => {
       const loaded = get().campaign;
@@ -148,9 +149,27 @@ function advanceHostOrLocalDay(
 }
 
 /**
+ * loadPilotVaultFor for one multi-day run: after the run's first load, every
+ * later day skips it. A load that failed would fail again, and each attempt
+ * at an API that never answers waits out its abort (PILOT_REQUEST_TIMEOUT_MS)
+ * with the clock lock held. The battle stays queued: applyOutcome refuses it
+ * while the vault is unloaded. A later advance or retry loads again.
+ */
+function loadVaultOncePerRun(): typeof loadPilotVaultFor {
+  let tried = false;
+  return (campaign, outcomes) => {
+    if (tried) return null;
+    const load = loadPilotVaultFor(campaign, outcomes);
+    tried = load !== null;
+    return load;
+  };
+}
+
+/**
  * Advance `count` days holding the clock lock for the whole run, so nothing
  * moves the clock between two of its days. Each day is advanced by
- * advanceOneDay, not the public action, which would find the lock taken.
+ * advanceOneDay, not the public action, which would find the lock taken. The
+ * run loads the pilot vault at most once (loadVaultOncePerRun).
  */
 function advanceDaysAction(
   set: CampaignSet,
@@ -161,13 +180,15 @@ function advanceDaysAction(
       if (!get().campaign) {
         return null;
       }
+      const loadVault = loadVaultOncePerRun();
       const reports: DayReport[] = [];
       for (let i = 0; i < count; i++) {
-        const report = advanceOneDay(set, get);
+        const report = advanceOneDay(set, get, loadVault);
         if (isPromiseLike(report)) {
           return finishAsyncAdvanceDays(
             set,
             get,
+            loadVault,
             report,
             reports,
             i + 1,
@@ -184,6 +205,7 @@ function advanceDaysAction(
 async function finishAsyncAdvanceDays(
   set: CampaignSet,
   get: CampaignGet,
+  loadVault: typeof loadPilotVaultFor,
   firstPending: Promise<DayReport | null>,
   reports: DayReport[],
   nextIndex: number,
@@ -198,7 +220,7 @@ async function finishAsyncAdvanceDays(
   }
   reports.push(firstReport);
   for (let i = nextIndex; i < count; i++) {
-    const report = await advanceOneDay(set, get);
+    const report = await advanceOneDay(set, get, loadVault);
     if (!report) break;
     reports.push(report);
   }
