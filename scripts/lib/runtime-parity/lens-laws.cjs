@@ -4,6 +4,7 @@
 // editor view, as its draft fingerprint). Pure: documents in, sorted `[{path, change}]` out, compared leaf by leaf
 // through document-leaves.cjs with no default elision and no vocabulary normalisation. A CommonJS file only so that
 // both Node and the Jest capture can load it unchanged.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { leafDiff } = require('./document-leaves.cjs');
 
 /** The only key no law compares; every entry names its reason. */
