@@ -532,6 +532,35 @@ describe('Protocol envelope schemas', () => {
   });
 
   describe('Campaign sync frames', () => {
+    // 2.3.61: the baseline stamps the revision the saved row includes. The
+    // envelope leaves the payload to its readers, so a baseline parses with
+    // the field and without it (an older server, a stored checkpoint).
+    it.each([{ savedThrough: 2 }, {}])(
+      'parses a baseline snapshot frame with payload %j',
+      (stamp) => {
+        const frame = {
+          kind: 'CampaignSnapshot' as const,
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          event: {
+            type: 'CampaignSnapshotPublished',
+            campaignId: 'campaign-1',
+            sequence: -1,
+            ts: nowIso(),
+            authorPlayerId: 'pid_host',
+            scope: 'campaign',
+            payload: {
+              state: {},
+              matchId: 'match-campaign',
+              revision: 3,
+              ...stamp,
+            },
+          },
+        };
+        expect(ServerMessageSchema.parse(frame)).toEqual(frame);
+      },
+    );
+
     it('parses client campaign-sync frames through the shared envelope', () => {
       const frames = [
         {

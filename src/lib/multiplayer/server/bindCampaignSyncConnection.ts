@@ -1510,7 +1510,7 @@ async function handleCampaignProposal({
       socket,
       matchId,
       proposalId ?? undefined,
-      // Auto-approve commits on submission, so a resubmission is a duplicate.
+      // Any resubmission is answered from the arbiter's kept id, so it never waits.
       proposalId !== null && entry.arbiter.hasSubmittedProposal(proposalId),
     ))
   ) {
