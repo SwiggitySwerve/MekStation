@@ -22,9 +22,11 @@
  * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
+import { resolveWaypointClick } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
+  intentToMovementDeclaration,
   popWaypointReducer,
   selectLedgerTotalMp,
 } from '@/stores/useGameplayStore.movementIntent';
@@ -43,6 +45,9 @@ import {
   makeUnitAtOrigin,
   setHex,
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
+import { calculatePathMovementCost } from '@/utils/gameplay/movement/calculations';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
 import {
   isPlaceableWaypoint,
   placeableWaypointHexes,
@@ -53,6 +58,7 @@ import {
   routeLegMemoKey,
   type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
+import { findPath } from '@/utils/gameplay/movement/pathfinding';
 
 // Walk 4 / Run 6 / no jump — the spec's Live Intersection scenario budget.
 const WALK4_RUN6: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
@@ -79,6 +85,7 @@ function baseLegRequest(
     capability: WALK4_RUN6,
     currentHeat: 0,
     consumedMp: 0,
+    startsMove: true,
     ...overrides,
   };
 }
@@ -192,7 +199,7 @@ describe('routeLeg — pivot facing cost (task 2.2)', () => {
   it('charges facing-change MP when the leg turns away from the start facing', () => {
     // Unit faces North but travels Southeast (toward {q:1,r:0}). Reaching the
     // Southeast axial line requires a 2-hexside turn → 2 turning MP on top of
-    // the terrain MP (calculateGroundPathMpCost), and the pivot is recorded.
+    // the terrain MP, and the pivot is recorded.
     const grid = clearGrid();
     const turned = routeLeg(
       baseLegRequest(grid, {
@@ -204,6 +211,223 @@ describe('routeLeg — pivot facing cost (task 2.2)', () => {
     expect(turned!.to.facingChange).toBeGreaterThan(0);
     // Terrain (2 hexes) + turning (2) = 4 MP, strictly above the path length.
     expect(turned!.mpCost).toBeGreaterThan(turned!.path.length);
+  });
+});
+
+describe('routeLeg — agrees with the projected envelope', () => {
+  it('routes a Run whose first step enters water, as the envelope marks it reachable', () => {
+    // A running unit may enter water on its first step (terrainRules
+    // blocksWaterMovement). The envelope prices that path; a click on the hex
+    // beyond the water must route the same leg at the same MP.
+    const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+    const envelope = reachableEnvelopesByMode({
+      unit: makeUnitAtOrigin(),
+      grid,
+      capability: WALK4_RUN6,
+      consumedMp: 0,
+      affordableBudgets: [{ mode: MovementType.Run, budgetMp: 6 }],
+    }).get(MovementType.Run)!;
+    const projected = envelope.find(
+      (h) => coordToKey(h.hex) === coordToKey(northHex(2)),
+    );
+    expect(projected?.path).toEqual([{ q: 0, r: 0 }, northHex(1), northHex(2)]);
+
+    const leg = routeLeg(baseLegRequest(grid, { to: northHex(2) }));
+    expect(leg?.path).toEqual([northHex(1), northHex(2)]);
+    expect(leg?.mpCost).toBe(projected?.mpCost);
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit: makeUnitAtOrigin(),
+        to: northHex(2),
+        facing: Facing.North,
+        movementType: MovementType.Run,
+        capability: WALK4_RUN6,
+        path: [{ q: 0, r: 0 }, ...(leg?.path ?? [])],
+      }).valid,
+    ).toBe(true);
+  });
+
+  it('the first click of a move routes a Run whose first step enters water', () => {
+    // Walk 2 cannot pay for the water hex, so only a Run reaches north(2), and
+    // only because the composer marks its first leg as the move's first step.
+    const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+    const unit = makeUnitAtOrigin();
+    const capability: IMovementCapability = { walkMP: 2, runMP: 5, jumpMP: 0 };
+
+    const click = resolveWaypointClick({
+      intent: INITIAL_MOVEMENT_INTENT_STATE,
+      unit,
+      unitId: unit.id,
+      capability,
+      grid,
+      budgetContext: { capability, currentHeat: 0 },
+      clickedHex: northHex(2),
+      routeCache: new Map<string, ILocomotionLeg | null>(),
+    });
+
+    expect(click).toMatchObject({
+      kind: 'append',
+      leg: { path: [northHex(1), northHex(2)] },
+    });
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: northHex(2),
+        facing: Facing.North,
+        movementType: MovementType.Run,
+        capability,
+        path: [{ q: 0, r: 0 }, northHex(1), northHex(2)],
+      }).valid,
+    ).toBe(true);
+  });
+});
+
+// MegaMek's first step is the first step of the whole move
+// (`MoveStep.evaluateFirstStep`, `prev == null`), and the run-into-water ban
+// skips only that step. A later leg's first hex is never the move's first step.
+describe('routeLeg — a later leg does not start the move', () => {
+  it('ignores a second click whose route runs into water, as Lock In refuses that path', () => {
+    const grid = setHex(clearGrid(), northHex(2), TerrainType.Water);
+    const unit = makeUnitAtOrigin();
+    const budgetContext = { capability: WALK4_RUN6, currentHeat: 0 };
+    const routeCache = new Map<string, ILocomotionLeg | null>();
+
+    const first = resolveWaypointClick({
+      intent: INITIAL_MOVEMENT_INTENT_STATE,
+      unit,
+      unitId: unit.id,
+      capability: WALK4_RUN6,
+      grid,
+      budgetContext,
+      clickedHex: northHex(1),
+      routeCache,
+    });
+    if (first.kind !== 'append') throw new Error('click 1 did not append');
+    const oneLeg = appendWaypointReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      first.leg,
+      first.finalFacing,
+    );
+
+    const second = resolveWaypointClick({
+      intent: oneLeg,
+      unit,
+      unitId: unit.id,
+      capability: WALK4_RUN6,
+      grid,
+      budgetContext,
+      clickedHex: northHex(4),
+      routeCache,
+    });
+
+    expect(second).toEqual({ kind: 'ignore' });
+    // The straight path a later leg would take through the water is refused.
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: northHex(4),
+        facing: Facing.North,
+        movementType: MovementType.Run,
+        capability: WALK4_RUN6,
+        path: [0, 1, 2, 3, 4].map(northHex),
+      }).valid,
+    ).toBe(false);
+  });
+
+  it('routes a later Run leg around water, and Lock In accepts the composed path', () => {
+    const grid = setHex(clearGrid(), northHex(2), TerrainType.Water);
+    const unit = makeUnitAtOrigin();
+    const capability: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
+    const firstLeg = routeLeg(
+      baseLegRequest(grid, { to: northHex(1), capability }),
+    );
+    const laterLeg = routeLeg(
+      baseLegRequest(grid, {
+        from: { hex: northHex(1), facing: Facing.North },
+        to: northHex(3),
+        capability,
+        consumedMp: firstLeg!.mpCost,
+        startsMove: false,
+      }),
+    );
+
+    expect(laterLeg).not.toBeNull();
+    expect(laterLeg!.path.map(coordToKey)).not.toContain(
+      coordToKey(northHex(2)),
+    );
+    const intent = appendWaypointReducer(
+      appendWaypointReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        firstLeg!,
+        Facing.North,
+      ),
+      laterLeg!,
+      facingForPathEnd([northHex(1), ...laterLeg!.path], Facing.North),
+    );
+    const declaration = intentToMovementDeclaration(
+      intent,
+      MovementType.Run,
+      unit.position,
+      unit.facing,
+    );
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: declaration!.destination,
+        facing: declaration!.facing,
+        movementType: declaration!.movementType,
+        capability,
+        path: declaration!.path,
+      }),
+    ).toMatchObject({ valid: true });
+  });
+
+  it('does not route a Run into water after the first step within one leg', () => {
+    // Straight north costs 1 + 2 (water) + 1 = 4, which fits the 4 MP left; any
+    // dry route is longer. Only a router that prices the water step as a first
+    // step would accept it.
+    const grid = setHex(clearGrid(), northHex(2), TerrainType.Water);
+    expect(
+      routeLeg(baseLegRequest(grid, { to: northHex(3), consumedMp: 2 })),
+    ).toBeNull();
+  });
+});
+
+describe('shared pricer and findPath — startsMove', () => {
+  const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+  const intoWater = [{ q: 0, r: 0 }, northHex(1), northHex(2)];
+
+  it('prices a Run into water as the first step only when the path starts the move', () => {
+    expect(calculatePathMovementCost(grid, intoWater, 'run')).toBe(3);
+    expect(
+      calculatePathMovementCost(
+        grid,
+        intoWater,
+        'run',
+        {},
+        { startsMove: false },
+      ),
+    ).toBe(Infinity);
+    expect(
+      calculatePathMovementCost(grid, [{ q: 0, r: 1 }, ...intoWater], 'run'),
+    ).toBe(Infinity);
+  });
+
+  it('routes a Run around water when the path does not start the move', () => {
+    const request = {
+      grid,
+      start: { q: 0, r: 0 },
+      end: northHex(2),
+      movementType: 'run' as const,
+    };
+    expect(findPath(request)).toEqual(intoWater);
+    const later = findPath({ ...request, startsMove: false });
+    expect(later).not.toBeNull();
+    expect(later!.map(coordToKey)).not.toContain(coordToKey(northHex(1)));
   });
 });
 
@@ -232,6 +456,23 @@ describe('routeLegMemoized (task 2.1)', () => {
     const a = routeLegMemoKey(baseLegRequest(grid, { terrainRevision: 1 }));
     const b = routeLegMemoKey(baseLegRequest(grid, { terrainRevision: 2 }));
     expect(a).not.toBe(b);
+  });
+
+  it('does not serve a first-leg route for a leg that continues the move', () => {
+    const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+    const cache = new Map<string, ILocomotionLeg | null>();
+    const firstLeg = routeLegMemoized(
+      baseLegRequest(grid, { to: northHex(2) }),
+      cache,
+    );
+    const laterLeg = routeLegMemoized(
+      baseLegRequest(grid, { to: northHex(2), startsMove: false }),
+      cache,
+    );
+    expect(firstLeg?.path).toEqual([northHex(1), northHex(2)]);
+    expect(laterLeg?.path.map(coordToKey) ?? []).not.toContain(
+      coordToKey(northHex(1)),
+    );
   });
 });
 

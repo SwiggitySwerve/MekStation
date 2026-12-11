@@ -48,6 +48,10 @@ export function buildUpdateQuery(
     fields.push('awards = ?');
     values.push(JSON.stringify(updates.awards));
   }
+  if (updates.battleRecords !== undefined) {
+    fields.push('battle_records = ?');
+    values.push(JSON.stringify(updates.battleRecords));
+  }
 
   if (fields.length > 0) {
     fields.push('updated_at = ?');

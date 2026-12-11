@@ -47,6 +47,12 @@ export interface IBattleView3DE2EProbe {
     q: number,
     r: number,
   ) => { readonly x: number; readonly y: number } | null;
+  /** The hex's centre at the height `projectUnit` draws the unit's token. */
+  readonly projectHexAtUnitHeight: (
+    q: number,
+    r: number,
+    unitId: string,
+  ) => { readonly x: number; readonly y: number } | null;
   /** The hex a click at this client point reaches, or null (unit, off-board). */
   readonly pickHex: (
     x: number,

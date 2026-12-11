@@ -8,7 +8,12 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 
 import { usePilotStore } from '@/stores/usePilotStore';
-import { IPilot, PilotStatus, PilotType } from '@/types/pilot';
+import {
+  IPilot,
+  IPilotBattleRecord,
+  PilotStatus,
+  PilotType,
+} from '@/types/pilot';
 
 // =============================================================================
 // Test Data
@@ -137,6 +142,13 @@ jest.mock('@/components/award', () => ({
   AwardGrid: ({ pilotId }: { pilotId: string }) => (
     <div data-testid="award-grid">Awards for {pilotId}</div>
   ),
+  AwardProgress: ({ pilotId }: { pilotId: string }) => (
+    <div data-testid="award-progress">Award progress for {pilotId}</div>
+  ),
+  AwardRibbon: ({ pilotId }: { pilotId: string }) => (
+    <div data-testid="award-ribbon">Ribbon for {pilotId}</div>
+  ),
+  AwardDetailModal: () => null,
 }));
 
 jest.mock('@/components/common/SkeletonLoader', () => ({
@@ -244,15 +256,52 @@ beforeEach(() => {
 });
 
 describe('Pilot Detail Page', () => {
+  // 2.3.13 PR3a: the card derives from the vault's battle records, not the
+  // legacy `career` columns (the fixture's 25 missions / 18 victories).
   describe('Career Statistics Section', () => {
+    const record = (
+      matchId: string,
+      result: IPilotBattleRecord['result'],
+      kills: number,
+    ): IPilotBattleRecord => ({
+      matchId,
+      campaignId: 'campaign-1',
+      contractId: null,
+      scenarioId: null,
+      appliedOn: `3025-01-0${matchId.slice(-1)}T00:00:00.000Z`,
+      kills,
+      damageDealt: 0,
+      damageReceived: 0,
+      survived: true,
+      result,
+    });
+
+    beforeEach(() => {
+      usePilotStore.setState({
+        pilots: [
+          {
+            ...mockActivePilot,
+            battleRecords: [
+              record('match-1', 'victory', 3),
+              record('match-2', 'victory', 2),
+              record('match-3', 'defeat', 0),
+              record('match-4', 'draw', 1),
+            ],
+          },
+        ],
+      });
+    });
+
+    const statValue = (label: string): string =>
+      screen.getByText(label).parentElement!.textContent!.replace(label, '');
+
     it('displays career statistics for persistent pilots', async () => {
       await act(async () => {
         renderPage();
       });
 
       expect(screen.getByText('Career Statistics')).toBeInTheDocument();
-      expect(screen.getByText('Missions')).toBeInTheDocument();
-      expect(screen.getByText('25')).toBeInTheDocument();
+      expect(statValue('Missions')).toBe('4');
     });
 
     it('displays victories count', async () => {
@@ -260,8 +309,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Victories')).toBeInTheDocument();
-      expect(screen.getByText('18')).toBeInTheDocument();
+      expect(statValue('Victories')).toBe('2');
     });
 
     it('displays defeats count', async () => {
@@ -269,8 +317,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Defeats')).toBeInTheDocument();
-      expect(screen.getByText('5')).toBeInTheDocument();
+      expect(statValue('Defeats')).toBe('1');
     });
 
     it('displays draws count', async () => {
@@ -278,8 +325,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Draws')).toBeInTheDocument();
-      expect(screen.getByText('2')).toBeInTheDocument();
+      expect(statValue('Draws')).toBe('1');
     });
 
     it('displays win rate', async () => {
@@ -287,9 +333,8 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Win Rate')).toBeInTheDocument();
-      // 18/25 = 72%
-      expect(screen.getByText('72%')).toBeInTheDocument();
+      // 2 victories / 4 battles = 50%
+      expect(statValue('Win Rate')).toBe('50%');
     });
 
     it('displays total kills', async () => {
@@ -297,8 +342,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Total Kills')).toBeInTheDocument();
-      expect(screen.getByText('42')).toBeInTheDocument();
+      expect(statValue('Total Kills')).toBe('6');
     });
   });
 

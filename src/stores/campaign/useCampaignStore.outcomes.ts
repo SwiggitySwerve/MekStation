@@ -1,9 +1,10 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/coopHostRegistry';
+import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 
-import type { CampaignStore } from './useCampaignStore.types';
+import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 
 import {
   isOutcomeApplied,
@@ -165,7 +166,26 @@ export function markCampaignBattleReviewed(
   }
 }
 
+/**
+ * Re-apply a queued outcome. When it needs the pilot vault and the vault never
+ * loaded, the vault loads first (loadPilotVaultFor); a load that fails leaves
+ * the outcome queued with its error.
+ */
 export function retryCampaignOutcomeApplication(
+  get: GetCampaignStore,
+  set: SetCampaignStore,
+  matchId: string,
+): MaybePromise<boolean> {
+  const { campaign, pendingBattleOutcomes } = get();
+  const outcome = pendingBattleOutcomes.find((o) => o.matchId === matchId);
+  const vaultLoad =
+    campaign && outcome ? loadPilotVaultFor(campaign, [outcome]) : null;
+  return vaultLoad
+    ? vaultLoad.then(() => retryLoadedOutcome(get, set, matchId))
+    : retryLoadedOutcome(get, set, matchId);
+}
+
+function retryLoadedOutcome(
   get: GetCampaignStore,
   set: SetCampaignStore,
   matchId: string,
