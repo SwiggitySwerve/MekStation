@@ -194,6 +194,21 @@
       "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
     },
     {
+      "id": "movement-rules",
+      "owner": "C4",
+      "paths": [
+        "src/utils/gameplay/movement/**",
+        "src/utils/gameplay/movement.ts"
+      ],
+      "specs": [
+        "e2e/battle-view-3d.spec.ts",
+        "e2e/playable-command-feature-screens.spec.ts",
+        "e2e/tactical-command-journey.spec.ts"
+      ],
+      "tier": "pr",
+      "notes": "Movement rules (row 2.3.70): #3590 changed movement/intentRouting.ts and selected no flow. Imports cannot narrow this (_app.tsx reaches movement code), so these are the weighted PR specs that fail when movement breaks: battle-view-3d finishes a move started by a 3D hex click, tactical-command-journey previews and commits a composer move with its cost ledger and movement events, and playable-command-feature-screens waits for reachable hexes. tactical-map-visual-smoke (projection, jump, VTOL, hover, swim, stand-up) and active-session-recovery already run on every PR in the fixed suites."
+    },
+    {
       "id": "multiplayer-session",
       "owner": "C4",
       "paths": ["server.js", "src/lib/multiplayer/server/**"],

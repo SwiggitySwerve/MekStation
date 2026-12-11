@@ -220,8 +220,6 @@ describe('native ProtoMek BLK source loading', () => {
     { armor: '' },
     { armor: '1\n2\n3\n4' },
     { armor: '1\n2\n3\n4\n5\n6\n7' },
-    { armor: '1\n2\n3junk\n4\n5' },
-    { armor: '1\n2\nNaN\n3\n4\n5' },
   ])('rejects unusable native fields: %j', (overrides) => {
     const parsed = parser.parse(raw(overrides));
     const result = parsed.success
@@ -232,6 +230,17 @@ describe('native ProtoMek BLK source loading', () => {
       expect(result.error.errors.join(' ')).toMatch(
         /motion_type|cruiseMP|jumpingMP|tonnage|armor/i,
       );
+  });
+
+  // Pinned BuildingBlock.getDataAsInt keeps the slot count and loads the unit.
+  it.each([
+    ['1\n2\n3junk\n4\n5', [0, 2, 4, 5, 0]],
+    ['1\n2\nNaN\n3\n4\n5', [0, 2, 3, 4, 5, 0]],
+  ])('loads armor %j as MegaMek reads it', (armor, values) => {
+    const unit = load(raw({ armor }));
+    const plain = load(raw({ armor: values.join('\n') }));
+    expect(unit.armorByLocation).toEqual(plain.armorByLocation);
+    expect(unit.hasMainGun).toBe(values.length === 6);
   });
 
   it('rejects unrepresentable technology rather than changing its identity', () => {

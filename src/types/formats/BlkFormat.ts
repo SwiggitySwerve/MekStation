@@ -251,6 +251,11 @@ export interface IBlkParseData {
   readonly document: IBlkDocument;
   /** Parse warnings (non-fatal issues) */
   readonly warnings: readonly string[];
+  /**
+   * Armor lines MegaMek reads as negative, one message each. MegaMek loads
+   * them; importers whose unit contract needs armor of 0 or more refuse them.
+   */
+  readonly armorBelowZero?: readonly string[];
 }
 
 /**
