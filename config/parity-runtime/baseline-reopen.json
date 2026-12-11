@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "measure": "reopen",
-  "sha": "4f7f03921bce2ac06e7ea02822822fd12a80648f",
+  "sha": "1ea933466b54b3396d0514cdd9846364db8ef4b6",
   "factsSchemaVersion": 2,
   "coreDeriverSha": "999984bda08e1ed1538733bf479e02a7e884b76f",
   "familyDeriverSha": "b59d80e2c42fc487b40a2317a33d1cff5cb3c18f",
@@ -21,7 +21,8 @@
     {"sha":"dcb81285ef53c6f3e8d8ed8a4fbc72f249c382b3","pr":null,"reason":"S2 complete fixed grid (fix/save-complete-fixed-grid): source-backed saves write every current fixed-system cell, so rawIdentityLosses drops the closed fixed-system members (none added; 0 fixed-system losses left). Includes the LAM small-cockpit topology fix (second Sensors at HD:4 after the LAM's HD:3 Avionics, MegaMek 48fcb2f64 LandAirMek.java:202, Mek.java:5701, Entity.java:6213-6220) and the one source-mount match (#3499 review should-fix). Reopen BV, reopen=Java and noticeMismatch unchanged.","units":[]},
     {"sha":"a1e4ceece0d8b3d3603ea8693114135dddaa08db","pr":3519,"reason":"S2 complete fixed grid (#3519) re-recorded on main e0b572aa7 after #3448 (Mixed Tech sides splice rewrote 377 BattleMech JSONs, which are census inputs). Source-backed saves write every current fixed-system cell, so rawIdentityLosses holds no fixed-system members. Includes the LAM head topology (MegaMek 48fcb2f64 LandAirMek.java:202, Mek.java:5701, Entity.java:6213-6220, 6173-6182) and the one source-mount match. Reopen BV, reopen=Java and noticeMismatch unchanged against the a213197aa baseline.","units":[]},
     {"sha":"3b49de68bbfd648d381b024bb44179abf5f1ef1c","pr":3598,"reason":"W2.2-save PR 1 (#3598): the reopen capture saves through serializeCustomLibraryState (era from getEraForYear, not a hard-coded LATE_SUCCESSION_WARS) and adds the lens-law set facts documentLosses (L1), saveDrift (L2) and viewDrift (L3); first law baseline (a ratchet: members only removed)","units":[]},
-    {"sha":"4f7f03921bce2ac06e7ea02822822fd12a80648f","pr":3603,"reason":"W2.2 row 2.2.35 (W2.2-savedocumentlosses): an unedited save keeps the stored era (recomputed only when the year is edited), rules level, armor type and Patchwork armor types (GetPut); documentLosses members only removed","units":[]}
+    {"sha":"4f7f03921bce2ac06e7ea02822822fd12a80648f","pr":3603,"reason":"W2.2 row 2.2.35 (W2.2-savedocumentlosses): an unedited save keeps the stored era (recomputed only when the year is edited), rules level, armor type and Patchwork armor types (GetPut); documentLosses members only removed","units":[]},
+    {"sha":"1ea933466b54b3396d0514cdd9846364db8ef4b6","pr":3603,"reason":"W2.2 row 2.2.35 (W2.2-savedocumentlosses): an unedited save keeps the stored era (recomputed only when the year is edited), rules level, armor type and Patchwork armor types (GetPut); documentLosses members only removed","units":[]}
   ],
   "units": {
     "battlemechs/agrotera-agt-1a": {"reopenLoad":false,"reopenJava":false,"reopenJavaDistance":269,"reopenLoadDistance":269,"noLossConfirmationBefore":false,"noticeResidual":{"n":30,"h":"00f87bb665d18d84"},"noticeMismatch":{"n":0,"h":"e3b0c44298fc1c14"},"rawIdentityLosses":{"n":39,"h":"87dca3716823f5fc"},"loadedMountLosses":{"n":0,"h":"e3b0c44298fc1c14"},"reopenValid":true,"documentLosses":{"n":12,"h":"2238f7b221f77fc6"},"saveDrift":{"n":0,"h":"e3b0c44298fc1c14"},"viewDrift":{"n":0,"h":"e3b0c44298fc1c14"}},
