@@ -223,6 +223,24 @@ export function selectLedgerTotalMp(state: IMovementIntentState): number {
 }
 
 /**
+ * The ledger total a budget is checked against. A Jump pays nothing to turn
+ * (MegaMek `TurnStep.java:76-79`, `isJumping`), and Lock In prices a Jump
+ * without turning (`commitValidationPath.ts`), so the final-facing turn counts
+ * only toward ground budgets.
+ */
+export function selectLedgerTotalMpForMode(
+  state: IMovementIntentState,
+  mode: MovementType,
+): number {
+  const total = selectLedgerTotalMp(state);
+  if (mode !== MovementType.Jump) return total;
+  const locomotion = state.items.find((item) => item.kind === 'locomotion');
+  return locomotion?.kind === 'locomotion'
+    ? total - (locomotion.finalFacingMpCost ?? 0)
+    : total;
+}
+
+/**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
  * are the intent-first budgets; Jump is only offered when the unit has jump MP.
  */
@@ -247,7 +265,8 @@ export interface IBudgetProjectionContext {
 /**
  * Project the full Movement Budget set for the composed intent. Each budget's
  * `budgetMp` is the damage/heat-adjusted MP via `getMaxMP` +
- * `getHeatMovementPenalty`; `affordable` is `ledgerTotal <= budgetMp`;
+ * `getHeatMovementPenalty`; `ledgerMp` is the mode's ledger total
+ * (`selectLedgerTotalMpForMode`) and `affordable` is `ledgerMp <= budgetMp`;
  * consequences (`heatGenerated`, `attackerToHitModifier`) come from
  * `calculateMovementHeat` / `calculateAttackerMovementModifier`. Jump is
  * omitted when the unit has no jump MP.
@@ -259,7 +278,6 @@ export function selectBudgetOptions(
   state: IMovementIntentState,
   context: IBudgetProjectionContext,
 ): readonly IBudgetOption[] {
-  const ledgerTotal = selectLedgerTotalMp(state);
   const heatPenalty = getHeatMovementPenalty(context.currentHeat);
   const jumpHexes = composedJumpHexes(state);
 
@@ -268,10 +286,12 @@ export function selectBudgetOptions(
     return context.capability.jumpMP > 0;
   }).map((mode) => {
     const budgetMp = getMaxMP(context.capability, mode, heatPenalty);
+    const ledgerMp = selectLedgerTotalMpForMode(state, mode);
     return {
       mode,
       budgetMp,
-      affordable: ledgerTotal <= budgetMp,
+      ledgerMp,
+      affordable: ledgerMp <= budgetMp,
       heatGenerated: calculateMovementHeat(
         mode,
         mode === MovementType.Jump ? jumpHexes : 0,

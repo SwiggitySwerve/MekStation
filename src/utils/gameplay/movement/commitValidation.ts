@@ -277,7 +277,10 @@ function validateOptionalCommittedPath(input: {
     fromFacing: originalInput.unit.facing,
     toFacing: originalInput.facing,
     startsAfterStanding: input.context.standingCost > 0,
-    turnRules: groundTurnRulesForUnit(originalInput.unit),
+    turnRules: groundTurnRulesForUnit(
+      originalInput.unit,
+      input.context.movementCapability,
+    ),
     movementType: originalInput.movementType,
     capability: input.context.movementCapability,
     maxCost: input.context.maxCost,
@@ -370,7 +373,10 @@ function commitProjectionAcceptedResult(input: {
       fromFacing: originalInput.unit.facing,
       toFacing: originalInput.facing,
       startsAfterStanding: context.standingCost > 0,
-      turnRules: groundTurnRulesForUnit(originalInput.unit),
+      turnRules: groundTurnRulesForUnit(
+        originalInput.unit,
+        context.movementCapability,
+      ),
       movementType: originalInput.movementType,
       capability: context.movementCapability,
       maxCost: context.maxCost,

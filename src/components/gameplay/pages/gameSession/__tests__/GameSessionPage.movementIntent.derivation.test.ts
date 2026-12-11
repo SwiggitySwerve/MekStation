@@ -28,11 +28,11 @@ import type {
 import {
   appendWaypointReducer,
   intentToMovementDeclaration,
+  selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
 } from '@/stores/useGameplayStore.movementIntent';
 import { Facing, MovementType } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { routeLegMemoized } from '@/utils/gameplay/movement/intentRouting';
@@ -314,18 +314,59 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
   it('prices the rotation from the path end to the picked facing', () => {
     const intent = straightLegIntent(Facing.North);
 
-    expect(finalFacingTurningMpCost(intent, unit, Facing.North)).toBe(0);
-    expect(finalFacingTurningMpCost(intent, unit, Facing.Northeast)).toBe(1);
-    expect(finalFacingTurningMpCost(intent, unit, Facing.South)).toBe(3);
+    expect(
+      finalFacingTurningMpCost(intent, unit, capability, Facing.North),
+    ).toBe(0);
+    expect(
+      finalFacingTurningMpCost(intent, unit, capability, Facing.Northeast),
+    ).toBe(1);
+    expect(
+      finalFacingTurningMpCost(intent, unit, capability, Facing.South),
+    ).toBe(3);
+  });
+
+  it('prices the rotation from the end of a leg that turns on its last step', () => {
+    // N to {0,-1}, then Northeast into {1,-2}: the path ends facing Northeast.
+    const leg = routeLegMemoized(
+      {
+        unitId: 'unit-a',
+        grid,
+        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
+        to: { q: 1, r: -2 },
+        mode: MovementType.Walk,
+        capability,
+        currentHeat: 0,
+        consumedMp: 0,
+        startsMove: true,
+      },
+      new Map(),
+    );
+    if (!leg) throw new Error('no leg');
+    expect(leg.path).toEqual([
+      { q: 0, r: -1 },
+      { q: 1, r: -2 },
+    ]);
+    const intent = appendWaypointReducer(EMPTY, leg, Facing.Northeast);
+
+    expect(
+      finalFacingTurningMpCost(intent, unit, capability, Facing.Northeast),
+    ).toBe(0);
+    expect(
+      finalFacingTurningMpCost(intent, unit, capability, Facing.South),
+    ).toBe(2);
   });
 
   it('prices the picked facing with the unit turn rules', () => {
     const intent = straightLegIntent(Facing.North);
-    const infantry = { ...unit, unitType: UnitType.INFANTRY };
+    const freeTurns = { ...capability, turnsAreFree: true };
     const tripod = { ...unit, isTripod: true };
 
-    expect(finalFacingTurningMpCost(intent, infantry, Facing.South)).toBe(0);
-    expect(finalFacingTurningMpCost(intent, tripod, Facing.South)).toBe(1);
+    expect(
+      finalFacingTurningMpCost(intent, unit, freeTurns, Facing.South),
+    ).toBe(0);
+    expect(
+      finalFacingTurningMpCost(intent, tripod, capability, Facing.South),
+    ).toBe(1);
   });
 
   it('anchors the next leg at the path-end facing, not a facing picked mid-route', () => {
@@ -342,7 +383,7 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
     intent = setFinalFacingReducer(
       intent,
       Facing.Northeast,
-      finalFacingTurningMpCost(intent, unit, Facing.Northeast),
+      finalFacingTurningMpCost(intent, unit, capability, Facing.Northeast),
     );
     const click = resolveWaypointClick({
       intent,
@@ -376,5 +417,113 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
     });
     expect(lockIn).toMatchObject({ valid: true, mpCost: 5 });
     expect(selectLedgerTotalMp(intent)).toBe(5);
+  });
+});
+
+describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () => {
+  const jumper: IMovementCapability = {
+    walkMP: 2,
+    runMP: 3,
+    jumpMP: 3,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+  };
+  const jumpContext: IBudgetProjectionContext = {
+    capability: jumper,
+    currentHeat: 0,
+    movementHeatProfile: 'mek',
+  };
+
+  /** Click `to` from the unit, then pick `finalFacing` through the picker's pricing. */
+  function composeWithFacing(
+    to: { readonly q: number; readonly r: number },
+    finalFacing: Facing,
+  ): IMovementIntentState {
+    const click = resolveWaypointClick({
+      intent: EMPTY,
+      unit,
+      unitId: 'unit-a',
+      capability: jumper,
+      grid,
+      budgetContext: jumpContext,
+      clickedHex: to,
+      routeCache: new Map(),
+    });
+    if (click.kind !== 'append') throw new Error(`click ${click.kind}`);
+    const routed = appendWaypointReducer(EMPTY, click.leg, click.finalFacing);
+    return setFinalFacingReducer(
+      routed,
+      finalFacing,
+      finalFacingTurningMpCost(routed, unit, jumper, finalFacing),
+    );
+  }
+
+  it('keeps a full-MP Jump on offer after a landing facing is picked, and Lock In takes it at 3 MP', () => {
+    // Straight North 3 (3 MP), then Southeast (2 hexsides on the ground).
+    const intent = composeWithFacing({ q: 0, r: -3 }, Facing.Southeast);
+
+    expect(selectLedgerTotalMp(intent)).toBe(5);
+    expect(
+      selectBudgetOptions(intent, jumpContext).map((budget) => [
+        budget.mode,
+        budget.ledgerMp,
+        budget.affordable,
+      ]),
+    ).toEqual([
+      [MovementType.Walk, 5, false],
+      [MovementType.Run, 5, false],
+      [MovementType.Jump, 3, true],
+    ]);
+    const declaration = intentToMovementDeclaration(
+      intent,
+      MovementType.Jump,
+      unit.position,
+      unit.facing,
+    );
+    if (!declaration) throw new Error('no declaration');
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: declaration.destination,
+        facing: declaration.facing,
+        movementType: MovementType.Jump,
+        capability: jumper,
+        path: declaration.path,
+      }),
+    ).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('leaves the facing turn out of the Jump envelope', () => {
+    // North 1 (1 MP) + Southeast (2): ground ledger 3, Jump ledger 1.
+    const intent = composeWithFacing({ q: 0, r: -1 }, Facing.Southeast);
+    const hexes = buildIntentEnvelopeHexes({
+      intent,
+      unit,
+      capability: jumper,
+      grid,
+      budgetContext: jumpContext,
+      environmentalConditions: undefined,
+      optionalRules: [],
+    });
+
+    expect(maxCostForMode(hexes, MovementType.Jump)).toBe(2);
+    expect(maxCostForMode(hexes, MovementType.Run)).toBe(0);
+  });
+
+  it('routes the next leg with the Jump MP the facing turn leaves untouched', () => {
+    // Ground ledger 3 leaves Run 0 MP; Jump still has 3 - 1 = 2 for North 2 more.
+    const click = resolveWaypointClick({
+      intent: composeWithFacing({ q: 0, r: -1 }, Facing.Southeast),
+      unit,
+      unitId: 'unit-a',
+      capability: jumper,
+      grid,
+      budgetContext: jumpContext,
+      clickedHex: { q: 0, r: -3 },
+      routeCache: new Map(),
+    });
+
+    expect(click).toMatchObject({ kind: 'append', leg: { mpCost: 2 } });
   });
 });

@@ -125,6 +125,8 @@ function commit(input: {
   readonly facing: Facing;
   readonly movementType: MovementType;
   readonly terrain?: readonly (readonly [readonly [number, number], string])[];
+  /** Commit only the destination, as a no-path declaration does. */
+  readonly withoutPath?: boolean;
 }) {
   const session = createMovementPhaseSession();
   const unit = session.currentState.units['unit-player'];
@@ -145,7 +147,7 @@ function commit(input: {
     to: path[path.length - 1],
     facing: input.facing,
     movementType: input.movementType,
-    path,
+    path: input.withoutPath === true ? undefined : path,
   });
   const moved = next.currentState.units['unit-player'];
   const target = buildWeaponAttackTargetToHitState(moved, false);
@@ -241,6 +243,38 @@ describe('Lock In records hexes entered, not MP, as hexesMoved', () => {
     expect(result.payload).toMatchObject({ mpUsed: 3, hexesMoved: 3 });
     expect(result.hexesMovedThisTurn).toBe(3);
     expect(result.tmm).toBe(2);
+  });
+
+  it('a jump declared without a path counts every hex to its landing hex', () => {
+    const result = commit({
+      offsets: [
+        [0, 0],
+        [0, -3],
+      ],
+      facing: Facing.North,
+      movementType: MovementType.Jump,
+      withoutPath: true,
+    });
+
+    expect(result.payload).toMatchObject({ mpUsed: 3, hexesMoved: 3 });
+    expect(result.hexesMovedThisTurn).toBe(3);
+  });
+
+  it('re-entering a hex counts each entry (MoveStep.java:580)', () => {
+    // N, N, then back South into the hex already entered: 3 entries, 2 hexes.
+    const result = commit({
+      offsets: [
+        [0, 0],
+        [0, -1],
+        [0, -2],
+        [0, -1],
+      ],
+      facing: Facing.South,
+      movementType: MovementType.Run,
+    });
+
+    expect(result.payload).toMatchObject({ mpUsed: 6, hexesMoved: 3 });
+    expect(result.hexesMovedThisTurn).toBe(3);
   });
 
   it('charge damage reads hexes entered: 3 hexes after turning, not 5 MP', () => {

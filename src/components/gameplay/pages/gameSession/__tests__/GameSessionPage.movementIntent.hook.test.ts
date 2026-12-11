@@ -83,4 +83,35 @@ describe('useIntentComposerMap facing picker', () => {
       selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
     ).toBe(5);
   });
+
+  it.each([
+    [
+      'free turns (BattleArmor)',
+      unit,
+      { ...capability, turnsAreFree: true },
+      4,
+    ],
+    ['a tripod', { ...unit, isTripod: true }, capability, 5],
+  ])(
+    'prices the picked facing with the unit turn rules: %s',
+    (_label, ruledUnit, ruledCapability, ledger) => {
+      const { result } = renderHook(() =>
+        useIntentComposerMap({
+          active: true,
+          unitId: unit.id,
+          unit: ruledUnit,
+          capability: ruledCapability,
+          grid,
+          environmentalConditions: undefined,
+          optionalRules: [],
+        }),
+      );
+
+      act(() => result.current.handleFacingSelect(Facing.South));
+
+      expect(
+        selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
+      ).toBe(ledger);
+    },
+  );
 });

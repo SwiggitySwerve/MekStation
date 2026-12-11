@@ -172,10 +172,10 @@ export function useIntentComposerMap({
       if (!unit) return;
       setFinalFacing(
         facing,
-        finalFacingTurningMpCost(movementIntent, unit, facing),
+        finalFacingTurningMpCost(movementIntent, unit, capability, facing),
       );
     },
-    [unit, movementIntent, setFinalFacing],
+    [unit, capability, movementIntent, setFinalFacing],
   );
 
   const handleBackspace = useCallback(() => {

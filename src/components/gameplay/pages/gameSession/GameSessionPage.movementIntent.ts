@@ -11,7 +11,7 @@
  *    reachable envelope is projected through the SAME rule-correct
  *    `deriveReachableHexes` path the legacy single-mode envelope used
  *    (threading `environmentalConditions` + `optionalRules`), filtered to
- *    `budgetMp − ledgerTotal`, then merged per hex so a hex reachable under
+ *    `budgetMp − ledgerMp` (the budget's own ledger total), then merged per hex so a hex reachable under
  *    several modes carries all of them (Walk cyan / Run yellow / Jump red via
  *    the existing `HexCell` palette). NO UI-local MP math — every cost comes
  *    from `movement-system`.
@@ -31,6 +31,7 @@ import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/
 import {
   selectAffordableBudgets,
   selectLedgerTotalMp,
+  selectLedgerTotalMpForMode,
   type IBudgetProjectionContext,
 } from '@/stores/useGameplayStore.movementIntent';
 import {
@@ -117,6 +118,7 @@ function composedPath(
 export function finalFacingTurningMpCost(
   intent: IMovementIntentState,
   unit: IUnitGameState,
+  capability: IMovementCapability | null,
   finalFacing: Facing,
 ): number {
   if (composedLegs(intent).length === 0) return 0;
@@ -124,7 +126,7 @@ export function finalFacingTurningMpCost(
     path: composedPath(intent, unit),
     fromFacing: unit.facing,
     toFacing: finalFacing,
-    turnRules: groundTurnRulesForUnit(unit),
+    turnRules: groundTurnRulesForUnit(unit, capability),
   });
 }
 
@@ -220,7 +222,6 @@ export function buildIntentEnvelopeHexes({
   environmentalConditions,
   optionalRules,
 }: IIntentEnvelopeParams): readonly IMovementRangeHex[] {
-  const ledgerTotal = selectLedgerTotalMp(intent);
   const affordable = selectAffordableBudgets(intent, budgetContext);
   if (affordable.length === 0) return [];
 
@@ -232,7 +233,7 @@ export function buildIntentEnvelopeHexes({
       capability,
       budget.mode,
       budgetContext.currentHeat,
-      ledgerTotal,
+      budget.ledgerMp,
     );
     if (remaining <= 0) continue;
 
@@ -318,7 +319,6 @@ export function resolveIntentHoverPreview({
     budgetContext,
     anchor,
     to: hoveredHex,
-    ledgerTotal,
     routeCache,
     terrainRevision,
   });
@@ -389,7 +389,6 @@ export function resolveWaypointClick({
   const anchor = currentPathAnchor(intent, unit);
   if (hexEquals(anchor.hex, clickedHex)) return { kind: 'ignore' };
 
-  const ledgerTotal = selectLedgerTotalMp(intent);
   const leg = routeCheapestLeg({
     intent,
     unitId,
@@ -398,7 +397,6 @@ export function resolveWaypointClick({
     budgetContext,
     anchor,
     to: clickedHex,
-    ledgerTotal,
     routeCache,
     terrainRevision,
   });
@@ -423,7 +421,6 @@ interface RouteCheapestLegParams {
   readonly budgetContext: IBudgetProjectionContext;
   readonly anchor: IRouteAnchor;
   readonly to: IHexCoordinate;
-  readonly ledgerTotal: number;
   readonly routeCache: Map<string, ILocomotionLeg | null>;
   readonly terrainRevision?: number | string;
 }
@@ -442,7 +439,6 @@ function routeCheapestLeg({
   budgetContext,
   anchor,
   to,
-  ledgerTotal,
   routeCache,
   terrainRevision,
 }: RouteCheapestLegParams): ILocomotionLeg | null {
@@ -461,7 +457,7 @@ function routeCheapestLeg({
       mode,
       capability,
       currentHeat: budgetContext.currentHeat,
-      consumedMp: ledgerTotal,
+      consumedMp: selectLedgerTotalMpForMode(intent, mode),
       startsMove: composedLegs(intent).length === 0,
       terrainRevision,
     };

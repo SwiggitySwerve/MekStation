@@ -17,8 +17,7 @@ import {
   selectLedgerTotalMp,
   setFinalFacingReducer,
 } from '@/stores/useGameplayStore.movementIntent';
-import { GameSide } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { GameSide, type ILocomotionLeg } from '@/types/gameplay';
 import {
   advancePhase,
   createGameSession,
@@ -27,6 +26,7 @@ import {
   replayToSequence,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
 import {
   calculateFinalFacingTurningMpCost,
@@ -329,11 +329,11 @@ describe('Lock In turns: infantry and BattleArmor turn for free (TurnStep.java:7
     jumpMP: 0,
     movementTerrainProfile: 'infantry',
     movementHeatProfile: 'none',
+    turnsAreFree: true,
   };
 
   it('accepts conventional infantry moving 1 hex and turning to a final facing at Walk 1', () => {
     const result = lockIn({
-      unit: { ...makeUnitAtOrigin(), unitType: UnitType.INFANTRY },
       path: [{ q: 0, r: 0 }, N(1)],
       facing: Facing.Southeast,
       movementType: MovementType.Walk,
@@ -345,7 +345,6 @@ describe('Lock In turns: infantry and BattleArmor turn for free (TurnStep.java:7
 
   it('charges BattleArmor nothing for a facing change in place', () => {
     const result = lockIn({
-      unit: { ...makeUnitAtOrigin(), unitType: UnitType.BATTLE_ARMOR },
       path: [{ q: 0, r: 0 }],
       facing: Facing.Northeast,
       movementType: MovementType.Walk,
@@ -358,7 +357,6 @@ describe('Lock In turns: infantry and BattleArmor turn for free (TurnStep.java:7
   it('charges BattleArmor only the hexes on a turning path', () => {
     // N, then Southeast (2 hexsides), then final facing South (1 hexside).
     const result = lockIn({
-      unit: { ...makeUnitAtOrigin(), unitType: UnitType.BATTLE_ARMOR },
       path: [{ q: 0, r: 0 }, N(1), { q: 1, r: -1 }],
       facing: Facing.South,
       movementType: MovementType.Walk,
@@ -413,17 +411,20 @@ describe('Lock In turns: a tripod pays only the first of consecutive turns (Turn
     ).toMatchObject({ valid: true, mpCost: 4 });
   });
 
-  it('pays every turn once a leg is destroyed', () => {
-    const result = lockIn({
-      unit: { ...TRIPOD(), destroyedLocations: ['left_leg'] },
-      path: [{ q: 0, r: 0 }, N(1)],
-      facing: Facing.South,
-      movementType: MovementType.Walk,
-      capability: { walkMP: 8, runMP: 12, jumpMP: 0 },
-    });
+  it.each(['left_leg', 'center_leg'])(
+    'pays every turn once a leg is destroyed (%s)',
+    (leg) => {
+      const result = lockIn({
+        unit: { ...TRIPOD(), destroyedLocations: [leg] },
+        path: [{ q: 0, r: 0 }, N(1)],
+        facing: Facing.South,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 8, runMP: 12, jumpMP: 0 },
+      });
 
-    expect(result).toMatchObject({ valid: true, mpCost: 4 });
-  });
+      expect(result).toMatchObject({ valid: true, mpCost: 4 });
+    },
+  );
 
   it('pays every turn when the unit is not a tripod', () => {
     expect(
@@ -579,11 +580,14 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
 
   it('composer ledger, budgets and Lock In agree on random final facings (seeded)', () => {
     // The composer flow: route a leg from the unit, pick a random final
-    // facing (priced by the ledger), then Lock In each candidate mode.
+    // facing (priced by the ledger), then Lock In each candidate mode. Each
+    // budget is checked against its own ledger total: Jump turns free.
     const random = lcg(0x2528);
-    const capability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+    const capability = { walkMP: 4, runMP: 6, jumpMP: 4 };
     const mismatches: string[] = [];
     let pricedFacings = 0;
+    let jumpSamples = 0;
+    let jumpPricedFacings = 0;
     let refusals = 0;
     let samples = 0;
 
@@ -593,46 +597,44 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
         ...makeUnitAtOrigin(),
         facing: FACINGS[Math.floor(random() * FACINGS.length)],
       };
-      const envelope = deriveReachableHexes(
-        unit,
-        MovementType.Run,
-        grid,
-        capability,
-      );
-      for (const hex of envelope) {
-        if (!hex.reachable || !hex.path || hex.path.length < 2) continue;
-        if (random() > 0.35) continue;
-        const leg = routeLeg({
+      const route = (to: IHexCoordinate, mode: MovementType) =>
+        routeLeg({
           unitId: unit.id,
           grid,
           from: { hex: unit.position, facing: unit.facing },
-          to: hex.hex,
-          mode: MovementType.Run,
+          to,
+          mode,
           capability,
           currentHeat: 0,
           consumedMp: 0,
           startsMove: true,
         });
-        if (!leg) continue;
-        samples++;
-        const routed = appendWaypointReducer(
-          resetCompositionReducer(),
-          leg,
-          facingForPathEnd([unit.position, ...leg.path], unit.facing),
-        );
-        const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
+      /** Compose `leg` + `finalFacing`, then Lock In each of `modes`. */
+      const lockInEachBudget = (
+        leg: ILocomotionLeg,
+        finalFacing: Facing,
+        modes: readonly MovementType[],
+      ): number => {
+        const path = [unit.position, ...leg.path];
         const facingMp = calculateFinalFacingTurningMpCost({
-          path: [unit.position, ...leg.path],
+          path,
           fromFacing: unit.facing,
           toFacing: finalFacing,
         });
-        if (facingMp > 0) pricedFacings++;
-        const intent = setFinalFacingReducer(routed, finalFacing, facingMp);
-        const ledgerTotal = selectLedgerTotalMp(intent);
+        const intent = setFinalFacingReducer(
+          appendWaypointReducer(
+            resetCompositionReducer(),
+            leg,
+            facingForPathEnd(path, unit.facing),
+          ),
+          finalFacing,
+          facingMp,
+        );
         const budgets = selectBudgetOptions(intent, {
           capability,
           currentHeat: 0,
-        });
+        }).filter((budget) => modes.includes(budget.mode));
+        expect(budgets.map((budget) => budget.mode)).toEqual(modes);
 
         for (const budget of budgets) {
           const declaration = intentToMovementDeclaration(
@@ -653,21 +655,72 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
           });
           if (!result.valid) refusals++;
           const agrees = budget.affordable
-            ? result.valid && result.mpCost === ledgerTotal
+            ? result.valid && result.mpCost === budget.ledgerMp
             : !result.valid;
           if (!agrees) {
             mismatches.push(
-              `trial ${trial} ${budget.mode} (${hex.hex.q},${hex.hex.r}) facing ${finalFacing} ledger ${ledgerTotal} affordable ${budget.affordable} lockIn ${
+              `trial ${trial} ${budget.mode} (${leg.to.hex.q},${leg.to.hex.r}) facing ${finalFacing} ledger ${budget.ledgerMp} affordable ${budget.affordable} lockIn ${
                 result.valid ? result.mpCost : result.details
               }`,
             );
           }
+        }
+        return facingMp;
+      };
+
+      const envelope = deriveReachableHexes(
+        unit,
+        MovementType.Run,
+        grid,
+        capability,
+      );
+      for (const hex of envelope) {
+        if (!hex.reachable || !hex.path || hex.path.length < 2) continue;
+        if (random() > 0.35) continue;
+        const leg = route(hex.hex, MovementType.Run);
+        if (!leg) continue;
+        samples++;
+        const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
+        if (
+          lockInEachBudget(leg, finalFacing, [
+            MovementType.Walk,
+            MovementType.Run,
+          ]) > 0
+        ) {
+          pricedFacings++;
+        }
+      }
+
+      // Jump on a Jump-routed leg. A ground-routed leg, or a jump leg the
+      // composer charges ground turns for, is priced unlike a Jump before any
+      // facing is picked (pre-existing), so only legs priced as Lock In prices
+      // a jump (1 MP per hex of distance) are compared.
+      for (const hex of deriveReachableHexes(
+        unit,
+        MovementType.Jump,
+        grid,
+        capability,
+      )) {
+        if (!hex.reachable || hexEquals(hex.hex, unit.position)) continue;
+        const jumpLeg = route(hex.hex, MovementType.Jump);
+        if (
+          !jumpLeg ||
+          jumpLeg.mpCost !== hexDistance(unit.position, hex.hex)
+        ) {
+          continue;
+        }
+        jumpSamples++;
+        const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
+        if (lockInEachBudget(jumpLeg, finalFacing, [MovementType.Jump]) > 0) {
+          jumpPricedFacings++;
         }
       }
     }
 
     expect(samples).toBeGreaterThan(50);
     expect(pricedFacings).toBeGreaterThan(30);
+    expect(jumpSamples).toBeGreaterThan(30);
+    expect(jumpPricedFacings).toBeGreaterThan(20);
     expect(refusals).toBeGreaterThan(10);
     expect(mismatches).toEqual([]);
   });

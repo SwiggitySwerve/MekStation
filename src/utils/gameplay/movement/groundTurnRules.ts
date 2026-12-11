@@ -1,6 +1,4 @@
-import type { IUnitGameState } from '@/types/gameplay';
-
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isLegLocation } from '../hitLocation';
 
@@ -24,22 +22,22 @@ export interface IGroundTurnRules {
 /**
  * The turn rules for a unit's represented state.
  *
- * - Infantry: every represented field gun is a gun, not artillery (the field
- *   gun catalog `construction/infantry/fieldGuns.ts` has no artillery, the
- *   unit import keeps only "field gun" items, and `IInfantryCombatState`
- *   carries no gun type), so `hasActiveFieldArtillery()` is never true here.
+ * - Free turns: the movement capability's `turnsAreFree`, which the compendium
+ *   adapter derives from the unit data (`CompendiumAdapter.turnRules.ts`:
+ *   BattleArmor, and conventional infantry without field artillery). Session
+ *   unit state carries no infantry/BA `unitType`, so the capability is the
+ *   identity real units carry.
  * - Tripod bad leg: MegaMek `Mek.atLeastOneBadLeg` (`Mek.java:1397-1403`) is a
  *   destroyed leg location; a breached leg counts only under an underwater
  *   option MekStation does not represent. Same test as the tripod PSR bonus
  *   (`pilotingSkillRolls/modifierResolution.ts` `appendTripodBonus`).
  */
 export function groundTurnRulesForUnit(
-  unit: Pick<IUnitGameState, 'unitType' | 'isTripod' | 'destroyedLocations'>,
+  unit: Pick<IUnitGameState, 'isTripod' | 'destroyedLocations'>,
+  capability: Pick<IMovementCapability, 'turnsAreFree'> | null | undefined,
 ): IGroundTurnRules {
   return {
-    turnsAreFree:
-      unit.unitType === UnitType.BATTLE_ARMOR ||
-      unit.unitType === UnitType.INFANTRY,
+    turnsAreFree: capability?.turnsAreFree === true,
     onlyFirstOfConsecutiveTurnsCosts:
       unit.isTripod === true && !unit.destroyedLocations.some(isLegLocation),
   };

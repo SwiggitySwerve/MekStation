@@ -53,12 +53,12 @@ const MODE_LABEL: Readonly<Record<MovementType, string>> = {
   [MovementType.Jump]: 'Jump',
 };
 
-/** The per-budget affordability state for the total against one budget. */
-function affordabilityFor(
-  ledgerTotalMp: number,
-  budget: IBudgetOption,
-): { readonly state: string; readonly label: string } {
-  const remaining = budget.budgetMp - ledgerTotalMp;
+/** The per-budget affordability state for the budget's own ledger total. */
+function affordabilityFor(budget: IBudgetOption): {
+  readonly state: string;
+  readonly label: string;
+} {
+  const remaining = budget.budgetMp - budget.ledgerMp;
   if (remaining < 0) return { state: 'over', label: `over by ${-remaining}` };
   if (remaining === 0) return { state: 'exhausted', label: '0 left' };
   return { state: 'affordable', label: `${remaining} left` };
@@ -95,7 +95,8 @@ export function buildCostLedgerRows(
       rows.push({
         index,
         id: 'final-facing',
-        label: 'Turn to Facing',
+        // Jumps turn free, so only the Walk and Run budgets pay this row.
+        label: 'Turn to Facing (Walk/Run)',
         mpCost: item.finalFacingMpCost ?? 0,
         removable: false,
       });
@@ -203,7 +204,7 @@ export function CostLedger({
         data-testid="movement-cost-ledger-budgets"
       >
         {budgetOptions.map((budget) => {
-          const affordability = affordabilityFor(ledgerTotalMp, budget);
+          const affordability = affordabilityFor(budget);
           return (
             <span
               key={`ledger-budget-${budget.mode}`}
