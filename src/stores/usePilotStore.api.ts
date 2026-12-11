@@ -224,33 +224,36 @@ export function resetPilotAwardSavesForTests(): void {
  * a sibling pilot's award save landed would replace it with a list that
  * lacks that award (row 2.3.20).
  *
- * A pilot's saves go out one after another, each carrying the vault's awards
- * when it is sent, so an older list never lands after a newer one. Each PUT
- * is aborted after AWARD_SAVE_TIMEOUT_MS, so a hung request fails like any
- * other and does not hold that pilot's later saves. False, without a
- * request, when the pilot is not in the vault.
+ * A pilot's saves go out one after another, so an older list never lands
+ * after a newer one. Each carries the vault's awards from when it was asked
+ * for: a save queued behind an earlier one must not pick up awards of a later
+ * day that is still uncommitted and may be rolled back. Each PUT is aborted
+ * after AWARD_SAVE_TIMEOUT_MS, so a hung request fails like any other and
+ * does not hold that pilot's later saves. False, without a request, when the
+ * pilot is not in the vault.
  */
 export function savePilotAwardsLogic(
   id: string,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
+  const awards = get().pilots.find((p) => p.id === id)?.awards;
   const send = (): Promise<boolean> => {
-    const pilot = get().pilots.find((p) => p.id === id);
-    if (!pilot) return Promise.resolve(false);
+    if (!awards) return Promise.resolve(false);
     return putPilot(
       id,
-      { awards: pilot.awards },
+      { awards },
       set,
       AbortSignal.timeout(AWARD_SAVE_TIMEOUT_MS),
     );
   };
   const previous = awardSaves.get(id);
-  const save = previous ? previous.then(send) : send();
+  const save = previous ? previous.then(send, send) : send();
   awardSaves.set(id, save);
-  void save.then(() => {
+  const forget = (): void => {
     if (awardSaves.get(id) === save) awardSaves.delete(id);
-  });
+  };
+  void save.then(forget, forget);
   return save;
 }
 

@@ -97,9 +97,10 @@ function writeAwardGrants(
  * Persist the vault awards of `pilotIds` through the REST `savePilotAwards`
  * action (SQLite). Fire-and-forget: the in-memory vault is already right,
  * so a transient network failure does not regress the UI. Each PUT carries
- * the pilot's whole awards array as the vault holds it when the PUT is sent,
- * and a pilot's PUTs go out one after another, so a repeat converges and an
- * older array never lands last. No list reload follows: one answered before
+ * the pilot's whole awards array as the vault holds it now, when the day
+ * stands, even if the PUT waits behind that pilot's earlier one; a pilot's
+ * PUTs go out one after another, so a repeat converges and an older array
+ * never lands last. No list reload follows: one answered before
  * another pilot's PUT landed would drop that pilot's award from the vault
  * (row 2.3.20).
  *

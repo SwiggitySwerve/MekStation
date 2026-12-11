@@ -569,4 +569,75 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
     await drain(held);
     expect(awardsOf(serverPilot(hungPilot))).toEqual(july[hungPilot]);
   });
+
+  it('a queued award save carries no awards of a later day that is then rolled back', async () => {
+    const { store, held, pilotIds } = buildWorld();
+    const [pilot, other] = pilotIds;
+    const june = await grantJune(store, pilotIds);
+
+    // June stood and its PUTs are in flight. A second save for `pilot`
+    // queues behind its June PUT.
+    persistDayAwardGrants([
+      {
+        type: 'award_granted',
+        description: 'again',
+        severity: 'info',
+        data: { personId: pilot },
+      },
+    ]);
+    await flush();
+    const junePut = openPut(held, pilot);
+    await answer(openPut(held, other));
+
+    // July is computed and written to the vault, then waits on an async
+    // campaign save, as a co-op day waits on the host.
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(
+        new Map(pilotIds.map((id) => [id, { campaignKills: 1000 }])),
+      );
+    store.setState({
+      campaign: { ...currentCampaign(store), currentDate: JULY_1 },
+    });
+    let refuse: (result: {
+      committed: false;
+      reason: string;
+    }) => void = () => {};
+    store.setState({
+      saveCampaign: () =>
+        new Promise((resolve) => {
+          refuse = resolve;
+        }),
+    });
+    const pending = store.getState().advanceDay();
+    await flush();
+    expect(Object.keys(awardsOf(vaultPilot(pilot))).length).toBeGreaterThan(
+      Object.keys(june[pilot]).length,
+    );
+
+    // The June PUT is answered while July is uncommitted, so the queued
+    // save goes out now.
+    await answer(junePut);
+    const queued = open(held, 'PUT').find(
+      (r) => r.path === `/api/pilots/${pilot}`,
+    );
+    if (!queued?.body) throw new Error('expected the queued award PUT');
+    const queuedIds = (
+      JSON.parse(queued.body) as { awards: { awardId: string }[] }
+    ).awards.map((a) => a.awardId);
+
+    refuse({ committed: false, reason: 'refused' });
+    await pending;
+    await drain(held);
+
+    expect({ queuedPutIds: [...new Set(queuedIds)].sort() }).toEqual({
+      queuedPutIds: Object.keys(june[pilot]).sort(),
+    });
+    expect({ vault: awardsOf(vaultPilot(pilot)) }).toEqual({
+      vault: june[pilot],
+    });
+    expect({ sqlite: awardsOf(serverPilot(pilot)) }).toEqual({
+      sqlite: june[pilot],
+    });
+  });
 });
