@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -90,7 +92,7 @@ era:2945
 mass:75
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.isOmni).toBe(true);
@@ -107,7 +109,7 @@ era:3055
 mass:90
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.isOmni).toBe(true);
@@ -124,7 +126,7 @@ era:2755
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.isOmni).toBeUndefined();
@@ -145,7 +147,7 @@ walk mp:5
 jump mp:0
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.baseChassisHeatSinks).toBe(15);
@@ -162,7 +164,7 @@ mass:75
 heat sinks:20 Double
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.baseChassisHeatSinks).toBeUndefined();
@@ -179,7 +181,7 @@ era:2945
 mass:75
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.clanName).toBe('Timber Wolf');
@@ -196,7 +198,7 @@ era:3055
 mass:20
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       // Model should remain empty for MTF parity (clanname is stored separately)
@@ -219,7 +221,7 @@ ER Large Laser (omnipod), Right Arm
 Medium Pulse Laser, Center Torso
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.equipment).toHaveLength(3);
@@ -247,7 +249,7 @@ ER Medium Laser, Center Torso
 ER Small Laser (omnipod), Head
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.equipment).toHaveLength(4);
@@ -305,7 +307,7 @@ LRM 20 (omnipod), Left Torso
 LRM 20 (omnipod), Right Torso
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Mad Cat');

@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -88,7 +90,7 @@ mass:100
 quirk:battle_fists_la
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.quirks).toEqual(['battle_fists_la']);
     });
@@ -103,7 +105,7 @@ quirk:improved_targeting_short
 quirk:command_mech
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.quirks).toEqual([
         'battle_fists_la',
@@ -119,7 +121,7 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.quirks).toBeUndefined();
     });
@@ -134,7 +136,7 @@ quirk:battle_fists_la
 quirk:
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.quirks).toEqual(['battle_fists_la']);
     });

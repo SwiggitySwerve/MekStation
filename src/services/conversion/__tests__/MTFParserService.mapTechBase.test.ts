@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -88,7 +90,7 @@ mass:100
 techbase:Inner Sphere
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('INNER_SPHERE');
     });
@@ -101,7 +103,7 @@ mass:100
 techbase:Clan
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('CLAN');
     });
@@ -114,7 +116,7 @@ mass:100
 techbase:Mixed
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('MIXED');
     });
@@ -127,7 +129,7 @@ mass:100
 techbase:Mixed (Clan Chassis)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('MIXED');
     });
@@ -140,7 +142,7 @@ mass:100
 techbase:Mixed (Clan Chassis)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('MIXED');
       expect(result.unit?.techBase).not.toBe('CLAN');
@@ -154,7 +156,7 @@ mass:100
 techbase:Unknown Tech Base
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('INNER_SPHERE');
     });
@@ -167,7 +169,7 @@ mass:100
 techbase:INNER SPHERE
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.techBase).toBe('INNER_SPHERE');
     });
