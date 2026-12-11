@@ -12,10 +12,14 @@
  * 8. Manual XP - Direct awards
  *
  * All award functions take (entry: ICampaignRosterEntry, pilot: IPilot | null)
- * and return IXPAwardEvent for immutable tracking.
- * buildXPAwardDelta converts an event into an IXpAwardDelta for the caller to commit.
+ * and return an IXPAwardEvent, or null when nothing is awarded.
+ * buildXPAwardDelta converts an event into a roster-only IXpAwardDelta
+ * (it has no production caller; the post-battle processor adds the event
+ * amounts to the roster patch itself).
  *
- * NPC rule: if pilot === null, award functions return null.
+ * Null pilot: scenario and kill XP ignore the vault pilot, so every roster
+ * entry earns them. Task, mission, vocational, admin and manual XP return
+ * null when pilot === null. Education XP is a stub and always returns null.
  *
  * @module campaign/progression/xpAwards
  */
@@ -33,14 +37,12 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 // =============================================================================
 
 /**
- * Awards XP for scenario participation.
- *
- * NPC rule: if pilot === null, returns null.
+ * Awards XP for scenario participation, to every roster entry.
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
+ * @param pilot - The vault pilot (unused: XP goes to every roster entry)
  * @param options - Campaign options (uses scenarioXP)
- * @returns XP award event or null for NPCs
+ * @returns XP award event (never null)
  *
  * @example
  * const event = awardScenarioXP(entry, pilot, options);
@@ -52,8 +54,7 @@ export function awardScenarioXP(
   options: ICampaignOptions,
 ): IXPAwardEvent | null {
   // Scenario XP applies to all roster entries (PCs and NPCs) — campaign XP
-  // tracking lives on the roster entry itself; vault-side XP delta is applied
-  // separately by the caller when pilot exists.
+  // tracking lives on the roster entry itself; nothing writes vault-side XP.
   const amount = options.scenarioXP ?? 1;
   return {
     personId: entry.pilotId,
@@ -68,17 +69,16 @@ export function awardScenarioXP(
 // =============================================================================
 
 /**
- * Awards XP for kills with threshold logic.
+ * Awards XP for kills with threshold logic, to every roster entry.
  *
- * NPC rule: if pilot === null, returns null.
  * Returns null if killCount < threshold.
  * Otherwise: amount = Math.floor(killCount / threshold) * award
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
+ * @param pilot - The vault pilot (unused: XP goes to every roster entry)
  * @param killCount - Number of kills in this action
  * @param options - Campaign options (uses killsForXP, killXPAward)
- * @returns XP award event or null if below threshold or NPC
+ * @returns XP award event or null if below threshold
  *
  * @example
  * // With threshold=2, award=1, killCount=5:
@@ -282,7 +282,7 @@ export function awardAdminXP(
  * @stub - Not implemented (no academy system)
  *
  * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs)
+ * @param pilot - The vault pilot (unused)
  * @param options - Campaign options
  * @returns null (not implemented)
  */
@@ -335,10 +335,11 @@ export function awardManualXP(
 
 /**
  * Converts an XP award event into an IXpAwardDelta for the caller to commit.
+ * No production code calls it yet.
  *
  * The delta records both the available XP pool increment (xpDelta) and the
- * lifetime earned total increment (campaignXpDelta). The caller applies both
- * fields atomically.
+ * lifetime earned total increment (campaignXpDelta), on the roster only:
+ * `vault` is always null. The caller applies both fields atomically.
  *
  * @param event - The XP award event from any award function
  * @returns IXpAwardDelta with roster increments

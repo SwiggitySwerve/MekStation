@@ -182,7 +182,7 @@ function clearStores(): void {
     activeMissionId: null,
     missionCount: 0,
   });
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
 }
 
 describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)', () => {
@@ -309,6 +309,53 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       .pilots.find((p) => p.pilotId === vaultPilotId);
     // 1 scenario XP + 2 kill XP (1 kill * threshold 1 * award 2) = 3.
     expect(updated?.xp).toBe(3);
+    expect(updated?.campaignKills).toBe(1);
+  });
+
+  it('a roster entry with no vault pilot earns the scenario and kill XP (2.3.85 DN3)', () => {
+    // A campaign-only roster entry: the vault loaded, but holds no pilot
+    // with this id. Neither award reads the vault pilot (xpAwards.ts).
+    const unitId = 'campaign-only-pilot';
+    seedRosterEntry(unitId);
+    usePilotStore.setState({ pilots: [], vaultLoaded: true });
+    const campaign = createTestCampaign({
+      options: {
+        ...createDefaultCampaignOptions(),
+        scenarioXP: 1,
+        killsForXP: 1,
+        killXPAward: 2,
+      },
+    });
+
+    const outcome = createOutcome({
+      report: createTestReport('match-pilot-attribution', {
+        winner: GameSide.Player,
+        units: [
+          {
+            unitId,
+            side: GameSide.Player,
+            designation: `Pilot ${unitId}`,
+            damageDealt: 0,
+            damageReceived: 0,
+            kills: 1,
+            heatProblems: 0,
+            physicalAttacks: 0,
+            xpPending: true,
+          },
+        ],
+      }),
+      unitDeltas: [createDelta(unitId, { side: GameSide.Player })],
+    });
+
+    const { summary } = applyPostBattle(outcome, campaign);
+    expect(summary.errors).toEqual([]);
+    expect(summary.pilotsUpdated).toEqual([unitId]);
+    const updated = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === unitId);
+    // 1 scenario XP + 2 kill XP (1 kill * threshold 1 * award 2) = 3.
+    expect(updated?.xp).toBe(3);
+    expect(updated?.campaignXpEarned).toBe(3);
     expect(updated?.campaignKills).toBe(1);
   });
 
