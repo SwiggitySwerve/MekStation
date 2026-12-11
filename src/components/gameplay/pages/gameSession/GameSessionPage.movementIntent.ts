@@ -431,6 +431,7 @@ function routeCheapestLeg({
       capability,
       currentHeat: budgetContext.currentHeat,
       consumedMp: ledgerTotal,
+      startsMove: composedLegs(intent).length === 0,
       terrainRevision,
     };
     const leg = routeLegMemoized(request, routeCache);
