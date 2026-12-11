@@ -16,12 +16,7 @@
  * is a controller the test fires itself.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type RequestMethod } from 'node-mocks-http';
-
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot';
 
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import {
@@ -30,17 +25,26 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
-import pilotByIdHandler from '@/pages/api/pilots/[id]';
-import pilotsHandler from '@/pages/api/pilots/index';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { resetPilotRepository, resetPilotService } from '@/services/pilots';
 import {
-  getPilotRepository,
-  resetPilotRepository,
-  resetPilotService,
-} from '@/services/pilots';
+  answer,
+  awardsOf,
+  createVaultPilot,
+  drain,
+  flush,
+  holdPilotRequests,
+  open,
+  openPut,
+  serve,
+  serverPilot,
+  vaultPilot,
+  type Awards,
+  type HeldRequest,
+} from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -52,7 +56,6 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -73,154 +76,6 @@ const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
   primaryRole: CampaignPersonnelRole.PILOT,
   rankIndex: 0,
 });
-
-function createVaultPilot(name: string): string {
-  const result = getPilotRepository().create({
-    identity: { name },
-    type: PilotType.Persistent,
-    skills: { gunnery: 4, piloting: 5 },
-  });
-  if (!result.success || !result.id) throw new Error(result.error);
-  return result.id;
-}
-
-const serverPilot = (pilotId: string): IPilot | null =>
-  getPilotRepository().getById(pilotId);
-
-const vaultPilot = (pilotId: string): IPilot | undefined =>
-  usePilotStore.getState().pilots.find((p) => p.id === pilotId);
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: status === 200 ? 'OK' : 'Error',
-    json: async () => body,
-  } as unknown as Response;
-}
-
-async function callPilotHandler(
-  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
-  method: string,
-  query: Record<string, string>,
-  body: string | undefined,
-): Promise<Response> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: method as RequestMethod,
-    query,
-    body: body ? (JSON.parse(body) as Record<string, unknown>) : undefined,
-  });
-  await handler(req, res);
-  const raw = res._getData() as unknown;
-  return jsonResponse(
-    res._getStatusCode(),
-    typeof raw === 'string' && raw.length > 0 ? JSON.parse(raw) : raw,
-  );
-}
-
-/** A pilot request the client sent and the test has not answered yet. */
-interface HeldRequest {
-  readonly method: string;
-  readonly path: string;
-  readonly body: string | undefined;
-  readonly signal: AbortSignal | undefined;
-  served: Response | null;
-  settle: (response: Response) => void;
-  fail: (error: Error) => void;
-  done: boolean;
-}
-
-function routePilotRequest(request: HeldRequest): Promise<Response> {
-  if (request.path === '/api/pilots') {
-    return callPilotHandler(pilotsHandler, request.method, {}, request.body);
-  }
-  const id = /^\/api\/pilots\/([^/]+)$/.exec(request.path)?.[1] ?? '';
-  return callPilotHandler(
-    pilotByIdHandler,
-    request.method,
-    { id },
-    request.body,
-  );
-}
-
-/**
- * Hold every pilot request until the test serves and answers it; answer
- * campaign saves at once. Returns the list of held requests, in send order.
- */
-function holdPilotRequests(): HeldRequest[] {
-  const held: HeldRequest[] = [];
-  global.fetch = jest.fn(
-    (
-      url: unknown,
-      init?: { method?: string; body?: string; signal?: AbortSignal },
-    ) => {
-      const method = (init?.method ?? 'GET').toUpperCase();
-      const path = String(url);
-      if (path.startsWith('/api/campaigns/') && method === 'PUT') {
-        const body = JSON.parse(init?.body ?? '{}') as {
-          envelope: Record<string, unknown>;
-        };
-        return Promise.resolve(jsonResponse(200, { ...body.envelope }));
-      }
-      if (!path.startsWith('/api/pilots')) {
-        return Promise.resolve(jsonResponse(404, {}));
-      }
-      return new Promise<Response>((settle, fail) => {
-        const request: HeldRequest = {
-          method,
-          path,
-          body: init?.body,
-          signal: init?.signal,
-          served: null,
-          settle,
-          fail,
-          done: false,
-        };
-        held.push(request);
-        // Like fetch: an abort rejects the request with the signal's reason.
-        init?.signal?.addEventListener('abort', () => {
-          if (request.done) return;
-          request.done = true;
-          fail(init.signal?.reason as Error);
-        });
-      });
-    },
-  ) as unknown as typeof fetch;
-  return held;
-}
-
-/** Let the client run until it is waiting on a held request again. */
-async function flush(): Promise<void> {
-  for (let i = 0; i < 5; i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-}
-
-/** The server handles the request now; its response is kept for later. */
-async function serve(request: HeldRequest): Promise<Response> {
-  request.served ??= await routePilotRequest(request);
-  return request.served;
-}
-
-/** The response reaches the client (served now if it was not already). */
-async function answer(request: HeldRequest): Promise<void> {
-  const response = await serve(request);
-  request.done = true;
-  request.settle(response);
-  await flush();
-}
-
-const open = (held: HeldRequest[], method: string): HeldRequest[] =>
-  held.filter((r) => !r.done && r.method === method);
-
-/** The pilot's oldest award PUT still waiting for its response. */
-function openPut(held: HeldRequest[], pilotId: string): HeldRequest {
-  const put = open(held, 'PUT').find(
-    (r) => r.path === `/api/pilots/${pilotId}`,
-  );
-  if (!put) throw new Error(`expected an open PUT for pilot ${pilotId}`);
-  return put;
-}
 
 /**
  * Answer the open requests newest first, until none is left: a later save
@@ -251,14 +106,6 @@ function controlAbortTimeouts(): { ms: number; controller: AbortController }[] {
     return controller.signal;
   });
   return timeouts;
-}
-
-/** Answer every open request in send order until none is left. */
-async function drain(held: HeldRequest[]): Promise<void> {
-  await flush();
-  for (let r = held.find((h) => !h.done); r; r = held.find((h) => !h.done)) {
-    await answer(r);
-  }
 }
 
 function currentCampaign(store: ReturnType<typeof getCampaignStore>) {
@@ -318,20 +165,6 @@ function buildWorld() {
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   pipeline.register(autoAwardsProcessor);
   return { store, held, pilotIds };
-}
-
-type Awards = Record<string, { earnedAt: string; count: number }>;
-
-/** awardId -> its earnedAt and how many entries carry that id. */
-function awardsOf(pilot: IPilot | null | undefined): Awards {
-  const out: Awards = {};
-  for (const a of pilot?.awards ?? []) {
-    out[a.awardId] = {
-      earnedAt: out[a.awardId]?.earnedAt ?? a.earnedAt,
-      count: (out[a.awardId]?.count ?? 0) + 1,
-    };
-  }
-  return out;
 }
 
 /** Advance 1 June; returns what the vault granted each pilot in memory. */

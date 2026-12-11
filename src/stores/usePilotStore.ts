@@ -71,7 +71,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   // CRUD actions (delegated to usePilotStore.api)
   // -------------------------------------------------------------------------
-  loadPilots: () => loadPilotsLogic(set),
+  loadPilots: () => loadPilotsLogic(set, get),
   createPilot: (options) => createPilotLogic(options, set, get),
   createFromTemplate: (level, identity) =>
     createFromTemplateLogic(level, identity, set, get),
