@@ -135,12 +135,13 @@ test('no unit change returns empty without reading a repository and preserves th
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
   };
   // Pinned for the worker-adjusted planner (gates 1 worker, library-smoke 4 workers, split=test).
+  // Every test is weighed, so unknownKeys is [].
   assert.equal(
     crypto
       .createHash('sha256')
       .update(JSON.stringify(planShards(tests, timing)))
       .digest('hex'),
-    'acaef6338aa67e3aa0298813b559ebcd0e9c4008dd15143f1136fb4c306e04a2',
+    'bba12ba6ce195d829142441a48cc532052ee66c85bbc4e2a0128613e6079b50b',
   );
   assert.equal(
     JSON.stringify(planShards(tests, timing, 2, [])),

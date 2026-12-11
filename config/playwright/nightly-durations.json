@@ -1,6 +1,12 @@
 {
   "version": 1,
-  "sourceRunIds": ["48334687937", "48401834563", "48513252012", "48676409396"],
+  "sourceRunIds": [
+    "48334687937",
+    "48401834563",
+    "48513252012",
+    "48676409396",
+    "48765965896"
+  ],
   "milliseconds": {
     "[chromium] › active-session-recovery.spec.ts › active game session recovery @game @recovery › deep-links and refreshes a generated match from local match-log storage": 2830,
     "[chromium] › active-session-recovery.spec.ts › active game session recovery @game @recovery › recovers a mirrored-canonical-ref roster without id collision": 2159,
@@ -159,6 +165,9 @@
     "[chromium] › awards.spec.ts › Award Progress Tracking @awards @gameplay › multiple pilots have independent awards": 2020,
     "[chromium] › awards.spec.ts › Award Progress Tracking @awards @gameplay › multiple pilots have independent stats": 2021,
     "[chromium] › awards.spec.ts › Award Progress Tracking @awards @gameplay › stats accumulate across multiple actions": 2008,
+    "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › a pilot with no vault awards shows none earned": 2135,
+    "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › a stacked vault award shows its times earned in the detail modal": 2534,
+    "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › vault awards saved through the pilot API show on the pilot page": 2715,
     "[chromium] › awards.spec.ts › Awards Store @awards @gameplay › can get pilot awards list": 1991,
     "[chromium] › awards.spec.ts › Awards Store @awards @gameplay › can get pilot stats": 2091,
     "[chromium] › awards.spec.ts › Awards Store @awards @gameplay › can grant award directly": 2032,

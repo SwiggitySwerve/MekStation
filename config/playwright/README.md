@@ -82,7 +82,13 @@ HTML report). After the first green sharded Nightly, reseed from the three
 `nightly-e2e-timings-I/nightly.json` reports, adding green runs as they come.
 The current seed (2026-12-11) is the per-test median of four sharded runs:
 three green, plus red 48676409396, whose one failing test contributes no
-duration because the recorder keeps first-attempt passes only.
+duration because the recorder keeps first-attempt passes only. The three
+`awards.spec.ts` "Awards From the Pilot Vault" keys were spliced in alone from
+48765965896's reports; every other weight is unchanged.
+
+A test with no weight still runs. The runner prints one `Unknown E2E weights`
+`::warning` naming each one (the first 20 and a count past that), and the plan
+lists them in `unknownKeys`. It never fails the run.
 
 ## Shared-flow map schema
 
