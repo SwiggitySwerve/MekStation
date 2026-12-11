@@ -5,10 +5,12 @@
  * `InfantryBVInput` consumed by `calculateInfantryBV`. Keeps BV calculation
  * decoupled from Zustand store shape (store evolves independently of math).
  *
- * The adapter is deliberately tolerant:
- *   - Missing / unknown primary weapon IDs fall back to an inferred table entry
- *     using the human-readable name; if still unresolved, `damageDivisor`
- *     defaults to 10 (the most common personal weapon divisor).
+ * Trooper weapons:
+ *   - With source facts (`bvOffense`), weapons are priced by name through
+ *     `getInfantryBVWeapon` (InfantryBVCalculator.java at 48fcb2f64).
+ *   - Without them, the editor's weapon resolves through
+ *     `resolveInfantryWeapon`; an unknown weapon, or a catalog weapon with no
+ *     editor divisor, is an `UnresolvedInfantryWeaponError`.
  *   - Secondary weapon is optional — omitted when the state has no secondary.
  *   - Field-gun ammo bins are synthesized from `ammoRounds` via a conventional
  *     id pattern; concrete projects wire real ammo ids via the field-gun
@@ -44,8 +46,11 @@ import {
   infantryCatalogState,
   infantrySourceFieldGuns,
 } from './infantrySourceMounts';
+import {
+  resolveInfantryWeapon,
+  UnresolvedInfantryWeaponError,
+} from './infantryWeaponResolver';
 import { totalTroopers } from './platoonComposition';
-import { findWeaponById, INFANTRY_WEAPON_TABLE } from './weaponTable';
 
 // Store-shape contract
 
@@ -84,65 +89,33 @@ export interface InfantryStateLike {
   fieldGuns: readonly IInfantryFieldGun[];
 }
 
-// Primary weapon resolution
+// Trooper weapon resolution
 
 /**
- * Resolve a trooper weapon spec by id or name.
- *
- * Priority:
- *   1. `findWeaponById(id)` — canonical table lookup.
- *   2. name-based fallback — matches the display name against the table.
- *   3. defaults — divisor 10, no secondary ratio, catalog-resolved BV.
- *
- * The returned `damageDivisor` and `secondaryRatio` come from the canonical
- * weapon table when possible — they never come from runtime store data.
+ * Editor-scale weapon facts for BV without source facts: the divisor and
+ * secondary ratio exist only on the editor's own weapons.
  */
 function resolveTrooperWeapon(
   id: string | undefined,
   displayName: string | undefined,
 ): { damageDivisor: number; secondaryRatio: number; resolvedId: string } {
-  const entryById = id ? findWeaponById(id) : undefined;
-  if (entryById) {
-    return {
-      damageDivisor: entryById.damageDivisor,
-      secondaryRatio: entryById.secondaryRatio,
-      resolvedId: entryById.id,
-    };
-  }
-
-  if (displayName) {
-    const normalized = displayName.trim().toLowerCase();
-    const byName = findWeaponTableEntryByName(normalized);
-    if (byName) {
-      return {
-        damageDivisor: byName.damageDivisor,
-        secondaryRatio: byName.secondaryRatio,
-        resolvedId: byName.id,
-      };
-    }
-  }
-
+  const reference = { id, name: displayName };
+  const editor = resolveInfantryWeapon(reference).editor;
+  if (!editor)
+    throw new UnresolvedInfantryWeaponError(
+      reference,
+      'has no editor damage divisor; catalog weapons are priced from source facts',
+    );
   return {
-    damageDivisor: 10,
-    secondaryRatio: 4,
-    resolvedId: id ?? displayName ?? 'inf-rifle',
+    damageDivisor: editor.damageDivisor,
+    secondaryRatio: editor.secondaryRatio,
+    resolvedId: editor.id,
   };
 }
 
-/**
- * Name-based lookup helper — local to the adapter.
- * The canonical `findWeaponById` is the public API; name-fallback is a
- * robustness measure for stores that only carry a display string.
- */
-function findWeaponTableEntryByName(
-  normalized: string,
-): ReturnType<typeof findWeaponById> | undefined {
-  return INFANTRY_WEAPON_TABLE.find(
-    (w) =>
-      w.name.toLowerCase() === normalized ||
-      w.id.toLowerCase() === normalized ||
-      w.name.toLowerCase().replace(/\s+/g, '-') === normalized,
-  );
+/** Source facts price trooper weapons by name; divisor and ratio are unused. */
+function sourceTrooperWeapon(name: string): InfantryWeaponRef {
+  return { id: name, damageDivisor: 0 };
 }
 
 // Field gun ammo synthesis
@@ -226,20 +199,27 @@ export function computeInfantryBVFromState(
   options: { gunnery?: number; piloting?: number } = {},
 ): IInfantryBVBreakdown {
   const troopers = totalTroopers(state.platoonComposition);
+  const sourced = state.bvOffense !== undefined;
 
-  const primaryResolved = resolveTrooperWeapon(
-    state.primaryWeaponId,
-    state.primaryWeapon,
-  );
-  const primary: InfantryWeaponRef = {
-    id: primaryResolved.resolvedId,
-    damageDivisor: primaryResolved.damageDivisor,
-  };
+  let primary: InfantryWeaponRef;
+  if (sourced) primary = sourceTrooperWeapon(state.primaryWeapon);
+  else {
+    const resolved = resolveTrooperWeapon(
+      state.primaryWeaponId,
+      state.primaryWeapon,
+    );
+    primary = {
+      id: resolved.resolvedId,
+      damageDivisor: resolved.damageDivisor,
+    };
+  }
 
   const hasSecondary =
     !!state.secondaryWeapon && state.secondaryWeaponCount > 0;
   let secondary: InfantryWeaponRef | undefined;
-  if (hasSecondary) {
+  if (hasSecondary && sourced && state.secondaryWeapon)
+    secondary = sourceTrooperWeapon(state.secondaryWeapon);
+  else if (hasSecondary) {
     const resolved = resolveTrooperWeapon(
       state.secondaryWeaponId,
       state.secondaryWeapon,
@@ -270,10 +250,6 @@ export function computeInfantryBVFromState(
     piloting: options.piloting,
   };
 
-  if (state.bvOffense) {
-    primary.id = state.primaryWeapon;
-    if (secondary) secondary.id = state.secondaryWeapon ?? secondary.id;
-  }
   return calculateInfantryBV(input);
 }
 
