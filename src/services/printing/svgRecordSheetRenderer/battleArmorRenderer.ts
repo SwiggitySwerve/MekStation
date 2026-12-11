@@ -10,6 +10,7 @@
 
 import { IBattleArmorRecordSheetData } from '@/types/printing';
 
+import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
   FONT,
@@ -100,7 +101,7 @@ export function renderBattleArmorSVG(
   let body = renderTitleBlock(
     '#2e1a1a',
     `${header.chassis} ${header.model}`,
-    `BattleArmor · Squad Size: ${esc(squadSize)} · ${esc(header.techBase)} · BV ${esc(header.battleValue.toLocaleString())}`,
+    `BattleArmor · Squad Size: ${esc(squadSize)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Movement block ───────────────────────────────────────────────────────

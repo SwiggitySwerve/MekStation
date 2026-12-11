@@ -32,8 +32,9 @@ let lastOpenUnsavedInstanceId: number | null = null;
 
 const router = { push: jest.fn(), query: {} };
 jest.mock('next/router', () => ({ useRouter: () => router }));
+const mockShowToast = jest.fn();
 jest.mock('@/components/shared/Toast', () => ({
-  useToast: () => ({ showToast: jest.fn() }),
+  useToast: () => ({ showToast: mockShowToast }),
 }));
 jest.mock('@/hooks/useUnitValidation', () => ({
   useUnitValidation: () => ({ isValid: true }),
@@ -139,6 +140,26 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     fetchMock.mock.calls
       .filter(([url]) => String(url).includes('/api/vault/sign'))
       .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+  const signedResponseBody = {
+    success: true,
+    bundle: {
+      metadata: {
+        version: '1.0.0',
+        contentType: 'unit',
+        itemCount: 1,
+        author: {
+          displayName: 'Test Commander',
+          publicKey: 'test-public-key',
+          friendCode: 'TEST-1234',
+        },
+        createdAt: '2026-12-09T00:00:00.000Z',
+        appVersion: '0.0.0-test',
+      },
+      payload: '[]',
+      signature: 'sig',
+    },
+    suggestedFilename: 'unit.mekbundle',
+  };
 
   beforeEach(() => {
     localStorage.clear();
@@ -172,26 +193,7 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        success: true,
-        bundle: {
-          metadata: {
-            version: '1.0.0',
-            contentType: 'unit',
-            itemCount: 1,
-            author: {
-              displayName: 'Test Commander',
-              publicKey: 'test-public-key',
-              friendCode: 'TEST-1234',
-            },
-            createdAt: '2026-12-09T00:00:00.000Z',
-            appVersion: '0.0.0-test',
-          },
-          payload: '[]',
-          signature: 'sig',
-        },
-        suggestedFilename: 'unit.mekbundle',
-      }),
+      json: async () => signedResponseBody,
     });
     global.fetch = fetchMock as unknown as typeof fetch;
   });
@@ -326,6 +328,203 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     expect(secondInstanceB).not.toBe(instanceB);
   });
 
+  // W2.2-vaultsignnav: Back/Forward mid-sign must not lose the signed bundle.
+  it('keeps the export session through tab changes while a sign is in flight or its bundle is unclaimed', async () => {
+    const tabA = registerMechTab('mech-a', 'Atlas AS7-D');
+    const tabB = registerMechTab('mech-b', 'Timber Wolf Prime');
+    useTabManagerStore.setState({ tabs: [tabA, tabB], activeTabId: tabA.id });
+    let releaseSign: () => void = () => undefined;
+    fetchMock.mockImplementation((url: string) =>
+      String(url).includes('/api/vault/sign')
+        ? new Promise((resolve) => {
+            releaseSign = () =>
+              resolve({ ok: true, json: async () => signedResponseBody });
+          })
+        : Promise.resolve({ ok: true, json: async () => signedResponseBody }),
+    );
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+
+    openExportMenuAndClickExport();
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(
+      within(dialog).getByPlaceholderText('Enter your vault password'),
+      { target: { value: 'vault-pass-123' } },
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(signBodies()).toHaveLength(1));
+    expect(
+      within(dialog).getByRole('button', { name: 'Exporting...' }),
+    ).toBeDisabled();
+
+    // Back/Forward mid-sign: the dialog stays, still signing A's snapshot.
+    act(() => {
+      useTabManagerStore.setState({ activeTabId: tabB.id });
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Exporting...' }),
+    ).toBeInTheDocument();
+    expect(mockShowToast).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseSign();
+    });
+
+    // The bundle is reachable, so the success toast is true.
+    expect(
+      await screen.findByRole('heading', { name: 'Export Complete' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download File' }),
+    ).toBeInTheDocument();
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+    expect(mockShowToast).toHaveBeenCalledWith({
+      message: 'Unit exported successfully',
+      variant: 'success',
+    });
+    expect(signBodies()[0].items[0].name).toBe('Atlas AS7-D');
+
+    // Another tab change must not drop the unclaimed bundle either.
+    act(() => {
+      useTabManagerStore.setState({ activeTabId: tabA.id });
+    });
+    expect(
+      screen.getByRole('heading', { name: 'Export Complete' }),
+    ).toBeInTheDocument();
+
+    // Closing it yourself still ends the session, and the next tab change
+    // with a fresh, idle session ends that one as before.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    openExportMenuAndClickExport();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    act(() => {
+      useTabManagerStore.setState({ activeTabId: tabB.id });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ends the export session on a tab change after a failed sign', async () => {
+    const tabA = registerMechTab('mech-a', 'Atlas AS7-D');
+    const tabB = registerMechTab('mech-b', 'Timber Wolf Prime');
+    useTabManagerStore.setState({ tabs: [tabA, tabB], activeTabId: tabA.id });
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        String(url).includes('/api/vault/sign')
+          ? {
+              ok: false,
+              json: async () => ({ success: false, error: 'Bad password' }),
+            }
+          : { ok: true, json: async () => signedResponseBody },
+      ),
+    );
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+
+    openExportMenuAndClickExport();
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(
+      within(dialog).getByPlaceholderText('Enter your vault password'),
+      { target: { value: 'wrong-pass' } },
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    expect(await within(dialog).findByText('Bad password')).toBeInTheDocument();
+
+    act(() => {
+      useTabManagerStore.setState({ activeTabId: tabB.id });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockShowToast).not.toHaveBeenCalled();
+  });
+
+  // W2.2-vaultsignpageleave: a sign whose dialog unmounts can't hand over its
+  // bundle, so it must end as cancelled, never as a success.
+  describe('when the export dialog unmounts mid-sign', () => {
+    let releaseSign: () => void;
+
+    beforeEach(() => {
+      releaseSign = () => undefined;
+      // Like the real fetch, the held sign rejects once its signal aborts.
+      fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+        String(url).includes('/api/vault/sign')
+          ? new Promise((resolve, reject) => {
+              releaseSign = () =>
+                resolve({ ok: true, json: async () => signedResponseBody });
+              init?.signal?.addEventListener('abort', () =>
+                reject(new DOMException('Aborted', 'AbortError')),
+              );
+            })
+          : Promise.resolve({ ok: true, json: async () => signedResponseBody }),
+      );
+    });
+
+    async function startHeldSign(): Promise<void> {
+      openExportMenuAndClickExport();
+      const dialog = screen.getByRole('dialog');
+      fireEvent.change(
+        within(dialog).getByPlaceholderText('Enter your vault password'),
+        { target: { value: 'vault-pass-123' } },
+      );
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+      await waitFor(() => expect(signBodies()).toHaveLength(1));
+      expect(
+        within(dialog).getByRole('button', { name: 'Exporting...' }),
+      ).toBeDisabled();
+    }
+
+    async function expectCancelledNotSucceeded(): Promise<void> {
+      await act(async () => {
+        releaseSign();
+      });
+      await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockShowToast).toHaveBeenCalledWith({
+        message: 'Export cancelled: you left the page before signing finished',
+        variant: 'warning',
+      });
+    }
+
+    it('cancels the sign when the customizer page unmounts', async () => {
+      const tabA = registerMechTab('mech-a', 'Atlas AS7-D');
+      useTabManagerStore.setState({ tabs: [tabA], activeTabId: tabA.id });
+      const { unmount } = render(
+        <MultiUnitTabs>
+          <div>Editor</div>
+        </MultiUnitTabs>,
+      );
+      await startHeldSign();
+
+      unmount();
+      await expectCancelledNotSucceeded();
+    });
+
+    it('cancels the sign when every tab closes', async () => {
+      const tabA = registerMechTab('mech-a', 'Atlas AS7-D');
+      useTabManagerStore.setState({ tabs: [tabA], activeTabId: tabA.id });
+      render(
+        <MultiUnitTabs>
+          <div>Editor</div>
+        </MultiUnitTabs>,
+      );
+      await startHeldSign();
+
+      act(() => {
+        useTabManagerStore.setState({ tabs: [], activeTabId: null });
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await expectCancelledNotSucceeded();
+    });
+  });
+
   it('disables Export when no store is registered for the active tab', () => {
     useTabManagerStore.setState({
       tabs: [
@@ -350,6 +549,52 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     expect(
       screen.getByRole('button', { name: 'Export Active Unit' }),
     ).toBeDisabled();
+  });
+
+  // W2.2-selecttabmech: the real tab switch path, not a setState shortcut.
+  it('keeps Export disabled on a vehicle tab reached through selectTab from a mech tab', () => {
+    const mechTab = registerMechTab(
+      '550e8400-e29b-41d4-a716-446655440020',
+      'Atlas AS7-D',
+    );
+    const vehicleId = '550e8400-e29b-41d4-a716-446655440021';
+    useTabManagerStore.setState({
+      tabs: [
+        mechTab,
+        {
+          id: vehicleId,
+          name: 'Demolisher',
+          tonnage: 80,
+          techBase: TechBase.INNER_SPHERE,
+          unitType: UnitType.VEHICLE,
+        },
+      ],
+      activeTabId: mechTab.id,
+    });
+
+    render(
+      <MultiUnitTabs>
+        <div>Editor</div>
+      </MultiUnitTabs>,
+    );
+    const exportButton = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
+      const button = screen.getByRole('button', { name: 'Export Active Unit' });
+      fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
+      return button;
+    };
+    expect(exportButton()).toBeEnabled();
+
+    act(() => useTabManagerStore.getState().selectTab(vehicleId));
+    expect(getUnitStore(vehicleId)).toBeUndefined();
+    expect(exportButton()).toBeDisabled();
+
+    act(() => useTabManagerStore.getState().selectTab(mechTab.id));
+    expect(exportButton()).toBeEnabled();
+
+    act(() => useTabManagerStore.getState().selectTab(vehicleId));
+    expect(getUnitStore(vehicleId)).toBeUndefined();
+    expect(exportButton()).toBeDisabled();
   });
 
   // canExport and openExportDialog share one owner: buildActiveUnitExportData.
