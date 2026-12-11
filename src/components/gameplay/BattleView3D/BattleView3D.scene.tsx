@@ -102,6 +102,8 @@ function E2EProbe({
         y: rect.top + ((1 - point.y) / 2) * rect.height,
       };
     };
+    // The point a token is drawn at: its model's chest, above its hex.
+    const drawnY = (token: IToken3D) => token.baseY + 0.8 * token.scale;
     window.__MEKSTATION_BATTLE_VIEW_3D__ = {
       frameCount: () => frames.current,
       renderer: debugInfo
@@ -115,11 +117,7 @@ function E2EProbe({
         const token = tokens.find((t) => t.unitId === unitId);
         if (!token) return null;
         return toScreen(
-          new THREE.Vector3(
-            token.world.x,
-            token.baseY + 0.8 * token.scale,
-            token.world.z,
-          ),
+          new THREE.Vector3(token.world.x, drawnY(token), token.world.z),
         );
       },
       projectNearUnit: (unitId) => {
@@ -154,6 +152,12 @@ function E2EProbe({
         return toScreen(
           new THREE.Vector3(world.x, hex ? hex.topY : 0, world.z),
         );
+      },
+      projectHexAtUnitHeight: (q, r, unitId) => {
+        const token = tokens.find((t) => t.unitId === unitId);
+        if (!token) return null;
+        const world = hexToWorld({ q, r });
+        return toScreen(new THREE.Vector3(world.x, drawnY(token), world.z));
       },
       pickHex: (x, y) => {
         // Only the ground prisms and the unit pick cylinders raycast, the same

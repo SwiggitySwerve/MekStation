@@ -780,8 +780,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       )
       .toEqual({ position: hex, locked: true });
     // The 3D view is still up and its token is drawn on the clicked hex: the
-    // model places it there, and on screen it sits within one hex pitch of
-    // that hex (every candidate started at least a pitch from every unit).
+    // model places it there, and on screen it sits within half a hex pitch of
+    // that hex. A token drawn one hex off sits a whole pitch away.
     await expect(host).toBeVisible();
     await expect
       .poll(
@@ -796,13 +796,15 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     // One read: Lock In unmounts the composer, the dock shrinks and the canvas
     // grows a moment later (R3F resizes on its own render). Token, hex and
     // pitch must come from the same canvas size and camera, or a resize
-    // between two reads moves one point and not the other.
+    // between two reads moves one point and not the other. The hex and its
+    // neighbour are projected at the token's own height, so the token's lift
+    // adds no offset and a higher neighbour does not stretch the pitch.
     const onScreen = await page.evaluate(
       ({ id, q, r }) => {
         const probe = window.__MEKSTATION_BATTLE_VIEW_3D__;
         const drawn = probe?.projectUnit(id);
-        const at = probe?.projectHex(q, r);
-        const next = probe?.projectHex(q + 1, r);
+        const at = probe?.projectHexAtUnitHeight(q, r, id);
+        const next = probe?.projectHexAtUnitHeight(q + 1, r, id);
         if (!drawn || !at || !next) return null;
         return {
           offset: Math.hypot(drawn.x - at.x, drawn.y - at.y),
@@ -813,7 +815,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
     if (!onScreen) throw new Error('3D probe lost the unit or hex');
     expect(onScreen.offset, '3D token drawn on the clicked hex').toBeLessThan(
-      onScreen.pitch,
+      onScreen.pitch / 2,
     );
   });
 
