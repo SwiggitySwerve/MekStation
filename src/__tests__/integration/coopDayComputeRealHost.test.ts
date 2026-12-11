@@ -47,6 +47,7 @@ import {
 } from '@/lib/campaign/processors';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -331,8 +332,20 @@ describe('T6 compute-first against the real co-op host', () => {
         await flushAsyncHandlers();
       }
       const before = hostSocket.sent.length;
+      // The guest was handed the commit and has not acknowledged it, so the
+      // gate holds the resend for that ack before refusing (2.3.45).
+      if (resendPath === 'convergence-gate') {
+        jest.useFakeTimers({
+          doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+        });
+      }
       transport.sendHostIntent(lastIntent as never);
       await flushAsyncHandlers();
+      if (resendPath === 'convergence-gate') {
+        jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS);
+        await flushAsyncHandlers();
+        jest.useRealTimers();
+      }
       await new Promise((resolve) => setTimeout(resolve, 20));
       const answer = hostSocket.sent.slice(before);
       if (resendPath === 'convergence-gate') {

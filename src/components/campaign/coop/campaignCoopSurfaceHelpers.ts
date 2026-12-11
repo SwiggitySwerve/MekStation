@@ -22,6 +22,7 @@ import {
   getActiveCampaignSyncTransport,
   subscribeActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { installProjectedServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
@@ -58,18 +59,27 @@ export function refusalFromFrame(
  * Projects authoritative state onto the campaign store through the pure
  * function every viewer uses (design D9): the host's view is a grant
  * property, not a hosting property, so it has no host-specific path.
+ *
+ * `serverState` installs the projection as server state rather than an
+ * edit, so it does not mark the record dirty (2.3.45): a baseline or
+ * checkpoint the server sent is not something the host has to save, and a
+ * dirty flag here made the host's next day advance save first, publishing
+ * a checkpoint the guests had not acknowledged when the advance arrived.
  */
 export function projectStateOntoCampaignStore(
   store: ReturnType<typeof useCampaignStore>,
   campaignId: string,
   state: ICampaignAuthoritativeState | null,
+  serverState = false,
 ): void {
   const projected = projectAuthoritativeStateOntoCampaign(
     store.getState().campaign,
     campaignId,
     state,
   );
-  if (projected) store.setState({ campaign: projected });
+  if (!projected) return;
+  if (serverState) installProjectedServerCampaign(store, projected);
+  else store.setState({ campaign: projected });
 }
 
 /** Replaces any pending entry for the same proposal with `entry`. */

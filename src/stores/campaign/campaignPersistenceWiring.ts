@@ -116,7 +116,7 @@ export function installCampaignPersistenceWiring(): void {
     // non-null campaigns is an edit unless the persistence boundary is
     // installing an authoritative server row. Still advance lastCampaign so
     // the next real edit is compared against the installed baseline.
-    if (next && hadCampaign && !isInstallingServerCampaign(store)) {
+    if (next && hadCampaign && !isInstallingServerCampaign(store, next)) {
       useCampaignPersistenceStore.getState().markDirty();
     }
   });

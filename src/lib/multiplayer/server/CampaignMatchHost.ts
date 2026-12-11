@@ -74,7 +74,11 @@ import {
   commitCampaignEventsInSequence,
   throwCommitFailure,
 } from './campaignHostBatchCommit';
-import { intentCommandIdentity } from './campaignIntentIdentity';
+import {
+  campaignIntentIdentityDeps,
+  intentCommandIdentity,
+  replayCommittedIntent,
+} from './campaignIntentIdentity';
 import {
   type CampaignDoorOutcome,
   type ICampaignMatchHostLockedContext,
@@ -433,6 +437,17 @@ export class CampaignMatchHost {
    */
   handleIntent = async (rawIntent: unknown): Promise<CampaignIntentResult> =>
     this.runExclusive(() => handleIntentLocked(this.doorContext(), rawIntent));
+
+  /**
+   * Whether `intent` has already committed under its identity, so the host
+   * doors would answer it by replay (or as a conflicting reuse of its id).
+   * The same receipt read those doors run; outside the lock, read only.
+   */
+  hasCommittedIntent = async (intent: CampaignHostCommand): Promise<boolean> =>
+    (await replayCommittedIntent(
+      campaignIntentIdentityDeps(this.campaignId, this.eventStore),
+      intent,
+    )) !== null;
 
   /**
    * Convenience for the host's OWN actions (e.g. a host UI clicking
