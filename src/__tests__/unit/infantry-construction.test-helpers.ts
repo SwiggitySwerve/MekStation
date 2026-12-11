@@ -64,7 +64,7 @@ import {
   validateInfantryConstruction,
   INF_VALIDATION_RULE_IDS,
 } from '@/utils/construction/infantry/validation';
-import { INFANTRY_WEAPON_TABLE } from '@/utils/construction/infantry/weaponTable';
+import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
 
 // =============================================================================
 // Scenario helpers
@@ -286,7 +286,7 @@ describe('Primary and Secondary Weapon Selection', () => {
 
 describe('Infantry weapon table', () => {
   it('loads the expected foundation weapon entries', () => {
-    const ids = new Set(INFANTRY_WEAPON_TABLE.map((weapon) => weapon.id));
+    const ids = new Set(getInfantryWeaponTable().map((weapon) => weapon.id));
     expect(ids.has('inf-laser-rifle')).toBe(true);
     expect(ids.has('inf-auto-rifle')).toBe(true);
     expect(ids.has('inf-srm2')).toBe(true);
@@ -296,7 +296,7 @@ describe('Infantry weapon table', () => {
   });
 
   it('each weapon entry exposes range, divisor, ammo, heat, and special tags', () => {
-    for (const weapon of INFANTRY_WEAPON_TABLE) {
+    for (const weapon of getInfantryWeaponTable()) {
       expect(weapon.rangeShort).toBeGreaterThanOrEqual(0);
       expect(weapon.rangeMedium).toBeGreaterThanOrEqual(0);
       expect(weapon.rangeLong).toBeGreaterThanOrEqual(0);

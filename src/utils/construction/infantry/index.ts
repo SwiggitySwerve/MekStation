@@ -5,7 +5,7 @@
  */
 
 export {
-  INFANTRY_WEAPON_TABLE,
+  getInfantryWeaponTable,
   findWeaponById,
   getPrimaryWeaponOptions,
 } from './weaponTable';

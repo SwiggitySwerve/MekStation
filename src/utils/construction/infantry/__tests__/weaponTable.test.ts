@@ -9,18 +9,18 @@
  *   (Requirement: Primary Weapon Types — infantryDamage field)
  */
 
-import { INFANTRY_WEAPON_TABLE } from '../weaponTable';
+import { getInfantryWeaponTable } from '../weaponTable';
 
-describe('INFANTRY_WEAPON_TABLE infantryDamage', () => {
+describe('infantry weapon table infantryDamage', () => {
   it('every weapon entry has a defined infantryDamage value', () => {
-    for (const weapon of INFANTRY_WEAPON_TABLE) {
+    for (const weapon of getInfantryWeaponTable()) {
       expect(weapon.infantryDamage).toBeDefined();
       expect(typeof weapon.infantryDamage).toBe('number');
     }
   });
 
   it('every infantryDamage value is non-negative', () => {
-    for (const weapon of INFANTRY_WEAPON_TABLE) {
+    for (const weapon of getInfantryWeaponTable()) {
       expect(weapon.infantryDamage).toBeGreaterThanOrEqual(0);
     }
   });
@@ -28,13 +28,13 @@ describe('INFANTRY_WEAPON_TABLE infantryDamage', () => {
   it('infantryDamage is distinct from damageDivisor', () => {
     // The two fields measure different quantities — confirm the table
     // does not accidentally alias one onto the other.
-    const aliased = INFANTRY_WEAPON_TABLE.filter(
+    const aliased = getInfantryWeaponTable().filter(
       (w) => w.infantryDamage === w.damageDivisor,
     );
     expect(aliased).toHaveLength(0);
   });
 
   it('covers all 12 catalogued weapons', () => {
-    expect(INFANTRY_WEAPON_TABLE).toHaveLength(12);
+    expect(getInfantryWeaponTable()).toHaveLength(12);
   });
 });
