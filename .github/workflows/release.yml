@@ -361,6 +361,7 @@ jobs:
               require_artifact "MekStation-${APP_VERSION}-mac-${MAC_ARCH}.zip"
               ;;
           esac
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
       - name: Validate update manifest assets
         working-directory: desktop

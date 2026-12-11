@@ -100,6 +100,7 @@ function InfantryCustomizerInner({
           label="BV"
           value={state.bvBreakdown?.final ?? 'Unavailable'}
           status={state.bvBreakdown ? 'success' : 'warning'}
+          title={state.bvUnavailableReason}
         />
       </div>
       {/* Tab Bar */}

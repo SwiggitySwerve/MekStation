@@ -284,10 +284,12 @@ export const InfantryPlatoonCompositionSheetSchema = z.object({
 export const InfantryWeaponSheetSchema = z.object({
   name: z.string(),
   damage: numberOrStringSchema,
-  minimumRange: z.number(),
-  shortRange: z.number(),
-  mediumRange: z.number(),
-  longRange: z.number(),
+  /** Absent only for an unresolved weapon, which has no facts to print. */
+  minimumRange: z.number().optional(),
+  shortRange: z.number().optional(),
+  mediumRange: z.number().optional(),
+  longRange: z.number().optional(),
+  unresolved: z.string().optional(),
   ammoType: z.string().optional(),
   heat: z.number().optional(),
   special: z.array(z.string()).optional(),

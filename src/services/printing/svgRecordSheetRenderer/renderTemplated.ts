@@ -44,6 +44,7 @@ import { selectBattleArmorTemplate } from './battlearmor/selectTemplate';
 import { renderBattleArmorSVG } from './battleArmorRenderer';
 import { renderEquipmentTable } from './equipment';
 import { bindInfantry } from './infantry/bindings';
+import { writeInfantryNotes } from './infantry/notes';
 import { selectInfantryTemplate } from './infantry/selectTemplate';
 import { renderInfantrySVG } from './infantryRenderer';
 import {
@@ -284,6 +285,7 @@ export async function renderInfantryTemplated(
       bindings.texts,
       (doc) => {
         layoutInfantryPlatoonPipGrid(doc, bindings.pipCounts.platoonSize);
+        writeInfantryNotes(doc, bindings.notes);
       },
     );
   } catch (error) {

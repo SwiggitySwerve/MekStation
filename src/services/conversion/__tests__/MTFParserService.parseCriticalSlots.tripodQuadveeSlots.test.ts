@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -114,7 +116,7 @@ Foot Actuator
 -Empty-
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Ares');
@@ -151,7 +153,7 @@ RTL armor:14
 RTR armor:14
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.armor.allocation.CENTER_LEG).toBe(40);
@@ -225,7 +227,7 @@ Tracks
 -Empty-
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Arion');
@@ -263,7 +265,7 @@ RTL armor:4
 RTR armor:4
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.armor.allocation.FRONT_LEFT_LEG).toBe(12);

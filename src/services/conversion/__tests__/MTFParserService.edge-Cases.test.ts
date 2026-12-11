@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -102,7 +104,7 @@ mass:100
 invalid line without colon
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');
@@ -116,7 +118,7 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.chassis).toBe('Atlas');
     });
@@ -129,7 +131,7 @@ mass:100
 overview:Note: This is a test with a colon
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.fluff?.overview).toBe(
         'Note: This is a test with a colon',
@@ -145,7 +147,7 @@ mass:100
 overview:${longText}
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.fluff?.overview).toBe(longText);
