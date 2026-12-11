@@ -137,6 +137,13 @@ jest.mock('@/components/award', () => ({
   AwardGrid: ({ pilotId }: { pilotId: string }) => (
     <div data-testid="award-grid">Awards for {pilotId}</div>
   ),
+  AwardProgress: ({ pilotId }: { pilotId: string }) => (
+    <div data-testid="award-progress">Award progress for {pilotId}</div>
+  ),
+  AwardRibbon: ({ pilotId }: { pilotId: string }) => (
+    <div data-testid="award-ribbon">Ribbon for {pilotId}</div>
+  ),
+  AwardDetailModal: () => null,
 }));
 
 jest.mock('@/components/common/SkeletonLoader', () => ({

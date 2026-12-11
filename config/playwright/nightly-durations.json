@@ -167,6 +167,8 @@
     "[chromium] › awards.spec.ts › Award Progress Tracking @awards @gameplay › stats accumulate across multiple actions": 2008,
     "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › a pilot with no vault awards shows none earned": 2135,
     "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › a stacked vault award shows its times earned in the detail modal": 2534,
+    "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › battle records saved through the pilot API drive career stats, career progress and the header ribbon": 2204,
+    "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › the pilot list card shows the award ribbon and missions and kills from the battle records": 2021,
     "[chromium] › awards.spec.ts › Awards From the Pilot Vault @awards @gameplay › vault awards saved through the pilot API show on the pilot page": 2715,
     "[chromium] › awards.spec.ts › Awards Store @awards @gameplay › can get pilot awards list": 1991,
     "[chromium] › awards.spec.ts › Awards Store @awards @gameplay › can get pilot stats": 2091,

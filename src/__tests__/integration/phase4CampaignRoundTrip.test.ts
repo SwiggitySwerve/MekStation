@@ -66,6 +66,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -173,6 +174,9 @@ function resetWorld(): void {
   _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
+  // No pilot API here: the vault in memory is the whole vault, loaded as it
+  // stands (pilotVaultReadiness).
+  usePilotStore.setState({ vaultLoaded: true });
 }
 
 // ---------------------------------------------------------------------------
