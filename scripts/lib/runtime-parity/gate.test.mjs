@@ -58,6 +58,9 @@ const reopenFacts = (over = {}) => ({
   rawIdentityLosses: [],
   loadedMountLosses: [],
   reopenValid: true,
+  documentLosses: [],
+  saveDrift: [],
+  viewDrift: [],
   ...over,
 });
 let previewStatusDistance = 0;

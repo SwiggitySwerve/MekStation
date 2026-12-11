@@ -61,7 +61,7 @@ A family adds only its own parts. No gate, baseline-format or census change is n
        changes into one PR to C2 that lists every family's rebaseline.
      - A header-only rebaseline changes 0 unit lines; only `sha`, the changed fingerprint and a new note change.
      - **Outside the fingerprints:** two inputs can change facts without moving either fingerprint.
-       - `canonicalJson` from `rows.mjs`, which the battlemech deriver uses for `loadedMountLosses` members.
+       - `canonicalJson` from `rows.mjs` (owned by `document-leaves.cjs`), which the battlemech deriver uses for `loadedMountLosses` members.
        - The installed `zod` version, which the facts-row schema in `facts-core.mjs` parses and serializes with.
        - A change to either also changes `rows.ndjson` or the facts the gate reads, so it shows up as row or fact
          differences (regressions or gains) in the gate. It is not silent, but it is not named as a deriver change.
