@@ -50,6 +50,7 @@ import {
   expectNoHorizontalOverflow,
   expectNonBlankRender,
   expectNoOverlap,
+  hexMapNonBoardMask,
   SWEEP_VIEWPORTS,
   type SweepViewport,
   type LayoutOverlapTarget,
@@ -79,6 +80,22 @@ import {
  * components and CSS transitions time to finish before a measurement.
  */
 const VIEWPORT_SETTLE_MS = 300;
+
+/**
+ * Contrasted-pixel bar for the canvas check. The only `canvasLocator` today
+ * is the combat hex map, measured with `hexMapNonBoardMask` so only the board
+ * counts. Its board alone is smaller than the helper's default 150 at this
+ * sweep's map panel sizes. Board-only numbers, CI (Linux) Chromium, row
+ * 2.7.34 phase 1 (battle-campaign/nonblank/PHASE1.md):
+ * - good board 57 / 230 / 190 / 144 at 375 / 768 / 1024 / 1280;
+ * - the 2.7.23 bad render (b30a06441) 23 at 375;
+ * - a blank board 0 at every size.
+ * 40 sits between the bad case and the weakest good case. It is a blank-or-
+ * broken-render bar, not a framing check: an off-centre default camera after
+ * a resize (row 2.7.35) is covered by #3570's re-fit fix and its tests, not
+ * by this number.
+ */
+const HEX_MAP_BOARD_MIN_CONTRASTED_PIXELS = 40;
 
 /** True when a declared check target is applicable at the given sweep viewport. */
 function isApplicableAt(
@@ -205,9 +222,14 @@ async function runViewportChecks(
         description: `non-blank-render @ ${viewport.label}: ${nonBlankQuarantine.reason} (follow-up: ${nonBlankQuarantine.followUp})`,
       });
     } else {
+      const canvas = entry.canvasLocator.resolve(page);
       await expectNonBlankRender(
-        entry.canvasLocator.resolve(page),
+        canvas,
         `${screenLabel} canvas (${entry.canvasLocator.label})`,
+        {
+          mask: hexMapNonBoardMask(canvas),
+          minContrastedPixels: HEX_MAP_BOARD_MIN_CONTRASTED_PIXELS,
+        },
       );
     }
   }

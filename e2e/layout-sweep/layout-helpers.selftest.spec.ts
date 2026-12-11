@@ -17,6 +17,7 @@ import {
   expectNoHorizontalOverflow,
   expectNoOverlap,
   expectNonBlankRender,
+  hexMapNonBoardMask,
   type LayoutOverlapTarget,
 } from '../helpers/layout';
 
@@ -51,6 +52,45 @@ async function captureRejectionMessage(
     return error instanceof Error ? error.message : String(error);
   }
   throw new Error('Expected the layout assertion to reject, but it resolved');
+}
+
+/** Saturated multi-hue fill: every sample is contrasted and the colours are many. */
+const RAINBOW =
+  'repeating-linear-gradient(45deg, #e74c3c 0px, #f1c40f 20px, #2ecc71 40px, #3498db 60px, #9b59b6 80px, #1abc9c 100px)';
+
+/** A board layer that fills the map with RAINBOW. */
+const RAINBOW_LAYER = `<div style="position:absolute;inset:0;background:${RAINBOW};"></div>`;
+
+/**
+ * A 40x20 patch of ten 2px rows, each a different saturated colour. The
+ * helper samples every 8th pixel of a 400px-wide screenshot, so the patch
+ * gives 5 columns x 20 rows = 100 contrasted samples and 10 + 1 colours:
+ * between the 40 and 150 bars.
+ */
+const STRIPED_PATCH = `<div style="position:absolute;left:0;top:0;width:40px;height:20px;background:repeating-linear-gradient(180deg, #e74c3c 0 2px, #e67e22 2px 4px, #f1c40f 4px 6px, #2ecc71 6px 8px, #1abc9c 8px 10px, #3498db 10px 12px, #9b59b6 12px 14px, #e84393 14px 16px, #00cec9 16px 18px, #6c5ce7 18px 20px);"></div>`;
+
+/** A full-width control row marked like the map's own (`data-map-fit-inset`). */
+const FIT_INSET_STRIP = `<div data-testid="zoom-controls" data-map-fit-inset style="position:absolute;left:0;bottom:0;width:400px;height:60px;background:${RAINBOW};"></div>`;
+
+/**
+ * A 400x300 stand-in for the map's `hex-map-container`: a flat light
+ * background, a camera layer holding `board` (blank when omitted), then
+ * `overlays` on top. `outside` is page content placed before the container.
+ */
+function hexMapFixture({
+  board = '',
+  overlays = '',
+  outside = '',
+}: {
+  readonly board?: string;
+  readonly overlays?: string;
+  readonly outside?: string;
+}): string {
+  return fixtureDocument(`${outside}
+<div data-testid="hex-map-container" style="position:relative;width:400px;height:300px;overflow:hidden;background:#f1f5f9;">
+  <div data-testid="map-camera-layer" style="position:absolute;inset:0;">${board}</div>
+  ${overlays}
+</div>`);
 }
 
 test.describe('Layout sweep helpers self-test', () => {
@@ -283,6 +323,162 @@ test.describe('Layout sweep helpers self-test', () => {
         page.getByTestId('rainbow-canvas'),
         'multi-color fixture',
       );
+    });
+
+    test('passes a blank board with unmasked high-contrast chrome inside the locator (the false pass a mask fixes)', async ({
+      page,
+    }) => {
+      await page.setContent(hexMapFixture({ overlays: FIT_INSET_STRIP }));
+
+      await expectNonBlankRender(
+        page.getByTestId('hex-map-container'),
+        'blank board, unmasked chrome',
+      );
+    });
+
+    test('fails a blank board once the chrome inside the locator is masked', async ({
+      page,
+    }) => {
+      await page.setContent(hexMapFixture({ overlays: FIT_INSET_STRIP }));
+
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(
+          page.getByTestId('hex-map-container'),
+          'blank board, masked chrome',
+          { mask: [page.getByTestId('zoom-controls')] },
+        ),
+      );
+
+      expect(message).toContain('blank board, masked chrome');
+    });
+
+    test('passes a rendered board with the chrome masked', async ({ page }) => {
+      await page.setContent(
+        hexMapFixture({ board: RAINBOW_LAYER, overlays: FIT_INSET_STRIP }),
+      );
+
+      await expectNonBlankRender(
+        page.getByTestId('hex-map-container'),
+        'rendered board, masked chrome',
+        { mask: [page.getByTestId('zoom-controls')] },
+      );
+    });
+
+    test('fails a 100-contrasted-pixel render at the default bar of 150', async ({
+      page,
+    }) => {
+      await page.setContent(hexMapFixture({ board: STRIPED_PATCH }));
+
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(
+          page.getByTestId('hex-map-container'),
+          'small patch, default bar',
+        ),
+      );
+
+      expect(message).toContain('small patch, default bar');
+    });
+
+    test('passes the same render with minContrastedPixels: 40', async ({
+      page,
+    }) => {
+      await page.setContent(hexMapFixture({ board: STRIPED_PATCH }));
+
+      await expectNonBlankRender(
+        page.getByTestId('hex-map-container'),
+        'small patch, bar 40',
+        { minContrastedPixels: 40 },
+      );
+    });
+
+    test('fails a masked blank board with many grey levels on contrast alone (the mask adds no contrast)', async ({
+      page,
+    }) => {
+      // A grey gradient has more than 8 colours but no channel spread, so the
+      // colour-count check passes and only the contrast count can reject it.
+      // A contrasted mask colour would make this pass.
+      await page.setContent(
+        hexMapFixture({
+          board:
+            '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#202020,#e0e0e0);"></div>',
+          overlays: FIT_INSET_STRIP,
+        }),
+      );
+
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(
+          page.getByTestId('hex-map-container'),
+          'grey blank, masked',
+          { mask: [page.getByTestId('zoom-controls')] },
+        ),
+      );
+
+      expect(message).toContain('visible terrain/token/overlay contrast');
+    });
+  });
+
+  test.describe('hexMapNonBoardMask', () => {
+    test('masks the map overlays and the app top bar, so a blank board fails', async ({
+      page,
+    }) => {
+      await page.setContent(
+        hexMapFixture({
+          overlays: `${FIT_INSET_STRIP}
+            <div data-testid="mp-legend" style="position:absolute;left:8px;top:8px;width:135px;height:180px;background:${RAINBOW};"></div>
+            <div data-testid="hex-movement-tooltip" style="position:absolute;left:180px;top:100px;width:200px;height:30px;background:${RAINBOW};"></div>`,
+          outside: `<header data-testid="app-top-bar" style="position:fixed;left:0;top:0;width:400px;height:40px;z-index:10;background:${RAINBOW};"></header>`,
+        }),
+      );
+      const container = page.getByTestId('hex-map-container');
+      const mask = hexMapNonBoardMask(container);
+
+      // Unmasked, the chrome alone passes: today's false pass.
+      await expectNonBlankRender(container, 'blank board, unmasked');
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(container, 'blank board, hexMapNonBoardMask', {
+          mask,
+        }),
+      );
+
+      expect(message).toContain('blank board, hexMapNonBoardMask');
+    });
+
+    test('masks a shown minimap', async ({ page }) => {
+      await page.setContent(
+        hexMapFixture({
+          overlays: `<div data-testid="minimap" style="position:absolute;right:8px;top:8px;width:200px;height:200px;background:${RAINBOW};"></div>`,
+        }),
+      );
+      const container = page.getByTestId('hex-map-container');
+      const mask = hexMapNonBoardMask(container);
+
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(container, 'blank board, shown minimap', {
+          mask,
+        }),
+      );
+
+      expect(message).toContain('blank board, shown minimap');
+    });
+
+    test('leaves a yielded (hidden) minimap unmasked, so the board under its box still counts', async ({
+      page,
+    }) => {
+      // The board's only content sits exactly under the yielded minimap's box.
+      // Playwright masks an element's box even when it is visibility:hidden,
+      // so masking the yielded minimap would blank this board.
+      await page.setContent(
+        hexMapFixture({
+          board: `<div style="position:absolute;right:0;top:0;width:280px;height:220px;background:${RAINBOW};"></div>`,
+          overlays: `${FIT_INSET_STRIP}
+            <div data-testid="minimap" data-minimap-yielded="true" style="position:absolute;right:0;top:0;width:280px;height:220px;visibility:hidden;background:#000;"></div>`,
+        }),
+      );
+      const container = page.getByTestId('hex-map-container');
+
+      await expectNonBlankRender(container, 'board under a yielded minimap', {
+        mask: hexMapNonBoardMask(container),
+      });
     });
   });
 });
