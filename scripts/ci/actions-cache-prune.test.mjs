@@ -9,6 +9,7 @@ import {
   IDLE_HOURS,
   KEEP,
   planPrune,
+  prNumber,
   pruneCaches,
 } from './actions-cache-prune.mjs';
 
@@ -30,8 +31,13 @@ const cache = (key, { ref = MAIN, created, accessed = created } = {}) => ({
 const deletedKeys = (caches, openPrs = new Set()) =>
   planPrune(caches, { now: NOW, openPrs }).map(({ cache: c }) => c.key);
 
-// Every actions/cache key template in every workflow and composite action.
-function cacheKeyTemplates() {
+// The key Nightly B (after 00:00Z on 2026-12-12) must restore.
+const COVERAGE_HASH =
+  '1cad4c4b0540661ce43f92df13f661591e2c09353ad32770677a146529256cc4';
+const NIGHTLY_B_KEY = `Linux-jest-coverage-transform-${COVERAGE_HASH}-20261211`;
+
+// Every actions/cache step in every workflow and composite action.
+function cacheSteps() {
   const files = [
     ...fs
       .readdirSync(path.join(root, '.github/workflows'))
@@ -40,17 +46,33 @@ function cacheKeyTemplates() {
       .readdirSync(path.join(root, '.github/actions'))
       .map((d) => `.github/actions/${d}/action.yml`),
   ].filter((f) => /\.ya?ml$/.test(f) && fs.existsSync(path.join(root, f)));
-  const templates = [];
+  const steps = [];
   for (const file of files) {
     const doc = parse(fs.readFileSync(path.join(root, file), 'utf8'));
     const jobs = doc.jobs ? Object.values(doc.jobs) : [doc.runs ?? {}];
     for (const job of jobs)
-      for (const step of job.steps ?? [])
-        if (/^actions\/cache(\/(save|restore))?@/.test(step.uses ?? ''))
-          templates.push({ file, name: step.name, key: step.with.key });
+      for (const step of job.steps ?? []) {
+        const uses = /^actions\/cache(?:\/(save|restore))?@/.exec(
+          step.uses ?? '',
+        );
+        if (!uses) continue;
+        steps.push({
+          file,
+          name: step.name,
+          key: step.with.key,
+          restores: uses[1] !== 'save',
+          restoreKeys: (step.with['restore-keys'] ?? '')
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean),
+        });
+      }
   }
-  return templates;
+  return steps;
 }
+// Save steps that reuse a restore step's primary key add no template.
+const keyTemplates = () =>
+  cacheSteps().filter((s) => !s.key.includes('cache-primary-key'));
 
 /** Render a key template; `v` picks the values that may differ between saves. */
 function render(template, v) {
@@ -60,7 +82,7 @@ function render(template, v) {
     if (expr === 'github.run_id') return v.run;
     if (expr === 'github.sha') return v.sha;
     if (expr === 'matrix.shard') return v.shard;
-    if (expr.includes("'pr' || 'main'")) return 'main';
+    if (expr.includes("'pr' || 'main'")) return v.side ?? 'main';
     if (expr === 'runner.os') return 'Linux';
     return 'fixed';
   });
@@ -73,10 +95,79 @@ const A = {
   shard: '1',
 };
 
+/**
+ * A cache listing as the workflows write it: every key template saved on
+ * main on three days (the first under an older lockfile hash, the last on
+ * 2026-12-11 21:53Z like Nightly A), for every shard; result seeds also on an
+ * open PR (7) and a closed one (8).
+ */
+function workflowListing() {
+  const saves = [
+    {
+      hash: 'c'.repeat(64),
+      day: '20261209',
+      run: '48500000001',
+      sha: '3'.repeat(40),
+      created: Date.parse('2026-12-09T10:00:00Z'),
+      accessed: Date.parse('2026-12-10T09:00:00Z'),
+    },
+    {
+      hash: COVERAGE_HASH,
+      day: '20261210',
+      run: '48700000001',
+      sha: '4'.repeat(40),
+      created: Date.parse('2026-12-10T10:00:00Z'),
+      accessed: Date.parse('2026-12-11T20:00:00Z'),
+    },
+    {
+      hash: COVERAGE_HASH,
+      day: '20261211',
+      run: '48879456032',
+      sha: '5'.repeat(40),
+      created: Date.parse('2026-12-11T21:53:13Z'),
+    },
+  ];
+  const listing = new Map();
+  const add = (key, ref, { created, accessed }) => {
+    const id = `${ref}\n${key}`;
+    if (!listing.has(id))
+      listing.set(id, cache(key, { ref, created, accessed }));
+  };
+  for (const t of keyTemplates())
+    for (const shard of ['1', '2', '3', '4'])
+      saves.forEach((s, i) => {
+        add(render(t.key, { ...s, shard }), MAIN, s);
+        if (t.key.includes("'pr' || 'main'"))
+          for (const pr of ['7', '8'])
+            add(
+              render(t.key, { ...s, shard, side: 'pr', run: `${s.run}${pr}` }),
+              `refs/pull/${pr}/merge`,
+              { created: s.created + (i + 1) * 60e3, accessed: s.accessed },
+            );
+      });
+  return [...listing.values()];
+}
+const OPEN = new Set(['7']);
+
+/** What a restore picks: the exact key, else the newest per prefix in order. */
+function restorePick(listing, scope, key, restoreKeys) {
+  for (const ref of scope) {
+    const own = listing.filter((c) => c.ref === ref);
+    const exact = own.find((c) => c.key === key);
+    if (exact) return exact;
+  }
+  for (const prefix of restoreKeys)
+    for (const ref of scope) {
+      const hits = listing
+        .filter((c) => c.ref === ref && c.key.startsWith(prefix))
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      if (hits.length) return hits[0];
+    }
+  return null;
+}
+
 test('every cache key that changes per day, run, commit or lockfile keeps its family', () => {
-  const templates = cacheKeyTemplates().filter(
-    (t) => !t.key.includes('cache-primary-key'),
-  );
+  const templates = keyTemplates();
   assert.ok(templates.length >= 20, `found ${templates.length} cache steps`);
   const covered = new Set();
   for (const t of templates) {
@@ -128,6 +219,7 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
       `Linux-storybook-${h('8')}-${'1'.repeat(40)}`,
       `Linux-storybook-${h('8')}-${'2'.repeat(40)}`,
     ],
+    [NIGHTLY_B_KEY, `Linux-jest-coverage-transform-${COVERAGE_HASH}-20261212`],
   ];
   for (const [a, b] of same) assert.equal(cacheFamily(a), cacheFamily(b));
   const apart = [
@@ -135,10 +227,7 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
       `Linux-jest-transform-${h('1')}-unit-1-20261211`,
       `Linux-jest-transform-${h('1')}-unit-2-20261211`,
     ],
-    [
-      `Linux-jest-transform-${h('1')}-unit-1-20261211`,
-      `Linux-jest-coverage-transform-${h('1')}-20261211`,
-    ],
+    [`Linux-jest-transform-${COVERAGE_HASH}-unit-1-20261211`, NIGHTLY_B_KEY],
     [
       'Linux-jest-results-unit-1-main-48877375166',
       'Linux-jest-results-unit-1-pr-48877375166',
@@ -153,6 +242,102 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
     ],
   ];
   for (const [a, b] of apart) assert.notEqual(cacheFamily(a), cacheFamily(b));
+});
+
+// Rule 1: main's newest entry of every key family is never deleted.
+test('rule 1: never deletes the newest entry of any key family on main', () => {
+  const listing = workflowListing();
+  const doomed = new Set(
+    planPrune(listing, { now: NOW, openPrs: OPEN }).map((d) => d.cache.id),
+  );
+  assert.ok(doomed.size > 0, 'the fixture has superseded entries');
+  const newest = new Map();
+  for (const c of listing.filter((c) => c.ref === MAIN)) {
+    const family = cacheFamily(c.key);
+    const best = newest.get(family);
+    if (!best || Date.parse(c.created_at) > Date.parse(best.created_at))
+      newest.set(family, c);
+  }
+  assert.ok(newest.size >= 20);
+  for (const [family, c] of newest)
+    assert.ok(!doomed.has(c.id), `deletes main's newest ${family}`);
+});
+
+// Rule 2: whatever a current workflow restore would pick today stays.
+test('rule 2: never deletes a key any current restore (exact key or restore-keys) picks today', () => {
+  const listing = workflowListing();
+  const coverage = listing.find((c) => c.key === NIGHTLY_B_KEY);
+  assert.ok(coverage, 'the fixture holds the Nightly B coverage key');
+  assert.equal(coverage.created_at, '2026-12-11T21:53:13.000Z');
+  const doomed = new Set(
+    planPrune(listing, { now: NOW, openPrs: OPEN }).map((d) => d.cache.id),
+  );
+  const restores = cacheSteps().filter((s) => s.restores);
+  assert.ok(restores.length >= 15, `found ${restores.length} restore steps`);
+  const picked = new Set();
+  // Today's runs on main and on open PR 7: the 20261211 key (main pushes
+  // tonight) and 20261212 (Nightly B after midnight), current lockfile hash.
+  for (const day of ['20261211', '20261212'])
+    for (const s of restores)
+      for (const shard of ['1', '2', '3', '4'])
+        for (const [scope, side] of [
+          [[MAIN], 'main'],
+          [['refs/pull/7/merge', MAIN], 'pr'],
+        ]) {
+          const v = {
+            hash: COVERAGE_HASH,
+            day,
+            run: '49000000001',
+            sha: '6'.repeat(40),
+            shard,
+            side,
+          };
+          const pick = restorePick(
+            listing,
+            scope,
+            render(s.key, v),
+            s.restoreKeys.map((k) => render(k, v)),
+          );
+          if (!pick) continue;
+          picked.add(pick.key);
+          assert.ok(
+            !doomed.has(pick.id),
+            `${s.file} "${s.name}" restores ${pick.ref} ${pick.key}, which is deleted`,
+          );
+        }
+  assert.ok(picked.has(NIGHTLY_B_KEY), 'Nightly B picks the 20261211 key');
+});
+
+// Rule 3: only closed or merged PRs' caches and superseded keys go.
+test('rule 3: deletes only closed-PR caches and keys older than their family newest', () => {
+  const listing = workflowListing();
+  const doomed = planPrune(listing, { now: NOW, openPrs: OPEN });
+  const reasons = new Set();
+  for (const { cache: c, reason } of doomed) {
+    reasons.add(reason);
+    if (reason === 'closed-pr') {
+      const pr = prNumber(c.ref);
+      assert.ok(pr && !OPEN.has(pr), `${c.ref} is not a closed PR`);
+      continue;
+    }
+    assert.equal(reason, 'superseded');
+    const newer = listing.some(
+      (o) =>
+        o.ref === c.ref &&
+        cacheFamily(o.key) === cacheFamily(c.key) &&
+        Date.parse(o.created_at) > Date.parse(c.created_at),
+    );
+    assert.ok(newer, `${c.ref} ${c.key} has no newer entry in its family`);
+  }
+  assert.deepEqual([...reasons].sort(), ['closed-pr', 'superseded']);
+  // Every closed PR entry goes; no open PR newest does.
+  const closed = listing.filter((c) => c.ref === 'refs/pull/8/merge');
+  assert.ok(closed.length > 0);
+  for (const c of closed)
+    assert.ok(
+      doomed.some((d) => d.cache.id === c.id),
+      `keeps ${c.key}`,
+    );
 });
 
 test('per family the newest is kept, the one before it only while used in the last day', () => {
@@ -209,9 +394,8 @@ test('families are per ref: a PR entry never supersedes main, and closed PRs los
 
 test('Nightly B still restores the 2026-12-11 coverage snapshot, before and after it saves', () => {
   // The coverage job is unchanged; this pins that the prune keeps its newest.
-  const coverage =
-    'Linux-jest-coverage-transform-1cad4c4b0540661ce43f92df13f661591e2c09353ad32770677a146529256cc4-';
-  const nightlyA = cache(`${coverage}20261211`, {
+  const coverage = NIGHTLY_B_KEY.replace(/20261211$/, '');
+  const nightlyA = cache(NIGHTLY_B_KEY, {
     created: Date.parse('2026-12-11T21:53:13Z'),
   });
   const older = cache(`${coverage}20261210`, {
@@ -219,7 +403,6 @@ test('Nightly B still restores the 2026-12-11 coverage snapshot, before and afte
     accessed: Date.parse('2026-12-11T21:00:00Z'),
   });
   assert.deepEqual(deletedKeys([older, nightlyA]), []);
-  assert.equal(cacheFamily(`${coverage}20261212`), cacheFamily(nightlyA.key));
   // Nightly B restored A's entry at 00:40, then saved its own at 01:00.
   const restoredByB = {
     ...nightlyA,
@@ -299,10 +482,75 @@ test('the runner pages through every cache, keeps open PRs and deletes only the 
   assert.ok(
     deletes.includes(`DELETE repos/${REPO}/actions/caches/${closed.id}`),
   );
-  assert.deepEqual(
-    { ...result },
-    { listed: 152, planned: 149, deleted: 149, gone: 0, failed: 0 },
-  );
+  const { families, ...counts } = result;
+  assert.deepEqual(counts, {
+    listed: 152,
+    planned: 149,
+    kept: 3,
+    deleted: 149,
+    gone: 0,
+    failed: 0,
+  });
+  assert.deepEqual(families['Linux-jest-results-unit-2-main-<n>'], {
+    kept: 2,
+    keptBytes: 2e6,
+    deleted: 148,
+    deletedBytes: 148e6,
+  });
+});
+
+test('logging: each deletion names key, ref, size and last access; the summary gives per-family and total counts and bytes', async () => {
+  const old = cache(`Linux-npm-${'1'.repeat(64)}`, {
+    created: NOW - 100 * HOUR,
+    accessed: NOW - 99 * HOUR,
+  });
+  const newest = cache(`Linux-npm-${'9'.repeat(64)}`, { created: NOW });
+  const seed = cache('Linux-jest-results-unit-1-pr-48800000077', {
+    ref: 'refs/pull/9/merge',
+    created: NOW,
+    accessed: NOW - 2 * HOUR,
+  });
+  for (const dryRun of [false, true]) {
+    const lines = [];
+    const gh = fakeGh([old, newest, seed]);
+    await pruneCaches(
+      { repo: REPO, dryRun },
+      {
+        request: gh.request,
+        now: NOW,
+        log: (l) => lines.push(l),
+        warn: () => {},
+      },
+    );
+    const verb = dryRun ? 'Would delete' : 'Deleted';
+    for (const c of [old, seed])
+      assert.ok(
+        lines.includes(
+          `${verb} ${c.key} ref=${c.ref} bytes=1000000 last-access=${c.last_accessed_at} (${c === old ? 'superseded' : 'closed-pr'})`,
+        ),
+        `${verb} line for ${c.key}`,
+      );
+    const v = dryRun ? 'would delete' : 'deleted';
+    assert.ok(
+      lines.includes(
+        `Linux-npm-<hash>: ${v} 1 (1000000 B), kept 1 (1000000 B)`,
+      ),
+    );
+    assert.ok(
+      lines.includes(
+        `Linux-jest-results-unit-1-pr-<n>: ${v} 1 (1000000 B), kept 0 (0 B)`,
+      ),
+    );
+    assert.ok(lines.includes(`TOTAL: ${v} 2 (2000000 B), kept 1 (1000000 B)`));
+    assert.equal(
+      lines.at(-1),
+      `3 listed; ${v} 2, kept 1, 0 already gone, 0 failed.`,
+    );
+    assert.equal(
+      gh.calls.filter((c) => c.startsWith('DELETE')).length,
+      dryRun ? 0 : 2,
+    );
+  }
 });
 
 test('404 counts as gone, a rate limit stops the run red, a dry run deletes nothing', async () => {
@@ -339,6 +587,8 @@ test('404 counts as gone, a rate limit stops the run red, a dry run deletes noth
   );
   assert.equal(limited.calls.filter((c) => c.startsWith('DELETE')).length, 1);
   assert.equal(stopped.failed, 1);
+  // The stopped run's unattempted entries stay, and count as kept.
+  assert.equal(stopped.kept, 3);
   const dry = fakeGh(listing);
   const planned = await pruneCaches(
     { repo: REPO, dryRun: true },
@@ -348,18 +598,23 @@ test('404 counts as gone, a rate limit stops the run red, a dry run deletes noth
   assert.ok(!dry.calls.some((c) => c.startsWith('DELETE')));
 });
 
-test('Actions Cache Prune runs on a schedule from main only, with actions:write', () => {
-  const workflow = parse(
-    fs.readFileSync(
-      path.join(root, '.github/workflows/actions-cache-prune.yml'),
-      'utf8',
-    ),
-  );
+test('workflow: off until enabled, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
+  const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
+  const text = fs.readFileSync(file, 'utf8');
+  const workflow = parse(text);
   assert.deepEqual(Object.keys(workflow.on).sort(), [
     'schedule',
     'workflow_dispatch',
   ]);
   assert.deepEqual(workflow.on.schedule, [{ cron: '41 */3 * * *' }]);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs, {
+    dry_run: {
+      description: 'List what would be deleted, delete nothing',
+      type: 'boolean',
+      default: true,
+    },
+  });
+  // Nothing elevated at the workflow level; write only on the one job.
   assert.deepEqual(workflow.permissions, {});
   assert.deepEqual(workflow.concurrency, {
     group: 'actions-cache-prune',
@@ -368,12 +623,17 @@ test('Actions Cache Prune runs on a schedule from main only, with actions:write'
   const jobs = Object.values(workflow.jobs);
   assert.equal(jobs.length, 1);
   const [job] = jobs;
-  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  // Main only; the schedule does nothing until the repository variable is set.
+  assert.equal(
+    job.if,
+    "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ACTIONS_CACHE_PRUNE == 'enabled')",
+  );
   assert.deepEqual(job.permissions, {
     actions: 'write',
     contents: 'read',
     'pull-requests': 'read',
   });
+  assert.doesNotMatch(text, /secrets\./);
   const checkout = job.steps.find((s) =>
     s.uses?.startsWith('actions/checkout'),
   );
@@ -384,14 +644,22 @@ test('Actions Cache Prune runs on a schedule from main only, with actions:write'
     path.join(root, 'scripts/ci/actions-cache-prune.mjs'),
     'utf8',
   );
-  for (const [, file] of source.matchAll(/from '\.\/([^']+)'/g))
-    assert.ok(sparse.includes(`scripts/ci/${file}`), `${file} is checked out`);
+  for (const [, imported] of source.matchAll(/from '\.\/([^']+)'/g))
+    assert.ok(
+      sparse.includes(`scripts/ci/${imported}`),
+      `${imported} is checked out`,
+    );
   const step = job.steps.find((s) =>
     s.run?.includes('actions-cache-prune.mjs'),
   );
+  // A dispatch passes --dry-run unless dry_run is unticked; a schedule run
+  // (only once enabled) deletes.
   assert.equal(
     step.run,
-    'node scripts/ci/actions-cache-prune.mjs --repo "$REPO"',
+    `node scripts/ci/actions-cache-prune.mjs --repo "$REPO" \${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}`,
   );
-  assert.equal(step.env.GH_TOKEN, '${{ github.token }}');
+  assert.deepEqual(step.env, {
+    GH_TOKEN: '${{ github.token }}',
+    REPO: '${{ github.repository }}',
+  });
 });

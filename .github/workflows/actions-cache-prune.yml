@@ -8,11 +8,21 @@ name: Actions Cache Prune
 # weight. scripts/ci/actions-cache-prune.mjs keeps the newest entry of every
 # family (and the one before it while it was used in the last day) and
 # deletes the rest, plus any closed pull request's caches. No PR job changes.
+#
+# Off until enabled: scheduled runs do nothing unless the repository variable
+# ACTIONS_CACHE_PRUNE is `enabled` (gh variable set ACTIONS_CACHE_PRUNE
+# --body enabled). A manual dispatch only lists what it would delete unless
+# dry_run is unticked.
 
 on:
   schedule:
     - cron: '41 */3 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List what would be deleted, delete nothing
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -25,8 +35,9 @@ jobs:
   prune:
     name: Delete unreachable Actions caches
     # Trusted code only: a dispatch from another branch would run that
-    # branch's script with the write token.
-    if: github.ref == 'refs/heads/main'
+    # branch's script with the write token. Scheduled runs wait for the
+    # repository variable.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ACTIONS_CACHE_PRUNE == 'enabled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,8 +54,8 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Delete superseded and closed-PR caches
+      - name: Delete (or list) superseded and closed-PR caches
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: node scripts/ci/actions-cache-prune.mjs --repo "$REPO"
+        run: node scripts/ci/actions-cache-prune.mjs --repo "$REPO" ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}

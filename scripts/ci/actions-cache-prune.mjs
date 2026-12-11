@@ -91,47 +91,81 @@ export async function pruneCaches(
   const open = await listAll(request, `repos/${repo}/pulls?state=open`);
   const openPrs = new Set(open.map((pr) => String(pr.number)));
   const doomed = planPrune(caches, { now, openPrs });
-  let deleted = 0,
-    bytes = 0,
-    gone = 0,
-    failed = 0;
+  const outcome = new Map();
   for (const { cache, reason } of doomed) {
+    const entry =
+      `${cache.key} ref=${cache.ref} bytes=${cache.size_in_bytes}` +
+      ` last-access=${cache.last_accessed_at} (${reason})`;
     if (dryRun) {
-      log(`Would delete (${reason}) ${cache.ref} ${cache.key}`);
+      outcome.set(cache.id, 'deleted');
+      log(`Would delete ${entry}`);
       continue;
     }
     try {
       await request(`repos/${repo}/actions/caches/${cache.id}`, {
         method: 'DELETE',
       });
-      deleted++;
-      bytes += cache.size_in_bytes ?? 0;
+      outcome.set(cache.id, 'deleted');
+      log(`Deleted ${entry}`);
     } catch (error) {
       // 404: evicted, or deleted by PR Cache Cleanup, after the listing.
       if (error.status === 404) {
-        gone++;
+        outcome.set(cache.id, 'gone');
+        log(`Already gone ${entry}`);
         continue;
       }
-      failed++;
-      warn(`Could not delete cache ${cache.id} ${cache.key}: ${error.message}`);
+      outcome.set(cache.id, 'failed');
+      warn(`Could not delete ${entry}: ${error.message}`);
       // The token's hourly budget is spent; the next run deletes the rest.
       if (/rate limit/i.test(error.message)) break;
     }
   }
-  const total = caches.reduce((sum, c) => sum + (c.size_in_bytes ?? 0), 0);
+  const families = new Map();
+  const count = { kept: 0, deleted: 0, gone: 0, failed: 0 };
+  for (const cache of caches) {
+    const state = outcome.get(cache.id) ?? 'kept';
+    count[state]++;
+    // A failed delete leaves the entry in place: it counts as kept.
+    const column = state === 'deleted' ? 'deleted' : 'kept';
+    if (state === 'gone') continue;
+    const family = cacheFamily(cache.key);
+    const row = families.get(family) ?? {
+      kept: 0,
+      keptBytes: 0,
+      deleted: 0,
+      deletedBytes: 0,
+    };
+    row[column]++;
+    row[`${column}Bytes`] += cache.size_in_bytes ?? 0;
+    families.set(family, row);
+  }
+  const verb = dryRun ? 'would delete' : 'deleted';
+  const rows = [...families].sort(
+    (a, b) => b[1].deletedBytes - a[1].deletedBytes,
+  );
+  const total = rows.reduce(
+    (sum, [, r]) => ({
+      kept: sum.kept + r.kept,
+      keptBytes: sum.keptBytes + r.keptBytes,
+      deleted: sum.deleted + r.deleted,
+      deletedBytes: sum.deletedBytes + r.deletedBytes,
+    }),
+    { kept: 0, keptBytes: 0, deleted: 0, deletedBytes: 0 },
+  );
+  log(`\nSummary per key family (${verb} / kept, count and bytes):`);
+  for (const [family, r] of [...rows, ['TOTAL', total]])
+    log(
+      `${family}: ${verb} ${r.deleted} (${r.deletedBytes} B), kept ${r.kept} (${r.keptBytes} B)`,
+    );
   log(
-    `${caches.length} cache(s), ${(total / 1e6).toFixed(1)} MB listed; ` +
-      (dryRun
-        ? `would delete ${doomed.length}.`
-        : `deleted ${deleted} (${(bytes / 1e6).toFixed(1)} MB) of ${doomed.length}, ${gone} already gone` +
-          `${failed ? `, ${failed} failed` : ''}.`),
+    `${caches.length} listed; ${verb} ${count.deleted}, kept ${count.kept}` +
+      `, ${count.gone} already gone, ${count.failed} failed.`,
   );
   return {
     listed: caches.length,
     planned: doomed.length,
-    deleted,
-    gone,
-    failed,
+    ...count,
+    families: Object.fromEntries(families),
   };
 }
 
