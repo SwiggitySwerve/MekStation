@@ -99,40 +99,44 @@ describe('catalog infantry record-sheet weapons', () => {
   });
 });
 
-function thrown(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return undefined;
+function infantry(data: ReturnType<RecordSheetService['extractData']>) {
+  if (data.unitType !== 'infantry') throw new Error('Expected infantry data');
+  return data;
 }
 
 describe('unresolvable infantry weapons', () => {
-  it('refuses an unknown primary weapon id instead of printing zeros', () => {
-    expect(
-      thrown(() =>
-        service.extractData({ ...identity, primaryWeaponId: 'no-such-weapon' }),
-      ),
-    ).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
-      message: expect.stringContaining('no-such-weapon'),
+  it('names an unknown primary weapon id and prints no damage for it', () => {
+    const data = infantry(
+      service.extractData({ ...identity, primaryWeaponId: 'no-such-weapon' }),
+    );
+    expect(data.primaryWeapon).toEqual({
+      name: 'no-such-weapon',
+      damage: '-',
+      unresolved:
+        "Infantry weapon 'no-such-weapon' is not an editor or catalog infantry weapon",
     });
+    const { texts, notes } = bindInfantry(data);
+    expect(texts.damage_1).toBe('-');
+    expect(texts.damage_30).toBe('-');
+    expect(notes).toEqual([data.primaryWeapon.unresolved]);
   });
 
-  it('refuses an unknown secondary weapon name', () => {
-    expect(
-      thrown(() =>
-        service.extractData({
-          ...identity,
-          primaryWeaponId: 'inf-rifle',
-          secondaryWeapon: 'Phaser',
-          secondaryWeaponCount: 1,
-        }),
-      ),
-    ).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
-      message: expect.stringContaining('Phaser'),
+  it('names an unknown secondary weapon and prints no damage row', () => {
+    const data = infantry(
+      service.extractData({
+        ...identity,
+        primaryWeaponId: 'inf-rifle',
+        secondaryWeapon: 'Phaser',
+        secondaryWeaponCount: 1,
+      }),
+    );
+    expect(data.secondaryWeapons[0]).toMatchObject({
+      name: 'Phaser',
+      damage: '-',
+      unresolved: expect.stringContaining("'Phaser'"),
     });
+    expect(data.secondaryWeapons[0].infantryDamage).toBeUndefined();
+    expect(computeDamagePerTrooper(data)).toBeUndefined();
+    expect(bindInfantry(data).texts.damage_1).toBe('-');
   });
 });

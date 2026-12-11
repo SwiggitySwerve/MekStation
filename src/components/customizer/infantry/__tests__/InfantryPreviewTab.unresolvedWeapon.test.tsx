@@ -140,4 +140,39 @@ describe('Infantry editor with an unresolvable weapon', () => {
     });
     expect(sheet.primaryWeapon.unresolved).toBeUndefined();
   });
+
+  it('prints a catalog weapon BV cannot price without its source, BV unavailable', async () => {
+    const service = getRecordSheetService();
+    const renderPreview = jest
+      .spyOn(service, 'renderPreview')
+      .mockResolvedValue(undefined);
+    // A catalog unit's weapon whose library source was dropped.
+    const store = createInfantryStore({
+      ...createDefaultInfantryState({ chassis: 'Imported Platoon' }),
+      primaryWeapon: 'InfantryAssaultRifle',
+      primaryWeaponId: 'infantryassaultrifle',
+    });
+
+    render(
+      <CustomizerConfirmationProvider
+        scope={{ unitId: store.getState().id, unitType: 'Infantry' }}
+      >
+        <InfantryCustomizer store={store} initialTab="preview" />
+      </CustomizerConfirmationProvider>,
+    );
+
+    expect(store.getState().bvBreakdown).toBeUndefined();
+    expect(store.getState().bvUnavailableReason).toBe(
+      "Infantry weapon 'infantryassaultrifle' / 'InfantryAssaultRifle' has no editor damage divisor; catalog weapons are priced from source facts",
+    );
+    await waitFor(() => expect(renderPreview).toHaveBeenCalled());
+    const sheet = infantrySheet(renderPreview.mock.calls[0][1]);
+    expect(sheet.header.battleValue).toBeUndefined();
+    // InfantryRifleAutoRifleWeapon.java (48fcb2f64): 0.52, ranges 1/2/3.
+    expect(sheet.primaryWeapon).toMatchObject({
+      infantryDamage: 0.52,
+      longRange: 3,
+    });
+    expect(bindInfantry(sheet).texts.bv).toBe('unavailable');
+  });
 });
