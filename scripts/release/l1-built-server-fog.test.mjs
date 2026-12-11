@@ -532,3 +532,25 @@ test('the flip fixture refuses a lobby match and a flip that would touch the jou
     /touched the event journal/,
   );
 });
+
+test('the fog-off watcher socket is left to the stop, and both watchers register again after the flip restart', () => {
+  const source = fs.readFileSync(
+    new URL('./l1-built-server-fog-cases.mjs', import.meta.url),
+    'utf8',
+  );
+  const observe = source.slice(
+    source.indexOf('async function observeFogOff'),
+    source.indexOf('/** Stopped-server lineage'),
+  );
+  assert.doesNotMatch(observe, /spectator\.close\(\)/);
+  const run = source.slice(source.indexOf('export async function runFogCases'));
+  const restart = run.indexOf('await ctx.restart();');
+  const again = [
+    run.indexOf('await registerAgain(ctx, control);'),
+    run.indexOf('await registerAgain(ctx, target);'),
+  ];
+  const members = run.indexOf(
+    'for (const [name, who] of Object.entries(members))',
+  );
+  assert.ok(restart > 0 && again.every((i) => i > restart && i < members));
+});
