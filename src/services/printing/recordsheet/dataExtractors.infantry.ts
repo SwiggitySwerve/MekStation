@@ -21,9 +21,10 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 import { findFieldGunById } from '@/utils/construction/infantry/fieldGuns';
 import {
-  findWeaponById,
-  INFANTRY_WEAPON_TABLE,
-} from '@/utils/construction/infantry/weaponTable';
+  resolveInfantryWeapon,
+  UnresolvedInfantryWeaponError,
+  type IResolvedInfantryWeapon,
+} from '@/utils/construction/infantry/infantryWeaponResolver';
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
@@ -54,7 +55,7 @@ type InfantryWeaponObjectInput = Partial<IInfantryWeaponSheet> & {
   readonly weaponId?: string;
 };
 
-type InfantryWeaponCatalogEntry = ReturnType<typeof findWeapon>;
+type InfantryWeaponCatalogEntry = IResolvedInfantryWeapon | undefined;
 
 const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
   new Map([
@@ -134,16 +135,36 @@ function platoonSizeFromComposition(
   return fallback ?? composition.squads * composition.troopersPerSquad;
 }
 
-function findWeapon(raw: InfantryWeaponInput | undefined, id?: string) {
+/**
+ * No reference at all is no weapon. A reference the resolver refuses comes
+ * back as its named error, so the sheet can mark the field instead of failing.
+ */
+function findWeapon(
+  raw: InfantryWeaponInput | undefined,
+  id?: string,
+): InfantryWeaponCatalogEntry | UnresolvedInfantryWeaponError {
   const explicitId =
     id ??
     (typeof raw === 'object' && raw !== null
       ? (raw.id ?? raw.weaponId)
       : undefined);
-  if (explicitId) return findWeaponById(explicitId);
-
   const name = typeof raw === 'string' ? raw : raw?.name;
-  return INFANTRY_WEAPON_TABLE.find((w) => w.name === name);
+  if (!explicitId && !name) return undefined;
+  try {
+    return resolveInfantryWeapon({ id: explicitId, name });
+  } catch (error) {
+    if (error instanceof UnresolvedInfantryWeaponError) return error;
+    throw error;
+  }
+}
+
+/** Editor facts of a resolved weapon; none for a catalog or unresolved one. */
+function editorOf(
+  found: ReturnType<typeof findWeapon>,
+): IResolvedInfantryWeapon['editor'] {
+  return found instanceof UnresolvedInfantryWeaponError
+    ? undefined
+    : found?.editor;
 }
 
 function buildWeaponSheet(
@@ -152,19 +173,27 @@ function buildWeaponSheet(
   fallbackName: string,
 ): IInfantryWeaponSheet {
   const catalog = findWeapon(raw, id);
+  if (catalog instanceof UnresolvedInfantryWeaponError) {
+    const { reference } = catalog;
+    return {
+      name: reference.name || reference.id || fallbackName,
+      damage: '-',
+      unresolved: catalog.message,
+    };
+  }
   const objectRaw = weaponObjectInput(raw);
 
   return {
     name: resolveWeaponName(raw, objectRaw, catalog, fallbackName),
     damage: resolveWeaponDamage(objectRaw, catalog),
     infantryDamage: resolveInfantryDamage(objectRaw, catalog),
-    minimumRange: objectRaw?.minimumRange ?? 0,
-    shortRange: objectRaw?.shortRange ?? catalog?.rangeShort ?? 0,
-    mediumRange: objectRaw?.mediumRange ?? catalog?.rangeMedium ?? 0,
-    longRange: objectRaw?.longRange ?? catalog?.rangeLong ?? 0,
-    ammoType: objectRaw?.ammoType ?? catalog?.ammoType,
-    heat: objectRaw?.heat ?? catalog?.heat,
-    special: objectRaw?.special ?? catalog?.special,
+    minimumRange: objectRaw?.minimumRange ?? catalog?.minimumRange ?? 0,
+    shortRange: objectRaw?.shortRange ?? catalog?.shortRange ?? 0,
+    mediumRange: objectRaw?.mediumRange ?? catalog?.mediumRange ?? 0,
+    longRange: objectRaw?.longRange ?? catalog?.longRange ?? 0,
+    ammoType: objectRaw?.ammoType ?? catalog?.editor?.ammoType,
+    heat: objectRaw?.heat ?? catalog?.editor?.heat,
+    special: objectRaw?.special ?? catalog?.editor?.special,
   };
 }
 
@@ -191,8 +220,8 @@ function resolveWeaponDamage(
   const rawDamage = objectRaw?.damage;
   return rawDamage !== undefined
     ? String(rawDamage)
-    : catalog
-      ? `1/${catalog.damageDivisor}`
+    : catalog?.editor
+      ? `1/${catalog.editor.damageDivisor}`
       : '-';
 }
 
@@ -212,7 +241,8 @@ function buildSecondaryWeapons(
       const catalog = findWeapon(raw, raw.id ?? raw.weaponId);
       return {
         ...weapon,
-        perTrooperRatio: raw.perTrooperRatio ?? catalog?.secondaryRatio ?? 4,
+        perTrooperRatio:
+          raw.perTrooperRatio ?? editorOf(catalog)?.secondaryRatio ?? 4,
         count: raw.count,
       };
     });
@@ -230,7 +260,7 @@ function buildSecondaryWeapons(
   return [
     {
       ...weapon,
-      perTrooperRatio: catalog?.secondaryRatio ?? 4,
+      perTrooperRatio: editorOf(catalog)?.secondaryRatio ?? 4,
       count: unit.secondaryWeaponCount,
     },
   ];
