@@ -29,6 +29,7 @@ import { computeProtoStructure } from '@/utils/construction/protomech';
 
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
+import { formatSheetBattleValue } from '../battleValueText';
 import { PROTOMECH_TEMPLATE_IDS } from '../templateElementIds';
 
 /**
@@ -160,7 +161,7 @@ export function bindProtoMech(
     [PROTOMECH_TEMPLATE_IDS.techBase]: header.techBase,
     [PROTOMECH_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [PROTOMECH_TEMPLATE_IDS.role]: header.role ?? '',
-    [PROTOMECH_TEMPLATE_IDS.bv]: header.battleValue.toLocaleString(),
+    [PROTOMECH_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [PROTOMECH_TEMPLATE_IDS.mpWalk]: String(data.walkMP),
     [PROTOMECH_TEMPLATE_IDS.mpJump]: String(data.jumpMP),
   };

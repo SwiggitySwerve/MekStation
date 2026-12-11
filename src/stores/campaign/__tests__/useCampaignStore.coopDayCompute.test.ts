@@ -50,6 +50,7 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { COOP_ADVANCE_TIMEOUT_MS } from '@/stores/campaign/useCampaignStore.dayActions';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotAwardSavesForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
@@ -465,6 +466,7 @@ function resetWorld(): void {
   _resetBuiltinRegistration();
   useCampaignRosterStore.setState({ campaignId: null, units: [], pilots: [] });
   usePilotStore.setState({ pilots: [], error: null });
+  resetPilotAwardSavesForTests();
   clientSafeStorage.removeItem('campaign-store');
   toast.mockClear();
   throwMode = 'never';

@@ -231,6 +231,7 @@ export function MultiUnitTabs({
     closeLoadDialog,
     openExportDialog,
     closeExportDialog,
+    setExportKeepOpen,
     openImportDialog,
     closeImportDialog,
     openSaveDialog,
@@ -383,12 +384,20 @@ export function MultiUnitTabs({
           key={`export:${exportSession.tabId}:${exportSession.seq}`}
           isOpen
           onClose={closeExportDialog}
+          onKeepOpenChange={setExportKeepOpen}
           contentType="unit"
           content={exportSession.data}
           onExportComplete={() => {
             showToast({
               message: 'Unit exported successfully',
               variant: 'success',
+            });
+          }}
+          onExportCancelled={() => {
+            showToast({
+              message:
+                'Export cancelled: you left the page before signing finished',
+              variant: 'warning',
             });
           }}
         />

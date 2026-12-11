@@ -8,6 +8,7 @@ import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { parseStructure } from './MTFParser.components';
 import { mapConfiguration } from './MTFParser.mapping';
 import { appendSourceWeapons } from './MTFParser.sourceEquipment';
+import { MtfNumberFormatError, parseMtfInteger } from './MTFParser.types';
 import {
   generateUnitId,
   mapArmorType,
@@ -85,8 +86,14 @@ export class MTFParserService {
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
       const heatSinks = parseHeatSinks(lines);
-      const walkMP = parseInt(parseField(lines, 'walk mp') || '0', 10);
-      const jumpMP = parseInt(parseField(lines, 'jump mp') || '0', 10);
+      const walkMP = parseMtfInteger(
+        parseField(lines, 'walk mp') || '0',
+        'walk mp',
+      );
+      const jumpMP = parseMtfInteger(
+        parseField(lines, 'jump mp') || '0',
+        'jump mp',
+      );
       const armor = parseArmor(lines);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);
@@ -172,7 +179,7 @@ export class MTFParserService {
         rulesLevel,
         era,
         year: header.year,
-        tonnage: parseInt(mass || '0', 10),
+        tonnage: parseMtfInteger(mass || '0', 'mass'),
         engine: {
           type: engineType,
           rating: engine.rating,
@@ -230,7 +237,9 @@ export class MTFParserService {
         warnings,
       };
     } catch (e) {
-      errors.push(`Parse error: ${e}`);
+      errors.push(
+        e instanceof MtfNumberFormatError ? e.message : `Parse error: ${e}`,
+      );
       return { success: false, errors, warnings };
     }
   }

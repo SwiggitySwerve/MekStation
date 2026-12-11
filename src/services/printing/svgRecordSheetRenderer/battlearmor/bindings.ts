@@ -26,6 +26,7 @@ import type { IBattleArmorRecordSheetData } from '@/types/printing';
 import type { BattleArmorTrooperPips } from '../pipEngine';
 import type { TextBindings } from '../templateRecordSheetRenderer';
 
+import { formatSheetBattleValue } from '../battleValueText';
 import {
   BATTLEARMOR_MAX_TROOPERS,
   BATTLEARMOR_TEMPLATE_IDS,
@@ -152,7 +153,7 @@ export function bindBattleArmor(
   const texts: Record<string, string> = {
     [BATTLEARMOR_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
     [BATTLEARMOR_TEMPLATE_IDS.role]: header.role ?? '',
-    [BATTLEARMOR_TEMPLATE_IDS.bv]: header.battleValue.toLocaleString(),
+    [BATTLEARMOR_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [BATTLEARMOR_TEMPLATE_IDS.squad]: `BATTLE ARMOR: ${squadName(data.squadSize)} 1`,
     [BATTLEARMOR_TEMPLATE_IDS.mpWalk]: String(data.walkMP),
   };

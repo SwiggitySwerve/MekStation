@@ -18,6 +18,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
+import { cacheStorageMatch } from './serviceWorkerCacheStorage.test-helpers';
+
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 const ORIGIN = 'http://127.0.0.1:3642';
 
@@ -134,24 +136,8 @@ function workerHarness(build: string | null) {
     open: jest.fn(async (name: string) => cacheNamed(name)),
     keys: jest.fn(async () => [...named.keys()]),
     delete: jest.fn(async (name: string) => named.delete(name)),
-    // Like CacheStorage.match: a named lookup reads only that cache and never
-    // creates it; without a name, every cache is searched in order. The other
-    // options (ignoreVary) reach the per-cache lookup, as in the spec.
-    match: jest.fn(
-      async (
-        req: FakeRequest,
-        options?: { cacheName?: string; ignoreVary?: boolean },
-      ) => {
-        const { cacheName, ...matchOptions } = options ?? {};
-        if (cacheName !== undefined) {
-          return named.get(cacheName)?.match(req, matchOptions);
-        }
-        for (const entry of named.values()) {
-          const found = await entry.match(req, matchOptions);
-          if (found) return found;
-        }
-        return undefined;
-      },
+    match: jest.fn((req: FakeRequest, options?: MultiCacheQueryOptions) =>
+      cacheStorageMatch(named, req, options),
     ),
   };
   const network = jest.fn<Promise<FakeResponse>, [FakeRequest]>();

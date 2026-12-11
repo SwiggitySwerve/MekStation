@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 import type {
   IExportResult,
@@ -87,6 +87,11 @@ export interface UseVaultExportActions {
   clear: () => void;
 }
 
+const EXPORT_CANCELLED: IExportResult = {
+  success: false,
+  error: { message: 'Export cancelled', cancelled: true },
+};
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -97,6 +102,11 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
   const [error, setError] = useState<string | null>(null);
 
   const isUnlocked = useIdentitySelector((state) => state.isUnlocked);
+
+  // A sign still in flight when the caller unmounts can never hand its bundle
+  // to the user, so it is aborted and reported as cancelled.
+  const signAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => signAbortRef.current?.abort(), []);
 
   /**
    * Export content via server-side signing
@@ -129,6 +139,8 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
 
       setExporting(true);
       setError(null);
+      const abort = new AbortController();
+      signAbortRef.current = abort;
 
       try {
         const response = await fetch('/api/vault/sign', {
@@ -141,9 +153,13 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
             description: options.description,
             tags: options.tags,
           }),
+          signal: abort.signal,
         });
 
         const data = (await response.json()) as SignBundleResponse;
+        if (abort.signal.aborted) {
+          return EXPORT_CANCELLED;
+        }
 
         if (response.ok && data.success && data.bundle) {
           const exportResult: IExportResult = {
@@ -166,6 +182,9 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
           return exportResult;
         }
       } catch (err) {
+        if (abort.signal.aborted) {
+          return EXPORT_CANCELLED;
+        }
         const message = err instanceof Error ? err.message : 'Export failed';
         const exportResult: IExportResult = {
           success: false,
@@ -175,6 +194,9 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
         setResult(exportResult);
         return exportResult;
       } finally {
+        if (signAbortRef.current === abort) {
+          signAbortRef.current = null;
+        }
         setExporting(false);
       }
     },

@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
+import { cacheStorageMatch } from './serviceWorkerCacheStorage.test-helpers';
+
 interface WorkerRequest {
   url: string;
   method: string;
@@ -133,11 +135,12 @@ function workerHarness(
     open: jest.fn(async (name: string) => cacheFor(name)),
     keys: jest.fn(async () => [...storage.keys()]),
     delete: jest.fn(async (name: string) => storage.delete(name)),
-    // Only the named lookup is modelled; like CacheStorage.match, it never
-    // creates the cache.
-    match: jest.fn(
-      async (request: WorkerRequest, { cacheName }: { cacheName: string }) =>
-        storage.has(cacheName) ? cacheFor(cacheName).match(request) : undefined,
+    match: jest.fn((request: WorkerRequest, options?: MultiCacheQueryOptions) =>
+      cacheStorageMatch(
+        new Map([...storage.keys()].map((name) => [name, cacheFor(name)])),
+        request,
+        options,
+      ),
     ),
   };
   const claim = jest.fn(async () => undefined);
@@ -808,6 +811,21 @@ describe('build-scoped chunk caching and deployment', () => {
     const response = await next.dispatch(chunk, 'script', {}, 'old-tab');
     expect(await response?.text()).toBe('CURRENT_BUILD');
     expect(old.storage.has('mekstation-static-build-A')).toBe(false);
+  });
+
+  it("gives an old tab only an old build's copy, never another cache's", async () => {
+    const url = `http://127.0.0.1:3642${chunk}`;
+    const storage: Storage = new Map([
+      ['unrelated-app-cache', new Map([[url, assetResponse('FOREIGN')]])],
+      ['mekstation-static-build-A', new Map()],
+    ]);
+    const next = workerHarness(null, 'build-B', storage, ['old-tab']);
+    await next.lifecycle('activate');
+    const response = await next.dispatch(chunk, 'script', {}, 'old-tab');
+    expect(await response?.text()).toBe('CURRENT_BUILD');
+    expect(next.caches.match).toHaveBeenCalledWith(expect.anything(), {
+      cacheName: 'mekstation-static-build-A',
+    });
   });
 
   it('returns a first-load asset before its cache write finishes', async () => {
