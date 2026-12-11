@@ -162,10 +162,19 @@ function shortestRotation(from: Facing, to: Facing): number {
   return cw - 6;
 }
 
+/**
+ * Turning MP for a ground path: 1 MP per hexside turned, at every direction
+ * change and to `toFacing` at the end (MegaMek `TurnStep.java:76-79`).
+ * `startsAfterStanding`: the unit stood up (GET_UP / CAREFUL_STAND) at the
+ * start of this movement, so turns before its first hex are free
+ * (`TurnStep.java:78` `isHasJustStood`, cleared by the first moving step,
+ * `MoveStep.java:575`).
+ */
 export function calculateGroundPathTurningMpCost(params: {
   readonly path: readonly IHexCoordinate[];
   readonly fromFacing: Facing;
   readonly toFacing: Facing;
+  readonly startsAfterStanding?: boolean;
 }): number {
   const { path, fromFacing, toFacing } = params;
   if (path.length === 0) return 0;
@@ -173,6 +182,7 @@ export function calculateGroundPathTurningMpCost(params: {
   let currentFacing: Facing = fromFacing;
   let currentCoord: IHexCoordinate = path[0];
   let turningMpCost = 0;
+  let turnsAreFree = params.startsAfterStanding === true;
 
   for (let i = 1; i < path.length; i++) {
     const next = path[i];
@@ -180,15 +190,20 @@ export function calculateGroundPathTurningMpCost(params: {
 
     const requiredFacing = facingForHexTransition(currentCoord, next);
     if (requiredFacing !== null) {
-      turningMpCost += Math.abs(
-        shortestRotation(currentFacing, requiredFacing),
-      );
+      if (!turnsAreFree) {
+        turningMpCost += Math.abs(
+          shortestRotation(currentFacing, requiredFacing),
+        );
+      }
       currentFacing = requiredFacing;
     }
 
+    turnsAreFree = false;
     currentCoord = next;
   }
 
-  turningMpCost += Math.abs(shortestRotation(currentFacing, toFacing));
+  if (!turnsAreFree) {
+    turningMpCost += Math.abs(shortestRotation(currentFacing, toFacing));
+  }
   return turningMpCost;
 }

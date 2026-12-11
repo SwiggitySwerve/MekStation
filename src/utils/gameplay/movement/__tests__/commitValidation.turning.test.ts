@@ -1,0 +1,432 @@
+/**
+ * Lock In (`validateCommittedMovement`) prices a supplied ground path's
+ * facing changes through the shared turning owner
+ * (`calculateGroundPathTurningMpCost`), the same rule the projection, the
+ * composer router, `validateMovement` and MoveAI use.
+ *
+ * Pin: MegaMek `TurnStep.java:76-79` charges 1 MP per facing change, free
+ * while jumping; a final facing is more TURN steps, priced the same way.
+ */
+import type { IGameUnit } from '@/types/gameplay';
+
+import { GameSide } from '@/types/gameplay';
+import {
+  advancePhase,
+  createGameSession,
+  declareMovement,
+  hydrateGameSessionFromEvents,
+  replayToSequence,
+  startGame,
+} from '@/utils/gameplay/gameSession';
+
+import {
+  calculateGroundPathTurningMpCost,
+  facingForPathEnd,
+} from '../eventPath';
+import {
+  Facing,
+  MovementType,
+  TerrainType,
+  createHexGrid,
+  deriveReachableHexes,
+  makeUnitAtOrigin,
+  setHex,
+  terrainStringFromFeatures,
+  validateCommittedMovement,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
+  type IUnitGameState,
+} from './reachable.test-helpers';
+
+const N = (n: number): IHexCoordinate => ({ q: 0, r: -n });
+const WATER = terrainStringFromFeatures([
+  { type: TerrainType.Water, level: 1 },
+]);
+
+/** Water at N2 and N3 forces the composed route around them. */
+function detourGrid(): IHexGrid {
+  return setHex(setHex(createHexGrid({ radius: 8 }), N(2), WATER), N(3), WATER);
+}
+
+/** The composer's path for clicks N1 then N4 (row 2.5.27 repro): 5 hexes, 3 turns. */
+const DETOUR_PATH: readonly IHexCoordinate[] = [
+  { q: 0, r: 0 },
+  N(1),
+  { q: 1, r: -2 },
+  { q: 1, r: -3 },
+  { q: 1, r: -4 },
+  N(4),
+];
+
+function lockIn(input: {
+  readonly grid?: IHexGrid;
+  readonly unit?: IUnitGameState;
+  readonly path: readonly IHexCoordinate[];
+  readonly facing?: Facing;
+  readonly movementType: MovementType;
+  readonly capability: IMovementCapability;
+}) {
+  const unit = input.unit ?? makeUnitAtOrigin();
+  return validateCommittedMovement({
+    grid: input.grid ?? createHexGrid({ radius: 8 }),
+    unit,
+    to: input.path[input.path.length - 1],
+    facing: input.facing ?? facingForPathEnd(input.path, unit.facing),
+    movementType: input.movementType,
+    capability: input.capability,
+    path: input.path,
+  });
+}
+
+describe('Lock In charges turning on a supplied path', () => {
+  it('commits the detour at its full 8 MP: 5 hexes + 3 turns (was 5)', () => {
+    const result = lockIn({
+      grid: detourGrid(),
+      path: DETOUR_PATH,
+      movementType: MovementType.Run,
+      capability: { walkMP: 3, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 8 });
+    expect(result.valid && result.path).toEqual(DETOUR_PATH);
+  });
+
+  it('keeps refusing the detour as a Run at 7 MP (the projection path is the detour)', () => {
+    expect(
+      lockIn({
+        grid: detourGrid(),
+        path: DETOUR_PATH,
+        movementType: MovementType.Run,
+        capability: { walkMP: 3, runMP: 7, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 8 });
+  });
+
+  it('refuses a turning detour the projection reaches straight (water at N2)', () => {
+    // Projection to N3: straight through the water, 1 + 2 + 1 = 4 MP, no turns.
+    // Supplied: around the water, 4 terrain MP + 3 turns = 7 MP.
+    const grid = setHex(createHexGrid({ radius: 8 }), N(2), WATER);
+    const path = [{ q: 0, r: 0 }, N(1), { q: 1, r: -2 }, { q: 1, r: -3 }, N(3)];
+
+    expect(
+      lockIn({
+        grid,
+        path,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }),
+    ).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+      mpCost: 7,
+      details:
+        'Committed movement path costs 7 MP including turning +3, but only 4 MP is available',
+    });
+    expect(
+      lockIn({
+        grid,
+        path,
+        movementType: MovementType.Run,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 7 });
+    expect(
+      lockIn({
+        grid,
+        path,
+        movementType: MovementType.Run,
+        capability: { walkMP: 4, runMP: 7, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: true, mpCost: 7 });
+  });
+
+  it('leaves a straight path with no turns unchanged', () => {
+    const result = lockIn({
+      path: [{ q: 0, r: 0 }, N(1), N(2), N(3)],
+      movementType: MovementType.Walk,
+      capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('refuses a two-turn path whose terrain fits but terrain plus turns does not', () => {
+    // N, NE, N: 3 hexes + 2 turns = 5 MP.
+    const path = [{ q: 0, r: 0 }, N(1), { q: 1, r: -2 }, { q: 1, r: -3 }];
+
+    expect(
+      lockIn({
+        path,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }),
+    ).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+      mpCost: 5,
+      details:
+        'Committed movement path costs 5 MP including turning +2, but only 4 MP is available',
+    });
+    expect(
+      lockIn({
+        path,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: true, mpCost: 5 });
+  });
+
+  it('charges the turn to the declared final facing at the destination', () => {
+    const path = [{ q: 0, r: 0 }, N(1), N(2)];
+    const capability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+
+    // Arrive facing North, then turn to South: 2 hexes + 3 turns = 5 MP.
+    expect(
+      lockIn({
+        path,
+        facing: Facing.South,
+        movementType: MovementType.Walk,
+        capability,
+      }),
+    ).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+      mpCost: 5,
+      details:
+        'Committed movement path costs 5 MP including turning +3, but only 4 MP is available',
+    });
+    expect(
+      lockIn({
+        path,
+        facing: Facing.Northeast,
+        movementType: MovementType.Walk,
+        capability,
+      }),
+    ).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('charges a facing change in place', () => {
+    expect(
+      lockIn({
+        path: [{ q: 0, r: 0 }],
+        facing: Facing.Southeast,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: true, mpCost: 2 });
+  });
+
+  it('keeps turns before the first hex free after standing up', () => {
+    // Prone, facing North, one hex Southeast: stand 2 + 1 hex; the two turns
+    // after GET_UP and before the first step are free (pin hasJustStood).
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), prone: true },
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+      movementType: MovementType.Walk,
+      capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('still charges a turn after the first hex when standing up', () => {
+    // Prone, facing North: stand 2 + N, NE (2 hexes) + 1 turn after moving.
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), prone: true },
+      path: [{ q: 0, r: 0 }, N(1), { q: 1, r: -2 }],
+      movementType: MovementType.Walk,
+      capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 5 });
+  });
+
+  it('keeps turning free while jumping', () => {
+    const path = [
+      { q: 0, r: 0 },
+      { q: 1, r: -1 },
+      { q: 1, r: -2 },
+    ];
+    const result = lockIn({
+      path,
+      facing: Facing.South,
+      movementType: MovementType.Jump,
+      capability: { walkMP: 4, runMP: 6, jumpMP: 2 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 2 });
+  });
+});
+
+describe('Lock In agrees with the projection on its own cheapest path', () => {
+  function lcg(seed: number): () => number {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  const TERRAINS = [
+    terrainStringFromFeatures([{ type: TerrainType.LightWoods, level: 1 }]),
+    terrainStringFromFeatures([{ type: TerrainType.Rough, level: 1 }]),
+    WATER,
+  ];
+
+  function randomGrid(random: () => number): IHexGrid {
+    let grid = createHexGrid({ radius: 6 });
+    for (const hex of grid.hexes.values()) {
+      if (hex.coord.q === 0 && hex.coord.r === 0) continue;
+      const roll = random();
+      if (roll < 0.3) {
+        grid = setHex(
+          grid,
+          hex.coord,
+          TERRAINS[Math.floor(random() * TERRAINS.length)],
+        );
+      } else if (roll < 0.4) {
+        grid = setHex(grid, hex.coord, '', 1);
+      }
+    }
+    return grid;
+  }
+
+  it('accepts every sampled envelope hex at the projection cost (seeded)', () => {
+    const random = lcg(0x2527);
+    const capability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+    const mismatches: string[] = [];
+    let turningSamples = 0;
+    let samples = 0;
+
+    for (let trial = 0; trial < 12; trial++) {
+      const grid = randomGrid(random);
+      const unit = {
+        ...makeUnitAtOrigin(),
+        facing: Math.floor(random() * 6) as Facing,
+      };
+      for (const movementType of [MovementType.Walk, MovementType.Run]) {
+        const envelope = deriveReachableHexes(
+          unit,
+          movementType,
+          grid,
+          capability,
+        );
+        for (const hex of envelope) {
+          if (!hex.reachable || !hex.path || hex.path.length < 2) continue;
+          if (random() > 0.35) continue;
+          samples++;
+          const facing = facingForPathEnd(hex.path, unit.facing);
+          if (
+            calculateGroundPathTurningMpCost({
+              path: hex.path,
+              fromFacing: unit.facing,
+              toFacing: facing,
+            }) > 0
+          ) {
+            turningSamples++;
+          }
+          const result = validateCommittedMovement({
+            grid,
+            unit,
+            to: hex.hex,
+            facing,
+            movementType,
+            capability,
+            path: hex.path,
+          });
+          if (!result.valid || result.mpCost !== hex.mpCost) {
+            mismatches.push(
+              `trial ${trial} ${movementType} (${hex.hex.q},${hex.hex.r}) projection ${hex.mpCost} lockIn ${
+                result.valid ? result.mpCost : result.details
+              }`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(samples).toBeGreaterThan(100);
+    expect(turningSamples).toBeGreaterThan(50);
+    expect(mismatches).toEqual([]);
+  });
+});
+
+describe('replay never re-validates committed movement (D-8)', () => {
+  const OLD_DETOUR_PATH: readonly IHexCoordinate[] = [
+    { q: 0, r: 0 },
+    N(1),
+    { q: 1, r: -2 },
+    { q: 1, r: -3 },
+    N(3),
+  ];
+  const units: IGameUnit[] = [
+    {
+      id: 'unit-1',
+      name: 'Atlas',
+      side: GameSide.Player,
+      unitRef: 'atlas-as7d',
+      pilotRef: 'pilot-1',
+      gunnery: 4,
+      piloting: 5,
+    },
+  ];
+
+  it('folds an old under-charged turning detour to the recorded state', () => {
+    let session = createGameSession(
+      {
+        mapRadius: 8,
+        turnLimit: 10,
+        victoryConditions: ['destruction'],
+        optionalRules: [],
+      },
+      units,
+    );
+    session = startGame(session, GameSide.Player);
+    session = advancePhase(session);
+    // Exactly what Lock In wrote before row 2.5.27: the turning detour
+    // around water at N2, committed as a Walk at 4 terrain MP.
+    session = declareMovement(
+      session,
+      'unit-1',
+      { q: 0, r: 0 },
+      N(3),
+      Facing.Northwest,
+      MovementType.Walk,
+      4,
+      1,
+      OLD_DETOUR_PATH,
+    );
+
+    // The recorded move is one Lock In now refuses (7 MP > 4).
+    expect(
+      lockIn({
+        grid: setHex(createHexGrid({ radius: 8 }), N(2), WATER),
+        path: OLD_DETOUR_PATH,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }).valid,
+    ).toBe(false);
+
+    const recorded = JSON.parse(JSON.stringify(session.events));
+    const hydrated = hydrateGameSessionFromEvents(session.id, recorded);
+    const replayed = replayToSequence(session, session.events.length - 1);
+
+    for (const state of [hydrated.currentState, replayed]) {
+      expect(state).toEqual(session.currentState);
+      expect(state.units['unit-1']).toMatchObject({
+        position: N(3),
+        facing: Facing.Northwest,
+        hexesMovedThisTurn: 4,
+        movementThisTurn: MovementType.Walk,
+      });
+    }
+    expect(hydrated.events.at(-1)?.payload).toMatchObject({
+      mpUsed: 4,
+      path: OLD_DETOUR_PATH,
+    });
+  });
+});
