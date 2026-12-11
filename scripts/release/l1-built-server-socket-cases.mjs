@@ -3,8 +3,9 @@
  * frozen, A2/B import read-only. Real sockets only: no source host, /api/e2e, test mode or mocks. Credentials ride
  * the bearer header or WS subprotocol, never a URL, and are registered with the harness redactor before use.
  * Amended 2026-12-10 (W1.2-l1proofrot, branch fix/l1-proof-auth-wording): credential-foreign-refused and spectator-cannot-act assert
- * e6bb5b718's fixed public refusal wording with no diagnostic or player id in the frame; reachability fixtures follow 9c8ad3931;
- * callbacks-exercised asserts 1cefff1b8's boot sweep: the stale spectator is refused and registers again before reconnecting.
+ * e6bb5b718's fixed public refusal wording with no diagnostic or player id in the frame; the refusal cause stays exact, in the Close
+ * reason (player-mismatch) and in the server's per-intent refusal record (spectator-cannot-act); callbacks-exercised asserts
+ * 1cefff1b8's boot sweep: the stale spectator is refused and registers again before reconnecting.
  */
 import { webcrypto } from 'node:crypto';
 import WebSocket from 'ws';
@@ -120,6 +121,10 @@ const until = async (ctx, pred, what, end = Date.now() + ctx.limits.waitMs) => {
   while (!pred()) await (Date.now() > end ? Promise.reject(new Error(`timeout waiting for ${what}`)) : new Promise((r) => setTimeout(r, 50)));
 };
 const verify = (ctx, ok, id, message, observation) => { ctx.check(ok, id, message, observation); ctx.pass(id, observation); };
+/** e6bb5b718's per-intent refusal records (`[multiplayer] intent refused { matchId, intentId, code, diagnostic }`) in the server log. */
+const REFUSAL_RECORD = /\[multiplayer\] intent refused \{\s*matchId: '([^']*)',\s*intentId: (?:'([^']*)'|undefined),\s*code: '([^']*)',\s*diagnostic: '([^']*)'\s*\}/g;
+const refusalRecords = (ctx, matchId, intentId) => [...ctx.serverOutput().matchAll(REFUSAL_RECORD)]
+  .map(([, m, i, code, diagnostic]) => ({ matchId: m, intentId: i ?? null, code, diagnostic })).filter((r) => r.matchId === matchId && r.intentId === intentId);
 /** A real accepted participant action: an Event carrying its intent id, never an Error. */
 async function act(ctx, conn, id) {
   const result = await conn.intent({ kind: 'AdvancePhase' });
@@ -181,6 +186,10 @@ export async function runBaseline(ctx) {
   // Since e6bb5b718 the refusal carries only the fixed public wording; the spectator-cannot-act diagnostic stays in the server log.
   const replyPrivate = ['spectator-cannot-act', watcher.playerId].every((secret) => !JSON.stringify(reply).includes(secret));
   ctx.check(reply.kind === 'Error' && reply.code === 'INVALID_INTENT' && reply.reason === 'Intent could not be applied.' && replyPrivate, 'spectator-cannot-act', 'spectator intent not refused', reply);
+  // The cause witness the wire no longer carries: exactly one refusal record for this intent, from the spectator guard.
+  await until(ctx, () => refusalRecords(ctx, matchId, attempt.intentId).length > 0, 'spectator refusal record').catch(() => {});
+  const records = refusalRecords(ctx, matchId, attempt.intentId);
+  ctx.check(records.length === 1 && records[0].code === 'INVALID_INTENT' && records[0].diagnostic === 'spectator-cannot-act', 'spectator-cannot-act', 'spectator intent not refused by the spectator guard', { intentId: attempt.intentId, records });
   const third = await act(ctx, h, 'spectator-cannot-act');
   const next = (await s.waitFor((m) => m.kind === 'Event' && m.event.payload?.intentId === third.intentId, 'post-refusal public fact', { since: attempt.since })).frame;
   const stream = liveEvents(s);

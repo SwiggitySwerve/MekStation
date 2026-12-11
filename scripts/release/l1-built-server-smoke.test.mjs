@@ -262,7 +262,8 @@ test('missing controls cannot pass: public replay/live, actions, refusals, seat 
     ['accept-malformed', /\[credential-malformed-refused\]/], ['accept-url-token', /\[credential-url-refused\]/], ['accept-foreign', /\[credential-foreign-refused\]/],
     ['seat-human', /\[spectator-seat-witnessed\]/], ['http-echo-token', /\[credential-redaction\]/], ['stall-after-refusal', /\[spectator-cannot-act\]/],
     ['live-gap', /\[spectator-live-public\]/], ['foreign-error-diagnostic', /\[credential-foreign-refused\]/], ['foreign-close-public', /\[credential-foreign-refused\]/],
-    ['spectator-diagnostic', /\[spectator-cannot-act\]/], ['keep-spectator-seats', /\[callbacks-exercised\]/]]) {
+    ['spectator-diagnostic', /\[spectator-cannot-act\]/], ['spectator-other-cause', /\[spectator-cannot-act\]/], ['spectator-unlogged', /\[spectator-cannot-act\]/],
+    ['keep-spectator-seats', /\[callbacks-exercised\]/]]) {
     const fixture = stubRepo(mode);
     await assert.rejects(harness(fixture, runA1Cases), pattern, mode);
     assert.equal(summaryOf(fixture).verdict, 'FAIL');
@@ -402,7 +403,10 @@ function onMessage(ws, m) {
   const reply = (message) => { for (const peer of sockets) if (peer.joined) send(peer, message); };
   if (intent.kind === 'AdvancePhase') {
     if (ws.spectator && mode === 'stall-after-refusal') ws.stalled = true;
-    if (ws.spectator && mode !== 'spectator-acts') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: mode === 'spectator-diagnostic' ? 'spectator-cannot-act' : 'Intent could not be applied.', intentId: m.intentId });
+    if (ws.spectator && mode !== 'spectator-acts') {
+      if (mode !== 'spectator-unlogged') console.warn('[multiplayer] intent refused', { matchId: 'm1', intentId: m.intentId, code: 'INVALID_INTENT', diagnostic: mode === 'spectator-other-cause' ? 'not-in-phase' : 'spectator-cannot-act' });
+      return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: mode === 'spectator-diagnostic' ? 'spectator-cannot-act' : 'Intent could not be applied.', intentId: m.intentId });
+    }
     if (mode === 'reject-actions') return reply({ kind: 'Error', code: 'INVALID_INTENT', reason: 'out-of-phase', intentId: m.intentId });
     return broadcastEvent(append('m1', 'phase_changed', { intentId: m.intentId }));
   }
