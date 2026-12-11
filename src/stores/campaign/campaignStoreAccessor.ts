@@ -46,23 +46,49 @@ export function getCampaignStoreForRoster(): CampaignStoreForRoster | null {
 
 // Zustand subscriptions run synchronously inside switchCampaign. Keep the cause
 // scoped to that one store installation; it is neither persisted nor an edit.
-let serverInstallStore: CampaignStoreForRoster | null = null;
+// `campaign` pins a projection's window to the one object it installs, so an
+// edit a subscriber makes inside the window is still an edit; null is
+// switchCampaign's whole call.
+let serverInstall: {
+  readonly store: object;
+  readonly campaign: ICampaign | null;
+} | null = null;
 
 export function isInstallingServerCampaign(
-  store: CampaignStoreForRoster,
+  store: object,
+  next?: ICampaign | null,
 ): boolean {
-  return serverInstallStore === store;
+  if (serverInstall === null || serverInstall.store !== store) return false;
+  return serverInstall.campaign === null || serverInstall.campaign === next;
 }
 
 /** Install an authoritative row without making the dirty bridge treat it as an edit. */
 export function installServerCampaign(campaign: ICampaign): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
-  const previous = serverInstallStore;
-  serverInstallStore = store;
+  const previous = serverInstall;
+  serverInstall = { store, campaign: null };
   try {
     store.getState().switchCampaign(campaign, 'server');
   } finally {
-    serverInstallStore = previous;
+    serverInstall = previous;
+  }
+}
+
+/**
+ * Install server state projected onto the live campaign (a co-op host's
+ * fold of a baseline or checkpoint) without the dirty bridge reading it as
+ * an edit. Only `campaign` itself is exempt: an edit already pending stays
+ * dirty, and one made inside the window is a different object.
+ */
+export function installProjectedServerCampaign<
+  S extends { campaign: ICampaign | null },
+>(store: StoreApi<S>, campaign: ICampaign): void {
+  const previous = serverInstall;
+  serverInstall = { store, campaign };
+  try {
+    store.setState({ campaign } as Partial<S>);
+  } finally {
+    serverInstall = previous;
   }
 }

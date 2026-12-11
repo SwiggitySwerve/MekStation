@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -111,7 +113,7 @@ Right Leg:
 Hip
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.LEFT_ARM).toBeDefined();
       expect(result.unit?.criticalSlots.RIGHT_ARM).toBeDefined();
@@ -165,7 +167,7 @@ Foot Actuator
 -Empty-
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Goliath');
@@ -202,7 +204,7 @@ RTL armor:8
 RTR armor:8
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.armor.allocation.FRONT_LEFT_LEG).toBe(28);
@@ -273,7 +275,7 @@ Avionics
 -Empty-
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Phoenix Hawk LAM');

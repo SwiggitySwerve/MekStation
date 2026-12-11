@@ -197,3 +197,4 @@ jobs:
             mac_apps="$(compgen -G "release/mac*/MekStation.app")"
             [ -n "$mac_apps" ] || exit 1
           fi
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone

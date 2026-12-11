@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
+import { withRequiredMtfLines } from '@/services/conversion/__tests__/MTFParser.test-helpers';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -74,21 +75,23 @@ const drizella = parseUnit(
 const donorStructure = (): ISerializedStructure => {
   // Native declarations from mm-data 50f7efe Drizella; no catalog regeneration.
   const parsed = new MTFParserService().parse(
-    [
-      'chassis:Hunchback',
-      'model:HBK-LGN-Pin Drizella',
-      'Config:Biped FrankenMek',
-      'mass:50',
-      'structure:Hybrid',
-      'LA structure:Standard:50',
-      'RA structure:Standard:50',
-      'LT structure:Clan Endo Steel:50',
-      'RT structure:Clan Endo Steel:50',
-      'CT structure:IS Endo Steel:50',
-      'HD structure:IS Endo Steel:50',
-      'LL structure:Standard:50',
-      'RL structure:Standard:50',
-    ].join('\n'),
+    withRequiredMtfLines(
+      [
+        'chassis:Hunchback',
+        'model:HBK-LGN-Pin Drizella',
+        'Config:Biped FrankenMek',
+        'mass:50',
+        'structure:Hybrid',
+        'LA structure:Standard:50',
+        'RA structure:Standard:50',
+        'LT structure:Clan Endo Steel:50',
+        'RT structure:Clan Endo Steel:50',
+        'CT structure:IS Endo Steel:50',
+        'HD structure:IS Endo Steel:50',
+        'LL structure:Standard:50',
+        'RL structure:Standard:50',
+      ].join('\n'),
+    ),
   );
   if (!parsed.success || !parsed.unit)
     throw new Error(parsed.errors.join('; '));

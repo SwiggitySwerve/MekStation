@@ -7,6 +7,7 @@ import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import { createMinimalUnit } from './MTFExportService.test-helpers';
 import fixtures from './MTFParser.pinned-sources.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Expectations are independently stated, not imported from MTFVocabulary.
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
@@ -81,7 +82,9 @@ describe('MTF component vocabulary preservation', () => {
     'preserves engine %s through public services',
     (identity, name, exportedName) => {
       const unit = parse(
-        `chassis:Engine\nmass:50\nengine:250 ${name}\narmor:Standard`,
+        withRequiredMtfLines(
+          `chassis:Engine\nmass:50\nengine:250 ${name}\narmor:Standard`,
+        ),
       );
       expect(unit.engine).toEqual({ type: identity, rating: 250 });
       expect(UnitContract.safeParse(unit).success).toBe(true);
@@ -96,7 +99,9 @@ describe('MTF component vocabulary preservation', () => {
     'preserves armor %s through public services',
     (identity, name) => {
       const unit = parse(
-        `chassis:Armor\nmass:50\nengine:250 Fusion Engine\narmor:${name}\nLA armor:13\nCT armor:22\nRTC armor:7`,
+        withRequiredMtfLines(
+          `chassis:Armor\nmass:50\nengine:250 Fusion Engine\narmor:${name}\nLA armor:13\nCT armor:22\nRTC armor:7`,
+        ),
       );
       expect(unit.armor.type).toBe(identity);
       expect(unit.armor.allocation).toMatchObject({
@@ -168,7 +173,9 @@ describe('MTF component vocabulary preservation', () => {
     'Heat-DissipatingX',
     'Anti-Penetrative AblationX',
   ])('keeps unsupported source %s explicit', (name) => {
-    const unit = parse(`chassis:Unsupported\nmass:50\narmor:${name}`);
+    const unit = parse(
+      withRequiredMtfLines(`chassis:Unsupported\nmass:50\narmor:${name}`),
+    );
     expect(UnitContract.safeParse(unit).success).toBe(false);
     expectRejected(unit, unit.armor.type);
   });
@@ -176,7 +183,9 @@ describe('MTF component vocabulary preservation', () => {
     'rejects %s despite retained source and engine',
     (tech) => {
       const unit = parse(
-        `chassis:Mixed\nmass:50\ntechbase:${tech}\nengine:250 XL (Clan) Engine`,
+        withRequiredMtfLines(
+          `chassis:Mixed\nmass:50\ntechbase:${tech}\nengine:250 XL (Clan) Engine`,
+        ),
       );
       expect(unit.mtfSource.text).toContain(tech);
       expectRejected(unit, 'chassis-tech-context');

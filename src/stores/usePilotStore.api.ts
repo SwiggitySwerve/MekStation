@@ -47,8 +47,9 @@ let latestLoad: Promise<void> = Promise.resolve();
 
 /**
  * For each load in flight, the pilots whose awards may have changed on the
- * server while it was out: an award save was in flight when it was sent, or
- * started since.
+ * server while it was out, or that hold awards no save carries yet: an award
+ * save was in flight or a grant unsaved when it was sent, or either started
+ * since.
  */
 const loadsInFlight = new Set<Set<string>>();
 
@@ -66,8 +67,9 @@ const loadsInFlight = new Set<Set<string>>();
  * load that never answers fails and doesn't hold the older ones.
  *
  * A pilot whose award save may have landed after the server handled the
- * load keeps the vault's awards: the vault is the authoritative record of
- * awards, and award PUTs carry nothing else.
+ * load, or whose vault holds a grant not yet saved, keeps the vault's awards:
+ * the vault is the authoritative record of awards, and award PUTs carry
+ * nothing else.
  */
 export function loadPilotsLogic(
   set: PilotSetFn,
@@ -279,11 +281,61 @@ export async function updatePilotLogic(
   );
 }
 
-/** Each pilot's latest award save; the next one waits for it. */
-const awardSaves = new Map<string, Promise<boolean>>();
+/**
+ * A pilot whose vault awards are changing: its latest award save, which the
+ * next one waits for (null once that settled), and whether the vault holds
+ * awards a day granted that no save carries yet (row 2.3.44). A day's grants
+ * are written to the vault when the day is computed, but saved only once it
+ * stands, after the co-op host's answer and the day's campaign save.
+ */
+interface IAwardChange {
+  save: Promise<boolean> | null;
+  unsaved: boolean;
+}
+
+/** The pilots whose awards are changing; a list load keeps the vault's for them. */
+const awardSaves = new Map<string, IAwardChange>();
+
+/** The pilot's entry, added if new; every load still out keeps its awards. */
+function awardChange(id: string): IAwardChange {
+  let change = awardSaves.get(id);
+  if (!change) {
+    change = { save: null, unsaved: false };
+    awardSaves.set(id, change);
+  }
+  for (const awardsChanging of loadsInFlight) awardsChanging.add(id);
+  return change;
+}
+
+/** Drop the pilot once no save is out and nothing is left unsaved. */
+function forgetIfSettled(id: string, change: IAwardChange): void {
+  if (change.save || change.unsaved) return;
+  if (awardSaves.get(id) === change) awardSaves.delete(id);
+}
 
 /**
- * Forget every pending award save, and detach every list load still out so
+ * Note that a day granted these pilots awards in the vault that no save
+ * carries yet. Until the save that carries them settles, or the day is
+ * rolled back (clearUnsavedPilotAwards), a list load keeps the vault's awards
+ * for them: one answered first would drop the grant, and the save would then
+ * carry the vault without it.
+ */
+export function markUnsavedPilotAwards(ids: Iterable<string>): void {
+  for (const id of ids) awardChange(id).unsaved = true;
+}
+
+/** The day that granted these pilots awards was rolled back. */
+export function clearUnsavedPilotAwards(ids: Iterable<string>): void {
+  for (const id of ids) {
+    const change = awardSaves.get(id);
+    if (!change) continue;
+    change.unsaved = false;
+    forgetIfSettled(id, change);
+  }
+}
+
+/**
+ * Forget every pending award save and unsaved grant, and detach every list load still out so
  * it can neither apply nor set state (test isolation only). The load count
  * moves on rather than back to 0, so no load still out counts as the latest.
  */
@@ -324,12 +376,16 @@ export function savePilotAwardsLogic(
       AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
   };
-  for (const awardsChanging of loadsInFlight) awardsChanging.add(id);
-  const previous = awardSaves.get(id);
+  const change = awardChange(id);
+  // This save carries what was unsaved; the pilot stays until it settles.
+  change.unsaved = false;
+  const previous = change.save;
   const save = previous ? previous.then(send, send) : send();
-  awardSaves.set(id, save);
+  change.save = save;
   const forget = (): void => {
-    if (awardSaves.get(id) === save) awardSaves.delete(id);
+    if (change.save !== save) return;
+    change.save = null;
+    forgetIfSettled(id, change);
   };
   void save.then(forget, forget);
   return save;

@@ -1,4 +1,5 @@
 import { usePilotStore } from '@/stores/usePilotStore';
+import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import { IPilotAward } from '@/types/award/AwardInterfaces';
 import { IAwardGrantEvent } from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -15,7 +16,9 @@ import {
 /**
  * Apply auto-award grants to the canonical vault `IPilot.awards`, in memory
  * only. Returns the ids of the vault pilots that gained awards; the caller
- * persists them with `persistPilotAwards` once the grants stand.
+ * persists them with `persistPilotAwards` once the grants stand. Until that
+ * save, or a rollback of the day, they are marked unsaved
+ * (`markUnsavedPilotAwards`), so a list load keeps them.
  *
  * Council #2 ruling: vault is the single source of truth for awards. We
  * write directly to `usePilotStore` via `setState` (mirrors the pattern
@@ -70,10 +73,12 @@ function writeAwardGrants(
   // entries) are skipped silently; the engine should have filtered these
   // out already.
   const now = new Date().toISOString();
+  const granted: string[] = [];
   usePilotStore.setState((state) => ({
     pilots: state.pilots.map((p) => {
       const newAwards = grantsByPilotId.get(p.id);
       if (!newAwards) return p;
+      granted.push(p.id);
       const awards = [...(p.awards ?? [])];
       for (const grant of newAwards) {
         const index = awards.findIndex((a) => a.awardId === grant.awardId);
@@ -89,6 +94,8 @@ function writeAwardGrants(
       return { ...p, awards, updatedAt: now };
     }),
   }));
+  // A list load answered before the save is sent must not drop the grant.
+  markUnsavedPilotAwards(granted);
 
   return [...grantsByPilotId.keys()];
 }
