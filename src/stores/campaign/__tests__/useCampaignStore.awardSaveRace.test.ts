@@ -548,4 +548,25 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
       });
     }
   });
+
+  it('resetPilotAwardSavesForTests drops a hung save, so the next save for that pilot goes out at once', async () => {
+    controlAbortTimeouts();
+    const { store, held, pilotIds } = buildWorld();
+    const [hungPilot] = pilotIds;
+    const june = await grantJune(store, pilotIds);
+
+    // A save left unanswered at the end of one test must not hold the next
+    // test's saves for that pilot behind it until the 15 s bound.
+    hang(held, openPut(held, hungPilot));
+    await drain(held);
+    resetPilotAwardSavesForTests();
+    const july = await grantJuly(store, pilotIds, june);
+
+    const sentAtOnce = open(held, 'PUT').filter(
+      (r) => r.path === `/api/pilots/${hungPilot}`,
+    );
+    expect({ sentAtOnce: sentAtOnce.length }).toEqual({ sentAtOnce: 1 });
+    await drain(held);
+    expect(awardsOf(serverPilot(hungPilot))).toEqual(july[hungPilot]);
+  });
 });
