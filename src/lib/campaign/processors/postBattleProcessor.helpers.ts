@@ -72,8 +72,9 @@ function pilotFinalToRosterStatus(
  * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
- * NPC rule: XP helpers (awardScenarioXP / awardKillXP) return null when
- * `pilot === null` — NPCs don't earn XP.
+ * XP: awardScenarioXP / awardKillXP ignore the vault pilot, so a roster
+ * entry earns the same XP with or without one. The XP goes on the roster
+ * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
  *
  * Per audit finding D-8 (2026-06-09, W3.4): the patch also increments
  * `campaignMissions` (every applied outcome counts as one mission for
@@ -110,7 +111,7 @@ export function applyPilotDelta(context: {
   }
 
   // 1. XP — scenario participation always, kill bonus when present.
-  // NPC rule: awardScenarioXP / awardKillXP return null when pilot===null.
+  // Neither award reads `pilot`: an entry without a vault pilot earns XP too.
   let xpDelta = 0;
   let campaignXpDelta = 0;
 
