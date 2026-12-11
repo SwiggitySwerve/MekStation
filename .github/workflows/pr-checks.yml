@@ -663,6 +663,8 @@ jobs:
         # app compiles its TypeScript at first start (W1.2-serverruntimeci).
         run: |
           test -d release/linux-unpacked
+          # [proof, do not merge] DELIBERATE BREAKAGE: drop one bundle from the packed app so the check below must fail.
+          rm -f release/*-unpacked/resources/next-standalone/server-runtime/same-host-guard.cjs release/mac*/*.app/Contents/Resources/next-standalone/server-runtime/same-host-guard.cjs
           node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
       - name: Prepare complete Linux installer inventory
@@ -1386,6 +1388,8 @@ jobs:
             mac_apps="$(compgen -G "release/mac*/MekStation.app")"
             [ -n "$mac_apps" ] || exit 1
           fi
+          # [proof, do not merge] DELIBERATE BREAKAGE: drop one bundle from the packed app so the check below must fail.
+          rm -f release/*-unpacked/resources/next-standalone/server-runtime/same-host-guard.cjs release/mac*/*.app/Contents/Resources/next-standalone/server-runtime/same-host-guard.cjs
           node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone
 
   # D-macretry option 1 (2026-12-09): GitHub's hosted macOS arm64 pool
