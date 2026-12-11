@@ -19,6 +19,12 @@ import {
   createPackageSourcePreflight,
   runtimeLoaders,
 } from './next/runtime-packages.mjs';
+import { bundleServerRuntime } from './next/server-runtime-bundle.mjs';
+
+const require = createRequire(import.meta.url);
+const {
+  SERVER_RUNTIME_BUNDLE_DIR,
+} = require('../src/lib/server/serverRuntimeBundles.js');
 
 const root = process.cwd();
 const nextDir = path.resolve(
@@ -107,14 +113,28 @@ function assertDistinctRealpaths(source, target, label) {
   }
 }
 
-async function copyDir(source, target, label = 'directory') {
+async function copyDir(source, target, label = 'directory', { link } = {}) {
   assertExists(source, 'source directory');
   assertSafeDestinationPath(standaloneDir, target, label);
   assertDistinctRealpaths(source, target, label);
   fs.rmSync(target, { recursive: true, force: true });
   await copyDirectory(source, target, {
     filter: (input) => isDeploymentFile(path.relative(root, input)),
+    link,
   });
+}
+
+// Discovery follows server.js's literal requires; the bundles follow
+// serverRuntimeBundles.js. A package only a bundle imports would be missing
+// from the image, and the runtime would fail to load after READY.
+function assertBundlePackagesDiscovered(externals, requests) {
+  const discovered = new Set(requests);
+  const missing = externals.filter((request) => !discovered.has(request));
+  if (missing.length > 0) {
+    throw new Error(
+      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
+    );
+  }
 }
 
 function extractNextConfig(generatedServer) {
@@ -141,11 +161,19 @@ async function copyRuntimeLoaders(runtimePackages) {
   }
 }
 
+// public/ and src/ are hard-linked: about 14,000 checkout files whose copying
+// was most of this step. Nothing writes into the image, deleting it only drops
+// links, and Docker COPY, artifact uploads and the Electron image copy read the
+// bytes into independent files. Git replaces files, so a checkout leaves the
+// image alone; an in-place edit after the build shows until the next build.
+const linkCheckoutFiles = { link: true };
+
 async function copyPublicAssets() {
   await copyDir(
     path.join(root, 'public'),
     path.join(standaloneDir, 'public'),
     'public assets',
+    linkCheckoutFiles,
   );
   assertExists(
     path.join(
@@ -275,6 +303,10 @@ function validateHydrationDestinations(runtimePackages = []) {
     [generatedServerPath, 'standalone server'],
     [path.join(standaloneDir, 'tsconfig.json'), 'standalone TypeScript config'],
     [path.join(standaloneDir, 'src'), 'standalone source tree'],
+    [
+      path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR),
+      'prebuilt server runtime',
+    ],
     ...runtimeModuleDirs.map((dirName) => [
       path.join(standaloneDir, 'node_modules', dirName),
       `runtime loader ${dirName}`,
@@ -414,6 +446,11 @@ async function main() {
     );
   }
 
+  // Drop the previous bundles before the first image write: if hydration then
+  // fails, server.js warns and compiles the new src/ instead of silently
+  // loading bundles built from the old one.
+  const serverRuntimeDir = path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR);
+  fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
   fs.writeFileSync(standaloneConfigPath, `${nextConfigJson}\n`);
   fs.copyFileSync(
     path.join(root, 'server.js'),
@@ -427,6 +464,7 @@ async function main() {
     path.join(root, 'src'),
     path.join(standaloneDir, 'src'),
     'standalone source tree',
+    linkCheckoutFiles,
   );
   copySourceClosure(sourceClosure);
   await copyRuntimeLoaders(runtimePackages.directories);
@@ -472,6 +510,19 @@ async function main() {
   await copyPublicAssets();
   copyMegaMekBVCache();
   await copyNextStaticAssets();
+  // server.js loads these instead of compiling src through tsx at start. They
+  // build from the image's own src/ copy, so their source maps name it.
+  let serverRuntime;
+  try {
+    serverRuntime = await bundleServerRuntime(standaloneDir, standaloneDir);
+    assertBundlePackagesDiscovered(
+      serverRuntime.externals,
+      runtimePackages.requests,
+    );
+  } catch (error) {
+    fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
+    throw error;
+  }
 
   pruneDeploymentFiles(standaloneDir);
 
@@ -520,6 +571,7 @@ async function main() {
         nextStaticAssets: rel(path.join(standaloneDir, '.next', 'static')),
         sourceTree: rel(path.join(standaloneDir, 'src')),
         sourceClosure: sourceClosure.map(posixRel),
+        serverRuntime: serverRuntime.files.map(rel),
       },
       null,
       2,

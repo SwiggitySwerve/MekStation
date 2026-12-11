@@ -270,36 +270,28 @@ describe('SupportVehicleUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - weight class', () => {
-    it('should classify light weight class', () => {
-      const doc = createMockBlkDocument({ tonnage: 20 });
-      const result = handler.parse(doc);
+    // EntityWeightClass.getWeightClass(double, Entity) at MegaMek 48fcb2f64:
+    // support vehicles take Small/Medium/Large Support by tonnage and motion
+    // (the mock document has no motion_type, so the handler reads Wheeled).
+    it.each([
+      [4.5, WeightClass.SMALL_SUPPORT],
+      [20, WeightClass.MEDIUM_SUPPORT],
+      [80, WeightClass.MEDIUM_SUPPORT],
+      [100, WeightClass.LARGE_SUPPORT],
+    ])('classifies a %s t wheeled support vehicle as %s', (tonnage, cls) => {
+      const result = handler.parse(createMockBlkDocument({ tonnage }));
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.weightClass).toBe(WeightClass.LIGHT);
+      expect(result.data?.unit?.weightClass).toBe(cls);
     });
 
-    it('should classify medium weight class', () => {
-      const doc = createMockBlkDocument({ tonnage: 50 });
-      const result = handler.parse(doc);
+    it('sizes by motion type: a 60 t hover support vehicle is Large', () => {
+      const result = handler.parse(
+        createMockBlkDocument({ tonnage: 60, motionType: 'Hover' }),
+      );
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.weightClass).toBe(WeightClass.MEDIUM);
-    });
-
-    it('should classify heavy weight class', () => {
-      const doc = createMockBlkDocument({ tonnage: 70 });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.weightClass).toBe(WeightClass.HEAVY);
-    });
-
-    it('should classify assault weight class', () => {
-      const doc = createMockBlkDocument({ tonnage: 100 });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.weightClass).toBe(WeightClass.ASSAULT);
+      expect(result.data?.unit?.weightClass).toBe(WeightClass.LARGE_SUPPORT);
     });
   });
 

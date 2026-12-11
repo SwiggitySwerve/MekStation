@@ -21,6 +21,7 @@ import {
   A2_OWN_CASES,
   A2_REQUIRED_CASES,
   capturedRolls,
+  coopCampaignBody,
   runA2Cases,
   selectDice,
 } from './l1-built-server-spectator-cases.mjs';
@@ -294,4 +295,45 @@ test('the co-op restart row reopens the GM campaign channel before the first pos
   const reopen = source.indexOf('await coop.reopenGm();');
   const move = source.indexOf("kind: 'Move'", reopen);
   assert.ok(restart > 0 && restart < reopen && reopen < move);
+});
+
+/** The product's own launch-boundary readiness (a8734e7e2) over the record: genesis journal statuses, roster, pilots. */
+const READINESS = `
+const body = JSON.parse(process.argv[1]);
+const load = async (p) => { const ns = await import(p); return ns.default ?? ns; };
+const { authoritativeStateFromSerializedCampaign } = await load('@/lib/campaign/authority/campaignSourceGenesis');
+const { projectReadinessAuthority, selectUnitReadiness } = await load('@/lib/campaign/readiness/selectUnitReadiness');
+const { rosterUnits } = authoritativeStateFromSerializedCampaign({ campaignId: body.campaignId, body });
+const authority = projectReadinessAuthority({ kind: 'journal' }, rosterUnits);
+console.log(JSON.stringify(['a2-u1', 'a2-u2'].map((unitId) => {
+  const unit = body.rosterProjection?.units.find((u) => u.unitId === unitId);
+  if (!unit) return [unitId, 'missing from the campaign roster'];
+  const { reasons } = selectUnitReadiness({ unit, campaign: body, pilots: body.rosterProjection.pilots, authority });
+  return [unitId, ...reasons.filter((r) => r.severity === 'blocker').map((r) => r.code)];
+})));
+`;
+
+test('the co-op campaign record deploys both units under the launch-boundary readiness rules', () => {
+  const root = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  }).stdout.trim();
+  const out = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '-e',
+      READINESS,
+      JSON.stringify(
+        coopCampaignBody('a2-c', 'a2-mission', '3025-01-01T00:00:00.000Z'),
+      ),
+    ],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(JSON.parse(out.stdout.trim().split('\n').at(-1)), [
+    ['a2-u1'],
+    ['a2-u2'],
+  ]);
 });

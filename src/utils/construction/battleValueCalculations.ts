@@ -402,11 +402,11 @@ export function calculateBattleValueForUnit(
     return { kind: 'protomech', breakdown };
   }
   if (unit && (unit as IInfantry).unitType === UnitType.INFANTRY) {
+    // Both throw their cause (UnresolvedInfantryWeaponError names the weapon).
     const breakdown =
       editor?.unitType === UnitType.INFANTRY
         ? computeInfantryStateBV(editor)
         : _calculateInfantryBVFromUnit(unit as IInfantry, options);
-    if (!breakdown) throw new TypeError('Infantry BV is unavailable');
     return { kind: 'infantry', breakdown };
   }
   // Vehicle dispatch — covers VEHICLE, VTOL, and SUPPORT_VEHICLE via the

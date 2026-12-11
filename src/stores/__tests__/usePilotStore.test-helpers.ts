@@ -1043,7 +1043,9 @@ describe('pilot mutation refresh outcomes', () => {
           name === 'deletePilot' ? null : 'pilot-1',
         );
         expect(mockFetch).toHaveBeenCalledTimes(2);
-        expect(mockFetch).toHaveBeenNthCalledWith(2, '/api/pilots');
+        expect(mockFetch).toHaveBeenNthCalledWith(2, '/api/pilots', {
+          signal: expect.any(AbortSignal),
+        });
       },
     );
 

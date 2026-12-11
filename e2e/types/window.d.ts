@@ -7,7 +7,6 @@ import type * as vehicleRegistry from '@/stores/vehicleStoreRegistry';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { useAwardStore } from '@/stores/useAwardStore';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -29,7 +28,6 @@ declare global {
       encounter: typeof useEncounterStore;
       gameplay: typeof useGameplayStore;
       quickGame: typeof useQuickGameStore;
-      award: typeof useAwardStore;
       tabManager: typeof useTabManagerStore;
     };
     __AEROSPACE_REGISTRY__?: typeof aerospaceRegistry;

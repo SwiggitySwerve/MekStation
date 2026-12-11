@@ -29,4 +29,13 @@ describe('FrankenMek per-location internal structure', () => {
   it('keeps the tonnage table for ordinary meks', () => {
     expect(calcTotalStructure(100, 'Biped')).toBe(152);
   });
+
+  it('applies defaultFrankenTonnage floor/ceil and nearest-5 clamp (Mek.java:655-657, 676, 1121-1122)', () => {
+    // Unlisted locations default to Math.max(10, Math.ceil(tonnage)) -> 10t (head 3, ct 4, 2*st 6, 2*arm 2, 2*leg 4 = 19).
+    expect(calcTotalStructure(9.5, 'Biped', { LEFT_ARM: 5 })).toBe(19);
+    // Non-5-multiple donor tonnage rounds up to nearest 5 (33 -> 35t arm = 6 instead of 50t arm = 8).
+    expect(calcTotalStructure(50, 'Biped', { LEFT_ARM: 33 })).toBe(
+      calcTotalStructure(50, 'Biped') - 8 + 6,
+    );
+  });
 });

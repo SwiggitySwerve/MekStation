@@ -9,9 +9,15 @@ import {
   HEX_SIZE,
   HEX_WIDTH,
   hexToPixel,
+  MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
 import { projectMapPoint } from './projection';
+import { ZOOM_MAX } from './useMapInteraction.constants';
+import {
+  insetFitViewport,
+  type ViewportFrame,
+} from './useMapInteraction.fitInsets';
 
 export interface ViewBox {
   x: number;
@@ -199,6 +205,90 @@ export function cursorAnchoredPan({
   const nextY =
     ratio * currentPan.y + viewBox.height * (ratio - 1) * (0.5 - cfy);
   return clampPanToViewBox({ x: nextX, y: nextY }, clampedZoom, viewBox);
+}
+
+/**
+ * World units kept around the units when the camera fits them: the
+ * outermost unit's own hex plus about 1.5 hexes of board beyond it.
+ */
+export const FIT_PADDING = HEX_SIZE + 1.5 * HEX_HEIGHT;
+
+/** The fit never zooms in past this on-screen token size (px). */
+export const FIT_MAX_TOKEN_PX = 64;
+
+/**
+ * The default camera: the given hexes (the units the viewer may know
+ * about) framed with FIT_PADDING, zoomed in no further than a token of
+ * FIT_MAX_TOKEN_PX or ZOOM_MAX, and never out past the whole-board view
+ * (zoom 1), which units spread across the board get as is. The units are
+ * framed inside the part of the viewport the map's own overlays (`insets`,
+ * rects relative to the viewport) leave clear; with no clear area, the
+ * whole board. Null with no hexes or no laid-out viewport: the caller
+ * keeps the whole-board view.
+ */
+export function fitCameraToHexes({
+  hexes,
+  layers,
+  viewBox,
+  viewport,
+  insets = [],
+}: {
+  readonly hexes: readonly IHexCoordinate[];
+  readonly layers: CameraLayerProjection;
+  readonly viewBox: ViewBox;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly insets?: readonly ViewportFrame[];
+}): { readonly pan: CameraPoint; readonly zoom: number } | null {
+  if (hexes.length === 0 || !(viewport.width > 0 && viewport.height > 0)) {
+    return null;
+  }
+  const frame = insetFitViewport(viewport, insets);
+  if (!frame) return { pan: { x: 0, y: 0 }, zoom: 1 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const hex of hexes) {
+    const p = projectMapPoint(
+      hexToPixel(hex.q, hex.r),
+      layers.projectionMode,
+      layers.isometricRotationStep,
+    );
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  // Screen px per world unit at zoom 1 (the svg letterboxes the viewBox).
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const fitZoom = Math.min(
+    frame.width / (k * (maxX - minX + 2 * FIT_PADDING)),
+    frame.height / (k * (maxY - minY + 2 * FIT_PADDING)),
+  );
+  // Units that need the whole board get exactly the whole-board view, which
+  // already shows every hex; zooming out further would only add blank edge.
+  if (fitZoom <= 1) return { pan: { x: 0, y: 0 }, zoom: 1 };
+  // The token cap limits zooming in; it never zooms out past the board.
+  const tokenCapZoom = FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, ZOOM_MAX);
+  // Centre the units on the clear frame: its offset from the viewport's
+  // centre, in screen px, is offset / k in pan units.
+  const pan = clampPanToViewBox(
+    {
+      x:
+        (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
+        (frame.x + frame.width / 2 - viewport.width / 2) / k,
+      y:
+        (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
+        (frame.y + frame.height / 2 - viewport.height / 2) / k,
+    },
+    zoom,
+    viewBox,
+  );
+  return { pan, zoom };
 }
 
 export function panForCenteredHex({

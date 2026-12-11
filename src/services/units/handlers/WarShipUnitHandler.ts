@@ -35,7 +35,6 @@ import {
 import {
   validateWarShip,
   calculateWarShipBV,
-  calculateWarShipCost,
 } from './WarShipUnitHandler.calculations';
 import {
   parseKFDriveType,
@@ -184,10 +183,6 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
 
   protected calculateTypeSpecificBV(unit: IWarShip): number {
     return calculateWarShipBV(unit);
-  }
-
-  protected calculateTypeSpecificCost(unit: IWarShip): number {
-    return calculateWarShipCost(unit);
   }
 }
 

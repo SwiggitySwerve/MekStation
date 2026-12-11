@@ -54,6 +54,10 @@ const ENGINE_TYPE_BY_NORMALIZED_VALUE: Readonly<Record<string, EngineType>> = {
   LIGHTENGINE: EngineType.LIGHT,
   XXL: EngineType.XXL,
   XXLENGINE: EngineType.XXL,
+  // 'XXL Engine (Clan)' / '(IS)': the normalizer keeps parentheses. XXL weight is tech-base
+  // independent (MegaMek 48fcb2f64 Engine.java:422-423), so both resolve to the one XXL member.
+  'XXLENGINE(CLAN)': EngineType.XXL,
+  'XXLENGINE(IS)': EngineType.XXL,
   COMPACT: EngineType.COMPACT,
   COMPACTENGINE: EngineType.COMPACT,
   ICE: EngineType.ICE,
@@ -61,6 +65,13 @@ const ENGINE_TYPE_BY_NORMALIZED_VALUE: Readonly<Record<string, EngineType>> = {
   FUELCELL: EngineType.FUEL_CELL,
   FISSION: EngineType.FISSION,
 };
+
+const ENGINE_TYPE_VALUES: ReadonlySet<string> = new Set(
+  Object.values(EngineType),
+);
+const ARMOR_TYPE_VALUES: ReadonlySet<string> = new Set(
+  Object.values(ArmorTypeEnum),
+);
 
 const REAR_ARMOR_FIELD_BY_LOCATION: Partial<
   Record<MechLocation, RearArmorField>
@@ -71,9 +82,11 @@ const REAR_ARMOR_FIELD_BY_LOCATION: Partial<
 };
 
 /**
- * Map engine type string to EngineType enum
+ * Map engine type string to EngineType enum. An EngineType value is returned
+ * unchanged: it already encodes the tech base, so techBase is not consulted.
  */
 export function mapEngineType(typeStr: string, techBase: TechBase): EngineType {
+  if (ENGINE_TYPE_VALUES.has(typeStr)) return typeStr as EngineType;
   const normalized = typeStr.toUpperCase().replace(/[_\s-]/g, '');
 
   if (normalized === 'XL' || normalized === 'XLENGINE') {
@@ -155,12 +168,14 @@ export function mapHeatSinkType(typeStr: string): HeatSinkType {
 }
 
 /**
- * Map armor type string to ArmorTypeEnum
+ * Map armor type string to ArmorTypeEnum. An ArmorTypeEnum value is returned
+ * unchanged: it already encodes the tech base, so techBase is not consulted.
  */
 export function resolveArmorType(
   typeStr: string,
   techBase: TechBase,
 ): ArmorTypeEnum | undefined {
+  if (ARMOR_TYPE_VALUES.has(typeStr)) return typeStr as ArmorTypeEnum;
   const native = getNativeArmorType(typeStr);
   if (native) return native;
   const normalized = typeStr.toUpperCase().replace(/[_\s-]/g, '');

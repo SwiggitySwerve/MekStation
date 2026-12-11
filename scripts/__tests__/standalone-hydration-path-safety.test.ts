@@ -36,6 +36,12 @@ function prepareFixture(root: string): void {
   );
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
+  // Hydration prebuilds these entries (src/lib/server/serverRuntimeBundles.js).
+  writeFile(path.join(root, 'src/lib/api/sameHostGuard.ts'), 'export {};');
+  writeFile(
+    path.join(root, 'src/lib/server/customServerRuntime.ts'),
+    'export {};',
+  );
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(
     path.join(root, 'scripts/data-migration/megamek-bv-cache.json'),

@@ -138,6 +138,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // API responses are user data (campaigns, units, sessions) and the app keeps
+  // its own local copies, so they never go into or come out of a worker cache.
+  if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
   // Development chunks reuse URLs across builds; cached bytes can mix builds.
   const isNextAsset =
     url.pathname.startsWith('/_next/static/') &&

@@ -1,17 +1,17 @@
 /**
- * The record-sheet read point of the load capture: the BV (and cost) the real PreviewTab hands to the sheet
+ * The record-sheet read point of the load capture: the BV (and optional cost) the real PreviewTab hands to the sheet
  * renderer, observed in the same UnitStoreContext as the status-bar read.
  *
  * PreviewTab builds its own projection of the store (buildBattleMechPreviewProjection) and passes the resulting
  * unitConfig to RecordSheetPreview, whose useRecordSheetCanvasRenderer calls the real
  * getRecordSheetService().extractData(unitConfig) and draws the result. This module renders the real PreviewTab and
- * records what extractData returns (data.header.battleValue and cost), which is what the sheet draws, as close to the
+ * records what extractData returns (data.header.battleValue and optional cost), which is what the sheet draws, as close to the
  * canvas as jsdom allows. Only the canvas drawing (renderPreview) is replaced by a no-op on the service instance;
  * nothing that computes BV is mocked, spied results are returned unchanged, and nothing here changes the status read.
  *
- * A failed sheet calculation is NEVER recorded as a value. recordSheetPreview.logic's calculateBattleValueAndCost
- * catches a throw and returns { battleValue: 0, cost: 0 }, and extractHeader does `battleValue || 0`, so a calculation
- * failure (or a registry that is not ready) reaches the sheet as a plain 0. The mechBV probe from ./install-mocks (the one
+ * A failed sheet calculation is NEVER recorded as a value. recordSheetPreview.logic's calculateBattleValue
+ * catches a throw and returns undefined, and extractHeader leaves that unknown BV out of the header, so a calculation
+ * failure (or a registry that is not ready) reaches the sheet as no BV at all. The mechBV probe from ./install-mocks (the one
  * the status observer uses) sees the calculation the preview made: a missing call, a thrown call, or a BV that is not the
  * one the sheet was handed is a harness failure (ObservationError, stage 'preview'), so the unit becomes an
  * infrastructure failure and never a fake `previewEqualsStatus: false`.
@@ -66,10 +66,10 @@ export function createPreviewObserver() {
       if (
         !header ||
         typeof header.battleValue !== 'number' ||
-        typeof header.cost !== 'number'
+        (header.cost !== undefined && typeof header.cost !== 'number')
       )
         throw previewFailure(
-          'The extracted sheet data has no numeric BV and cost',
+          'The extracted sheet data has no numeric BV (or non-numeric cost)',
         );
       // A failed sheet calculation is never a value: see checkSheetCalculation (tested in plain Node).
       return checkSheetCalculation(header, probe.bv);

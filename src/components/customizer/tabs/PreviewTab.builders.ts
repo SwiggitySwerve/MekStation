@@ -1,5 +1,5 @@
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
@@ -123,7 +123,6 @@ export function buildPreviewUnitConfig(
   walkMP: number,
   runMP: number,
   battleValue: number | undefined,
-  cost: number | undefined,
 ): IUnitConfig {
   const crew = buildMechCrew(
     state.configuration,
@@ -180,6 +179,5 @@ export function buildPreviewUnitConfig(
     ),
     enhancements: state.enhancement ? [state.enhancement] : [],
     battleValue,
-    cost,
   };
 }

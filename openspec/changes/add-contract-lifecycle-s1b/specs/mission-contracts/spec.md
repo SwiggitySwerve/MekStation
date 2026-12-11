@@ -55,13 +55,14 @@ declares no level SHALL receive 426.
 ### Requirement: Cache keyed by reader level
 
 Every GET `/api/campaigns/[id]` response SHALL carry `Vary: X-MekStation-Lifecycle-Rules`,
-and the service worker SHALL key cached campaign GETs on that header.
+and no campaign GET body SHALL be served from a service-worker cache at any reader
+level (API GETs are network-only; see pwa-offline-system "Network-only API reads").
 
 #### Scenario: Offline replay
 
-- **GIVEN** a version 2 body cached for a level 2 reader
+- **GIVEN** a level 2 reader fetched a version 2 body online
 - **WHEN** a header-less request is made offline
-- **THEN** the cached body is not returned
+- **THEN** the body is not returned from any service-worker cache
 
 ### Requirement: Inert contracts
 

@@ -54,10 +54,12 @@ import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
@@ -248,8 +250,12 @@ export function serializeCustomUnitState(
   readonly schemaVersion: string;
   readonly lamType?: string;
 } {
-  const walk =
-    state.tonnage > 0 ? Math.floor(state.engineRating / state.tonnage) : 0;
+  // MegaMek writes Mek.calculateWalk() (Mek.java:1720-1734), which applies the primitive-cockpit rule.
+  const walk = calculateWalkMP(
+    state.engineRating,
+    state.tonnage,
+    state.cockpitType,
+  );
   const numericMulId = Number(state.mulId);
   const mulId =
     Number.isSafeInteger(numericMulId) && String(numericMulId) === state.mulId
@@ -333,6 +339,12 @@ export function serializeCustomVehicleState(
     ...editorState,
     // Unknown crew (null) is omitted, never saved as a count.
     ...(crewSize === null ? {} : { crewSize }),
+    // Derived from the owner for older builds that require it (3.2.7); never read back.
+    weightClass: getVehicleWeightClass(
+      state.tonnage,
+      state.unitType,
+      state.motionType,
+    ),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
     mounts: state.equipment,
   });

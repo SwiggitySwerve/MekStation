@@ -23,6 +23,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import {
   AutoAwardCategory,
   createDefaultAutoAwardConfig,
@@ -134,14 +135,14 @@ function clearStores(): void {
     missionCount: 0,
   });
   usePilotStore.setState({ pilots: [] });
+  resetPilotRequestsForTests();
 }
 
 // ----------------------------------------------------------------------------
-// fetch mock — `persistPilotAwards` fires `updatePilot()` for SQLite
-// persistence, which calls `fetch('/api/pilots/:id', ...)` and then
-// `loadPilots()` (also a fetch). We resolve every PUT with success and
-// every GET with the current in-memory pilot list so the post-PUT
-// `loadPilots()` does not clobber the synchronous in-memory awards write.
+// fetch mock — `persistPilotAwards` fires `savePilotAwards()` for SQLite
+// persistence, which calls `fetch('/api/pilots/:id', ...)` with no list
+// reload after it. We resolve every PUT with success, and every GET (other
+// store paths) with the current in-memory pilot list.
 // ----------------------------------------------------------------------------
 
 const mockFetch = jest.fn();

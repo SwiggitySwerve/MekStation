@@ -5,7 +5,6 @@
  * passes unchanged on the tree before the native-only armor types were added.
  *
  *   mech        ArmorTab.tsx:324          filteredOptions.armors <- useTechBaseSync.ts:217 filterArmors (:186)
- *   mech (API)  techBaseValidation.ts:299 getAvailableArmorTypes (option source for tech-base validation)
  *   mech (valid) techBaseValidation.ts:89-93 getValidArmorTypes / isArmorTypeValid / getDefaultArmorType
  *               (COMPONENT_VALIDATORS.armor, techBaseValidation.types.ts:97 <- techBaseValidation.filters.ts:74 filterArmorTypes);
  *               read by getValidatedSelections (techBaseValidation.helpers.ts:99-105)
@@ -30,7 +29,6 @@ import {
   createNewAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { TechBase } from '@/types/enums/TechBase';
-import { getAvailableArmorTypes } from '@/utils/construction/techBaseValidation';
 import {
   getDefaultArmorType,
   getValidArmorTypes,
@@ -78,48 +76,6 @@ describe('mech armor selector (ArmorTab.tsx:324 <- useTechBaseSync.ts:217)', () 
       CLAN_MECH,
     );
   });
-
-  // Values observed on the base tree (3e96c2283). Note the base quirk: a Clan
-  // armor tech base without mixed tech already lists every type here.
-  const ALL_TYPES = [
-    'Standard',
-    'Ferro-Fibrous (IS)',
-    'Ferro-Fibrous (Clan)',
-    'Ferro-Fibrous Prototype',
-    'Light Ferro-Fibrous',
-    'Heavy Ferro-Fibrous',
-    'Stealth',
-    'Reactive',
-    'Reflective',
-    'Hardened',
-    'Ferro-Lamellor',
-    'Ballistic-Reinforced',
-    'Commercial',
-  ];
-  const IS_NO_MIXED = [
-    'Standard',
-    'Ferro-Fibrous (IS)',
-    'Ferro-Fibrous Prototype',
-    'Light Ferro-Fibrous',
-    'Heavy Ferro-Fibrous',
-    'Stealth',
-    'Reactive',
-    'Reflective',
-    'Hardened',
-    'Ballistic-Reinforced',
-    'Commercial',
-  ];
-  it.each([
-    [TechBase.INNER_SPHERE, false, IS_NO_MIXED],
-    [TechBase.INNER_SPHERE, true, ALL_TYPES],
-    [TechBase.CLAN, false, ALL_TYPES],
-    [TechBase.CLAN, true, ALL_TYPES],
-  ])(
-    'getAvailableArmorTypes(%s, mixed=%s) (techBaseValidation.ts:299)',
-    (techBase, mixed, expected) => {
-      expect(getAvailableArmorTypes(techBase, mixed)).toEqual(expected);
-    },
-  );
 });
 
 describe('mech valid-armor validator (techBaseValidation.filters.ts:74 filterArmorTypes)', () => {

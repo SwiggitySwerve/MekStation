@@ -46,6 +46,7 @@ import {
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
 import {
@@ -60,7 +61,6 @@ import {
   createParseMessages,
   getRawTagNumber,
   getRawTagString,
-  getVehicleWeightClass,
   serializeConfigurationWithRulesLevel,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -391,7 +391,11 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<ISupportVehicle>,
   ): ISupportVehicle {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.SUPPORT_VEHICLE,
+      typeSpecificFields.motionType ?? '',
+    );
 
     const combined = combineCommonUnitFields<ISupportVehicle>({
       commonFields,
@@ -499,36 +503,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     }
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate support vehicle cost
-   */
-  protected calculateTypeSpecificCost(unit: ISupportVehicle): number {
-    // Support vehicles are cheaper than combat vehicles
-    let cost = 0;
-
-    // Base chassis cost
-    cost += unit.tonnage * 5000;
-
-    // Engine cost (if mobile)
-    if (unit.movement.cruiseMP > 0) {
-      const engineRating = computeStoredVehicleEngineRating(
-        unit.tonnage,
-        unit.movement.cruiseMP,
-        unit.motionType,
-        true,
-      );
-      cost += engineRating * 2000;
-    }
-
-    // Armor cost (cheaper BAR armor)
-    cost += unit.totalArmorPoints * 5000 * (unit.barRating / 10);
-
-    // Cargo capacity cost
-    cost += unit.cargoCapacity * 1000;
-
-    return Math.round(cost);
   }
 }
 

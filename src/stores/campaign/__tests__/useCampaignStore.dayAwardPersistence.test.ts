@@ -52,6 +52,7 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -193,6 +194,7 @@ function resetWorld(): void {
   resetPilotRepository();
   resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
+  resetPilotRequestsForTests();
   toast.mockClear();
 }
 

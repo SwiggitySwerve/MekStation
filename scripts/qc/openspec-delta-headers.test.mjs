@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
 
+import { installHint, openspecBin } from '../../tools/openspec/run.mjs';
+
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const validator = path.join(
   repoRoot,
@@ -262,10 +264,20 @@ for (const [label, mutate] of [
   });
 }
 
+// CI installs tools/openspec before this step, so a missing install fails
+// there. Worktrees may lack it and the test must not fetch it: skip locally.
+const pinnedCli = openspecBin('1.5.0');
 test(
   'pinned strict CLI rejects a requirement without SHALL/MUST and accepts either modal',
-  { timeout: 400_000 },
+  {
+    timeout: 400_000,
+    skip:
+      !pinnedCli && !process.env.CI
+        ? `tools/openspec is not installed. ${installHint}`
+        : false,
+  },
   (t) => {
+    assert.ok(pinnedCli, `tools/openspec is not installed. ${installHint}`);
     const root = fs.mkdtempSync(
       path.join(os.tmpdir(), 'openspec-strict-modal-'),
     );
@@ -285,11 +297,12 @@ test(
         `## ADDED Requirements\n\n### Requirement: Seeded behavior\nThe system ${modal}rejects invalid input.\n\n#### Scenario: Invalid input\n- **WHEN** input is invalid\n- **THEN** an error is returned\n`,
       );
       const result = spawnSync(
-        'npx --yes @fission-ai/openspec@1.5.0 validate seeded-modal --strict --json',
+        process.execPath,
+        [pinnedCli, 'validate', 'seeded-modal', '--strict', '--json'],
         {
           cwd: root,
           encoding: 'utf8',
-          shell: true,
+          env: { ...process.env, OPENSPEC_TELEMETRY: '0' },
           timeout: 120_000,
         },
       );
@@ -301,24 +314,97 @@ test(
   },
 );
 
-test('rejects a different scoped CLI version in the pinned package script', (t) => {
-  const env = fixture(t, {});
-  const packageFile = path.join(
-    path.dirname(env.MEKSTATION_OPENSPEC_CHANGES_DIR),
-    'package.json',
-  );
-  const packageJson = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
-  );
-  packageJson.scripts['openspec:validate'] =
-    'npx --yes @fission-ai/openspec@1.5.1 validate --all --strict';
-  write(packageFile, JSON.stringify(packageJson));
-  const { status, manifest } = run({
-    ...env,
-    MEKSTATION_PACKAGE_JSON_PATH: packageFile,
-  });
-  assert.equal(status, 1);
-  assert.ok(
-    manifest.errors.some((error) => error.scriptId === 'openspec:validate'),
-  );
+// A runner that exits 0 without running the CLI would turn the strict gate
+// green unseen. Node resolves links for the main module, so a junctioned or
+// symlinked tools/openspec must still be recognised as the entry point.
+test('runner fails with the install hint for an uninstalled version, direct or through a link', (t) => {
+  const toolsDir = path.join(repoRoot, 'tools/openspec');
+  const linkRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-runner-'));
+  t.after(() => fs.rmSync(linkRoot, { recursive: true, force: true }));
+  const linkedDir = path.join(linkRoot, 'openspec');
+  fs.symlinkSync(toolsDir, linkedDir, 'junction');
+  for (const runner of [
+    path.join(toolsDir, 'run.mjs'),
+    path.join(linkedDir, 'run.mjs'),
+  ]) {
+    const result = spawnSync(process.execPath, [runner, '9.9.9', '--version'], {
+      encoding: 'utf8',
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, `${runner}: ${result.stderr}`);
+    assert.match(result.stderr, /OpenSpec CLI 9\.9\.9 is not installed/);
+  }
 });
+
+// CI installs tools/openspec/node_modules as a real directory; local worktrees
+// junction it to a shared install. Both must reach the pinned CLI, and the
+// test name records which one ran.
+const toolsNodeModules = path.join(repoRoot, 'tools/openspec/node_modules');
+const toolsInstall = fs.lstatSync(toolsNodeModules, { throwIfNoEntry: false });
+const toolsInstallKind = !toolsInstall
+  ? 'absent'
+  : toolsInstall.isSymbolicLink()
+    ? 'link'
+    : 'directory';
+test(
+  `runner runs the installed 1.5.0 CLI (tools/openspec/node_modules: ${toolsInstallKind})`,
+  {
+    skip:
+      !pinnedCli && !process.env.CI
+        ? `tools/openspec is not installed. ${installHint}`
+        : false,
+  },
+  (t) => {
+    assert.ok(pinnedCli, `tools/openspec is not installed. ${installHint}`);
+    assert.equal(
+      fs.lstatSync(toolsNodeModules).isSymbolicLink(),
+      toolsInstallKind === 'link',
+    );
+    if (toolsInstallKind === 'link') {
+      const target = fs.realpathSync(toolsNodeModules);
+      assert.notEqual(target, toolsNodeModules);
+      t.diagnostic(`tools/openspec/node_modules links to ${target}`);
+    }
+    const result = spawnSync(
+      process.execPath,
+      [path.join(repoRoot, 'tools/openspec/run.mjs'), '1.5.0', '--version'],
+      { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^1\.5\.0$/m);
+  },
+);
+
+for (const [label, script] of [
+  [
+    'a different scoped CLI version',
+    'node tools/openspec/run.mjs 1.5.1 validate --all --strict',
+  ],
+  // npx resolves the CLI's dependencies from the registry on every run.
+  [
+    'the registry-resolved npx form',
+    'npx --yes @fission-ai/openspec@1.5.0 validate --all --strict',
+  ],
+]) {
+  test(`rejects ${label} in the pinned package script`, (t) => {
+    const env = fixture(t, {});
+    const packageFile = path.join(
+      path.dirname(env.MEKSTATION_OPENSPEC_CHANGES_DIR),
+      'package.json',
+    );
+    const packageJson = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+    );
+    packageJson.scripts['openspec:validate'] = script;
+    write(packageFile, JSON.stringify(packageJson));
+    const { status, manifest } = run({
+      ...env,
+      MEKSTATION_PACKAGE_JSON_PATH: packageFile,
+    });
+    assert.equal(status, 1);
+    assert.ok(
+      manifest.errors.some((error) => error.scriptId === 'openspec:validate'),
+    );
+  });
+}

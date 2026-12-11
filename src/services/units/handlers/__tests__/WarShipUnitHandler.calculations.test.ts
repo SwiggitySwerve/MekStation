@@ -60,31 +60,5 @@ describe('WarShipUnitHandler', () => {
 
       expect(bvWithLF).toBeGreaterThan(bvWithoutLF);
     });
-
-    it('should calculate cost', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-      expect(result.success).toBe(true);
-
-      const cost = handler.calculateCost(result.data!.unit);
-      expect(cost).toBeGreaterThan(0);
-    });
-
-    it('should increase cost with LF battery', () => {
-      const docWithLF = createMockBlkDocument({
-        rawTags: { lfbattery: 'true' },
-      });
-      const docWithoutLF = createMockBlkDocument({
-        rawTags: { lfbattery: 'false' },
-      });
-
-      const resultWithLF = handler.parse(docWithLF);
-      const resultWithoutLF = handler.parse(docWithoutLF);
-
-      const costWithLF = handler.calculateCost(resultWithLF.data!.unit);
-      const costWithoutLF = handler.calculateCost(resultWithoutLF.data!.unit);
-
-      expect(costWithLF).toBeGreaterThan(costWithoutLF);
-    });
   });
 });

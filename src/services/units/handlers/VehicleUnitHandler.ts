@@ -46,6 +46,7 @@ import {
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -57,7 +58,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,
-  getVehicleWeightClass,
   mapLocationEquipment,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -367,7 +367,11 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       typeSpecificFields,
       idPrefix: 'vehicle',
       unitType: UnitType.VEHICLE,
-      weightClass: getVehicleWeightClass(commonFields.tonnage),
+      weightClass: getVehicleWeightClass(
+        commonFields.tonnage,
+        UnitType.VEHICLE,
+        typeSpecificFields.motionType ?? '',
+      ),
     });
     return withConstructionDiagnostics(unit, this.validate(unit));
   }
@@ -441,33 +445,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     // Equipment BV would be added here
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate vehicle cost
-   */
-  protected calculateTypeSpecificCost(unit: IVehicle): number {
-    // Simplified cost calculation
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 10000;
-
-    // Engine cost (varies by type)
-    const engineRating = this.getEngineRating(
-      unit.tonnage,
-      unit.movement.cruiseMP,
-      unit.motionType,
-      unit.engineType,
-    );
-    cost += engineRating * 5000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    // Equipment cost would be added here
-
-    return Math.round(cost);
   }
 }
 

@@ -2,6 +2,7 @@ import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   InternalStructureType,
+  STRUCTURE_POINTS_TABLE,
   mapDonorStructureType,
 } from '@/types/construction/InternalStructureType';
 import {
@@ -32,8 +33,76 @@ const STRUCTURE_SECTIONS = [
 ] as const;
 
 /** Mek.java:655-657: a FrankenMek donor's default tonnage. */
-function defaultFrankenTonnage(tonnage: number): number {
+export function defaultFrankenTonnage(tonnage: number): number {
   return Math.max(10, Math.ceil(tonnage));
+}
+
+const LOCATION_SERIALIZED_KEY: Partial<Record<MechLocation, string>> = {
+  [MechLocation.HEAD]: 'HEAD',
+  [MechLocation.CENTER_TORSO]: 'CENTER_TORSO',
+  [MechLocation.LEFT_TORSO]: 'LEFT_TORSO',
+  [MechLocation.RIGHT_TORSO]: 'RIGHT_TORSO',
+  [MechLocation.LEFT_ARM]: 'LEFT_ARM',
+  [MechLocation.RIGHT_ARM]: 'RIGHT_ARM',
+  [MechLocation.LEFT_LEG]: 'LEFT_LEG',
+  [MechLocation.RIGHT_LEG]: 'RIGHT_LEG',
+  [MechLocation.FRONT_LEFT_LEG]: 'FRONT_LEFT_LEG',
+  [MechLocation.FRONT_RIGHT_LEG]: 'FRONT_RIGHT_LEG',
+  [MechLocation.REAR_LEFT_LEG]: 'REAR_LEFT_LEG',
+  [MechLocation.REAR_RIGHT_LEG]: 'REAR_RIGHT_LEG',
+  [MechLocation.CENTER_LEG]: 'CENTER_LEG',
+};
+
+const QUAD_NATIVE_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
+  FRONT_RIGHT_LEG: 'RIGHT_ARM',
+  FRONT_LEFT_LEG: 'LEFT_ARM',
+  REAR_RIGHT_LEG: 'RIGHT_LEG',
+  REAR_LEFT_LEG: 'LEFT_LEG',
+};
+
+/**
+ * Total FrankenMek internal structure points across every location for the
+ * configuration. Each location uses its own sanitized donor tonnage, falling
+ * back to `defaultFrankenTonnage(tonnage)` and nearest-5 clamp `[10, 200]`
+ * (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1062-1128).
+ */
+export function calculateFrankenStructurePoints(
+  tonnage: number,
+  configuration: MechConfiguration,
+  locationTonnage: Readonly<Record<string, number>>,
+): number {
+  const defaultTonnage = defaultFrankenTonnage(tonnage);
+  let total = 0;
+  for (const location of getLocationsForConfig(configuration)) {
+    const key = LOCATION_SERIALIZED_KEY[location];
+    const nativeAlias = key ? QUAD_NATIVE_KEY_BY_ALIAS[key] : undefined;
+    const declared =
+      (key !== undefined ? locationTonnage[key] : undefined) ??
+      (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
+    const donorTonnage =
+      declared === undefined
+        ? defaultTonnage
+        : Math.max(10, Math.ceil(declared));
+    const tableTonnage =
+      STRUCTURE_POINTS_TABLE[donorTonnage] !== undefined
+        ? donorTonnage
+        : Math.max(10, Math.min(200, Math.floor((donorTonnage + 4) / 5) * 5));
+    const row = STRUCTURE_POINTS_TABLE[tableTonnage];
+    if (!row) continue;
+    if (location === MechLocation.HEAD) total += row.head;
+    else if (location === MechLocation.CENTER_TORSO) total += row.centerTorso;
+    else if (
+      location === MechLocation.LEFT_TORSO ||
+      location === MechLocation.RIGHT_TORSO
+    ) {
+      total += row.sideTorso;
+    } else if (isLegLocation(location)) {
+      total += row.leg;
+    } else {
+      total += row.arm;
+    }
+  }
+  return total;
 }
 
 /** BattleMech structure mass; callers retain their own admission checks.

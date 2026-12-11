@@ -629,7 +629,7 @@ function assertAdvisoryReports(jobs) {
       'Prepare source-head graphs and prove advisory reporting read-only',
       'node scripts/ci/budget-github.mjs',
     ],
-    ['Install isolated pinned tsrs (advisory)', 'tsrs@'],
+    ['Install isolated pinned tsrs (advisory)', 'npm ci --prefix tools/tsrs'],
     [
       'Compare TS7 and verified tsrs diagnostics (advisory)',
       'node scripts/qc/tsrs-side-check.mjs',

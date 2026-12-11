@@ -11,6 +11,15 @@ export {
 } from './weaponTable';
 
 export {
+  resolveInfantryWeapon,
+  UnresolvedInfantryWeaponError,
+} from './infantryWeaponResolver';
+export type {
+  InfantryWeaponReference,
+  IResolvedInfantryWeapon,
+} from './infantryWeaponResolver';
+
+export {
   getDefaultComposition,
   totalTroopers,
   getMotiveMP,

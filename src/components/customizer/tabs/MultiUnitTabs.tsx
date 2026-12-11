@@ -23,7 +23,6 @@ import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitStoreContext } from '@/stores/useUnitStore';
-import { logger } from '@/utils/logger';
 
 import { CustomizerCommandBar } from '../CustomizerCommandBar';
 import { UnitEditControls } from '../shared/UnitEditControls';
@@ -60,8 +59,8 @@ import { getLibrarySaveStore } from './MultiUnitTabsUnitState';
 import { NewTabModal } from './NewTabModal';
 import { SavedHistoryDialog } from './SavedHistoryDialog';
 import { TabBar } from './TabBar';
+import { getLibrarySaveReadiness } from './unitLibrarySave';
 import { useMultiUnitTabsController } from './useMultiUnitTabsController';
-import { serializeCustomLibraryState } from './useMultiUnitTabsController.dialogs';
 
 interface MultiUnitTabsProps {
   children: React.ReactNode;
@@ -148,16 +147,13 @@ export function TargetedSaveUnitDialog(
   // place; a key per open session gives each opening a fresh dialog, so its
   // first paint already shows this unit's names, never the previous state.
   const session = props.isOpen ? `open:${props.currentUnitId ?? ''}` : 'closed';
-  if (state && !('configuration' in state)) {
+  if (props.currentUnitId && state && !('configuration' in state)) {
     // Native saves use the validated editor/contract serializers. Construction
     // diagnostics in the native editors remain separate from persistence.
-    let isValid = false;
-    try {
-      serializeCustomLibraryState(state);
-      isValid = true;
-    } catch (error) {
-      logger.warn('Native library payload is not ready to save', error);
-    }
+    const { isValid, errorCount } = getLibrarySaveReadiness(
+      props.currentUnitId,
+      unitType,
+    );
     return (
       <SaveUnitDialog
         key={session}
@@ -167,7 +163,7 @@ export function TargetedSaveUnitDialog(
             isValid,
             isLoading: false,
             isValidating: false,
-            errorCount: isValid ? 0 : 1,
+            errorCount,
           },
           catalog,
         )}
@@ -235,6 +231,7 @@ export function MultiUnitTabs({
     closeLoadDialog,
     openExportDialog,
     closeExportDialog,
+    setExportKeepOpen,
     openImportDialog,
     closeImportDialog,
     openSaveDialog,
@@ -387,12 +384,20 @@ export function MultiUnitTabs({
           key={`export:${exportSession.tabId}:${exportSession.seq}`}
           isOpen
           onClose={closeExportDialog}
+          onKeepOpenChange={setExportKeepOpen}
           contentType="unit"
           content={exportSession.data}
           onExportComplete={() => {
             showToast({
               message: 'Unit exported successfully',
               variant: 'success',
+            });
+          }}
+          onExportCancelled={() => {
+            showToast({
+              message:
+                'Export cancelled: you left the page before signing finished',
+              variant: 'warning',
             });
           }}
         />

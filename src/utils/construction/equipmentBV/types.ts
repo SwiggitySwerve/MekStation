@@ -38,6 +38,13 @@ export interface EquipmentCatalogEntry {
   variableEquipmentId?: string;
   battleValue: number;
   damage?: number | string;
+  /** Catalog range brackets in hexes (pinned getMinimum/Short/Medium/LongRange for registry weapons). */
+  ranges?: {
+    readonly minimum: number;
+    readonly short: number;
+    readonly medium: number;
+    readonly long: number;
+  };
   shotsPerTon?: number;
 }
 

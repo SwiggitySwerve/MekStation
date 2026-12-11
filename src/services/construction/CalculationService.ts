@@ -12,40 +12,30 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  mapArmorType,
+  mapEngineType,
+  mapGyroType,
+} from '@/services/units/unitLoaderService/componentMappers';
+import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
   calculateTotalArmorPoints,
-  calculateArmorWeight,
   calculateMaxArmorPoints,
   extractJumpMP,
 } from './CalculationService.calculations';
+import { isDoubleHeatSink } from './CalculationService.utils';
 import {
-  isDoubleHeatSink,
-  getEngineCostMultiplier,
-  getGyroCostMultiplier,
-  getCockpitCost,
-  getStructureCostMultiplier,
-  getArmorCostMultiplier,
-} from './CalculationService.utils';
-import {
-  STRUCTURE_COST_BASE,
-  ENGINE_COST_BASE,
-  GYRO_COST_BASE,
-  ARMOR_COST_BASE,
-  HEAT_SINK_COST_SINGLE,
-  HEAT_SINK_COST_DOUBLE,
   HEAT_SINK_CAPACITY_SINGLE,
   HEAT_SINK_CAPACITY_DOUBLE,
-  ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
-  MECH_CONSTRUCTION_MULTIPLIER,
 } from './constructionConstants';
+import { IEditableMech } from './editableMech.types';
 import { buildEditableMechBVInput } from './editableMechProjection';
-import { IEditableMech } from './MechBuilderService';
 
 /**
  * Mech totals summary
@@ -91,7 +81,6 @@ export interface IMovementProfile {
 export interface ICalculationService {
   calculateTotals(mech: IEditableMech): IMechTotals;
   calculateBattleValue(mech: IEditableMech): number;
-  calculateCost(mech: IEditableMech): number;
   calculateHeatProfile(mech: IEditableMech): IHeatProfile;
   calculateMovement(mech: IEditableMech): IMovementProfile;
 }
@@ -101,8 +90,8 @@ export interface ICalculationService {
  */
 export class CalculationService implements ICalculationService {
   /**
-   * Equipment cost and weapon heat come from the registry; before it is ready
-   * every lookup misses and the total would be a silent 0. Start a load unless
+   * Weapon heat comes from the registry; before it is ready every lookup
+   * misses and the total would be a silent 0. Start a load unless
    * one already failed (that waits for retry), then throw so callers show
    * "unavailable".
    */
@@ -154,61 +143,6 @@ export class CalculationService implements ICalculationService {
   calculateBattleValue = (mech: IEditableMech): number => {
     const input = buildEditableMechBVInput(mech);
     return calculateUnitBV(input, input.id).bv;
-  };
-
-  /**
-   * Calculate C-Bill cost using TechManual formula
-   * Total Cost = (Structure + Engine + Gyro + Cockpit + Armor + Equipment) × Tech Multiplier
-   */
-  calculateCost = (mech: IEditableMech): number => {
-    const structureCost =
-      mech.tonnage *
-      STRUCTURE_COST_BASE *
-      getStructureCostMultiplier(mech.structureType);
-    const engineCost =
-      mech.engineRating *
-      ENGINE_COST_BASE *
-      getEngineCostMultiplier(mech.engineType);
-    const gyroCost =
-      mech.engineRating * GYRO_COST_BASE * getGyroCostMultiplier(mech.gyroType);
-
-    const cockpitCost = getCockpitCost(mech.cockpitType);
-
-    const armorWeight = calculateArmorWeight(mech);
-    const armorCost =
-      armorWeight * ARMOR_COST_BASE * getArmorCostMultiplier(mech.armorType);
-
-    const registry = this.requireReadyRegistry('calculateCost');
-    let equipmentCost = 0;
-    for (const slot of mech.equipment) {
-      const result = registry.lookup(slot.equipmentId);
-      if (result.found && result.equipment && 'cost' in result.equipment) {
-        equipmentCost += (result.equipment as { cost: number }).cost;
-      }
-    }
-
-    const integralHeatSinks = Math.floor(
-      mech.engineRating / ENGINE_INTEGRAL_HEAT_SINK_DIVISOR,
-    );
-    const externalHeatSinks = Math.max(
-      0,
-      mech.heatSinkCount - integralHeatSinks,
-    );
-    const heatSinkCostPer = isDoubleHeatSink(mech.heatSinkType)
-      ? HEAT_SINK_COST_DOUBLE
-      : HEAT_SINK_COST_SINGLE;
-    const heatSinkCost = externalHeatSinks * heatSinkCostPer;
-
-    const baseCost =
-      structureCost +
-      engineCost +
-      gyroCost +
-      cockpitCost +
-      armorCost +
-      equipmentCost +
-      heatSinkCost;
-
-    return Math.round(baseCost * MECH_CONSTRUCTION_MULTIPLIER);
   };
 
   calculateHeatProfile = (mech: IEditableMech): IHeatProfile => {
@@ -272,52 +206,18 @@ export class CalculationService implements ICalculationService {
   ): Record<string, number> {
     return {
       structure: mech.tonnage * 0.1,
-      engine: this.getEngineWeight(mech.engineRating, mech.engineType),
-      gyro: Math.ceil(mech.engineRating / 100),
+      engine: calculateEngineWeight(
+        mech.engineRating,
+        mapEngineType(mech.engineType, mech.techBase),
+      ),
+      gyro: calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)),
       cockpit: 3,
-      armor: calculateArmorWeight(mech),
+      armor: calculateArmorWeight(
+        calculateTotalArmorPoints(mech),
+        mapArmorType(mech.armorType, mech.techBase),
+      ),
       heatSinks: Math.max(0, mech.heatSinkCount - 10),
     };
-  }
-
-  /**
-   * Map engine type string to EngineType enum
-   */
-  private mapEngineType(type: string): EngineType {
-    const typeUpper = type.toUpperCase();
-    if (typeUpper.includes('XL') && typeUpper.includes('CLAN')) {
-      return EngineType.XL_CLAN;
-    }
-    if (typeUpper.includes('XL')) {
-      return EngineType.XL_IS;
-    }
-    if (typeUpper.includes('LIGHT')) {
-      return EngineType.LIGHT;
-    }
-    if (typeUpper.includes('XXL')) {
-      return EngineType.XXL;
-    }
-    if (typeUpper.includes('COMPACT')) {
-      return EngineType.COMPACT;
-    }
-    if (typeUpper.includes('ICE') || typeUpper.includes('COMBUSTION')) {
-      return EngineType.ICE;
-    }
-    if (typeUpper.includes('FUEL')) {
-      return EngineType.FUEL_CELL;
-    }
-    if (typeUpper.includes('FISSION')) {
-      return EngineType.FISSION;
-    }
-    return EngineType.STANDARD;
-  }
-
-  /**
-   * Calculate engine weight using proper TechManual formula
-   */
-  private getEngineWeight(rating: number, type: string): number {
-    const engineType = this.mapEngineType(type);
-    return calculateEngineWeight(rating, engineType);
   }
 }
 

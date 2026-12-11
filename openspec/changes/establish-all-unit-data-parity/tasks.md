@@ -1446,7 +1446,7 @@ passing execution. An unverified effect or outcome stays "not verified".
     `parity-5.2-c/PLAN.md`. Scope: seatless Tripod printing only; crew authoring
     and full all-family figure/location/quirk/SPA proof remain open.
   - OPEN, owner C3: **Stale record-sheet templates pass silently.**
-    - **The fault:** postinstall `scripts/mm-data/check-assets.js` trusts the
+    - **The fault:** postinstall `scripts/mm-data/check-assets.mjs` trusts the
       `mm-data-version.json` stamp (v0.3.1). So an install from before
       2026-11-03 lacks `smallcraft_aerodyne_default.svg`,
       `smallcraft_spheroid_default.svg` and `spacestation_default.svg`, which

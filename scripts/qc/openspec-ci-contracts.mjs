@@ -187,6 +187,7 @@ export const requiredWorkflowJobContracts = [
       'Run data- and flow-keyed regression specs':
         "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
+      'Report E2E retry-passes': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
     },
     setupAction: {
       uses: './.github/actions/setup-node-and-install',
@@ -244,7 +245,7 @@ export const requiredPackageScripts = [
   },
   {
     id: 'openspec:validate',
-    tokens: ['npx --yes @fission-ai/openspec@1.5.0 validate --all --strict'],
+    tokens: ['node tools/openspec/run.mjs 1.5.0 validate --all --strict'],
   },
   {
     id: 'verify:rules',

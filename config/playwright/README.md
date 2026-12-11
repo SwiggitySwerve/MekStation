@@ -47,6 +47,14 @@ The wrapper overrides step-level `PLAYWRIGHT_HTML_OUTPUT_DIR` and
 total wall time, so after-run samples count the listing overhead (up to six
 collections per shard) as well as browser/server time and job setup.
 
+After the suites, each E2E shard runs `report-retry-passes.mjs` on its
+`e2e-timings/SUITE.json` reports. Every test that passed only on retry
+(Playwright status `flaky`) becomes a `::warning` annotation titled
+`E2E retry-pass (SUITE)` at its spec and test line, and a row in the job
+summary (suite, spec:line, test, attempts, first failure line). A shard with
+none adds one `No E2E retry-passes` line. A report the shard did not write is
+skipped, an unreadable one is a notice, and the step never fails the job.
+
 ## Nightly suite set
 
 `ci-e2e-plan.mjs` also owns the Nightly suite (`nightlySuites`): one single-worker
@@ -72,6 +80,15 @@ prints merged first-attempt and retry-only lists.
 The first seed comes from one unsharded run (44284322346, converted from its
 HTML report). After the first green sharded Nightly, reseed from the three
 `nightly-e2e-timings-I/nightly.json` reports, adding green runs as they come.
+The current seed (2026-12-11) is the per-test median of four sharded runs:
+three green, plus red 48676409396, whose one failing test contributes no
+duration because the recorder keeps first-attempt passes only. The three
+`awards.spec.ts` "Awards From the Pilot Vault" keys were spliced in alone from
+48765965896's reports; every other weight is unchanged.
+
+A test with no weight still runs. The runner prints one `Unknown E2E weights`
+`::warning` naming each one (the first 20 and a count past that), and the plan
+lists them in `unknownKeys`. It never fails the run.
 
 ## Shared-flow map schema
 

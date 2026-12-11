@@ -22,6 +22,8 @@ import {
   UnitType,
 } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 import {
   parseEngineType,
@@ -41,7 +43,6 @@ import {
   buildCriticalSlots,
 } from './UnitFactoryService.builders';
 import {
-  calculateGyroWeight,
   buildStructurePoints,
   buildArmorAllocation,
   calculateTotalArmor,
@@ -120,7 +121,7 @@ export class UnitFactoryService {
 
       const movement: IMovementConfiguration = {
         walkMP: data.movement.walk,
-        runMP: Math.ceil(data.movement.walk * 1.5),
+        runMP: calculateRunMP(data.movement.walk),
         jumpMP: data.movement.jump,
         jumpJetType: data.movement.jumpJetType,
         hasMASC: data.movement.enhancements?.includes('MASC') || false,
@@ -136,7 +137,13 @@ export class UnitFactoryService {
 
       const criticalSlots = buildCriticalSlots(data.criticalSlots);
 
-      const totalWeight = calculateTotalWeight(data, engine, gyro, heatSinks);
+      const totalWeight = calculateTotalWeight(
+        data,
+        engine,
+        gyro,
+        heatSinks,
+        parseArmorType(data.armor.type),
+      );
       const remainingTonnage = data.tonnage - totalWeight;
 
       // Build the mech

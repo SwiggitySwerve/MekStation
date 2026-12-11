@@ -38,6 +38,7 @@ import {
   getPrimaryVehicleTurretConfiguration,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   AbstractUnitTypeHandler,
@@ -49,7 +50,6 @@ import {
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,
-  getVehicleWeightClass,
   mapLocationEquipment,
   pushSourceLoadNumberErrors,
   withConstructionDiagnostics,
@@ -279,7 +279,11 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IVTOL>,
   ): IVTOL {
-    const weightClass = getVehicleWeightClass(commonFields.tonnage);
+    const weightClass = getVehicleWeightClass(
+      commonFields.tonnage,
+      UnitType.VTOL,
+      typeSpecificFields.motionType ?? '',
+    );
 
     const unit = combineCommonUnitFields<IVTOL>({
       commonFields,
@@ -336,32 +340,6 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     bv *= movementMod;
 
     return Math.round(bv);
-  }
-
-  /**
-   * Calculate VTOL cost
-   */
-  protected calculateTypeSpecificCost(unit: IVTOL): number {
-    let cost = 0;
-
-    // Base structure cost
-    cost += unit.tonnage * 15000;
-
-    // Engine cost
-    const engineRating = computeEngineRating(
-      unit.tonnage,
-      unit.movement.cruiseMP,
-      GroundMotionType.VTOL,
-    );
-    cost += engineRating * 6000;
-
-    // Rotor cost
-    cost += unit.tonnage * 40000;
-
-    // Armor cost
-    cost += unit.totalArmorPoints * 10000;
-
-    return Math.round(cost);
   }
 }
 

@@ -438,13 +438,19 @@ async function selectActiveUnitAndDestination(
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,
         };
+        // Clickable, not just inside the window: the map clips its board and
+        // floats controls and the hotkey hint over it, so the hex must be what
+        // a click at its centre actually hits.
+        const hit = document.elementFromPoint(center.x, center.y);
         const visibleInViewport =
           rect.width > 0 &&
           rect.height > 0 &&
           center.x >= 0 &&
           center.y >= 0 &&
           center.x <= window.innerWidth &&
-          center.y <= window.innerHeight;
+          center.y <= window.innerHeight &&
+          hit !== null &&
+          element.contains(hit);
 
         return {
           hex,

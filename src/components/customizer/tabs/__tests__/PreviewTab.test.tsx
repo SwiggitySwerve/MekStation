@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
-import type { IEditableMech } from '@/services/construction/MechBuilderService';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { chassisDesign } from '@/services/construction/__tests__/editableMechProjection.chassis.test-helpers';
@@ -51,7 +51,6 @@ jest.mock('@/services/construction/CalculationService', () => ({
       mockCalculatedMech = mech;
       return mockRegistryReady ? 1234 : 0;
     },
-    calculateCost: () => (mockRegistryReady ? 5_000_000 : 0),
   }),
 }));
 

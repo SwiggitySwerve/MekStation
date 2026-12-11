@@ -309,6 +309,9 @@ export default function CustomUnitDetailPage(): React.ReactElement {
         const data = (await response.json()) as UnitData & { error?: string };
 
         if (response.ok && data.chassis) {
+          // A saved support vehicle without a known motion type has no class
+          // (the owner throws, 3.2.9): the catch below shows the error state.
+          resolveWeightClass(data);
           setUnit(data);
         } else {
           setError(data.error || 'Unit not found');
