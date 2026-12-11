@@ -87,7 +87,7 @@ const VIEWPORT_SETTLE_MS = 300;
  * counts. Its board alone is smaller than the helper's default 150 at this
  * sweep's map panel sizes. Board-only numbers, CI (Linux) Chromium, row
  * 2.7.34 phase 1 (battle-campaign/nonblank/PHASE1.md):
- * - good board 57 / 230 / 191 / 144 at 375 / 768 / 1024 / 1280;
+ * - good board 57 / 230 / 190 / 144 at 375 / 768 / 1024 / 1280;
  * - the 2.7.23 bad render (b30a06441) 23 at 375;
  * - a blank board 0 at every size.
  * 40 sits between the bad case and the weakest good case. It is a blank-or-

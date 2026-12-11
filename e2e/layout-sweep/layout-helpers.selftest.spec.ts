@@ -390,6 +390,31 @@ test.describe('Layout sweep helpers self-test', () => {
         { minContrastedPixels: 40 },
       );
     });
+
+    test('fails a masked blank board with many grey levels on contrast alone (the mask adds no contrast)', async ({
+      page,
+    }) => {
+      // A grey gradient has more than 8 colours but no channel spread, so the
+      // colour-count check passes and only the contrast count can reject it.
+      // A contrasted mask colour would make this pass.
+      await page.setContent(
+        hexMapFixture({
+          board:
+            '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#202020,#e0e0e0);"></div>',
+          overlays: FIT_INSET_STRIP,
+        }),
+      );
+
+      const message = await captureRejectionMessage(() =>
+        expectNonBlankRender(
+          page.getByTestId('hex-map-container'),
+          'grey blank, masked',
+          { mask: [page.getByTestId('zoom-controls')] },
+        ),
+      );
+
+      expect(message).toContain('visible terrain/token/overlay contrast');
+    });
   });
 
   test.describe('hexMapNonBoardMask', () => {
