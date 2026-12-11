@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3088,
   "tonnage": 25,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Hover",
   "movement": {
     "cruiseMP": 11,
@@ -66,6 +66,7 @@
       "location": "BODY"
     }
   ],
+  "clanEngine": false,
   "armorTechRating": 0,
   "mulId": 9473,
   "role": "Scout",
@@ -86,6 +87,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "INNER_SPHERE"
+    "chassis": "INNER_SPHERE",
+    "armor": "INNER_SPHERE"
   }
 }

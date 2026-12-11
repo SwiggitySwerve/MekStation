@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines Critical Slots Display requirements for Location-Based Slot Display, Slot Color Coding, Drag and Drop Equipment Placement, and Multi-Slot Equipment Visual Continuity, preserving the source-of-truth scope introduced by archived change add-customizer-ui-components.
-
 ## Requirements
-
 ### Requirement: Location-Based Slot Display
 
 The system SHALL display critical slots organized by mech location in a responsive grid layout.
@@ -308,3 +306,20 @@ The system SHALL allow clicking on placed equipment to select it for reassignmen
 - **OR** user presses Escape
 - **THEN** selection is cleared
 - **AND** equipment remains in original location
+
+### Requirement: Explicit cleared equipment selection
+
+The customizer selection store SHALL represent cleared equipment and location selection with explicit null values.
+
+#### Scenario: Clear equipment while a location is selected
+
+- **GIVEN** equipment and a location are selected
+- **WHEN** `selectEquipment(null)` is called
+- **THEN** both selected equipment and selected location SHALL be null
+
+#### Scenario: Repeat null equipment selection
+
+- **GIVEN** the location selection is already null
+- **WHEN** `selectEquipment(null)` is called repeatedly
+- **THEN** both selections SHALL remain null
+- **AND** the action SHALL NOT write an undefined location

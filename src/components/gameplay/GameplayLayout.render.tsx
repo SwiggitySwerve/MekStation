@@ -1,6 +1,5 @@
 import React from 'react';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   GameSide,
@@ -15,11 +14,16 @@ import type {
   IWeaponStatus,
   TacticalActionHandler,
 } from '@/types/gameplay';
+import type {
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
+import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { SelectedUnitModel } from './GameplayLayout.selection';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
@@ -57,7 +61,9 @@ type PhaseQueueProjection = React.ComponentProps<
 interface GameplayLayoutViewProps {
   readonly className: string;
   readonly session: IGameSession;
-  readonly interactiveSession: InteractiveSession | undefined;
+  readonly interactiveSession:
+    | (IGameplaySessionPort & IGameplaySessionIntents)
+    | undefined;
   readonly phaseQueueProjection: PhaseQueueProjection;
   readonly shellMode: ShellMode;
   readonly gmIntervention: IGmTacticalInterventionSurface | undefined;
@@ -78,6 +84,8 @@ interface GameplayLayoutViewProps {
   readonly eventActorLookup: Record<string, string>;
   readonly eventWeaponLookup: Record<string, string>;
   readonly selectedUnitModel: SelectedUnitModel;
+  readonly fogContactFor: (unitId: string) => IFoggedContact | null;
+  readonly isHiddenFromViewer: (unitId: string) => boolean;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementRange: readonly IMovementRangeHex[];
@@ -138,6 +146,8 @@ export function GameplayLayoutView({
   eventActorLookup,
   eventWeaponLookup,
   selectedUnitModel,
+  fogContactFor,
+  isHiddenFromViewer,
   hexTerrain,
   tacticalProjectionFrame,
   movementRange,
@@ -177,6 +187,7 @@ export function GameplayLayoutView({
       selectedUnit={selectedUnitModel.selectedUnit}
       selectedUnitInfo={selectedUnitModel.selectedUnitInfo}
       selectedUnitFromSession={selectedUnitModel.selectedUnitFromSession}
+      selectedUnitFogContact={selectedUnitModel.selectedUnitFogContact}
       maxArmor={maxArmor}
       maxStructure={maxStructure}
       unitWeapons={unitWeapons}
@@ -202,6 +213,7 @@ export function GameplayLayoutView({
           session={session}
           shellMode={shellMode}
           playerSide={playerSide}
+          isHiddenFromViewer={isHiddenFromViewer}
           selectedUnitId={selectedUnitId}
           onUnitSelect={onUnitSelect}
           isNarrow={isNarrow}
@@ -241,6 +253,7 @@ export function GameplayLayoutView({
           onStartDragging={onStartDragging}
           selectedUnitId={selectedUnitId}
           localFogPlayerId={localFogPlayerId}
+          fogContactFor={fogContactFor}
           recordSheetBody={recordSheetBody}
           maxArmor={maxArmor}
           maxStructure={maxStructure}

@@ -13,6 +13,7 @@ import {
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
+import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { projectMechBuildConfig } from '@/utils/validation/mechValidationProjection';
 
 export interface BuildCampaignEditorUnitStateParams {
@@ -24,7 +25,10 @@ export interface BuildCampaignEditorUnitStateParams {
 
 function walkMpFrom(config: MechBuildConfig): number {
   if (config.tonnage <= 0) return 4;
-  return Math.max(1, Math.floor(config.engineRating / config.tonnage));
+  return Math.max(
+    1,
+    calculateWalkMP(config.engineRating, config.tonnage, config.cockpitType),
+  );
 }
 
 function buildArmorAllocation(

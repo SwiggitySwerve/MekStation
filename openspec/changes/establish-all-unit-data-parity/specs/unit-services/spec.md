@@ -569,6 +569,15 @@ SHALL remain undefined. Category selection SHALL retain the saved ammunition ID.
 - **AND** meaningful mounted equipment/category edits SHALL remain detectable through existing shared save-state projections
 - **AND** existing literal fixtures SHALL NOT be regenerated to accommodate metadata
 
+#### Scenario: Technology-specific ammo tokens retain their BV identity
+
+- **GIVEN** a loaded ammunition mount with a technology-specific native critical token
+- **WHEN** its unchanged design is saved, read back from SQLite and reopened
+- **THEN** the saved owned cell SHALL preserve that ammo token and its existing BV resolution
+- **AND** its per-pool ammo availability, caps and ammo BV SHALL match before save
+- **AND** a changed bin SHALL NOT inherit the previous bin's source token
+- **AND** established save-fingerprint literals SHALL remain byte-identical without fixture regeneration
+
 ### Requirement: Non-mech Mixed identity survives library load and save
 
 Non-mech loaders SHALL retain Mixed mode separately from the binary editor
@@ -618,3 +627,22 @@ Omni declaration is absent or false. MUST leave equipment discovery unchanged.
 - **THEN** explicit booleans SHALL retain their values
 - **AND** legacy units SHALL retain their existing loaded and saved bytes and BV
 - **AND** existing literal save-fingerprint expectations SHALL NOT be regenerated
+
+### Requirement: Deferred capital library opening and safe access checks
+
+SHALL defer the saved-unit detail page's loader and tab-store dependencies until
+the read-only opening action is requested. SHALL retain the detail page and show
+an opening state while chunks load. SHALL show a visible error on chunk failure
+and leave the page usable without navigation.
+
+#### Scenario: Cold saved-unit opening
+
+- **WHEN** a saved mech or capital detail page is opened in a fresh browser context
+- **THEN** the existing detail and editor or read-only viewer paths SHALL remain available
+- **AND** the capital loader dependencies SHALL load only after the opening action
+
+#### Scenario: Malformed stored record refuses mutations
+
+- **WHEN** an update or version revert encounters malformed current stored JSON, or a revert targets a version with malformed JSON
+- **THEN** it SHALL return a structured validation error without changing the record or history
+- **AND** known capital records SHALL retain their read-only refusal

@@ -9,6 +9,12 @@ import { parseStructure } from './MTFParser.components';
 import { mapConfiguration } from './MTFParser.mapping';
 import { appendSourceWeapons } from './MTFParser.sourceEquipment';
 import {
+  MtfNumberFormatError,
+  findMtfLine,
+  javaTrim,
+  parseMtfInteger,
+} from './MTFParser.types';
+import {
   generateUnitId,
   mapArmorType,
   mapCockpitType,
@@ -74,30 +80,43 @@ export class MTFParserService {
     try {
       const lines = mtfContent.split(/\r?\n/);
 
-      const header = parseHeader(lines);
-      if (!header.chassis) {
+      if (!parseField(lines, 'chassis')) {
         errors.push('Missing required field: chassis');
         return { success: false, errors, warnings };
       }
+      const header = parseHeader(lines);
 
-      const mass = parseField(lines, 'mass');
+      // MtfFile.java:363-364 parse `mass:` and `jump mp:` untrimmed.
+      const tonnage = parseMtfInteger(findMtfLine(lines, 'mass'), 'mass');
       const engine = parseEngine(lines);
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
       const heatSinks = parseHeatSinks(lines);
-      const walkMP = parseInt(parseField(lines, 'walk mp') || '0', 10);
-      const jumpMP = parseInt(parseField(lines, 'jump mp') || '0', 10);
-      const armor = parseArmor(lines);
+      // Java ignores `walk mp:` (MtfFile.java:1722-1724); the unit stores it,
+      // so a present value must parse and a missing line stays 0.
+      const walkLine = findMtfLine(lines, 'walk mp');
+      const walkMP =
+        walkLine === undefined
+          ? 0
+          : parseMtfInteger(walkLine, 'walk mp', walkLine.value.trim());
+      const jumpMP = parseMtfInteger(findMtfLine(lines, 'jump mp'), 'jump mp');
+      const armor = parseArmor(lines, header.config);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);
-      const quirks = parseQuirks(lines);
-      const weaponQuirks = parseWeaponQuirks(lines);
-      const fluff = parseFluff(lines);
+      // These readers match whole lines, so they read them trimmed, as Java
+      // reads every line (MtfFile.java:737).
+      const trimmedLines = lines.map(javaTrim);
+      const quirks = parseQuirks(trimmedLines);
+      const weaponQuirks = parseWeaponQuirks(trimmedLines);
+      const fluff = parseFluff(trimmedLines);
 
       const id = generateUnitId(header.chassis, header.model);
       const era = mapEraFromYear(header.year);
       const techBase = mapTechBase(header.techBase);
-      const rulesLevel = mapRulesLevel(header.rulesLevel);
+      const rulesLevel = mapRulesLevel(
+        header.rulesLevel,
+        findMtfLine(lines, 'rules level'),
+      );
       const baseConfig = mapConfiguration(header.config);
       const engineType = mapEngineType(engine.type);
       const armorType = mapArmorType(armor.type);
@@ -172,7 +191,7 @@ export class MTFParserService {
         rulesLevel,
         era,
         year: header.year,
-        tonnage: parseInt(mass || '0', 10),
+        tonnage,
         engine: {
           type: engineType,
           rating: engine.rating,
@@ -230,7 +249,9 @@ export class MTFParserService {
         warnings,
       };
     } catch (e) {
-      errors.push(`Parse error: ${e}`);
+      errors.push(
+        e instanceof MtfNumberFormatError ? e.message : `Parse error: ${e}`,
+      );
       return { success: false, errors, warnings };
     }
   }

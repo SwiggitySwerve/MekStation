@@ -38,6 +38,18 @@ import './src/__tests__/helpers/assertions';
 // Set test timeout for database operations
 jest.setTimeout(30000);
 
+// Fail a test whose appendEvent folds onto a game session the event-log owner
+// did not produce, unless its file is allow-listed (unownedAppendGuard.ts).
+// Jest only; dev and production builds log a warning and refold instead.
+import { installUnownedAppendGuard } from './src/__tests__/helpers/unownedAppendGuard';
+installUnownedAppendGuard();
+
+// Deep-freeze every folded game state (gameState/foldRevision.ts): appendEvent
+// applies each new event onto the held fold, so an in-place edit would ride
+// along instead of being refolded away. Frozen, it throws at the edit site.
+// Jest only; dev and production builds never set it.
+globalThis.__MEKSTATION_FREEZE_FOLDED_STATE__ = true;
+
 // Mock Next.js modules that might not be available in test environment
 jest.mock('next/router', () => ({
   useRouter() {
@@ -88,8 +100,11 @@ class ResizeObserverMock {
 }
 global.ResizeObserver = ResizeObserverMock;
 
-// Mock canvas if used in components
-HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
+// Mock canvas if used in components. A plain function, not jest.fn: a mock
+// records every canvas it is called on, which keeps each rendered tree
+// reachable for the rest of a long test (PARITY-PLAN §187). Tests that need a
+// specific context use jest.spyOn on the prototype.
+HTMLCanvasElement.prototype.getContext = () => ({
   clearRect: jest.fn(),
   fillRect: jest.fn(),
   fillText: jest.fn(),
@@ -105,7 +120,7 @@ HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
   translate: jest.fn(),
   rotate: jest.fn(),
   scale: jest.fn(),
-}));
+});
 
 // Test environment cleanup
 beforeEach(() => {

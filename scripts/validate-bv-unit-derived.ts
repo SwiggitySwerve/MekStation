@@ -1,8 +1,12 @@
 import type { CockpitType } from '../src/utils/construction/battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
 
+import { mapMechLocation } from '../src/services/units/unitLoaderService/componentMappers';
 import { EngineType } from '../src/types/construction/EngineType';
 import { STRUCTURE_POINTS_TABLE } from '../src/types/construction/InternalStructureType';
+import { isArmLocation } from '../src/types/construction/mechConfigHelpers';
+import { MechConfiguration } from '../src/types/construction/MechConfigTypes';
+import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';
 import { normalizeEquipId } from './validate-bv-normalizers';
 
 export function mapEngineType(s: string, tb: string): EngineType {
@@ -75,47 +79,12 @@ export function mapCockpitType(s: string): CockpitType {
   return 'standard';
 }
 
-type StructurePart = 'head' | 'centerTorso' | 'sideTorso' | 'arm' | 'leg';
-const FRANKEN_PARTS: Readonly<Record<string, StructurePart>> = {
-  HEAD: 'head',
-  CENTER_TORSO: 'centerTorso',
-  LEFT_TORSO: 'sideTorso',
-  RIGHT_TORSO: 'sideTorso',
-  LEFT_ARM: 'arm',
-  RIGHT_ARM: 'arm',
-  LEFT_LEG: 'leg',
-  RIGHT_LEG: 'leg',
-  FRONT_LEFT_LEG: 'leg',
-  FRONT_RIGHT_LEG: 'leg',
-  REAR_LEFT_LEG: 'leg',
-  REAR_RIGHT_LEG: 'leg',
-  CENTER_LEG: 'leg',
-};
-
-/** FrankenMek locations take the internal points of their own structure
- * tonnage (Mek.java:1062-1087); unlisted locations use the unit tonnage.
- */
-function calcFrankenStructure(
-  ton: number,
-  config: string,
-  locationTonnage: Readonly<Record<string, number>>,
-): number {
-  const limbs =
-    config === 'quad' || config === 'quadvee'
-      ? ['FRONT_LEFT_LEG', 'FRONT_RIGHT_LEG', 'REAR_LEFT_LEG', 'REAR_RIGHT_LEG']
-      : ['LEFT_ARM', 'RIGHT_ARM', 'LEFT_LEG', 'RIGHT_LEG'].concat(
-          config === 'tripod' ? ['CENTER_LEG'] : [],
-        );
-  return ['HEAD', 'CENTER_TORSO', 'LEFT_TORSO', 'RIGHT_TORSO', ...limbs].reduce(
-    (sum, location) => {
-      const row = STRUCTURE_POINTS_TABLE[locationTonnage[location] ?? ton] as
-        | Record<StructurePart, number>
-        | undefined;
-      if (!row) throw new Error(`No structure table row for ${location}`);
-      return sum + row[FRANKEN_PARTS[location]];
-    },
-    0,
-  );
+function parseConfigName(cfgLower: string): MechConfiguration {
+  if (cfgLower === 'quad') return MechConfiguration.QUAD;
+  if (cfgLower === 'quadvee') return MechConfiguration.QUADVEE;
+  if (cfgLower === 'tripod') return MechConfiguration.TRIPOD;
+  if (cfgLower === 'lam') return MechConfiguration.LAM;
+  return MechConfiguration.BIPED;
 }
 
 export function calcTotalStructure(
@@ -124,8 +93,13 @@ export function calcTotalStructure(
   locationTonnage?: Readonly<Record<string, number>>,
 ): number {
   const cfgLower = config?.toLowerCase() ?? '';
-  if (locationTonnage)
-    return calcFrankenStructure(ton, cfgLower, locationTonnage);
+  if (locationTonnage) {
+    return calculateFrankenStructurePoints(
+      ton,
+      parseConfigName(cfgLower),
+      locationTonnage,
+    );
+  }
   const isQuad = cfgLower === 'quad' || cfgLower === 'quadvee';
   const isTripod = cfgLower === 'tripod';
   const limbIS = (t: { arm: number; leg: number }) =>
@@ -173,8 +147,8 @@ export function calcTotalArmor(a: UnitData['armor']['allocation']): number {
 }
 
 export function isArmLoc(l: string): boolean {
-  const lo = l.toLowerCase();
-  return lo.includes('left_arm') || lo.includes('right_arm');
+  const location = mapMechLocation(l);
+  return location !== undefined && isArmLocation(location);
 }
 
 export function isClanEquipAtLocation(

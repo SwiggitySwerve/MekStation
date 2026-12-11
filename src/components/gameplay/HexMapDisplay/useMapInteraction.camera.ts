@@ -9,9 +9,15 @@ import {
   HEX_SIZE,
   HEX_WIDTH,
   hexToPixel,
+  MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
 import { projectMapPoint } from './projection';
+import { ZOOM_MAX } from './useMapInteraction.constants';
+import {
+  insetFitViewport,
+  type ViewportFrame,
+} from './useMapInteraction.fitInsets';
 
 export interface ViewBox {
   x: number;
@@ -61,21 +67,110 @@ export function clampPanToViewBox(
   };
 }
 
-export function transformedViewBoxForCamera({
-  pan,
-  viewBox,
-  zoom,
-}: {
+export interface CameraState {
   readonly pan: CameraPoint;
   readonly viewBox: ViewBox;
   readonly zoom: number;
-}): string {
+}
+
+export function cameraViewBox({ pan, viewBox, zoom }: CameraState): ViewBox {
   const scale = 1 / zoom;
   const width = viewBox.width * scale;
   const height = viewBox.height * scale;
   const x = viewBox.x - pan.x * scale + (viewBox.width - width) / 2;
   const y = viewBox.y - pan.y * scale + (viewBox.height - height) / 2;
+  return { x, y, width, height };
+}
+
+export function transformedViewBoxForCamera(camera: CameraState): string {
+  return formatViewBox(cameraViewBox(camera));
+}
+
+/** Screen-space similarity `p -> scale * p + (x, y)` about the svg's top-left. */
+export interface ScreenTransform {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+
+export const IDENTITY_SCREEN_TRANSFORM: ScreenTransform = {
+  x: 0,
+  y: 0,
+  scale: 1,
+};
+
+export function formatViewBox({ x, y, width, height }: ViewBox): string {
   return `${x} ${y} ${width} ${height}`;
+}
+
+/**
+ * The viewBox for an svg box `margin` px larger than the viewport on
+ * every side that draws the viewport exactly as `viewBox` does in a
+ * viewport-sized svg (default xMidYMid meet, letterbox included), plus
+ * `margin` px more board around it.
+ */
+export function overscanViewBox(
+  viewBox: ViewBox,
+  size: { readonly width: number; readonly height: number },
+  margin: number,
+): ViewBox {
+  const k = Math.min(size.width / viewBox.width, size.height / viewBox.height);
+  const visibleWidth = size.width / k;
+  const visibleHeight = size.height / k;
+  const pad = margin / k;
+  return {
+    x: viewBox.x - (visibleWidth - viewBox.width) / 2 - pad,
+    y: viewBox.y - (visibleHeight - viewBox.height) / 2 - pad,
+    width: visibleWidth + 2 * pad,
+    height: visibleHeight + 2 * pad,
+  };
+}
+
+/**
+ * Whether an svg overscanned by `margin` px, moved by `t`, still covers
+ * the whole viewport (no blank edge shows).
+ */
+export function overscanCoversViewport(
+  t: ScreenTransform,
+  size: { readonly width: number; readonly height: number },
+  margin: number,
+): boolean {
+  return (
+    t.x - t.scale * margin <= 0 &&
+    t.y - t.scale * margin <= 0 &&
+    t.x + t.scale * (size.width + margin) >= size.width &&
+    t.y + t.scale * (size.height + margin) >= size.height
+  );
+}
+
+/**
+ * The screen transform that makes an svg drawn with viewBox `from` look
+ * like the same svg drawn with viewBox `to`, for an svg box of `size`
+ * pixels with the default `preserveAspectRatio` (xMidYMid meet). Null
+ * when the box or a viewBox is empty (nothing laid out yet).
+ */
+export function screenTransformBetweenViewBoxes(
+  from: ViewBox,
+  to: ViewBox,
+  size: { readonly width: number; readonly height: number },
+): ScreenTransform | null {
+  const fit = (v: ViewBox): number =>
+    Math.min(size.width / v.width, size.height / v.height);
+  const k0 = fit(from);
+  const k1 = fit(to);
+  if (!(k0 > 0) || !(k1 > 0) || !Number.isFinite(k0 + k1)) return null;
+  const scale = k1 / k0;
+  const offset = (v: ViewBox, k: number) => ({
+    x: (size.width - v.width * k) / 2,
+    y: (size.height - v.height * k) / 2,
+  });
+  const o0 = offset(from, k0);
+  const o1 = offset(to, k1);
+  return {
+    x: o1.x - o0.x * scale + (from.x - to.x) * k1,
+    y: o1.y - o0.y * scale + (from.y - to.y) * k1,
+    scale,
+  };
 }
 
 export function cursorAnchoredPan({
@@ -93,14 +188,107 @@ export function cursorAnchoredPan({
   readonly svgBounds: { readonly width: number; readonly height: number };
   readonly viewBox: ViewBox;
 }): CameraPoint {
-  const cfx = cursorPoint.x / svgBounds.width;
-  const cfy = cursorPoint.y / svgBounds.height;
+  // The cursor's fraction across the drawn viewBox. With the default
+  // preserveAspectRatio (xMidYMid meet) the viewBox is letterboxed on one
+  // axis, so that fraction is not the cursor's fraction of the svg box.
+  const fit = Math.min(
+    svgBounds.width / viewBox.width,
+    svgBounds.height / viewBox.height,
+  );
+  const cfx =
+    0.5 + (cursorPoint.x - svgBounds.width / 2) / (viewBox.width * fit);
+  const cfy =
+    0.5 + (cursorPoint.y - svgBounds.height / 2) / (viewBox.height * fit);
   const ratio = clampedZoom / currentZoom;
   const nextX =
     ratio * currentPan.x + viewBox.width * (ratio - 1) * (0.5 - cfx);
   const nextY =
     ratio * currentPan.y + viewBox.height * (ratio - 1) * (0.5 - cfy);
   return clampPanToViewBox({ x: nextX, y: nextY }, clampedZoom, viewBox);
+}
+
+/**
+ * World units kept around the units when the camera fits them: the
+ * outermost unit's own hex plus about 1.5 hexes of board beyond it.
+ */
+export const FIT_PADDING = HEX_SIZE + 1.5 * HEX_HEIGHT;
+
+/** The fit never zooms in past this on-screen token size (px). */
+export const FIT_MAX_TOKEN_PX = 64;
+
+/**
+ * The default camera: the given hexes (the units the viewer may know
+ * about) framed with FIT_PADDING, zoomed in no further than a token of
+ * FIT_MAX_TOKEN_PX or ZOOM_MAX, and never out past the whole-board view
+ * (zoom 1), which units spread across the board get as is. The units are
+ * framed inside the part of the viewport the map's own overlays (`insets`,
+ * rects relative to the viewport) leave clear; with no clear area, the
+ * whole board. Null with no hexes or no laid-out viewport: the caller
+ * keeps the whole-board view.
+ */
+export function fitCameraToHexes({
+  hexes,
+  layers,
+  viewBox,
+  viewport,
+  insets = [],
+}: {
+  readonly hexes: readonly IHexCoordinate[];
+  readonly layers: CameraLayerProjection;
+  readonly viewBox: ViewBox;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly insets?: readonly ViewportFrame[];
+}): { readonly pan: CameraPoint; readonly zoom: number } | null {
+  if (hexes.length === 0 || !(viewport.width > 0 && viewport.height > 0)) {
+    return null;
+  }
+  const frame = insetFitViewport(viewport, insets);
+  if (!frame) return { pan: { x: 0, y: 0 }, zoom: 1 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const hex of hexes) {
+    const p = projectMapPoint(
+      hexToPixel(hex.q, hex.r),
+      layers.projectionMode,
+      layers.isometricRotationStep,
+    );
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  // Screen px per world unit at zoom 1 (the svg letterboxes the viewBox).
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  const fitZoom = Math.min(
+    frame.width / (k * (maxX - minX + 2 * FIT_PADDING)),
+    frame.height / (k * (maxY - minY + 2 * FIT_PADDING)),
+  );
+  // Units that need the whole board get exactly the whole-board view, which
+  // already shows every hex; zooming out further would only add blank edge.
+  if (fitZoom <= 1) return { pan: { x: 0, y: 0 }, zoom: 1 };
+  // The token cap limits zooming in; it never zooms out past the board.
+  const tokenCapZoom = FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, ZOOM_MAX);
+  // Centre the units on the clear frame: its offset from the viewport's
+  // centre, in screen px, is offset / k in pan units.
+  const pan = clampPanToViewBox(
+    {
+      x:
+        (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
+        (frame.x + frame.width / 2 - viewport.width / 2) / k,
+      y:
+        (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
+        (frame.y + frame.height / 2 - viewport.height / 2) / k,
+    },
+    zoom,
+    viewBox,
+  );
+  return { pan, zoom };
 }
 
 export function panForCenteredHex({

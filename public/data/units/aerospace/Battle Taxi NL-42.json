@@ -9,7 +9,7 @@
   "era": "CLAN_INVASION",
   "year": 3053,
   "tonnage": 200,
-  "weightClass": "ASSAULT",
+  "weightClass": "SMALL_CRAFT",
   "motionType": "SPHEROID",
   "movement": {
     "safeThrust": 6,

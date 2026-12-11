@@ -77,6 +77,25 @@ function matchesPaths(trigger, paths) {
   return true;
 }
 
+// Draft-to-ready is part of the ordinary PR lifecycle in this repository.
+const TYPICAL_PR_TYPES = [
+  'opened',
+  'synchronize',
+  'reopened',
+  'ready_for_review',
+];
+
+function hasTypicalPrEvent(trigger) {
+  if (trigger?.types === undefined) return true;
+  if (
+    !Array.isArray(trigger.types) ||
+    !trigger.types.length ||
+    trigger.types.some((type) => typeof type !== 'string')
+  )
+    throw new Error('Unknown PR event types');
+  return trigger.types.some((type) => TYPICAL_PR_TYPES.includes(type));
+}
+
 /** Includes ALL induced workflow_run jobs. Unknown job conditions count active. */
 export function inducedWorkflowCensus(root, paths) {
   const workflows = readAllWorkflows(root),
@@ -112,7 +131,8 @@ export function inducedWorkflowCensus(root, paths) {
     for (const event of ['pull_request', 'pull_request_target']) {
       if (
         Object.hasOwn(workflow.on, event) &&
-        matchesPaths(workflow.on[event], paths)
+        matchesPaths(workflow.on[event], paths) &&
+        hasTypicalPrEvent(workflow.on[event])
       )
         include(workflow, []);
     }
@@ -122,7 +142,17 @@ export function inducedWorkflowCensus(root, paths) {
     files: [...included].sort(),
     otherEvents: workflows
       .filter((w) => !included.has(w.file))
-      .map((w) => ({ file: w.file, events: Object.keys(w.on) })),
+      .map((w) => ({
+        file: w.file,
+        name: w.name,
+        events: Object.keys(w.on),
+        types: Object.fromEntries(
+          Object.entries(w.on).map(([event, trigger]) => [
+            event,
+            trigger?.types ?? null,
+          ]),
+        ),
+      })),
   };
 }
 
@@ -191,13 +221,42 @@ export function projectTimingLimits(config, workflow) {
   return { jobsMs, ...reportingLimits(config) };
 }
 
+// GitHub reports a matrix job whose leg was never acquired as `abandoned`.
+const RETRY_IF =
+  /^!cancelled\(\) && (.+) && \(needs\.([\w-]+)\.result == 'cancelled' \|\| needs\.\2\.result == 'abandoned'\)$/;
+
+/**
+ * A retry job's `if:` is `!cancelled() && <detect-changes gates> &&
+ * (needs.<job>.result == 'cancelled' || needs.<job>.result == 'abandoned')`;
+ * returns that job id, else null.
+ */
+export function jobRetryOf(job) {
+  if (typeof job.if !== 'string') return null;
+  const match = RETRY_IF.exec(job.if);
+  if (!match) return null;
+  const needs = Array.isArray(job.needs) ? job.needs : [job.needs];
+  if (!needs.includes(match[2]))
+    throw new Error(`Retry does not need its job: ${job.if}`);
+  return match[2];
+}
+
+/**
+ * A job-level `if:` is null or a conjunction of detect-changes gates; a
+ * retry job's gates are those inside its retry condition (it counts as
+ * running wherever they hold, the worst case).
+ */
 export function jobGate(job) {
   if (job.if === undefined || job.if === 'always()') return null;
-  const match = /^needs\.detect-changes\.outputs\.([\w-]+) == 'true'$/.exec(
-    job.if,
-  );
-  if (!match) throw new Error(`Unknown job condition: ${job.if}`);
-  return match[1];
+  if (typeof job.if !== 'string')
+    throw new Error(`Unknown job condition: ${job.if}`);
+  const condition = jobRetryOf(job) ? RETRY_IF.exec(job.if)[1] : job.if;
+  return condition.split(' && ').map((term) => {
+    const match = /^needs\.detect-changes\.outputs\.([\w-]+) == 'true'$/.exec(
+      term,
+    );
+    if (!match) throw new Error(`Unknown job condition: ${job.if}`);
+    return match[1];
+  });
 }
 
 export function expandJob(id, job) {
@@ -260,16 +319,24 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
       '${{ toJSON(github.event.pull_request.labels.*.name) }}'
   )
     throw new Error('Deterministic budget gate disabled or bypassed');
-  for (const command of [
-    'node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"',
-    'node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"',
+  // The installer census runs where the full installer is built: pull
+  // requests that change packaging inputs, and every other event.
+  for (const [command, condition] of [
+    [
+      'node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"',
+      '${{ !cancelled() }}',
+    ],
+    [
+      'node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"',
+      "${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}",
+    ],
   ]) {
     const packageCheck = jobs['simulation-checks']?.steps?.find(
       (step) => step.run?.trim() === command,
     );
     if (
       !packageCheck ||
-      packageCheck.if !== '${{ !cancelled() }}' ||
+      packageCheck.if !== condition ||
       packageCheck['continue-on-error']
     )
       throw new Error('Complete package census disabled or bypassed');
@@ -283,6 +350,12 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
       return gate === null ? [] : [[id, gate]];
     }),
   );
+  const retries = Object.fromEntries(
+    Object.entries(jobs).flatMap(([id, job]) => {
+      const of = jobRetryOf(job);
+      return of === null ? [] : [[id, of]];
+    }),
+  );
   if (
     !step ||
     step.if ||
@@ -290,7 +363,9 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     aggregator['continue-on-error'] ||
     step.env?.NEEDS_JSON !== '${{ toJSON(needs) }}' ||
     JSON.stringify(JSON.parse(step.env?.GATES_JSON ?? 'null')) !==
-      JSON.stringify(gates)
+      JSON.stringify(gates) ||
+    JSON.stringify(JSON.parse(step.env?.RETRIES_JSON ?? '{}')) !==
+      JSON.stringify(retries)
   )
     throw new Error('Aggregator command or gate inputs bypassed');
   const approval = aggregator.steps?.find(
@@ -311,11 +386,18 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
   const profiles = config.profiles.map((profile) => {
     const gates = decide(root, profile.paths).gates;
     gates['pr-desktop'] = gates.desktop;
+    // Profiles count a ready PR's run: drafts hold jobs, never add them.
+    gates.ready = true;
     const census = expanded.map((entry) => {
       const gate = jobGate(jobs[entry.id]);
-      if (gate && typeof gates[gate] !== 'boolean')
-        throw new Error(`Unknown gate ${gate}`);
-      return { ...entry, gate, active: gate === null || gates[gate] };
+      for (const name of gate ?? [])
+        if (typeof gates[name] !== 'boolean')
+          throw new Error(`Unknown gate ${name}`);
+      return {
+        ...entry,
+        gate,
+        active: gate === null || gate.every((name) => gates[name]),
+      };
     });
     const induced = inducedWorkflowCensus(root, profile.paths);
     return {

@@ -8,7 +8,7 @@ import { runCachedFamily, type IFamilyArtifacts } from '../unit-bv-execution';
 import {
   validateSourceManifest,
   writeSourceManifest,
-} from '../unit-bv-provenance';
+} from '../unit-bv-source-manifest';
 
 let root: string;
 beforeEach(() => {

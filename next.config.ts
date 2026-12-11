@@ -95,10 +95,14 @@ function productionHarnessAliases(
 ): Record<string, string> {
   if (!production || process.env.NEXT_PUBLIC_E2E_MODE === 'true') return {};
   const target = './src/testing/emptyTacticalMapE2EHarness.tsx';
+  const storeExposure = './src/testing/emptyStoreExposure.ts';
   return {
     '@/testing/TacticalMapE2EHarness': absolute
       ? resolve(process.cwd(), target)
       : target,
+    '@/lib/e2e/storeExposure': absolute
+      ? resolve(process.cwd(), storeExposure)
+      : storeExposure,
   };
 }
 
@@ -217,6 +221,10 @@ const nextConfig = (phase: string): NextConfig => ({
 
   // Optimize images
   images: {
+    // No runtime image optimization in the standalone server or Electron:
+    // assets are pre-sized, and sharp is excluded from every deployment image
+    // (its libvips never shipped; PARITY-PLAN 1.0.53).
+    unoptimized: true,
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 31536000, // 1 year
   },

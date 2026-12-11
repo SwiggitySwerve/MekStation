@@ -12,7 +12,7 @@
  * @spec openspec/changes/fix-combat-rule-accuracy/specs/piloting-skill-rolls/spec.md
  */
 
-import type { CombatLocation } from '@/types/gameplay';
+import type { CombatLocationValues } from '@/types/gameplay';
 import type { IUnitDamageState } from '@/utils/gameplay/damage/types';
 
 import { applyPilotDamage } from '@/utils/gameplay/damage/pilot';
@@ -29,7 +29,7 @@ jest.mock('@/utils/gameplay/hitLocation', () => {
 const { roll2d6 } = require('@/utils/gameplay/hitLocation');
 
 function stateWithWounds(pilotWounds: number): IUnitDamageState {
-  const fullArmor: Readonly<Record<CombatLocation, number>> = {
+  const fullArmor: Readonly<CombatLocationValues> = {
     head: 9,
     center_torso: 30,
     center_torso_rear: 10,

@@ -5,10 +5,6 @@ import type {
 } from '@/types/unit/BaseUnitInterfaces';
 import type { IUnitValidateResult } from '@/types/unit/UnitTypeHandler';
 
-import {
-  getThresholdWeightClass,
-  getUnitIndexWeightClass,
-} from '@/services/units/unitWeightClass';
 import { Era, TechBase, RulesLevel, WeightClass } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -189,56 +185,7 @@ export function combineCommonUnitFields<TUnit>({
   } as TUnit;
 }
 
-export function combineAssaultUnitFields<TUnit>(
-  options: Omit<CombinedCommonUnitFieldOptions, 'weightClass'>,
-): TUnit {
-  return combineCommonUnitFields<TUnit>({
-    ...options,
-    weightClass: WeightClass.ASSAULT,
-  });
-}
-
-export function getAerospaceWeightClass(tonnage: number): WeightClass {
-  return getThresholdWeightClass(
-    tonnage,
-    [
-      { maxTonnage: 45, weightClass: WeightClass.LIGHT },
-      { maxTonnage: 70, weightClass: WeightClass.MEDIUM },
-    ],
-    WeightClass.HEAVY,
-  );
-}
-
-export function getVehicleWeightClass(tonnage: number): WeightClass {
-  return getUnitIndexWeightClass(tonnage);
-}
-
-interface TonnageRangeOptions {
-  readonly label: string;
-  readonly min?: number;
-  readonly max?: number;
-  readonly minText?: string;
-  readonly maxText?: string;
-}
-
-export function pushTonnageRangeErrors(
-  errors: string[],
-  tonnage: number,
-  {
-    label,
-    min,
-    max,
-    minText = String(min),
-    maxText = String(max),
-  }: TonnageRangeOptions,
-): void {
-  if (min !== undefined && tonnage < min) {
-    errors.push(`${label} tonnage must be at least ${minText} tons`);
-  }
-  if (max !== undefined && tonnage > max) {
-    errors.push(`${label} tonnage cannot exceed ${maxText} tons`);
-  }
-}
+export { pushTonnageRangeErrors } from '@/utils/validation/unitTonnage';
 
 export function serializeConfigurationWithRulesLevel(
   configuration: string,

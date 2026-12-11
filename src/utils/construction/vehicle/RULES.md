@@ -1,18 +1,25 @@
 # Combat-vehicle construction rules
 
+Native IS/Clan targeting-computer spellings, including Omni mounts, use the same
+`hasBVTargetingComputer` capability owner as aerospace. The resolved native
+registry entries currently have category Miscellaneous; this does not remove
+their pinned F_TARGETING_COMPUTER capability. The shared predicate owns the
+compatibility identities once; vehicle arithmetic and raw mount order/IDs stay
+unchanged. MegaMek 48fcb2f64: MiscType.java:6799-6811,6836-6848;
+BVCalculator.java:880-882. Catalog category correction belongs to C2.
+
 ## Native Tank complete-weight transport
 
 `vehicleHandlerWeight.ts` projects parsed Tank construction facts into the
 existing `weightComposition.ts` owner. It uses the public BLK armor/engine
 decoders and equipment resolver; no component formula or catalog override is
 duplicated. Resolved mounts retain native identity/size and ammunition kind.
-The existing parsed `armorTechLevel` selects armor side independently of chassis:
-levels 2, 6, 8 and 10 select Clan; absent or unknown (-1) falls back to chassis.
-This follows `Entity.isClanArmor:1985-1999`, whose concrete-level test differs
-from `TechConstants.isClan` used for introduction/slot diagnostics (which also
-accepts ALL_CLAN=12). Those separate native contracts are unchanged. Mixed IS
-Zephyr EC/Yumi therefore use the existing Clan ferro density of 19.2 points/t,
-yielding 7.5/8.5 t armor; no formula, catalog, parser or type changes are needed.
+The existing parsed `armorTechLevel` selects armor side independently of chassis
+by the rule in "Native Tank armor technology and decorated array identity"
+below: Clan levels 2, 6, 8, 10 and 12 (`TechConstants.isClan`); explicit -1
+selects IS; only an absent tag inherits the chassis side. Mixed IS Zephyr
+EC/Yumi therefore use the existing Clan ferro density of 19.2 points/t,
+yielding 7.5/8.5 t armor; no formula, parser or type changes are needed.
 The `hasNoControlSystems` tag transports presence, including a false payload
 (MegaMek48fcb2f6 BLKTankFile.java:268-269).
 
@@ -393,13 +400,48 @@ approximations remain outside this rating correction.
 The converter's support-VTOL discriminator and broader BLK engine ordinal
 semantics remain separate work; this slice adds no engine-code table.
 
+`supportSizeClass.json` holds the support size facts `engine.ts` owns
+(`isSmallSupportVehicle` / `getSupportVehicleSizeIndex` /
+`FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`): the under-5 t small cut, the Medium ceiling
+per movement mode, and the fixed-wing support Medium ceiling
+(`fixedWingMediumMaxTons`, 100 t), EntityWeightClass.java:76-97.
+`blk_vehicle_converter.py:get_weight_class` reads the same table to write the
+catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`. Fixed-wing support
+reads both of its cuts there too:
+
+- `aerospace/weightClass.ts` (`getAerospaceWeightClass`) calls
+  `isSmallSupportVehicle` and reads `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
+- `aerospace/fixedWingSupport.ts` (`getFixedWingSupportLimits().largeThreshold`,
+  shown by the FWS editor) and `FixedWingSupportUnitHandler` (`isSupportVehicle`
+  above the ceiling) read `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
+- `blk_aerospace_converter.py:get_weight_class` imports the vehicle converter's
+  `SUPPORT_SMALL_BELOW_TONS` and `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
+
+`weightClass.ts` (`getVehicleWeightClass(tonnage, unitType, motionType)`) owns the
+vehicle weight class (ROADMAP 3.2.9), EntityWeightClass.java:79 at 48fcb2f64:
+combat vehicles and VTOLs are Light <=39, Medium <=59, Heavy <=79, Assault <=100,
+Super Heavy above; support vehicles take Small/Medium/Large Support from
+`getSupportVehicleSizeIndex`. It decides from unit type and tonnage, never the
+superheavy flag. A support vehicle whose motion type has no row in
+`supportSizeClass.json` (empty or unknown) is refused with an error, as the Python
+mirror refuses it. The BLK handlers, the index mapper (support rows carry
+`motionType`), the custom-unit list and detail page, the skirmish picker's weight
+filter, the tactical inspector's chassis class and the save writer read it;
+the editor store holds no class and derives it with `selectVehicleWeightClass`
+(3.2.7). The saved `vehicleEditor.weightClass` is written for older builds and
+never read back. `blk_vehicle_converter.py:get_weight_class` is the converter
+mirror, held to the owner by `__tests__/weightClass.parity.test.ts` over the
+pinned probe table; the `vehicle-weight-class-owner` (name) and
+`vehicle-weight-class-bands` (band and support-ceiling literals) ownership rules
+guard the TS side.
+
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.
 SupportTank and LargeSupportTank retain single/dual turrets even with zero armor;
 SupportVTOL retains a chin turret with the existing 180-degree arc. The legacy
-10%-tonnage capacity remains a separate defect. VTOL handler weight classes use
-the existing shared unit classifier, whose thresholds are unchanged. Handler
-fidelity and Python support-engine regression tests enforce these boundaries.
+10%-tonnage capacity remains a separate defect. VTOL handler weight classes come
+from the vehicle weight-class owner (`weightClass.ts`). Handler fidelity and
+Python support-engine regression tests enforce these boundaries.
 
 `controlsLift.ts` owns controls and lift/dive mass (standard combat construction
 ceilings): controls = upward-half-ton-rounded tonnage / 20, unless explicit
@@ -965,8 +1007,9 @@ The archived vehicle construction scenario based on twice the structure does
 not define the pinned armor rule. UnitUtil.java:900-916 at MML 62bf193 gives
 installed hull/turret locations no maximum. TestTank.java:338 at MegaMek
 48fcb2f64 supplies the separate total ceiling. VAL-VEHICLE-ARMOR-LOC therefore
-checks the rotor and unavailable locations; VAL-VEHICLE-ARMOR-TOTAL checks
-the class budget. The root vehicle-construction tests retain the former
+checks the rotor and unavailable locations; the shared source rule
+(`validateVehicleSourceRules`, reported as VAL-VEHICLE-SOURCE) checks the
+class budget for the editor and the handlers (3.2-vd 4a-1). The root vehicle-construction tests retain the former
 Front-30 example as a legal allocation, and check Front-216 against the
 50-ton Tank's 215-point total without an independent Front error.
 
@@ -1253,3 +1296,18 @@ and exported display names. Both are lines in `NATIVE_IDENTITY_CORRECTIONS`
 already lives, so the loader, registry, BV and printing paths agree. No catalog
 entry changed. A Nova CEWS tank weighs 3.5 t more than the same tank without it:
 1.5 t of equipment and 2 t of heat sinks (pinned sweep rows).
+
+## Native-handler validation ownership
+
+`vehicleValidation.ts` exports `validateVehicleSourceRules` as the public vehicle
+validation boundary. `sourceRules.ts` owns the existing Tank, VTOL and support
+handler predicates; handlers pass their plain domain facts and keep service
+mass-resolution warnings and cargo information at their existing boundary.
+`equipmentValidation.ts` owns the equipment predicates formerly declared in the
+facade. Every existing public equipment export remains available through it.
+
+The shared `unitTonnage.ts` and `unitWeight.ts` helpers retain the existing range
+and total-weight comparisons, guards and diagnostic formatting. The native
+handler result vector (Boolean, errors, warnings and infos) must stay identical
+for all pinned source keys before and after this extraction. This refactor does
+not change crew defaults, turret eligibility, editor validation or any rule.

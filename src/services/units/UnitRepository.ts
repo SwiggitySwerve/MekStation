@@ -25,12 +25,14 @@ import {
   ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
+import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
+import { mapRowsSkippingFailures } from './unitIndexMapper';
 import { isReadOnlyUnitDefinition } from './unitLoaderService/definitionTypes';
 
 /**
@@ -38,6 +40,8 @@ import { isReadOnlyUnitDefinition } from './unitLoaderService/definitionTypes';
  */
 interface CustomUnitRow {
   family?: unknown;
+  /** Listed rows only: the saved motionType, which sizes support vehicles. */
+  motion_type?: unknown;
   id: string;
   chassis: string;
   variant: string;
@@ -71,6 +75,17 @@ export interface IUnitRepository {
   suggestCloneName(chassis: string, variant: string): ICloneNameSuggestion;
 }
 
+/** Shared error result when stored unit or version JSON cannot be parsed. */
+export function malformedStoredUnitDataResult(): IUnitOperationResult {
+  return {
+    success: false,
+    error: {
+      message: 'Stored unit data is malformed; update is not allowed.',
+      errorCode: UnitErrorCode.VALIDATION_ERROR,
+    },
+  };
+}
+
 /**
  * Unit Repository implementation
  */
@@ -80,11 +95,18 @@ export class UnitRepository implements IUnitRepository {
     current: ICustomUnitRecord,
     proposedData: unknown,
   ): IUnitOperationResult => {
-    if (
+    const knownReadOnly =
       isReadOnlyUnitDefinition(current) ||
-      isReadOnlyUnitDefinition(JSON.parse(current.data)) ||
-      isReadOnlyUnitDefinition(proposedData)
-    ) {
+      isReadOnlyUnitDefinition(proposedData);
+    let storedData: unknown;
+    if (!knownReadOnly) {
+      try {
+        storedData = JSON.parse(current.data);
+      } catch {
+        return malformedStoredUnitDataResult();
+      }
+    }
+    if (knownReadOnly || isReadOnlyUnitDefinition(storedData)) {
       return {
         success: false,
         error: {
@@ -342,13 +364,16 @@ export class UnitRepository implements IUnitRepository {
       .prepare(`
       SELECT id, chassis, variant, tonnage, tech_base, era, rules_level, 
              unit_type, current_version, created_at, updated_at,
-             json_extract(data, '$.family') AS family
+             json_extract(data, '$.family') AS family,
+             json_extract(data, '$.motionType') AS motion_type
       FROM custom_units
       ORDER BY chassis, variant
     `)
       .all() as CustomUnitRow[];
 
-    return rows.map((row) => this.rowToIndexEntry(row));
+    return mapRowsSkippingFailures(rows, 'custom unit row', (row) =>
+      this.rowToIndexEntry(row),
+    );
   };
 
   /**
@@ -473,7 +498,13 @@ export class UnitRepository implements IUnitRepository {
       era: row.era as Era,
       rulesLevel: row.rules_level as RulesLevel,
       unitType: row.unit_type,
-      weightClass: getWeightClass(row.tonnage),
+      // Vehicles take the vehicle owner's class; other families the Mek bands.
+      weightClass:
+        getSavedVehicleWeightClass(
+          row.tonnage,
+          row.unit_type,
+          row.motion_type,
+        ) ?? getWeightClass(row.tonnage),
       currentVersion: row.current_version,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

@@ -4,18 +4,11 @@
  * @spec openspec/specs/construction-services/spec.md
  */
 
-export {
-  MechBuilderService,
-  getMechBuilderService,
-  _resetMechBuilderService,
-} from './MechBuilderService';
 export type {
-  IMechBuilderService,
   IEditableMech,
   IArmorAllocation,
   IEquipmentSlot,
-  IMechChanges,
-} from './MechBuilderService';
+} from './editableMech.types';
 
 export {
   ValidationService,

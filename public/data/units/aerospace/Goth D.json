@@ -9,7 +9,7 @@
   "era": "DARK_AGE",
   "year": 3146,
   "tonnage": 60,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 5,
@@ -122,6 +122,7 @@
     "primaryFactory": "Stewart"
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "CLAN"
   }
 }

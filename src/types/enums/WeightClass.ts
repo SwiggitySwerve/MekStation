@@ -13,20 +13,47 @@ export enum WeightClass {
   /** Ultra-Light: 10-15 tons (ProtoMechs, not standard mechs) */
   ULTRALIGHT = 'Ultralight',
 
-  /** Light: 20-35 tons */
+  /** Light: 20-35 tons (mechs), <=39t (vehicles), <=45t (aerospace/conv fighters) */
   LIGHT = 'Light',
 
-  /** Medium: 40-55 tons */
+  /** Medium: 40-55 tons (mechs), 40-59t (vehicles), 46-70t (aerospace/conv fighters) */
   MEDIUM = 'Medium',
 
-  /** Heavy: 60-75 tons */
+  /** Heavy: 60-75 tons (mechs), 60-79t (vehicles), >70t (aerospace/conv fighters) */
   HEAVY = 'Heavy',
 
-  /** Assault: 80-100 tons */
+  /** Assault: 80-100 tons (mechs/vehicles; does not exist for aerospace fighters) */
   ASSAULT = 'Assault',
 
-  /** Super Heavy: 105+ tons (rare, requires special rules) */
+  /** Super Heavy: 105+ tons (mechs), >100t (combat vehicles) */
   SUPERHEAVY = 'Super Heavy',
+
+  /** Small Craft: single weight class (EntityWeightClass.WEIGHT_SMALL_CRAFT = 6) */
+  SMALL_CRAFT = 'Small Craft',
+
+  /** Small DropShip: <=2,499 tons (EntityWeightClass.WEIGHT_SMALL_DROP = 7) */
+  SMALL_DROPSHIP = 'Small DropShip',
+
+  /** Medium DropShip: 2,500-9,999 tons (EntityWeightClass.WEIGHT_MEDIUM_DROP = 8) */
+  MEDIUM_DROPSHIP = 'Medium DropShip',
+
+  /** Large DropShip: >9,999 tons (EntityWeightClass.WEIGHT_LARGE_DROP = 9) */
+  LARGE_DROPSHIP = 'Large DropShip',
+
+  /** Small Capital Ship: JumpShip/WarShip/Space Station <=749,999 tons (WEIGHT_SMALL_WAR = 10) */
+  SMALL_CAPITAL = 'Small Capital Ship',
+
+  /** Large Capital Ship: JumpShip/WarShip/Space Station >749,999 tons (WEIGHT_LARGE_WAR = 11) */
+  LARGE_CAPITAL = 'Large Capital Ship',
+
+  /** Small Support Vehicle: <5 tons (EntityWeightClass.WEIGHT_SMALL_SUPPORT = 12) */
+  SMALL_SUPPORT = 'Small Support Vehicle',
+
+  /** Medium Support Vehicle: 5 tons up to mode ceiling (EntityWeightClass.WEIGHT_MEDIUM_SUPPORT = 13) */
+  MEDIUM_SUPPORT = 'Medium Support Vehicle',
+
+  /** Large Support Vehicle: above mode ceiling (EntityWeightClass.WEIGHT_LARGE_SUPPORT = 14) */
+  LARGE_SUPPORT = 'Large Support Vehicle',
 }
 
 /**
@@ -58,6 +85,20 @@ export const STANDARD_WEIGHT_CLASSES: readonly WeightClass[] = Object.freeze([
   WeightClass.MEDIUM,
   WeightClass.HEAVY,
   WeightClass.ASSAULT,
+]);
+
+/**
+ * BattleMech weight classes (Ultralight through Super Heavy).
+ * Use this for BattleMech-only filter dropdowns so aerospace/support classes
+ * do not leak into mech-only lists.
+ */
+export const MECH_WEIGHT_CLASSES: readonly WeightClass[] = Object.freeze([
+  WeightClass.ULTRALIGHT,
+  WeightClass.LIGHT,
+  WeightClass.MEDIUM,
+  WeightClass.HEAVY,
+  WeightClass.ASSAULT,
+  WeightClass.SUPERHEAVY,
 ]);
 
 /**

@@ -1,0 +1,9 @@
+import './__tests__/GameSessionPage.movement.01.fragment';
+import './__tests__/GameSessionPage.movement.02.fragment';
+import './__tests__/GameSessionPage.movement.03.fragment';
+import './__tests__/GameSessionPage.movement.04.fragment';
+import './__tests__/GameSessionPage.movement.05.fragment';
+import './__tests__/GameSessionPage.movement.06.fragment';
+import './__tests__/GameSessionPage.movement.07.fragment';
+import './__tests__/GameSessionPage.movement.08.fragment';
+import './__tests__/GameSessionPage.movement.09.fragment';

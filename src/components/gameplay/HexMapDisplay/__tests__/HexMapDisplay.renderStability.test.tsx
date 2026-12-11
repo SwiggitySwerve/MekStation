@@ -17,7 +17,13 @@
  *    wheel-zoom / touch-pan can actually cancel page scrolling.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
@@ -215,7 +221,7 @@ describe('isometric occlusion sweep consolidation', () => {
 });
 
 describe('non-passive native wheel/touch listeners', () => {
-  it('cancels the default scroll on wheel events over the map', () => {
+  it('cancels the default scroll on wheel events over the map', async () => {
     let interaction: MapInteractionState | null = null;
     render(
       <HexMapDisplay
@@ -243,8 +249,9 @@ describe('non-passive native wheel/touch listeners', () => {
     // preventDefault must take effect — only a non-passive listener can
     // cancel the page scroll that would otherwise accompany the zoom.
     expect(wheelEvent.defaultPrevented).toBe(true);
-    // And the zoom handler genuinely ran (deltaY > 0 zooms out).
-    expect(interaction!.zoom).toBeLessThan(1);
+    // And the zoom handler genuinely ran (deltaY > 0 zooms out). The
+    // zoom is committed once the wheel burst goes quiet.
+    await waitFor(() => expect(interaction!.zoom).toBeLessThan(1));
   });
 
   it('cancels the default scroll on touchmove events over the map', () => {

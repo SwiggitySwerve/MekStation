@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3119,
   "tonnage": 35,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "Tracked",
   "movement": {
     "cruiseMP": 7,
@@ -50,6 +50,7 @@
       "location": "BODY"
     }
   ],
+  "clanEngine": true,
   "armorTechRating": 0,
   "mulId": 8058,
   "role": "Striker",
@@ -73,6 +74,7 @@
     }
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "CLAN"
   }
 }

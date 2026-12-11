@@ -69,7 +69,8 @@ beforeEach(() => {
     initialize: jest.fn().mockResolvedValue(undefined),
   });
   (getEquipmentRegistry as jest.Mock).mockReturnValue({
-    initialize: jest.fn().mockResolvedValue(undefined),
+    initialize: jest.fn().mockResolvedValue('ready'),
+    getError: () => null,
   });
   mockParseUnit.mockImplementation(
     (data) => data as ReturnType<typeof parseUnit>,

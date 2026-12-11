@@ -34,9 +34,32 @@ jobs:
     name: Web Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # issues: write lets this leg keep its own runner drift issue. A job block
+    # replaces the workflow's, so contents: read is repeated.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # Warns when this runner's image or Git differs from
+      # config/ci/runner-drift.json (scripts/ci/runner-drift.mjs).
+      - name: Check runner toolchain drift
+        continue-on-error: true
+        run: node scripts/ci/runner-drift.mjs check --label ubuntu-latest
+
+      # Main pushes, the schedule and dispatches on main only, never a pull
+      # request: opens or updates "Runner image drift: ubuntu-latest" on
+      # drift and closes it when clean. Never fails the leg.
+      - name: Track runner drift issue
+        if: ${{ contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/runner-drift.mjs issue --label ubuntu-latest
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -81,10 +104,32 @@ jobs:
           - os: macos-15
             platform: mac
     timeout-minutes: 30
+    # issues: write lets this leg keep its own runner drift issue. A job block
+    # replaces the workflow's, so contents: read is repeated.
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # windows-latest is the image CAMP-01's Windows leg runs on.
+      - name: Check runner toolchain drift
+        continue-on-error: true
+        shell: bash
+        run: node scripts/ci/runner-drift.mjs check --label "${{ matrix.os }}"
+
+      # Same rules as in Web Build; each leg keeps only its own issue.
+      - name: Track runner drift issue
+        if: ${{ contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/runner-drift.mjs issue --label "${{ matrix.os }}"
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -106,10 +151,31 @@ jobs:
           test -d desktop/dist || { echo "Missing desktop/dist"; exit 1; }
           test -f .next/standalone/.next/BUILD_ID || { echo "Missing .next/standalone/.next/BUILD_ID"; exit 1; }
 
+      # Same native module cache as pr-checks.yml simulation-checks (see the
+      # comment there); main writes the shared key that pull requests read.
+      - name: Identify runner image
+        id: runner-image
+        shell: bash
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore native module cache
+        id: native-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: desktop/.electron-native-cache
+          key: electron-native-${{ runner.os }}-${{ steps.runner-image.outputs.id }}-${{ hashFiles('desktop/package-lock.json', 'package-lock.json') }}-${{ hashFiles('desktop/scripts/electron-native-cache.js', 'desktop/scripts/electron-native-modules.js') }}
+
       - name: Rebuild native modules for platform
         working-directory: desktop
         shell: bash
         run: npm run rebuild:next-standalone
+
+      - name: Save native module cache
+        if: ${{ steps.native-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: desktop/.electron-native-cache
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
 
       - name: Test Electron build (pack mode)
         working-directory: desktop
@@ -131,3 +197,4 @@ jobs:
             mac_apps="$(compgen -G "release/mac*/MekStation.app")"
             [ -n "$mac_apps" ] || exit 1
           fi
+          node ../scripts/ci/check-server-runtime.mjs --pack release --expect ../.next/standalone

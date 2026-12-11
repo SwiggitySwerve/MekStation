@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,9 +8,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   GATES,
+  PACKAGING_SERVER_INPUTS,
   decide,
+  dataSpecsForDiff,
   detect,
+  flowSpecsForDiff,
   importClosure,
+  opensE2eCheckout,
+  packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
 
@@ -20,6 +26,157 @@ const root = path.resolve(
 );
 
 const allTrue = Object.fromEntries(GATES.map((gate) => [gate, true]));
+
+test('no unit diff produces no data-keyed specs', () => {
+  assert.deepEqual(dataSpecsForDiff(root, 'HEAD', 'HEAD'), {
+    specs: [],
+    nightly: [],
+  });
+});
+
+test('data-keyed selection never picks env-gated tooling or nightly-only specs', () => {
+  // flow-audits and scenario-pack-minting have no tests in the PR census
+  // (playwright.config.ts testIgnore / env selection), so the data step's
+  // planner throws "Missing PR spec" on every shard when one is selected.
+  // Specs only in nightly-tier flows or on the by-design list never run on
+  // PRs (§69); they come back in `nightly` for the Branch Nightly warning.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-data-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const unit = 'public/data/units/battlemechs/Foo FOO-1.json';
+    const uses = "const unit = 'foo-foo-1';\n";
+    git('init', '-q');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1"}\n');
+    for (const spec of [
+      'plain',
+      'both',
+      'mp',
+      'bd',
+      'flow-audits',
+      'scenario-pack-minting',
+    ])
+      write(`e2e/${spec}.spec.ts`, uses);
+    write(
+      'config/playwright/shared-flows.json',
+      JSON.stringify({
+        flows: [
+          {
+            id: 'a',
+            tier: 'pr',
+            paths: ['src/a/**'],
+            specs: ['e2e/both.spec.ts'],
+          },
+          {
+            id: 'n',
+            tier: 'nightly',
+            paths: ['server.js'],
+            specs: ['e2e/both.spec.ts', 'e2e/mp.spec.ts'],
+          },
+        ],
+        'nightly-only-by-design': [{ spec: 'e2e/bd.spec.ts', reason: 'x' }],
+      }),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    write(unit, '{"id":"foo-foo-1","chassis":"Foo","model":"FOO-1","x":1}\n');
+    git('commit', '-qam', 'head');
+    assert.deepEqual(dataSpecsForDiff(dir, base, 'HEAD'), {
+      specs: ['e2e/both.spec.ts', 'e2e/plain.spec.ts'],
+      nightly: ['e2e/bd.spec.ts', 'e2e/mp.spec.ts'],
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('no diff produces no flow-keyed specs', () => {
+  assert.deepEqual(flowSpecsForDiff(root, 'HEAD', 'HEAD'), {
+    flows: [],
+    specs: [],
+    dropped: [],
+    nightly: [],
+  });
+});
+
+test('flow-keyed selection reads the diff and both revisions of the map', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-flows-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...args],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const map = (specs) =>
+      JSON.stringify({
+        flows: [
+          { id: 'a', tier: 'pr', paths: ['src/a/**'], specs },
+          { id: 'mp', tier: 'nightly', paths: ['server.js'], specs: [] },
+        ],
+      });
+    git('init', '-q');
+    write(
+      'config/playwright/shared-flows.json',
+      map(['e2e/a.spec.ts', 'e2e/b.spec.ts']),
+    );
+    write('src/a/x.ts', 'export const x = 1;\n');
+    write('server.js', '\n');
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    const base = git('rev-parse', 'HEAD');
+    write('server.js', '// changed\n');
+    git('commit', '-qam', 'nightly-tier path only');
+    const nightlyOnly = flowSpecsForDiff(dir, base, 'HEAD');
+    assert.deepEqual(nightlyOnly.specs, []);
+    assert.deepEqual(nightlyOnly.nightly, [{ id: 'mp', file: 'server.js' }]);
+    write('src/a/x.ts', 'export const x = 2;\n');
+    write('config/playwright/shared-flows.json', map(['e2e/a.spec.ts']));
+    git('commit', '-qam', 'head');
+    assert.deepEqual(flowSpecsForDiff(dir, base, 'HEAD'), {
+      flows: [{ id: 'a', file: 'src/a/x.ts' }],
+      specs: ['e2e/a.spec.ts'],
+      dropped: ['e2e/b.spec.ts'],
+      nightly: [{ id: 'mp', file: 'server.js' }],
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('every path a PR-tier flow selects from opens the E2E checkout', () => {
+  // The data step runs whenever data-specs is non-empty, but the shard checks
+  // out only when the code or e2e gate is on. Each glob's literal prefix keeps
+  // its first segment, which is all the anchored CODE/E2E rules read.
+  const map = JSON.parse(
+    fs.readFileSync(
+      path.join(root, 'config/playwright/shared-flows.json'),
+      'utf8',
+    ),
+  );
+  const paths = map.flows
+    .filter(({ tier }) => tier === 'pr')
+    .flatMap((flow) => [...flow.paths, ...flow.specs]);
+  for (const glob of [...paths, 'config/playwright/shared-flows.json']) {
+    const prefix = glob.slice(0, glob.search(/[*?[{]|$/));
+    assert.ok(prefix.includes('/') || prefix === glob, glob);
+    assert.ok(opensE2eCheckout(prefix), glob);
+  }
+  assert.ok(!opensE2eCheckout('docs/readme.md'));
+});
 
 test('non-pull-request events check everything', () => {
   for (const event of ['push', 'schedule', 'workflow_dispatch']) {
@@ -75,6 +232,15 @@ test('an OpenSpec-only change to the combat spec runs Validate Combat Suite', ()
   assert.equal(gates.combat, true);
 });
 
+test('a change to the pinned OpenSpec CLI runs Validate Combat Suite', () => {
+  for (const file of [
+    'tools/openspec/package-lock.json',
+    'tools/openspec/run.mjs',
+  ]) {
+    assert.equal(decide(root, [file]).gates.combat, true, file);
+  }
+});
+
 test('files a combat catalog cites by path run Validate Combat Suite', () => {
   // combatValidationCatalog.test-helpers reads these to check line anchors.
   for (const file of [
@@ -112,6 +278,17 @@ test('e2e-only changes run the browser gates but no code gate', () => {
   assert.equal(gates.e2e, true);
   assert.equal(gates.code, false);
   assert.equal(gates.storybook, false);
+});
+
+test('a change to the pinned tsrs runs the code gate', () => {
+  for (const file of [
+    'tools/tsrs/package.json',
+    'tools/tsrs/package-lock.json',
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.equal(gates.code, true, file);
+    assert.equal(gates.storybook, false, file);
+  }
 });
 
 test('a source file no check imports runs code but no closure gate', () => {
@@ -156,6 +333,107 @@ test('runtime data inputs turn their checks on', () => {
 test('desktop changes run the desktop gate', () => {
   assert.equal(decide(root, ['desktop/src/main.ts']).gates.desktop, true);
   assert.equal(decide(root, ['src/utils/uuid.ts']).gates.desktop, false);
+});
+
+test('each packaging input turns the packaging gate on', () => {
+  for (const file of [
+    'desktop/package.json',
+    'desktop/package-lock.json',
+    'desktop/tsconfig.json',
+    'desktop/tsconfig.test.json',
+    'desktop/electron/main.ts',
+    'desktop/scripts/rebuild-next-standalone.js',
+    'desktop/scripts/electron-native-cache.js',
+    'desktop/scripts/electron-native-modules.js',
+    'desktop/scripts/electron-builder/afterPack.js',
+    'desktop/scripts/linux/after-install.sh',
+    'desktop/assets/icons/icon.png',
+    'electron-builder.yml',
+    'LICENSE',
+    'package.json',
+    'package-lock.json',
+    'next.config.ts',
+    'server.js',
+    'scripts/next/run-next.mjs',
+    'scripts/next/deployment-files.mjs',
+    'scripts/next/copy-directory.mjs',
+    'scripts/next/runtime-packages.mjs',
+    'scripts/hydrate-next-standalone-multiplayer-server.mjs',
+    'scripts/mm-data/sync-browser-config.mjs',
+    'config/mm-data-assets.json',
+    'scripts/ci/budget-artifacts.mjs',
+    'scripts/ci/budget-installer.py',
+    '.github/actions/setup-node-and-install/action.yml',
+    '.github/workflows/pr-checks.yml',
+  ]) {
+    assert.equal(decide(root, [file]).gates.packaging, true, file);
+  }
+});
+
+test('a file server.js imports outside src and public turns the packaging gate on', () => {
+  // hydrate copies these into the packed server (capital-bv.json by way of src).
+  assert.equal(
+    decide(root, ['scripts/equipment-catalog/capital-bv.json']).gates.packaging,
+    true,
+  );
+});
+
+test('the committed packaging server inputs match the server.js import closure', () => {
+  const committed = JSON.parse(
+    fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
+  );
+  assert.equal(packagingServerInputsDrift(root, committed), null);
+  for (const file of committed) {
+    assert.equal(decide(root, [file]).gates.packaging, true, file);
+  }
+});
+
+test('a packaging server inputs list missing one closure file fails the check', () => {
+  const committed = JSON.parse(
+    fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
+  );
+  const dropped = 'scripts/equipment-catalog/capital-bv.json';
+  assert.ok(committed.includes(dropped));
+  const drift = packagingServerInputsDrift(
+    root,
+    committed.filter((file) => file !== dropped),
+  );
+  assert.match(drift ?? '', new RegExp(`missing: ${dropped}`));
+  assert.match(
+    drift ?? '',
+    /Regenerate with node scripts\/ci\/ci-changes\.mjs --write-packaging-server-inputs/,
+  );
+});
+
+test('source, data and documentation changes leave the packaging gate off', () => {
+  for (const files of [
+    ['src/utils/uuid.ts'],
+    ['src/components/x/New.stories.tsx'],
+    ['public/data/units/vehicles/Scapha Hovertank (A).json'],
+    ['public/data/units/units-manifest.json'],
+    ['docs/readme.md', 'openspec/specs/x/spec.md'],
+    ['e2e/some.spec.ts'],
+    ['desktop/docs/notes.md'],
+  ]) {
+    assert.equal(decide(root, files).gates.packaging, false, files.join());
+  }
+});
+
+test('the packaging gate is on outside pull requests and when detection fails', () => {
+  for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+    assert.equal(
+      detect(root, { GITHUB_EVENT_NAME: event }).gates.packaging,
+      true,
+      event,
+    );
+  }
+  const failed = detect(
+    root,
+    { GITHUB_EVENT_NAME: 'pull_request' },
+    'refs/heads/no-such-ref-for-ci-changes',
+    'HEAD',
+  );
+  assert.equal(failed.gates.packaging, true);
 });
 
 test('importClosure follows aliases, relative paths, mocks and side-effect imports', () => {
@@ -220,12 +498,44 @@ test('catalog and converter changes run the corpus suites', () => {
   );
 });
 
-test('roadmap tooling and openspec changes run the roadmap suites, even without code', () => {
-  assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, true);
+test('roadmap tooling and planning ledger changes run the roadmap suites, not unrelated openspec/src changes', () => {
+  assert.equal(
+    decide(root, ['openspec/planning/2026-09-12-roadmap-completion/units.json'])
+      .gates.roadmap,
+    true,
+  );
   assert.equal(
     decide(root, ['scripts/qc/roadmap-loop-proof.mjs']).gates.roadmap,
     true,
   );
+  assert.equal(
+    decide(root, ['scripts/qc/review-identity/contract.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/preserve-run-logs.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/gm-two-player-campaign-core.cjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/validate-qc-registry.mjs']).gates.roadmap,
+    true,
+  );
+  assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, false);
+  assert.equal(
+    decide(root, [
+      'openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md',
+    ]).gates.roadmap,
+    false,
+  );
+  assert.equal(
+    decide(root, ['scripts/qc/audit-combat-determinism.mjs']).gates.roadmap,
+    false,
+  );
+  assert.equal(decide(root, ['src/utils/uuid.ts']).gates.roadmap, false);
   assert.equal(decide(root, ['docs/readme.md']).gates.roadmap, false);
 });
 

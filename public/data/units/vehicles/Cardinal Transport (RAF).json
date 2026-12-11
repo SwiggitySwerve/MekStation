@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3112,
   "tonnage": 50,
-  "weightClass": "HEAVY",
+  "weightClass": "MEDIUM",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 8,
@@ -61,6 +61,7 @@
       "location": "BODY"
     }
   ],
+  "clanEngine": true,
   "armorTechRating": 0,
   "transporters": [
     "troopspace:12.0"
@@ -80,6 +81,7 @@
     "primaryFactory": "Itabaiana"
   },
   "componentTechBases": {
-    "chassis": "CLAN"
+    "chassis": "CLAN",
+    "armor": "CLAN"
   }
 }

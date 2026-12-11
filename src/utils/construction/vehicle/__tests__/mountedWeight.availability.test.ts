@@ -561,7 +561,6 @@ it('transports incomplete full weight into construction validation without inven
     validateVehicleConstruction({
       ...input,
       armorAllocation: {},
-      crewSize: 4,
       turretType: TurretType.NONE,
       turretEquipmentWeight: 0,
       turretStructureWeight: 0,

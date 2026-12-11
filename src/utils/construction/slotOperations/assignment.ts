@@ -36,6 +36,7 @@ function createLocationAssignments(
     gyroType,
     armActuators,
     cockpitType,
+    configuration,
   );
   for (const item of locationEquipment) {
     if (isFixedOmniEquipment(isOmni, item)) {

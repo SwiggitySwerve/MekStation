@@ -11,7 +11,6 @@ export {
   canAdvancePhase,
   getPhaseActivationOrder,
   getActivePhaseUnitId,
-  isPhaseActivationEligible,
   roll2d6,
   rollInitiative,
   declareMovement,
@@ -21,6 +20,14 @@ export {
   requestSpot,
   type ICreateGameSessionOptions,
 } from './gameSessionCore';
+
+export {
+  assertGameEventBatchAdmissible,
+  GameEventIdCollisionError,
+  GameEventSequenceError,
+  GameStateRevisionError,
+  isOwnedGameSession,
+} from './gameSessionEvents';
 
 export {
   buildGameSessionFromLobbyState,

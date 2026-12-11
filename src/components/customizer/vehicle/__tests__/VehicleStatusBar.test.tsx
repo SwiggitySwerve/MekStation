@@ -10,6 +10,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import {
   createDefaultVehicleState,
@@ -21,6 +22,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import bellonaLaser from '../../../../../public/data/units/vehicles/Bellona Hover Tank (Laser).json';
 import { VehicleStatusBar } from '../VehicleStatusBar';
 
 jest.mock('@/stores/useVehicleStore');
@@ -129,7 +131,8 @@ describe('VehicleStatusBar — full layout', () => {
   it('reports a class-total excess independently of concentrated location armor', () => {
     renderBar({ armorTonnage: 40, armorAllocation: { ...ARMOR, Front: 170 } });
     expect(item('Armor')).toEqual(['240', '-25 unalloc']);
-    expect(item('Valid')).toEqual(['2 err', 'VAL-VEHICLE-ARMOR-TOTAL']);
+    // The class total is the shared source rule's (one owner, 3.2-vd 4a-1).
+    expect(item('Valid')).toEqual(['2 err', 'VAL-VEHICLE-SOURCE']);
   });
 
   it('recomputes BAR armor points when armor technology or BAR rating changes', () => {
@@ -186,11 +189,51 @@ describe('VehicleStatusBar — full layout', () => {
 
   it('surfaces the validation error count and first rule id', () => {
     const view = renderBar();
-    expect(item('Valid')).toEqual(['1 err', 'VAL-VEHICLE-CREW']);
+    // Crew is derived; VAL-VEHICLE-CREW and its tests go (PARITY-PLAN).
+    expect(item('Valid')).toEqual(['OK', 'passes']);
 
-    rerenderBar(view, { tonnage: 500, engineRating: 500 * 4 });
-    // The six-side chassis also rejects the stale four-side Left/Right allocation.
-    expect(item('Valid')).toEqual(['5 err', 'VAL-VEHICLE-TONNAGE']);
+    rerenderBar(view, {
+      tonnage: 500,
+      engineRating: 500 * 4,
+      isSuperheavy: true,
+    });
+    // Engine rating, the stale four-side Left/Right allocation on the six-side
+    // chassis, and the shared source rule's 200 t SuperHeavy limit.
+    expect(item('Valid')).toEqual(['4 err', 'VAL-VEHICLE-ENGINE']);
+  });
+});
+
+// 3.2-vd 4a: the bar validates canonical designs through the shared vehicle
+// owner (validateVehicleSourceRules) from current store facts; crew is derived,
+// so no stated-crew rule remains (STEP-4-ACCEPTANCE A, C; M05, M15, M17).
+describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
+  const bellona = () => mapToVehicleState(bellonaLaser);
+
+  it('shows canonical Bellona INVALID for its CASE placement, not a crew error', () => {
+    renderBar({ ...bellona() });
+    expect(item('Valid')).toEqual(['1 err', 'VAL-VEHICLE-SOURCE']);
+  });
+
+  it('re-reads the live store: moving Bellona CASE into the Body clears the reason', () => {
+    const state = bellona();
+    const view = renderBar({ ...state });
+    expect(item('Valid')[1]).toBe('VAL-VEHICLE-SOURCE');
+    rerenderBar(view, {
+      ...state,
+      equipment: state.equipment.map((mount) =>
+        /case/i.test(mount.equipmentId)
+          ? { ...mount, location: VehicleLocation.BODY }
+          : mount,
+      ),
+    });
+    expect(item('Valid')[0]).not.toMatch(/err/);
+    rerenderBar(view, { ...state });
+    expect(item('Valid')[1]).toBe('VAL-VEHICLE-SOURCE');
+  });
+
+  it('never raises the retired stated-crew rule', () => {
+    renderBar({ crewSize: 0 });
+    expect(item('Valid')).not.toContain('VAL-VEHICLE-CREW');
   });
 });
 

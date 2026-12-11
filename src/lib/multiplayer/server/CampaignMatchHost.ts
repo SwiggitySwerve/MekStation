@@ -74,10 +74,15 @@ import {
   commitCampaignEventsInSequence,
   throwCommitFailure,
 } from './campaignHostBatchCommit';
-import { intentCommandIdentity } from './campaignIntentIdentity';
+import {
+  campaignIntentIdentityDeps,
+  intentCommandIdentity,
+  replayCommittedIntent,
+} from './campaignIntentIdentity';
 import {
   type CampaignDoorOutcome,
   type ICampaignMatchHostLockedContext,
+  announceMissionLaunchedLocked,
   applyHostIntentLocked,
   applyRosterUnitChangeLocked,
   creditSalvagePoolLocked,
@@ -90,6 +95,7 @@ import {
   outcomeInboxHostFrom,
   type CampaignOutcomeConsequenceResult,
 } from './CampaignMatchHostOutcomeInbox';
+import { CampaignSavedThrough } from './campaignSavedThrough';
 
 /**
  * A connected campaign-sync client. The host broadcasts every committed
@@ -99,6 +105,7 @@ import {
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
 
 export type { CampaignOutcomeConsequenceResult } from './CampaignMatchHostOutcomeInbox';
+export { CampaignMissionLaunchRefusal } from './CampaignMatchHost.doors';
 
 /** Construction input for a `CampaignMatchHost`. */
 export interface ICampaignMatchHostOptions {
@@ -119,20 +126,12 @@ export interface ICampaignMatchHostOptions {
    * market, and every `HireOffer` is refused `offer-source-unavailable`.
    */
   readonly intentContext?: ICampaignIntentContext;
-}
-
-export class CampaignMissionLaunchRefusal extends Error {
-  readonly status = 409;
-  constructor(
-    readonly code:
-      | 'COOP_MISSION_INVALID_SESSION'
-      | 'COOP_MISSION_LEGACY_RECEIPT'
-      | 'COOP_MISSION_JOURNAL_REQUIRED'
-      | 'COOP_MISSION_STALE_HEAD',
-  ) {
-    super(code);
-    this.name = 'CampaignMissionLaunchRefusal';
-  }
+  /**
+   * Whether the campaign is journal-native, so every committed command
+   * rewrites its saved row (U35e). Read per question, because a cutover can
+   * change it. Absent means snapshot authority.
+   */
+  readonly isJournalNative?: () => boolean;
 }
 
 export class CampaignMatchHost {
@@ -175,6 +174,8 @@ export class CampaignMatchHost {
    * remembered.
    */
   private lockDepth = 0;
+  /** The log revision the campaign's saved row includes (2.3.61). */
+  private readonly savedThrough: CampaignSavedThrough;
 
   constructor(options: ICampaignMatchHostOptions) {
     this.campaignId = options.campaignId;
@@ -183,6 +184,7 @@ export class CampaignMatchHost {
     this.intentContext = options.intentContext;
     this.log = new CampaignEventLog(options.campaignId, options.eventStore);
     this.state = options.initialState;
+    this.savedThrough = new CampaignSavedThrough(options.isJournalNative);
   }
 
   /** Diagnostic: whether a projection divergence has ever been detected. */
@@ -270,7 +272,10 @@ export class CampaignMatchHost {
    * co-op; it then issues the room code.
    */
   open = async (): Promise<void> =>
-    this.runExclusive(() => openLocked(this.doorContext()));
+    this.runExclusive(async () => {
+      await openLocked(this.doorContext());
+      this.savedThrough.noteOpened(await this.headRevision());
+    });
 
   /**
    * Close the campaign session. Idempotent. After close, every intent
@@ -358,45 +363,9 @@ export class CampaignMatchHost {
   announceMissionLaunched = (
     meta: IMatchMeta,
   ): Promise<readonly ICampaignEvent[]> =>
-    this.runExclusive(async () => {
-      const receipt = meta.coopMission;
-      if (this.closed || receipt?.campaignId !== this.campaignId) {
-        throw new CampaignMissionLaunchRefusal('COOP_MISSION_INVALID_SESSION');
-      }
-      if (receipt.deployingPlayerIds === undefined) {
-        throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
-      }
-      if (!this.eventStore.appendCommandBatch) {
-        throw new CampaignMissionLaunchRefusal('COOP_MISSION_JOURNAL_REQUIRED');
-      }
-      const outcome = await this.commitEvents(
-        [
-          {
-            type: 'CampaignMissionLaunched',
-            campaignId: this.campaignId,
-            authorPlayerId: this.hostPlayerId,
-            ts: new Date().toISOString(),
-            scope: 'campaign',
-            payload: {
-              missionId: receipt.missionId,
-              missionMatchId: meta.matchId,
-              acceptedHead: receipt.acceptedHead,
-              deployingPlayerIds: receipt.deployingPlayerIds,
-            },
-          },
-        ],
-        {
-          commandId: `campaign-mission-launched:${this.campaignId}:${meta.matchId}`,
-          intentFingerprint: receipt.requestFingerprint,
-        },
-      );
-      if (outcome.kind === 'lost-race') {
-        throw new CampaignMissionLaunchRefusal('COOP_MISSION_STALE_HEAD');
-      }
-      return outcome.kind === 'committed'
-        ? outcome.events
-        : throwCommitFailure(outcome);
-    });
+    this.runExclusive(() =>
+      announceMissionLaunchedLocked(this.doorContext(), meta),
+    );
 
   /** The campaign event log facade — for the sync-session replay path. */
   getEventLog = (): CampaignEventLog => {
@@ -411,6 +380,13 @@ export class CampaignMatchHost {
   buildSnapshotPayload = (): ICampaignSnapshotPublishedPayload => {
     return { state: this.state };
   };
+
+  /**
+   * The log revision the campaign's saved row includes while the log is at
+   * `revision` (2.3.61), which the baseline a (re)connecting host folds
+   * carries. See `CampaignSavedThrough` for how each authority answers.
+   */
+  savedThroughAt = (revision: number): number => this.savedThrough.at(revision);
 
   // ---------------------------------------------------------------------------
   // Intent handling — validate / commit / broadcast
@@ -433,6 +409,17 @@ export class CampaignMatchHost {
    */
   handleIntent = async (rawIntent: unknown): Promise<CampaignIntentResult> =>
     this.runExclusive(() => handleIntentLocked(this.doorContext(), rawIntent));
+
+  /**
+   * Whether `intent` has already committed under its identity, so the host
+   * doors would answer it by replay (or as a conflicting reuse of its id).
+   * The same receipt read those doors run; outside the lock, read only.
+   */
+  hasCommittedIntent = async (intent: CampaignHostCommand): Promise<boolean> =>
+    (await replayCommittedIntent(
+      campaignIntentIdentityDeps(this.campaignId, this.eventStore),
+      intent,
+    )) !== null;
 
   /**
    * Convenience for the host's OWN actions (e.g. a host UI clicking
@@ -507,8 +494,16 @@ export class CampaignMatchHost {
    * guests receive the checkpoint as a snapshot frame and the next command
    * builds on it. A save that appended nothing changes nothing here.
    * Returns what `save` returned; a throw from `save` propagates.
+   *
+   * When `landed` says the save was written, the saved row now holds what
+   * the host's envelope held: the log through `foldSequence` (2.3.61). A
+   * save that names no fold sequence holds what the row already did.
    */
-  adoptSavedCheckpoint = <T>(save: () => Promise<T>): Promise<T> =>
+  adoptSavedCheckpoint = <T>(
+    save: () => Promise<T>,
+    foldSequence?: number,
+    landed: (saved: T) => boolean = () => true,
+  ): Promise<T> =>
     this.runExclusive(async () => {
       const before = await this.log.nextSequence();
       const saved = await save();
@@ -516,6 +511,9 @@ export class CampaignMatchHost {
       for (const event of appended) {
         this.state = applyCampaignEvent(this.state, event);
         this.publish(event);
+      }
+      if (landed(saved)) {
+        this.savedThrough.noteSaved(foldSequence, await this.headRevision());
       }
       return saved;
     });
@@ -685,6 +683,11 @@ export class CampaignMatchHost {
    * from the durable journal, and never deletes or compensates the
    * committed batch.
    */
+  /** The highest committed sequence (0 for an empty log). */
+  private async headRevision(): Promise<number> {
+    return Math.max(0, (await this.log.nextSequence()) - 1);
+  }
+
   /** Fan one committed event out to every subscriber; a throw starves none. */
   private publish(event: ICampaignEvent): void {
     const errors: unknown[] = [];

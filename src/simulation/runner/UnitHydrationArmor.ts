@@ -1,9 +1,18 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { STANDARD_STRUCTURE_TABLE } from '@/utils/gameplay/damage/constants';
+import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import {
+  getStructurePoints,
+  STRUCTURE_POINTS_TABLE,
+} from '@/types/construction/InternalStructureType';
+import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { CATALOG_TO_RUNNER_LOC } from './UnitHydrationLocations';
+import {
+  CATALOG_TO_RUNNER_LOC,
+  runnerCriticalLocationFromCatalogLocation,
+} from './UnitHydrationLocations';
 
 type ArmorAllocationEntry = number | { front?: number; rear?: number };
 
@@ -62,28 +71,43 @@ export function hydrateArmorTypeByLocationFromFullUnit(
   );
 }
 
+/**
+ * Combat-location structure for a BattleMech of a configuration, from the
+ * `getStructurePoints` owner (MegaMek `Mek.autoSetInternal`). Every leg takes
+ * leg points: quad front legs (QuadMek.java:311-314, on the arm slots) and the
+ * tripod center leg (TripodMek.setInternal). A tonnage off the table uses the
+ * 50-ton row.
+ */
+export function mechStructureByLocation(
+  tonnage: number,
+  configuration: unknown,
+): Record<string, number> {
+  const row = STRUCTURE_POINTS_TABLE[tonnage] ? tonnage : 50;
+  const config =
+    Object.values(MechConfiguration).find((value) => value === configuration) ??
+    MechConfiguration.BIPED;
+  const structure: Record<string, number> = {};
+  for (const location of getLocationsForConfig(config)) {
+    const runnerLoc = runnerCriticalLocationFromCatalogLocation(location);
+    if (runnerLoc) structure[runnerLoc] = getStructurePoints(row, location);
+  }
+  return structure;
+}
+
 export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
   readonly structure: Record<string, number>;
   readonly totalStructure: number;
 } {
   const tonnage = typeof fullUnit.tonnage === 'number' ? fullUnit.tonnage : 50;
-  const bracketed = Math.max(20, Math.min(100, Math.round(tonnage / 5) * 5));
-  const row =
-    STANDARD_STRUCTURE_TABLE[bracketed] ?? STANDARD_STRUCTURE_TABLE[50];
-
-  const structure: Record<string, number> = {
-    head: row.head,
-    center_torso: row.centerTorso,
-    left_torso: row.sideTorso,
-    right_torso: row.sideTorso,
-    left_arm: row.arm,
-    right_arm: row.arm,
-    left_leg: row.leg,
-    right_leg: row.leg,
-  };
-
-  const totalStructure =
-    row.head + row.centerTorso + row.sideTorso * 2 + row.arm * 2 + row.leg * 2;
+  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
+  const structure = mechStructureByLocation(
+    tonnage,
+    isTripod ? MechConfiguration.TRIPOD : fullUnit.configuration,
+  );
+  const totalStructure = Object.values(structure).reduce(
+    (sum, points) => sum + points,
+    0,
+  );
 
   return { structure, totalStructure };
 }

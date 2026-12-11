@@ -24,6 +24,7 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
+import { runSpectatorTurn } from '@/engine/spectatorTurn';
 import {
   DEFAULT_UI_STATE,
   GamePhase,
@@ -198,7 +199,7 @@ interface GameplayState {
    */
   movementIntent: IMovementIntentState;
   /**
-   * Per `attack-phase-intent-composer` (ADR 0002 D2/D6/D7): the intent-first
+   * Per `attack-phase-intent-composer` (design D2/D6/D7): the intent-first
    * attack composition — focused working target, weapon→target assignments
    * in order (first assignment's target = primary), and the composed
    * torso-twist intent. Derived values (volley groups, forecast rows,
@@ -247,6 +248,12 @@ interface GameplayActions {
   handleInteractiveTokenClick: (unitId: string) => void;
   skipPhase: () => void;
   checkGameOver: () => boolean;
+  /**
+   * Plays one AI-vs-AI spectator turn on the live session and syncs
+   * `session` when play continues. `continued` is false when the game is
+   * over or there is no live session.
+   */
+  stepSpectatorTurn: () => { continued: boolean };
   /**
    * Per `add-combat-phase-ui-flows`: Movement-phase planning actions.
    * `setPlannedMovement` replaces the in-progress plan (used by both
@@ -324,7 +331,7 @@ interface GameplayActions {
     lockedMode: MovementType,
   ) => void;
   /**
-   * Per `attack-phase-intent-composer` (ADR 0002 D6/D7): Attack Intent
+   * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
    * Composer actions. Reducers mutate `attackIntent` only — no attack
    * math lives in the store, and nothing declares until the explicit
    * `commitComposedVolley` (Fire) or `holdFire` commit.
@@ -581,6 +588,13 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
     }
     return false;
   },
+  stepSpectatorTurn: () => {
+    const { interactiveSession } = get();
+    if (!interactiveSession) return { continued: false };
+    const step = runSpectatorTurn(interactiveSession);
+    if (step.continued) set({ session: interactiveSession.getSession() });
+    return step;
+  },
 
   // -------------------------------------------------------------------------
   // Movement / attack plan (delegated to useGameplayStore.combatFlows)
@@ -692,7 +706,7 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
   },
 
   // -------------------------------------------------------------------------
-  // Attack Intent Composer (attack-phase-intent-composer, ADR 0002 D6/D7)
+  // Attack Intent Composer (attack-phase-intent-composer design D6/D7)
   // -------------------------------------------------------------------------
   focusAttackTarget: (targetId) =>
     set((state) => ({

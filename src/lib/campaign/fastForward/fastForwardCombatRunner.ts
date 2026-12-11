@@ -40,7 +40,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { IInteractiveSessionLinkage } from '@/engine/InteractiveSession.types';
 import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -49,6 +48,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameSession } from '@/types/gameplay';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type { IPilot } from '@/types/pilot';
 
 import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
@@ -80,10 +80,12 @@ import {
 } from '@/services/encounter/encounterLifecycleClient';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createMission } from '@/types/campaign/Mission';
+import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
 import type { FastForwardBridgedScenarioHandoff } from './fastForwardCampaign';
@@ -468,7 +470,7 @@ export async function runFastForwardBattle(
   );
   const engine = new GameEngine({ seed });
 
-  const linkage: IInteractiveSessionLinkage = {
+  const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,
     contractId: handoff.contractId,
     scenarioId: handoff.scenarioId,
@@ -502,6 +504,28 @@ export async function runFastForwardBattle(
   // materialized encounter is a fresh row, so no restart intent is sent.
   await linkEncounterSession(session, {}, fetchImpl);
   await completeEncounterSession(session, fetchImpl);
+
+  // T1: the launch manifest lands on the campaign before the outcome, so
+  // the apply can key damage by roster unit.
+  if (
+    !recordCampaignBattleUnitManifest({
+      campaignId: campaign.id,
+      matchId: outcome.matchId,
+      units: prepared.unitManifest,
+      playerUnits: prepared.gameUnits
+        .filter((unit) => unit.side === GameSide.Player)
+        .map((unit) => ({
+          unitId: unit.id,
+          unitRef: unit.unitRef,
+          pilotRef: unit.pilotRef,
+        })),
+      scenarioId: handoff.scenarioId,
+    })
+  ) {
+    throw new Error(
+      `fastForwardCombatRunner: could not record the launch manifest for match ${outcome.matchId} on campaign ${campaign.id}`,
+    );
+  }
 
   const delivered = publishCombatOutcome({ matchId: outcome.matchId, outcome });
   if (!delivered) {

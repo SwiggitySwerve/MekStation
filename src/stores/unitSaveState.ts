@@ -1,9 +1,18 @@
 /** Plain save-state rules. See unitSaveState.rules.md for compatibility and rollout. */
+
+/**
+ * The library writer that produces receipt fingerprints. Bump it in the same PR
+ * as any change that makes the loader or writer recover or keep more facts.
+ */
+export const LIBRARY_WRITER_VERSION = 4;
+
 export interface ILibrarySaveReceipt {
   readonly id: string;
   readonly version: number;
   readonly fingerprint: string;
   readonly draftFingerprint?: string;
+  /** Absent on receipts written before versioning, which count as 0. */
+  readonly writerVersion?: number;
 }
 
 export interface IUnitSaveFingerprints {
@@ -14,7 +23,7 @@ export interface IUnitSaveFingerprints {
 export type UnitLibrarySaveState =
   | { readonly state: 'none' }
   | {
-      readonly state: 'matched' | 'changed';
+      readonly state: 'matched' | 'saved-older-writer' | 'changed' | 'unknown';
       readonly receipt: ILibrarySaveReceipt;
     };
 
@@ -38,6 +47,7 @@ export type UnitSaveEvent =
       readonly type: 'unitChanged';
       readonly isModified: boolean;
       readonly libraryFingerprint: string;
+      readonly draftFingerprint: string;
     }
   | {
       readonly type: 'librarySaved';
@@ -57,19 +67,34 @@ export function isUnitDraftModified(
 function libraryState(
   receipt: ILibrarySaveReceipt | undefined,
   current: string,
+  currentDraft: string | undefined,
+  isModified: boolean | undefined,
 ): UnitLibrarySaveState {
-  return receipt
-    ? {
-        state: current === receipt.fingerprint ? 'matched' : 'changed',
-        receipt,
-      }
-    : { state: 'none' };
+  if (!receipt) return { state: 'none' };
+  if (receipt.draftFingerprint === undefined)
+    return { state: 'unknown', receipt };
+  if (current === receipt.fingerprint) return { state: 'matched', receipt };
+  // An unedited draft whose receipt an older writer made: the library copy
+  // lacks facts today's writer keeps, not the user's edits.
+  if (
+    (receipt.writerVersion ?? 0) < LIBRARY_WRITER_VERSION &&
+    isModified === false
+  )
+    return { state: 'saved-older-writer', receipt };
+  return {
+    state:
+      currentDraft === receipt.draftFingerprint
+        ? 'saved-older-writer'
+        : 'changed',
+    receipt,
+  };
 }
 
 /** Read compatibility fields without inventing a successful write or receipt. */
 export function getUnitSaveState(
   metadata: IUnitSaveMetadata,
   currentLibraryFingerprint: string,
+  currentDraftFingerprint: string | undefined,
   draft: SaveState['draft'] = 'pending',
 ): SaveState {
   return {
@@ -80,18 +105,27 @@ export function getUnitSaveState(
           ? 'modified'
           : 'clean',
     draft,
-    library: libraryState(metadata.librarySave, currentLibraryFingerprint),
+    library: libraryState(
+      metadata.librarySave,
+      currentLibraryFingerprint,
+      currentDraftFingerprint,
+      metadata.isModified,
+    ),
   };
 }
 
 export function createUnitLibrarySaveReceipt(
   reference: Pick<ILibrarySaveReceipt, 'id' | 'version'>,
   fingerprints: IUnitSaveFingerprints,
-): ILibrarySaveReceipt & { readonly draftFingerprint: string } {
+): ILibrarySaveReceipt & {
+  readonly draftFingerprint: string;
+  readonly writerVersion: number;
+} {
   return {
     ...reference,
     fingerprint: fingerprints.library,
     draftFingerprint: fingerprints.draft,
+    writerVersion: LIBRARY_WRITER_VERSION,
   };
 }
 
@@ -125,12 +159,14 @@ export function transitionUnitSaveState(
             state.library.state === 'none' ? undefined : state.library.receipt,
         },
         event.libraryFingerprint,
+        event.draftFingerprint,
         state.draft,
       );
     case 'librarySaved':
       return getUnitSaveState(
         getUnitLibrarySavePatch(event.receipt, event.current.draft),
         event.current.library,
+        event.current.draft,
         state.draft,
       );
     case 'librarySaveFailed':

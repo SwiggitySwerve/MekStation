@@ -23,6 +23,13 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+  readReplayFidelityVersion,
+  ReplayFidelityVersionError,
+  isReplayFidelityReloadRequired,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import {
   encodeTokenForWire,
   type IPlayerToken,
@@ -410,6 +417,10 @@ const SERVER_MESSAGE_HANDLERS: Record<
   },
   Error: ({ message, state, emit }) => {
     const error = message as Extract<IServerMessage, { kind: 'Error' }>;
+    if (isReplayFidelityReloadRequired(error)) {
+      terminateForReplayReload(state, emit);
+      return;
+    }
     // A refusal is an answer. Rejected, vetoed, duplicate, refused for
     // scope - the command is settled either way, and retrying it on the
     // next reconnect would just be refused again forever.
@@ -810,6 +821,36 @@ function openSocket(runtime: IClientRuntime): void {
   };
 }
 
+function terminateForReplayReload(
+  state: IClientState,
+  emit: ServerMessageHandlerContext['emit'],
+  failure = new ReplayFidelityVersionError('reload-required'),
+): void {
+  state.closedByCaller = true;
+  state.suppressNextSocketCloseEvent = true;
+  state.ready = false;
+  state.replayBuffer = [];
+  state.pendingLiveEvents = [];
+  if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
+  if (state.heartbeatTimer !== null) clearInterval(state.heartbeatTimer);
+  if (state.livenessTimer !== null) clearTimeout(state.livenessTimer);
+  state.reconnectTimer = null;
+  state.heartbeatTimer = null;
+  state.livenessTimer = null;
+  emit('error', {
+    code:
+      failure.code === 'reload-required'
+        ? 'PROTOCOL_VIOLATION'
+        : 'INVALID_HISTORY',
+    reason: failure.message,
+  });
+  try {
+    state.socket?.close();
+  } catch {
+    /* Already closed. */
+  }
+}
+
 function sendSessionJoin(
   runtime: IClientRuntime,
   socket: IClientWebSocket,
@@ -821,6 +862,7 @@ function sendSessionJoin(
     ts: nowIso(),
     playerId: runtime.auth.playerId,
     token: runtime.wireToken,
+    replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
     // Slice B resumes only from the viewer's own delivery numbering.
     // Older clients that omit this field still use the server's legacy
     // lastSeq fallback; this client no longer sends authority hints.
@@ -868,6 +910,7 @@ function handleSocketMessage(
   runtime: IClientRuntime,
   ev: { data: unknown },
 ): void {
+  if (runtime.state.closedByCaller) return;
   const raw = typeof ev.data === 'string' ? ev.data : String(ev.data);
   let parsed;
   try {
@@ -909,6 +952,33 @@ function handleServerMessage(
   runtime: IClientRuntime,
   message: IServerMessage,
 ): void {
+  // Validate every creation on ingress, including live events queued behind a
+  // replay. The later React mirror cannot prevent receipts or a ready signal.
+  const incoming =
+    message.kind === 'Event'
+      ? [message.event]
+      : message.kind === 'ReplayChunk'
+        ? message.events
+        : [];
+  try {
+    for (const event of incoming) {
+      if (
+        typeof event === 'object' &&
+        event !== null &&
+        Reflect.get(event, 'type') === GameEventType.GameCreated
+      )
+        readReplayFidelityVersion(Reflect.get(event, 'payload'));
+    }
+  } catch (error) {
+    if (!(error instanceof ReplayFidelityVersionError)) throw error;
+    terminateForReplayReload(
+      runtime.state,
+      (name, payload) => emitClientEvent(runtime, name, payload),
+      error,
+    );
+    emitLifecycle(runtime);
+    return;
+  }
   SERVER_MESSAGE_HANDLERS[message.kind]?.({
     message,
     state: runtime.state,

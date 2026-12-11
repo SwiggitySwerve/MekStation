@@ -7,6 +7,8 @@
 // these files match the JSON Schema source via `--check` mode.
 
 import { z } from 'zod';
+
+import { safeParseIssues } from '../safeParseIssues';
 export const CURRENT_UNIT_SCHEMA_VERSION = '1.0.0';
 const unitVersionError = (issue: { input?: unknown }) =>
   'Invalid schemaVersion ' +
@@ -128,6 +130,272 @@ const unionBranches1 = once(() => [
     .strict(),
 ]);
 const unionBranches2 = once(() => [z.string(), z.null()]);
+const schemaClauses1 = once((): [z.ZodType, string][] => [
+  [
+    z.union([
+      z.object({ type: z.literal('PATCHWORK') }),
+      z.object({ techBaseByLocation: z.never().optional() }),
+    ]),
+    'armor.techBaseByLocation is only valid when armor.type is PATCHWORK',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ HEAD: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ HEAD: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names HEAD, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ CENTER_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({
+        typeByLocation: z.object({ CENTER_TORSO: z.number().int() }),
+      }),
+    ]),
+    'armor.techBaseByLocation names CENTER_TORSO, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ LEFT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ LEFT_TORSO: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names LEFT_TORSO, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ RIGHT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ RIGHT_TORSO: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names RIGHT_TORSO, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ LEFT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ LEFT_ARM: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names LEFT_ARM, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ RIGHT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ RIGHT_ARM: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names RIGHT_ARM, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ LEFT_LEG: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names LEFT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ RIGHT_LEG: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names RIGHT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ FRONT_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({
+        typeByLocation: z.object({ FRONT_LEFT_LEG: z.number().int() }),
+      }),
+    ]),
+    'armor.techBaseByLocation names FRONT_LEFT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ FRONT_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({
+        typeByLocation: z.object({ FRONT_RIGHT_LEG: z.number().int() }),
+      }),
+    ]),
+    'armor.techBaseByLocation names FRONT_RIGHT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ REAR_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({
+        typeByLocation: z.object({ REAR_LEFT_LEG: z.number().int() }),
+      }),
+    ]),
+    'armor.techBaseByLocation names REAR_LEFT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ REAR_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({
+        typeByLocation: z.object({ REAR_RIGHT_LEG: z.number().int() }),
+      }),
+    ]),
+    'armor.techBaseByLocation names REAR_RIGHT_LEG, which armor.typeByLocation does not carry',
+  ],
+  [
+    z.union([
+      z.object({
+        techBaseByLocation: z
+          .any()
+          .refine(
+            (value) =>
+              !safeParseIssues(
+                z.object({ CENTER_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+                value,
+              ).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+      }),
+      z.object({ typeByLocation: z.object({ CENTER_LEG: z.number().int() }) }),
+    ]),
+    'armor.techBaseByLocation names CENTER_LEG, which armor.typeByLocation does not carry',
+  ],
+]);
 
 export const UnitContract = z
   .union([
@@ -289,7 +557,7 @@ export const UnitContract = z
                               errors: [...errors, ...result.error.issues],
                               failed: failed + 1,
                             }
-                          : { errors, failed })(schema.safeParse(x)),
+                          : { errors, failed })(safeParseIssues(schema, x)),
                     { errors: [], failed: 0 },
                   );
                   const passed = schemas.length - failed;
@@ -330,6 +598,15 @@ export const UnitContract = z
               .record(z.string(), z.number().int().gte(0))
               .describe('Patchwork armor types per installed vehicle location')
               .optional(),
+            techBaseByLocation: z
+              .partialRecord(
+                SchemaDef_structureLocation,
+                SchemaDef_componentTechBase,
+              )
+              .describe(
+                "Patchwork mech armor tech base per location, parallel to typeByLocation (MegaMek MtfFile.java:483-525 reads each Patchwork line's armor type and tech level separately). Optional and never defaulted; present only when armor.type is PATCHWORK; its keys must be a subset of typeByLocation's keys. A typeByLocation location without an entry has unknown tech.",
+              )
+              .optional(),
             barRatingByLocation: z
               .record(z.string(), z.number().int().gte(2).lte(10))
               .describe('Support patchwork BAR per installed vehicle location')
@@ -361,7 +638,7 @@ export const UnitContract = z
                                 errors: [...errors, ...result.error.issues],
                                 failed: failed + 1,
                               }
-                            : { errors, failed })(schema.safeParse(x)),
+                            : { errors, failed })(safeParseIssues(schema, x)),
                       { errors: [], failed: 0 },
                     );
                     const passed = schemas.length - failed;
@@ -397,7 +674,12 @@ export const UnitContract = z
               }),
               z.object({ perTrooper: z.number().int().gte(0) }),
             ]),
-          ),
+          )
+          .superRefine((value, ctx) => {
+            for (const [clause, message] of schemaClauses1())
+              if (!safeParseIssues(clause, value).success)
+                ctx.addIssue({ code: 'custom', message });
+          }),
         heatSinks: z
           .object({
             type: z
@@ -489,7 +771,7 @@ export const UnitContract = z
                             errors: [...errors, ...result.error.issues],
                             failed: failed + 1,
                           }
-                        : { errors, failed })(schema.safeParse(x)),
+                        : { errors, failed })(safeParseIssues(schema, x)),
                   { errors: [], failed: 0 },
                 );
                 const passed = schemas.length - failed;
@@ -830,7 +1112,7 @@ export const UnitContract = z
                               errors: [...errors, ...result.error.issues],
                               failed: failed + 1,
                             }
-                          : { errors, failed })(schema.safeParse(x)),
+                          : { errors, failed })(safeParseIssues(schema, x)),
                     { errors: [], failed: 0 },
                   );
                   const passed = schemas.length - failed;
@@ -871,6 +1153,15 @@ export const UnitContract = z
               .record(z.string(), z.number().int().gte(0))
               .describe('Patchwork armor types per installed vehicle location')
               .optional(),
+            techBaseByLocation: z
+              .partialRecord(
+                SchemaDef_structureLocation,
+                SchemaDef_componentTechBase,
+              )
+              .describe(
+                "Patchwork mech armor tech base per location, parallel to typeByLocation (MegaMek MtfFile.java:483-525 reads each Patchwork line's armor type and tech level separately). Optional and never defaulted; present only when armor.type is PATCHWORK; its keys must be a subset of typeByLocation's keys. A typeByLocation location without an entry has unknown tech.",
+              )
+              .optional(),
             barRatingByLocation: z
               .record(z.string(), z.number().int().gte(2).lte(10))
               .describe('Support patchwork BAR per installed vehicle location')
@@ -907,7 +1198,7 @@ export const UnitContract = z
                                 errors: [...errors, ...result.error.issues],
                                 failed: failed + 1,
                               }
-                            : { errors, failed })(schema.safeParse(x)),
+                            : { errors, failed })(safeParseIssues(schema, x)),
                       { errors: [], failed: 0 },
                     );
                     const passed = schemas.length - failed;
@@ -944,6 +1235,11 @@ export const UnitContract = z
               z.object({ perTrooper: z.number().int().gte(0) }),
             ]),
           )
+          .superRefine((value, ctx) => {
+            for (const [clause, message] of schemaClauses1())
+              if (!safeParseIssues(clause, value).success)
+                ctx.addIssue({ code: 'custom', message });
+          })
           .optional(),
         heatSinks: z
           .object({
@@ -1039,7 +1335,7 @@ export const UnitContract = z
                             errors: [...errors, ...result.error.issues],
                             failed: failed + 1,
                           }
-                        : { errors, failed })(schema.safeParse(x)),
+                        : { errors, failed })(safeParseIssues(schema, x)),
                   { errors: [], failed: 0 },
                 );
                 const passed = schemas.length - failed;
@@ -1187,14 +1483,16 @@ export const UnitContract = z
                     .unknown()
                     .refine(
                       (value) =>
-                        !SchemaDef_capitalUnitType.safeParse(value).success,
+                        !safeParseIssues(SchemaDef_capitalUnitType, value)
+                          .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
                   z
                     .unknown()
                     .refine(
                       (value) =>
-                        !SchemaDef_battleArmorUnitType.safeParse(value).success,
+                        !safeParseIssues(SchemaDef_battleArmorUnitType, value)
+                          .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
                 ),
@@ -1203,14 +1501,16 @@ export const UnitContract = z
                     .unknown()
                     .refine(
                       (value) =>
-                        !SchemaDef_infantryUnitType.safeParse(value).success,
+                        !safeParseIssues(SchemaDef_infantryUnitType, value)
+                          .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
                   z
                     .unknown()
                     .refine(
                       (value) =>
-                        !SchemaDef_protoMechUnitType.safeParse(value).success,
+                        !safeParseIssues(SchemaDef_protoMechUnitType, value)
+                          .success,
                       'Invalid input: Should NOT be valid against schema',
                     ),
                 ),

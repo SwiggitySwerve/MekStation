@@ -1,0 +1,239 @@
+{
+  "groupingSourceCommit": "483c90e6fcada410ddfc77e2503856b399b775f5",
+  "sourceCommit": "cec94e4f0a803bff930a7b9fc34e238ae634280c",
+  "units": {
+    "triskelion-trk-4v": {
+      "sourcePath": "public/data/units/battlemechs/6-dark-age/experimental/Triskelion TRK-4V.json",
+      "noticeGroups": [
+        {
+          "title": "Placement markers only",
+          "kinds": [
+            {
+              "title": "Armor / structure markers",
+              "entryIndexes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+            }
+          ]
+        }
+      ],
+      "entries": [
+        {
+          "text": "IS Endo-Composite",
+          "location": "Left Arm",
+          "slot": 6
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Left Arm",
+          "slot": 7
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Right Arm",
+          "slot": 6
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Right Arm",
+          "slot": 7
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Left Torso",
+          "slot": 9
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Left Torso",
+          "slot": 10
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Right Torso",
+          "slot": 9
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Right Torso",
+          "slot": 10
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Left Leg",
+          "slot": 4
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Left Leg",
+          "slot": 5
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Right Leg",
+          "slot": 4
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Right Leg",
+          "slot": 5
+        },
+        {
+          "text": "IS Endo-Composite",
+          "location": "Center Leg",
+          "slot": 4
+        },
+        {
+          "text": "Clan Ferro-Fibrous",
+          "location": "Center Leg",
+          "slot": 5
+        }
+      ]
+    },
+    "poseidon-psd-v2": {
+      "sourcePath": "public/data/units/battlemechs/6-dark-age/experimental/Poseidon PSD-V2.json",
+      "noticeGroups": [
+        {
+          "title": "Other critical-slot entries",
+          "kinds": [
+            {
+              "title": "Other",
+              "entryIndexes": [7, 8, 9, 10, 11, 12]
+            }
+          ]
+        },
+        {
+          "title": "Placement markers only",
+          "kinds": [
+            {
+              "title": "Armor / structure markers",
+              "entryIndexes": [0, 1, 2, 3, 4, 5, 6]
+            }
+          ]
+        }
+      ],
+      "entries": [
+        {
+          "text": "IS Endo Steel",
+          "location": "Left Arm",
+          "slot": 6
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Left Arm",
+          "slot": 7
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Left Arm",
+          "slot": 8
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Left Arm",
+          "slot": 9
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Left Torso",
+          "slot": 11
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Center Torso",
+          "slot": 11
+        },
+        {
+          "text": "IS Endo Steel",
+          "location": "Head",
+          "slot": 3
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Left Leg",
+          "slot": 4
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Left Leg",
+          "slot": 5
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Right Leg",
+          "slot": 4
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Right Leg",
+          "slot": 5
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Center Leg",
+          "slot": 4
+        },
+        {
+          "text": "ISAntiPersonnelPod",
+          "location": "Center Leg",
+          "slot": 5
+        }
+      ]
+    },
+    "boreas-a": {
+      "sourcePath": "public/data/units/battlemechs/6-dark-age/experimental/Boreas A.json",
+      "noticeGroups": [
+        {
+          "title": "Other critical-slot entries",
+          "kinds": [
+            {
+              "title": "Other",
+              "entryIndexes": [0, 2, 4, 6, 1, 3, 5, 7]
+            }
+          ]
+        }
+      ],
+      "entries": [
+        {
+          "text": "Conversion Gear",
+          "location": "Front Left Leg",
+          "slot": 4
+        },
+        {
+          "text": "Tracks",
+          "location": "Front Left Leg",
+          "slot": 5
+        },
+        {
+          "text": "Conversion Gear",
+          "location": "Front Right Leg",
+          "slot": 4
+        },
+        {
+          "text": "Tracks",
+          "location": "Front Right Leg",
+          "slot": 5
+        },
+        {
+          "text": "Conversion Gear",
+          "location": "Rear Left Leg",
+          "slot": 4
+        },
+        {
+          "text": "Tracks",
+          "location": "Rear Left Leg",
+          "slot": 5
+        },
+        {
+          "text": "Conversion Gear",
+          "location": "Rear Right Leg",
+          "slot": 4
+        },
+        {
+          "text": "Tracks",
+          "location": "Rear Right Leg",
+          "slot": 5
+        }
+      ]
+    }
+  },
+  "entriesNote": "entries re-pinned at PR-D1 head cec94e4f0a803bff930a7b9fc34e238ae634280c (scripts/e2e/pin-mech-crew-save-losses.ts); noticeGroups re-indexed by dropping the recovered entries, not regrouped"
+}

@@ -176,7 +176,7 @@ describe('checkVictoryConditions', () => {
     expect(result).toBe('draw');
   });
 
-  it('should determine winner by surviving units at turn limit', () => {
+  it('should return draw at turn limit even with more player survivors', () => {
     const configWithLimit = createTestConfig({ turnLimit: 10 });
     const state = createStateWithUnits(
       [
@@ -189,7 +189,7 @@ describe('checkVictoryConditions', () => {
 
     const result = checkVictoryConditions(state, configWithLimit);
 
-    expect(result).toBe(GameSide.Player); // 2 vs 1
+    expect(result).toBe('draw'); // 2 vs 1 survivors do not decide it
   });
 
   it('should return draw at turn limit with equal forces', () => {

@@ -1,5 +1,5 @@
 import {
-  GyroType,
+  ArmorTypeEnum,
   HeatSinkType,
   MechLocation,
   IArmorAllocation,
@@ -10,6 +10,7 @@ import {
   IHeatSinkConfiguration,
 } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 
 const STRUCTURE_POINT_KEY_BY_LOCATION: Partial<
@@ -56,23 +57,6 @@ export function getStructurePoints(
   const table = structureTable[roundedTonnage] || structureTable[100];
   const pointKey = STRUCTURE_POINT_KEY_BY_LOCATION[location];
   return pointKey ? table[pointKey] : 0;
-}
-
-export function calculateGyroWeight(
-  engineRating: number,
-  gyroType: GyroType,
-): number {
-  const baseWeight = Math.ceil(engineRating / 100);
-  switch (gyroType) {
-    case GyroType.XL:
-      return Math.ceil(baseWeight / 2);
-    case GyroType.COMPACT:
-      return Math.ceil(baseWeight * 1.5);
-    case GyroType.HEAVY_DUTY:
-      return baseWeight * 2;
-    default:
-      return baseWeight;
-  }
 }
 
 export function buildStructurePoints(
@@ -174,6 +158,7 @@ export function calculateTotalWeight(
   engine: IEngineConfiguration,
   gyro: IGyroConfiguration,
   heatSinks: IHeatSinkConfiguration,
+  armorType: ArmorTypeEnum,
 ): number {
   let weight = 0;
 
@@ -202,7 +187,7 @@ export function calculateTotalWeight(
       totalArmor += val.front + val.rear;
     }
   }
-  weight += totalArmor / 16;
+  weight += calculateArmorWeight(totalArmor, armorType);
 
   if (data.movement.jump > 0) {
     const jjWeight = data.tonnage <= 55 ? 0.5 : data.tonnage <= 85 ? 1 : 2;

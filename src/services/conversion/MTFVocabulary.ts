@@ -1,4 +1,11 @@
+import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
+
+import {
+  type MtfLine,
+  MtfNumberFormatError,
+  mtfLineError,
+} from './MTFParser.types';
 
 /** MTF adapter vocabulary, not a replacement for the canonical wire schema.
  * @spec openspec/changes/repair-mtf-adapter-vocabulary/specs/serialization-formats/spec.md
@@ -21,22 +28,79 @@ const ENGINE_NAMES = [
   ['battery', 'BATTERY', 'Battery Engine'],
 ] as const;
 
-const ARMOR_NAMES = [
-  ['standard', 'STANDARD', 'Standard(Inner Sphere)'],
-  ['ferro-fibrous', 'FERRO_FIBROUS', 'Ferro-Fibrous'],
-  ['light ferro-fibrous', 'LIGHT_FERRO_FIBROUS', 'Light Ferro-Fibrous'],
-  ['heavy ferro-fibrous', 'HEAVY_FERRO_FIBROUS', 'Heavy Ferro-Fibrous'],
-  ['stealth', 'STEALTH', 'Stealth'],
-  ['reactive', 'REACTIVE', 'Reactive'],
-  ['reflective', 'REFLECTIVE', 'Reflective'],
-  ['hardened', 'HARDENED', 'Hardened'],
-  ['primitive', 'PRIMITIVE', 'Primitive'],
-  ['industrial', 'INDUSTRIAL', 'Industrial'],
-  ['heavy industrial', 'HEAVY_INDUSTRIAL', 'Heavy Industrial'],
-  ['commercial', 'COMMERCIAL', 'Commercial'],
-  ['impact-resistant', 'IMPACT_RESISTANT', 'Impact-Resistant'],
-  ['ferro-lamellor', 'FERRO_LAMELLOR', 'Ferro-Lamellor'],
-] as const;
+/** Exact native critical-system identities, separate from equipment aliases.
+ * Bare tokens only: critical-cell decorations belong to parseCriticalSlotToken.
+ */
+const GYRO_SYSTEM_NAMES = Object.keys(vocabulary.gyro).filter((name) =>
+  name.endsWith('Gyro'),
+);
+export const MTF_CRITICAL_SLOT_SYSTEM_NAMES: readonly string[] = [
+  ...vocabulary.criticalSlotSystems,
+  ...ENGINE_NAMES.map(([, , name]) => name),
+  ...GYRO_SYSTEM_NAMES,
+  ...vocabulary.cockpitOrder.map(([name]) => name),
+];
+const criticalSystemIdentities = new Map(
+  MTF_CRITICAL_SLOT_SYSTEM_NAMES.map((name) => [
+    name.toLowerCase(),
+    name.toLowerCase().replace(/ actuator$/, ''),
+  ]),
+);
+for (const [, , name] of ENGINE_NAMES)
+  criticalSystemIdentities.set(name.toLowerCase(), 'engine');
+for (const name of GYRO_SYSTEM_NAMES)
+  criticalSystemIdentities.set(name.toLowerCase(), 'gyro');
+for (const [name] of vocabulary.cockpitOrder)
+  criticalSystemIdentities.set(name.toLowerCase(), 'cockpit');
+
+/** Exact native system identity, including actuator and component-name aliases. */
+export function getMTFCriticalSlotSystemIdentity(
+  name: string,
+): string | undefined {
+  return criticalSystemIdentities.get(name.trim().toLowerCase());
+}
+
+/** The native writer's spelling of each non-engine fixed-system identity, as
+ * every catalog grid writes it (Mek.java getMtf). Topology's short names stay
+ * the editor's labels; saved grids use these tokens. */
+const CRITICAL_SLOT_SYSTEM_TOKENS: Readonly<Record<string, string>> = {
+  'life support': 'Life Support',
+  sensors: 'Sensors',
+  cockpit: 'Cockpit',
+  gyro: 'Gyro',
+  shoulder: 'Shoulder',
+  'upper arm': 'Upper Arm Actuator',
+  'lower arm': 'Lower Arm Actuator',
+  hand: 'Hand Actuator',
+  hip: 'Hip',
+  'upper leg': 'Upper Leg Actuator',
+  'lower leg': 'Lower Leg Actuator',
+  foot: 'Foot Actuator',
+};
+
+/** Canonical native token for a fixed-system identity. */
+export function getMTFCriticalSlotSystemToken(
+  identity: string,
+): string | undefined {
+  return lookup(CRITICAL_SLOT_SYSTEM_TOKENS, identity);
+}
+
+export function isMTFCriticalSlotSystemName(name: string): boolean {
+  return getMTFCriticalSlotSystemIdentity(name) !== undefined;
+}
+
+// Armor names are owned by the `armor` section of the shared vocabulary file
+// (src/types/formats/ArmorIdentity.ts reads it); nothing here retypes them.
+// MegaMek 48fcb2f64 ArmorType.java:521,1051,1108,1139,2069; Mek.java:5385-5403
+// writes the `write` names, including Patchwork's distinct global header (its
+// location records require additional context).
+const ARMOR_MTF_ROWS = ARMOR_IDENTITY_ROWS.flatMap((row) =>
+  row.mtf ? [{ tag: row.tag, enumKey: row.enum, mtf: row.mtf }] : [],
+);
+/** [parse key, tag, write name] for the rows the TypeScript parser reaches by name. */
+const ARMOR_NAMES = ARMOR_MTF_ROWS.flatMap(({ tag, mtf }) =>
+  mtf.parse === null ? [] : [[mtf.parse, tag, mtf.write] as const],
+);
 
 const ENGINE_PARSE_NAMES: Record<string, string> = Object.fromEntries(
   ENGINE_NAMES.map(([name, type]) => [name, type]),
@@ -55,18 +119,26 @@ const ENGINE_EXPORT_ALIASES: Record<string, string> = {
   XL_IS: 'XL',
   XL_CLAN: 'CLAN_XL',
 };
-const CLAN_ARMOR_TYPES = ['FERRO_FIBROUS', 'REACTIVE', 'REFLECTIVE'];
+// A tag with a `<tag>_CLAN` row in the owner has a Clan variant the parser
+// reaches by the word "clan" in the name.
+const CLAN_ARMOR_TYPES = ARMOR_MTF_ROWS.filter(({ tag }) =>
+  tag.endsWith('_CLAN'),
+).map(({ tag }) => tag.slice(0, -'_CLAN'.length));
 const ARMOR_EXPORT_NAMES: Record<string, string> = Object.fromEntries(
-  ARMOR_NAMES.map(([, type, name]) => [type, name]),
+  ARMOR_MTF_ROWS.map(({ tag, mtf }) => [tag, mtf.write]),
 );
-for (const type of CLAN_ARMOR_TYPES) {
-  ARMOR_EXPORT_NAMES[`${type}_CLAN`] = `${ARMOR_EXPORT_NAMES[type]}(Clan)`;
+
+/** Canonical MTF armor identities; deliberate legacy aliases are separate. */
+export function getMTFArmorIdentities(): readonly string[] {
+  return Object.keys(ARMOR_EXPORT_NAMES);
 }
-const ARMOR_EXPORT_ALIASES: Record<string, string> = {
-  FERRO_FIBROUS_IS: 'FERRO_FIBROUS',
-  LIGHT_FERRO: 'LIGHT_FERRO_FIBROUS',
-  HEAVY_FERRO: 'HEAVY_FERRO_FIBROUS',
-};
+// Deliberate legacy export aliases: the editor enum member key where it differs
+// from the wire tag (FERRO_FIBROUS_IS, LIGHT_FERRO, HEAVY_FERRO).
+const ARMOR_EXPORT_ALIASES: Record<string, string> = Object.fromEntries(
+  ARMOR_MTF_ROWS.flatMap(({ tag, enumKey }) =>
+    enumKey !== null && enumKey !== tag ? [[enumKey, tag]] : [],
+  ),
+);
 // Export accepts wire identities and deliberate legacy aliases, never parser
 // normalization or unknown fallbacks. Own-property checks also reject inherited
 // Object names supplied as external component identities.
@@ -176,8 +248,16 @@ export function mapHeatSinkType(
   return { type: vocabulary.heatSink.Single, defaulted: true };
 }
 
-export function mapRulesLevel(level: string): string {
-  return lookup(vocabulary.rulesLevel, level) ?? 'STANDARD';
+/** MtfFile.java:828-905 refuses any level outside 1-5. (It also refuses
+ * level 1 for a Clan or Mixed tech base; that is not checked here.) With the
+ * source `line`, the refusal names it. */
+export function mapRulesLevel(level: string, line?: MtfLine): string {
+  const rulesLevel = lookup(vocabulary.rulesLevel, level);
+  if (rulesLevel !== undefined) return rulesLevel;
+  if (line) throw mtfLineError(line, 'rules level must be 1 to 5');
+  throw new MtfNumberFormatError(
+    `rules level: '${level}' is not a supported level`,
+  );
 }
 
 export function mapEngineType(engineType: string): string {

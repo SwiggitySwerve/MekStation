@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
+import { withRequiredMtfLines } from '@/services/conversion/__tests__/MTFParser.test-helpers';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -74,21 +75,23 @@ const drizella = parseUnit(
 const donorStructure = (): ISerializedStructure => {
   // Native declarations from mm-data 50f7efe Drizella; no catalog regeneration.
   const parsed = new MTFParserService().parse(
-    [
-      'chassis:Hunchback',
-      'model:HBK-LGN-Pin Drizella',
-      'Config:Biped FrankenMek',
-      'mass:50',
-      'structure:Hybrid',
-      'LA structure:Standard:50',
-      'RA structure:Standard:50',
-      'LT structure:Clan Endo Steel:50',
-      'RT structure:Clan Endo Steel:50',
-      'CT structure:IS Endo Steel:50',
-      'HD structure:IS Endo Steel:50',
-      'LL structure:Standard:50',
-      'RL structure:Standard:50',
-    ].join('\n'),
+    withRequiredMtfLines(
+      [
+        'chassis:Hunchback',
+        'model:HBK-LGN-Pin Drizella',
+        'Config:Biped FrankenMek',
+        'mass:50',
+        'structure:Hybrid',
+        'LA structure:Standard:50',
+        'RA structure:Standard:50',
+        'LT structure:Clan Endo Steel:50',
+        'RT structure:Clan Endo Steel:50',
+        'CT structure:IS Endo Steel:50',
+        'HD structure:IS Endo Steel:50',
+        'LL structure:Standard:50',
+        'RL structure:Standard:50',
+      ].join('\n'),
+    ),
   );
   if (!parsed.success || !parsed.unit)
     throw new Error(parsed.errors.join('; '));
@@ -316,7 +319,16 @@ describe('native donor structure mass through persistence', () => {
   });
 
   it('undoes adding metadata back to absence, redoes it, tracks dirty state and restores overrides after material replacement', () => {
-    const base = new UnitLoaderService().mapToUnitState(drizella, true);
+    // Start from Drizella WITHOUT donor metadata: the committed catalog now
+    // carries its native locationTonnage/typeByLocation, so build the
+    // metadata-free base explicitly instead of relying on the catalog file.
+    const structureType = drizella.structure?.type;
+    if (!structureType)
+      throw new Error('Drizella fixture has no structure type');
+    const base = new UnitLoaderService().mapToUnitState(
+      parseUnit({ ...drizella, structure: { type: structureType } }),
+      true,
+    );
     const store = createUnitStore(base);
     const history = getUnitEditHistory(store);
     const clean = getUnitDraftFingerprint(store.getState());

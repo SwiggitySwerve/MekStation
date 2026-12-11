@@ -6,6 +6,7 @@
 
 import { IInfantryRecordSheetData } from '@/types/printing';
 
+import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
   FONT,
@@ -54,7 +55,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   let body = renderTitleBlock(
     '#1a3a1a',
     `${header.chassis} ${header.model}`,
-    `Infantry - ${esc(header.techBase)} - ${esc(platoonComposition.squads)}x${esc(platoonComposition.troopersPerSquad)} - BV ${esc(header.battleValue.toLocaleString())}`,
+    `Infantry - ${esc(header.techBase)} - ${esc(platoonComposition.squads)}x${esc(platoonComposition.troopersPerSquad)} - BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   const badgeY = MARGIN + 46;
@@ -86,7 +87,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <!-- Primary weapon -->
   <text x="${MARGIN}" y="${afterPips}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">PRIMARY WEAPON</text>
   <text x="${MARGIN + 4}" y="${afterPips + 13}" font-family="${FONT}" font-size="8" fill="#000">${esc(primaryWeapon.name)}</text>
-  <text x="${MARGIN + 4}" y="${afterPips + 25}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(primaryWeapon.damage)}  Sht: ${esc(primaryWeapon.shortRange)}  Med: ${esc(primaryWeapon.mediumRange)}  Lng: ${esc(primaryWeapon.longRange)}${primaryWeapon.ammoType ? `  Ammo: ${esc(primaryWeapon.ammoType)}` : ''}</text>`;
+  <text x="${MARGIN + 4}" y="${afterPips + 25}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(primaryWeapon.damage)}  Sht: ${esc(primaryWeapon.shortRange ?? '-')}  Med: ${esc(primaryWeapon.mediumRange ?? '-')}  Lng: ${esc(primaryWeapon.longRange ?? '-')}${primaryWeapon.ammoType ? `  Ammo: ${esc(primaryWeapon.ammoType)}` : ''}</text>`;
 
   let secY = afterPips + 40;
   if (secondaryWeapons.length > 0) {
@@ -95,7 +96,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${MARGIN}" y="${secY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">SECONDARY WEAPONS</text>`;
     secondaryWeapons.forEach((sw, i) => {
       body += `
-  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(sw.name)}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  Count: ${esc(sw.count)}` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange)}/${esc(sw.mediumRange)}/${esc(sw.longRange)}</text>`;
+  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(sw.name)}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  Count: ${esc(sw.count)}` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange ?? '-')}/${esc(sw.mediumRange ?? '-')}/${esc(sw.longRange ?? '-')}</text>`;
     });
     secY += 14 + secondaryWeapons.length * 12;
   }
@@ -106,7 +107,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${MARGIN}" y="${secY + 4}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">FIELD GUN</text>
   <rect x="${MARGIN}" y="${secY + 8}" width="${SVG_W - MARGIN * 2}" height="30" fill="#f0f0f0" stroke="#000" stroke-width="0.5" rx="2"/>
   <text x="${MARGIN + 4}" y="${secY + 20}" font-family="${FONT}" font-size="7" fill="#000">${esc(fieldGun.name)} x ${esc(fieldGun.count)}</text>
-  <text x="${MARGIN + 4}" y="${secY + 32}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(fieldGun.damage)}  Min: ${esc(fieldGun.minimumRange)}  Sht: ${esc(fieldGun.shortRange)}  Med: ${esc(fieldGun.mediumRange)}  Lng: ${esc(fieldGun.longRange)}${fieldGun.ammoRounds !== undefined ? `  Ammo: ${esc(fieldGun.ammoRounds)}` : ''}</text>`;
+  <text x="${MARGIN + 4}" y="${secY + 32}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(fieldGun.damage)}  Min: ${esc(fieldGun.minimumRange ?? '-')}  Sht: ${esc(fieldGun.shortRange ?? '-')}  Med: ${esc(fieldGun.mediumRange ?? '-')}  Lng: ${esc(fieldGun.longRange ?? '-')}${fieldGun.ammoRounds !== undefined ? `  Ammo: ${esc(fieldGun.ammoRounds)}` : ''}</text>`;
   }
 
   // ── Special Abilities block ─────────────────────────────────────────────

@@ -7,10 +7,7 @@
  */
 import { renderHook } from '@testing-library/react';
 
-import {
-  calculateWalkMP as hookCalculateWalkMP,
-  useMovementCalculations,
-} from '@/hooks/useMovementCalculations';
+import { useMovementCalculations } from '@/hooks/useMovementCalculations';
 import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -46,9 +43,22 @@ describe('walk MP has one owner', () => {
     expect(calculateWalkMP(0, 25, PRIMITIVE)).toBe(0);
   });
 
-  it('hook calculateWalkMP and useMovementCalculations take the cockpit', () => {
-    expect(hookCalculateWalkMP(100, 25)).toBe(4);
-    expect(hookCalculateWalkMP(100, 25, PRIMITIVE)).toBe(3);
+  it.each([
+    [Number.NaN, 50, undefined],
+    [Number.POSITIVE_INFINITY, 50, undefined],
+    [Number.NEGATIVE_INFINITY, 50, undefined],
+    [250, Number.NaN, undefined],
+    [250, Number.POSITIVE_INFINITY, undefined],
+    [Number.POSITIVE_INFINITY, 50, PRIMITIVE],
+    [250, Number.NaN, PRIMITIVE],
+  ])(
+    'calculateWalkMP returns 0 for non-finite inputs (%s, %s, %s)',
+    (rating, tonnage, cockpit) => {
+      expect(calculateWalkMP(rating, tonnage, cockpit)).toBe(0);
+    },
+  );
+
+  it('useMovementCalculations delegates walk MP to the owner and takes the cockpit', () => {
     const input = {
       tonnage: 25,
       engineRating: 100,
@@ -65,6 +75,27 @@ describe('walk MP has one owner', () => {
       ).result.current,
     ).toMatchObject({ walkMP: 3, runMP: 5, maxJumpMP: 3 });
   });
+
+  it.each([
+    [Number.NaN, 50],
+    [200, 0],
+    [-100, 50],
+  ])(
+    'useMovementCalculations returns 0 walk/run MP for invalid rating/tonnage (%s, %s)',
+    (engineRating, tonnage) => {
+      const { result } = renderHook(() =>
+        useMovementCalculations({
+          tonnage,
+          engineRating,
+          jumpMP: 0,
+          jumpJetType: JumpJetType.STANDARD,
+          enhancement: null,
+        }),
+      );
+      expect(result.current.walkMP).toBe(0);
+      expect(result.current.runMP).toBe(0);
+    },
+  );
 
   it('store jump MP and jump-jet type clamp to the primitive walk MP', () => {
     const store = primitiveStore();

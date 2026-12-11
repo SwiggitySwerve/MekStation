@@ -87,6 +87,8 @@ export interface PilotStoreActions {
   createStatblock: (statblock: IPilotStatblock) => IPilot;
   /** Update a pilot */
   updatePilot: (id: string, updates: Partial<IPilot>) => Promise<boolean>;
+  /** Save the vault's awards for a pilot, after its earlier award saves; does not reload the list */
+  savePilotAwards: (id: string) => Promise<boolean>;
   /** Delete a pilot */
   deletePilot: (id: string) => Promise<boolean>;
   /** Select a pilot */

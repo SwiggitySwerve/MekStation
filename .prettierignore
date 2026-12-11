@@ -25,3 +25,19 @@ public/record-sheets/
 public/data/units/vehicles/
 public/data/units/aerospace/
 public/data/units/capital/
+
+# The frozen L1 built-server release proofs (L1-SMOKE-A1/A2/B). Their dense
+# one-line style is the reviewed, frozen form; 5 of the 22 files are not in
+# formatter style, so amendments stay surgical. .gitignore does not cover this:
+# oxfmt skips .gitignore for the explicit paths lint-staged passes, but it
+# honours this file.
+scripts/release/
+
+# Runtime-parity gate baselines, written only by a port's --write-baseline.
+# One unit per line keeps a rebaseline diff readable per unit; the formatter
+# would split each unit over many lines.
+config/parity-runtime/
+
+# Byte-pinned to the upstream reference (CRLF, SHA-256 checked by its co-located
+# test). Formatting must never touch it; the .oxfmtrc.json override keeps CRLF too.
+config/reference/reference-full.jsonl.provenance.json

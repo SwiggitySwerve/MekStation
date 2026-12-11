@@ -613,6 +613,46 @@ aggregates and totals SHALL remain unchanged.
 - **AND** represented zero values SHALL remain present and finite
 - **AND** strict replay SHALL accept the optional finite keys and legacy payloads while rejecting nonfinite diagnostics
 
+### Requirement: Editor chassis BV transport preserves source provenance
+
+The shared editable-mech BV projection SHALL carry an explicit source chassis
+technology through the editor, status, and Preview to the existing BV owner.
+It SHALL use the shared chassis resolver and component encoder rather than a
+second decoder. A binary loader default SHALL NOT establish source evidence;
+missing chassis provenance SHALL remain absent in the BV input, preserving the
+owner's current legacy fallback. An explicit source chassis SHALL permit the
+live component selection to reach BV independently of structure material or
+other component technologies. The unit's Mixed technology mode SHALL remain
+distinct from its binary chassis technology.
+
+#### Scenario: Unlisted Mixed Clan construction reaches the BV owner
+
+- **GIVEN** an unlisted Mixed design with explicit Clan chassis evidence
+- **WHEN** its loaded editor state is projected for BV
+- **THEN** the input SHALL contain the Clan chassis fact and Mixed unit identity
+- **AND** native chassis-dependent BV SHALL match the existing owner's explicit Clan calculation
+
+#### Scenario: A legacy loader default is not chassis evidence
+
+- **GIVEN** a listed legacy Clan design whose source omits the chassis field
+- **WHEN** loading supplies an Inner Sphere binary component default
+- **THEN** the BV projection SHALL omit the chassis fact
+- **AND** the owner's existing legacy fallback and BV SHALL remain unchanged
+
+#### Scenario: Explicit IS source evidence overrides legacy identities
+
+- **GIVEN** any of the 43 legacy-listed designs whose pinned source declares IS chassis
+- **WHEN** the explicit IS fact is supplied through the loader and editor projection
+- **THEN** the BV input SHALL carry IS chassis rather than the legacy Clan classification
+
+#### Scenario: Live chassis changes refresh both mounted consumers
+
+- **GIVEN** a Mixed editor state with explicit source chassis evidence
+- **WHEN** only its chassis component selection changes
+- **THEN** status and Preview SHALL refresh their BV inputs with that live selection
+- **AND** Preview SHALL transport the chassis evidence without enabling unrelated full source-BV context
+- **AND** save and reopen SHALL preserve an explicit chassis and its BV
+
 ## MODIFIED Requirements
 
 ### Requirement: Infantry Per-Trooper BV
@@ -1629,3 +1669,25 @@ transport per-arc armor types with current points. Unknown arcs SHALL fail.
 - **THEN** armor BV SHALL be 282.5, defensive BV 367.8 and final BV 1571
 - **AND** changes to current points or represented type codes SHALL update both displays
 - **AND** choosing a global armor type SHALL retain the existing clearing of per-arc codes
+
+### Requirement: Native source BV projection shares armor and targeting owners
+
+Raw aerospace source BV SHALL resolve numeric armor codes through the existing
+native armor-name owner. Vehicle and aerospace targeting-computer capability
+SHALL use the shared predicate without rewriting native mount identities.
+Existing string armor behavior and unknown-code fallback SHALL remain unchanged.
+
+#### Scenario: Native reflective and ferro-lamellor aerospace armor
+
+- **GIVEN** the pinned Kublai E/F/G, Lucifer III C, Seydlitz C, Slayer SL-CX1 and Lightning LTN-G16-P Branson sources
+- **WHEN** their raw BLK units enter the unified BV dispatcher
+- **THEN** native armor codes 3 and 16 SHALL retain reflective and ferro-lamellor valuation
+- **AND** final BV SHALL be 2181, 2270, 2376, 2708, 1690, 2404 and 1126 respectively
+
+#### Scenario: Native targeting-computer capability survives registry resolution
+
+- **GIVEN** IS and Clan targeting computers, including native Omni spellings
+- **WHEN** their resolved entries carry the pinned targeting-computer capability despite a Miscellaneous catalog category
+- **THEN** the shared predicate SHALL recognize that capability for the existing vehicle and aerospace BV rules
+- **AND** all eight pinned targeting-computer source residuals SHALL close exactly to Java
+- **AND** raw mount identities/order, canonical BV, and all BattleMech BV rows SHALL remain unchanged

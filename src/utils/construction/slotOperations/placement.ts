@@ -125,6 +125,7 @@ export function getEquipmentSlotIssues(
         gyroType,
         armActuators,
         cockpitType,
+        configuration,
       );
       for (const index of slots) {
         if (

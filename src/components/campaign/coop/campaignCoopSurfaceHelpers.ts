@@ -22,6 +22,7 @@ import {
   getActiveCampaignSyncTransport,
   subscribeActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { installProjectedServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
@@ -58,18 +59,56 @@ export function refusalFromFrame(
  * Projects authoritative state onto the campaign store through the pure
  * function every viewer uses (design D9): the host's view is a grant
  * property, not a hosting property, so it has no host-specific path.
+ *
+ * `serverState` installs the projection as server state rather than an
+ * edit, so it does not mark the record dirty (2.3.45): a baseline or
+ * checkpoint the server sent is not something the host has to save, and a
+ * dirty flag here made the host's next day advance save first, publishing
+ * a checkpoint the guests had not acknowledged when the advance arrived.
  */
 export function projectStateOntoCampaignStore(
   store: ReturnType<typeof useCampaignStore>,
   campaignId: string,
   state: ICampaignAuthoritativeState | null,
+  serverState = false,
 ): void {
   const projected = projectAuthoritativeStateOntoCampaign(
     store.getState().campaign,
     campaignId,
     state,
   );
-  if (projected) store.setState({ campaign: projected });
+  if (!projected) return;
+  if (serverState) installProjectedServerCampaign(store, projected);
+  else store.setState({ campaign: projected });
+}
+
+/**
+ * The log revision a folded frame's state includes (2.3.61): a snapshot's
+ * payload revision, else the event's sequence. `undefined` when the frame
+ * names none (a framing snapshot without a revision).
+ */
+export function foldedRevisionOf(event: ICampaignEvent): number | undefined {
+  const revision =
+    event.type === 'CampaignSnapshotPublished'
+      ? (event.payload.revision ?? event.sequence)
+      : event.sequence;
+  return revision >= 0 ? revision : undefined;
+}
+
+/**
+ * Whether a baseline says the campaign's saved row is behind the state it
+ * carries (2.3.61), so its fold is not server state the row already holds.
+ * A baseline without `savedThrough` (an older server, a stored checkpoint)
+ * reads as current, which is what every baseline did before.
+ */
+export function savedRowBehindBaseline(event: ICampaignEvent): boolean {
+  if (event.type !== 'CampaignSnapshotPublished') return false;
+  const { revision, savedThrough } = event.payload;
+  return (
+    revision !== undefined &&
+    savedThrough !== undefined &&
+    revision > savedThrough
+  );
 }
 
 /** Replaces any pending entry for the same proposal with `entry`. */

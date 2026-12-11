@@ -10,6 +10,7 @@
 
 import { IProtoMechRecordSheetData } from '@/types/printing';
 
+import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
   EquipmentColumns,
@@ -74,7 +75,7 @@ export function renderProtoMechSVG(data: IProtoMechRecordSheetData): string {
   let body = renderTitleBlock(
     '#2e1a3e',
     `${header.chassis} ${header.model}`,
-    `ProtoMech · Point Size: ${esc(pointSize)} · ${esc(header.techBase)} · BV ${esc(header.battleValue.toLocaleString())}`,
+    `ProtoMech · Point Size: ${esc(pointSize)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Movement + flags ─────────────────────────────────────────────────────

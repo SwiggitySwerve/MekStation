@@ -22,9 +22,7 @@ Define the complete construction, state management, BLK parsing, customizer UI w
 | Turret System   | Rotating weapon mount unique to vehicles. Types: None, Single (360°), Dual, Chin (VTOL), Sponson.                               |
 | BAR Rating      | Barrier Armor Rating (1–10) used by support vehicles instead of standard armor types.                                           |
 | Flank MP        | Derived movement: `ceil(cruiseMP × 1.5)`.                                                                                      |
-
 ## Requirements
-
 ### Requirement: Vehicle Unit Type Classification
 
 The system SHALL classify vehicles into three distinct unit types sharing the Vehicle category.
@@ -652,8 +650,6 @@ The system SHALL maintain clear distinctions between combat and support vehicles
 | Turret         | Standard turret        | Turret available                     |
 | Superheavy     | Over 100 tons flag     | Not applicable                       |
 | Stationary     | Not allowed (min 1 MP) | Allowed (0 MP)                       |
-| Base Cost      | tonnage × 10,000       | tonnage × 5,000                      |
-| Engine Cost    | rating × 5,000         | rating × 2,000                       |
 | BV Formula     | armor × 2.5 × moveMod  | armor × 1.5 × (BAR/10) × moveMod     |
 
 ### Requirement: Vehicle Store Persistence
@@ -675,9 +671,9 @@ The system SHALL persist vehicle state using Zustand with localStorage.
 - **AND** components SHALL access state via `useVehicleStore(selector)` hook
 - **AND** the store API SHALL be accessible via `useVehicleStoreApi()` hook
 
-### Requirement: BV and Cost Calculations
+### Requirement: BV Calculations
 
-The system SHALL calculate Battle Value and C-Bill cost for vehicles.
+The system SHALL calculate Battle Value for vehicles. Unit C-Bill cost is not computed until the MegaMek cost calculators are ported.
 
 #### Scenario: Combat vehicle BV calculation
 
@@ -694,23 +690,6 @@ The system SHALL calculate Battle Value and C-Bill cost for vehicles.
   - Armor BV: `totalArmorPoints × 1.5 × (barRating / 10)`
   - Movement modifier: `1 + cruiseMP × 0.05` (if mobile)
   - Stationary vehicles get no movement modifier
-
-#### Scenario: Combat vehicle cost calculation
-
-- **WHEN** calculating cost for a combat vehicle
-- **THEN** cost SHALL include:
-  - Structure: `tonnage × 10,000`
-  - Engine: `engineRating × 5,000`
-  - Armor: `totalArmorPoints × 10,000`
-
-#### Scenario: Support vehicle cost calculation
-
-- **WHEN** calculating cost for a support vehicle
-- **THEN** cost SHALL include:
-  - Chassis: `tonnage × 5,000`
-  - Engine: `engineRating × 2,000` (if mobile)
-  - Armor: `totalArmorPoints × 5,000 × (barRating / 10)`
-  - Cargo: `cargoCapacity × 1,000`
 
 ### Requirement: Vehicle BV Breakdown on Unit State
 
@@ -816,6 +795,26 @@ Vehicle crew critical effects, including driver and commander hits, SHALL be res
 - **GIVEN** an ammo bin explodes in a vehicle location without CASE
 - **WHEN** crew damage is assessed
 - **THEN** the crew SHALL take 2 wounds, not 1, consistent with the mech non-CASE explosion rule
+
+### Requirement: Explicit Incomplete Combat Handler Weight Failure
+
+The Tank and VTOL handler calculateWeight APIs SHALL fail explicitly when a
+complete weight is unavailable. They SHALL NOT return simplified subtotals,
+invent mounted mass from equipment names, or use legacy turret compatibility
+fields as mechanism mass. Parsing SHALL remain independent of this calculation.
+
+#### Scenario: Parsed vehicle lacks resolved construction mass
+
+- **GIVEN** a successfully parsed Tank or VTOL source
+- **WHEN** calculateWeight is requested without a complete resolved construction
+- **THEN** it throws a descriptive incomplete-weight error
+- **AND** parsing remains successful
+
+#### Scenario: Legacy turret fields cannot supply missing mass
+
+- **GIVEN** a Tank whose turret has legacy currentWeight values
+- **WHEN** calculateWeight is requested
+- **THEN** it still fails explicitly rather than presenting a subtotal as a total
 
 ## Data Model
 

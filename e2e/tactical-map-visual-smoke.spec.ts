@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { expectNonBlankRender } from './helpers/layout';
+import { expectNonBlankRender, hexMapNonBoardMask } from './helpers/layout';
 
 const ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON =
   'TAG designation is nullified by ECM; semi-guided indirect fire is unavailable';
@@ -174,6 +174,16 @@ async function pinchZoomOnLocator(
   await dispatchPinch('touchend', endDistance);
 }
 
+/**
+ * Assert the tactical map's board rendered, measuring the board only: the
+ * map's overlays and the app top bar are masked (`hexMapNonBoardMask`), so
+ * chrome over the container's box cannot pass a blank board.
+ */
+async function expectBoardRendered(page: Page, label: string): Promise<void> {
+  const map = page.getByTestId('hex-map-container');
+  await expectNonBlankRender(map, label, { mask: hexMapNonBoardMask(map) });
+}
+
 async function tapLocatorWithTouchscreen(
   page: Page,
   locator: Locator,
@@ -186,9 +196,8 @@ async function tapLocatorWithTouchscreen(
 }
 
 test.describe('Tactical map visual smoke @smoke @game', () => {
-  // The dense tactical-map harness shares one Next dev server; serializing the
-  // suite keeps route compilation and screenshot contrast checks deterministic.
-  test.describe.configure({ mode: 'serial' });
+  // Each case renders the read-only /e2e/tactical-map harness with no shared
+  // mutable state, so cases run safely across parallel workers and CI shards.
 
   test('renders top-down labels and rotatable isometric occlusion in browser', async ({
     page,
@@ -807,10 +816,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(
       page.getByTestId('hex-combat-invalid-badge--1-2'),
     ).toHaveAttribute('data-invalid-badge-code', 'TargetNotVisible');
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'top-down tactical map',
-    );
+    await expectBoardRendered(page, 'top-down tactical map');
 
     await switchToIsometric(page, projectionLayer);
     await expect(projectionToggle).toHaveAttribute(
@@ -958,10 +964,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     expect(eastFaceDepth).toBeLessThan(eastTopDepth);
     expect(eastFaceDepth).toBeGreaterThan(eastTopDepth - 10);
 
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'isometric tactical map',
-    );
+    await expectBoardRendered(page, 'isometric tactical map');
     const rotateRight = page.getByTestId('projection-rotate-right');
     await expect(rotateRight).toHaveAttribute(
       'data-isometric-camera-source',
@@ -1116,28 +1119,97 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const initialViewBox = await hexGrid.getAttribute('viewBox');
     await dragMouseOnLocator(hexGrid, 80, -60);
     await expect(hexGrid).not.toHaveAttribute('viewBox', initialViewBox ?? '');
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'large top-down tactical map after pan',
+    await expectBoardRendered(page, 'large top-down tactical map after pan');
+  });
+
+  // Split from the large-board test above (run 48624112278): every zoom click
+  // re-renders the whole board, and on the large board that ran the walk past
+  // its budget under CI load. The threshold does not depend on the board size,
+  // so the walk runs on the default board, which has the same +4 badge, and
+  // zooms back in only until the badge returns.
+  test('hides elevation badges below the readability zoom in browser', async ({
+    page,
+  }) => {
+    await page.goto('/e2e/tactical-map');
+
+    await expect(page.getByTestId('map-projection-layer')).toHaveAttribute(
+      'data-projection-mode',
+      'topDown',
+    );
+    const centralElevationLabel = page.getByTestId('hex-elevation-label-1-0');
+    await expect(centralElevationLabel).toContainText('+4');
+
+    // The default camera fits the units (#3528), so its zoom depends on the
+    // board and viewport. Read the camera zoom from the viewport sizer (board
+    // width / camera width) and, at every step, check the badge is shown
+    // exactly when that zoom is at or above the badge threshold.
+    const viewportSizer = page.getByTestId('map-viewport-sizer');
+    const cameraWidth = async (): Promise<number> =>
+      Number((await viewportSizer.getAttribute('viewBox'))?.split(' ')[2]);
+    // The harness exposes the badge threshold and board width, so this spec
+    // reads them from the page instead of importing app modules.
+    const harness = page.getByTestId('tactical-map-e2e-harness');
+    const ELEVATION_BADGE_MIN_ZOOM = Number(
+      await harness.getAttribute('data-badge-min-zoom'),
+    );
+    const boardWidth = Number(await harness.getAttribute('data-board-width'));
+    expect(
+      Number.isFinite(ELEVATION_BADGE_MIN_ZOOM) && ELEVATION_BADGE_MIN_ZOOM > 0,
+      `harness data-badge-min-zoom should be a positive number, got ${ELEVATION_BADGE_MIN_ZOOM}`,
+    ).toBe(true);
+    expect(
+      Number.isFinite(boardWidth) && boardWidth > 0,
+      `harness data-board-width should be a positive number, got ${boardWidth}`,
+    ).toBe(true);
+    const cameraZoom = async (): Promise<number> =>
+      boardWidth / (await cameraWidth());
+    const expectBadgeMatchesZoom = async (step: string): Promise<void> => {
+      const zoom = await cameraZoom();
+      const message = `${step}: zoom ${zoom.toFixed(4)} vs badge threshold ${ELEVATION_BADGE_MIN_ZOOM}`;
+      if (zoom >= ELEVATION_BADGE_MIN_ZOOM) {
+        await expect(centralElevationLabel, message).toContainText('+4');
+      } else {
+        await expect(centralElevationLabel, message).toHaveCount(0);
+      }
+    };
+    const clickZoom = async (
+      button: 'zoom-out-btn' | 'zoom-in-btn',
+    ): Promise<void> => {
+      const widthBefore = await cameraWidth();
+      await page.getByTestId(button).click();
+      const poll = expect.poll(cameraWidth, {
+        message: `${button} should change the camera width`,
+      });
+      await (button === 'zoom-out-btn'
+        ? poll.toBeGreaterThan(widthBefore)
+        : poll.toBeLessThan(widthBefore));
+    };
+
+    await expectBadgeMatchesZoom('default zoom');
+    // Each click must widen the camera, so this loop ends: the zoom-out
+    // button stops widening at its zoom floor, and a threshold at or below
+    // that floor fails the widen poll instead of looping.
+    let zoomOutClicks = 0;
+    while ((await cameraZoom()) >= ELEVATION_BADGE_MIN_ZOOM) {
+      await clickZoom('zoom-out-btn');
+      zoomOutClicks += 1;
+      await expectBadgeMatchesZoom(`after zoom-out ${zoomOutClicks}`);
+    }
+    await expectBoardRendered(
+      page,
+      'top-down tactical map below badge readability zoom',
     );
 
-    await page.getByTestId('zoom-out-btn').click();
-    await page.getByTestId('zoom-out-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toHaveCount(0);
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'large top-down tactical map below badge readability zoom',
-    );
-
-    await page.getByTestId('zoom-in-btn').click();
-    await page.getByTestId('zoom-in-btn').click();
-    await expect(page.getByTestId('hex-elevation-label-1-0')).toContainText(
-      '+4',
-    );
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'large top-down tactical map after zoom',
-    );
+    // Zoom back in only until the badge returns. Each click must narrow the
+    // camera and the zoom-in ceiling is above the threshold, so this ends.
+    let zoomInClicks = 0;
+    while ((await cameraZoom()) < ELEVATION_BADGE_MIN_ZOOM) {
+      await clickZoom('zoom-in-btn');
+      zoomInClicks += 1;
+      await expectBadgeMatchesZoom(`after zoom-in ${zoomInClicks}`);
+    }
+    await expect(centralElevationLabel).toContainText('+4');
+    await expectBoardRendered(page, 'top-down tactical map after zoom');
   });
 
   test('renders every isometric occluder layer that may hide one unit in browser', async ({
@@ -1314,10 +1386,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       await expect(
         page.getByTestId('hex-isometric-occluder-highlight--1-0'),
       ).toHaveAttribute('data-isometric-occludes-units', 'occluded');
-      await expectNonBlankRender(
-        page.getByTestId('hex-map-container'),
-        'mobile isometric interaction smoke',
-      );
+      await expectBoardRendered(page, 'mobile isometric interaction smoke');
     });
   });
 
@@ -1381,10 +1450,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       page.getByTestId('isometric-extrusion-face-1-0-southeast'),
     ).toHaveAttribute('data-isometric-extrusion-height', '72');
 
-    await expectNonBlankRender(
-      page.getByTestId('hex-map-container'),
-      'capped isometric elevation stack',
-    );
+    await expectBoardRendered(page, 'capped isometric elevation stack');
   });
 
   test('shows elevation LOS blockers as attack rejection evidence in browser', async ({

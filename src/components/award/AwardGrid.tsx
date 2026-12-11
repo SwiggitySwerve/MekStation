@@ -1,7 +1,8 @@
 /**
  * AwardGrid Component
  * Grid display of awards for pilot profile view.
- * Fetches awards from store and displays them in a responsive grid.
+ * Reads the pilot's awards from the pilot vault and displays them in a
+ * responsive grid.
  *
  * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
@@ -9,7 +10,6 @@ import React, { useMemo, useState } from 'react';
 
 import { Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { useAwardStore } from '@/stores/useAwardStore';
 import {
   IAward,
   IPilotAward,
@@ -21,6 +21,7 @@ import {
 import { AwardBadge } from './AwardBadge';
 import { AwardDetailModal } from './AwardDetailModal';
 import { RARITY_SORT_ORDER } from './awardRarityStyles';
+import { usePilotVaultAwards } from './usePilotVaultAwards';
 
 // =============================================================================
 // Types
@@ -64,18 +65,16 @@ export function AwardGrid({
   const [selectedAward, setSelectedAward] = useState<IAward | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('rarity');
 
-  // Get pilot awards from store
-  const getPilotAwards = useAwardStore((state) => state.getPilotAwards);
-  const pilotAwards = getPilotAwards(pilotId);
+  const vaultAwards = usePilotVaultAwards(pilotId);
 
   // Build earned award map for quick lookup
   const earnedAwardMap = useMemo(() => {
     const map = new Map<string, IPilotAward>();
-    for (const pa of pilotAwards) {
+    for (const pa of vaultAwards) {
       map.set(pa.awardId, pa);
     }
     return map;
-  }, [pilotAwards]);
+  }, [vaultAwards]);
 
   // Filter and sort awards
   const displayAwards = useMemo(() => {
@@ -134,7 +133,7 @@ export function AwardGrid({
   }, [filterCategory, filterRarity, showUnearned, sortBy, earnedAwardMap]);
 
   // Stats
-  const earnedCount = pilotAwards.length;
+  const earnedCount = vaultAwards.length;
   const totalVisible = displayAwards.length;
 
   // Grid column classes

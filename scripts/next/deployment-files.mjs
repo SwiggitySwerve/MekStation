@@ -19,6 +19,7 @@ export const deploymentTraceExcludes = [
   '**/*.nft.json',
   '**/*.map',
   '**/*.d.{ts,mts,cts}',
+  './src/docs/*.mdx',
   '**/__tests__/**',
   '**/__mocks__/**',
   '**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs,cjs}',
@@ -26,6 +27,10 @@ export const deploymentTraceExcludes = [
   '**/node_modules/**/{test,tests,examples}/**',
   // The API uses its platform package binary; this duplicate serves the CLI.
   '**/node_modules/esbuild/bin/esbuild{,.exe}',
+  // Images are unoptimized (next.config.ts), so sharp never loads at runtime;
+  // Next's trace carried its binding without libvips (PARITY-PLAN 1.0.53).
+  '**/node_modules/sharp{,/**}',
+  '**/node_modules/@img{,/**}',
   ...nativeModules.flatMap(({ name, buildSources }) =>
     buildSources.map((source) => `**/node_modules/${name}/${source}{,/**}`),
   ),

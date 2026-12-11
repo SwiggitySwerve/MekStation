@@ -71,6 +71,40 @@ describe('artifact validation boundaries', () => {
     expect(assertion['continue-on-error']).toBeUndefined();
   });
 
+  it('sparse-checks-out every file the aggregator assertion reads', () => {
+    const checkout = pr.jobs['lint-and-test'].steps.find(
+      (step) => step.name === 'Checkout aggregator contract',
+    );
+    const sparse = (checkout?.with?.['sparse-checkout'] ?? '')
+      .split('\n')
+      .filter(Boolean);
+    const source = fs.readFileSync(
+      path.join(root, 'scripts/ci/budget-aggregate.mjs'),
+      'utf8',
+    );
+    // Imports are Node built-ins only; every file read is in the checkout.
+    for (const [, specifier] of source.matchAll(
+      /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
+    ))
+      expect(specifier).toMatch(/^node:/);
+    expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
+    // Every read takes a literal path, so the sparse list can be checked.
+    for (const [, argument] of source.matchAll(
+      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(\s*([^,)]*)/g,
+    ))
+      expect(argument.trim()).toMatch(/^['"][^'"]+['"]$/);
+    const reads = [
+      ...source.matchAll(
+        /\b(?:readFileSync|readFile|createReadStream)\(\s*['"]([^'"]+)['"]/g,
+      ),
+    ].map(([, file]) => file);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(sparse).toEqual(
+      expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
+    );
+    expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
+  });
+
   it('runs real PR validation commands and generates route types first', () => {
     const job = pr.jobs['static-checks'];
     command(job, 'npm run lint');
@@ -132,9 +166,14 @@ describe('artifact validation boundaries', () => {
     }
     expect(dependencies(release.jobs.build)).toContain('prepare-build');
     expect(dependencies(release.jobs.release)).toContain('build');
-    expect(dependencies(release.jobs['docker-push'])).toEqual(
-      expect.arrayContaining(['build', 'docker-build']),
+    expect(release.jobs['docker-push']).toBeUndefined();
+    for (const entry of Object.values(release.jobs)) {
+      expect(dependencies(entry)).not.toContain('docker-push');
+    }
+    const dockerBuildStep = release.jobs['docker-build'].steps.find((step) =>
+      step.uses?.startsWith('docker/build-push-action@'),
     );
+    expect(dockerBuildStep?.with?.push).toBe(false);
   });
 });
 
@@ -160,20 +199,25 @@ describe('Electron download caches', () => {
           '${{ github.workspace }}/.cache/electron-builder',
       });
 
-      for (const [cacheId, cacheEnv, download] of [
+      // Each download is one step, or adjacent steps of which exactly one
+      // runs; the save follows the last of them.
+      for (const [cacheId, cacheEnv, downloads] of [
         [
           'electron-cache',
           'electron_config_cache',
-          'npm run rebuild:next-standalone',
+          ['npm run rebuild:next-standalone'],
         ],
         [
           'electron-builder-cache',
           'ELECTRON_BUILDER_CACHE',
           id === 'simulation-checks'
-            ? 'npx electron-builder --linux tar.gz --publish never'
-            : 'npx electron-builder --dir --publish never',
+            ? [
+                'npx electron-builder --linux dir --publish never',
+                'npx electron-builder --linux tar.gz --publish never',
+              ]
+            : ['npx electron-builder --dir --publish never'],
         ],
-      ]) {
+      ] as const) {
         const restoreIndex = job.steps.findIndex((step) => step.id === cacheId);
         expect(restoreIndex).toBeGreaterThan(0);
         expect(restoreIndex).toBeLessThan(setupIndex);
@@ -189,9 +233,21 @@ describe('Electron download caches', () => {
             "-v1-${{ hashFiles('desktop/package-lock.json') }}",
         });
 
-        const downloadStep = command(job, download, 'desktop');
-        expect(downloadStep.env?.[cacheEnv]).toBeUndefined();
-        const save = job.steps[job.steps.indexOf(downloadStep) + 1];
+        const downloadSteps = downloads.map((download) =>
+          command(job, download, 'desktop'),
+        );
+        const first = job.steps.indexOf(downloadSteps[0]);
+        downloadSteps.forEach((step, offset) => {
+          expect(job.steps.indexOf(step)).toBe(first + offset);
+          expect(step.env?.[cacheEnv]).toBeUndefined();
+        });
+        if (downloadSteps.length === 2) {
+          expect(downloadSteps.map((step) => step.if)).toEqual([
+            "${{ !cancelled() && needs.detect-changes.outputs.packaging != 'true' }}",
+            "${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}",
+          ]);
+        }
+        const save = job.steps[first + downloadSteps.length];
         expect(save.uses).toBe('actions/cache/save@v5');
         expect(save.if).toBe(
           '${{ !cancelled() && steps.' +
@@ -205,6 +261,38 @@ describe('Electron download caches', () => {
       }
     },
   );
+
+  it('simulation-checks restores the native module cache before the rebuild and saves only a successful miss after it', () => {
+    const job = pr.jobs['simulation-checks'];
+    const cachePath = 'desktop/.electron-native-cache';
+    const rebuild = job.steps.indexOf(
+      command(job, 'npm run rebuild:next-standalone', 'desktop'),
+    );
+    const restore = job.steps.findIndex((step) => step.id === 'native-cache');
+    const save = job.steps.findIndex(
+      (step) =>
+        step.uses === 'actions/cache/save@v5' && step.with?.path === cachePath,
+    );
+    expect(restore).toBeGreaterThan(0);
+    expect(restore).toBeLessThan(rebuild);
+    expect(save).toBeGreaterThan(rebuild);
+    expect(job.steps[restore].uses).toBe('actions/cache/restore@v5');
+    expect(job.steps[restore].with?.path).toBe(cachePath);
+    // The runner image is in the key: a restored binding is only reused on
+    // the image it was built on (the rebuild script also probes it).
+    expect(job.steps[restore].with?.key).toContain(
+      '${{ steps.runner-image.outputs.id }}',
+    );
+    // No status function: the implicit success() keeps a failed rebuild's
+    // directory out of the cache.
+    expect(job.steps[save].if).toBe(
+      "${{ steps.native-cache.outputs.cache-hit != 'true' }}",
+    );
+    expect(job.steps[save].with).toEqual({
+      path: cachePath,
+      key: '${{ steps.native-cache.outputs.cache-primary-key }}',
+    });
+  });
 });
 
 describe('Lint and Test aggregator', () => {
@@ -213,11 +301,19 @@ describe('Lint and Test aggregator', () => {
   const assertion = command(aggregator, 'node scripts/ci/budget-aggregate.mjs');
   const gates = JSON.parse(assertion.env?.GATES_JSON ?? 'null') as Record<
     string,
+    string[]
+  >;
+  const retries = JSON.parse(assertion.env?.RETRIES_JSON ?? 'null') as Record<
+    string,
     string
   >;
+  // A retry job skips unless the job it retries was cancelled.
   const passedNeeds = () =>
     Object.fromEntries(
-      dependencies(aggregator).map((id) => [id, { result: 'success' }]),
+      dependencies(aggregator).map((id) => [
+        id,
+        { result: id in retries ? 'skipped' : 'success' },
+      ]),
     );
 
   const detect = (outputs: Record<string, string>) => ({
@@ -234,6 +330,7 @@ describe('Lint and Test aggregator', () => {
       env: {
         NEEDS_JSON: JSON.stringify(needs),
         GATES_JSON: JSON.stringify(gates),
+        RETRIES_JSON: JSON.stringify(retries),
       },
     });
   const status = (overrides: Record<string, unknown>) =>
@@ -261,8 +358,16 @@ describe('Lint and Test aggregator', () => {
       // skip for, and every such gate is a detect-changes output.
       expect(gates[id]).toBeDefined();
       const gate = gates[id];
-      expect(outputs).toContain(gate);
-      expect(job.if).toBe(`needs.detect-changes.outputs.${gate} == 'true'`);
+      for (const name of gate) expect(outputs).toContain(name);
+      const detect = gate
+        .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
+        .join(' && ');
+      // A retry job adds only "not cancelled" and "its job was cancelled".
+      expect(job.if).toBe(
+        id in retries
+          ? `!cancelled() && ${detect} && (needs.${retries[id]}.result == 'cancelled' || needs.${retries[id]}.result == 'abandoned')`
+          : detect,
+      );
     }
   });
 
@@ -270,7 +375,7 @@ describe('Lint and Test aggregator', () => {
     expect(status(detect({ code: 'true', combat: 'true' }))).toBe(0);
   });
 
-  it('accepts a skip only when every gate the job names was off', () => {
+  it('accepts a skip only when a gate the job names was off', () => {
     // docs-only PR: the code gate is off, so the simulation/Linux-pack job
     // may skip.
     expect(

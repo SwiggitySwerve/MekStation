@@ -1,6 +1,8 @@
 import type { ICapitalRecordSheetData } from '../../recordsheet/dataExtractors.capital';
 import type { PipFill } from '../templateRecordSheetRenderer';
 
+import { BATTLE_VALUE_UNAVAILABLE_TEXT } from '../battleValueText';
+
 /** Presentation bindings only: numerical facts arrive from domain owners. */
 export function bindCapital(data: ICapitalRecordSheetData): {
   texts: Record<string, string>;
@@ -25,7 +27,7 @@ export function bindCapital(data: ICapitalRecordSheetData): {
         ? `${data.bv.total.toLocaleString('en-US')} (complete)`
         : data.bv.scope === 'defensive-only'
           ? `${data.bv.defensive.toLocaleString('en-US')} (defensive only)`
-          : 'unavailable',
+          : BATTLE_VALUE_UNAVAILABLE_TEXT,
     textSI: String(data.structuralIntegrity ?? 'unavailable'),
     mpWalk: String(data.safeThrust ?? 'unavailable'),
     mpRun: String(data.maxThrust ?? 'unavailable'),

@@ -40,7 +40,7 @@
       "HEAD": 9,
       "LEFT_LEG": 10,
       "RIGHT_LEG": 10,
-      "CL": 10
+      "CENTER_LEG": 10
     }
   },
   "heatSinks": {
@@ -151,6 +151,14 @@
       "Foot Actuator",
       "Clan Ferro-Lamellor",
       "Clan Ferro-Lamellor"
+    ],
+    "CENTER_LEG": [
+      "Hip",
+      "Upper Leg Actuator",
+      "Lower Leg Actuator",
+      "Foot Actuator",
+      "Clan Ferro-Lamellor",
+      "Clan Ferro-Lamellor"
     ]
   },
   "quirks": [
@@ -179,6 +187,7 @@
   "role": "Scout",
   "source": "XTR:RISC",
   "componentTechBases": {
-    "chassis": "INNER_SPHERE"
+    "chassis": "INNER_SPHERE",
+    "engine": "INNER_SPHERE"
   }
 }

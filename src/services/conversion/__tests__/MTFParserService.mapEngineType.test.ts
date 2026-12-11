@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -107,7 +109,7 @@ mass:100
 engine:300 ${input}
 `;
 
-        const result = service.parse(mtf);
+        const result = service.parse(withRequiredMtfLines(mtf));
 
         expect(result.unit?.engine.type).toBe(expected);
       });
@@ -121,7 +123,7 @@ mass:100
 engine:300 XXL Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.type).toBe('XXL');
       expect(result.unit?.engine.type).not.toBe('XL');

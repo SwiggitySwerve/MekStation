@@ -9,7 +9,7 @@
   "era": "DARK_AGE",
   "year": 3101,
   "tonnage": 90,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 6,
@@ -111,6 +111,7 @@
       "location": "FUSELAGE"
     }
   ],
+  "clanEngine": false,
   "hasBombBay": false,
   "bombCapacity": 0,
   "mulId": 6519,
@@ -129,6 +130,7 @@
     "primaryFactory": "Westover"
   },
   "componentTechBases": {
-    "chassis": "INNER_SPHERE"
+    "chassis": "INNER_SPHERE",
+    "armor": "INNER_SPHERE"
   }
 }

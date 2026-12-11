@@ -56,6 +56,53 @@ const HISTORY: readonly IGameEvent[] = [
 ];
 
 describe('replay surface gate', () => {
+  it.each([3, 0])(
+    'distinguishes unsupported from malformed GameCreated version %s across gate, library and recovery',
+    async (version) => {
+      const created = envelope(0, 'game_created', {
+        config: {
+          mapRadius: 3,
+          turnLimit: 1,
+          victoryConditions: [],
+          optionalRules: [],
+        },
+        units: [],
+        replayFidelityVersion: version,
+      });
+      const reason = version === 3 ? 'reload-required' : 'invalid-payload';
+      const gated = gateReplaySurfaceHistory([created], {
+        surfaceId: 'cold-recovery',
+        streamId: STREAM_ID,
+        formatId: 'match-log-idb',
+        formatVersion: 2,
+      });
+      expect(gated).toMatchObject({
+        kind: 'blocked',
+        blockedEvents: [expect.objectContaining({ reason })],
+      });
+      const library = loadReplayLibraryNdjson(
+        JSON.stringify(created),
+        STREAM_ID,
+      );
+      expect(library).toMatchObject({
+        kind: 'blocked',
+        blockedLines: [expect.objectContaining({ reason })],
+      });
+      const recovered = hydrateRecoverableSessionWithReport(STREAM_ID, {
+        getEventsForMatch: async () => [created],
+      });
+      if (version === 3)
+        await expect(recovered).rejects.toMatchObject({
+          name: 'ReplayFidelityVersionError',
+          code: 'reload-required',
+        });
+      else
+        await expect(recovered).rejects.toBeInstanceOf(
+          InteractiveSessionRecoveryCorruptError,
+        );
+    },
+  );
+
   it('cold recovery and Replay Library report the same identity septet', () => {
     const gated = gateReplaySurfaceHistory(HISTORY, {
       surfaceId: 'cold-recovery',

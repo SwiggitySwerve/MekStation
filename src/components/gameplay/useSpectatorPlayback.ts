@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import {
-  runOneSpectatorTurn,
-  type SpectatorSpeed,
-} from './SpectatorView.logic';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+
+import type { SpectatorSpeed } from './SpectatorView.logic';
+
 import { speedToInterval } from './SpectatorViewPanels';
 
 interface UseSpectatorPlaybackArgs {
-  readonly interactiveSession: InteractiveSession | null;
+  readonly interactiveSession: IGameplaySessionPort | null;
   readonly initialPlaying: boolean;
   readonly initialSpeed: SpectatorSpeed;
 }
@@ -30,11 +30,14 @@ export function useSpectatorPlayback({
   const [speed, setSpeed] = useState<SpectatorSpeed>(initialSpeed);
   const [gameOver, setGameOver] = useState(false);
   const tickRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stepSpectatorTurn = useGameplaySelector((s) => s.stepSpectatorTurn);
 
   const runOneFullTurn = useCallback(() => {
     if (!interactiveSession) return false;
-    return runOneSpectatorTurn(interactiveSession, () => setGameOver(true));
-  }, [interactiveSession]);
+    const { continued } = stepSpectatorTurn();
+    if (!continued) setGameOver(true);
+    return continued;
+  }, [interactiveSession, stepSpectatorTurn]);
 
   useEffect(() => {
     if (!playing || gameOver || !interactiveSession) {

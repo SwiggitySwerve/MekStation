@@ -16,6 +16,7 @@ import type {
 } from './reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
 
+import { intentRefusalMessage } from './intentRefusal';
 import { sideOfPlayer } from './sideAssignments';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
@@ -74,11 +75,19 @@ export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
 
 /** The `MATCH_PAUSED` refusal text for the active cause. */
 export function pauseRefusalReason(reason: MatchPauseReason | null): string {
-  if (reason === 'gm-absent')
-    return 'Match is paused until the campaign GM returns';
-  if (reason === 'opponent-fault')
-    return 'Match is paused after a server opponent fault';
-  return 'Match is paused waiting for a peer to reconnect';
+  switch (reason) {
+    case 'gm-absent':
+      return 'Match is paused until the campaign GM returns';
+    case 'opponent-fault':
+      return 'Match is paused after a server opponent fault';
+    case 'peer-pending':
+    case null:
+      return 'Match is paused waiting for a peer to reconnect';
+    default: {
+      const unreachable: never = reason;
+      throw new Error(`Unhandled pause reason: ${String(unreachable)}`);
+    }
+  }
 }
 
 export async function maybeMarkPlayerPending(
@@ -113,6 +122,7 @@ export function handleGraceTimeout(
   ctx: IServerMatchHostReconnectContext,
   entry: IPendingPeerEntry,
 ): void {
+  if (ctx.closed) return;
   const msg: IServerMessage = {
     kind: 'SeatTimedOut',
     matchId: ctx.matchId,
@@ -205,15 +215,12 @@ async function completeExpiredPendingMatch(
       ctx.session.abortMatch();
     }
   } catch (e) {
-    const err: IServerMessage = {
-      kind: 'Error',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      code: 'INVALID_INTENT',
-      reason:
-        e instanceof Error ? e.message : 'Reconnect grace timeout rejected',
-    };
-    ctx.broadcast(err);
+    // A server-driven timeout has no submitting socket. Log its failure only.
+    intentRefusalMessage(
+      ctx.matchId,
+      'INVALID_INTENT',
+      e instanceof Error ? e.message : 'Reconnect grace timeout rejected',
+    );
     return;
   }
 
@@ -222,14 +229,12 @@ async function completeExpiredPendingMatch(
     try {
       await ctx.store.appendEvent(ctx.matchId, event);
     } catch (e) {
-      const err: IServerMessage = {
-        kind: 'Error',
-        matchId: ctx.matchId,
-        ts: nowIso(),
-        code: 'STORE_FAILURE',
-        reason: e instanceof Error ? e.message : 'Store append failed',
-      };
-      ctx.broadcast(err);
+      // A server-driven timeout has no submitting socket. Log its failure only.
+      intentRefusalMessage(
+        ctx.matchId,
+        'STORE_FAILURE',
+        e instanceof Error ? e.message : 'Store append failed',
+      );
       await ctx.closeMatch();
       return;
     }

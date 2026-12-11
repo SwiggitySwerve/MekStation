@@ -1,11 +1,14 @@
 import { MTFParserService } from '../MTFParserService';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Gyro identities now come from the shared MTF component vocabulary and are
 // covered by MTFParser.vocabulary.test.ts (replaces the XL-only precursor).
 
 const parse = (slots: string, weapons = '', mass = 80) =>
   new MTFParserService().parse(
-    `chassis:Slot test\nmodel:Native\nConfig:Biped\ntechbase:Inner Sphere\nmass:${mass}\nWeapons:0\n${weapons}\n\n${slots}`,
+    withRequiredMtfLines(
+      `chassis:Slot test\nmodel:Native\nConfig:Biped\ntechbase:Inner Sphere\nmass:${mass}\nWeapons:0\n${weapons}\n\n${slots}`,
+    ),
   );
 
 // Original left-torso sections, mm-data 50f7efe, meks/3075/Kiso KR4/KR5.
@@ -22,7 +25,9 @@ it.each([
       ...Array<string>(count).fill(token),
     ];
     const result = new MTFParserService().parse(
-      `chassis:Kiso\nmodel:${model}\nConfig:Quad\ntechbase:Inner Sphere\nmass:100\nWeapons:0\n\nLeft Torso:\n${slots.join('\n')}`,
+      withRequiredMtfLines(
+        `chassis:Kiso\nmodel:${model}\nConfig:Quad\ntechbase:Inner Sphere\nmass:100\nWeapons:0\n\nLeft Torso:\n${slots.join('\n')}`,
+      ),
     );
     expect(result.unit?.criticalSlots.LEFT_TORSO).toEqual(slots);
     expect(result.unit?.equipment).toEqual([
@@ -99,7 +104,9 @@ it('retains unknown and incomplete critical entries without inventing mounts', (
 
 it('reserves Clan summary aliases and both locations of a split summary', () => {
   const clan = new MTFParserService().parse(
-    'chassis:Clan\nmass:50\ntechbase:Clan\nWeapons:1\nER Medium Laser, Left Arm\n\nLeft Arm:\nCLERMediumLaser',
+    withRequiredMtfLines(
+      'chassis:Clan\nmass:50\ntechbase:Clan\nWeapons:1\nER Medium Laser, Left Arm\n\nLeft Arm:\nCLERMediumLaser',
+    ),
   );
   expect(clan.unit?.equipment).toEqual([
     { id: 'er-medium-laser', location: 'LEFT_ARM' },

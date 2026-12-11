@@ -14,6 +14,7 @@ import {
   gyroPsrModifierForType,
   gyroPsrModifierName,
 } from '../gyroRules';
+import { isLegLocation } from '../hitLocation';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
   calculateNeuralInterfacePilotingModifier,
@@ -37,6 +38,9 @@ export interface IPSRResolutionOptions extends Pick<
   readonly pilotAbilities?: readonly string[];
   readonly neuralInterfaceActive?: boolean;
   readonly isQuadMek?: boolean;
+  /** Tripod BattleMech; with `destroyedLocations` drives the tripod bonus. */
+  readonly isTripodMek?: boolean;
+  readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
 }
@@ -57,6 +61,8 @@ export interface INormalizedPSRResolutionOptions extends Pick<
   readonly pilotAbilities: readonly string[];
   readonly neuralInterfaceActive?: boolean;
   readonly isQuadMek: boolean;
+  readonly isTripodMek?: boolean;
+  readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
 }
@@ -135,6 +141,8 @@ export function normalizeResolutionOptions(
     neuralInterfaceMode: options.neuralInterfaceMode,
     hasDNICockpitMod: options.hasDNICockpitMod,
     isQuadMek: options.isQuadMek ?? fallbackIsQuadMek,
+    isTripodMek: options.isTripodMek,
+    destroyedLocations: options.destroyedLocations,
     unitType: options.unitType ?? fallbackUnitType,
     pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
   };
@@ -164,6 +172,8 @@ function normalizeModifierInput(
       neuralInterfaceMode: input.neuralInterfaceMode,
       hasDNICockpitMod: input.hasDNICockpitMod,
       isQuadMek: input.isQuadMek ?? false,
+      isTripodMek: input.isTripodMek,
+      destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
       pilotingSkill: input.pilotingSkill,
     };
@@ -211,12 +221,13 @@ export function calculatePSRModifiers(
   const { psr } = input;
   const modifiers: IPSRModifier[] = [];
 
-  if (psr.fixedTargetNumber !== undefined) {
+  if (psr.automaticFailure || psr.fixedTargetNumber !== undefined) {
     appendAdditionalPSRModifier(psr, modifiers);
     return modifiers;
   }
 
   appendDamageStateModifiers(input, modifiers);
+  appendTripodBonus(input, modifiers);
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
   appendTriggerSpaModifiers(input, modifiers);
@@ -266,6 +277,19 @@ function appendDamageStateModifiers(
   }
 
   appendModifier(modifiers, 'Pilot wounds', input.pilotWounds, 'pilot');
+}
+
+/**
+ * MegaMek 48fcb2f64 `TripodMek.addEntityBonuses` (L287-L289): -1 "tripod
+ * bonus" while `countBadLegs() == 0`, i.e. no leg is destroyed.
+ */
+function appendTripodBonus(
+  input: INormalizedPSRModifierInput,
+  modifiers: IPSRModifier[],
+): void {
+  if (!input.isTripodMek) return;
+  const badLeg = (input.destroyedLocations ?? []).some(isLegLocation);
+  if (!badLeg) appendModifier(modifiers, 'Tripod bonus', -1, 'tripod');
 }
 
 function appendGyroModifier(

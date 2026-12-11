@@ -16,6 +16,7 @@ jest.mock('@/services/equipment/EquipmentLookupService', () => {
     getAllWeapons: jest.fn(),
     getAllAmmunition: jest.fn(),
     initialize: jest.fn(),
+    getLoadResult: jest.fn(),
     getById: jest.fn(),
     query: jest.fn(),
     getDataSource: jest.fn(),

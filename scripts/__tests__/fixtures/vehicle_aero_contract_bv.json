@@ -552,7 +552,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 0.75,
         "unitType": "Support Vehicle",
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "year": 3015
       }
     },
@@ -640,7 +640,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 40,
         "unitType": "Support Vehicle",
-        "weightClass": "MEDIUM",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 2100
       }
     },
@@ -787,7 +787,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 150,
         "unitType": "Small Craft",
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "year": 3060
       }
     },
@@ -1017,7 +1017,7 @@
         "techBase": "CLAN",
         "tonnage": 80,
         "unitType": "Aerospace",
-        "weightClass": "ASSAULT",
+        "weightClass": "HEAVY",
         "year": 3063
       }
     },
@@ -1094,7 +1094,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 45,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3060
       }
     },
@@ -1171,7 +1171,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 45,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 2683
       }
     },
@@ -1228,7 +1228,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 90,
         "unitType": "Conventional Fighter",
-        "weightClass": "ASSAULT",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 3031
       }
     },
@@ -1321,7 +1321,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 40,
         "unitType": "Conventional Fighter",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 2375
       }
     },
@@ -1461,7 +1461,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 175,
         "unitType": "Small Craft",
-        "weightClass": "ASSAULT",
+        "weightClass": "SMALL_CRAFT",
         "year": 3073
       }
     },
@@ -1510,7 +1510,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 5,
         "unitType": "Small Craft",
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_CRAFT",
         "year": 2647
       }
     },
@@ -1913,7 +1913,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 1.5,
         "unitType": "Support Vehicle",
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "year": 3062
       }
     },
@@ -1978,7 +1978,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 30,
         "unitType": "Support Vehicle",
-        "weightClass": "MEDIUM",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 3066
       }
     },
@@ -2129,7 +2129,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 75,
         "unitType": "Support Vehicle",
-        "weightClass": "ASSAULT",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 2582
       }
     },
@@ -2210,7 +2210,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 60,
         "unitType": "Support Vehicle",
-        "weightClass": "HEAVY",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 2420
       }
     },
@@ -2276,7 +2276,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 15,
         "unitType": "Support Vehicle",
-        "weightClass": "LIGHT",
+        "weightClass": "MEDIUM_SUPPORT",
         "year": 3018
       }
     },
@@ -2322,7 +2322,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 0.04,
         "unitType": "Support Vehicle",
-        "weightClass": "LIGHT",
+        "weightClass": "SMALL_SUPPORT",
         "year": 3065
       }
     },
@@ -2382,7 +2382,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 25,
         "unitType": "Vehicle",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3144
       }
     },
@@ -2672,7 +2672,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 25,
         "unitType": "VTOL",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3075
       }
     },
@@ -2743,7 +2743,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 25,
         "unitType": "VTOL",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3085
       }
     },
@@ -2799,7 +2799,7 @@
         "techBase": "INNER_SPHERE",
         "tonnage": 25,
         "unitType": "VTOL",
-        "weightClass": "MEDIUM",
+        "weightClass": "LIGHT",
         "year": 3097
       }
     }

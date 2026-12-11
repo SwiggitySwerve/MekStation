@@ -1,6 +1,7 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type {
   IVehicle,
+  IVehicleMountedEquipment,
   IVehicleTurretSourceContext,
   IVTOL,
 } from '@/types/unit/VehicleInterfaces';
@@ -76,6 +77,40 @@ export function getNativeVehicleArmorTechLevel(source: IBlkDocument): number {
  */
 const T_STRUCTURE_UNKNOWN = -1;
 
+/**
+ * Native BLK mounts with catalog identities for the shared construction owners,
+ * keeping each source token as the mount's source identity. Resolves the native
+ * array without rerouting public API identities.
+ */
+export function resolveNativeVehicleMounts<
+  TMount extends IVehicleMountedEquipment,
+>(
+  equipment: readonly TMount[],
+  techBase: TechBase,
+  mode: TechBaseMode,
+): TMount[] {
+  return equipment.map((mount) => {
+    const original =
+      getVehicleSourceIdentity(mount)?.sourceId ?? mount.equipmentId;
+    const { equipmentDef } = resolveEquipmentId(
+      getNativeWeightLookupToken(original),
+      techBase,
+      mode,
+      undefined,
+      mount.name,
+    );
+    const equipmentId = equipmentDef?.id ?? mount.equipmentId;
+    return {
+      ...mount,
+      equipmentId,
+      isAmmo: isAmmunitionEquipmentId(original),
+      ...(equipmentId === original
+        ? {}
+        : { sourceIdentity: { sourceId: original, resolvedId: equipmentId } }),
+    };
+  });
+}
+
 /** Native-input transport into the shared construction owner. */
 export function computeNativeTankWeight(
   source: IBlkDocument,
@@ -105,7 +140,11 @@ export function computeNativeVTOLWeight(
     ...unit,
     unitType: UnitType.VTOL,
     internalStructureType: unit.internalStructureType ?? 0,
-    clanEngine: isClanBlkEngine(source.type, source.rawTags.clan_engine),
+    clanEngine: isClanBlkEngine(
+      'VTOL',
+      source.type,
+      source.rawTags.clan_engine,
+    ),
     ...(Number.isInteger(armorTechLevel) ? { armorTechLevel } : {}),
     turret: unit.chinTurret,
     // BLKVTOLFile.java:132-133,164-172 installs at most one chin turret.
@@ -134,27 +173,7 @@ function computeNativeCombatVehicleWeight(
   if (armorType === undefined) return undefined;
   const techBase = clan ? TechBase.CLAN : TechBase.INNER_SPHERE;
   const mode = clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE;
-  const equipment = unit.equipment.map((mount) => {
-    const original =
-      getVehicleSourceIdentity(mount)?.sourceId ?? mount.equipmentId;
-    // Resolve this native array for weight without rerouting public API identities.
-    const { equipmentDef } = resolveEquipmentId(
-      getNativeWeightLookupToken(original),
-      techBase,
-      mode,
-      undefined,
-      mount.name,
-    );
-    const equipmentId = equipmentDef?.id ?? mount.equipmentId;
-    return {
-      ...mount,
-      equipmentId,
-      isAmmo: isAmmunitionEquipmentId(original),
-      ...(equipmentId === original
-        ? {}
-        : { sourceIdentity: { sourceId: original, resolvedId: equipmentId } }),
-    };
-  });
+  const equipment = resolveNativeVehicleMounts(unit.equipment, techBase, mode);
   const lookup = getEquipmentLookupService();
   const weights = computeVehicleWeightBreakdown(
     {

@@ -9,7 +9,7 @@
   "era": "CIVIL_WAR",
   "year": 3079,
   "tonnage": 75,
-  "weightClass": "ASSAULT",
+  "weightClass": "HEAVY",
   "motionType": "AERODYNE",
   "movement": {
     "safeThrust": 5,
@@ -127,6 +127,7 @@
     }
   ],
   "isOmni": true,
+  "clanEngine": false,
   "hasBombBay": false,
   "bombCapacity": 0,
   "mulId": 5758,
@@ -141,6 +142,7 @@
     "primaryFactory": "Orestes"
   },
   "componentTechBases": {
-    "chassis": "INNER_SPHERE"
+    "chassis": "INNER_SPHERE",
+    "armor": "INNER_SPHERE"
   }
 }

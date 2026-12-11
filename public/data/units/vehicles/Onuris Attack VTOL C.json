@@ -8,7 +8,7 @@
   "era": "DARK_AGE",
   "year": 3146,
   "tonnage": 30,
-  "weightClass": "MEDIUM",
+  "weightClass": "LIGHT",
   "motionType": "VTOL",
   "movement": {
     "cruiseMP": 8,

@@ -374,25 +374,6 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
   protected calculateTypeSpecificBV(unit: IBattleArmor): number {
     return calculateBattleArmorBVFromUnit(unit).final;
   }
-
-  /**
-   * Calculate BA cost
-   */
-  protected calculateTypeSpecificCost(unit: IBattleArmor): number {
-    // Base cost varies by weight class
-    const baseCost =
-      unit.baWeightClass === BattleArmorWeightClass.ASSAULT
-        ? 500000
-        : unit.baWeightClass === BattleArmorWeightClass.HEAVY
-          ? 400000
-          : unit.baWeightClass === BattleArmorWeightClass.MEDIUM
-            ? 300000
-            : unit.baWeightClass === BattleArmorWeightClass.LIGHT
-              ? 200000
-              : 100000;
-
-    return baseCost * unit.squadSize;
-  }
 }
 
 /**

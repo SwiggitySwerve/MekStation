@@ -5,7 +5,7 @@
  * Each test documents the before/after behavior and references the spec.
  */
 
-import { MovementType, CombatLocation } from '@/types/gameplay';
+import { MovementType, type CombatLocationValues } from '@/types/gameplay';
 import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import {
   CRITICAL_HIT_EFFECTS,
@@ -358,7 +358,7 @@ describe('Fix 0.10: Cluster table values match TotalWarfare canonical', () => {
 // Helpers
 // =============================================================================
 
-function createArmorValues(value: number): Record<CombatLocation, number> {
+function createArmorValues(value: number): CombatLocationValues {
   return {
     head: value,
     center_torso: value,

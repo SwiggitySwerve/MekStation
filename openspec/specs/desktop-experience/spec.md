@@ -304,6 +304,16 @@ absent config is nonpackaged regardless of `.next`, while config without it
 fails before Next. Ambient `NODE_ENV` cannot select/downgrade mode. Packaged
 accepts only omitted/`127.0.0.1`; nonpackaged only omitted/`localhost`/loopback;
 every other host rejects before Next and the resolved literal reaches listener.
+The single exception is the container deployment: packaged mode SHALL bind
+`0.0.0.0` only when `HOSTNAME` is exactly `0.0.0.0` and
+`MEKSTATION_CONTAINER_LISTEN` is exactly `all-interfaces`, SHALL log that at
+boot, and only the production Dockerfile SHALL set that variable. Any other
+value of the variable, or the variable with any other host, SHALL be ignored
+with a logged line and SHALL leave the loopback rule unchanged. The same-host
+request guard SHALL apply unchanged in container mode. Because that guard
+trusts a loopback `Host` header, the repository's compose file and run script
+SHALL publish the container port on the host's `127.0.0.1` only and SHALL NOT
+add reverse-proxy routing; remote or LAN access is unsupported.
 
 #### Scenario: Explicit IPv4 loopback binds the actual listener
 
@@ -323,6 +333,7 @@ every other host rejects before Next and the resolved literal reaches listener.
 
 - **GIVEN** a fixed standalone layout receives `""`, `" "`, `localhost`,
   `127.0.0.2`, `192.168.1.10`, `0.0.0.0`, `::`, `::1`, or `not-an-ip`
+- **AND** the exact container opt-in is not present together with `0.0.0.0`
 - **WHEN** startup validates with ambient `NODE_ENV` unset or `development`
 - **THEN** startup MUST fail before the first Next import, `prepare()`,
   `listen()`, or listener-ready evidence
@@ -337,6 +348,38 @@ every other host rejects before Next and the resolved literal reaches listener.
 - **THEN** mode MUST be nonpackaged and omitted host MUST remain `localhost`
 - **WHEN** config exists without a `.next` directory
 - **THEN** startup MUST fail before the first Next import
+
+#### Scenario: Container opt-in binds all interfaces
+
+- **GIVEN** a packaged standalone layout with `HOSTNAME=0.0.0.0` and
+  `MEKSTATION_CONTAINER_LISTEN=all-interfaces`
+- **WHEN** startup resolves the listener
+- **THEN** the listener MUST receive `0.0.0.0` as its host
+- **AND** startup MUST log `CONTAINER_LISTEN_ALL_INTERFACES` before the first
+  Next import
+- **AND** API and WebSocket requests MUST still pass the same-host guard, so
+  a request whose `Host` is not a literal loopback authority is refused
+
+#### Scenario: The container opt-in cannot be enabled by accident
+
+- **GIVEN** a packaged standalone layout with `MEKSTATION_CONTAINER_LISTEN` set
+  to any value other than exactly `all-interfaces` (including an empty, padded
+  or differently cased value) and `HOSTNAME=0.0.0.0`
+- **WHEN** startup validates
+- **THEN** it MUST log that the variable was ignored and MUST fail before the
+  first Next import
+- **AND** with `HOSTNAME=127.0.0.1`, as the desktop app always passes, an
+  inherited `MEKSTATION_CONTAINER_LISTEN=all-interfaces` MUST be ignored with a
+  logged line and the listener MUST stay `127.0.0.1`
+- **AND** in nonpackaged (development) mode the variable MUST NOT admit
+  `0.0.0.0`
+
+#### Scenario: The container port is published on loopback only
+
+- **GIVEN** the repository's compose files and `package.json` scripts
+- **WHEN** they publish the container port
+- **THEN** every published port MUST carry the `127.0.0.1:` host prefix
+- **AND** no compose service MUST carry reverse-proxy routing labels
 
 ### Requirement: Packaged Listener Authority Is Process-Proven
 
@@ -374,7 +417,9 @@ loopback request MUST NOT satisfy this requirement by itself.
 #### Scenario: Runtime probes reject both unspecified address families
 
 - **WHEN** the validator runs bounded production probes with
-  `HOSTNAME=0.0.0.0` and `HOSTNAME=::`
+  `HOSTNAME=0.0.0.0` and `HOSTNAME=::`, with `MEKSTATION_CONTAINER_LISTEN`
+  removed from each probe's environment so an exported container opt-in
+  cannot satisfy or bypass the probe
 - **THEN** each process MUST exit non-zero before publishing listener-ready
   evidence or accepting a connection
 - **AND** each process plus owned cleanup MUST finish within 5 seconds
@@ -469,4 +514,63 @@ errors, ports, process identifiers, or local paths.
   freshly fetched exact main under a new run identity
 - **AND** CAMP-01A MUST remain blocked until that durable result and its
   creation-bound cleanup receipt revalidate
+
+### Requirement: Packaged Local Server Listener Boundary
+
+The packaged desktop application's production HTTP server SHALL bind its actual listener to the configured loopback hostname before campaign, custom-unit, force, or encounter routes accept traffic. Supplying `HOSTNAME=127.0.0.1` to the child process or logging a loopback URL SHALL NOT count as proof unless the listener receives that hostname.
+
+#### Scenario: Packaged server listens only on configured loopback
+
+- **GIVEN** the packaged server starts with `HOSTNAME=127.0.0.1`
+- **WHEN** the HTTP listener begins accepting connections
+- **THEN** the listener SHALL bind explicitly to `127.0.0.1`
+- **AND** it SHALL NOT bind the unspecified IPv4 or IPv6 address
+
+#### Scenario: Verification inspects the live listener
+
+- **WHEN** packaged-server security verification runs
+- **THEN** it SHALL start the production listener through a bounded test seam and inspect the actual bound address
+- **AND** a static assertion that Electron merely sets the environment variable SHALL NOT satisfy the gate
+
+### Requirement: Session-scoped desktop settings saves
+
+The desktop settings dialog SHALL admit at most one Save or Apply operation at a time in its current session. It SHALL persist only changed keys, preserve unsaved edits through incoming settings updates, and apply asynchronous completion only to the session and API owner that admitted it. A successful Save SHALL close only when no newer unsaved edits remain; Apply SHALL remain open.
+
+#### Scenario: Duplicate submission
+
+- **GIVEN** an edited desktop settings dialog
+- **WHEN** Save and Apply are invoked repeatedly before a render or while a write is pending
+- **THEN** only one settings write SHALL be issued
+- **AND** conflicting close or reset actions SHALL not be admitted
+
+#### Scenario: Changed-key persistence
+
+- **GIVEN** one edited preference and an unrelated main-process window-bounds update
+- **WHEN** the user saves
+- **THEN** only the changed preference SHALL be submitted
+- **AND** incoming settings events SHALL preserve the unsaved preference
+- **AND** reverting a preference to its current saved value SHALL require no write
+
+#### Scenario: Obsolete completion
+
+- **GIVEN** a pending settings write
+- **WHEN** the dialog closes, reopens, unmounts, or changes API owner before completion
+- **THEN** its completion SHALL not close, clean, or unlock a replacement session
+- **AND** an obsolete settings-hook owner SHALL not publish settings or errors
+
+#### Scenario: Newer draft edits
+
+- **GIVEN** a pending save and a newer draft edit
+- **WHEN** the earlier save succeeds or its settings events arrive
+- **THEN** the newer edit SHALL remain unsaved
+- **AND** the dialog SHALL remain open
+- **AND** the next Apply SHALL submit only the remaining changed keys
+
+#### Scenario: Save failure and retry
+
+- **GIVEN** an edited desktop settings dialog
+- **WHEN** the write returns failure or rejects
+- **THEN** the draft SHALL remain available and dirty
+- **AND** the pending state SHALL clear so the user can retry
+- **AND** the dialog SHALL not close as if the save succeeded
 

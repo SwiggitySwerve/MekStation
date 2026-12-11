@@ -6,6 +6,7 @@ import {
 import { BlkParserService } from '../BlkParserService';
 import { MTFParserService } from '../MTFParserService';
 import fixture from './fixtures/weaponQuirks.pinned.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 type SourceLine = readonly [string, string, string, string, number];
 function sourceLines(
@@ -46,7 +47,8 @@ describe('pinned native weapon quirk sources', () => {
   it.each(mtf)('imports MTF %s', (line, mount, quirk) => {
     const expected = { [mount]: [quirk] };
     expect(
-      new MTFParserService().parse(mtfHeader + line).unit?.weaponQuirks,
+      new MTFParserService().parse(withRequiredMtfLines(mtfHeader + line)).unit
+        ?.weaponQuirks,
     ).toEqual(expected);
     expect(parseWeaponQuirksFromMTF([line])).toEqual(expected);
   });
@@ -81,8 +83,9 @@ describe('pinned native weapon quirk sources', () => {
       .sort((a, b) => a[4] - b[4]);
     const lines = rows.map((row) => row[0]);
     expect(
-      new MTFParserService().parse(mtfHeader + [...lines, lines[0]].join('\n'))
-        .unit?.weaponQuirks,
+      new MTFParserService().parse(
+        withRequiredMtfLines(mtfHeader + [...lines, lines[0]].join('\n')),
+      ).unit?.weaponQuirks,
     ).toEqual({
       'RA:3:Autocannon/10': [
         'imp_cooling',

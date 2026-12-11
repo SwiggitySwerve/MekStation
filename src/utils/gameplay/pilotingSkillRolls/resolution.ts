@@ -161,6 +161,8 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
     neuralInterfaceMode: input.neuralInterfaceMode,
     hasDNICockpitMod: input.hasDNICockpitMod,
     isQuadMek: input.isQuadMek,
+    isTripodMek: input.isTripodMek,
+    destroyedLocations: input.destroyedLocations,
     unitType: input.unitType,
     pilotingSkill,
   });
@@ -169,11 +171,15 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
 
   // Special case: Shutdown PSR has fixed TN 3 (piloting skill not used)
   const isShutdownPSR = psr.triggerSource === PSRTrigger.Shutdown;
-  const targetNumber = usesFixedTargetNumber
-    ? psr.fixedTargetNumber + totalModifier
-    : isShutdownPSR
-      ? 3
-      : pilotingSkill + totalModifier;
+  // Internal diagnostic TN retains the old arithmetic/dice behavior. Events
+  // project the explicit automatic-failure arm and never store this Infinity.
+  const targetNumber = psr.automaticFailure
+    ? Infinity
+    : usesFixedTargetNumber
+      ? psr.fixedTargetNumber + totalModifier
+      : isShutdownPSR
+        ? 3
+        : pilotingSkill + totalModifier;
 
   const roll = roll2d6(diceRoller);
 
@@ -237,6 +243,8 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
       neuralInterfaceMode: input.neuralInterfaceMode,
       hasDNICockpitMod: input.hasDNICockpitMod,
       isQuadMek: input.isQuadMek,
+      isTripodMek: input.isTripodMek,
+      destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
     });
     results.push(result);

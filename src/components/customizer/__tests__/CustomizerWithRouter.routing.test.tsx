@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,7 @@ import React from 'react';
 import CustomizerWithRouter from '@/components/customizer/CustomizerWithRouter';
 import { useCustomizerConfirmation } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { type CampaignCustomizerRouteState } from '@/lib/campaign/customizer/campaignCustomizerRoute';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 
@@ -25,7 +27,6 @@ function MockUnitRouterProbe({
   activeTab?: { id: string };
 }) {
   const [count, setCount] = React.useState(0);
-  const { requestConfirmation } = useCustomizerConfirmation();
   return (
     <div
       data-testid="unit-type-router"
@@ -33,19 +34,32 @@ function MockUnitRouterProbe({
       data-rendered-unit={activeTab?.id}
     >
       <button onClick={() => setCount(count + 1)}>Controller {count}</button>
-      <button
-        onClick={() =>
-          requestConfirmation({
-            title: 'Confirm route action',
-            message: 'Apply?',
-            isCurrent: () => true,
-            onConfirm: mockRoutingConfirm,
-          })
-        }
-      >
-        Request route action
-      </button>
     </div>
+  );
+}
+
+/**
+ * Requests a confirmation from above the per-unit keyed router boundary (where
+ * MultiUnitTabs sits), so it stays mounted across a unit switch and only the
+ * provider's scope can close its dialog.
+ */
+function MockTabsProbe() {
+  const [requests, setRequests] = React.useState(0);
+  const { requestConfirmation } = useCustomizerConfirmation();
+  return (
+    <button
+      onClick={() => {
+        setRequests(requests + 1);
+        requestConfirmation({
+          title: 'Confirm route action',
+          message: 'Apply?',
+          isCurrent: () => true,
+          onConfirm: mockRoutingConfirm,
+        });
+      }}
+    >
+      Request route action {requests}
+    </button>
   );
 }
 
@@ -102,7 +116,10 @@ jest.mock(
 
 jest.mock('@/components/customizer/tabs', () => ({
   MultiUnitTabs: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
+    <>
+      <MockTabsProbe />
+      {children}
+    </>
   ),
 }));
 
@@ -158,7 +175,9 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
   });
 
   afterEach(() => {
+    cleanup();
     jest.clearAllMocks();
+    useCampaignPersistenceStore.getState().reset();
   });
 
   it('keeps explicit Structure selected when persisted state says Preview', async () => {
@@ -173,7 +192,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
     });
   });
 
-  it('uses rendered unit scope and preserves mounted controller state across unit switches', async () => {
+  it('uses rendered unit scope and remounts the editor subtree on a unit switch', async () => {
     const show = Object.getOwnPropertyDescriptor(
       HTMLDialogElement.prototype,
       'showModal',
@@ -202,7 +221,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Controller 0' }));
       fireEvent.click(
-        screen.getByRole('button', { name: 'Request route action' }),
+        screen.getByRole('button', { name: 'Request route action 0' }),
       );
       expect(
         screen.getByRole('dialog', { name: 'Confirm route action' }),
@@ -219,9 +238,15 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
         'data-rendered-unit',
         secondId,
       );
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // The requester sits above the keyed boundary and stayed mounted, so the
+      // dialog closed because the provider's unit scope changed.
       expect(
-        screen.getByRole('button', { name: 'Controller 1' }),
+        screen.getByRole('button', { name: 'Request route action 1' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // The router boundary is keyed per unit, so editor state starts fresh.
+      expect(
+        screen.getByRole('button', { name: 'Controller 0' }),
       ).toBeInTheDocument();
       expect(mockRoutingConfirm).not.toHaveBeenCalled();
     } finally {
@@ -248,7 +273,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       );
     });
   });
-  it('keeps campaign Structure after hydration and wires unavailable-unit return', async () => {
+  it('shows the campaign save indicator after hydration and on unavailable-unit return', async () => {
     const router = mockCustomizerRoute([UNIT_ID, 'structure']);
     const campaignRoute: CampaignCustomizerRouteState = {
       mode: 'campaign-refit',
@@ -269,6 +294,18 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       unitId: campaignRoute.unitId,
     };
     mockCampaignRoutingState.campaignRoute = campaignRoute;
+    useCampaignPersistenceStore.setState({
+      campaignId: campaignRoute.campaignId,
+      saveState: 'conflict',
+      dirty: true,
+      saveConflict: {
+        reason: 'local-edits-predate-server',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 9,
+        localBaseVersion: 7,
+      },
+    });
     let finishHydration!: () => void;
     (useTabManagerStore.persist.rehydrate as jest.Mock).mockReturnValue(
       new Promise<void>((resolve) => {
@@ -285,9 +322,21 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       'structure',
     );
     expect(router.replace).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveTextContent('Changes unsent');
+    expect(
+      screen.getByRole('link', { name: /Campaign save: Conflict/i }),
+    ).toHaveAttribute(
+      'href',
+      '/gameplay/campaigns/campaign-1#campaign-save-status',
+    );
     mockCampaignRoutingState.unavailableUnitId = campaignRoute.unitId;
     view.rerender(<CustomizerWithRouter />);
     expect(screen.queryByTestId('unit-type-router')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('status', { name: 'Campaign save status' }),
+    ).toHaveTextContent('Changes unsent');
     fireEvent.click(screen.getByRole('button', { name: 'Return to Campaign' }));
     expect(mockCampaignRoutingState.returnToCampaign).toHaveBeenCalledTimes(1);
   });

@@ -1,14 +1,15 @@
 # MTF component vocabulary
 
 `mtf-component-vocabulary.json` owns the exact source strings an MTF file uses
-for four mech components, and the serialized identity each one resolves to:
+for four mech components, and the serialized identity each one resolves to (armor, below, is a fifth section with its own shape):
 
-| Table        | MTF line                | Identities                                                                                               |
-| ------------ | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `gyro`       | `gyro:`                 | `STANDARD`, `XL`, `COMPACT`, `HEAVY_DUTY`, `NONE`, `SUPERHEAVY`                                          |
-| `cockpit`    | `cockpit:`              | the `CockpitType` values the committed catalog uses, plus the industrial identities Python already emits |
-| `heatSink`   | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                    |
-| `rulesLevel` | `rules level:`          | one-based levels 1-5                                                                                     |
+| Table                 | MTF line                | Identities                                                                                               |
+| --------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `gyro`                | `gyro:`                 | `STANDARD`, `XL`, `COMPACT`, `HEAVY_DUTY`, `NONE`, `SUPERHEAVY`                                          |
+| `cockpit`             | `cockpit:`              | the `CockpitType` values the committed catalog uses, plus the industrial identities Python already emits |
+| `heatSink`            | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                    |
+| `rulesLevel`          | `rules level:`          | one-based levels 1-5                                                                                     |
+| `criticalSlotMarkers` | native critical cells   | Exact armor/structure marker spellings, material, own tech and per-spelling pinned citation              |
 
 The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 
@@ -67,6 +68,43 @@ so an unlisted name there is an error rather than a guess (the R1 contract).
 The file is a converter input. `strict-provenance-inputs.json` lists it, so a
 change here invalidates old strict-export receipts.
 
+`criticalSlotMarkers` is also read by the unit loader's sole source-cell
+recogniser, `criticalSlotEquipment.ts`. The initial 20 spellings are the frozen
+notice census's native armor and structure markers, with their defining
+`ArmorType.java` or `MiscType.java` factory cited on each entry at the same pin.
+These are slot allocations, not extra armor/structure mass. A recognized name
+alone never proves that the source cell is occupied. Export armor-family names
+remain owned by the export vocabulary; no second slot-marker names table is
+introduced in the loader or notice.
+
+`criticalSlotEquipment` lists the crit-only equipment the loader may recover
+into real mounts (PR-D). Each row is one **resolved equipment id** with the
+native spellings that resolve to it and their pinned `MiscType.java` /
+`Sensor.java` citation. A row carries no kind and no effect: the recovery kind
+comes from `criticalSlotNoticeEffects.ts`, and token-to-id resolution stays with
+`resolveEquipmentId`. Admission needs both the exact resolved id and an exact
+listed spelling, never a name or substring match: a spelling the resolver merely
+maps onto a row id is not admitted (`CLCASE`, Java's 0 t Clan CASE, resolves to
+IS `case` at 0.5 t because the catalog has no Clan CASE identity; it stays in the
+residual).
+
+`mountAs` is identity only, never a kind or effect. **A row carries `mountAs`
+if and only if its resolved id is a registry stub** (`isRegistryEquipment`, the
+imported Java registry records in `equipmentBVCatalogData.ts`): a stub has no
+mountable mass or criticals of its own, so `mountAs` names the real, mountable
+catalog item the recovered mount becomes, sized by that item's existing owner.
+The targeting-computer crit cells resolve to `istargeting-computer-registry` /
+`cltargeting-computer-registry` (0 t, 0 criticals); their rows name
+`targeting-computer` / `clan-targeting-computer`, sized from the recovered
+weapons. Any later section user (for example stub-resolving mobility tokens)
+follows the same rule. `criticalSlotEquipmentVocabulary.test.ts` enforces both
+directions and that every `mountAs` target is a mountable, non-registry item.
+
+The first rows are CASE and
+the electronics whose definitions carry their own mass and criticals; spread
+systems (Chameleon, Null/Void Signature, Blue Shield), sized communications and
+the Drone OS have no row yet and stay in the unrecovered residual.
+
 ## Tripod and the other late cockpit types
 
 Java's table has 19 cockpits (`Mek.java:214-230`). `Tripod Cockpit` / `Tripod`
@@ -75,6 +113,49 @@ is `COCKPIT_TRIPOD` (index 10, `Mek.java:202`), and `CockpitType.TRIPOD`, `DUAL`
 to its own identity. The committed catalog may still hold `STANDARD` for the four
 pinned Tripod Cockpit units until it is regenerated; that is a catalog decision,
 not a vocabulary one.
+
+## Armor identity (`armor`)
+
+The `armor` section is a list, not a name table: one row per unit-contract
+`armor.type` tag (47, the `standardArmorType` enum in `unit-schema.json`). A row
+carries `tag`, `enum` (the `ArmorTypeEnum` member key, or null), `family` (the
+export family: `MTF:mech` or a `BLK:*` family) and, on `MTF:mech` rows only, an
+`mtf` block: `write` (the name the pinned writer emits, `Mek.java:5385-5403`),
+`parse` (the normalised key the TypeScript parser accepts; null for a Clan
+variant it reaches by rule) and `spellings` (the exact strings the Python
+converter accepts; empty when Python never produces that tag).
+
+TypeScript reads it through `ArmorIdentity.ts` and derives the MTF vocabulary,
+the export families and the armor source tags. Python builds `ARMOR_TYPE_MAP`
+from `spellings`. The two accepted-name sets differ and the fold keeps each
+exactly as it was; `test_armor_accepted_names.py` and
+`MTFVocabulary.armorAccepted.test.ts` pin them over one fixture. The literal
+tables that must stay (the serializer tag table, which feeds contract literal
+types, and `BlkArmorCodes.ts`) are proven equal to the rows by
+`armorIdentity.test.ts`; `test_armor_identity_owner.py` is the Python guard.
+
+## Armor technology side (`clanTechLevels`)
+
+`clanTechLevels.levels` lists the armor technology levels that weigh the Clan
+ArmorType: 2, 6, 8, 10 and 12. MegaMek `48fcb2f64` `ArmorType.forEntity`
+(`ArmorType.java:96-101`) selects by `TechConstants.isClan`
+(`TechConstants.java:394-399`); `Entity.isClanArmor` (which excludes 12 and
+maps -1 to the chassis) is a different API and not the weight rule. BLK
+`armor_tech_level` and `armor_tech` carry these levels. TypeScript reads it
+through `ArmorTechSide.ts` (`isClanTechLevel`), used by the vehicle, battle
+armor and native aerospace armor rules; Python reads it as
+`enum_mapping_tables.CLAN_TECH_LEVELS` for the converter's Mixed armor side.
+`armorIdentity.test.ts` and `test_mixed_tech_sides.py` pin it.
+
+## BLK engine side without a tag (`blkEngineSide`)
+
+`blkEngineSide.loaders` maps each BLK UnitType to the engine side its pinned
+loader gives a unit with no `clan_engine` tag: `chassis` (the unit's own tech
+level) or `innerSphere` (the loader never sets `Engine.CLAN_ENGINE`). The
+`authority` string cites each loader. A present tag is the stated side in both
+readers. TypeScript reads it in `blkEngineIdentity.isClanBlkEngine`; Python
+reads it as `enum_mapping_tables.BLK_ENGINE_SIDE`.
+`BlkExportServiceCore.formatters.test.ts` and `test_mixed_tech_sides.py` pin it.
 
 ## Adding an entry (for 4.1-g.2)
 
@@ -96,3 +177,12 @@ alias for the Inner Sphere double.
 Known residual: Java takes the text after `gyro:` and `cockpit:` unchanged
 (`substring(5)`, `substring(8)`), so `cockpit: Small Cockpit` with a space does
 not match there, while the importer trims. No pinned source has the space.
+
+`criticalSlotSystems` owns exact fixed-system cell aliases, including the short
+actuator names emitted by the serializer. `MTFVocabulary.ts` combines them with
+the full engine, gyro and cockpit names already owned by the adapter vocabulary.
+`isMTFCriticalSlotSystemName` compares a bare token case-insensitively; callers
+parse native decorations first. Equipment containing a system word (Chain Whip,
+ISC3Sensors, ISShoulderTurret or a Re-engineered Laser) remains equipment.
+Recovery dispositions are selected by `criticalSlotNoticeEffects.ts` from resolved
+facts; broad notice patterns never grant recovery or decide residual membership.

@@ -33,9 +33,19 @@ import type {
   PlayerId,
 } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
+import {
+  getVehicleWeightClass,
+  isVehicleUnitType,
+} from '@/utils/construction/vehicle/weightClass';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
+
+import {
+  buildLastKnownProjection,
+  type InspectorFogContact,
+} from './useUnitInspectorProjection.lastKnown';
 
 export interface IInspectorSupplementalData {
   /** Pilot names keyed by unit id. */
@@ -81,6 +91,12 @@ export interface UseUnitInspectorProjectionOptions {
   >;
   /** Optional supplemental display data from the host layout. */
   readonly supplemental?: IInspectorSupplementalData;
+  /**
+   * Set when fog hides this unit from the viewer right now (the same rule as
+   * the map token's fog status). An opponent then projects no live state.
+   * `null` when it does not. Required, so a new caller must decide.
+   */
+  readonly fogContact: InspectorFogContact | null;
 }
 
 interface InspectorProjectionContext {
@@ -216,10 +232,25 @@ function deriveIntelConfidence(
   };
 }
 
-function chassisClassFromTonnage(
-  tonnage: number | undefined,
-): 'Light' | 'Medium' | 'Heavy' | 'Assault' {
+function chassisClassFor({
+  tonnage,
+  unitType,
+  motionType,
+  vehicleInit,
+}: IGameUnit): 'Light' | 'Medium' | 'Heavy' | 'Assault' {
   if (!tonnage || tonnage <= 0) return 'Medium';
+  // Vehicles take the vehicle owner's class (3.2.9); other units the Mek bands.
+  // The replay schema keeps the top-level motionType optional, so fall back to
+  // the vehicle seed's required one (as adaptedCombatSeedPatch does).
+  if (unitType !== undefined && isVehicleUnitType(unitType)) {
+    return mapWeightClass(
+      getVehicleWeightClass(
+        tonnage,
+        unitType,
+        motionType ?? vehicleInit?.motionType ?? '',
+      ),
+    );
+  }
   if (tonnage <= 35) return 'Light';
   if (tonnage <= 55) return 'Medium';
   if (tonnage <= 75) return 'Heavy';
@@ -370,7 +401,7 @@ function buildSilhouetteProjection(
     unitId,
     name: null,
     chassis: null,
-    chassisClass: chassisClassFromTonnage(gameUnit.tonnage),
+    chassisClass: chassisClassFor(gameUnit),
     isExact: false,
     heat: null,
     damageBand: damageBandForUnit(context),
@@ -414,10 +445,14 @@ function buildTargetProjection(
 
 function buildOpponentProjection(
   context: InspectorProjectionContext,
+  fogContact: InspectorFogContact | null,
 ): IInspectorProjection {
   const tier = resolveOpponentIntelTier(context);
   if (tier === 'hidden' || tier === 'unknown') {
     return buildRedactedProjection(context.unitId, tier);
+  }
+  if (fogContact) {
+    return buildLastKnownProjection(context.gameUnit, tier, fogContact);
   }
 
   const intelConfidence = intelConfidenceForUnit(context, tier);
@@ -461,5 +496,5 @@ export function useUnitInspectorProjection(
     return buildFriendlyProjection(context);
   }
 
-  return buildOpponentProjection(context);
+  return buildOpponentProjection(context, options.fogContact);
 }

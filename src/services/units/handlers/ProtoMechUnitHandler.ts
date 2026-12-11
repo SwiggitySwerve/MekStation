@@ -122,22 +122,10 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       ) {
         pushSourceLoadNumberErrors(errors, document, 'jumpingMP');
       }
-      const armor = document.armor;
-      const rawArmor = document.rawTags.armor ?? document.rawTags.Armor;
-      const lines =
-        typeof rawArmor === 'string' ? rawArmor.split(/\r?\n/) : rawArmor;
-      if (
-        ![5, 6].includes(armor.length) ||
-        !armor.every(Number.isSafeInteger) ||
-        (lines !== undefined &&
-          (lines.length !== armor.length ||
-            lines.some(
-              (line, index) =>
-                line.trim() === '' || Number(line) !== armor[index],
-            )))
-      ) {
+      // Values come from readBlkIntBlock; BLKProtoMekFile.java:109-118 checks the count only.
+      if (![5, 6].includes(document.armor.length)) {
         errors.push(
-          'Invalid ProtoMek armor: expected five or six integer location values',
+          'Invalid ProtoMek armor: expected five or six location values',
         );
       }
     }
@@ -560,25 +548,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       default:
         return ProtoLocation.TORSO;
     }
-  }
-
-  /**
-   * Calculate ProtoMech cost
-   */
-  protected calculateTypeSpecificCost(unit: IProtoMech): number {
-    // Base cost per ton
-    const costPerTon = 200000;
-    let costPerUnit = unit.weightPerUnit * costPerTon;
-
-    // Engine cost
-    costPerUnit += unit.engineRating * 1000;
-
-    // Special equipment
-    if (unit.chassisType === ProtoChassis.GLIDER) costPerUnit += 50000;
-    if (unit.hasMyomerBooster) costPerUnit += 100000;
-    if (unit.hasMagneticClamps) costPerUnit += 75000;
-
-    return costPerUnit * unit.pointSize;
   }
 }
 

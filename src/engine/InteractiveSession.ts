@@ -6,6 +6,11 @@
 import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  IBattleLaunchLinkage,
+  IGameplaySessionIntents,
+  IGameplaySessionPort,
+} from '@/types/gameplay/GameplaySessionPort';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type {
   IIndirectFireResolution,
@@ -46,7 +51,6 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
-import type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 import type { IAdaptedUnit, IAvailableActions } from './types';
 
 import { CombatOutcomeJournal } from './combatOutcomeJournal';
@@ -80,7 +84,6 @@ import {
 import {
   abortInteractiveSession,
   advanceInteractiveSession,
-  applyCorrectedInteractiveSessionState,
   concedeInteractiveSession,
   getInteractiveSessionOutcome,
   getInteractiveSessionResult,
@@ -112,15 +115,6 @@ import {
 } from './InteractiveSession.setup';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
 
-/**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: campaign linkage
- * the orchestrator threads into a session at construction time. The
- * engine never reads these fields itself — they're held verbatim and
- * stamped onto the published `ICombatOutcome` when the session ends so
- * the campaign store knows which contract / scenario / encounter the
- * outcome resolves.
- */
-export type { IInteractiveSessionLinkage } from './InteractiveSession.types';
 export {
   deriveAdaptedUnitsFromSession,
   type ReadCustomCombatDefinition,
@@ -134,7 +128,7 @@ type InteractiveSessionConstructorArgs = [
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
   gameUnits: readonly IGameUnit[],
-  linkage?: IInteractiveSessionLinkage,
+  linkage?: IBattleLaunchLinkage,
   d6Roller?: D6Roller,
   optionalRules?: readonly string[],
   victoryConditions?: readonly string[],
@@ -147,7 +141,9 @@ type InteractiveSessionConstructorArgs = [
   seed?: number,
 ];
 
-export class InteractiveSession {
+export class InteractiveSession
+  implements IGameplaySessionPort, IGameplaySessionIntents
+{
   private session: IGameSession;
   private readonly gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
@@ -189,8 +185,9 @@ export class InteractiveSession {
 
   /** Scratch flag: finalize state on game-over but never touch the bus. */
   private suppressOutcomePublication = false;
+  private deferCommandEffects = false;
   private matchLogDiverged = false;
-  private readonly linkage: IInteractiveSessionLinkage;
+  private readonly linkage: IBattleLaunchLinkage;
 
   constructor(...args: InteractiveSessionConstructorArgs) {
     const [
@@ -247,6 +244,7 @@ export class InteractiveSession {
       gameUnitsWithCombatSeeds,
       {
         encounterMeta: linkage.encounterMeta,
+        quickMeta: linkage.quickMeta,
         hexTerrain: seedHexTerrainFromGrid(this.grid),
       },
     );
@@ -271,7 +269,7 @@ export class InteractiveSession {
       setSession: (session) => {
         const previousSession = this.session;
         this.session = session;
-        if (!this.suppressOutcomePublication)
+        if (!this.suppressOutcomePublication && !this.deferCommandEffects)
           persistNewInteractiveSessionEvents(
             this.runtimeContext,
             previousSession,
@@ -280,11 +278,64 @@ export class InteractiveSession {
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
       getSuppressOutcomePublication: () => this.suppressOutcomePublication,
+      getDeferCommandEffects: () => this.deferCommandEffects,
       markMatchLogDiverged: () => {
         this.matchLogDiverged = true;
       },
       hasMatchLogDiverged: () => this.matchLogDiverged,
     };
+  }
+
+  /** Stage a synchronous command until its complete event batch is accepted.
+   * A refused host command must not advance the live session, terrain, browser
+   * journal or outcome publication. Callers validate before draining cursors.
+   */
+  withValidatedCommand(
+    command: () => void,
+    validate: (events: readonly IGameEvent[]) => Promise<void>,
+  ): Promise<void>;
+  withValidatedCommand(
+    command: () => void,
+    validate: (events: readonly IGameEvent[]) => void,
+  ): void;
+  withValidatedCommand(
+    command: () => void,
+    validate: (events: readonly IGameEvent[]) => void | Promise<void>,
+  ): void | Promise<void> {
+    if (this.deferCommandEffects) throw new Error('Command already staged');
+    const previousSession = this.session;
+    const previousHexes = new Map(this.grid.hexes);
+    const previousRandom = this.random.snapshot();
+    this.deferCommandEffects = true;
+    const refuse = (error: unknown): never => {
+      this.session = previousSession;
+      this.grid.hexes.clear();
+      for (const [key, hex] of previousHexes) this.grid.hexes.set(key, hex);
+      this.random.restore(previousRandom);
+      this.deferCommandEffects = false;
+      throw error;
+    };
+    const accept = (): void => {
+      this.deferCommandEffects = false;
+      if (!this.suppressOutcomePublication)
+        persistNewInteractiveSessionEvents(
+          this.runtimeContext,
+          previousSession,
+        );
+      if (this.session.currentState.status === GameStatus.Completed)
+        tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+    };
+    let validation: void | Promise<void>;
+    try {
+      command();
+      validation = validate(
+        this.session.events.slice(previousSession.events.length),
+      );
+    } catch (error) {
+      return refuse(error);
+    }
+    if (validation) return validation.then(accept, refuse);
+    accept();
   }
 
   static async fromMatchLog(
@@ -481,9 +532,6 @@ export class InteractiveSession {
   appendEvent = (event: IGameEvent): void => {
     appendAndPersistInteractiveSessionEvent(this.runtimeContext, event);
   };
-
-  applyCorrectedState = (newState: IGameState): void =>
-    applyCorrectedInteractiveSessionState(this.runtimeContext, newState);
 
   private assertActiveForAction = (): void => {
     if (this.session.currentState.status !== GameStatus.Active) {

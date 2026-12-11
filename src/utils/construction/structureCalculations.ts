@@ -2,10 +2,12 @@ import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   InternalStructureType,
+  STRUCTURE_POINTS_TABLE,
   mapDonorStructureType,
 } from '@/types/construction/InternalStructureType';
 import {
   getLocationsForConfig,
+  isLegLocation,
   MechConfiguration,
   MechLocation,
 } from '@/types/construction/MechConfigurationSystem';
@@ -30,6 +32,79 @@ const STRUCTURE_SECTIONS = [
   ['LEFT_LEG', 'REAR_LEFT_LEG', 0.1],
 ] as const;
 
+/** Mek.java:655-657: a FrankenMek donor's default tonnage. */
+export function defaultFrankenTonnage(tonnage: number): number {
+  return Math.max(10, Math.ceil(tonnage));
+}
+
+const LOCATION_SERIALIZED_KEY: Partial<Record<MechLocation, string>> = {
+  [MechLocation.HEAD]: 'HEAD',
+  [MechLocation.CENTER_TORSO]: 'CENTER_TORSO',
+  [MechLocation.LEFT_TORSO]: 'LEFT_TORSO',
+  [MechLocation.RIGHT_TORSO]: 'RIGHT_TORSO',
+  [MechLocation.LEFT_ARM]: 'LEFT_ARM',
+  [MechLocation.RIGHT_ARM]: 'RIGHT_ARM',
+  [MechLocation.LEFT_LEG]: 'LEFT_LEG',
+  [MechLocation.RIGHT_LEG]: 'RIGHT_LEG',
+  [MechLocation.FRONT_LEFT_LEG]: 'FRONT_LEFT_LEG',
+  [MechLocation.FRONT_RIGHT_LEG]: 'FRONT_RIGHT_LEG',
+  [MechLocation.REAR_LEFT_LEG]: 'REAR_LEFT_LEG',
+  [MechLocation.REAR_RIGHT_LEG]: 'REAR_RIGHT_LEG',
+  [MechLocation.CENTER_LEG]: 'CENTER_LEG',
+};
+
+const QUAD_NATIVE_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
+  FRONT_RIGHT_LEG: 'RIGHT_ARM',
+  FRONT_LEFT_LEG: 'LEFT_ARM',
+  REAR_RIGHT_LEG: 'RIGHT_LEG',
+  REAR_LEFT_LEG: 'LEFT_LEG',
+};
+
+/**
+ * Total FrankenMek internal structure points across every location for the
+ * configuration. Each location uses its own sanitized donor tonnage, falling
+ * back to `defaultFrankenTonnage(tonnage)` and nearest-5 clamp `[10, 200]`
+ * (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1062-1128).
+ */
+export function calculateFrankenStructurePoints(
+  tonnage: number,
+  configuration: MechConfiguration,
+  locationTonnage: Readonly<Record<string, number>>,
+): number {
+  const defaultTonnage = defaultFrankenTonnage(tonnage);
+  let total = 0;
+  for (const location of getLocationsForConfig(configuration)) {
+    const key = LOCATION_SERIALIZED_KEY[location];
+    const nativeAlias = key ? QUAD_NATIVE_KEY_BY_ALIAS[key] : undefined;
+    const declared =
+      (key !== undefined ? locationTonnage[key] : undefined) ??
+      (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
+    const donorTonnage =
+      declared === undefined
+        ? defaultTonnage
+        : Math.max(10, Math.ceil(declared));
+    const tableTonnage =
+      STRUCTURE_POINTS_TABLE[donorTonnage] !== undefined
+        ? donorTonnage
+        : Math.max(10, Math.min(200, Math.floor((donorTonnage + 4) / 5) * 5));
+    const row = STRUCTURE_POINTS_TABLE[tableTonnage];
+    if (!row) continue;
+    if (location === MechLocation.HEAD) total += row.head;
+    else if (location === MechLocation.CENTER_TORSO) total += row.centerTorso;
+    else if (
+      location === MechLocation.LEFT_TORSO ||
+      location === MechLocation.RIGHT_TORSO
+    ) {
+      total += row.sideTorso;
+    } else if (isLegLocation(location)) {
+      total += row.leg;
+    } else {
+      total += row.arm;
+    }
+  }
+  return total;
+}
+
 /** BattleMech structure mass; callers retain their own admission checks.
  * @spec openspec/specs/internal-structure-system/spec.md
  */
@@ -47,7 +122,7 @@ export function calculateStructureWeight(
   const types = structure.typeByLocation;
   const locations = getLocationsForConfig(configuration);
   const defaultType = mapDonorStructureType(structure.type);
-  const defaultTonnage = Math.max(10, Math.ceil(tonnage));
+  const defaultTonnage = defaultFrankenTonnage(tonnage);
   let weight = 0;
   for (const [native, alias, fraction] of STRUCTURE_SECTIONS) {
     const location = locations.includes(MechLocation[native])
@@ -74,6 +149,52 @@ export function calculateStructureWeight(
   }
   // TestMek.java:118-139: round each full donor first, and the ordered sum last.
   return ceilToHalfTon(weight);
+}
+
+/** Mek.locationIsLeg by key: LL/RL (Mek), plus CL on a tripod (TripodMek.java:101-103). On a quad the
+ * arm indices are the front legs (QuadMek.java:265-268), the STRUCTURE_SECTIONS alias pairs. */
+function isFrankenLegKey(
+  key: string,
+  configuration: MechConfiguration,
+): boolean {
+  const location = MechLocation[key as keyof typeof MechLocation];
+  if (location !== undefined && isLegLocation(location)) return true;
+  return (
+    (configuration === MechConfiguration.QUAD ||
+      configuration === MechConfiguration.QUADVEE) &&
+    STRUCTURE_SECTIONS.some(
+      ([native, alias]) => native === key && alias !== undefined,
+    )
+  );
+}
+
+/** FrankenMek donor tonnage after a chassis tonnage change. Mek.java:712-723
+ * (syncMatchingFrankenMekStructureTonnageToChassis, matching the old centre torso; the new value is
+ * the default tonnage), then the centre-torso clamp of Mek.java:742-775: other locations at most 100
+ * (200 when the centre torso is over 100), legs at least the centre torso, with legs per Mek,
+ * QuadMek.java:265-268 and TripodMek.java:101-103. Donors that did not match keep their tonnage.
+ */
+export function syncFrankenStructureToChassis(
+  structure: ISerializedStructure,
+  oldTonnage: number,
+  newTonnage: number,
+  configuration: MechConfiguration = MechConfiguration.BIPED,
+): ISerializedStructure {
+  const tonnage = structure.locationTonnage;
+  if (tonnage === undefined) return structure;
+  const centerTorso = defaultFrankenTonnage(newTonnage);
+  const matching = tonnage.CENTER_TORSO ?? defaultFrankenTonnage(oldTonnage);
+  const maximum = centerTorso <= 100 ? 100 : 200;
+  const synced: Record<string, number> = {};
+  for (const [key, value] of Object.entries(tonnage)) {
+    let next = value === matching ? centerTorso : value;
+    if (key === 'CENTER_TORSO') next = centerTorso;
+    else if (next > maximum) next = maximum;
+    if (isFrankenLegKey(key, configuration) && next < centerTorso)
+      next = centerTorso;
+    synced[key] = next;
+  }
+  return { ...structure, locationTonnage: synced };
 }
 
 /** Structure.java:65-108; expression order is significant before half-ton ceiling. */

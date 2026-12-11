@@ -216,6 +216,15 @@ const WEIGHT_CLASS_NAMES: Record<WeightClass, string> = {
   [WeightClass.HEAVY]: 'Heavy',
   [WeightClass.ASSAULT]: 'Assault',
   [WeightClass.SUPERHEAVY]: 'Superheavy',
+  [WeightClass.SMALL_CRAFT]: 'Small Craft',
+  [WeightClass.SMALL_DROPSHIP]: 'Small DropShip',
+  [WeightClass.MEDIUM_DROPSHIP]: 'Medium DropShip',
+  [WeightClass.LARGE_DROPSHIP]: 'Large DropShip',
+  [WeightClass.SMALL_CAPITAL]: 'Small Capital Ship',
+  [WeightClass.LARGE_CAPITAL]: 'Large Capital Ship',
+  [WeightClass.SMALL_SUPPORT]: 'Small Support Vehicle',
+  [WeightClass.MEDIUM_SUPPORT]: 'Medium Support Vehicle',
+  [WeightClass.LARGE_SUPPORT]: 'Large Support Vehicle',
 };
 
 // =============================================================================

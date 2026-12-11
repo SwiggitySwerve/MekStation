@@ -67,6 +67,11 @@ export interface IPhysicalAttackInput {
   readonly attackerArmsFlipped?: boolean;
   readonly targetUnitType?: string;
   /**
+   * BattleMech Tripod target flag for kick hit-location table selection
+   * (MegaMek 48fcb2f64 `TripodMek.java:673-722`).
+   */
+  readonly targetIsTripod?: boolean;
+  /**
    * Source-backed DFA to-hit: MegaMek applies attacker piloting minus target
    * piloting as a piloting-skill differential modifier.
    */

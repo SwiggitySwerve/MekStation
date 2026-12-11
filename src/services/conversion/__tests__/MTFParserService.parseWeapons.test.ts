@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -92,7 +94,7 @@ AC/20, Right Torso
 LRM 20, Left Torso
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment).toHaveLength(3);
       expect(result.unit?.equipment[0].id).toBe('medium-laser');
@@ -114,7 +116,7 @@ Medium Laser (IS), Left Arm
 ER PPC, Right Arm
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment[0].id).toBe('medium-laser-is');
       expect(result.unit?.equipment[1].id).toBe('er-ppc');
@@ -129,7 +131,7 @@ mass:100
 Weapons:0
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment).toHaveLength(0);
     });
@@ -141,7 +143,7 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment).toHaveLength(0);
     });
@@ -158,7 +160,7 @@ Medium Laser, Left Arm
 Some other section
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment).toHaveLength(1);
     });
@@ -175,7 +177,7 @@ AC/20, Right Torso
 LRM 20, Center Torso
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.equipment[0].location).toBe('LEFT_ARM');
       expect(result.unit?.equipment[1].location).toBe('RIGHT_TORSO');

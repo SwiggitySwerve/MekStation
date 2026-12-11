@@ -43,6 +43,22 @@ describe('SaveUnitDialog', () => {
       .mocked(unitNameValidator.validateUnitName)
       .mockImplementation(() => new Promise(() => undefined));
   });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // Tests that edit a name use Jest's clock: the dialog's 300 ms name-check
+  // debounce on the wall clock left a waitFor too little time on a loaded
+  // worker (Nightly coverage run 48765965896).
+  function useFakeClock() {
+    jest.useFakeTimers();
+    return userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  }
+  async function settleNameCheck() {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+  }
 
   it.each(['create', 'overwrite'] as const)(
     'locks %s controls while saving and restores them after failure',
@@ -179,7 +195,7 @@ describe('SaveUnitDialog', () => {
     );
   });
 
-  it('should disable save button when validating', () => {
+  it('accepts Save while the name is validating and waits for the result', () => {
     (unitNameValidator.validateUnitName as jest.Mock).mockImplementation(
       () => new Promise(() => {}), // Never resolves
     );
@@ -187,8 +203,13 @@ describe('SaveUnitDialog', () => {
     render(<SaveUnitDialog {...defaultProps} />);
 
     const saveButton = screen.getByRole('button', { name: /Save/i });
-    // Save button starts disabled before validation completes
-    expect(saveButton).toBeDisabled();
+    // A pending check never disables Save; the click waits for it instead.
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking the design… the save will continue when the check finishes.',
+    );
   });
 
   it('should enable save button when name is valid', async () => {
@@ -216,7 +237,7 @@ describe('SaveUnitDialog', () => {
   });
 
   it('should disable save button when canonical conflict', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: false,
       isCanonicalConflict: true,
@@ -230,20 +251,18 @@ describe('SaveUnitDialog', () => {
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    // Wait for validation to complete - button should remain disabled
-    await waitFor(
-      () => {
-        expect(unitNameValidator.validateUnitName).toHaveBeenCalled();
-      },
-      { timeout: 2000 },
-    );
+    // The settled conflict - the button is then disabled
+    await settleNameCheck();
+    expect(
+      screen.getByText('Conflicts with official unit'),
+    ).toBeInTheDocument();
 
     const saveButton = screen.getByRole('button', { name: /Save/i });
     expect(saveButton).toBeDisabled();
   });
 
   it('should call onSave when save button is clicked with valid name', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -257,23 +276,19 @@ describe('SaveUnitDialog', () => {
     await user.clear(variantInput);
     await user.type(variantInput, 'AS7-D');
 
-    // Wait for validation to complete and button to be enabled
-    await waitFor(
-      () => {
-        const saveButton = screen.getByRole('button', { name: /Save/i });
-        expect(saveButton).not.toBeDisabled();
-      },
-      { timeout: 2000 },
-    );
+    // Validation completes and the button is enabled
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     const saveButton = screen.getByRole('button', { name: /Save/i });
+    expect(saveButton).not.toBeDisabled();
     await user.click(saveButton);
 
     expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'AS7-D');
   });
 
   it('blocks save when construction has errors while preserving name validation', async () => {
-    const user = userEvent.setup();
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
@@ -295,9 +310,8 @@ describe('SaveUnitDialog', () => {
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    await waitFor(() => {
-      expect(screen.getByText('Name is available')).toBeInTheDocument();
-    });
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     expect(
       screen.getByText(
@@ -308,37 +322,43 @@ describe('SaveUnitDialog', () => {
     expect(defaultProps.onSave).not.toHaveBeenCalled();
   });
 
-  it('blocks save while construction validation is pending', async () => {
-    const user = userEvent.setup();
+  it('queues save while construction validation is pending and saves when it settles', async () => {
+    const user = useFakeClock();
     (unitNameValidator.validateUnitName as jest.Mock).mockResolvedValue({
       isValid: true,
       isCanonicalConflict: false,
       isCustomConflict: false,
     });
+    const pending = {
+      isValid: true,
+      isLoading: false,
+      isValidating: true,
+      errorCount: 0,
+    };
 
-    render(
-      <SaveUnitDialog
-        {...defaultProps}
-        constructionValidation={{
-          isValid: true,
-          isLoading: false,
-          isValidating: true,
-          errorCount: 0,
-        }}
-      />,
+    const { rerender } = render(
+      <SaveUnitDialog {...defaultProps} constructionValidation={pending} />,
     );
 
     const variantInput = screen.getByDisplayValue('AS7-D');
     await user.type(variantInput, 'X');
 
-    await waitFor(() => {
-      expect(screen.getByText('Name is available')).toBeInTheDocument();
-    });
+    await settleNameCheck();
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
 
     expect(
       screen.getByText('Checking construction readiness...'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    rerender(
+      <SaveUnitDialog
+        {...defaultProps}
+        constructionValidation={{ ...pending, isValidating: false }}
+      />,
+    );
+    expect(defaultProps.onSave).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'AS7-DX');
   });
 
   it('should handle custom conflict by allowing save with overwrite', async () => {
@@ -430,6 +450,10 @@ describe('SaveUnitDialog', () => {
     expect(unitNameValidator.validateUnitName).toHaveBeenCalledTimes(2);
   });
   it('ignores the initial name response after the user changes the designation', async () => {
+    jest.useFakeTimers();
+    let finishTyped!: (
+      value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
+    ) => void;
     let finishInitial!: (
       value: Awaited<ReturnType<typeof unitNameValidator.validateUnitName>>,
     ) => void;
@@ -441,19 +465,35 @@ describe('SaveUnitDialog', () => {
             finishInitial = resolve;
           }),
       )
-      .mockResolvedValue({
-        isValid: true,
-        isCanonicalConflict: false,
-        isCustomConflict: false,
-      });
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishTyped = resolve;
+          }),
+      );
     render(<SaveUnitDialog {...defaultProps} />);
     fireEvent.change(screen.getByDisplayValue('AS7-D'), {
       target: { value: 'NEW-1' },
     });
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    // A click while the new name is checked waits, then saves the new name.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    await settleNameCheck();
+    expect(unitNameValidator.validateUnitName).toHaveBeenLastCalledWith(
+      'Atlas',
+      'NEW-1',
+      undefined,
     );
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    await act(async () => {
+      finishTyped({
+        isValid: true,
+        isCanonicalConflict: false,
+        isCustomConflict: false,
+      });
+    });
+    expect(screen.getByText('Name is available')).toBeInTheDocument();
+    expect(defaultProps.onSave).toHaveBeenCalledWith('Atlas', 'NEW-1');
     await act(async () => {
       finishInitial({
         isValid: false,
@@ -466,16 +506,16 @@ describe('SaveUnitDialog', () => {
       screen.queryByText(/Conflicts with official unit/),
     ).not.toBeInTheDocument();
   });
-  it('keeps Save disabled on the first visible paint when reopening', async () => {
+  it('never saves the previous name result from the first visible paint when reopening', async () => {
     const painted: boolean[] = [];
     function PaintProbe({ open }: { open: boolean }) {
       React.useLayoutEffect(() => {
-        if (open)
-          painted.push(
-            screen
-              .getByRole('button', { name: 'Save' })
-              .hasAttribute('disabled'),
-          );
+        if (open) {
+          // Click on the very first paint: it must wait for the new check.
+          const save = screen.getByRole('button', { name: 'Save' });
+          painted.push(save.hasAttribute('disabled'));
+          fireEvent.click(save);
+        }
       }, [open]);
       return <SaveUnitDialog {...defaultProps} isOpen={open} />;
     }
@@ -492,7 +532,90 @@ describe('SaveUnitDialog', () => {
     jest
       .mocked(unitNameValidator.validateUnitName)
       .mockImplementation(() => new Promise(() => undefined));
+    jest.mocked(defaultProps.onSave).mockClear();
     rerender(<PaintProbe open />);
-    expect(painted.at(-1)).toBe(true);
+    expect(painted.at(-1)).toBe(false);
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Checking the design… the save will continue when the check finishes.',
+    );
   });
+  it.each(['first open', 'reopen', 'StrictMode first open'] as const)(
+    'checks the name typed before the %s effects, never the initial one',
+    async (mode) => {
+      // AS7-D is free; the typed variant belongs to another library unit.
+      jest
+        .mocked(unitNameValidator.validateUnitName)
+        .mockImplementation(async (_chassis, variant) =>
+          variant === 'Typed'
+            ? {
+                isValid: false,
+                isCanonicalConflict: false,
+                isCustomConflict: true,
+                conflictingUnitId: 'other-unit',
+              }
+            : {
+                isValid: true,
+                isCanonicalConflict: false,
+                isCustomConflict: false,
+              },
+        );
+      let typeOnOpen = mode !== 'reopen';
+      function TypeProbe({ open }: { open: boolean }) {
+        // Types into the opening commit, before that commit's effects run.
+        React.useLayoutEffect(() => {
+          if (!open || !typeOnOpen) return;
+          typeOnOpen = false;
+          fireEvent.change(screen.getByLabelText('Variant Designation'), {
+            target: { value: 'Typed' },
+          });
+        });
+        return <SaveUnitDialog {...defaultProps} isOpen={open} />;
+      }
+      // A first open is a fresh mount that is already open, as each keyed
+      // TargetedSaveUnitDialog session is; a reopen reuses the instance. The
+      // app runs under StrictMode, which re-runs a fresh mount's effects.
+      const { rerender } = render(
+        mode === 'StrictMode first open' ? (
+          <React.StrictMode>
+            <TypeProbe open />
+          </React.StrictMode>
+        ) : (
+          <TypeProbe open />
+        ),
+      );
+      if (mode === 'reopen') {
+        await act(async () => undefined);
+        rerender(<TypeProbe open={false} />);
+        jest.mocked(unitNameValidator.validateUnitName).mockClear();
+        typeOnOpen = true;
+        rerender(<TypeProbe open />);
+      }
+      // Two microtasks: the initial name's check would have settled by now.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: /^(Save|Overwrite)$/ }),
+      );
+      await act(async () => undefined);
+      expect(unitNameValidator.validateUnitName).not.toHaveBeenCalledWith(
+        'Atlas',
+        'AS7-D',
+        undefined,
+      );
+      expect(unitNameValidator.validateUnitName).toHaveBeenCalledWith(
+        'Atlas',
+        'Typed',
+        undefined,
+      );
+      expect(screen.queryByText('Name is available')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Conflicts with existing custom unit'),
+      ).toBeInTheDocument();
+      // Never a plain save of a name nobody checked: an overwrite names its unit.
+      expect(defaultProps.onSave).not.toHaveBeenCalledWith('Atlas', 'Typed');
+    },
+  );
 });
