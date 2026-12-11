@@ -24,6 +24,7 @@ import {
 
 import { getAwardIcon, getRarityStrokeWidth } from './awardIcons';
 import { RARITY_SORT_ORDER } from './awardRarityStyles';
+import { usePilotVaultAwards } from './usePilotVaultAwards';
 
 // =============================================================================
 // Types
@@ -87,8 +88,8 @@ function getProgressBarColor(rarity: AwardRarity): string {
   }
 }
 
-function buildEarnedAwardIds(pilotAwards: IPilotAward[]): Set<string> {
-  return new Set(pilotAwards.map((pilotAward) => pilotAward.awardId));
+function buildEarnedAwardIds(vaultAwards: readonly IPilotAward[]): Set<string> {
+  return new Set(vaultAwards.map((pilotAward) => pilotAward.awardId));
 }
 
 function shouldSkipAward(
@@ -284,16 +285,15 @@ export function AwardProgress({
   nearCompletionOnly = false,
   className = '',
 }: AwardProgressProps): React.ReactElement {
-  const getPilotAwards = useAwardStore((state) => state.getPilotAwards);
+  const vaultAwards = usePilotVaultAwards(pilotId);
   const pilotStats = useAwardStore((state) => state.pilotStats);
 
-  const pilotAwards = getPilotAwards(pilotId);
   const stats = pilotStats[pilotId];
 
   // Build set of already-earned award IDs
   const earnedAwardIds = useMemo(
-    () => buildEarnedAwardIds(pilotAwards),
-    [pilotAwards],
+    () => buildEarnedAwardIds(vaultAwards),
+    [vaultAwards],
   );
 
   // Calculate progress for each unearned award
@@ -365,16 +365,15 @@ export function AwardProgressCompact({
   maxItems = 3,
   className = '',
 }: AwardProgressCompactProps): React.ReactElement {
-  const getPilotAwards = useAwardStore((state) => state.getPilotAwards);
+  const vaultAwards = usePilotVaultAwards(pilotId);
   const pilotStats = useAwardStore((state) => state.pilotStats);
 
-  const pilotAwards = getPilotAwards(pilotId);
   const stats = pilotStats[pilotId];
 
   // Build set of already-earned award IDs
   const earnedAwardIds = useMemo(
-    () => buildEarnedAwardIds(pilotAwards),
-    [pilotAwards],
+    () => buildEarnedAwardIds(vaultAwards),
+    [vaultAwards],
   );
 
   // Calculate progress for each unearned award (near completion only)

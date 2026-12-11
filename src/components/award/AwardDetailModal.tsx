@@ -51,12 +51,14 @@ const RARITY_LABELS: Record<AwardRarity, string> = {
   [AwardRarity.Legendary]: 'Legendary',
 };
 
+/** The stored calendar date (UTC midnight), with no shift into local time. */
 function formatDate(isoString: string): string {
   const date = new Date(isoString);
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
