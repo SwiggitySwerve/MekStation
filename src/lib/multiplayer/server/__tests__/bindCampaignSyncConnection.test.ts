@@ -29,9 +29,11 @@ import {
   CampaignHostRegistry,
   getCampaignHostRegistry,
 } from '../CampaignHostRegistry';
+import { formatCampaignProgressionRefusalReason } from '../CampaignProgressionGate';
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
 import { _setDefaultMatchStoreForTests } from '../getDefaultMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { PROGRESSION_ACK_WAIT_MS } from '../progressionAckWait';
 import { ObservedSocket } from './coopMissionAnnouncement.harness';
 import { openRouteFixture } from './coopMissionCreate.harness';
 
@@ -2037,6 +2039,23 @@ describe('bindCampaignSyncConnection', () => {
   });
 
   describe('campaign progression requires convergence', () => {
+    // A behind guest who is live and was handed the head holds an
+    // AdvanceDay for up to PROGRESSION_ACK_WAIT_MS; fake timers run that
+    // window out without a real sleep.
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    async function outwaitAckWindow(): Promise<void> {
+      jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS);
+      await flushAsyncHandlers();
+    }
+
     async function bindPlayer(
       registry: CampaignHostRegistry,
       playerId: string,
@@ -2188,6 +2207,7 @@ describe('bindCampaignSyncConnection', () => {
         payload: { days: 1 },
       });
       await flushAsyncHandlers();
+      await outwaitAckWindow();
 
       expect(sawNotConverged(host, 'pid_guest')).toBe(true);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
@@ -2218,6 +2238,7 @@ describe('bindCampaignSyncConnection', () => {
         payload: { days: 1 },
       });
       await flushAsyncHandlers();
+      await outwaitAckWindow();
       expect(sawNotConverged(host, 'pid_guest')).toBe(true);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
 
@@ -2283,6 +2304,7 @@ describe('bindCampaignSyncConnection', () => {
         },
       });
       await flushAsyncHandlers();
+      await outwaitAckWindow();
 
       expect(sawNotConverged(guest, 'pid_guest')).toBe(true);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
@@ -2323,6 +2345,7 @@ describe('bindCampaignSyncConnection', () => {
         decision: 'approve',
       });
       await flushAsyncHandlers();
+      await outwaitAckWindow();
 
       expect(sawNotConverged(host, 'pid_guest')).toBe(true);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
@@ -2354,6 +2377,7 @@ describe('bindCampaignSyncConnection', () => {
         payload: { days: 1 },
       });
       await flushAsyncHandlers();
+      await outwaitAckWindow();
       expect(sawNotConverged(host, 'pid_guest')).toBe(true);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
 
@@ -2369,6 +2393,184 @@ describe('bindCampaignSyncConnection', () => {
 
       expect(sawError(host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
       expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
+    });
+
+    /** Today's refusal for the current gate, as the session formats it. */
+    async function currentRefusalReason(
+      registry: CampaignHostRegistry,
+    ): Promise<string> {
+      const gate = await registry
+        .get('match-campaign')
+        ?.syncSession.evaluateScenarioLaunch();
+      assert.ok(gate && !gate.ok, 'expected a refusing gate');
+      return formatCampaignProgressionRefusalReason(gate);
+    }
+
+    function notConvergedReasons(socket: MockWireSocket): string[] {
+      return socket.sent.flatMap((message) =>
+        message.kind === 'Error' &&
+        message.code === 'CAMPAIGN_NOT_CONVERGED' &&
+        typeof message.reason === 'string'
+          ? [message.reason]
+          : [],
+      );
+    }
+
+    /** The committed log, minus wall-clock stamps. */
+    async function committedEvents(
+      registry: CampaignHostRegistry,
+    ): Promise<unknown[]> {
+      const entry = registry.get('match-campaign');
+      assert.ok(entry);
+      const events = await entry.host.getEventLog().getCampaignEvents(0);
+      return events.map(({ ts: _ts, ...rest }) => rest);
+    }
+
+    describe('waits for an acknowledgement already in flight (2.3.45)', () => {
+      it('commits the AdvanceDay when the behind guest acknowledges during the wait', async () => {
+        const { registry, host, guest } = await openHostAndGuest();
+        await putGuestBehind(host);
+        const revision = latestGuestEventSequence(guest);
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-raced',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        // Held, not refused: the guest was handed the head and is live.
+        expect(sawError(host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
+
+        // The ack frame is processed while the evaluation waits.
+        sendCampaignAck(guest, 'pid_guest', revision);
+        await flushAsyncHandlers();
+
+        expect(sawError(host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
+      });
+
+      it('commits the same event log as an AdvanceDay that arrived after the ack', async () => {
+        const calm = await openHostAndGuest();
+        await putGuestBehind(calm.host);
+        sendCampaignAck(
+          calm.guest,
+          'pid_guest',
+          latestGuestEventSequence(calm.guest),
+        );
+        await flushAsyncHandlers();
+        sendHostIntent(calm.host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-1',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+
+        const raced = await openHostAndGuest();
+        await putGuestBehind(raced.host);
+        sendHostIntent(raced.host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-1',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        sendCampaignAck(
+          raced.guest,
+          'pid_guest',
+          latestGuestEventSequence(raced.guest),
+        );
+        await flushAsyncHandlers();
+
+        const expected = await committedEvents(calm.registry);
+        expect(expected.at(-1)).toEqual(
+          expect.objectContaining({ type: 'CampaignDayAdvanced' }),
+        );
+        expect(await committedEvents(raced.registry)).toEqual(expected);
+      });
+
+      it('refuses at once, with the same reason, when the behind guest is not connected', async () => {
+        const { registry, host, guest } = await openHostAndGuest();
+        guest.close();
+        await flushAsyncHandlers();
+        await putGuestBehind(host);
+        const reason = await currentRefusalReason(registry);
+        expect(reason).toMatch(/^participants-behind pid_guest:\d+; /);
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-absent',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+
+        // No timer was advanced: this refusal did not wait.
+        expect(notConvergedReasons(host)).toEqual([reason]);
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
+      });
+
+      it('answers a second AdvanceDay during the wait with the refusal at once, and no second timer', async () => {
+        const { registry, host, guest } = await openHostAndGuest();
+        await putGuestBehind(host);
+        const revision = latestGuestEventSequence(guest);
+        const reason = await currentRefusalReason(registry);
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-first',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        const timers = jest.getTimerCount();
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-second',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        expect(host.sent).toContainEqual(
+          expect.objectContaining({
+            kind: 'Error',
+            code: 'CAMPAIGN_NOT_CONVERGED',
+            reason,
+            intentId: 'advance-second',
+          }),
+        );
+        expect(jest.getTimerCount()).toBe(timers);
+
+        sendCampaignAck(guest, 'pid_guest', revision);
+        await flushAsyncHandlers();
+        expect(notConvergedReasons(host)).toEqual([reason]);
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
+      });
+
+      it('refuses with the unchanged reason when no ack lands within the window', async () => {
+        const { registry, host } = await openHostAndGuest();
+        await putGuestBehind(host);
+        const reason = await currentRefusalReason(registry);
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-unacked',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS - 1);
+        await flushAsyncHandlers();
+        expect(sawError(host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+
+        jest.advanceTimersByTime(1);
+        await flushAsyncHandlers();
+        expect(host.sent).toContainEqual(
+          expect.objectContaining({
+            kind: 'Error',
+            code: 'CAMPAIGN_NOT_CONVERGED',
+            reason,
+            intentId: 'advance-unacked',
+          }),
+        );
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
+      });
     });
 
     it('answers correction-pending on the same CAMPAIGN_NOT_CONVERGED frame', async () => {
@@ -3126,6 +3328,25 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     });
   }
 
+  /**
+   * Runs the progression ACK window (2.3.45) out on fake timers. Call it
+   * right after sending the intent, so the wait's timer is a fake one: a
+   * refusal here names participants whose offers were delivered and not yet
+   * acknowledged, which the gate now waits on before refusing.
+   */
+  async function outwaitAckWindow(): Promise<void> {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    try {
+      for (let step = 0; step < 4; step += 1) {
+        await jest.advanceTimersByTimeAsync(PROGRESSION_ACK_WAIT_MS / 2);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  }
+
   type ErrorFrame = { code: string; reason: string } & Record<string, unknown>;
   const nextError = (socket: ObservedSocket) =>
     once(socket, 'Error', signal()).then(([frame]) => frame as ErrorFrame);
@@ -3419,6 +3640,7 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     const before = census();
     const refused = nextError(gm);
     hostIntent(gm, 'AdvanceDay', 'advance-unready');
+    await outwaitAckWindow();
     expect(await refused).toEqual(
       expect.objectContaining({
         code: 'CAMPAIGN_NOT_CONVERGED',
@@ -3440,6 +3662,7 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     expect((await numeric).code).toBe('INVALID_INTENT');
     const stillRefused = nextError(gm);
     hostIntent(gm, 'AdvanceDay', 'advance-numeric');
+    await outwaitAckWindow();
     expect((await stillRefused).reason).toBe('participants-behind');
     expect(census()).toEqual(before);
     expect(unreadyTrail).toEqual([]);
@@ -3454,12 +3677,49 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     // A retry of the committed intent replays; it is never refused or re-run.
     const replayed = census();
     hostIntent(gm, 'AdvanceDay', 'advance-ready');
+    await outwaitAckWindow();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(census()).toEqual(replayed);
     expect(gm.sent.filter((frame) => frame.kind === 'Error')).toHaveLength(2);
     expect(legacyGate).not.toHaveBeenCalled();
     expect(matchDb().inTransaction).toBe(false);
     expect(campaignDb().inTransaction).toBe(false);
+  });
+
+  it('2.3.45: holds a host AdvanceDay for receipt ACKs already in flight, then commits it once', async () => {
+    await open('host-review');
+    const { gm, guest } = await joinedAndReady();
+    const launch = entry.launch;
+    assert.ok(launch);
+    // Both views are handed a new head and owe an ACK for it.
+    const offered = Promise.all([
+      next(gm, 'CampaignEvent'),
+      next(guest, 'CampaignEvent'),
+    ]);
+    hostIntent(gm, 'SpendFunds', 'spend-before-advance');
+    await offered;
+
+    // Ack only once the AdvanceDay's preparation has judged them behind.
+    const prepare = launch.prepare.bind(launch);
+    let judged: (verdict: string) => void = () => {};
+    const verdict = new Promise<string>((resolve) => {
+      judged = resolve;
+    });
+    jest.spyOn(launch, 'prepare').mockImplementationOnce(async (key) => {
+      const prepared = await prepare(key);
+      judged(prepared.verdict.kind);
+      return prepared;
+    });
+    // Fails fast on the GM's refusal frame, which is today's answer.
+    const seen = dayAdvanced(gm);
+    hostIntent(gm, 'AdvanceDay', 'advance-raced');
+    expect(await verdict).toBe('not-converged');
+    await ack(gm, route().host.playerId);
+    await ack(guest, route().guest.playerId);
+    await seen;
+
+    expect(days()).toBe(1);
+    expect(gm.sent.filter((frame) => frame.kind === 'Error')).toEqual([]);
   });
 
   it('keeps the legacy session gate without the port, and an explicit port still composes offers', async () => {
@@ -3630,6 +3890,7 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     const legacyGate = jest.spyOn(entry.syncSession, 'evaluateScenarioLaunch');
     const refused = nextError(guest);
     propose(guest, 'AdvanceDay', 'auto-unready');
+    await outwaitAckWindow();
     expect(await refused).toEqual(
       expect.objectContaining({
         code: 'CAMPAIGN_NOT_CONVERGED',
@@ -3664,6 +3925,7 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     const legacyGate = jest.spyOn(entry.syncSession, 'evaluateScenarioLaunch');
     const refused = nextError(gm);
     approve(gm, 'review-advance');
+    await outwaitAckWindow();
     expect(await refused).toEqual(
       expect.objectContaining({
         code: 'CAMPAIGN_NOT_CONVERGED',

@@ -174,6 +174,8 @@ interface IApplicationView {
   latest: IApplicationCandidate | null;
   inFlight: IApplicationCandidate | null;
   pendingAck: ICampaignAppliedView | null;
+  /** The offer this view last committed an acknowledgement of. */
+  acknowledged: IApplicationCandidate | null;
   chain: Promise<void>;
   refreshQueued: boolean;
 }
@@ -249,6 +251,7 @@ export class CampaignApplicationConnection {
       latest: null,
       inFlight: null,
       pendingAck: null,
+      acknowledged: null,
       chain: Promise.resolve(),
       refreshQueued: false,
     };
@@ -256,6 +259,12 @@ export class CampaignApplicationConnection {
     // Subscribed before the cut is prepared, so no commit falls between.
     const unsubscribe = this.deps.entry.host.subscribe(() => this.wake(view));
     view.abort.signal.addEventListener('abort', unsubscribe, { once: true });
+    // A progression waits on this view only while it owes an ACK.
+    const untrack = this.deps.entry.syncSession.trackApplicationView(
+      this.participantId,
+      () => this.owesAcknowledgement(view),
+    );
+    view.abort.signal.addEventListener('abort', untrack, { once: true });
     await this.enqueue(view, () => this.refresh(view));
     return this.current(view) && view.latest !== null;
   };
@@ -288,6 +297,19 @@ export class CampaignApplicationConnection {
 
   private current = (view: IApplicationView): boolean =>
     this.view === view && !view.abort.signal.aborted;
+
+  /**
+   * Work this live view holds that its participant has yet to acknowledge:
+   * a commit queued for delivery, an offer being written or written, or an
+   * ACK still committing. This is the receipt arm's "delivered, not yet
+   * acknowledged" - the server owes nothing to a participant with no view.
+   */
+  private owesAcknowledgement = (view: IApplicationView): boolean =>
+    this.current(view) &&
+    (view.refreshQueued ||
+      view.inFlight !== null ||
+      view.pendingAck !== null ||
+      (view.latest !== null && view.latest !== view.acknowledged));
 
   private wake(view: IApplicationView): void {
     if (view.refreshQueued) return;
@@ -524,6 +546,8 @@ export class CampaignApplicationConnection {
         }
         return;
       }
+      view.acknowledged = offer;
+      entry.syncSession.noteApplicationAcknowledged();
       const confirmation = await this.deps.broadcaster.sendConfirmed(
         socket,
         {

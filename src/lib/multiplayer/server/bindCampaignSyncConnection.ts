@@ -60,6 +60,7 @@ import { resultOfDoor } from './CampaignMatchHost.doors';
 import {
   formatCampaignProgressionRefusalReason,
   isCampaignProgressionLateRefusal,
+  PROGRESSION_BLOCKED_BEHIND,
 } from './CampaignProgressionGate';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
@@ -795,7 +796,9 @@ function readProposalIntentKind(proposal: unknown): string | null {
  * (behind, correction-pending, unverified artifacts, inactive branch);
  * returns true when the commit must not happen. Progression only -
  * other intent kinds are deliberately never gated, so delivery
- * to healthy clients keeps flowing while someone lags.
+ * to healthy clients keeps flowing while someone lags. A behind verdict
+ * first waits for acknowledgements already in flight
+ * (`evaluateProgression`, shared with the guarded door).
  */
 async function refuseUnconvergedProgression(
   entry: ICampaignHostRegistryEntry,
@@ -803,7 +806,13 @@ async function refuseUnconvergedProgression(
   matchId: string,
   correlationId?: string,
 ): Promise<boolean> {
-  const gate = await entry.syncSession.evaluateScenarioLaunch();
+  const gate = await entry.syncSession.evaluateProgression(
+    entry.syncSession.evaluateScenarioLaunch,
+    (verdict) =>
+      !verdict.ok && verdict.reason === PROGRESSION_BLOCKED_BEHIND
+        ? verdict.behind.map((row) => row.participantId)
+        : null,
+  );
   if (gate.ok) return false;
   send(
     socket,
@@ -842,10 +851,15 @@ async function commitGuardedProgression(
 ): Promise<CampaignDoorOutcome> {
   const matches = getDefaultMatchStore();
   const reserve = matches.reserveMatchProgression?.bind(matches);
-  const prepared = await launch.prepare({
-    campaignId: entry.campaignId,
-    sessionId: entry.matchId,
-  });
+  const key = { campaignId: entry.campaignId, sessionId: entry.matchId };
+  const prepared = await entry.syncSession.evaluateProgression(
+    () => launch.prepare(key),
+    ({ verdict }) =>
+      verdict.kind === 'not-converged' &&
+      verdict.reason === 'participants-behind'
+        ? verdict.participantIds
+        : null,
+  );
   let held: IMatchProgressionReservation | null = null;
   const release = () => {
     const hold = held;
