@@ -91,7 +91,6 @@ scripts/**
 !scripts/qc/
 !scripts/qc/**
 !scripts/release/
-!scripts/release/**
 !scripts/ci/
 !scripts/ci/**
 !scripts/perf/

@@ -27,8 +27,10 @@ public/data/units/aerospace/
 public/data/units/capital/
 
 # The frozen L1 built-server release proofs (L1-SMOKE-A1/A2/B). Their dense
-# one-line style is the reviewed, frozen form; formatting would rewrite every
-# file, so amendments stay surgical. Committed since .gitignore un-ignored them.
+# one-line style is the reviewed, frozen form; 4 of the 22 files are not in
+# formatter style, so amendments stay surgical. .gitignore does not cover this:
+# oxfmt skips .gitignore for the explicit paths lint-staged passes, but it
+# honours this file.
 scripts/release/
 
 # Runtime-parity gate baselines, written only by a port's --write-baseline.
