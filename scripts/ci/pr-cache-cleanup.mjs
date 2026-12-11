@@ -17,7 +17,7 @@ export function prCacheRef(pr) {
 }
 
 /** gh api; a failed call carries its HTTP status ("gh: ... (HTTP 404)"). */
-function ghRequest(endpoint, { method = 'GET' } = {}) {
+export function ghRequest(endpoint, { method = 'GET' } = {}) {
   let out;
   try {
     out = execFileSync('gh', ['api', endpoint, '--method', method], {

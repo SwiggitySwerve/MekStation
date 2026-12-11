@@ -1,0 +1,64 @@
+name: Actions Cache Prune
+
+# The repository's Actions caches share a 10 GB cap; above it GitHub evicts
+# least-recently-used entries, warm ones included. A restore reads the exact
+# key or the newest entry under a restore-keys prefix, so per ref and key
+# family only the newest entry is reachable: superseded daily Jest transform
+# snapshots, per-run Jest result seeds and old lockfile hashes are dead
+# weight. scripts/ci/actions-cache-prune.mjs keeps the newest entry of every
+# family (and the one before it while it was used in the last day) and
+# deletes the rest, plus any closed pull request's caches. No PR job changes.
+#
+# Nothing is deleted unless PRUNE_LIVE below is "true". Until then every run,
+# scheduled or dispatched (dry_run ticked or not), lists and logs the plan
+# and exits 0. Once live, a scheduled run deletes, and a dispatch deletes
+# only with dry_run unticked.
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List what would be deleted, delete nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+# Go-live switch: a one-line PR sets it to "true".
+env:
+  PRUNE_LIVE: 'false'
+
+# A delayed cron run waits for the one in progress instead of racing it.
+concurrency:
+  group: actions-cache-prune
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Delete unreachable Actions caches
+    # Trusted code only: a dispatch from another branch would run that
+    # branch's script with the write token.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout the prune script
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/ci/actions-cache-prune.mjs
+            scripts/ci/pr-cache-cleanup.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Delete (or list) superseded and closed-PR caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ci/actions-cache-prune.mjs --repo "$REPO" ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
