@@ -51,10 +51,19 @@ Java ignores the line, but the unit stores it, so a present value must parse.
 `bv` and `original era` are read only to refuse what Java refuses.
 `rules level` must be 1-5 (`mapRulesLevel`, `MtfFile.java:828-905`).
 
-An empty value on a present line is a malformed value, never a default. A
-missing line keeps the importer's default (`walk mp` 0; no `mul id` or
-`Base Chassis Heat Sinks`, as Java's -1; era 3025, rules level 2, mass and
-jump 0, engine Fusion 0, 10 Single heat sinks, armor location absent).
+An empty value on a present line is a malformed value, never a default.
+
+A missing line defaults only where Java defaults it. `walk mp` is ignored and
+stays 0. `mul id` and `Base Chassis Heat Sinks` are absent, as Java's -1
+(`MtfFile.java:75, 98`). `bv`, `original era` and the `Weapons` count are
+optional. Every other numeric line is required: Java dereferences it and
+refuses the file, and the importer answers `<field>: missing` through the same
+`MtfNumberFormatError` (`requireMtfField`). The required lines are `era`,
+`rules level`, `mass`, `jump mp`, `engine`, `heat sinks` and every armor
+location the configuration reads (`MtfFile.java:474-532`). A quad may write a
+front slot with its leg code or the biped code (`MtfFile.java:1536-1551`); a
+tripod also needs `CL armor`. The exporter writes every one of these lines,
+including for an allocation keyed by location name, as an editor save is.
 
 Known deviation: Java's `Character.digit` also accepts non-ASCII digits
 (`LA armor:٣٤` loads as 34). The importer refuses them.

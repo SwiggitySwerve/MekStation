@@ -11,6 +11,8 @@ import {
   getCockpitDefinition,
 } from '@/types/construction/CockpitType';
 
+import { normalizeLocation } from './MTFParser.mapping';
+
 const BIPED_LOCATION_ORDER = [
   'LEFT_ARM',
   'RIGHT_ARM',
@@ -229,8 +231,16 @@ export function writeArmorValues(
     fieldMap['CENTER_LEG'] = 'CL armor';
   }
 
+  // An editor save keys the allocation by location name ("Left Arm").
+  const values = Object.fromEntries(
+    Object.entries(allocation).map(([location, value]) => [
+      normalizeLocation(location),
+      value,
+    ]),
+  );
+
   for (const [location, field] of Object.entries(fieldMap)) {
-    const value = allocation[location];
+    const value = values[location];
     if (value !== undefined) {
       if (typeof value === 'number') {
         lines.push(`${field}:${value}`);
@@ -247,7 +257,7 @@ export function writeArmorValues(
   };
 
   for (const [location, field] of Object.entries(rearFieldMap)) {
-    const value = allocation[location];
+    const value = values[location];
     if (value !== undefined && typeof value === 'object') {
       lines.push(`${field}:${value.rear}`);
     }

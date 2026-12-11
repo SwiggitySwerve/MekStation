@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -123,7 +125,7 @@ Sensors
 Life Support
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.LEFT_ARM).toHaveLength(12);
       expect(result.unit?.criticalSlots.LEFT_ARM[0]).toBe('Shoulder');
@@ -146,7 +148,7 @@ Sensors
 Cockpit
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
       expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
@@ -178,7 +180,7 @@ Extra6
 Extra7
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
       expect(result.unit?.criticalSlots.HEAD[5]).toBe('Life Support');
@@ -199,7 +201,7 @@ Head:
 -Empty-
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
       expect(
@@ -220,7 +222,7 @@ Cockpit
 overview:This is the overview section
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.HEAD).toHaveLength(6);
       expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
@@ -242,7 +244,7 @@ Sensors
 Cockpit
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.criticalSlots.HEAD[0]).toBe('Life Support');
       expect(result.unit?.criticalSlots.HEAD[1]).toBe('Sensors');

@@ -79,17 +79,14 @@ export class MTFParserService {
     try {
       const lines = mtfContent.split(/\r?\n/);
 
-      const header = parseHeader(lines);
-      if (!header.chassis) {
+      if (!parseField(lines, 'chassis')) {
         errors.push('Missing required field: chassis');
         return { success: false, errors, warnings };
       }
+      const header = parseHeader(lines);
 
       // MtfFile.java:363-364 parse `mass:` and `jump mp:` untrimmed.
-      const tonnage = parseMtfInteger(
-        parseRawField(lines, 'mass') ?? '0',
-        'mass',
-      );
+      const tonnage = parseMtfInteger(parseRawField(lines, 'mass'), 'mass');
       const engine = parseEngine(lines);
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
@@ -100,10 +97,10 @@ export class MTFParserService {
       const walkMP =
         walkField === undefined ? 0 : parseMtfInteger(walkField, 'walk mp');
       const jumpMP = parseMtfInteger(
-        parseRawField(lines, 'jump mp') ?? '0',
+        parseRawField(lines, 'jump mp'),
         'jump mp',
       );
-      const armor = parseArmor(lines);
+      const armor = parseArmor(lines, header.config);
       const equipment = parseWeapons(lines);
       const criticalSlots = parseCriticalSlots(lines);
       const quirks = parseQuirks(lines);

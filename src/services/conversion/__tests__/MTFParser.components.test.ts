@@ -46,9 +46,9 @@ describe('MTFParser.components', () => {
       });
     });
 
-    it('returns default Fusion/0 when no engine field present', () => {
+    it('refuses a missing engine line (MtfFile.java:399)', () => {
       const lines = ['chassis:Atlas'];
-      expect(parseEngine(lines)).toEqual({ type: 'Fusion', rating: 0 });
+      expect(() => parseEngine(lines)).toThrow('engine: missing');
     });
 
     it('refuses a value that does not start with a number (MtfFile.java:399)', () => {
@@ -81,8 +81,8 @@ describe('MTFParser.components', () => {
       expect(parseHeatSinks(lines)).toEqual({ count: 14, type: 'Double' });
     });
 
-    it('returns default Single/10 when no heat sinks field present', () => {
-      expect(parseHeatSinks([])).toEqual({ type: 'Single', count: 10 });
+    it('refuses a missing heat sinks line (MtfFile.java:369)', () => {
+      expect(() => parseHeatSinks([])).toThrow('heat sinks: missing');
     });
 
     it('refuses a value whose first two characters are not a number (MtfFile.java:369)', () => {
@@ -97,23 +97,24 @@ describe('MTFParser.components', () => {
   // parseArmor() — front/rear-pair shape for torsos, simple number elsewhere
   // ============================================================================
   describe('parseArmor()', () => {
-    it('returns torso allocations as front/rear pair objects', () => {
-      const lines = [
-        'armor:Standard(Inner Sphere)',
-        'LA armor:34',
-        'RA armor:34',
-        'LT armor:32',
-        'RT armor:32',
-        'CT armor:47',
-        'HD armor:9',
-        'LL armor:41',
-        'RL armor:41',
-        'RTL armor:10',
-        'RTR armor:10',
-        'RTC armor:14',
-      ];
+    const BIPED = [
+      'LA armor:34',
+      'RA armor:34',
+      'LT armor:32',
+      'RT armor:32',
+      'CT armor:47',
+      'HD armor:9',
+      'LL armor:41',
+      'RL armor:41',
+      'RTL armor:10',
+      'RTR armor:10',
+      'RTC armor:14',
+    ];
 
-      const result = parseArmor(lines);
+    it('returns torso allocations as front/rear pair objects', () => {
+      const lines = ['armor:Standard(Inner Sphere)', ...BIPED];
+
+      const result = parseArmor(lines, 'Biped');
 
       expect(result.type).toBe('Standard(Inner Sphere)');
       expect(result.allocation.LEFT_ARM).toBe(34);
@@ -126,15 +127,15 @@ describe('MTFParser.components', () => {
       expect(result.allocation.CENTER_TORSO).toEqual({ front: 47, rear: 14 });
     });
 
-    it('defaults rear to 0 if rear armor field is missing for a torso', () => {
-      const lines = [
-        'armor:Standard',
-        'LT armor:20',
-        // No RTL armor
-      ];
-      const result = parseArmor(lines);
-      expect(result.allocation.LEFT_TORSO).toEqual({ front: 20, rear: 0 });
-    });
+    it.each(['LA', 'HD', 'RL', 'RTL', 'RTC'])(
+      'refuses a biped missing its %s armor line (MtfFile.java:474-532)',
+      (code) => {
+        const lines = BIPED.filter((l) => !l.startsWith(`${code} armor:`));
+        expect(() => parseArmor(lines, 'Biped')).toThrow(
+          `${code} armor: missing`,
+        );
+      },
+    );
 
     it('handles quad legs (FLL/FRL/RLL/RRL armor fields)', () => {
       const lines = [
@@ -143,30 +144,43 @@ describe('MTFParser.components', () => {
         'FRL armor:24',
         'RLL armor:24',
         'RRL armor:24',
+        ...BIPED.slice(2, 6),
+        ...BIPED.slice(8),
       ];
-      const result = parseArmor(lines);
+      const result = parseArmor(lines, 'Quad');
       expect(result.allocation.FRONT_LEFT_LEG).toBe(24);
       expect(result.allocation.FRONT_RIGHT_LEG).toBe(24);
       expect(result.allocation.REAR_LEFT_LEG).toBe(24);
       expect(result.allocation.REAR_RIGHT_LEG).toBe(24);
+      expect(() =>
+        parseArmor(
+          lines.filter((l) => !l.startsWith('FLL armor:')),
+          'Quad',
+        ),
+      ).toThrow('FLL armor: missing');
     });
 
     it('handles tripod center leg (CL armor)', () => {
-      const lines = ['armor:Standard', 'CL armor:18'];
-      const result = parseArmor(lines);
+      const lines = ['armor:Standard', ...BIPED, 'CL armor:18'];
+      const result = parseArmor(lines, 'Tripod');
       expect(result.allocation.CENTER_LEG).toBe(18);
+      expect(() => parseArmor(BIPED, 'Tripod')).toThrow('CL armor: missing');
     });
 
-    it('falls back to default armor type when missing', () => {
-      const result = parseArmor([]);
+    it('falls back to default armor type when the armor line is missing', () => {
+      const result = parseArmor(BIPED, 'Biped');
       expect(result.type).toBe('Standard(Inner Sphere)');
-      expect(result.allocation).toEqual({});
     });
 
     it('parses values with location prefix delimiter (e.g. "RT armor:32:Foo")', () => {
-      // The implementation takes the LAST colon-separated segment as the value.
-      const lines = ['armor:Standard', 'RT armor:somelabel:32', 'RTR armor:5'];
-      const result = parseArmor(lines);
+      // MtfFile.java:478 takes the text after the LAST colon as the value.
+      const lines = [
+        'armor:Standard',
+        ...BIPED.filter((l) => !/^(RT|RTR) armor:/.test(l)),
+        'RT armor:somelabel:32',
+        'RTR armor:5',
+      ];
+      const result = parseArmor(lines, 'Biped');
       expect(result.allocation.RIGHT_TORSO).toEqual({ front: 32, rear: 5 });
     });
   });

@@ -2,6 +2,7 @@ import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import { mapRulesLevel } from '../MTFParser.mapping';
 import { MTFParserService } from '../MTFParserService';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Source strings from the 4,263 pinned mm-data 50f7efe BattleMechs. Identities
 // match the converter output in the committed catalog (scripts/megameklab-
@@ -60,20 +61,23 @@ const HEAT_SINKS: Array<[string, string]> = [
 ];
 
 // parseField takes the first matching line, so the base omits anything a case
-// sets (rules level included); a missing rules level reads as '2'.
+// sets (rules level included); withRequiredMtfLines adds the required lines a
+// case does not set.
 function parse(extra: string[], techbase = 'Inner Sphere') {
   const result = new MTFParserService().parse(
-    [
-      'chassis:Vocabulary',
-      'model:Test',
-      'Config:Biped',
-      `techbase:${techbase}`,
-      'era:3050',
-      'mass:50',
-      'engine:200 Fusion Engine',
-      'structure:IS Standard',
-      ...extra,
-    ].join('\n'),
+    withRequiredMtfLines(
+      [
+        'chassis:Vocabulary',
+        'model:Test',
+        'Config:Biped',
+        `techbase:${techbase}`,
+        'era:3050',
+        'mass:50',
+        'engine:200 Fusion Engine',
+        'structure:IS Standard',
+        ...extra,
+      ].join('\n'),
+    ),
   );
   if (!result.unit) throw new Error(result.errors.join('; '));
   return result;
@@ -199,10 +203,10 @@ describe('MTF component vocabulary', () => {
     });
 
     it('omits a token whose line is absent', () => {
+      // A heat sinks line is required (MtfFile.java:369), so only these two can be absent.
       const { unit } = parse([]);
       expect(unit?.mtfSource).not.toHaveProperty('gyro');
       expect(unit?.mtfSource).not.toHaveProperty('cockpit');
-      expect(unit?.mtfSource).not.toHaveProperty('heatSinks');
     });
 
     it.each([

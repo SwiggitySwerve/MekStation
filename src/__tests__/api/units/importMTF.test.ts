@@ -376,6 +376,21 @@ it.each([
   },
 );
 
+it('refuses an MTF without its mass line with 400 naming the field', async () => {
+  const sourceText = text.replace(/^mass:.*\r?\n/m, '');
+  expect(sourceText).not.toBe(text);
+  const res = await post({ sourceFormat: 'mtf', sourceText });
+  expect(res._getStatusCode()).toBe(400);
+  expect(parseImportResponse(res)).toMatchObject({
+    success: false,
+    error: {
+      message: 'MTF source parsing failed',
+      validationErrors: ['mass: missing'],
+    },
+  });
+  expect(getUnitRepository().list()).toHaveLength(0);
+});
+
 it('retains unsupported source diagnostics rather than admitting substituted fields', async () => {
   const unsupported = fixtures.rows.find((row) =>
     row.fields.Config.includes('FrankenMek'),

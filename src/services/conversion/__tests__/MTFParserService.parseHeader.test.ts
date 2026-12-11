@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -93,7 +95,7 @@ role:Juggernaut
 source:TRO 3025
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.chassis).toBe('Atlas');
       expect(result.unit?.model).toBe('AS7-D');
@@ -110,13 +112,32 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.configuration).toBe('Biped');
       expect(result.unit?.techBase).toBe('INNER_SPHERE');
-      expect(result.unit?.year).toBe(3025);
-      expect(result.unit?.rulesLevel).toBe('STANDARD');
     });
+
+    it.each(['era', 'rules level'])(
+      'should refuse a missing %s line, as the pinned loader does',
+      (field) => {
+        const mtf = `
+chassis:Atlas
+model:AS7-D
+mass:100
+`;
+
+        const result = service.parse(
+          withRequiredMtfLines(mtf).replace(
+            new RegExp(`^${field}:.*\\n`, 'm'),
+            '',
+          ),
+        );
+
+        expect(result.success).toBe(false);
+        expect(result.errors).toEqual([`${field}: missing`]);
+      },
+    );
 
     it('should handle case-insensitive field names', () => {
       const mtf = `
@@ -129,7 +150,7 @@ RULES LEVEL:2
 MASS:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');
@@ -144,7 +165,7 @@ Config:  Biped
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.chassis).toBe('Atlas');
       expect(result.unit?.model).toBe('AS7-D');

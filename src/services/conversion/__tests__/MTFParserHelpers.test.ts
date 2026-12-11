@@ -51,8 +51,15 @@ describe('MTFParserHelpers', () => {
       expect(header.isOmni).toBe(false);
     });
 
+    // MtfFile.java:334 and 831 dereference era and rules level.
+    const required = ['era:3025', 'rules level:2'];
+
     it('detects omnimech from the Config field', () => {
-      const lines = ['chassis:Timber Wolf', 'Config:Biped Omnimech'];
+      const lines = [
+        'chassis:Timber Wolf',
+        'Config:Biped Omnimech',
+        ...required,
+      ];
       const header = parseHeader(lines);
       expect(header.isOmni).toBe(true);
     });
@@ -62,24 +69,30 @@ describe('MTFParserHelpers', () => {
         'chassis:Timber Wolf',
         'Config:Biped Omnimech',
         'Base Chassis Heat Sinks:10',
+        ...required,
       ];
       const header = parseHeader(lines);
       expect(header.baseChassisHeatSinks).toBe(10);
     });
 
-    it('defaults missing fields per MegaMek convention', () => {
-      const header = parseHeader([]);
+    it('defaults the fields MegaMek defaults', () => {
+      const header = parseHeader(required);
       expect(header.chassis).toBe('');
       expect(header.model).toBe('');
       expect(header.config).toBe('Biped');
       expect(header.techBase).toBe('Inner Sphere');
-      expect(header.year).toBe(3025);
-      expect(header.rulesLevel).toBe('2');
+      expect(header.mulId).toBeUndefined();
+      expect(header.baseChassisHeatSinks).toBeUndefined();
       expect(header.isOmni).toBe(false);
     });
 
+    it('refuses a missing era or rules level, as MegaMek does', () => {
+      expect(() => parseHeader(['rules level:2'])).toThrow('era: missing');
+      expect(() => parseHeader(['era:3025'])).toThrow('rules level: missing');
+    });
+
     it('extracts clanname when present', () => {
-      const lines = ['chassis:Mad Cat', 'clanname:Timber Wolf'];
+      const lines = ['chassis:Mad Cat', 'clanname:Timber Wolf', ...required];
       const header = parseHeader(lines);
       expect(header.clanname).toBe('Timber Wolf');
     });

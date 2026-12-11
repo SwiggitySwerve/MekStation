@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -88,7 +90,7 @@ mass:100
 heat sinks:10 Single
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.heatSinks.type).toBe('SINGLE');
       expect(result.unit?.heatSinks.count).toBe(10);
@@ -102,23 +104,25 @@ mass:100
 heat sinks:20 Double
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.heatSinks.type).toBe('DOUBLE');
       expect(result.unit?.heatSinks.count).toBe(20);
     });
 
-    it('should default to 10 Single when missing', () => {
+    it('should refuse a missing heat sinks line, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(
+        withRequiredMtfLines(mtf).replace(/^heat sinks:.*\n/m, ''),
+      );
 
-      expect(result.unit?.heatSinks.type).toBe('SINGLE');
-      expect(result.unit?.heatSinks.count).toBe(10);
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual(['heat sinks: missing']);
     });
 
     it('should refuse a malformed heat sink line, as the pinned loader does', () => {
@@ -129,7 +133,7 @@ mass:100
 heat sinks:Invalid
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(false);
       expect(result.errors).toEqual(["heat sinks: 'Invalid' is not a number"]);

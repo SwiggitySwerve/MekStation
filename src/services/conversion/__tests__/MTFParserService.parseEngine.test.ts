@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -88,7 +90,7 @@ mass:100
 engine:300 Fusion Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('FUSION');
@@ -102,7 +104,7 @@ mass:100
 engine:300 XL Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('XL');
@@ -116,7 +118,7 @@ mass:100
 engine:300 XL Engine(Clan)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('CLAN_XL');
@@ -130,7 +132,7 @@ mass:100
 engine:300 XXL Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('XXL');
@@ -144,7 +146,7 @@ mass:100
 engine:300 Light Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('LIGHT');
@@ -158,7 +160,7 @@ mass:100
 engine:300 Compact Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('COMPACT');
@@ -172,7 +174,7 @@ mass:100
 engine:300 I.C.E. Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('ICE');
@@ -186,7 +188,7 @@ mass:100
 engine:300 ICE Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('ICE');
@@ -200,7 +202,7 @@ mass:100
 engine:300 Fuel Cell Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('FUEL_CELL');
@@ -214,7 +216,7 @@ mass:100
 engine:300 Fuel-Cell Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('FUEL_CELL');
@@ -228,23 +230,25 @@ mass:100
 engine:300 Fission Engine
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.engine.rating).toBe(300);
       expect(result.unit?.engine.type).toBe('FISSION');
     });
 
-    it('should default to Fusion for missing engine', () => {
+    it('should refuse a missing engine line, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(
+        withRequiredMtfLines(mtf).replace(/^engine:.*\n/m, ''),
+      );
 
-      expect(result.unit?.engine.type).toBe('FUSION');
-      expect(result.unit?.engine.rating).toBe(0);
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual(['engine: missing']);
     });
 
     it('should refuse a malformed engine line, as the pinned loader does', () => {
@@ -255,7 +259,7 @@ mass:100
 engine:InvalidEngineFormat
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.success).toBe(false);
       expect(result.errors).toEqual([

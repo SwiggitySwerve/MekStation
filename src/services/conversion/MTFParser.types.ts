@@ -52,15 +52,29 @@ export class MtfNumberFormatError extends Error {}
 const JAVA_INT = /^[+-]?[0-9]+$/;
 
 /**
+ * The value of a line the pinned loader dereferences, such as `mass:`
+ * (MtfFile.java:363): a missing line (`undefined`) refuses the file, as Java's
+ * NullPointerException does. A field Java defaults does not call this.
+ */
+export function requireMtfField(
+  value: string | undefined,
+  field: string,
+): string {
+  if (value === undefined) throw new MtfNumberFormatError(`${field}: missing`);
+  return value;
+}
+
+/**
  * Integer value of a numeric MTF field, read as pinned `Integer.parseInt`
  * reads it: a prefix (`12abc`), an empty value, a space, a decimal or a value
- * outside int range is refused. `digits` is the part Java parses when that is
- * not the whole value; the message shows `value`.
+ * outside int range is refused, and so is a missing line (`requireMtfField`).
+ * `digits` is the part Java parses when that is not the whole value; the
+ * message shows `value`.
  */
 export function parseMtfInteger(
-  value: string,
+  value: string | undefined,
   field: string,
-  digits = value,
+  digits = requireMtfField(value, field),
 ): number {
   const parsed = JAVA_INT.test(digits) ? Number(digits) : NaN;
   if (!(parsed >= -2147483648 && parsed <= 2147483647))

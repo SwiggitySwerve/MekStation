@@ -105,10 +105,10 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
     model: model || '',
     config,
     techBase: parseField(lines, 'techbase') || 'Inner Sphere',
-    year: parseMtfInteger(parseField(lines, 'era') ?? '3025', 'era'),
+    year: parseMtfInteger(parseField(lines, 'era'), 'era'),
     // MtfFile.java:831 parses the trimmed level.
     rulesLevel: String(
-      parseMtfInteger(parseField(lines, 'rules level') ?? '2', 'rules level'),
+      parseMtfInteger(parseField(lines, 'rules level'), 'rules level'),
     ),
     mulId,
     role: parseField(lines, 'role') || undefined,

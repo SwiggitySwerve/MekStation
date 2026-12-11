@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -93,7 +95,7 @@ manufacturer:Defiance Industries
 primaryfactory:Hesperus II
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.fluff?.overview).toBe(
         'The Atlas is one of the most feared BattleMechs.',
@@ -119,7 +121,7 @@ systemmanufacturer:ENGINE:Vlar 300
 systemmanufacturer:ARMOR:Durallex Special Heavy
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.fluff?.systemManufacturer?.CHASSIS).toBe(
         'Foundation Type 10X',
@@ -137,7 +139,7 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.fluff).toBeUndefined();
     });
@@ -151,7 +153,7 @@ overview:The Atlas is one of the most feared BattleMechs.
 manufacturer:Defiance Industries
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.fluff?.overview).toBe(
         'The Atlas is one of the most feared BattleMechs.',

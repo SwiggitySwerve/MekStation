@@ -9,6 +9,7 @@ import { UnitContract } from '@/types/contracts';
 import { calcTotalStructure } from '../../../../scripts/validate-bv-unit-derived';
 import { MTFParserService } from '../MTFParserService';
 import fixtures from './MTFParser.pinned-sources.json';
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 const GUSTAV = [
   'chassis:Schwerer Gustav',
@@ -27,7 +28,7 @@ const GUSTAV = [
 ];
 
 const importStructure = (text: string) => {
-  const parsed = new MTFParserService().parse(text);
+  const parsed = new MTFParserService().parse(withRequiredMtfLines(text));
   if (!parsed.unit) throw new Error(parsed.errors.join('; '));
   return parsed.unit.structure;
 };
@@ -55,7 +56,9 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     'rejects an unknown native donor spelling %s',
     (type) => {
       const parsed = new MTFParserService().parse(
-        GUSTAV.join('\n').replace('IS Endo Steel:65', `${type}:65`),
+        withRequiredMtfLines(
+          GUSTAV.join('\n').replace('IS Endo Steel:65', `${type}:65`),
+        ),
       );
       expect(parsed.success).toBe(false);
       expect(parsed.errors.join('; ')).toContain(
@@ -72,7 +75,7 @@ describe('MTF importer FrankenMek structure tonnage', () => {
 
   it('validates optional donor types and leaves old documents unchanged', () => {
     const old = new MTFParserService().parse(
-      'chassis:X\nConfig:Biped\nmass:50',
+      withRequiredMtfLines('chassis:X\nConfig:Biped\nmass:50'),
     ).unit;
     if (!old) throw new Error('Missing test unit');
     const legacy = UnitContract.parse(old);

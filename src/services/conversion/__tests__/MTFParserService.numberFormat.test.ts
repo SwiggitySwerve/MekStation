@@ -195,6 +195,35 @@ describe('MTFParserService numeric fields', () => {
     );
   });
 
+  it.each([
+    'mass',
+    'era',
+    'rules level',
+    'engine',
+    'heat sinks',
+    'jump mp',
+    'LA armor',
+    'RTC armor',
+  ])('refuses a file without a %s line, as Java has no default', (field) => {
+    expectRefused(without(field), `${field}: missing`);
+  });
+
+  it('refuses a quad without front-leg armor and names the quad line', () => {
+    const quad = VALID.replace('Config:Biped', 'Config:Quad')
+      .replace(/^LA armor:/m, 'FLL armor:')
+      .replace(/^RA armor:/m, 'FRL armor:')
+      .replace(/^LL armor:/m, 'RLL armor:')
+      .replace(/^RL armor:/m, 'RRL armor:');
+    expect(parse(quad).errors).toEqual([]);
+    expectRefused(quad.replace(/^FLL armor:.*\n/m, ''), 'FLL armor: missing');
+  });
+
+  it('refuses a tripod without center-leg armor', () => {
+    const tripod = VALID.replace('Config:Biped', 'Config:Tripod');
+    expectRefused(tripod, 'CL armor: missing');
+    expect(parse(`${tripod}\nCL armor:16`).errors).toEqual([]);
+  });
+
   it('keeps the defaults Java has for a missing line', () => {
     const unit = parse(
       without('walk mp')

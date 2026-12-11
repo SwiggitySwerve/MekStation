@@ -1,12 +1,16 @@
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { mapStructureType } from './MTFParser.mapping';
-import { parseField, parseMtfInteger, parseRawField } from './MTFParser.types';
+import {
+  parseField,
+  parseMtfInteger,
+  parseRawField,
+  requireMtfField,
+} from './MTFParser.types';
 
 export function parseEngine(lines: string[]): { type: string; rating: number } {
   // MtfFile.java:399 reads the rating up to the first space of the line.
-  const raw = parseRawField(lines, 'engine');
-  if (raw === undefined) return { type: 'Fusion', rating: 0 };
+  const raw = requireMtfField(parseRawField(lines, 'engine'), 'engine');
   const space = raw.indexOf(' ');
   const rating = parseMtfInteger(
     raw,
@@ -21,8 +25,7 @@ export function parseHeatSinks(lines: string[]): {
   count: number;
 } {
   // MtfFile.java:369 reads the count from the two characters after the colon.
-  const raw = parseRawField(lines, 'heat sinks');
-  if (raw === undefined) return { type: 'Single', count: 10 };
+  const raw = requireMtfField(parseRawField(lines, 'heat sinks'), 'heat sinks');
   const count = parseMtfInteger(
     raw,
     'heat sinks',
@@ -102,7 +105,31 @@ export function parseFrankenStructureTonnage(
   return parseStructure(lines, config, structure).locationTonnage;
 }
 
-export function parseArmor(lines: string[]): {
+/** Armor lines the pinned loader reads for every mek (MtfFile.java:474-532);
+ * a missing one refuses the file. A quad may write a front slot with its leg
+ * code or the biped code (MtfFile.java:1536-1551); a tripod adds CL. */
+function requiredArmorLines(config: string): string[][] {
+  const quad = config.includes('Quad');
+  return [
+    quad ? ['FLL', 'LA'] : ['LA', 'FLL'],
+    quad ? ['FRL', 'RA'] : ['RA', 'FRL'],
+    ['LT'],
+    ['RT'],
+    ['CT'],
+    ['HD'],
+    quad ? ['RLL', 'LL'] : ['LL', 'RLL'],
+    quad ? ['RRL', 'RL'] : ['RL', 'RRL'],
+    ...(config.includes('Tripod') ? [['CL']] : []),
+    ['RTL'],
+    ['RTR'],
+    ['RTC'],
+  ];
+}
+
+export function parseArmor(
+  lines: string[],
+  config: string,
+): {
   type: string;
   allocation: Record<string, number | { front: number; rear: number }>;
 } {
@@ -121,6 +148,13 @@ export function parseArmor(lines: string[]): {
     'RTR armor': 'RIGHT_TORSO_REAR',
     'RTC armor': 'CENTER_TORSO_REAR',
   };
+
+  for (const codes of requiredArmorLines(config)) {
+    if (
+      codes.every((code) => parseRawField(lines, `${code} armor`) === undefined)
+    )
+      requireMtfField(undefined, `${codes[0]} armor`);
+  }
 
   const frontValues: Record<string, number> = {};
   const rearValues: Record<string, number> = {};
@@ -142,7 +176,7 @@ export function parseArmor(lines: string[]): {
 
   for (const [location, front] of Object.entries(frontValues)) {
     if (['LEFT_TORSO', 'RIGHT_TORSO', 'CENTER_TORSO'].includes(location)) {
-      allocation[location] = { front, rear: rearValues[location] ?? 0 };
+      allocation[location] = { front, rear: rearValues[location] };
     } else {
       allocation[location] = front;
     }
