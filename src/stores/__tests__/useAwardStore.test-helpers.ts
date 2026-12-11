@@ -27,8 +27,6 @@ function resetStore() {
   useAwardStore.setState({
     pilotStats: {},
     notifications: [],
-    isLoading: false,
-    error: null,
   });
 }
 
@@ -258,28 +256,6 @@ describe('useAwardStore', () => {
       });
 
       expect(result.current.notifications.length).toBe(0);
-    });
-  });
-
-  // ===========================================================================
-  // Error Handling
-  // ===========================================================================
-
-  describe('Error Handling', () => {
-    it('should clear errors', () => {
-      const { result } = renderHook(() => useAwardStore());
-
-      act(() => {
-        useAwardStore.setState({ error: 'Something went wrong' });
-      });
-
-      expect(result.current.error).toBe('Something went wrong');
-
-      act(() => {
-        result.current.clearError();
-      });
-
-      expect(result.current.error).toBeNull();
     });
   });
 

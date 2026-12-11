@@ -125,6 +125,28 @@ describe('award UI reads IPilot.awards from the pilot vault', () => {
     expect(screen.getByTitle('Warrior')).toBeTruthy();
   });
 
+  describe('west of UTC (America/Los_Angeles)', () => {
+    const originalTz = process.env.TZ;
+    beforeAll(() => {
+      process.env.TZ = 'America/Los_Angeles';
+    });
+    afterAll(() => {
+      process.env.TZ = originalTz;
+    });
+
+    it('the detail modal shows the stored calendar date, not the day before', () => {
+      // The pin took effect: UTC midnight is still 31 May here.
+      expect(new Date(FIRST_BLOOD.earnedAt).getDate()).toBe(31);
+      seedVault([FIRST_BLOOD]);
+
+      render(<AwardGrid pilotId={PILOT_ID} />);
+      fireEvent.click(screen.getByText('First Blood'));
+
+      expect(screen.getByText('June 1, 3025')).toBeTruthy();
+      expect(screen.queryByText('May 31, 3025')).toBeNull();
+    });
+  });
+
   it('AwardProgress leaves out a non-repeatable award the vault already holds', () => {
     seedVault([FIRST_BLOOD]);
     useAwardStore.setState({ pilotStats: { [PILOT_ID]: statsWithKills(2) } });

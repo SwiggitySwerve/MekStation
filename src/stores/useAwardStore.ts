@@ -34,10 +34,6 @@ interface AwardStoreState {
   pilotStats: Record<string, IPilotStats>;
   /** Active notifications */
   notifications: IAwardNotification[];
-  /** Loading state */
-  isLoading: boolean;
-  /** Error message */
-  error: string | null;
 }
 
 interface AwardStoreActions {
@@ -71,8 +67,6 @@ interface AwardStoreActions {
   /** Reset survival streak (on ejection/death) */
   resetSurvivalStreak: (pilotId: string) => void;
 
-  /** Clear error */
-  clearError: () => void;
   /** Reset all data for a pilot */
   resetPilotData: (pilotId: string) => void;
 }
@@ -107,8 +101,6 @@ export const useAwardStore = create<AwardStore>()(
       // State
       pilotStats: {},
       notifications: [],
-      isLoading: false,
-      error: null,
 
       // Get or create stats for a pilot
       getPilotStats: (pilotId: string) => {
@@ -227,11 +219,6 @@ export const useAwardStore = create<AwardStore>()(
         get().updateCareerStats(pilotId, {
           consecutiveSurvival: 0,
         });
-      },
-
-      // Clear error
-      clearError: () => {
-        set({ error: null });
       },
 
       // Reset all data for a pilot
