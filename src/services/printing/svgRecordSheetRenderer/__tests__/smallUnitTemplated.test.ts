@@ -57,6 +57,7 @@ function buildInfantryTemplate(soldierSlots: number): string {
   <text id="type"></text>
   <text id="bv"></text>
   <text id="armor_kit"></text>
+  <g><rect id="notes" x="3" y="100" width="110" height="42"/></g>
   ${damage.join('\n')}
   <g id="platoon">${slots.join('\n')}</g>
 </svg>`;
@@ -302,5 +303,34 @@ describe('silent-fallback guard', () => {
     expect(templated).toContain(CANONICAL_TEMPLATE_MARKER);
     const skeleton = renderBattleArmorSVG(battleArmorFixture([5, 5, 5, 5, 5]));
     expect(skeleton).not.toContain(CANONICAL_TEMPLATE_MARKER);
+  });
+});
+
+describe('unresolved infantry weapon', () => {
+  const message =
+    "Infantry weapon 'no-such-weapon' / 'Phaser' is not an editor or catalog infantry weapon";
+  const unresolved = (): IInfantryRecordSheetData => ({
+    ...infantryFixture(28),
+    header: { ...header(), battleValue: undefined },
+    primaryWeapon: { name: 'Phaser', damage: '-', unresolved: message },
+  });
+
+  it('templated sheet: BV unavailable, damage row dashes, weapon named in notes', async () => {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated(unresolved(), PaperSize.LETTER);
+    expect(svg).toContain(CANONICAL_TEMPLATE_MARKER);
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(doc.getElementById('bv')?.textContent).toBe('unavailable');
+    for (let j = 1; j <= 30; j++)
+      expect(doc.getElementById(`damage_${j}`)?.textContent).toBe('-');
+    const notes = doc.getElementById('notes')?.parentNode?.textContent;
+    expect(notes).toBe(message);
+  });
+
+  it('skeleton sheet names the weapon and prints no number for it', () => {
+    const svg = renderInfantrySVG(unresolved());
+    expect(svg).toContain('BV unavailable');
+    expect(svg).toContain('>Phaser<');
+    expect(svg).toContain('Dmg: -  Sht: -  Med: -  Lng: -');
   });
 });

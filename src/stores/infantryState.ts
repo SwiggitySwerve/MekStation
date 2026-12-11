@@ -185,6 +185,9 @@ export interface InfantryState
    */
   bvBreakdown?: IInfantryBVBreakdown;
 
+  /** Why `bvBreakdown` is absent, e.g. the weapon BV could not price. */
+  bvUnavailableReason?: string;
+
   // =========================================================================
   // Metadata
   // =========================================================================
@@ -403,33 +406,49 @@ export function calculateInfantryTransportWeight(state: InfantryState): number {
  * module (rather than the Zustand factory) so tests and snapshot code can
  * derive the same breakdown without instantiating a store.
  *
- * Returns `undefined` on calculator throw — callers fall back to the previous
- * breakdown or render a neutral UI state. Throws are unexpected (the
- * calculator is pure and handles missing catalog entries gracefully), so the
- * guard is defensive only.
+ * Throws what the calculator throws, such as `UnresolvedInfantryWeaponError`
+ * naming a weapon it cannot price, so every caller keeps the cause. Display
+ * callers use `infantryStateBVForDisplay`.
  *
  * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
  */
 export function computeInfantryStateBV(
   state: InfantryState,
-): IInfantryBVBreakdown | undefined {
+): IInfantryBVBreakdown {
+  return computeInfantryBVFromState(
+    infantryLibraryBVInput(state) ?? {
+      infantryMotive: state.infantryMotive,
+      platoonComposition: state.platoonComposition,
+      armorKit: state.armorKit,
+      hasAntiMechTraining: state.hasAntiMechTraining,
+      primaryWeapon: state.primaryWeapon,
+      primaryWeaponId: state.primaryWeaponId,
+      secondaryWeapon: state.secondaryWeapon,
+      secondaryWeaponId: state.secondaryWeaponId,
+      secondaryWeaponCount: state.secondaryWeaponCount,
+      fieldGuns: state.fieldGuns,
+    },
+  );
+}
+
+/**
+ * The store's BV fields: the breakdown, or why BV is unavailable. The editor
+ * shows an unavailable BV with its cause instead of failing.
+ */
+export function infantryStateBVForDisplay(
+  state: InfantryState,
+): Pick<InfantryState, 'bvBreakdown' | 'bvUnavailableReason'> {
   try {
-    return computeInfantryBVFromState(
-      infantryLibraryBVInput(state) ?? {
-        infantryMotive: state.infantryMotive,
-        platoonComposition: state.platoonComposition,
-        armorKit: state.armorKit,
-        hasAntiMechTraining: state.hasAntiMechTraining,
-        primaryWeapon: state.primaryWeapon,
-        primaryWeaponId: state.primaryWeaponId,
-        secondaryWeapon: state.secondaryWeapon,
-        secondaryWeaponId: state.secondaryWeaponId,
-        secondaryWeaponCount: state.secondaryWeaponCount,
-        fieldGuns: state.fieldGuns,
-      },
-    );
-  } catch {
-    return undefined;
+    return {
+      bvBreakdown: computeInfantryStateBV(state),
+      bvUnavailableReason: undefined,
+    };
+  } catch (error) {
+    return {
+      bvBreakdown: undefined,
+      bvUnavailableReason:
+        error instanceof Error ? error.message : String(error),
+    };
   }
 }
 

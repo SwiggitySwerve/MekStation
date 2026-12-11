@@ -155,12 +155,17 @@ describe('InfantryUnitHandler', () => {
 
       it('should apply anti-mech ×1.1 uplift', () => {
         // Baseline: same platoon without anti-mech
+        // 'SRM' alone is no infantry weapon (it used to price as a rifle);
+        // both platoons carry the editor's SRM Launcher.
         const baseDoc = createMockBlkDocument({
           squadSize: 7,
           squadn: 4,
-          primary: 'SRM',
+          primary: 'SRM Launcher',
         });
-        const amDoc = createAntiMechInfantryDocument();
+        const amDoc = {
+          ...createAntiMechInfantryDocument(),
+          primary: 'SRM Launcher',
+        };
         const baseUnit = handler.parse(baseDoc).data!.unit;
         const amUnit = handler.parse(amDoc).data!.unit;
         expect(amUnit.hasAntiMechTraining).toBe(true);

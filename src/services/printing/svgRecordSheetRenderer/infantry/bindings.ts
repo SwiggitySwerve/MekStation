@@ -26,7 +26,10 @@ import type { IInfantryRecordSheetData } from '@/types/printing';
 import type { TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
-import { INFANTRY_TEMPLATE_IDS } from '../templateElementIds';
+import {
+  INFANTRY_MAX_TROOPERS,
+  INFANTRY_TEMPLATE_IDS,
+} from '../templateElementIds';
 import { generateDamageRow, getDamagePerTrooper } from './infantryDamage';
 
 /**
@@ -57,10 +60,16 @@ export interface InfantryBindings {
   /**
    * The per-trooper-count damage row — 30 integers, `DAMAGE+j` for `j`
    * in `1..30`. Exposed for test assertions; the values are also bound
-   * into `texts` against the `damage_1`..`damage_30` IDs.
+   * into `texts` against the `damage_1`..`damage_30` IDs. Absent when a
+   * weapon in the formula is unresolved: every slot then prints `-`.
    */
-  readonly damageRow: readonly number[];
+  readonly damageRow: readonly number[] | undefined;
+  /** Notes-block lines: one per unresolved weapon, naming it. */
+  readonly notes: readonly string[];
 }
+
+/** What a damage slot prints when the damage per trooper is unknown. */
+export const UNKNOWN_DAMAGE_TEXT = '-';
 
 /**
  * Compute the platoon pip counts for an infantry platoon.
@@ -85,9 +94,12 @@ export function computeInfantryPipCounts(
  */
 export function computeDamagePerTrooper(
   data: IInfantryRecordSheetData,
-): number {
+): number | undefined {
   const squadSize = Math.max(1, data.platoonComposition.troopersPerSquad);
   const firstSecondary = data.secondaryWeapons[0];
+  // An unresolved weapon has no damage: the formula has no answer, not 0.
+  if (data.primaryWeapon.unresolved || firstSecondary?.unresolved)
+    return undefined;
   // Secondary weapons per squad: an explicit `count`, else derived from
   // the per-trooper ratio (1 secondary per `perTrooperRatio` troopers).
   let secondaryWeaponsPerSquad = 0;
@@ -118,7 +130,8 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   const { header } = data;
   const pipCounts = computeInfantryPipCounts(data);
   const perTrooper = computeDamagePerTrooper(data);
-  const damageRow = generateDamageRow(perTrooper);
+  const damageRow =
+    perTrooper === undefined ? undefined : generateDamageRow(perTrooper);
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
@@ -134,10 +147,11 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   };
 
   // Damage row — `damage_1`..`damage_30` = round(perTrooper * j).
-  damageRow.forEach((value, index) => {
-    const slot = index + 1;
-    texts[`${INFANTRY_TEMPLATE_IDS.damagePrefix}${slot}`] = String(value);
-  });
+  for (let slot = 1; slot <= INFANTRY_MAX_TROOPERS; slot++) {
+    const value = damageRow?.[slot - 1];
+    texts[`${INFANTRY_TEMPLATE_IDS.damagePrefix}${slot}`] =
+      value === undefined ? UNKNOWN_DAMAGE_TEXT : String(value);
+  }
 
   // Field gun block — bound only when the platoon fields crew-served guns.
   if (data.fieldGun) {
@@ -156,5 +170,9 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
     );
   }
 
-  return { texts, pips: pipCounts, pipCounts, damageRow };
+  const notes = [data.primaryWeapon, ...data.secondaryWeapons].flatMap(
+    (weapon) => (weapon.unresolved ? [weapon.unresolved] : []),
+  );
+
+  return { texts, pips: pipCounts, pipCounts, damageRow, notes };
 }
