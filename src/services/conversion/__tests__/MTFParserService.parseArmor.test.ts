@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -90,7 +92,7 @@ LA armor:34
 RA armor:34
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('STANDARD');
       expect(result.unit?.armor.allocation.LEFT_ARM).toBe(34);
@@ -105,7 +107,7 @@ mass:100
 armor:Ferro-Fibrous(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('FERRO_FIBROUS');
     });
@@ -118,7 +120,7 @@ mass:100
 armor:Ferro-Fibrous(Clan)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('FERRO_FIBROUS_CLAN');
     });
@@ -131,7 +133,7 @@ mass:100
 armor:Stealth(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('STEALTH');
     });
@@ -144,7 +146,7 @@ mass:100
 armor:Reactive(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('REACTIVE');
     });
@@ -157,7 +159,7 @@ mass:100
 armor:Reflective(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('REFLECTIVE');
     });
@@ -170,7 +172,7 @@ mass:100
 armor:Hardened(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('HARDENED');
     });
@@ -183,7 +185,7 @@ mass:100
 armor:Heavy Ferro-Fibrous(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('HEAVY_FERRO_FIBROUS');
     });
@@ -196,7 +198,7 @@ mass:100
 armor:Light Ferro-Fibrous(Inner Sphere)
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('LIGHT_FERRO_FIBROUS');
     });
@@ -220,7 +222,7 @@ RTR armor:10
 RTC armor:14
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.allocation.LEFT_ARM).toBe(34);
       expect(result.unit?.armor.allocation.RIGHT_ARM).toBe(34);
@@ -243,7 +245,7 @@ RTR armor:10
 RTC armor:14
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.allocation.LEFT_TORSO).toEqual({
         front: 32,
@@ -266,12 +268,12 @@ model:AS7-D
 mass:100
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.armor.type).toBe('STANDARD');
     });
 
-    it('should handle missing armor values', () => {
+    it('should refuse a missing armor line, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
@@ -280,10 +282,14 @@ armor:Standard(Inner Sphere)
 LA armor:34
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(
+        withRequiredMtfLines(mtf).replace(/^RA armor:.*\n/m, ''),
+      );
 
-      expect(result.unit?.armor.allocation.LEFT_ARM).toBe(34);
-      expect(result.unit?.armor.allocation.RIGHT_ARM).toBeUndefined();
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual([
+        'no "RA armor:" line (RA armor is required)',
+      ]);
     });
   });
 });

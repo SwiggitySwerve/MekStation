@@ -11,6 +11,8 @@ import {
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 
+import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
 describe('MTFParserService', () => {
   let service: MTFParserService;
 
@@ -88,7 +90,7 @@ mass:100
 rules level:1
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.rulesLevel).toBe('INTRODUCTORY');
     });
@@ -101,7 +103,7 @@ mass:100
 rules level:2
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.rulesLevel).toBe('STANDARD');
     });
@@ -114,7 +116,7 @@ mass:100
 rules level:3
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.rulesLevel).toBe('ADVANCED');
     });
@@ -127,7 +129,7 @@ mass:100
 rules level:4
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.rulesLevel).toBe('EXPERIMENTAL');
     });
@@ -141,12 +143,12 @@ mass:100
 rules level:5
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
       expect(result.unit?.rulesLevel).toBe('UNOFFICIAL');
     });
 
-    it('should default to STANDARD for unknown level', () => {
+    it('should refuse an unknown level, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
@@ -154,9 +156,14 @@ mass:100
 rules level:9
 `;
 
-      const result = service.parse(mtf);
+      const result = service.parse(withRequiredMtfLines(mtf));
 
-      expect(result.unit?.rulesLevel).toBe('STANDARD');
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual([
+        expect.stringMatching(
+          /^line \d+ "rules level:9": rules level must be 1 to 5$/,
+        ),
+      ]);
     });
   });
 });

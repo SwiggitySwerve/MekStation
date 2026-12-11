@@ -8,7 +8,7 @@ import {
   extractBlkTags,
   getBlkString,
 } from '../../src/services/conversion/BlkParserService.helpers';
-import { parseHeader } from '../../src/services/conversion/MTFParserHelpers';
+import { parseField } from '../../src/services/conversion/MTFParser.types';
 import catalogNames from '../megameklab-conversion/catalog-families.json';
 import folders from '../megameklab-conversion/strict-families.json';
 import indexRuleData from '../megameklab-conversion/unit-index-rules.json';
@@ -254,11 +254,12 @@ export function sourceIdentity(
   text: string,
 ): Pick<ISource, 'family' | 'chassis' | 'model'> {
   if (file.endsWith('.mtf')) {
-    const header = parseHeader(text.split(/\r?\n/));
+    // Identity only: numeric fields are the parser's to refuse.
+    const lines = text.split(/\r?\n/);
     return {
       family: familyOf({ path: file, concreteFamily: '' }),
-      chassis: header.chassis,
-      model: header.model,
+      chassis: parseField(lines, 'chassis') || '',
+      model: parseField(lines, 'model') || '',
     };
   }
   const tags = extractBlkTags(text);
