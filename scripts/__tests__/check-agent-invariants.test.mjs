@@ -141,6 +141,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const assertBudget = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         `perfIt('a', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});`,
         `it('b', () => {\n${timed('if (assertBudget) expect(avg).toBeLessThan(10);')}});`,
+        'const derived = Boolean(process.env.X_BUDGET_MS) || assertBudget;',
+        `it('d', () => {\n${timed('if (derived) expect(avg).toBeLessThan(10);')}});`,
         "it('c', () => { expect(run().durationMs).toBeGreaterThan(-1); });",
       ].join('\n'),
       // Allowed: only perf-sensitive test files load this helper.

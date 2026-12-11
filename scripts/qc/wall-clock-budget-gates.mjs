@@ -154,20 +154,33 @@ function isMeasurement(expr, { measured, starts }) {
   );
 }
 
+/** Names declared from the perf env vars, or from another such name. */
 function collectGateNames(sourceFile) {
-  const gates = new Set();
+  const declarations = [];
   const visit = (node) => {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.initializer &&
-      PERF_ENV_RE.test(node.initializer.getText())
+      node.initializer
     ) {
-      gates.add(node.name.text);
+      declarations.push({ name: node.name.text, value: node.initializer });
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
+
+  const gates = new Set();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const { name, value } of declarations) {
+      if (gates.has(name)) continue;
+      if (PERF_ENV_RE.test(value.getText()) || mentionsName(value, gates)) {
+        gates.add(name);
+        grew = true;
+      }
+    }
+  }
   return gates;
 }
 
