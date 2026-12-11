@@ -60,6 +60,36 @@ describe('buildCostLedgerRows', () => {
     });
     expect(rows[1]).toMatchObject({ mpCost: 3, removable: false });
   });
+
+  it('adds a row for the turn to a final facing past the path end', () => {
+    const intent: IMovementIntentState = {
+      items: [
+        {
+          kind: 'locomotion',
+          legs: [
+            {
+              from: { hex: { q: 0, r: 0 }, facingChange: 0 },
+              to: { hex: { q: 0, r: -1 }, facingChange: 0 },
+              path: [{ q: 0, r: -1 }],
+              mpCost: 1,
+            },
+          ],
+          finalFacing: 1,
+          finalFacingMpCost: 1,
+        },
+      ],
+      lockedMode: null,
+    };
+    const rows = buildCostLedgerRows(intent);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      id: 'final-facing',
+      label: 'Turn to Facing',
+      mpCost: 1,
+      removable: false,
+    });
+  });
 });
 
 describe('CostLedger', () => {

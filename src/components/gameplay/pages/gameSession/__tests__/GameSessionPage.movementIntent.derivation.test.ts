@@ -25,12 +25,22 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import {
+  appendWaypointReducer,
+  intentToMovementDeclaration,
+  selectLedgerTotalMp,
+  setFinalFacingReducer,
+} from '@/stores/useGameplayStore.movementIntent';
 import { Facing, MovementType } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { routeLegMemoized } from '@/utils/gameplay/movement/intentRouting';
 
 import {
   buildIntentEnvelopeHexes,
+  currentPathAnchor,
+  finalFacingTurningMpCost,
   resolveIntentHoverPreview,
   resolveWaypointClick,
 } from '../GameSessionPage.movementIntent';
@@ -273,5 +283,98 @@ describe('phase-3 click-adds-waypoint (3.3)', () => {
       routeCache: new Map(),
     });
     expect(result.kind).toBe('ignore');
+  });
+});
+
+describe('final facing pricing (row 2.5.27 F2)', () => {
+  /** One straight Walk leg North to {0,-2}: arrives facing North. */
+  function straightLegIntent(finalFacing: Facing): IMovementIntentState {
+    const leg = routeLegMemoized(
+      {
+        unitId: 'unit-a',
+        grid,
+        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
+        to: { q: 0, r: -2 },
+        mode: MovementType.Walk,
+        capability,
+        currentHeat: 0,
+        consumedMp: 0,
+        startsMove: true,
+      },
+      new Map(),
+    );
+    if (!leg) throw new Error('no leg');
+    return setFinalFacingReducer(
+      appendWaypointReducer(EMPTY, leg, Facing.North),
+      finalFacing,
+      0,
+    );
+  }
+
+  it('prices the rotation from the path end to the picked facing', () => {
+    const intent = straightLegIntent(Facing.North);
+
+    expect(finalFacingTurningMpCost(intent, unit, Facing.North)).toBe(0);
+    expect(finalFacingTurningMpCost(intent, unit, Facing.Northeast)).toBe(1);
+    expect(finalFacingTurningMpCost(intent, unit, Facing.South)).toBe(3);
+  });
+
+  it('prices the picked facing with the unit turn rules', () => {
+    const intent = straightLegIntent(Facing.North);
+    const infantry = { ...unit, unitType: UnitType.INFANTRY };
+    const tripod = { ...unit, isTripod: true };
+
+    expect(finalFacingTurningMpCost(intent, infantry, Facing.South)).toBe(0);
+    expect(finalFacingTurningMpCost(intent, tripod, Facing.South)).toBe(1);
+  });
+
+  it('anchors the next leg at the path-end facing, not a facing picked mid-route', () => {
+    const intent = straightLegIntent(Facing.Northeast);
+
+    expect(currentPathAnchor(intent, unit)).toEqual({
+      hex: { q: 0, r: -2 },
+      facing: Facing.North,
+    });
+  });
+
+  it('never prices a later leg below Lock In after a facing picked mid-route', () => {
+    let intent = straightLegIntent(Facing.North);
+    intent = setFinalFacingReducer(
+      intent,
+      Facing.Northeast,
+      finalFacingTurningMpCost(intent, unit, Facing.Northeast),
+    );
+    const click = resolveWaypointClick({
+      intent,
+      unit,
+      unitId: 'unit-a',
+      capability,
+      grid,
+      budgetContext,
+      clickedHex: { q: 1, r: -2 },
+      routeCache: new Map(),
+    });
+    if (click.kind !== 'append') throw new Error(`click ${click.kind}`);
+    intent = appendWaypointReducer(intent, click.leg, click.finalFacing);
+    const declaration = intentToMovementDeclaration(
+      intent,
+      MovementType.Run,
+      unit.position,
+      unit.facing,
+    );
+    if (!declaration) throw new Error('no declaration');
+
+    // N, N, then Southeast: 3 hexes + 2 turns at {0,-2} = 5 MP.
+    const lockIn = validateCommittedMovement({
+      grid,
+      unit,
+      to: declaration.destination,
+      facing: declaration.facing,
+      movementType: declaration.movementType,
+      capability,
+      path: declaration.path,
+    });
+    expect(lockIn).toMatchObject({ valid: true, mpCost: 5 });
+    expect(selectLedgerTotalMp(intent)).toBe(5);
   });
 });

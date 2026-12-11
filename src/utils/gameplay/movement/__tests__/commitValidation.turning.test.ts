@@ -9,7 +9,16 @@
  */
 import type { IGameUnit } from '@/types/gameplay';
 
+import {
+  appendWaypointReducer,
+  intentToMovementDeclaration,
+  resetCompositionReducer,
+  selectBudgetOptions,
+  selectLedgerTotalMp,
+  setFinalFacingReducer,
+} from '@/stores/useGameplayStore.movementIntent';
 import { GameSide } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   advancePhase,
   createGameSession,
@@ -20,9 +29,11 @@ import {
 } from '@/utils/gameplay/gameSession';
 
 import {
+  calculateFinalFacingTurningMpCost,
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
 } from '../eventPath';
+import { routeLeg } from '../intentRouting';
 import {
   Facing,
   MovementType,
@@ -260,9 +271,221 @@ describe('Lock In charges turning on a supplied path', () => {
 
     expect(result).toMatchObject({ valid: true, mpCost: 2 });
   });
+
+  it('keeps the Mek hull-down exit relief: GET_UP, then a free turn before the first hex', () => {
+    // Hull-down, facing North, one hex Northeast at Walk 4: hull-down exit 2
+    // + 1 hex; the turn before the first hex is free (exit is a GET_UP).
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), hullDown: true },
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: -1 },
+      ],
+      movementType: MovementType.Walk,
+      capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('keeps a turn in place free after standing up', () => {
+    // Prone, stands (2 MP) and turns to Southeast without leaving the hex.
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), prone: true },
+      path: [{ q: 0, r: 0 }],
+      facing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 2 });
+  });
+
+  it('grants no free turns for a pending conversion reserve (only standing does)', () => {
+    // 1 MP conversion reserve + 2 turns + 1 hex Southeast; the reserve is not
+    // a GET_UP, so the turns before the first hex are charged.
+    const result = lockIn({
+      unit: {
+        ...makeUnitAtOrigin(),
+        pendingConversionStepCount: 1,
+        pendingConversionMpCost: 1,
+      },
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+      movementType: MovementType.Walk,
+      capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 4 });
+  });
+});
+
+describe('Lock In turns: infantry and BattleArmor turn for free (TurnStep.java:76-79)', () => {
+  const INFANTRY_CAPABILITY: IMovementCapability = {
+    walkMP: 1,
+    runMP: 1,
+    jumpMP: 0,
+    movementTerrainProfile: 'infantry',
+    movementHeatProfile: 'none',
+  };
+
+  it('accepts conventional infantry moving 1 hex and turning to a final facing at Walk 1', () => {
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), unitType: UnitType.INFANTRY },
+      path: [{ q: 0, r: 0 }, N(1)],
+      facing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      capability: INFANTRY_CAPABILITY,
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 1 });
+  });
+
+  it('charges BattleArmor nothing for a facing change in place', () => {
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), unitType: UnitType.BATTLE_ARMOR },
+      path: [{ q: 0, r: 0 }],
+      facing: Facing.Northeast,
+      movementType: MovementType.Walk,
+      capability: { ...INFANTRY_CAPABILITY, jumpMP: 3 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 0 });
+  });
+
+  it('charges BattleArmor only the hexes on a turning path', () => {
+    // N, then Southeast (2 hexsides), then final facing South (1 hexside).
+    const result = lockIn({
+      unit: { ...makeUnitAtOrigin(), unitType: UnitType.BATTLE_ARMOR },
+      path: [{ q: 0, r: 0 }, N(1), { q: 1, r: -1 }],
+      facing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { ...INFANTRY_CAPABILITY, walkMP: 2, runMP: 2 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 2 });
+  });
+
+  it('still charges a BattleMech the same turning path', () => {
+    const result = lockIn({
+      path: [{ q: 0, r: 0 }, N(1), { q: 1, r: -1 }],
+      facing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 5 });
+  });
+});
+
+describe('Lock In turns: a tripod pays only the first of consecutive turns (TurnStep.java:90-96)', () => {
+  const TRIPOD = (): IUnitGameState => ({
+    ...makeUnitAtOrigin(),
+    isTripod: true,
+  });
+
+  it('accepts 1 hex then a 3-hexside final facing at Walk 3 for 2 MP', () => {
+    const result = lockIn({
+      unit: TRIPOD(),
+      path: [{ q: 0, r: 0 }, N(1)],
+      facing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 2 });
+  });
+
+  it('pays 1 MP for each separate run of turns', () => {
+    // N, Southeast (2 hexsides: 1 MP), final facing South (1 hexside: 1 MP).
+    const path = [{ q: 0, r: 0 }, N(1), { q: 1, r: -1 }];
+
+    expect(
+      lockIn({
+        unit: TRIPOD(),
+        path,
+        facing: Facing.South,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: true, mpCost: 4 });
+  });
+
+  it('pays every turn once a leg is destroyed', () => {
+    const result = lockIn({
+      unit: { ...TRIPOD(), destroyedLocations: ['left_leg'] },
+      path: [{ q: 0, r: 0 }, N(1)],
+      facing: Facing.South,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 8, runMP: 12, jumpMP: 0 },
+    });
+
+    expect(result).toMatchObject({ valid: true, mpCost: 4 });
+  });
+
+  it('pays every turn when the unit is not a tripod', () => {
+    expect(
+      lockIn({
+        path: [{ q: 0, r: 0 }, N(1)],
+        facing: Facing.South,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+      }),
+    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 4 });
+  });
+});
+
+describe('the turning owner stays byte-identical for callers that do not opt in', () => {
+  const PATH = [{ q: 0, r: 0 }, N(1), { q: 1, r: -1 }];
+
+  it('charges every hexside without turn rules', () => {
+    expect(
+      calculateGroundPathTurningMpCost({
+        path: PATH,
+        fromFacing: Facing.North,
+        toFacing: Facing.South,
+      }),
+    ).toBe(3);
+  });
+
+  it('applies only the rules a caller passes', () => {
+    expect(
+      calculateGroundPathTurningMpCost({
+        path: PATH,
+        fromFacing: Facing.North,
+        toFacing: Facing.South,
+        turnRules: {
+          turnsAreFree: true,
+          onlyFirstOfConsecutiveTurnsCosts: false,
+        },
+      }),
+    ).toBe(0);
+    expect(
+      calculateGroundPathTurningMpCost({
+        path: PATH,
+        fromFacing: Facing.North,
+        toFacing: Facing.South,
+        turnRules: {
+          turnsAreFree: false,
+          onlyFirstOfConsecutiveTurnsCosts: true,
+        },
+      }),
+    ).toBe(2);
+  });
 });
 
 describe('Lock In agrees with the projection on its own cheapest path', () => {
+  const FACINGS: readonly Facing[] = [
+    Facing.North,
+    Facing.Northeast,
+    Facing.Southeast,
+    Facing.South,
+    Facing.Southwest,
+    Facing.Northwest,
+  ];
+
   function lcg(seed: number): () => number {
     let s = seed >>> 0;
     return () => {
@@ -306,7 +529,7 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
       const grid = randomGrid(random);
       const unit = {
         ...makeUnitAtOrigin(),
-        facing: Math.floor(random() * 6) as Facing,
+        facing: FACINGS[Math.floor(random() * FACINGS.length)],
       };
       for (const movementType of [MovementType.Walk, MovementType.Run]) {
         const envelope = deriveReachableHexes(
@@ -351,6 +574,101 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
 
     expect(samples).toBeGreaterThan(100);
     expect(turningSamples).toBeGreaterThan(50);
+    expect(mismatches).toEqual([]);
+  });
+
+  it('composer ledger, budgets and Lock In agree on random final facings (seeded)', () => {
+    // The composer flow: route a leg from the unit, pick a random final
+    // facing (priced by the ledger), then Lock In each candidate mode.
+    const random = lcg(0x2528);
+    const capability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+    const mismatches: string[] = [];
+    let pricedFacings = 0;
+    let refusals = 0;
+    let samples = 0;
+
+    for (let trial = 0; trial < 12; trial++) {
+      const grid = randomGrid(random);
+      const unit = {
+        ...makeUnitAtOrigin(),
+        facing: FACINGS[Math.floor(random() * FACINGS.length)],
+      };
+      const envelope = deriveReachableHexes(
+        unit,
+        MovementType.Run,
+        grid,
+        capability,
+      );
+      for (const hex of envelope) {
+        if (!hex.reachable || !hex.path || hex.path.length < 2) continue;
+        if (random() > 0.35) continue;
+        const leg = routeLeg({
+          unitId: unit.id,
+          grid,
+          from: { hex: unit.position, facing: unit.facing },
+          to: hex.hex,
+          mode: MovementType.Run,
+          capability,
+          currentHeat: 0,
+          consumedMp: 0,
+          startsMove: true,
+        });
+        if (!leg) continue;
+        samples++;
+        const routed = appendWaypointReducer(
+          resetCompositionReducer(),
+          leg,
+          facingForPathEnd([unit.position, ...leg.path], unit.facing),
+        );
+        const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
+        const facingMp = calculateFinalFacingTurningMpCost({
+          path: [unit.position, ...leg.path],
+          fromFacing: unit.facing,
+          toFacing: finalFacing,
+        });
+        if (facingMp > 0) pricedFacings++;
+        const intent = setFinalFacingReducer(routed, finalFacing, facingMp);
+        const ledgerTotal = selectLedgerTotalMp(intent);
+        const budgets = selectBudgetOptions(intent, {
+          capability,
+          currentHeat: 0,
+        });
+
+        for (const budget of budgets) {
+          const declaration = intentToMovementDeclaration(
+            intent,
+            budget.mode,
+            unit.position,
+            unit.facing,
+          );
+          if (!declaration) throw new Error('no declaration');
+          const result = validateCommittedMovement({
+            grid,
+            unit,
+            to: declaration.destination,
+            facing: declaration.facing,
+            movementType: declaration.movementType,
+            capability,
+            path: declaration.path,
+          });
+          if (!result.valid) refusals++;
+          const agrees = budget.affordable
+            ? result.valid && result.mpCost === ledgerTotal
+            : !result.valid;
+          if (!agrees) {
+            mismatches.push(
+              `trial ${trial} ${budget.mode} (${hex.hex.q},${hex.hex.r}) facing ${finalFacing} ledger ${ledgerTotal} affordable ${budget.affordable} lockIn ${
+                result.valid ? result.mpCost : result.details
+              }`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(samples).toBeGreaterThan(50);
+    expect(pricedFacings).toBeGreaterThan(30);
+    expect(refusals).toBeGreaterThan(10);
     expect(mismatches).toEqual([]);
   });
 });

@@ -157,12 +157,16 @@ export function popWaypointReducer(
 }
 
 /**
- * Set the final facing on the (single) Locomotion Path Intent Item. No-op when
- * no locomotion item exists.
+ * Set the final facing on the (single) Locomotion Path Intent Item, with the
+ * turning MP it adds past the path end. The cost MUST come from the caller
+ * (`calculateFinalFacingTurningMpCost`); this reducer never derives it.
+ * Appending or popping a waypoint resets the facing to the path end, so those
+ * reducers drop the cost. No-op when no locomotion item exists.
  */
 export function setFinalFacingReducer(
   state: IMovementIntentState,
   finalFacing: Extract<IIntentItem, { kind: 'locomotion' }>['finalFacing'],
+  finalFacingMpCost: number,
 ): IMovementIntentState {
   const locomotionIndex = state.items.findIndex(
     (item) => item.kind === 'locomotion',
@@ -173,7 +177,7 @@ export function setFinalFacingReducer(
     IIntentItem,
     { kind: 'locomotion' }
   >;
-  const updated: IIntentItem = { ...existing, finalFacing };
+  const updated: IIntentItem = { ...existing, finalFacing, finalFacingMpCost };
   const items = state.items.map((item, i) =>
     i === locomotionIndex ? updated : item,
   );
@@ -203,13 +207,18 @@ export function lockInReducer(
 
 /**
  * Sum the MP cost of every composed Intent Item. Posture items contribute
- * their `mpCost`; a locomotion item contributes the sum of its legs' `mpCost`.
- * All leg / posture costs originate from `movement-system`.
+ * their `mpCost`; a locomotion item contributes the sum of its legs' `mpCost`
+ * plus the turning MP of its final facing. All leg / posture / facing costs
+ * originate from `movement-system`.
  */
 export function selectLedgerTotalMp(state: IMovementIntentState): number {
   return state.items.reduce((total, item) => {
     if (item.kind === 'posture') return total + item.mpCost;
-    return total + item.legs.reduce((legs, leg) => legs + leg.mpCost, 0);
+    return (
+      total +
+      item.legs.reduce((legs, leg) => legs + leg.mpCost, 0) +
+      (item.finalFacingMpCost ?? 0)
+    );
   }, 0);
 }
 

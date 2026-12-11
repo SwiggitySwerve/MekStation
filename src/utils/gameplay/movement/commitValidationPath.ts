@@ -9,6 +9,8 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { MovementType } from '@/types/gameplay';
 
+import type { IGroundTurnRules } from './groundTurnRules';
+
 import { isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
 import {
@@ -95,6 +97,7 @@ export function validateSuppliedMovementPath(input: {
   readonly fromFacing: Facing;
   readonly toFacing: Facing;
   readonly startsAfterStanding: boolean;
+  readonly turnRules: IGroundTurnRules;
   readonly movementType: MovementType;
   readonly capability: IMovementCapability;
   readonly maxCost: number;
@@ -225,6 +228,7 @@ export function validateSuppliedMovementPath(input: {
     fromFacing: input.fromFacing,
     toFacing: input.toFacing,
     startsAfterStanding: input.startsAfterStanding,
+    turnRules: input.turnRules,
   });
   totalCost += turningCost;
   const maxAllowedCost =

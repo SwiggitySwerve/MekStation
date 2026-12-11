@@ -7,7 +7,9 @@ import type {
 } from '@/types/gameplay';
 
 import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
-import { hexEquals, hexLine } from '@/utils/gameplay/hexMath';
+import { hexDistance, hexEquals, hexLine } from '@/utils/gameplay/hexMath';
+
+import type { IGroundTurnRules } from './groundTurnRules';
 
 import {
   getSprintMPForCapability,
@@ -169,14 +171,17 @@ function shortestRotation(from: Facing, to: Facing): number {
  * start of this movement, so turns before its first hex are free
  * (`TurnStep.java:78` `isHasJustStood`, cleared by the first moving step,
  * `MoveStep.java:575`).
+ * `turnRules`: the unit-type rules (`groundTurnRulesForUnit`); callers that
+ * omit them charge every hexside.
  */
 export function calculateGroundPathTurningMpCost(params: {
   readonly path: readonly IHexCoordinate[];
   readonly fromFacing: Facing;
   readonly toFacing: Facing;
   readonly startsAfterStanding?: boolean;
+  readonly turnRules?: IGroundTurnRules;
 }): number {
-  const { path, fromFacing, toFacing } = params;
+  const { path, fromFacing, toFacing, turnRules } = params;
   if (path.length === 0) return 0;
 
   let currentFacing: Facing = fromFacing;
@@ -191,8 +196,9 @@ export function calculateGroundPathTurningMpCost(params: {
     const requiredFacing = facingForHexTransition(currentCoord, next);
     if (requiredFacing !== null) {
       if (!turnsAreFree) {
-        turningMpCost += Math.abs(
+        turningMpCost += turnRunMpCost(
           shortestRotation(currentFacing, requiredFacing),
+          turnRules,
         );
       }
       currentFacing = requiredFacing;
@@ -203,7 +209,67 @@ export function calculateGroundPathTurningMpCost(params: {
   }
 
   if (!turnsAreFree) {
-    turningMpCost += Math.abs(shortestRotation(currentFacing, toFacing));
+    turningMpCost += turnRunMpCost(
+      shortestRotation(currentFacing, toFacing),
+      turnRules,
+    );
   }
   return turningMpCost;
+}
+
+/** MP for one run of consecutive turns (`rotation` hexsides, signed). */
+function turnRunMpCost(
+  rotation: number,
+  turnRules: IGroundTurnRules | undefined,
+): number {
+  const hexsides = Math.abs(rotation);
+  if (turnRules?.turnsAreFree === true) return 0;
+  if (turnRules?.onlyFirstOfConsecutiveTurnsCosts === true) {
+    return Math.min(hexsides, 1);
+  }
+  return hexsides;
+}
+
+/**
+ * The MP a final facing adds to a ground path: what the owner charges to end
+ * at `toFacing` minus what it charges to end at the path's own end facing, so
+ * a composer pricing a picked facing adds exactly what Lock In will charge.
+ */
+export function calculateFinalFacingTurningMpCost(params: {
+  readonly path: readonly IHexCoordinate[];
+  readonly fromFacing: Facing;
+  readonly toFacing: Facing;
+  readonly turnRules?: IGroundTurnRules;
+}): number {
+  const { path, fromFacing, toFacing, turnRules } = params;
+  return (
+    calculateGroundPathTurningMpCost({
+      path,
+      fromFacing,
+      toFacing,
+      turnRules,
+    }) -
+    calculateGroundPathTurningMpCost({
+      path,
+      fromFacing,
+      toFacing: facingForPathEnd(path, fromFacing),
+      turnRules,
+    })
+  );
+}
+
+/**
+ * Hexes entered along a committed path: MegaMek's `delta_distance`, which
+ * grows by 1 per hex entered (`MoveStep.java:580`), jumps included
+ * (`ForwardStep` compiles while jumping), and never for a turn
+ * (`TurnStep.java:76-80`). TMM, charge damage and the WiGE landing check
+ * read it (`Compute.java:3056-3060`, `ChargeAttackAction.java:520`,
+ * `MovePathHandler.java:1932`).
+ */
+export function hexesEnteredAlongPath(path: readonly IHexCoordinate[]): number {
+  let hexes = 0;
+  for (let i = 1; i < path.length; i++) {
+    hexes += hexDistance(path[i - 1], path[i]);
+  }
+  return hexes;
 }

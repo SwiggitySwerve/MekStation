@@ -24,6 +24,7 @@ import {
 } from './commitValidationPath';
 import { movementCostContextForCapability } from './costContext';
 import { buildMovementEventPath } from './eventPath';
+import { groundTurnRulesForUnit } from './groundTurnRules';
 import { deriveMovementRangeHexForDestination } from './reachable';
 import { validateMovement } from './validation';
 
@@ -276,6 +277,7 @@ function validateOptionalCommittedPath(input: {
     fromFacing: originalInput.unit.facing,
     toFacing: originalInput.facing,
     startsAfterStanding: input.context.standingCost > 0,
+    turnRules: groundTurnRulesForUnit(originalInput.unit),
     movementType: originalInput.movementType,
     capability: input.context.movementCapability,
     maxCost: input.context.maxCost,
@@ -368,6 +370,7 @@ function commitProjectionAcceptedResult(input: {
       fromFacing: originalInput.unit.facing,
       toFacing: originalInput.facing,
       startsAfterStanding: context.standingCost > 0,
+      turnRules: groundTurnRulesForUnit(originalInput.unit),
       movementType: originalInput.movementType,
       capability: context.movementCapability,
       maxCost: context.maxCost,

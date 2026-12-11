@@ -24,6 +24,8 @@ import { MovementType } from '@/types/gameplay';
 export interface ICostLedgerRow {
   /** Stable key + composition index (for removal). */
   readonly index: number;
+  /** Key for a derived row that shares its item's index (the final facing). */
+  readonly id?: string;
   readonly label: string;
   readonly mpCost: number;
   /** `true` when this row can be individually removed (posture rows). */
@@ -65,7 +67,8 @@ function affordabilityFor(
 /**
  * Derive the ledger rows from the composed intent items. Posture rows are
  * individually removable; the single locomotion item renders one summary row
- * (the map's Waypoint Layer + pop affordance owns per-leg editing).
+ * (the map's Waypoint Layer + pop affordance owns per-leg editing), plus a
+ * row for the turn to a final facing picked past the path end.
  */
 export function buildCostLedgerRows(
   intent: IMovementIntentState,
@@ -88,6 +91,15 @@ export function buildCostLedgerRows(
       mpCost: legMp,
       removable: false,
     });
+    if ((item.finalFacingMpCost ?? 0) > 0) {
+      rows.push({
+        index,
+        id: 'final-facing',
+        label: 'Turn to Facing',
+        mpCost: item.finalFacingMpCost ?? 0,
+        removable: false,
+      });
+    }
   });
   return rows;
 }
@@ -150,9 +162,9 @@ export function CostLedger({
         )}
         {rows.map((row) => (
           <div
-            key={`ledger-row-${row.index}`}
+            key={`ledger-row-${row.id ?? row.index}`}
             role="row"
-            data-testid={`ledger-row-${row.index}`}
+            data-testid={`ledger-row-${row.id ?? row.index}`}
             data-ledger-row-mp={row.mpCost}
             className="flex items-center justify-between gap-2 text-sm"
           >
