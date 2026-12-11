@@ -10,7 +10,10 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
-import { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
+import {
+  CampaignLaunchView,
+  CampaignPublicAppliedViewStore,
+} from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -2571,6 +2574,194 @@ describe('bindCampaignSyncConnection', () => {
         );
         expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
       });
+
+      // Review S4: a participant who leaves during the wait is no longer in
+      // flight, so the detach wakes the wait and the refusal goes out at once.
+      it('refuses at once when the behind guest disconnects during the wait', async () => {
+        const { registry, host, guest } = await openHostAndGuest();
+        await putGuestBehind(host);
+        const reason = await currentRefusalReason(registry);
+
+        sendHostIntent(host, {
+          kind: 'AdvanceDay',
+          intentId: 'advance-detached',
+          payload: { days: 1 },
+        });
+        await flushAsyncHandlers();
+        expect(sawError(host, 'CAMPAIGN_NOT_CONVERGED')).toBe(false);
+
+        guest.close();
+        await flushAsyncHandlers();
+
+        // No timer was advanced: the detach woke the wait.
+        expect(notConvergedReasons(host)).toEqual([reason]);
+        expect(registry.get('match-campaign')?.host.getState().day).toBe(0);
+      });
+
+      // Review B2 (master ruling 3, probes L1-L3): a duplicate resend of a
+      // committed AdvanceDay takes no wait, so its answer, the event log and
+      // the timers are exactly what main gives it.
+      describe('a duplicate resend of a committed AdvanceDay', () => {
+        const strip = (frames: readonly IServerMessage[]) =>
+          frames.map((frame) => {
+            const { ts: _ts, ...rest } = frame as IServerMessage & {
+              ts?: string;
+            };
+            return rest;
+          });
+        async function committedAdvance() {
+          const ctx = await openHostAndGuest();
+          await putGuestBehind(ctx.host);
+          sendCampaignAck(
+            ctx.guest,
+            'pid_guest',
+            latestGuestEventSequence(ctx.guest),
+          );
+          await flushAsyncHandlers();
+          sendHostIntent(ctx.host, {
+            kind: 'AdvanceDay',
+            intentId: 'advance-dup',
+            payload: { days: 1 },
+          });
+          await flushAsyncHandlers();
+          expect(ctx.registry.get('match-campaign')?.host.getState().day).toBe(
+            1,
+          );
+          return ctx;
+        }
+        async function resend(host: MockWireSocket): Promise<number> {
+          const before = host.sent.length;
+          sendHostIntent(host, {
+            kind: 'AdvanceDay',
+            intentId: 'advance-dup',
+            payload: { days: 1 },
+          });
+          await flushAsyncHandlers();
+          return before;
+        }
+        const refusal = (reason: string, intentId: string) => ({
+          kind: 'Error',
+          matchId: 'match-campaign',
+          code: 'CAMPAIGN_NOT_CONVERGED',
+          reason,
+          intentId,
+        });
+
+        it('L1: the guest never acks the commit - refused at once, as on main', async () => {
+          const ctx = await committedAdvance();
+          const events = await committedEvents(ctx.registry);
+          const reason = await currentRefusalReason(ctx.registry);
+          const timers = jest.getTimerCount();
+
+          const before = await resend(ctx.host);
+
+          expect({
+            answer: strip(ctx.host.sent.slice(before)),
+            timers: jest.getTimerCount(),
+            events: await committedEvents(ctx.registry),
+          }).toEqual({
+            answer: [refusal(reason, 'advance-dup')],
+            timers,
+            events,
+          });
+        });
+
+        it('L2: everyone acked before the resend - replayed with no wait', async () => {
+          const ctx = await committedAdvance();
+          sendCampaignAck(
+            ctx.guest,
+            'pid_guest',
+            latestGuestEventSequence(ctx.guest),
+          );
+          await flushAsyncHandlers();
+          const events = await committedEvents(ctx.registry);
+          const timers = jest.getTimerCount();
+
+          const before = await resend(ctx.host);
+
+          expect({
+            answer: strip(ctx.host.sent.slice(before)),
+            timers: jest.getTimerCount(),
+            events: await committedEvents(ctx.registry),
+          }).toEqual({ answer: [], timers, events });
+        });
+
+        it('L3: an ack landing after the resend does not change its answer', async () => {
+          const ctx = await committedAdvance();
+          const events = await committedEvents(ctx.registry);
+          const reason = await currentRefusalReason(ctx.registry);
+          const timers = jest.getTimerCount();
+
+          const before = await resend(ctx.host);
+          const immediate = strip(ctx.host.sent.slice(before));
+          const timersAfterResend = jest.getTimerCount();
+          sendCampaignAck(
+            ctx.guest,
+            'pid_guest',
+            latestGuestEventSequence(ctx.guest),
+          );
+          await flushAsyncHandlers();
+          jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS);
+          await flushAsyncHandlers();
+
+          expect({
+            immediate,
+            timersAfterResend,
+            answer: strip(ctx.host.sent.slice(before)),
+            events: await committedEvents(ctx.registry),
+          }).toEqual({
+            immediate: [refusal(reason, 'advance-dup')],
+            timersAfterResend: timers,
+            answer: [refusal(reason, 'advance-dup')],
+            events,
+          });
+        });
+
+        it('a duplicate auto-approved AdvanceDay proposal is refused at once, as on main', async () => {
+          const { registry, guest } = await openHostAndGuest('auto-approve');
+          const propose = () =>
+            guest.inbound({
+              kind: 'CampaignProposal',
+              matchId: 'match-campaign',
+              ts: nowIso(),
+              playerId: 'pid_guest',
+              proposal: {
+                proposalId: 'proposal-auto-advance-dup',
+                campaignId: 'campaign-sync',
+                proposingPlayerId: 'pid_guest',
+                ts: nowIso(),
+                intent: {
+                  kind: 'AdvanceDay',
+                  campaignId: 'campaign-sync',
+                  intentId: 'guest-auto-advance-dup',
+                  payload: { days: 1 },
+                },
+              },
+            });
+          propose();
+          await flushAsyncHandlers();
+          expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
+          const events = await committedEvents(registry);
+          const reason = await currentRefusalReason(registry);
+          const timers = jest.getTimerCount();
+          const before = guest.sent.length;
+
+          propose();
+          await flushAsyncHandlers();
+
+          expect({
+            answer: strip(guest.sent.slice(before)).filter(
+              (frame) => frame.kind === 'Error',
+            ),
+            timers: jest.getTimerCount(),
+            events: await committedEvents(registry),
+          }).toEqual({
+            answer: [refusal(reason, 'proposal-auto-advance-dup')],
+            timers,
+            events,
+          });
+        });
+      });
     });
 
     it('answers correction-pending on the same CAMPAIGN_NOT_CONVERGED frame', async () => {
@@ -3720,6 +3911,208 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
 
     expect(days()).toBe(1);
     expect(gm.sent.filter((frame) => frame.kind === 'Error')).toEqual([]);
+  });
+
+  describe('2.3.45 round 2: the wait never delays an answer main gives at once', () => {
+    const fake = () =>
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+      });
+    // Microtask rounds only: this suite's environment has no setImmediate.
+    const drain = async (rounds = 500) => {
+      for (let i = 0; i < rounds; i += 1) await Promise.resolve();
+    };
+    const strip = (frames: readonly unknown[]) =>
+      frames.map((frame) => {
+        const { ts: _ts, ...rest } = frame as Record<string, unknown>;
+        return rest;
+      });
+    async function committed() {
+      await open('host-review');
+      const { gm, guest } = await joinedAndReady();
+      const seen = dayAdvanced(gm);
+      hostIntent(gm, 'AdvanceDay', 'advance-dup');
+      await seen;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(days()).toBe(1);
+      return { gm, guest };
+    }
+
+    // Review B2 (master ruling 3, probe G1): a duplicate replays before any
+    // refusal, so waiting on the views' ACKs first could only delay it.
+    it('G1: a duplicate resend while both views still owe the commit ACK replays with no wait', async () => {
+      const { gm } = await committed();
+      const censusBefore = census();
+      const before = gm.sent.length;
+      fake();
+      try {
+        const timers = jest.getTimerCount();
+        hostIntent(gm, 'AdvanceDay', 'advance-dup');
+        await drain();
+        const immediate = strip(gm.sent.slice(before));
+        const timersAfterResend = jest.getTimerCount();
+        await jest.advanceTimersByTimeAsync(PROGRESSION_ACK_WAIT_MS);
+        await drain();
+        expect({
+          immediate,
+          timersAfterResend,
+          answer: strip(gm.sent.slice(before)),
+          census: census(),
+        }).toEqual({
+          immediate: [],
+          timersAfterResend: timers,
+          answer: [],
+          census: censusBefore,
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('G2: a duplicate resend after every view acked replays with no wait', async () => {
+      const { gm, guest } = await committed();
+      await ack(gm, route().host.playerId);
+      await ack(guest, route().guest.playerId);
+      const censusBefore = census();
+      const before = gm.sent.length;
+      fake();
+      try {
+        const timers = jest.getTimerCount();
+        hostIntent(gm, 'AdvanceDay', 'advance-dup');
+        await drain();
+        expect({
+          answer: strip(gm.sent.slice(before)),
+          timers: jest.getTimerCount(),
+          census: census(),
+        }).toEqual({ answer: [], timers, census: censusBefore });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    // Review B1 (master ruling 2, probe R2): a durably refused receipt ACK
+    // settles the offer, so the view owes nothing and the refusal is at once.
+    it('R2: a durably refused receipt ACK is not in flight; AdvanceDay refuses at once', async () => {
+      await open('host-review');
+      const { gm, guest } = await joinedAndReady();
+      const offered = Promise.all([
+        next(gm, 'CampaignEvent'),
+        next(guest, 'CampaignEvent'),
+      ]);
+      hostIntent(gm, 'SpendFunds', 'spend-before-advance');
+      await offered;
+      await ack(gm, route().host.playerId);
+      const accept = jest
+        .spyOn(CampaignPublicAppliedViewStore.prototype, 'accept')
+        .mockReturnValueOnce({ kind: 'refused', reason: 'receipt-conflict' });
+      const refusedAck = once(guest, 'Error', signal());
+      guest.inbound({
+        kind: 'CampaignAck',
+        matchId: entry.matchId,
+        ts: nowIso(),
+        playerId: route().guest.playerId,
+        campaignId: entry.campaignId,
+        appliedView: latestOffer(guest),
+      });
+      const [ackError] = await refusedAck;
+      expect(accept).toHaveBeenCalledTimes(1);
+      expect((ackError as { reason: string }).reason).toBe(
+        'campaign-application-receipt-conflict',
+      );
+      fake();
+      try {
+        const timers = jest.getTimerCount();
+        hostIntent(gm, 'AdvanceDay', 'advance-after-refused-ack');
+        await drain();
+        expect({
+          errors: strip(gm.sent.filter((frame) => frame.kind === 'Error')),
+          timers: jest.getTimerCount(),
+        }).toEqual({
+          errors: [
+            {
+              kind: 'Error',
+              matchId: entry.matchId,
+              code: 'CAMPAIGN_NOT_CONVERGED',
+              reason: 'participants-behind',
+              intentId: 'advance-after-refused-ack',
+            },
+          ],
+          timers,
+        });
+      } finally {
+        await jest.advanceTimersByTimeAsync(PROGRESSION_ACK_WAIT_MS);
+        jest.useRealTimers();
+      }
+    });
+
+    // ...and an ACK that ends that way DURING the wait wakes it: the
+    // refusal goes out with no timer advanced.
+    it.each([
+      ['refused', { kind: 'refused', reason: 'receipt-conflict' }],
+      ['stale', { kind: 'stale' }],
+    ] as const)(
+      'R3: a receipt ACK %s during the wait refuses the waiting AdvanceDay at once',
+      async (_label, result) => {
+        await open('host-review');
+        const { gm, guest } = await joinedAndReady();
+        const offered = Promise.all([
+          next(gm, 'CampaignEvent'),
+          next(guest, 'CampaignEvent'),
+        ]);
+        hostIntent(gm, 'SpendFunds', 'spend-before-advance');
+        await offered;
+        await ack(gm, route().host.playerId);
+        const appliedView = latestOffer(guest);
+        const accept = jest
+          .spyOn(CampaignPublicAppliedViewStore.prototype, 'accept')
+          .mockReturnValueOnce(result);
+        const gmErrors = () =>
+          strip(gm.sent.filter((frame) => frame.kind === 'Error'));
+        fake();
+        try {
+          const timers = jest.getTimerCount();
+          hostIntent(gm, 'AdvanceDay', 'advance-during-refused-ack');
+          await drain();
+          const waiting = {
+            errors: gmErrors(),
+            timers: jest.getTimerCount(),
+          };
+
+          guest.inbound({
+            kind: 'CampaignAck',
+            matchId: entry.matchId,
+            ts: nowIso(),
+            playerId: route().guest.playerId,
+            campaignId: entry.campaignId,
+            appliedView,
+          });
+          await drain();
+
+          expect({
+            accepts: accept.mock.calls.length,
+            waiting,
+            errors: gmErrors(),
+            timers: jest.getTimerCount(),
+          }).toEqual({
+            accepts: 1,
+            waiting: { errors: [], timers: timers + 1 },
+            errors: [
+              {
+                kind: 'Error',
+                matchId: entry.matchId,
+                code: 'CAMPAIGN_NOT_CONVERGED',
+                reason: 'participants-behind',
+                intentId: 'advance-during-refused-ack',
+              },
+            ],
+            timers,
+          });
+        } finally {
+          await jest.advanceTimersByTimeAsync(PROGRESSION_ACK_WAIT_MS);
+          jest.useRealTimers();
+        }
+      },
+    );
   });
 
   it('keeps the legacy session gate without the port, and an explicit port still composes offers', async () => {

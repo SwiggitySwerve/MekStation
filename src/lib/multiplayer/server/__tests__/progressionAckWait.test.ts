@@ -129,4 +129,45 @@ describe('ProgressionAckWait', () => {
     await drain();
     expect(jest.getTimerCount()).toBe(1);
   });
+
+  // Review S1/S2 (probes P1, P2): both races need an await between a
+  // frame's dispatch and the wait that is more than a microtask, which no
+  // store has today; the rule must hold anyway.
+  it('lets only one of two commands evaluated in the same tick wait', async () => {
+    const wait = new ProgressionAckWait();
+    const input = {
+      evaluate: async () => 'behind',
+      behindOf: () => ['guest'],
+      inFlight: async () => true,
+    };
+    const first = wait.evaluate(input);
+    const second = wait.evaluate(input);
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    expect(jest.getTimerCount()).toBe(1);
+    jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS);
+    await Promise.all([first, second]);
+  });
+
+  it('re-judges, rather than refusing, when an ack lands between the verdict and the in-flight check', async () => {
+    const wait = new ProgressionAckWait();
+    let acked = false;
+    let release: () => void = () => {};
+    const input = {
+      evaluate: async () => {
+        const verdict = acked ? 'ok' : 'behind';
+        // The evaluation's I/O: the guest's ack frame is processed here.
+        if (!acked) await new Promise<void>((resolve) => (release = resolve));
+        return verdict;
+      },
+      behindOf: (verdict: string) => (verdict === 'behind' ? ['guest'] : null),
+      // Acknowledged up to the head: no longer "delivered, not acknowledged".
+      inFlight: async () => !acked,
+    };
+    const result = wait.evaluate(input);
+    await Promise.resolve();
+    acked = true;
+    wait.notify();
+    release();
+    expect(await result).toBe('ok');
+  });
 });

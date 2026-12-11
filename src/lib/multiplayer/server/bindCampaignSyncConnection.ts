@@ -798,13 +798,15 @@ function readProposalIntentKind(proposal: unknown): string | null {
  * other intent kinds are deliberately never gated, so delivery
  * to healthy clients keeps flowing while someone lags. A behind verdict
  * first waits for acknowledgements already in flight
- * (`evaluateProgression`, shared with the guarded door).
+ * (`evaluateProgression`, shared with the guarded door), unless the
+ * command is a `duplicate` of one already committed.
  */
 async function refuseUnconvergedProgression(
   entry: ICampaignHostRegistryEntry,
   socket: IWireCampaignSocket,
   matchId: string,
-  correlationId?: string,
+  correlationId: string | undefined,
+  duplicate: boolean,
 ): Promise<boolean> {
   const gate = await entry.syncSession.evaluateProgression(
     entry.syncSession.evaluateScenarioLaunch,
@@ -812,6 +814,7 @@ async function refuseUnconvergedProgression(
       !verdict.ok && verdict.reason === PROGRESSION_BLOCKED_BEHIND
         ? verdict.behind.map((row) => row.participantId)
         : null,
+    duplicate,
   );
   if (gate.ok) return false;
   send(
@@ -859,6 +862,7 @@ async function commitGuardedProgression(
       verdict.reason === 'participants-behind'
         ? verdict.participantIds
         : null,
+    await entry.host.hasCommittedIntent(intent),
   );
   let held: IMatchProgressionReservation | null = null;
   const release = () => {
@@ -976,6 +980,7 @@ async function handleCampaignHostIntent({
       socket,
       matchId,
       envelope.intent.intentId,
+      await entry.host.hasCommittedIntent(envelope.intent),
     ))
   ) {
     return;
@@ -1504,7 +1509,9 @@ async function handleCampaignProposal({
       entry,
       socket,
       matchId,
-      readStringField(envelope.proposal, 'proposalId') ?? undefined,
+      proposalId ?? undefined,
+      // Auto-approve commits on submission, so a resubmission is a duplicate.
+      proposalId !== null && entry.arbiter.hasSubmittedProposal(proposalId),
     ))
   ) {
     return;
@@ -1588,6 +1595,8 @@ async function handleCampaignDecision({
       socket,
       matchId,
       envelope.proposalId,
+      // Still pending, so nothing under it has committed.
+      false,
     ))
   ) {
     return;

@@ -794,8 +794,12 @@ export class CampaignSyncSession {
     };
   };
 
-  /** A receipt-arm acknowledgement committed durably; a waiter re-judges. */
-  noteApplicationAcknowledged = (): void => {
+  /**
+   * A receipt-arm acknowledgement reached its end - committed, or refused,
+   * found stale or abandoned - so its view no longer owes it; a waiter
+   * re-judges now.
+   */
+  noteApplicationSettled = (): void => {
     this.progressionAckWait.notify();
   };
 
@@ -807,16 +811,21 @@ export class CampaignSyncSession {
    * head in flight - handed to a live connection, not yet acknowledged -
    * this waits for those acknowledgements (`progressionAckWait.ts`);
    * otherwise, and when the wait runs out, the verdict comes back as is.
+   * A `duplicate` of a command already committed never waits (master
+   * ruling 3): its answer stays the one it got before the wait existed.
    */
   evaluateProgression = async <T>(
     evaluate: () => Promise<T>,
     behindOf: (verdict: T) => readonly string[] | null,
+    duplicate: boolean,
   ): Promise<T> =>
-    this.progressionAckWait.evaluate({
-      evaluate,
-      behindOf,
-      inFlight: this.acknowledgementInFlight,
-    });
+    duplicate
+      ? evaluate()
+      : this.progressionAckWait.evaluate({
+          evaluate,
+          behindOf,
+          inFlight: this.acknowledgementInFlight,
+        });
 
   /**
    * Legacy arm: live, handed the head, and short of it. Receipt arm: a

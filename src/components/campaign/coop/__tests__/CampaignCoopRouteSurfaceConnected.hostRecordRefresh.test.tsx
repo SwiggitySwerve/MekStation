@@ -461,11 +461,11 @@ function toastMessages(): string[] {
 }
 
 /**
- * Holds every PUT response until `release` is called. The row is still
+ * Holds every `method` response (PUT unless named) until `release` is called. The row is still
  * written when the request is made, which models a write the server has
  * committed whose response has not reached the browser yet.
  */
-function holdPutResponses(): { readonly release: () => void } {
+function holdPutResponses(method = 'PUT'): { readonly release: () => void } {
   const spy = globalThis.fetch as unknown as jest.Mock;
   const inner = spy.getMockImplementation() as (
     input: RequestInfo | URL,
@@ -474,7 +474,7 @@ function holdPutResponses(): { readonly release: () => void } {
   const held: Array<() => void> = [];
   spy.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
     const answer = inner(input, init);
-    if (String(init?.method ?? 'GET').toUpperCase() !== 'PUT') return answer;
+    if (String(init?.method ?? 'GET').toUpperCase() !== method) return answer;
     return new Promise<Response>((resolve) => {
       held.push(() => resolve(answer));
     });
@@ -856,6 +856,36 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         liveBalance: SPENT_BALANCE,
         baseVersion: LOADED_VERSION + 1,
         save: { dirty: false, label: 'Saved' },
+      });
+    });
+
+    // Master ruling 1 (review S3): a committed event's fold keeps the dirty
+    // path; only server state installs clean. Observed while the record
+    // refresh the commit starts is held, since that refresh's adoption is
+    // what settles the flag afterwards.
+    it('(n6) snapshot authority: a committed fold marks the host dirty', async () => {
+      installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      await deliver(emit, baselineFrame());
+      const reads = holdPutResponses('GET');
+
+      // The command commits to the journal only; the row stays put.
+      await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
+      const afterFold = {
+        liveBalance: liveBalance(),
+        baseVersion: useCampaignPersistenceStore.getState().baseVersion,
+        dirty: useCampaignPersistenceStore.getState().dirty,
+      };
+      reads.release();
+      await settle();
+
+      expect(afterFold).toEqual({
+        liveBalance: SPENT_BALANCE,
+        baseVersion: LOADED_VERSION,
+        dirty: true,
       });
     });
   });

@@ -43,6 +43,8 @@ export interface IProgressionAckWaitInput<T> {
 
 export class ProgressionAckWait {
   private waiting = false;
+  /** Counts notifications, so a judgement can tell one landed during it. */
+  private notifications = 0;
   private readonly wakers = new Set<() => void>();
 
   /**
@@ -50,28 +52,36 @@ export class ProgressionAckWait {
    * waiting command, if any, evaluates again now.
    */
   notify = (): void => {
+    this.notifications += 1;
     for (const wake of Array.from(this.wakers)) wake();
   };
 
   /** Evaluate, waiting on in-flight acknowledgements as described above. */
   evaluate = async <T>(input: IProgressionAckWaitInput<T>): Promise<T> => {
-    let verdict = await input.evaluate();
-    if (this.waiting || !(await this.worthWaiting(verdict, input))) {
-      return verdict;
-    }
-    this.waiting = true;
-    const deadline = Date.now() + PROGRESSION_ACK_WAIT_MS;
+    let deadline: number | null = null;
     try {
       for (;;) {
+        const seen = this.notifications;
+        const verdict = await input.evaluate();
+        const worth = await this.worthWaiting(verdict, input);
+        // A notification during the judgement may have cleared a behind
+        // participant (whose ACK then reads as not in flight): judge again
+        // rather than answer, or wait on, a verdict it made stale.
+        if (this.notifications !== seen && isBehind(verdict, input)) continue;
+        if (!worth) return verdict;
+        if (deadline === null) {
+          // Taken in the same synchronous span as the check: one waiter.
+          if (this.waiting) return verdict;
+          this.waiting = true;
+          deadline = Date.now() + PROGRESSION_ACK_WAIT_MS;
+        }
         const remaining = deadline - Date.now();
         if (remaining <= 0 || !(await this.nextNotification(remaining))) {
           return verdict;
         }
-        verdict = await input.evaluate();
-        if (!(await this.worthWaiting(verdict, input))) return verdict;
       }
     } finally {
-      this.waiting = false;
+      if (deadline !== null) this.waiting = false;
     }
   };
 
@@ -79,9 +89,8 @@ export class ProgressionAckWait {
     verdict: T,
     input: IProgressionAckWaitInput<T>,
   ): Promise<boolean> => {
-    const behind = input.behindOf(verdict);
-    if (behind === null || behind.length === 0) return false;
-    for (const participantId of behind) {
+    if (!isBehind(verdict, input)) return false;
+    for (const participantId of input.behindOf(verdict) ?? []) {
       if (!(await input.inFlight(participantId))) return false;
     }
     return true;
@@ -99,4 +108,9 @@ export class ProgressionAckWait {
       const timer = setTimeout(() => settle(false), timeoutMs);
       this.wakers.add(wake);
     });
+}
+
+function isBehind<T>(verdict: T, input: IProgressionAckWaitInput<T>): boolean {
+  const behind = input.behindOf(verdict);
+  return behind !== null && behind.length > 0;
 }
