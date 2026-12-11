@@ -335,13 +335,15 @@ M._load = function (request, ...rest) {
       return loaded.evaluateEntryRequest(input);
     } };
   }
-  if (/MatchHostRegistry\\.ts$/.test(request)) return { bootstrapMultiplayerServer: async () => {} };
-  if (/bindMultiplayerSocketConnection\\.ts$/.test(request)) return { bindMultiplayerSocketConnection: echo };
-  if (/bindCampaignSyncConnection\\.ts$/.test(request)) return { bindCampaignSyncConnection: echo };
-  if (/campaignSessionMembershipPort\\.ts$/.test(request)) return { createCampaignSessionMembershipPort: () => ({}) };
-  if (/campaignForceClaimPort\\.ts$/.test(request)) return { createCampaignForceClaimPort: () => ({}) };
-  if (/DurableMatchStore\\.ts$/.test(request)) return { clearStaleE2EFaultSentinels: () => 0 };
-  if (/persistence[\\\\/]SQLiteService\\.ts$/.test(request)) return { getSQLiteService: () => ({ initialize() {} }) };
+  if (/customServerRuntime\\.ts$/.test(request)) return {
+    bootstrapMultiplayerServer: async () => {},
+    bindMultiplayerSocketConnection: echo,
+    bindCampaignSyncConnection: echo,
+    createCampaignSessionMembershipPort: () => ({}),
+    createCampaignForceClaimPort: () => ({}),
+    clearStaleE2EFaultSentinels: () => 0,
+    getSQLiteService: () => ({ initialize() {} }),
+  };
   return realLoad.call(this, request, ...rest);
 };
 `;
