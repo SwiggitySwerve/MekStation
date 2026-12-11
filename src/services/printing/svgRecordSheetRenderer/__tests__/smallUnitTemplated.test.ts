@@ -26,6 +26,7 @@ import { PaperSize } from '@/types/printing';
 import { UnresolvedInfantryWeaponError } from '@/utils/construction/infantry/infantryWeaponResolver';
 
 import { renderBattleArmorSVG } from '../battleArmorRenderer';
+import { writeInfantryNotes } from '../infantry/notes';
 import { renderInfantrySVG } from '../infantryRenderer';
 import {
   CANONICAL_TEMPLATE_MARKER,
@@ -441,14 +442,46 @@ describe('infantry notes fit the notes box', () => {
   function expectInsideBox(
     lines: Awaited<ReturnType<typeof renderNotes>>['lines'],
   ) {
+    // One unit in from every edge: room for the browser's whole-pixel
+    // rounding of font ascent and descent at its render scale.
+    const { x, y, width, height } = NOTES_BOX;
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
-      expect(line.left).toBeGreaterThanOrEqual(NOTES_BOX.x);
-      expect(line.right).toBeLessThanOrEqual(NOTES_BOX.x + NOTES_BOX.width);
-      expect(line.top).toBeGreaterThanOrEqual(NOTES_BOX.y);
-      expect(line.bottom).toBeLessThanOrEqual(NOTES_BOX.y + NOTES_BOX.height);
+      expect(line.left).toBeGreaterThanOrEqual(x + 1);
+      expect(line.right).toBeLessThanOrEqual(x + width - 1);
+      expect(line.top).toBeGreaterThanOrEqual(y + 1);
+      expect(line.bottom).toBeLessThanOrEqual(y + height - 1 + 1e-9);
     }
   }
+
+  it('a mid-length reference takes the MegaMekLab (fontHeight + 1) step to 5.76', async () => {
+    // At 6.76 this would still wrap inside the box after a 0.25 shrink or two;
+    // PrintInfantry's estimate (height < (fontHeight + 1) * width / boxWidth)
+    // drops a whole point first, and the port follows it.
+    const mid = reason(
+      'no-such-weapon',
+      'Plasma Phaser Carbine Mk II Field Refit Davion Guards Pattern Republic Remnant Upgrade',
+    );
+    const notes = await renderNotes(withNotes(mid));
+    expect(notes.content).toBe(mid);
+    expectInsideBox(notes.lines);
+    expect(notes.fontSize).toBe(5.76);
+  });
+
+  it('keeps one unit of the box free above and below a single line', () => {
+    const doc = new DOMParser().parseFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg"><g><rect id="notes" x="0" y="0" width="110" height="9"/></g></svg>',
+      'image/svg+xml',
+    );
+    writeInfantryNotes(doc, ['Phaser']);
+    const text = doc.querySelector('text') as Element;
+    const size = Number(text.getAttribute('font-size'));
+    const baseline = Number(text.querySelector('tspan')?.getAttribute('y'));
+    // 6.76 needs a 7.57 line: too tall for the 7 units inside the margins.
+    expect(size).toBeLessThan(6.76);
+    expect(baseline - ASCENT * size).toBeGreaterThanOrEqual(1);
+    expect(baseline + DESCENT * size).toBeLessThanOrEqual(8);
+  });
 
   it('a short reference keeps MegaMekLab FONT_SIZE_MEDIUM 6.76', async () => {
     const short = reason('no-such-weapon', 'Phaser');
