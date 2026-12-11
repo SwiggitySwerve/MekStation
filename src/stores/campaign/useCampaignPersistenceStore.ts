@@ -25,6 +25,7 @@ import type {
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
 import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import {
@@ -720,7 +721,16 @@ async function putLiveCampaign(
         ...lifecycleRulesRequestHeaders(),
         ...coopRecordAuthHeaders(campaign),
       },
-      body: JSON.stringify({ envelope, baseVersion }),
+      // A co-op host names the log revision its campaign holds (2.3.61),
+      // which the live host records as what the saved row now includes.
+      body: JSON.stringify({
+        envelope,
+        baseVersion,
+        foldSequence:
+          campaign.coopSession?.mode === 'host'
+            ? heldCampaignHostFoldRevision(campaign.id)
+            : undefined,
+      }),
     },
   );
   if (response.status === 409) {
@@ -1001,12 +1011,15 @@ function loadCampaignAction(
 /**
  * With a `guard` (a guarded refresh) a false check stops the load before any
  * further write, status and error included, and maxima are staged, not saved.
+ * A commit `refresh` that reads the row this client already holds keeps any
+ * unsaved state it has (2.3.61).
  */
 async function runLoad(
   set: PersistenceSet,
   get: PersistenceGet,
   id: string,
   guard?: () => boolean,
+  refresh = false,
 ): Promise<boolean> {
   const current = guard ?? (() => true);
   {
@@ -1156,11 +1169,15 @@ async function runLoad(
       // The bridge excludes server installs. A timer from an earlier edit
       // must also be disarmed before record-loaded acknowledges this row.
       clearAutoSaveTimer();
+      // A commit refresh that read the row this client already holds (a
+      // snapshot-authority row, which a co-op command does not move)
+      // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
       dispatchSaveEvent(set, {
         type: 'record-loaded',
         campaignId: id,
         record: migrated,
         campaign: loadedCampaign,
+        keepsUnsaved: refresh && cacheStands,
       });
       // T1: migrate legacy session-keyed combat states once the roster is
       // restored; an ordinary edit after the load, so autosave persists it.
@@ -1613,7 +1630,7 @@ function refreshAfterCommittedCommandAction(
             generation === loadGeneration &&
             get().campaignId === campaignId;
         }
-        return runLoad(set, get, campaignId, context && current);
+        return runLoad(set, get, campaignId, context && current, true);
       })
       .then((adopted) => {
         // ...and owning it means handing it back when the read fails. A

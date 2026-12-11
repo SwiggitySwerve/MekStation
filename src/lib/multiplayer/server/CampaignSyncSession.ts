@@ -996,6 +996,10 @@ export class CampaignSyncSession {
    * reads it, and replacing the journal sequence with delivery-space
    * numbering is the deferral recorded in `campaignWireScopeBoundary`,
    * owned elsewhere. Narrowing the state does not touch it.
+   *
+   * `savedThrough` is the revision the campaign's saved row includes
+   * (2.3.61): a host whose row is behind `revision` reads "Unsaved
+   * changes" after the fold rather than "Saved".
    */
   private buildBaselineEvent(
     revision: number,
@@ -1024,6 +1028,7 @@ export class CampaignSyncSession {
         state: projection.state,
         matchId: this.matchId,
         revision,
+        savedThrough: this.host.savedThroughAt(revision),
       },
     });
   }
