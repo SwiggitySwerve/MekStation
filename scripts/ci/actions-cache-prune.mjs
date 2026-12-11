@@ -12,10 +12,25 @@
 // deleted (PR Cache Cleanup misses a close it was not triggered for).
 // Deletes only when PRUNE_LIVE is "true" (the workflow's go-live constant)
 // and --dry-run is absent; otherwise it lists and logs the same plan.
-// A run spends at most REQUEST_BUDGET API requests, below the GITHUB_TOKEN's
-// 1,000 an hour that other workflows share. Every delete stands alone and
-// each run plans afresh from a new listing, oldest first, so a run stopped
-// by the budget leaves no half-done state; the next run continues.
+// A run spends at most REQUEST_BUDGET (250) API requests, listing and retries
+// included: a quarter of the GITHUB_TOKEN's 1,000 an hour, which every
+// workflow in the repository shares (PR Checks' required Lint and Test
+// among them). About 370 entries a day are saved; 8 runs a day delete up to
+// ~245 each, so the ~1,200 backlog clears in about 5 runs. Every delete
+// stands alone and each run plans afresh from a new listing, oldest first,
+// so a stopped run leaves no half-done state; the next run continues.
+// A failed delete:
+// - 404: already gone (evicted, or PR Cache Cleanup); count it, go on.
+// - 429, or a rate limit (a message naming one, secondary included, or
+//   retry-after): stop cleanly, exit 0; other workflows spent the hour.
+// - 5xx: retry after RETRY_DELAYS_MS (each retry counts against the
+//   budget); if it persists, stop cleanly, exit 0: GitHub is having a bad
+//   time and the next run retries.
+// - 401 or 403 that is not a rate limit: stop at once and exit 1. The token
+//   cannot delete, every further request would fail the same way, and a
+//   red run gets someone to fix the permission.
+// - Anything else: log it, go on, exit 1 at the end.
+// Every stop logs how many planned deletions are left.
 // Usage: PRUNE_LIVE=true --repo <owner/name> [--dry-run]
 // Needs GH_TOKEN with actions:write (when live) and pull-requests:read.
 
@@ -25,7 +40,10 @@ import { ghRequest } from './pr-cache-cleanup.mjs';
 
 export const KEEP = 2;
 export const IDLE_HOURS = 24;
-export const REQUEST_BUDGET = 600;
+export const REQUEST_BUDGET = 250;
+// Worst case, every delete retried twice: 83 x 3 s of backoff plus 250 gh
+// calls at ~1 s stays inside the job's 10-minute timeout.
+export const RETRY_DELAYS_MS = [1000, 2000];
 
 /** The key minus what supersedes it: hashes and a trailing day or run id. */
 export function cacheFamily(key) {
@@ -85,12 +103,38 @@ export async function pruneCaches(
     now = Date.now(),
     log = console.log,
     warn = console.warn,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = {},
 ) {
   let requests = 0;
   const call = (...args) => {
     requests++;
     return request(...args);
+  };
+  // One delete under the error policy (header): its outcome, or why to stop.
+  const remove = async (id) => {
+    for (let attempt = 0; ; attempt++) {
+      if (requests >= budget) return { stop: 'budget' };
+      try {
+        await call(`repos/${repo}/actions/caches/${id}`, { method: 'DELETE' });
+        return { state: 'deleted' };
+      } catch (error) {
+        if (error.status === 404) return { state: 'gone' };
+        if (
+          error.status === 429 ||
+          /rate limit|retry-after/i.test(error.message)
+        )
+          return { stop: 'rate-limit' };
+        if (error.status === 401 || error.status === 403)
+          return { stop: 'permission', error };
+        if (error.status >= 500 && attempt < RETRY_DELAYS_MS.length) {
+          await sleep(RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        if (error.status >= 500) return { stop: 'server-error', error };
+        return { state: 'failed', error };
+      }
+    }
   };
   // Oldest first: an entry saved mid-listing lands on the last page, so a
   // page shift can hide only entries newer than every one already seen.
@@ -114,38 +158,28 @@ export async function pruneCaches(
       log(`Would delete ${entry}`);
       continue;
     }
-    if (requests >= budget) {
-      stopped = 'budget';
+    const { state, stop, error } = await remove(cache.id);
+    if (error) warn(`Could not delete ${entry}: ${error.message}`);
+    if (stop) {
+      stopped = stop;
       break;
     }
-    try {
-      await call(`repos/${repo}/actions/caches/${cache.id}`, {
-        method: 'DELETE',
-      });
-      outcome.set(cache.id, 'deleted');
-      log(`Deleted ${entry}`);
-    } catch (error) {
-      // 404: evicted, or deleted by PR Cache Cleanup, after the listing.
-      if (error.status === 404) {
-        outcome.set(cache.id, 'gone');
-        log(`Already gone ${entry}`);
-        continue;
-      }
-      // Other workflows spent the token's hour: stop as at the budget.
-      if (/rate limit/i.test(error.message)) {
-        stopped = 'rate-limit';
-        break;
-      }
-      outcome.set(cache.id, 'failed');
-      warn(`Could not delete ${entry}: ${error.message}`);
-    }
+    outcome.set(cache.id, state);
+    if (state !== 'failed')
+      log(`${state === 'deleted' ? 'Deleted' : 'Already gone'} ${entry}`);
   }
   const left = doomed.filter(({ cache }) => !outcome.has(cache.id)).length;
-  if (stopped)
+  if (stopped) {
+    const at = {
+      budget: `the request budget (${budget})`,
+      'rate-limit': 'the API rate limit',
+      'server-error': `a server error that persisted through ${RETRY_DELAYS_MS.length} retries`,
+      permission: 'a permission error (HTTP 401/403, not a rate limit)',
+    }[stopped];
     log(
-      `Stopped at the ${stopped === 'budget' ? `request budget (${budget})` : 'API rate limit'}` +
-        ` after ${requests} requests; ${left} planned deletion(s) left for the next run.`,
+      `Stopped at ${at} after ${requests} requests; ${left} planned deletion(s) left for the next run.`,
     );
+  }
   const families = new Map();
   const count = { kept: 0, deleted: 0, gone: 0, failed: 0 };
   for (const cache of caches) {
@@ -215,7 +249,7 @@ export async function runCli(argv, env, deps = {}) {
   );
   try {
     const result = await pruneCaches({ repo, dryRun: !live }, deps);
-    return result.failed ? 1 : 0;
+    return result.failed || result.stopped === 'permission' ? 1 : 0;
   } catch (e) {
     error(e.message);
     return 1;

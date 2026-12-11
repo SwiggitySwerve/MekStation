@@ -12,6 +12,7 @@ import {
   prNumber,
   pruneCaches,
   REQUEST_BUDGET,
+  RETRY_DELAYS_MS,
   runCli,
 } from './actions-cache-prune.mjs';
 
@@ -394,6 +395,53 @@ test('families are per ref: a PR entry never supersedes main, and closed PRs los
   ]);
 });
 
+test('families are per ref within one key family: a newer save on an open PR, another branch or a tag never supersedes main', () => {
+  const nextjs = (c) => `Linux-nextjs-22-${c.repeat(64)}`;
+  // A PR that changes the lockfile saves its own nextjs entry on its merge
+  // ref, newer than main's newest in the same family: main keeps its newest.
+  const mainOld = cache(nextjs('0'), {
+    created: NOW - 300 * HOUR,
+    accessed: NOW - 200 * HOUR,
+  });
+  const mainNewest = cache(nextjs('a'), {
+    created: NOW - 30 * HOUR,
+    accessed: NOW - 26 * HOUR,
+  });
+  const prNewer = cache(nextjs('b'), {
+    ref: 'refs/pull/77/merge',
+    created: NOW - HOUR,
+  });
+  assert.deepEqual(
+    deletedKeys([mainOld, mainNewest, prNewer], new Set(['77'])),
+    [nextjs('0')],
+  );
+  // A release branch keeps its own newest and is never a closed PR; a tag
+  // keeps its only entry even though both branch entries are newer.
+  const release = 'refs/heads/release-1.2';
+  const branchOld = cache(nextjs('1'), {
+    ref: release,
+    created: NOW - 50 * HOUR,
+    accessed: NOW - 40 * HOUR,
+  });
+  const branchNewest = cache(nextjs('2'), {
+    ref: release,
+    created: NOW - 5 * HOUR,
+  });
+  const tag = cache(nextjs('3'), {
+    ref: 'refs/tags/v1.2.0',
+    created: NOW - 500 * HOUR,
+    accessed: NOW - 500 * HOUR,
+  });
+  const plan = planPrune([branchOld, branchNewest, tag], {
+    now: NOW,
+    openPrs: new Set(),
+  });
+  assert.deepEqual(
+    plan.map(({ cache: c, reason }) => [c.ref, c.key, reason]),
+    [[release, nextjs('1'), 'superseded']],
+  );
+});
+
 test('Nightly B still restores the 2026-12-11 coverage snapshot, before and after it saves', () => {
   // The coverage job is unchanged; this pins that the prune keeps its newest.
   const coverage = NIGHTLY_B_KEY.replace(/20261211$/, '');
@@ -427,7 +475,10 @@ function fakeGh(caches, { open = [], failDelete = {} } = {}) {
     calls.push(`${method} ${endpoint}`);
     if (method === 'DELETE') {
       const id = Number(endpoint.split('/').pop());
-      const error = failDelete[id];
+      // An array scripts one error per attempt; a plain object fails every one.
+      const error = Array.isArray(failDelete[id])
+        ? failDelete[id].shift()
+        : failDelete[id];
       if (error) throw Object.assign(new Error(error.message), error);
       return null;
     }
@@ -607,6 +658,168 @@ test('404 counts as gone, a rate limit stops the run cleanly, a dry run deletes 
   assert.ok(!dry.calls.some((c) => c.startsWith('DELETE')));
 });
 
+// Five superseded npm entries, oldest first, and the family's newest.
+function errorPolicyListing() {
+  const doomed = [1, 2, 3, 4, 5].map((i) =>
+    cache(`Linux-npm-${String(i).repeat(64)}`, {
+      created: NOW - (100 - i) * HOUR,
+      accessed: NOW - (99 - i) * HOUR,
+    }),
+  );
+  return {
+    doomed,
+    listing: [
+      ...doomed,
+      cache(`Linux-npm-${'9'.repeat(64)}`, { created: NOW }),
+    ],
+  };
+}
+/** A live CLI run on the fake API; sleeps are recorded, not waited. */
+async function liveRun(gh) {
+  const lines = [];
+  const warnings = [];
+  const sleeps = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      log: (l) => lines.push(l),
+      warn: (l) => warnings.push(l),
+      error: () => {},
+      sleep: async (ms) => sleeps.push(ms),
+    },
+  );
+  const deletes = gh.calls.filter((c) => c.startsWith('DELETE')).length;
+  return { code, lines, warnings, sleeps, deletes };
+}
+
+test('error policy: a 401 or a 403 that is not a rate limit stops at once, logs what is left and exits 1', async (t) => {
+  for (const [status, message] of [
+    [403, 'gh: Resource not accessible by integration (HTTP 403)'],
+    [401, 'gh: Bad credentials (HTTP 401)'],
+  ])
+    await t.test(`HTTP ${status}`, async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, {
+        failDelete: { [doomed[1].id]: { status, message } },
+      });
+      const run = await liveRun(gh);
+      // The first delete went through; the second failed and nothing after
+      // it was tried, so the run spends no more of the shared token budget.
+      assert.equal(run.deletes, 2);
+      assert.equal(run.code, 1, 'a permission failure turns the run red');
+      assert.ok(
+        run.lines.includes(
+          'Stopped at a permission error (HTTP 401/403, not a rate limit) after 4 requests; 4 planned deletion(s) left for the next run.',
+        ),
+        run.lines.join('\n'),
+      );
+      assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
+    });
+});
+
+test('error policy: a 429 or a secondary rate limit stops cleanly, logs what is left and exits 0', async (t) => {
+  for (const error of [
+    { status: 429, message: 'gh: Too Many Requests (HTTP 429)' },
+    {
+      status: 403,
+      message:
+        'gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)',
+    },
+    { status: 403, message: 'gh: Forbidden, retry-after: 60 (HTTP 403)' },
+  ])
+    await t.test(error.message, async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, { failDelete: { [doomed[0].id]: error } });
+      const run = await liveRun(gh);
+      assert.equal(run.deletes, 1);
+      assert.equal(run.code, 0);
+      assert.ok(
+        run.lines.includes(
+          'Stopped at the API rate limit after 3 requests; 5 planned deletion(s) left for the next run.',
+        ),
+        run.lines.join('\n'),
+      );
+      assert.deepEqual(run.sleeps, []);
+    });
+});
+
+const serverError = { status: 502, message: 'gh: Server Error (HTTP 502)' };
+
+test('error policy: a 5xx is retried after a short backoff, and the run carries on', async () => {
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: [serverError] },
+  });
+  const run = await liveRun(gh);
+  assert.equal(run.deletes, 6);
+  assert.deepEqual(run.sleeps, [1000]);
+  assert.equal(run.code, 0);
+  assert.equal(
+    run.lines.at(-1),
+    '6 listed; deleted 5, kept 1, 0 already gone, 0 failed.',
+  );
+});
+
+test('error policy: a 5xx that persists through the retries stops cleanly, logs what is left and exits 0', async () => {
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, { failDelete: { [doomed[1].id]: serverError } });
+  const run = await liveRun(gh);
+  // One delete, then the second entry's first try and both retries.
+  assert.equal(run.deletes, 4);
+  assert.deepEqual(run.sleeps, [1000, 2000]);
+  assert.equal(run.code, 0);
+  assert.ok(
+    run.lines.includes(
+      'Stopped at a server error that persisted through 2 retries after 6 requests; 4 planned deletion(s) left for the next run.',
+    ),
+    run.lines.join('\n'),
+  );
+  assert.ok(run.warnings.some((w) => w.endsWith(`: ${serverError.message}`)));
+});
+
+test('error policy: every 5xx retry counts against the request budget', async () => {
+  // Room for two requests after the listing: a 502 and its retry use both.
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: [serverError] },
+  });
+  const result = await pruneCaches(
+    { repo: REPO, budget: 4 },
+    { request: gh.request, now: NOW, ...quiet, sleep: async () => {} },
+  );
+  assert.equal(gh.calls.filter((c) => c.startsWith('DELETE')).length, 2);
+  assert.deepEqual(
+    [
+      result.stopped,
+      result.requests,
+      result.deleted,
+      result.failed,
+      result.left,
+    ],
+    ['budget', 4, 1, 0, 4],
+  );
+});
+
+test('error policy: any other failure is logged, the run goes on, and it exits 1', async () => {
+  const { doomed, listing } = errorPolicyListing();
+  const message = 'gh: Validation Failed (HTTP 422)';
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: { status: 422, message } },
+  });
+  const run = await liveRun(gh);
+  assert.equal(run.deletes, 5);
+  assert.deepEqual(run.sleeps, []);
+  assert.equal(run.code, 1);
+  assert.equal(
+    run.lines.at(-1),
+    '6 listed; deleted 4, kept 1, 0 already gone, 1 failed.',
+  );
+  assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
+});
+
 test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
   const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
   const text = fs.readFileSync(file, 'utf8');
@@ -776,8 +989,10 @@ test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or
     }
 });
 
-test('budget: a live run stops cleanly at the request budget, exits 0, and the next run resumes', async () => {
-  assert.ok(REQUEST_BUDGET < 1000, 'below the token budget of 1,000 an hour');
+test('budget: a live run stops cleanly at 250 requests, exits 0, and later runs resume until done', async () => {
+  // A quarter of the GITHUB_TOKEN's 1,000 requests an hour, which every
+  // workflow in the repository shares; raising it is a reviewed change here.
+  assert.equal(REQUEST_BUDGET, 250);
   const all = seeds(700);
   const newest = all.at(-1);
   const gh = liveGh(all);
@@ -796,30 +1011,55 @@ test('budget: a live run stops cleanly at the request budget, exits 0, and the n
     );
     return { code, lines };
   };
-  // Run 1: 8 listing pages and 1 PR page, then deletes up to the budget.
+  // Run 1: 8 listing pages and 1 PR page, then 241 deletes.
   const first = await run();
   assert.equal(first.code, 0);
-  const firstDeletes = REQUEST_BUDGET - 9;
-  assert.equal(gh.state.deletes, firstDeletes);
+  assert.equal(gh.state.deletes, 241);
   assert.ok(
     first.lines.includes(
-      `Stopped at the request budget (${REQUEST_BUDGET}) after ${REQUEST_BUDGET} requests; ${700 - firstDeletes} planned deletion(s) left for the next run.`,
+      'Stopped at the request budget (250) after 250 requests; 459 planned deletion(s) left for the next run.',
     ),
   );
   // Oldest first, and the family's newest is never touched mid-way.
   assert.deepEqual(
     gh.state.caches.map((c) => c.id),
-    all.slice(firstDeletes).map((c) => c.id),
+    all.slice(241).map((c) => c.id),
   );
-  // Run 2 plans afresh from the new listing and finishes.
+  // Run 2 plans afresh from the shorter listing (5 + 1 pages).
   const second = await run();
   assert.equal(second.code, 0);
-  assert.equal(gh.state.deletes, 700);
-  assert.ok(!second.lines.some((l) => l.startsWith('Stopped')));
-  assert.deepEqual(gh.state.caches, [newest]);
-  // Run 3 has nothing left to do: idempotent.
+  assert.equal(gh.state.deletes, 241 + 244);
+  assert.ok(
+    second.lines.includes(
+      'Stopped at the request budget (250) after 250 requests; 215 planned deletion(s) left for the next run.',
+    ),
+  );
+  // Run 3 finishes.
   const third = await run();
   assert.equal(third.code, 0);
   assert.equal(gh.state.deletes, 700);
+  assert.ok(!third.lines.some((l) => l.startsWith('Stopped')));
   assert.deepEqual(gh.state.caches, [newest]);
+  // Run 4 has nothing left to do: idempotent.
+  const fourth = await run();
+  assert.equal(fourth.code, 0);
+  assert.equal(gh.state.deletes, 700);
+  assert.deepEqual(gh.state.caches, [newest]);
+});
+
+test('budget: a full run fits the job timeout even if every delete needs both 5xx retries', () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const timeout = Object.values(workflow.jobs)[0]['timeout-minutes'] * 60e3;
+  // gh api takes ~0.8 s a call on a Windows desktop; count 1 s.
+  const calls = REQUEST_BUDGET * 1000;
+  const backoff =
+    Math.floor(REQUEST_BUDGET / (RETRY_DELAYS_MS.length + 1)) *
+    RETRY_DELAYS_MS.reduce((sum, ms) => sum + ms, 0);
+  assert.equal(calls + backoff, 499e3);
+  assert.ok(calls + backoff < timeout, `${calls + backoff} ms of ${timeout}`);
 });
