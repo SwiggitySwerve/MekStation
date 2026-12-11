@@ -1693,6 +1693,13 @@ Existing string armor behavior and unknown-code fallback SHALL remain unchanged.
 - **THEN** native armor codes 3 and 16 SHALL retain reflective and ferro-lamellor valuation
 - **AND** final BV SHALL be 2181, 2270, 2376, 2708, 1690, 2404 and 1126 respectively
 
+#### Scenario: Native vehicle stealth aerospace armor
+
+- **GIVEN** the twelve pinned fighter and conventional-fighter sources with native armor code 22, including Yun Y-2
+- **WHEN** their raw BLK units enter the unified BV dispatcher
+- **THEN** code 22 SHALL resolve to stealth armor and add the 0.3 stealth type modifier
+- **AND** Yun Y-2's final BV SHALL be 953, and every other code-22 aircraft SHALL equal its pinned Java BV
+
 #### Scenario: Native targeting-computer capability survives registry resolution
 
 - **GIVEN** IS and Clan targeting computers, including native Omni spellings
