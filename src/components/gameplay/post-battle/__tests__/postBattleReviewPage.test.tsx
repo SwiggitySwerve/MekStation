@@ -257,4 +257,31 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     expect(store.getState().reviewReady('match-001')).toBe(true);
     expect(requests).toEqual(['GET /api/pilots']);
   });
+
+  it('Retry with the vault still unloaded waits for the load, then applies and navigates (2.3.85 DN1)', async () => {
+    seedUnloadedVault(500);
+    render(<PostBattleReviewPage />);
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+    const retry = await screen.findByTestId('retry-application-cta');
+    expect(usePilotStore.getState().vaultLoaded).toBe(false);
+
+    // The pilot API is back: the retry has to load the vault (async) first.
+    mockPilotApi(200);
+    fireEvent.click(retry);
+    expect(retry).toHaveTextContent('Retrying…');
+
+    await waitFor(() =>
+      expect(routerPush).toHaveBeenCalledWith(
+        expect.stringContaining('pendingBattle=match-001'),
+      ),
+    );
+    expect(screen.queryByText('Retrying…')).not.toBeInTheDocument();
+    expect(missions()).toBe(1);
+    expect(records()).toEqual(['match-001']);
+    expect(requests).toEqual([
+      'GET /api/pilots',
+      'GET /api/pilots',
+      `PUT /api/pilots/${PILOT}`,
+    ]);
+  });
 });
