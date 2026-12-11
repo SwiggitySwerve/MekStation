@@ -48,6 +48,8 @@ export interface ExportSession {
   readonly tabId: string;
   readonly data: IExportableUnit;
   readonly seq: number;
+  /** A sign is in flight or a signed bundle awaits the user. */
+  readonly keepOpen: boolean;
 }
 
 interface UseMultiUnitTabsControllerResult {
@@ -77,6 +79,7 @@ interface UseMultiUnitTabsControllerResult {
   closeLoadDialog: () => void;
   openExportDialog: () => void;
   closeExportDialog: () => void;
+  setExportKeepOpen: (keepOpen: boolean) => void;
   openImportDialog: () => void;
   closeImportDialog: () => void;
   openSaveDialog: () => void;
@@ -217,7 +220,9 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   } = useSavedHistoryDialog(getTabById, activeTabId);
   useEffect(() => {
     closeHistoryDialog();
-    setExportSession(null);
+    // The session belongs to the unit it was opened for: a tab change ends
+    // it unless ending it would lose a sign in flight or a signed bundle.
+    setExportSession((current) => (current?.keepOpen ? current : null));
   }, [activeTabId, closeHistoryDialog]);
 
   const activeTab = useMemo(
@@ -352,11 +357,20 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
       return;
     }
     exportSeqRef.current += 1;
-    setExportSession({ tabId: activeTabId, data, seq: exportSeqRef.current });
+    const seq = exportSeqRef.current;
+    setExportSession({ tabId: activeTabId, data, seq, keepOpen: false });
   }, [activeTabId]);
 
   const closeExportDialog = useCallback(() => {
     setExportSession(null);
+  }, []);
+
+  const setExportKeepOpen = useCallback((keepOpen: boolean) => {
+    setExportSession((current) =>
+      current && current.keepOpen !== keepOpen
+        ? { ...current, keepOpen }
+        : current,
+    );
   }, []);
 
   const openImportDialog = useCallback(() => {
@@ -405,6 +419,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     closeLoadDialog,
     openExportDialog,
     closeExportDialog,
+    setExportKeepOpen,
     openImportDialog,
     closeImportDialog,
     openSaveDialog,
