@@ -34,6 +34,7 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IGameEvent } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
 interface IViewerState {
@@ -109,7 +110,7 @@ function useReplayViewer(): ReplayViewerController {
     async function loadEvents(entry: IReplayManifestEntry): Promise<void> {
       try {
         const res = await fetch(
-          `/api/replay-library/${entry.replaySource}/${entry.id}`,
+          `/api/replay-library/${entry.replaySource}/${entry.id}?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
         );
         // Replay-safety PR 20: a 422 REPLAY_HISTORY_BLOCKED is the typed
         // blocked-history state, not a generic failure - render the

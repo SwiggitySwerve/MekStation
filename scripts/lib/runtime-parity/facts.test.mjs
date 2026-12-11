@@ -71,6 +71,9 @@ const reopenRow = (over = {}) => ({
     },
     loadedMountLosses: [],
     saveLoss: saveLoss(),
+    documentLosses: [],
+    saveDrift: [],
+    viewDrift: [],
     ...over,
   },
 });
@@ -306,6 +309,40 @@ test('set facts are sorted, duplicate-free triples; mismatch cells are tagged by
   assert.deepEqual(
     reopenFacts(reordered, ref()).facts.loadedMountLosses,
     facts.loadedMountLosses,
+  );
+});
+
+test('the save lens laws are set facts of `<change>:<path>` members, sorted', () => {
+  assert.equal(FACT_DEFS.reopen.documentLosses, 'set');
+  assert.equal(FACT_DEFS.reopen.saveDrift, 'set');
+  assert.equal(FACT_DEFS.reopen.viewDrift, 'set');
+  const facts = reopenFacts(
+    reopenRow({
+      documentLosses: [
+        { path: 'fluff.overview', change: 'lost' },
+        { path: 'armor.type', change: 'changed' },
+      ],
+      saveDrift: [{ path: 'movement.enhancements[]', change: 'added' }],
+      viewDrift: [{ path: 'equipment[]', change: 'changed' }],
+    }),
+    ref(),
+  ).facts;
+  assert.deepEqual(facts.documentLosses, [
+    'changed:armor.type',
+    'lost:fluff.overview',
+  ]);
+  assert.deepEqual(facts.saveDrift, ['added:movement.enhancements[]']);
+  assert.deepEqual(facts.viewDrift, ['changed:equipment[]']);
+  const clean = reopenFacts(reopenRow(), ref()).facts;
+  assert.deepEqual(
+    [clean.documentLosses, clean.saveDrift, clean.viewDrift],
+    [[], [], []],
+  );
+  // An error row knows none of them.
+  const unknown = reopenFacts(error('reopen'), ref()).facts;
+  assert.deepEqual(
+    [unknown.documentLosses, unknown.saveDrift, unknown.viewDrift],
+    [null, null, null],
   );
 });
 

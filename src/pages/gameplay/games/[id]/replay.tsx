@@ -43,6 +43,10 @@ import {
   useSharedReplayPlayer,
 } from '@/hooks/replay';
 import { EventCategory } from '@/types/events';
+import {
+  readLogReplayFidelityVersion,
+  REPLAY_FIDELITY_READER_MAX_QUERY,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
 const EMPTY_REDUCERS: ReducerMap<Record<string, unknown>> = {};
 
@@ -232,12 +236,17 @@ export default function GameReplayPage(): React.ReactElement {
     matchLogRequestPending.current = true;
     setMatchLogLoadState('loading');
     setPersistedEvents(null);
-    void fetch(`/api/matches/${encodeURIComponent(gameId)}`)
+    void fetch(
+      `/api/matches/${encodeURIComponent(gameId)}?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
+    )
       .then(async (res) => {
         if (cancelled) return;
         if (res.ok) {
           const report = (await res.json()) as IPostBattleReport;
           if (cancelled) return;
+          // D-8: a log above this build's reader max throws into the
+          // existing load-failure branch before any replay state exists.
+          readLogReplayFidelityVersion(report.log);
           setPersistedEvents(report.log);
           setMatchLogLoadState('loaded');
           return;

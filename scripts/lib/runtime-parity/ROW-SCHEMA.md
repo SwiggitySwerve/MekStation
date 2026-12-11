@@ -71,6 +71,14 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   the cells owned by the row's added and changed mounts equals `expectedCells` (the caller's cells, for example one bucket's lost cells from
   the BEFORE run) and no cell has two owners. `ownedCellList(row)` lists the owned cells with their owning entry. The compare tool does no
   second ownership computation.
+- The save lens laws (`lens-laws.cjs`, the one owner; leaves compared through `document-leaves.cjs` with no default elision
+  and no vocabulary normalisation; only `id` is exempt). s is the committed source, d1 what the save dialog's writer
+  (`serializeCustomLibraryState`) wrote, d2 the same writer on the reopened unit, and v the loaded view:
+  - `documentLosses[]` (L1, `{path, change: lost|changed}`): source leaves d1 lost or changed. Keys only d1 has are allowed;
+    `criticalSlots` and `equipment` are left to the cell and mount fields above.
+  - `saveDrift[]` (L2, `{path, change: lost|changed|added}`): every leaf where d2 differs from d1.
+  - `viewDrift[]` (L3, the same shape): every leaf where the reopened view's `getEditorDraftFingerprint` differs from v's.
+  - `validateRow` checks each is sorted by unique path and names no exempt key.
 - A mount view is `{equipmentId, category?, techBase?, location?, slots?, splitSlots?, spreadSlots?, isRearMounted?, isOmniPodMounted?, weight?, criticalSlots?, heat?}`;
   the editor-only `instanceId` is excluded, and absent facts stay absent.
 
@@ -172,6 +180,7 @@ names the Node version on both sides.
 | notice-residual equality                                                    | `reopen.noticeResidual`                                                        |
 | token changes                                                               | `reopen.tokenChanges` (and inside `rawIdentityLosses`)                         |
 | changed and added loaded mounts                                             | `reopen.changedLoadedMounts`, `reopen.addedLoadedMounts`                       |
+| save lens laws L1-L3                                                        | `reopen.documentLosses`, `reopen.saveDrift`, `reopen.viewDrift`                |
 | run provenance: Node version, repo SHA, platform, reference/manifest hashes | run receipt, not rows                                                          |
 | no run-varying values, no normalisation fields                              | every object is `strict`; unknown keys are rejected; `rows.test.mjs` proves it |
 

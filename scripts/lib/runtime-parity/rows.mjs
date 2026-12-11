@@ -13,6 +13,8 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 
+import { canonicalJson, isUnderKey } from './document-leaves.cjs';
+import { LAW_EXEMPT_KEYS } from './lens-laws.cjs';
 import {
   noSaveLossConfirmation,
   noSaveLossConfirmationAfter,
@@ -21,6 +23,9 @@ import {
   saveLossSchema,
 } from './save-loss.mjs';
 import { isEditorOwned } from './vehicle-document.mjs';
+
+// Canonical JSON has one owner, document-leaves.cjs (loadable by the Jest capture too); rows re-export it.
+export { canonicalJson };
 
 export const ROW_SCHEMA_VERSION = 1;
 
@@ -196,6 +201,12 @@ const noticeEntry = cell.extend({
 const saveLoss = saveLossSchema(noticeEntry, 'noticeBefore');
 const saveLossAfter = saveLossSchema(noticeEntry, 'noticeAfter');
 
+/** A leaf path two documents disagree on: lost from, changed in, or added to the second. */
+const lawDifference = z.strictObject({
+  path: text,
+  change: z.enum(['lost', 'changed', 'added']),
+});
+
 const reopenBlock = z.strictObject({
   before: reopenObservation,
   after: reopenObservation,
@@ -241,6 +252,18 @@ const reopenBlock = z.strictObject({
   saveLoss,
   /** The same facts on the reopened (AFTER) store, for a cold-reopen headline. */
   saveLossAfter,
+  /**
+   * The save lens laws (lens-laws.cjs, the one owner); each list is sorted by unique path and never names an exempt
+   * key. L1: source leaves the saved document lost or changed (criticalSlots and equipment are the cell and mount
+   * fields above).
+   */
+  documentLosses: z.array(
+    z.strictObject({ path: text, change: z.enum(['lost', 'changed']) }),
+  ),
+  /** L2: leaves where saving the reopened unit again differs from the first save. */
+  saveDrift: z.array(lawDifference),
+  /** L3: leaves where the reopened editor view's draft fingerprint differs from the loaded one's. */
+  viewDrift: z.array(lawDifference),
 });
 
 /**
@@ -578,6 +601,15 @@ function crossChecks(row) {
     row.family === 'battlemechs'
   ) {
     const r = row.reopen;
+    for (const law of ['documentLosses', 'saveDrift', 'viewDrift']) {
+      if (!strictlySorted(r[law].map((d) => d.path)))
+        problems.push(`${law} is not sorted by unique path`);
+      const exempt = r[law].filter((d) => isUnderKey(d.path, LAW_EXEMPT_KEYS));
+      if (exempt.length)
+        problems.push(
+          `${law} lists exempt key(s): ${exempt.map((d) => d.path).join(', ')}`,
+        );
+    }
     const n = r.noticeResidual;
     if (n.equal !== (n.noticeOnly.length === 0 && n.roundTripOnly.length === 0))
       problems.push(
@@ -644,24 +676,6 @@ export function validateRow(row) {
       `Invalid row ${row.family}/${row.path}: ${problems.join('; ')}`,
     );
   return parsed.data;
-}
-
-/** Sorted keys, undefined dropped, non-finite numbers rejected. Matches the scratch harnesses' canonical(). */
-export function canonicalJson(value) {
-  const walk = (v) => {
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === 'object')
-      return Object.fromEntries(
-        Object.keys(v)
-          .sort()
-          .filter((k) => v[k] !== undefined)
-          .map((k) => [k, walk(v[k])]),
-      );
-    if (typeof v === 'number' && !Number.isFinite(v))
-      throw new Error('Non-finite number in row');
-    return v;
-  };
-  return JSON.stringify(walk(value));
 }
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);

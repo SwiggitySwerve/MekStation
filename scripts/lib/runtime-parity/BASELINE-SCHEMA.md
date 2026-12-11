@@ -72,6 +72,9 @@ which is not a regression of the sheet. `previewEqualsStatus` (true -> false) is
 | `rawIdentityLosses`        | set      | every lost or rewritten source cell, unfiltered                                                                                                             |
 | `loadedMountLosses`        | set      | loaded mounts no reopened mount accounts for, as canonical JSON (sorted keys)                                                                               |
 | `reopenValid`              | bool     | validity after reopen is `valid` (valid at load -> invalid after reopen is the regression)                                                                  |
+| `documentLosses`           | set      | L1 `lost:<path>`/`changed:<path>`: source leaves the save lost or changed (`criticalSlots`/`equipment` are the cell/mount facts)                            |
+| `saveDrift`                | set      | L2 `lost:`/`changed:`/`added:<path>`: leaves where saving the reopened unit again differs from the first save                                               |
+| `viewDrift`                | set      | L3, same members: leaves where the reopened editor view's draft fingerprint differs from the loaded view's                                                  |
 
 ### Families
 

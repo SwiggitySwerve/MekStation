@@ -1,10 +1,12 @@
 # Runtime round trip (reopen = load after save)
 
 Measures what the app computes for every committed BattleMech before and after a real, cold save: the real canonical
-open, the shared status-bar observation (**before**), serialize, a cold SQLite save through `UnitRepository`, the real
+open, the shared status-bar observation (**before**), serialize with the save dialog's writer (`serializeCustomLibraryState`,
+which owns the era), a cold SQLite save through `UnitRepository`, the real
 loader on what comes back from disk, a fresh unit store and the same observation (**after**). Rows carry both ends, the
 lost source cells, the notice-residual equality, token changes and the changed, lost and added loaded mounts with the cells
-they own (`scripts/lib/runtime-parity/ROW-SCHEMA.md`).
+they own, and the save lens laws L1-L3 (`documentLosses`, `saveDrift`, `viewDrift`; `scripts/lib/runtime-parity/lens-laws.cjs`)
+(`scripts/lib/runtime-parity/ROW-SCHEMA.md`).
 
 ```sh
 node scripts/runtime-roundtrip/run.mjs --out <dir> [--sources <dir>] [--mekfiles <dir>] [--units a,b] [--runs 2] [--sequential | --concurrent] [--shards N]

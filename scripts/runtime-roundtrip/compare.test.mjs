@@ -55,6 +55,9 @@ const record = (id, load, reopen) => ({
   loadedMountLosses: [],
   changedLoadedMounts: [],
   addedLoadedMounts: [],
+  documentLosses: [],
+  saveDrift: [],
+  viewDrift: [],
   saveLoss: {
     settled: true,
     lossTrackingUnknown: false,

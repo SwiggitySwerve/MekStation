@@ -127,6 +127,9 @@ const reopenRow = (unitId, overrides = {}) => ({
     loadedMountLosses: [],
     changedLoadedMounts: [],
     addedLoadedMounts: [],
+    documentLosses: [],
+    saveDrift: [],
+    viewDrift: [],
     ...overrides,
   },
 });
@@ -141,6 +144,38 @@ test('valid load, reopen and error rows pass', () => {
     status: 'error',
     error: { stage: 'load', name: 'Error', message: 'boom' },
   });
+});
+
+test('the save lens law lists are required, sorted by unique path, and never name the exempt id', () => {
+  const drift = (path, change = 'changed') => ({ path, change });
+  validateRow(
+    reopenRow('l', {
+      documentLosses: [drift('armor.type'), drift('fluff.overview', 'lost')],
+      saveDrift: [drift('movement.enhancements[]', 'added')],
+      viewDrift: [drift('equipment[]')],
+    }),
+  );
+  for (const law of ['documentLosses', 'saveDrift', 'viewDrift']) {
+    assert.throws(() => validateRow(reopenRow('l', { [law]: undefined })));
+    assert.throws(
+      () => validateRow(reopenRow('l', { [law]: [drift('b'), drift('a')] })),
+      new RegExp(`${law} is not sorted by unique path`),
+    );
+    assert.throws(
+      () => validateRow(reopenRow('l', { [law]: [drift('a'), drift('a')] })),
+      new RegExp(`${law} is not sorted by unique path`),
+    );
+    assert.throws(
+      () => validateRow(reopenRow('l', { [law]: [drift('id')] })),
+      new RegExp(`${law} lists exempt key\\(s\\): id`),
+    );
+  }
+  // L1 never reports an addition: keys only the save has are allowed.
+  assert.throws(() =>
+    validateRow(
+      reopenRow('l', { documentLosses: [drift('variant', 'added')] }),
+    ),
+  );
 });
 
 test('saveLoss carries the dialog inputs, and confirmation is their predicate', () => {
