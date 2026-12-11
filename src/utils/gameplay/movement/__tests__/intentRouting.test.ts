@@ -247,6 +247,41 @@ describe('routeLeg — agrees with the projected envelope', () => {
       }).valid,
     ).toBe(true);
   });
+
+  it('the first click of a move routes a Run whose first step enters water', () => {
+    // Walk 2 cannot pay for the water hex, so only a Run reaches north(2), and
+    // only because the composer marks its first leg as the move's first step.
+    const grid = setHex(clearGrid(), northHex(1), TerrainType.Water);
+    const unit = makeUnitAtOrigin();
+    const capability: IMovementCapability = { walkMP: 2, runMP: 5, jumpMP: 0 };
+
+    const click = resolveWaypointClick({
+      intent: INITIAL_MOVEMENT_INTENT_STATE,
+      unit,
+      unitId: unit.id,
+      capability,
+      grid,
+      budgetContext: { capability, currentHeat: 0 },
+      clickedHex: northHex(2),
+      routeCache: new Map<string, ILocomotionLeg | null>(),
+    });
+
+    expect(click).toMatchObject({
+      kind: 'append',
+      leg: { path: [northHex(1), northHex(2)] },
+    });
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: northHex(2),
+        facing: Facing.North,
+        movementType: MovementType.Run,
+        capability,
+        path: [{ q: 0, r: 0 }, northHex(1), northHex(2)],
+      }).valid,
+    ).toBe(true);
+  });
 });
 
 // MegaMek's first step is the first step of the whole move
