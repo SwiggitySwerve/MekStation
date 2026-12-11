@@ -155,6 +155,55 @@ describe('server runtime bundle graph guard', () => {
       1,
       'require?.()',
     ],
+    // Any other reach for module gets to module.require the same way.
+    [
+      '(module as any).require',
+      "export default (module as any).require('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      "(module as any)['require']",
+      "export default (module as any)['require']('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      '(module).require',
+      "export default (module).require('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      'module!.require',
+      "export default module!.require('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      'an alias of module',
+      "const m = module;\nexport default m.require('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      'module.parent.require',
+      "export default module.parent.require('./d/a');",
+      1,
+      'module as a value',
+    ],
+    [
+      'process.mainModule.require',
+      "export default process.mainModule.require('./d/a');",
+      1,
+      'process.mainModule',
+    ],
+    [
+      "process.mainModule['require']",
+      "export default process.mainModule['require']('./d/a');",
+      1,
+      'process.mainModule',
+    ],
   ])(
     'refuses %s, naming the file, line and construct',
     (_, entry, line, construct) => {
@@ -205,8 +254,8 @@ describe('server runtime bundle graph guard', () => {
           'const strings = ["require(x)", \'__dirname\', `__filename require.resolve(name)`];',
           '// require(name) __dirname',
           '/* import(name)\n   __filename */',
-          'const member = { require: 1, __dirname: 2, __filename: 3 };',
-          'export default [fs, local, tagged, strings, member.require, member.__dirname];',
+          'const member = { require: 1, __dirname: 2, __filename: 3, module: 4 };',
+          'export default [fs, local, tagged, strings, member.require, member.__dirname, member.module];',
         ].join('\n'),
         'd/a.ts': 'export const a = 1;',
       }),

@@ -49,6 +49,27 @@ function specifierKind(node) {
   return 'non-literal';
 }
 
+// The member name of a property access, or of an element access with a
+// literal key; otherwise undefined.
+function memberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (
+    ts.isElementAccessExpression(node) &&
+    ts.isStringLiteralLike(node.argumentExpression)
+  ) {
+    return node.argumentExpression.text;
+  }
+  return undefined;
+}
+
+function isModuleRequire(node) {
+  return (
+    memberName(node) === 'require' &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'module'
+  );
+}
+
 // The refused construct at node, or null. Only references count: comments and
 // strings are not nodes, and type positions are erased before bundling.
 function constructAt(node) {
@@ -69,25 +90,20 @@ function constructAt(node) {
     }
     return null;
   }
-  // module.require and module['require'] stay unbundled, literal or not, and
-  // resolve against the bundle's own module.
-  if (
-    (ts.isPropertyAccessExpression(node) ||
-      ts.isElementAccessExpression(node)) &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === 'module' &&
-    (ts.isPropertyAccessExpression(node)
-      ? node.name.text === 'require'
-      : ts.isStringLiteralLike(node.argumentExpression) &&
-        node.argumentExpression.text === 'require')
-  ) {
-    return 'module.require';
-  }
+  // module.require, module['require'] and process.mainModule.require stay
+  // unbundled, literal or not, and resolve against a module of the bundle's.
+  if (isModuleRequire(node)) return 'module.require';
+  if (memberName(node) === 'mainModule') return 'process.mainModule';
   if (!ts.isIdentifier(node)) return null;
   const { parent } = node;
   if (MEMBER_NAME_PARENTS.has(parent.kind) && parent.name === node) return null;
   if (ts.isQualifiedName(parent) && parent.right === node) return null;
   if (node.text === '__dirname' || node.text === '__filename') return node.text;
+  // Any other module reference (a cast, parentheses, !, an alias, a computed
+  // key, module.parent) reaches module.require the same way.
+  if (node.text === 'module') {
+    return isModuleRequire(parent) ? null : 'module as a value';
+  }
   if (node.text !== 'require') return null;
   if (ts.isCallExpression(parent) && parent.expression === node) return null;
   // Even a literal: it resolves from server-runtime/, not the source file.
@@ -125,7 +141,8 @@ function findInFile(file, text) {
  * Refuse a server bundle graph that uses a construct esbuild bundles without a
  * warning but whose meaning changes in server-runtime/*.cjs: a non-literal
  * require or import() (resolved at run time from server-runtime/), require?.(),
- * module.require, require.resolve or require as a value (the same), and
+ * module.require, module as a value, process.mainModule, require.resolve or
+ * require as a value (the same), and
  * __dirname/__filename (server-runtime/, not the source file's directory).
  * Scans only the bundles' own inputs, so code outside the server bundle may
  * use them. Also refuses a stale allowlist entry, which would otherwise
