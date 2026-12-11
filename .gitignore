@@ -90,6 +90,7 @@ scripts/**
 !scripts/playwright/**
 !scripts/qc/
 !scripts/qc/**
+!scripts/release/
 !scripts/ci/
 !scripts/ci/**
 !scripts/perf/
