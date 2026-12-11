@@ -170,6 +170,7 @@
     "[chromium] › seam-fresh-construction-no-instant-defeat.spec.ts › Fresh Construction No-Instant-Defeat Trust Anchor › seeded construction yields distinct identities, no instant defeat, and same-seed marker equality": 22622,
     "[chromium] › seam-roster-materialization-handoff.spec.ts › Roster Materialization Handoff Trust Anchor › full roster selection reaches pre-battle intact, verified at both the DOM and data layer": 12745,
     "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › blocks indirect fire against airborne aerospace in browser": 4862,
+    "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › hides elevation badges below the readability zoom in browser": 5253,
     "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › isometric pointer and touch camera smoke @mobile-touch › keeps pan and touch rotation on the shared isometric projection surface": 7072,
     "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › keeps top-down elevation badges readable on a large board in browser": 22545,
     "[chromium] › tactical-map-visual-smoke.spec.ts › Tactical map visual smoke @smoke @game › keeps visible targets attackable on mixed same-hex fog contacts in browser": 3714,
