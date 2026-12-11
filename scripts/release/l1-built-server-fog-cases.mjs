@@ -1,4 +1,6 @@
 /** L1-SMOKE-B fog-on refusal rows; real HTTP and WebSocket only, no mock. Imports A1/FP read-only. */
+// Amended 2026-12-10 (W1.2-l1proofrot): the fog-off watcher socket is cut by the stop (10e4c53d0 releases a seat on
+// a graceful close), and after the flip restart both watchers register again once 1cefff1b8's sweep has run.
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -6,7 +8,10 @@ import {
   issueIdentity,
   openSocket,
 } from './l1-built-server-socket-cases.mjs';
-import { provision } from './l1-built-server-spectator-context.mjs';
+import {
+  provision,
+  registerAgain,
+} from './l1-built-server-spectator-context.mjs';
 
 /** The wire contract is the oracle, so it is restated here, never imported. */
 export const FOG_REFUSAL = 'fog-projection-unavailable';
@@ -180,7 +185,6 @@ async function observeFogOff(ctx, match) {
     label: 'fog-watch-1',
   });
   const ids = replayIds(await spectator.join());
-  spectator.close();
   const digest =
     typeof headed.json?.digest === 'string' ? [headed.json.digest] : [];
   const live =
@@ -267,6 +271,8 @@ export async function runFogCases(ctx) {
     flip,
   );
   await ctx.restart();
+  await registerAgain(ctx, control);
+  await registerAgain(ctx, target);
 
   const members = { host, guest, watcher };
   const sockets = [];

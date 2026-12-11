@@ -2,6 +2,10 @@
  * L1-SMOKE-A1 authenticated HTTP/WebSocket transport and fog-off spectator baseline on the owned built server;
  * frozen, A2/B import read-only. Real sockets only: no source host, /api/e2e, test mode or mocks. Credentials ride
  * the bearer header or WS subprotocol, never a URL, and are registered with the harness redactor before use.
+ * Amended 2026-12-10 (W1.2-l1proofrot, branch fix/l1-proof-auth-wording): credential-foreign-refused and spectator-cannot-act assert
+ * e6bb5b718's fixed public refusal wording with no diagnostic or player id in the frame; the refusal cause stays exact, in the Close
+ * reason (player-mismatch) and in the server's per-intent refusal record (spectator-cannot-act); callbacks-exercised asserts
+ * 1cefff1b8's boot sweep: the stale spectator is refused and registers again before reconnecting.
  */
 import { webcrypto } from 'node:crypto';
 import WebSocket from 'ws';
@@ -117,6 +121,10 @@ const until = async (ctx, pred, what, end = Date.now() + ctx.limits.waitMs) => {
   while (!pred()) await (Date.now() > end ? Promise.reject(new Error(`timeout waiting for ${what}`)) : new Promise((r) => setTimeout(r, 50)));
 };
 const verify = (ctx, ok, id, message, observation) => { ctx.check(ok, id, message, observation); ctx.pass(id, observation); };
+/** e6bb5b718's per-intent refusal records (`[multiplayer] intent refused { matchId, intentId, code, diagnostic }`) in the server log. */
+const REFUSAL_RECORD = /\[multiplayer\] intent refused \{\s*matchId: '([^']*)',\s*intentId: (?:'([^']*)'|undefined),\s*code: '([^']*)',\s*diagnostic: '([^']*)'\s*\}/g;
+const refusalRecords = (ctx, matchId, intentId) => [...ctx.serverOutput().matchAll(REFUSAL_RECORD)]
+  .map(([, m, i, code, diagnostic]) => ({ matchId: m, intentId: i ?? null, code, diagnostic })).filter((r) => r.matchId === matchId && r.intentId === intentId);
 /** A real accepted participant action: an Event carrying its intent id, never an Error. */
 async function act(ctx, conn, id) {
   const result = await conn.intent({ kind: 'AdvancePhase' });
@@ -150,7 +158,11 @@ export async function runBaseline(ctx) {
   const refusal = await foreign.join({ playerId: host.playerId }).then(() => null, (error) => error.message);
   const close = (await foreign.waitFor((m) => m.kind === 'Close', 'Close')).frame;
   const noReplay = !foreign.frames.some((f) => f.parsed?.kind === 'ReplayStart');
-  verify(ctx, /AUTH_REJECTED:player-mismatch/.test(refusal ?? '') && close.code === 'AUTH_REJECTED' && noReplay, 'credential-foreign-refused', 'foreign SessionJoin not refused', { refusal, close });
+  // Since e6bb5b718 the Error frame carries only the fixed public wording; the player-mismatch diagnostic stays in the Close frame and server log.
+  const error = foreign.frames.find((f) => f.parsed?.kind === 'Error');
+  const errorPublic = error?.parsed.code === 'AUTH_REJECTED' && error.parsed.reason === 'Intent is not authorized.' && refusal === 'foreign: join refused AUTH_REJECTED:Intent is not authorized.';
+  const errorPrivate = Boolean(error) && ['player-mismatch', host.playerId, guest.playerId].every((secret) => !error.raw.includes(secret));
+  verify(ctx, errorPublic && errorPrivate && close.code === 'AUTH_REJECTED' && close.reason === 'player-mismatch' && noReplay, 'credential-foreign-refused', 'foreign SessionJoin not refused', { refusal, error: error?.parsed ?? null, close });
   const first = await act(ctx, h, 'participant-action-accepted');
   const acted = liveEvents(h, first.since);
   verify(ctx, acted.length > 0, 'participant-action-accepted', 'no live event', { intentId: first.intentId, events: acted.map((m) => m.event.type) });
@@ -171,7 +183,13 @@ export async function runBaseline(ctx) {
   const live = (await s.waitFor((m) => m.kind === 'Event' && m.event.payload?.intentId === second.intentId, 'live public fact')).frame;
   verify(ctx, live.deliverySequence === replayed.at(-1).delivery + 1, 'spectator-live-public', 'live delivery not contiguous with replay', live);
   const { reply, ...attempt } = await s.intent({ kind: 'AdvancePhase' });
-  ctx.check(reply.kind === 'Error' && reply.code === 'INVALID_INTENT' && reply.reason === 'spectator-cannot-act', 'spectator-cannot-act', 'spectator intent not refused', reply);
+  // Since e6bb5b718 the refusal carries only the fixed public wording; the spectator-cannot-act diagnostic stays in the server log.
+  const replyPrivate = ['spectator-cannot-act', watcher.playerId].every((secret) => !JSON.stringify(reply).includes(secret));
+  ctx.check(reply.kind === 'Error' && reply.code === 'INVALID_INTENT' && reply.reason === 'Intent could not be applied.' && replyPrivate, 'spectator-cannot-act', 'spectator intent not refused', reply);
+  // The cause witness the wire no longer carries: exactly one refusal record for this intent, from the spectator guard.
+  await until(ctx, () => refusalRecords(ctx, matchId, attempt.intentId).length > 0, 'spectator refusal record').catch(() => {});
+  const records = refusalRecords(ctx, matchId, attempt.intentId);
+  ctx.check(records.length === 1 && records[0].code === 'INVALID_INTENT' && records[0].diagnostic === 'spectator-cannot-act', 'spectator-cannot-act', 'spectator intent not refused by the spectator guard', { intentId: attempt.intentId, records });
   const third = await act(ctx, h, 'spectator-cannot-act');
   const next = (await s.waitFor((m) => m.kind === 'Event' && m.event.payload?.intentId === third.intentId, 'post-refusal public fact', { since: attempt.since })).frame;
   const stream = liveEvents(s);
@@ -188,6 +206,17 @@ export async function exerciseCallbacks(ctx, baseline) {
   const persisted = row?.status === 'active' && row.fogOfWar === false && row.seats.some((seat) => seat.kind === 'spectator' && seat.occupant === baseline.identities.watcher.playerId);
   ctx.check(persisted, 'callbacks-exercised', 'offline lineage does not show the spectator match', lineage);
   await ctx.restart();
+  // Since 1cefff1b8 boot recovery releases every spectator seat (no socket survives a restart): the stale spectator is
+  // refused at admission and registers again before attaching, as the spectate page does since 7ce9b660b.
+  const { watcher } = baseline.identities;
+  const stale = await openSocket(ctx, watcher, baseline.matchId, { label: 'watcher-stale' });
+  const staleClose = await stale.waitFor((m) => m.kind === 'Close', 'stale spectator Close').then((r) => r.frame, () => null);
+  const staleError = stale.frames.find((f) => f.parsed?.kind === 'Error')?.parsed ?? null;
+  stale.close();
+  const staleRefused = staleError?.code === 'AUTH_REJECTED' && staleError.reason === 'admission refused: no-active-membership' && staleClose?.code === 'AUTH_REJECTED' && staleClose.reason === 'not an active member of this match' && !stale.frames.some((f) => f.parsed?.kind === 'ReplayStart');
+  ctx.check(staleRefused, 'callbacks-exercised', 'stale spectator seat survived the restart', { error: staleError, close: staleClose });
+  const again = await api(ctx, 'POST', `/api/multiplayer/matches/${baseline.matchId}/spectate`, watcher);
+  ctx.check(again.status === 201 && again.json?.slotId === 'spectator-1', 'callbacks-exercised', 'spectator could not register again after the restart', again);
   const replayed = replayEvents((await ctx.reconnect(baseline.conns.spectator)).replay);
   const kept = ctx.pid !== pid && baseline.replayed.every((r) => replayed.some((x) => x.event.id === r.event.id));
   verify(ctx, kept, 'callbacks-exercised', 'reconnect after restart lost public facts', { stoppedPid: pid, restartedPid: ctx.pid, eventCount: row.eventCount, replayTypes: replayed.map((r) => r.event.type) });

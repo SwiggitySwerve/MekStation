@@ -11,7 +11,10 @@
  * case A2F deferred to MISSION-MATCH-1): the actor still receives its own
  * declaration live and after the restart; the watcher holds only the public lock.
  * Sentinels are the declaration id, the intent id and the exact payload.
+ * Amended 2026-12-10 (W1.2-l1proofrot): a spectator reconnect witnesses 10e4c53d0's seat release on the graceful
+ * close (LobbyUpdated on the host's socket) and registers again (7ce9b660b) before it reopens.
  */
+import { api } from './l1-built-server-socket-cases.mjs';
 import {
   COMMANDS,
   accepted,
@@ -106,6 +109,37 @@ export function observe(ctx, row, leg, viewer, since, secret) {
   );
 }
 
+/**
+ * A graceful close releases the spectator's seat (10e4c53d0): the host's socket must receive the LobbyUpdated
+ * without it before the watcher registers again and reopens, so the reopen never races the release.
+ */
+export async function reconnectWatcher(ctx, state, viewer, id) {
+  const { watcher } = state.identities;
+  const host = connOf(state, state.identities.host.playerId);
+  const since = host.frames.length;
+  viewer.close();
+  await host.waitFor(
+    (m) =>
+      m.kind === 'LobbyUpdated' &&
+      !m.seats.some((seat) => seat.occupant?.playerId === watcher.playerId),
+    'spectator seat released on detach',
+    { since },
+  );
+  const spectate = await api(
+    ctx,
+    'POST',
+    `/api/multiplayer/matches/${state.matchId}/spectate`,
+    watcher,
+  );
+  ctx.check(
+    spectate.status === 201 && spectate.json?.slotId === 'spectator-1',
+    id,
+    'spectator registration after the detach failed',
+    spectate,
+  );
+  return (await ctx.reconnect(viewer)).conn;
+}
+
 async function runRow(ctx, row) {
   const { id, command, audience } = row;
   const state = await provision(ctx, id);
@@ -145,7 +179,9 @@ async function runRow(ctx, row) {
     { since: joined },
   );
   observe(ctx, row, 'live', viewer, joined, secret);
-  viewer = (await ctx.reconnect(viewer)).conn;
+  viewer = audience.participant
+    ? (await ctx.reconnect(viewer)).conn
+    : await reconnectWatcher(ctx, state, viewer, id);
   observe(ctx, row, 'reconnect', viewer, 0, secret);
   const durable = await trustedOp(
     ctx,
@@ -202,7 +238,9 @@ async function runRow(ctx, row) {
     'authoritative reveal',
     { since },
   );
-  const after = (await ctx.reconnect(viewer)).conn;
+  const after = audience.participant
+    ? (await ctx.reconnect(viewer)).conn
+    : await reconnectWatcher(ctx, state, viewer, id);
   ctx.check(
     sees(after, 0, declaration.id),
     id,
