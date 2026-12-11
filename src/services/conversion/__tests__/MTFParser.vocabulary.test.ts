@@ -106,9 +106,9 @@ describe('MTF component vocabulary', () => {
     expect(parse([`rules level:${level}`]).unit?.rulesLevel).toBe(identity);
   });
 
-  it('keeps the existing STANDARD fallback for unreadable rules levels', () => {
-    expect(mapRulesLevel('')).toBe('STANDARD');
-    expect(mapRulesLevel('99')).toBe('STANDARD');
+  it('refuses a rules level the pinned loader refuses (MtfFile.java:828-905)', () => {
+    expect(() => mapRulesLevel('')).toThrow("rules level: '' is not");
+    expect(() => mapRulesLevel('99')).toThrow("rules level: '99' is not");
   });
 
   it('treats absent and empty gyro and cockpit lines as Standard', () => {

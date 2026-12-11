@@ -1,6 +1,8 @@
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
+import { MtfNumberFormatError } from './MTFParser.types';
+
 /** MTF adapter vocabulary, not a replacement for the canonical wire schema.
  * @spec openspec/changes/repair-mtf-adapter-vocabulary/specs/serialization-formats/spec.md
  * Sources: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
@@ -242,8 +244,15 @@ export function mapHeatSinkType(
   return { type: vocabulary.heatSink.Single, defaulted: true };
 }
 
+/** MtfFile.java:828-905 refuses any level outside 1-5. (It also refuses
+ * level 1 for a Clan or Mixed tech base; that is not checked here.) */
 export function mapRulesLevel(level: string): string {
-  return lookup(vocabulary.rulesLevel, level) ?? 'STANDARD';
+  const rulesLevel = lookup(vocabulary.rulesLevel, level);
+  if (rulesLevel === undefined)
+    throw new MtfNumberFormatError(
+      `rules level: '${level}' is not a supported level`,
+    );
+  return rulesLevel;
 }
 
 export function mapEngineType(engineType: string): string {

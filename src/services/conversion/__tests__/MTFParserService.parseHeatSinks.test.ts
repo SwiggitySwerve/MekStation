@@ -121,7 +121,7 @@ mass:100
       expect(result.unit?.heatSinks.count).toBe(10);
     });
 
-    it('should handle malformed heat sink line', () => {
+    it('should refuse a malformed heat sink line, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
@@ -131,8 +131,8 @@ heat sinks:Invalid
 
       const result = service.parse(mtf);
 
-      expect(result.unit?.heatSinks.type).toBe('SINGLE');
-      expect(result.unit?.heatSinks.count).toBe(10);
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual(["heat sinks: 'Invalid' is not a number"]);
     });
   });
 });

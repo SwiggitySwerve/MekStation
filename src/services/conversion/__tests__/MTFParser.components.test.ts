@@ -51,9 +51,11 @@ describe('MTFParser.components', () => {
       expect(parseEngine(lines)).toEqual({ type: 'Fusion', rating: 0 });
     });
 
-    it('returns rating 0 when value does not start with a number', () => {
+    it('refuses a value that does not start with a number (MtfFile.java:399)', () => {
       const lines = ['engine:Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({ type: 'Fusion Engine', rating: 0 });
+      expect(() => parseEngine(lines)).toThrow(
+        "engine: 'Fusion Engine' is not a number",
+      );
     });
 
     it('trims whitespace around type token', () => {
@@ -83,9 +85,11 @@ describe('MTFParser.components', () => {
       expect(parseHeatSinks([])).toEqual({ type: 'Single', count: 10 });
     });
 
-    it('returns default Single/10 when value cannot be parsed', () => {
+    it('refuses a value whose first two characters are not a number (MtfFile.java:369)', () => {
       const lines = ['heat sinks:Unknown'];
-      expect(parseHeatSinks(lines)).toEqual({ type: 'Single', count: 10 });
+      expect(() => parseHeatSinks(lines)).toThrow(
+        "heat sinks: 'Unknown' is not a number",
+      );
     });
   });
 

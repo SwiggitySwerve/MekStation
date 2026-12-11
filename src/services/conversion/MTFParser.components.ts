@@ -1,43 +1,39 @@
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { mapStructureType } from './MTFParser.mapping';
-import { parseField, parseMtfInteger } from './MTFParser.types';
+import { parseField, parseMtfInteger, parseRawField } from './MTFParser.types';
 
 export function parseEngine(lines: string[]): { type: string; rating: number } {
-  const engineLine = parseField(lines, 'engine');
-  if (!engineLine) {
-    return { type: 'Fusion', rating: 0 };
-  }
-
-  const match = engineLine.match(/^(\d+)\s+(.+)$/);
-  if (match) {
-    return {
-      rating: parseInt(match[1], 10),
-      type: match[2].trim(),
-    };
-  }
-
-  return { type: engineLine, rating: 0 };
+  // MtfFile.java:399 reads the rating up to the first space of the line.
+  const raw = parseRawField(lines, 'engine');
+  if (raw === undefined) return { type: 'Fusion', rating: 0 };
+  const space = raw.indexOf(' ');
+  const rating = parseMtfInteger(
+    raw,
+    'engine',
+    space < 0 ? '' : raw.slice(0, space),
+  );
+  return { rating, type: raw.slice(space + 1).trim() };
 }
 
 export function parseHeatSinks(lines: string[]): {
   type: string;
   count: number;
 } {
-  const hsLine = parseField(lines, 'heat sinks');
-  if (!hsLine) {
-    return { type: 'Single', count: 10 };
-  }
-
-  const match = hsLine.match(/^(\d+)\s+(.+)$/);
-  if (match) {
-    return {
-      count: parseInt(match[1], 10),
-      type: match[2].trim(),
-    };
-  }
-
-  return { type: 'Single', count: 10 };
+  // MtfFile.java:369 reads the count from the two characters after the colon.
+  const raw = parseRawField(lines, 'heat sinks');
+  if (raw === undefined) return { type: 'Single', count: 10 };
+  const count = parseMtfInteger(
+    raw,
+    'heat sinks',
+    raw.length < 2 ? '' : raw.slice(0, 2).trim(),
+  );
+  const type =
+    raw
+      .trim()
+      .match(/^\d+\s+(.+)$/)?.[1]
+      .trim() ?? 'Single';
+  return { count, type };
 }
 
 /** MTF location codes for mek body locations (armor and structure lines). */
@@ -130,25 +126,23 @@ export function parseArmor(lines: string[]): {
   const rearValues: Record<string, number> = {};
 
   for (const [field, location] of Object.entries(armorFields)) {
-    const value = parseField(lines, field);
-    if (value) {
-      const numValue = parseMtfInteger(value.split(':').pop() ?? '', field);
-
-      if (location.endsWith('_REAR')) {
-        const baseLocation = location.replace('_REAR', '');
-        rearValues[baseLocation] = numValue;
-      } else {
-        frontValues[location] = numValue;
-      }
+    const value = parseRawField(lines, field);
+    if (value === undefined) continue;
+    if (location.endsWith('_REAR')) {
+      // MtfFile.java:530 parses the whole rear value.
+      rearValues[location.replace('_REAR', '')] = parseMtfInteger(value, field);
+    } else {
+      // MtfFile.java:478 parses the text after the last colon.
+      frontValues[location] = parseMtfInteger(
+        value.slice(value.lastIndexOf(':') + 1),
+        field,
+      );
     }
   }
 
   for (const [location, front] of Object.entries(frontValues)) {
     if (['LEFT_TORSO', 'RIGHT_TORSO', 'CENTER_TORSO'].includes(location)) {
-      allocation[location] = {
-        front,
-        rear: rearValues[location] || 0,
-      };
+      allocation[location] = { front, rear: rearValues[location] ?? 0 };
     } else {
       allocation[location] = front;
     }

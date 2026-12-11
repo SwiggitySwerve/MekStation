@@ -146,7 +146,7 @@ rules level:5
       expect(result.unit?.rulesLevel).toBe('UNOFFICIAL');
     });
 
-    it('should default to STANDARD for unknown level', () => {
+    it('should refuse an unknown level, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
@@ -156,7 +156,10 @@ rules level:9
 
       const result = service.parse(mtf);
 
-      expect(result.unit?.rulesLevel).toBe('STANDARD');
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual([
+        "rules level: '9' is not a supported level",
+      ]);
     });
   });
 });

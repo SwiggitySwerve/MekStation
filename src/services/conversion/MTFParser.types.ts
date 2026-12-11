@@ -21,28 +21,49 @@ export function parseField(
   lines: string[],
   fieldName: string,
 ): string | undefined {
+  return parseRawField(lines, fieldName)?.trim();
+}
+
+/**
+ * The value after `<fieldName>:` as the pinned loader keeps it: the line is
+ * trimmed (MtfFile.java:737), the value is not. For fields Java reads with
+ * `substring` alone, such as `mass:` (MtfFile.java:363).
+ */
+export function parseRawField(
+  lines: string[],
+  fieldName: string,
+): string | undefined {
   const pattern = new RegExp(`^${fieldName}:(.*)$`, 'i');
   for (const line of lines) {
     const match = line.match(pattern);
     if (match) {
-      return match[1].trim();
+      return match[1].trimEnd();
     }
   }
   return undefined;
 }
 
-/** A numeric MTF field with no integer value. The pinned loader refuses the
- * file (Integer.parseInt throws in getEntity; MtfFile.java:633-636). */
+/** A numeric MTF field the pinned loader cannot read. MegaMek refuses the
+ * file: the throw ends getEntity (MtfFile.java:633-636) or the constructor
+ * (MtfFile.java:234-243). */
 export class MtfNumberFormatError extends Error {}
 
+/** Java `Integer.parseInt`: an optional sign, then ASCII digits. */
+const JAVA_INT = /^[+-]?[0-9]+$/;
+
 /**
- * Integer value of a numeric MTF field. Keeps parseInt's reading of every
- * value that has a leading integer; a value without one is refused rather
- * than passed on as NaN.
+ * Integer value of a numeric MTF field, read as pinned `Integer.parseInt`
+ * reads it: a prefix (`12abc`), an empty value, a space, a decimal or a value
+ * outside int range is refused. `digits` is the part Java parses when that is
+ * not the whole value; the message shows `value`.
  */
-export function parseMtfInteger(value: string, field: string): number {
-  const parsed = parseInt(value, 10);
-  if (Number.isNaN(parsed))
+export function parseMtfInteger(
+  value: string,
+  field: string,
+  digits = value,
+): number {
+  const parsed = JAVA_INT.test(digits) ? Number(digits) : NaN;
+  if (!(parsed >= -2147483648 && parsed <= 2147483647))
     throw new MtfNumberFormatError(`${field}: '${value}' is not a number`);
   return parsed;
 }

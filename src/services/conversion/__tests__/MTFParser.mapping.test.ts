@@ -109,9 +109,9 @@ describe('MTFParser.mapping', () => {
       expect(mapRulesLevel('4')).toBe('EXPERIMENTAL');
     });
 
-    it('falls back to STANDARD for unknown values', () => {
-      expect(mapRulesLevel('')).toBe('STANDARD');
-      expect(mapRulesLevel('99')).toBe('STANDARD');
+    it('refuses levels outside 1-5, as the pinned loader does', () => {
+      expect(() => mapRulesLevel('')).toThrow('is not a supported level');
+      expect(() => mapRulesLevel('99')).toThrow('is not a supported level');
     });
   });
 

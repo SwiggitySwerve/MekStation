@@ -247,7 +247,7 @@ mass:100
       expect(result.unit?.engine.rating).toBe(0);
     });
 
-    it('should handle malformed engine line', () => {
+    it('should refuse a malformed engine line, as the pinned loader does', () => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
@@ -257,8 +257,10 @@ engine:InvalidEngineFormat
 
       const result = service.parse(mtf);
 
-      expect(result.success).toBe(true);
-      expect(result.unit?.engine.rating).toBe(0);
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual([
+        "engine: 'InvalidEngineFormat' is not a number",
+      ]);
     });
   });
 });

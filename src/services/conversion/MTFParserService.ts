@@ -8,7 +8,11 @@ import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { parseStructure } from './MTFParser.components';
 import { mapConfiguration } from './MTFParser.mapping';
 import { appendSourceWeapons } from './MTFParser.sourceEquipment';
-import { MtfNumberFormatError, parseMtfInteger } from './MTFParser.types';
+import {
+  MtfNumberFormatError,
+  parseMtfInteger,
+  parseRawField,
+} from './MTFParser.types';
 import {
   generateUnitId,
   mapArmorType,
@@ -81,17 +85,22 @@ export class MTFParserService {
         return { success: false, errors, warnings };
       }
 
-      const mass = parseField(lines, 'mass');
+      // MtfFile.java:363-364 parse `mass:` and `jump mp:` untrimmed.
+      const tonnage = parseMtfInteger(
+        parseRawField(lines, 'mass') ?? '0',
+        'mass',
+      );
       const engine = parseEngine(lines);
       const structure = parseField(lines, 'structure') || 'IS Standard';
       const parsedStructure = parseStructure(lines, header.config, structure);
       const heatSinks = parseHeatSinks(lines);
-      const walkMP = parseMtfInteger(
-        parseField(lines, 'walk mp') || '0',
-        'walk mp',
-      );
+      // Java ignores `walk mp:` (MtfFile.java:1722-1724); the unit stores it,
+      // so a present value must parse and a missing line stays 0.
+      const walkField = parseField(lines, 'walk mp');
+      const walkMP =
+        walkField === undefined ? 0 : parseMtfInteger(walkField, 'walk mp');
       const jumpMP = parseMtfInteger(
-        parseField(lines, 'jump mp') || '0',
+        parseRawField(lines, 'jump mp') ?? '0',
         'jump mp',
       );
       const armor = parseArmor(lines);
@@ -179,7 +188,7 @@ export class MTFParserService {
         rulesLevel,
         era,
         year: header.year,
-        tonnage: parseMtfInteger(mass || '0', 'mass'),
+        tonnage,
         engine: {
           type: engineType,
           rating: engine.rating,

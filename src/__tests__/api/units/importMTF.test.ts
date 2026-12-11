@@ -350,6 +350,12 @@ it.each([
   ['jump mp', 'abc'],
   ['era', 'abc'],
   ['Base Chassis Heat Sinks', 'abc'],
+  // Pinned MegaMek refuses these too (Integer.parseInt is strict).
+  ['mass', '12abc'],
+  ['mass', ''],
+  ['RTC armor', ''],
+  ['rules level', 'abc'],
+  ['mul id', 'abc'],
 ])(
   'refuses a non-numeric %s with 400 naming the field',
   async (field, value) => {
