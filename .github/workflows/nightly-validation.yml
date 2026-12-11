@@ -317,10 +317,13 @@ jobs:
   # Row 2.3.76: this job was the Nightly's long pole (1,236-2,003 s).
   # It now restores its own Jest transform cache, which holds the
   # coverage-instrumented transforms (the unit shards' cache holds
-  # uninstrumented ones under a different config, so it cannot hit).
-  # Entries are keyed by file content, transformer config and the
-  # instrument flag, so a restored entry never stands in for changed
-  # source; one snapshot is saved per UTC day, like the unit shards'.
+  # uninstrumented ones; the instrument flag is part of each entry's
+  # key). An entry's key hashes the file's source text and path, the
+  # swc and @swc/jest versions, the swc options and the instrument
+  # flag, so changed source never reuses a stale transform. The
+  # Actions key adds package-lock.json and jest.config.js: any
+  # dependency or config change starts an empty cache. One snapshot
+  # is saved per UTC day, like the unit shards'.
   # It also uses 4 workers on the 4 vCPUs, as the unit shards do,
   # instead of Jest's default of 3. Same tests, same thresholds.
   # ---------------------------------------------------------------
