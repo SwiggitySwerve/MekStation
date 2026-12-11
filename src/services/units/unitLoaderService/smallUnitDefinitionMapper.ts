@@ -247,12 +247,7 @@ export function mapBattleArmorDefinitionToState(
     source.armor.type,
   );
   const manipulator = (value: string | null) => {
-    const result = parseBattleArmorManipulator(
-      value
-        ?.replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/Claw|Manipulator/g, '')
-        .replace(/\s+/g, ' '),
-    );
+    const result = parseBattleArmorManipulator(value);
     if (value && result === ManipulatorType.NONE)
       throw new UnsupportedUnitConfigurationError(
         'The battle armor editor cannot open this manipulator type yet.',

@@ -326,6 +326,8 @@ registry owns their accepted contract discriminators and available store mapper.
   motion, typed/numeric armor, mount options and every mount. Native source
   names and qualifiers feed the existing equipment/BV owner; suit location is
   separate from squad/point/trooper location. Catalog tonnage is trooper count.
+  Catalog and raw-BLK definitions both name manipulators by Java internal name
+  (null for none); see `src/utils/construction/battlearmor/RULES.md`.
 - Editor limits: neither editor exposes era, role, source, fluff or quirks. ProtoMechs
   lack interface-cockpit and armor-tech declarations; the main-gun weapon list
   is represented by its mounts. BA lacks chassis tech, exoskeleton/HarJel,

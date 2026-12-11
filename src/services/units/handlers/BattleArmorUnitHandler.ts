@@ -20,13 +20,15 @@ import {
   IBattleArmorMountedEquipment,
   BattleArmorChassisType,
   BattleArmorWeightClass,
-  ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { canMakeBAAntiMekAttacks } from '@/utils/construction/battlearmor/battleArmorMounts';
-import { parseBattleArmorManipulator } from '@/utils/construction/battlearmor/manipulators';
+import {
+  battleArmorArmManipulators,
+  parseBattleArmorManipulator,
+} from '@/utils/construction/battlearmor/manipulators';
 import { validateBattleArmorSource } from '@/utils/construction/battlearmor/validation';
 
 import {
@@ -41,7 +43,6 @@ import {
   createValidationMessages,
   getRawTagBoolean,
   getRawTagNumber,
-  getRawTagString,
   mapLocationEquipment,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
@@ -125,22 +126,19 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     const umuMP = getRawTagNumber(document.rawTags, 'umump') || 0;
     const movement: ISquadMovement = { groundMP, jumpMP, umuMP };
 
-    // Manipulators
-    const leftManipulator = this.parseManipulator(
-      document.rawTags,
-      'leftmanipulator',
-    );
-    const rightManipulator = this.parseManipulator(
-      document.rawTags,
-      'rightmanipulator',
-    );
-
     // Armor
     const armorType = document.armorType || 0;
     const armorPerTrooper = document.armor?.[0] || 0;
 
     // Equipment
     const equipment = this.parseEquipment(document);
+
+    // Manipulators are arm mounts; BLKs have no manipulator tag.
+    const arms = battleArmorArmManipulators(
+      equipment.map((mount) => mount.equipmentId),
+    );
+    const leftManipulator = parseBattleArmorManipulator(arms.leftArm);
+    const rightManipulator = parseBattleArmorManipulator(arms.rightArm);
 
     // Special features
     const rawTags = document.rawTags || {};
@@ -209,16 +207,6 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
       default:
         return BattleArmorWeightClass.MEDIUM;
     }
-  }
-
-  /**
-   * Parse manipulator type from raw tags
-   */
-  private parseManipulator(
-    rawTags: Record<string, string | string[]>,
-    key: string,
-  ): ManipulatorType {
-    return parseBattleArmorManipulator(getRawTagString(rawTags, key));
   }
 
   /**

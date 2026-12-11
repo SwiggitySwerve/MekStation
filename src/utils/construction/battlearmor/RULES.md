@@ -66,3 +66,21 @@ and every trooper's under `trooper.N.`.
 (positive-BV) weapon mount has no native `unitLocation`. The totals would then
 miss that mount, so no section term is traced; such units get no sections rather
 than a wrong 0.
+
+## Manipulators
+
+BLKs carry no manipulator tag; a manipulator is an arm mount. `manipulators.ts`
+owns the rule. `battleArmorArmManipulators` follows `BattleArmor.getManipulator`
+(`BattleArmor.java:1820-1828`, pin 48fcb2f64): the first F_BA_MANIPULATOR mount
+whose mount location is that arm. The mount location and name follow
+`BLKBattleArmorFile.java:213-255`. The F_BA_MANIPULATOR set is the 12 MiscTypes at
+`MiscType.java:11500-11821`. They match by internal name, alias or display name,
+case-insensitively, and resolve to the internal name; an arm without one is null.
+Raw-BLK import writes these internal names into the definition, as the catalog
+does, and the BLK handler and editor mapper read them with
+`parseBattleArmorManipulator`. A string the mapper cannot read is still refused,
+never defaulted to None.
+
+Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right
+manipulator the same way the import does, and each imported suit opens with the
+same editor manipulators and BV as its catalog twin.
