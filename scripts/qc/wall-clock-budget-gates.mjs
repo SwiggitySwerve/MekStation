@@ -367,7 +367,7 @@ export function checkWallClockBudgets(root, codeFiles, add) {
         relFile,
         line,
         `Wall-clock budget '${assertion.received.getText()}' runs in a CI job without SIMULATION_PERF_ASSERTIONS ` +
-          '(PR unit shards, corpus/roadmap tests, a11y tests or the Nightly coverage job). ' +
+          '(PR unit shards, corpus/roadmap tests, a11y tests, Validate Combat Suite or the Nightly coverage job). ' +
           'Gate it so it is skipped there (perfIt = SIMULATION_PERF_ASSERTIONS === "true" ? it : it.skip, or an if) and run the file in a perf lane, ' +
           'or assert a deterministic bound instead.',
       );

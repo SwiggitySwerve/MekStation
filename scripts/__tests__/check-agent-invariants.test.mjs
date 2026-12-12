@@ -9,6 +9,7 @@ import { parse } from 'yaml';
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
 import {
   BV_PROVENANCE_FILES,
+  COMBAT_SUITE_FILES,
   JOB_ENVS,
   MODELED_ENV_VARS,
 } from '../qc/wall-clock-gate-env.mjs';
@@ -33,6 +34,158 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A command or script file that starts Jest: `npx jest`, `node …jest/bin/jest.js`
+// (also as path.join parts) or a spawn of `npx` with `['jest', …]`.
+const JEST_LAUNCH_RE =
+  /\bnpx jest\b|jest[/\\'",\s]+bin[/\\'",\s]+jest\.js|\[\s*['"]jest['"]\s*,/;
+// Starts Jest only through a module it loads (cached-tests.js).
+const JEST_LAUNCHER_FILES = new Set(['scripts/jest/seed-tests.js']);
+const RUN_FILE_RE =
+  /\b(?:node|npx tsx|tsx)\s+(?:-[\w-]+(?:=\S+)?\s+)*([\w./-]+\.[cm]?[jt]sx?)\b/g;
+const NPM_RUN_RE =
+  /\bnpm\s+(?:run(?:-script)?\s+([\w:.-]+)|(?:test|t)(?![\w:-]))/g;
+
+/**
+ * Whether shell text `command` starts Jest, directly or through the files it
+ * runs and the package.json scripts it runs, recursively.
+ */
+function startsJest(command, scripts, readFile, seen = new Set()) {
+  if (JEST_LAUNCH_RE.test(command)) return true;
+  for (const [, file] of command.matchAll(RUN_FILE_RE)) {
+    // node --test files run node:test, not Jest.
+    if (/(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/.test(file)) continue;
+    if (JEST_LAUNCHER_FILES.has(file) || JEST_LAUNCH_RE.test(readFile(file)))
+      return true;
+  }
+  for (const [, name = 'test'] of command.matchAll(NPM_RUN_RE)) {
+    if (seen.has(name) || !Object.hasOwn(scripts, name)) continue;
+    seen.add(name);
+    const script = scripts[name];
+    if (
+      /(?:^|[\s;&|(])jest(?=\s|$)/.test(script) ||
+      startsJest(script, scripts, readFile, seen)
+    )
+      return true;
+  }
+  return false;
+}
+
+/**
+ * Asserts every workflow step that starts Jest is a perf lane or is modeled in
+ * JOB_ENVS, with its MODELED_ENV_VARS env exactly as modeled.
+ */
+function assertJestStepsModeled(workflows, scripts, readFile) {
+  const jestSteps = Object.entries(workflows).flatMap(([file, workflow]) =>
+    Object.entries(workflow.jobs ?? {}).flatMap(([jobName, job]) =>
+      (job.steps ?? [])
+        .filter((s) => startsJest(s.run ?? '', scripts, readFile))
+        .map((s) => `${file} › ${jobName} › ${s.name}`),
+    ),
+  );
+  const MODELED = {
+    'pr-checks.yml › unit-test-shards › Run unit test shard': [
+      JOB_ENVS.unitShard,
+    ],
+    'pr-checks.yml › unit-test-shards › Run corpus test shard': [
+      JOB_ENVS.corpusRoadmap,
+    ],
+    'pr-checks.yml › unit-test-shards › Roadmap tooling tests': [
+      JOB_ENVS.corpusRoadmap,
+    ],
+    'pr-checks.yml › unit-test-shards › Validate Combat Suite': [
+      JOB_ENVS.combatSuite,
+    ],
+    'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':
+      [JOB_ENVS.coverage],
+    'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
+      [JOB_ENVS.coverage],
+    'pr-checks.yml › static-checks › Start parallel background checks': [
+      JOB_ENVS.a11y,
+      JOB_ENVS.bvProvenance,
+    ],
+  };
+  // Perf lanes run their budgets on purpose: --runInBand on a quiet job, with
+  // SIMULATION_PERF_ASSERTIONS or only perf-sensitive files.
+  const PERF_LANES = [
+    'pr-checks.yml › simulation-checks › Run CI-sized perf-sensitive simulation tests',
+    'pr-checks.yml › simulation-checks › Run simulation wall-clock budgets',
+    'pr-checks.yml › simulation-checks › Run 100-game statistical combat proofs',
+    'nightly-validation.yml › full-statistical-proofs › Run full-size statistical and perf proof suites',
+  ];
+  assert.deepEqual(
+    jestSteps.sort(),
+    [...Object.keys(MODELED), ...PERF_LANES].sort(),
+  );
+
+  const steps = {};
+  for (const [key, envs] of Object.entries(MODELED)) {
+    const [file, jobName, stepName] = key.split(' › ');
+    const job = workflows[file].jobs[jobName];
+    const step = job.steps.find((s) => s.name === stepName);
+    const env = { ...workflows[file].env, ...job.env, ...step.env };
+    const modeled = Object.fromEntries(
+      Object.entries(env).filter(([name]) => MODELED_ENV_VARS.has(name)),
+    );
+    for (const expected of envs) assert.deepEqual(modeled, expected, key);
+    steps[stepName] = step.run;
+  }
+  assert.match(steps['Run unit test shard'], /--project unit\b/);
+  assert.match(
+    steps['Run unit tests with coverage thresholds'],
+    /--selectProjects unit\b/,
+  );
+  const background = steps['Start parallel background checks'];
+  const jestLines = background
+    .split('\n')
+    .filter((line) => /\bnpx jest\b/.test(line));
+  for (const line of jestLines)
+    assert.match(line, /start (a11y-tests|bv-provenance) /, line);
+  const a11yLines = jestLines.filter((line) => /start a11y-tests /.test(line));
+  const bvLines = jestLines.filter((line) => /start bv-provenance /.test(line));
+  assert.ok(a11yLines.length > 0 && bvLines.length > 0);
+  for (const line of a11yLines) assert.match(line, /--selectProjects a11y\b/);
+  for (const line of bvLines) {
+    assert.match(line, /--selectProjects unit\b/);
+    assert.deepEqual(
+      line.split('--runTestsByPath ')[1].trim().split(/\s+/),
+      BV_PROVENANCE_FILES,
+    );
+  }
+  // The combat step runs Jest over exactly COMBAT_SUITE_FILES.
+  assert.equal(
+    steps['Validate Combat Suite'].trim(),
+    'npm run validate:combat',
+  );
+  assert.equal(
+    scripts['validate:combat'],
+    'node scripts/validate-combat-suite.mjs',
+  );
+  assert.match(
+    readFile('scripts/validate-combat-suite.mjs'),
+    /'node_modules\/jest\/bin\/jest\.js',\s*'--runTestsByPath',\s*\.\.\.COMBAT_VALIDATION_TESTS,?\s*\]/,
+  );
+  assert.ok(
+    COMBAT_SUITE_FILES.has(
+      'src/simulation/__tests__/simulation-combat-integration.test.ts',
+    ),
+  );
+}
+
+const readWorkflows = () =>
+  Object.fromEntries(
+    fs
+      .readdirSync('.github/workflows')
+      .filter((file) => /\.ya?ml$/.test(file))
+      .map((file) => [
+        file,
+        parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8')),
+      ]),
+  );
+const readRepoFile = (rel) =>
+  fs.existsSync(rel) ? fs.readFileSync(rel, 'utf8') : '';
+const packageScripts = () =>
+  JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
 
 describe('check-agent-invariants planted-violation & real-tree proof', () => {
   it('passes cleanly on the real MekStation repository tree', () => {
@@ -328,6 +481,30 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
+  it('models Unit Tests 3/4 "Validate Combat Suite", which runs its files with no perf env', () => {
+    const excludeGate =
+      "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);";
+    const hits = wallClockHits({
+      // Perf-sensitive: no unit shard or coverage job runs it, but this step does.
+      'src/simulation/__tests__/simulation-combat-integration.test.ts': [
+        clocked(['expect(elapsed).toBeLessThan(5);']), // 5
+        clocked([excludeGate]), // 11
+        clocked([
+          "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
+        ]),
+      ].join(''),
+      // Closed in the unit shard and coverage, open in this step.
+      'src/utils/gameplay/__tests__/heat.test.ts': clocked([excludeGate]), // 5
+      // Not on COMBAT_VALIDATION_TESTS: closed in every job that runs it.
+      'src/utils/gameplay/__tests__/heatOther.test.ts': clocked([excludeGate]),
+    });
+    assert.deepEqual(hits, [
+      'src/simulation/__tests__/simulation-combat-integration.test.ts:11',
+      'src/simulation/__tests__/simulation-combat-integration.test.ts:5',
+      'src/utils/gameplay/__tests__/heat.test.ts:5',
+    ]);
+  });
+
   it('treats variables outside MODELED_ENV_VARS as unknown, so their gates stay open', () => {
     const hits = wallClockHits({
       'src/sim/__tests__/env.test.ts': clocked([
@@ -365,95 +542,90 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
   });
 
   it("models each Jest step's env as the workflows set it", () => {
-    const workflows = Object.fromEntries(
-      fs
-        .readdirSync('.github/workflows')
-        .filter((file) => /\.ya?ml$/.test(file))
-        .map((file) => [
-          file,
-          parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8')),
-        ]),
-    );
-    // Steps that run Jest directly or through a package.json Jest script.
-    const JEST_RE =
-      /\bnpx jest\b|scripts\/jest\/(cached-tests|run-jest-lane|seed-tests)\.|\bnpm (run )?test(:(stable|perf-sensitive|corpus|roadmap|cached|seed|watch|coverage))?(?![\w:-])/;
-    const jestSteps = Object.entries(workflows).flatMap(([file, workflow]) =>
-      Object.entries(workflow.jobs ?? {}).flatMap(([jobName, job]) =>
-        (job.steps ?? [])
-          .filter((s) => JEST_RE.test(s.run ?? ''))
-          .map((s) => `${file} › ${jobName} › ${s.name}`),
-      ),
-    );
-    const MODELED = {
-      'pr-checks.yml › unit-test-shards › Run unit test shard': [
-        JOB_ENVS.unitShard,
-      ],
-      'pr-checks.yml › unit-test-shards › Run corpus test shard': [
-        JOB_ENVS.corpusRoadmap,
-      ],
-      'pr-checks.yml › unit-test-shards › Roadmap tooling tests': [
-        JOB_ENVS.corpusRoadmap,
-      ],
-      'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':
-        [JOB_ENVS.coverage],
-      'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
-        [JOB_ENVS.coverage],
-      'pr-checks.yml › static-checks › Start parallel background checks': [
-        JOB_ENVS.a11y,
-        JOB_ENVS.bvProvenance,
-      ],
-    };
-    // Perf lanes run their budgets on purpose: --runInBand on a quiet job, with
-    // SIMULATION_PERF_ASSERTIONS or only perf-sensitive files.
-    const PERF_LANES = [
-      'pr-checks.yml › simulation-checks › Run CI-sized perf-sensitive simulation tests',
-      'pr-checks.yml › simulation-checks › Run simulation wall-clock budgets',
-      'pr-checks.yml › simulation-checks › Run 100-game statistical combat proofs',
-      'nightly-validation.yml › full-statistical-proofs › Run full-size statistical and perf proof suites',
-    ];
-    assert.deepEqual(
-      jestSteps.sort(),
-      [...Object.keys(MODELED), ...PERF_LANES].sort(),
-    );
+    assertJestStepsModeled(readWorkflows(), packageScripts(), readRepoFile);
+  });
 
-    const steps = {};
-    for (const [key, envs] of Object.entries(MODELED)) {
-      const [file, jobName, stepName] = key.split(' › ');
-      const job = workflows[file].jobs[jobName];
-      const step = job.steps.find((s) => s.name === stepName);
-      const env = { ...workflows[file].env, ...job.env, ...step.env };
-      const modeled = Object.fromEntries(
-        Object.entries(env).filter(([name]) => MODELED_ENV_VARS.has(name)),
+  it('goes red on an unmodeled Jest step, direct or through package scripts, or a stray modeled variable', () => {
+    const stepOf = (workflows, jobName, stepName) =>
+      workflows['pr-checks.yml'].jobs[jobName].steps.find(
+        (s) => s.name === stepName,
       );
-      for (const expected of envs) assert.deepEqual(modeled, expected, key);
-      steps[stepName] = step.run;
-    }
-    assert.match(steps['Run unit test shard'], /--project unit\b/);
-    assert.match(
-      steps['Run unit tests with coverage thresholds'],
-      /--selectProjects unit\b/,
-    );
-    const background = steps['Start parallel background checks'];
-    const jestLines = background
-      .split('\n')
-      .filter((line) => /\bnpx jest\b/.test(line));
-    for (const line of jestLines)
-      assert.match(line, /start (a11y-tests|bv-provenance) /, line);
-    const a11yLines = jestLines.filter((line) =>
-      /start a11y-tests /.test(line),
-    );
-    const bvLines = jestLines.filter((line) =>
-      /start bv-provenance /.test(line),
-    );
-    assert.ok(a11yLines.length > 0 && bvLines.length > 0);
-    for (const line of a11yLines) assert.match(line, /--selectProjects a11y\b/);
-    for (const line of bvLines) {
-      assert.match(line, /--selectProjects unit\b/);
-      assert.deepEqual(
-        line.split('--runTestsByPath ')[1].trim().split(/\s+/),
-        BV_PROVENANCE_FILES,
+    const plant = (run) => (workflows) => {
+      workflows['pr-checks.yml'].jobs['static-checks'].steps.push({
+        name: 'Planted step',
+        run,
+      });
+    };
+    const withEnv = (stepName, env) => (workflows) => {
+      const step = stepOf(workflows, 'unit-test-shards', stepName);
+      step.env = { ...step.env, ...env };
+    };
+    const cases = {
+      // package.json validate:combat → validate-combat-suite.mjs → jest/bin/jest.js
+      'planted `npm run validate:combat`': plant('npm run validate:combat'),
+      'planted `node node_modules/jest/bin/jest.js`': plant(
+        'node node_modules/jest/bin/jest.js --ci',
+      ),
+      // test is `jest`.
+      'planted `npm test`': plant('npm test -- --ci'),
+      'planted seed-tests.js': plant(
+        'node scripts/jest/seed-tests.js --import seed.json',
+      ),
+      // test:coverage is `jest --coverage`.
+      'planted `npm run test:coverage`': plant('npm run test:coverage'),
+      // verify:rules → … && npm run validate:combat && …
+      'planted `npm run verify:rules`': plant('npm run verify:rules'),
+      'planted `npx tsx` of a script that spawns Jest': plant(
+        'npx tsx scripts/jest/run-jest-lane.mjs stable',
+      ),
+      'Validate Combat Suite sets JEST_EXCLUDE_PERF_SENSITIVE': withEnv(
+        'Validate Combat Suite',
+        { JEST_EXCLUDE_PERF_SENSITIVE: 'true' },
+      ),
+      'unit shard sets VIRTUALIZED_RENDER_BUDGET_MS': withEnv(
+        'Run unit test shard',
+        { VIRTUALIZED_RENDER_BUDGET_MS: '5' },
+      ),
+      'Validate Combat Suite runs another script': (workflows) => {
+        stepOf(workflows, 'unit-test-shards', 'Validate Combat Suite').run =
+          'npm run validate:combat:gaps && npm run validate:combat';
+      },
+    };
+    const real = readWorkflows();
+    const scripts = packageScripts();
+    for (const [name, mutate] of Object.entries(cases)) {
+      const workflows = structuredClone(real);
+      mutate(workflows);
+      assert.throws(
+        () => assertJestStepsModeled(workflows, scripts, readRepoFile),
+        assert.AssertionError,
+        name,
       );
     }
+    // The script must run Jest over the list the guard reads.
+    assert.throws(
+      () =>
+        assertJestStepsModeled(real, scripts, (rel) =>
+          readRepoFile(rel).replace(
+            '...COMBAT_VALIDATION_TESTS,',
+            "...COMBAT_VALIDATION_TESTS.slice(1), 'x.test.ts',",
+          ),
+        ),
+      assert.AssertionError,
+    );
+    assert.throws(
+      () =>
+        assertJestStepsModeled(
+          real,
+          {
+            ...scripts,
+            'validate:combat':
+              'node scripts/validate-combat-suite.mjs && npx jest --ci',
+          },
+          readRepoFile,
+        ),
+      assert.AssertionError,
+    );
   });
 
   it('rejects legacy imports, forbidden ServiceImpl/V2 suffixes, and production test-reset hooks', () => {
