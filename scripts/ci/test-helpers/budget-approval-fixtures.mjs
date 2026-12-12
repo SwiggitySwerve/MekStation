@@ -140,14 +140,16 @@ export function fixture() {
   return { github, pull, statuses, budgets, reviews };
 }
 
-// Jobs listings shaped like run 48427305015 (ready) and 48426318500 (draft),
+// Job listings adapted from run 48427305015 (ready) and 48426318500 (draft),
 // the two PR Checks runs of #3502's head 775b2e4b8.
 const job = (name, conclusion) => ({ name, status: 'completed', conclusion });
 const jobsOf = (jobs) => ({ total_count: jobs.length, jobs });
-export const fullRunJobs = () =>
+export const fullRunJobs = (count = 6) =>
   jobsOf([
     job('Detect Changes', 'success'),
-    ...[1, 2, 3, 4].map((n) => job(`E2E (${n}/4)`, 'success')),
+    ...Array.from({ length: count }, (_, i) =>
+      job(`E2E (${i + 1}/${count})`, 'success'),
+    ),
     job('Simulation Checks and Linux Pack', 'success'),
     job('Lint and Test', 'success'),
   ]);
@@ -155,7 +157,7 @@ export const draftRunJobs = () =>
   jobsOf([
     job('Detect Changes', 'success'),
     job('Simulation Checks and Linux Pack', 'skipped'),
-    job('E2E (${{ matrix.shard }}/4)', 'skipped'),
+    job('E2E (${{ matrix.shard }}/6)', 'skipped'),
     job('Build Test / ${{ matrix.platform }}', 'skipped'),
     job('Lint and Test', 'success'),
   ]);

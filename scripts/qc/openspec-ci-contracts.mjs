@@ -17,6 +17,8 @@
 import { loadBudgets } from '../ci/budget-config.mjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 
+const prShards = [1, 2, 3, 4, 5, 6];
+const prShard = '${{ matrix.shard }}/' + prShards.length;
 const gates = CI_SUITES.find(({ name }) => name === 'gates');
 
 const budgets = loadBudgets(
@@ -138,7 +140,7 @@ export const requiredWorkflowTokens = [
 /**
  * The per-PR browser gates (add-customizer-pr-regression-gate, and the seam
  * trust anchors of add-seam-trust-anchor-journeys) run in the `e2e` job, a
- * fixed four-shard matrix. Every token is scoped to that job block, so the
+ * fixed shard matrix. Every token is scoped to that job block, so the
  * contract pins the gate itself, not the workflow's vocabulary:
  *
  * - each shard fetches the record-sheet assets in ITS OWN checkout and
@@ -146,7 +148,7 @@ export const requiredWorkflowTokens = [
  *   instead of degrading to the CDN fallback;
  * - each shard builds the E2E-mode production app and serves it from
  *   `.next/standalone/server.js`;
- * - the exact six-spec gate invocation through the repo runner wrapper, in
+ * - the exact gate invocation through the repo runner wrapper, in
  *   every shard of the fixed matrix, so no pack and no shard can be dropped;
  *   `--retries=0`, so a flaky regression is never retried to green;
  *   `--trace=retain-on-failure`, because the config's
@@ -159,13 +161,13 @@ export const requiredWorkflowJobContracts = [
   {
     id: 'customizer-regressions-gate',
     jobId: 'e2e',
-    jobName: 'E2E (${{ matrix.shard }}/4)',
+    jobName: `E2E (${prShard})`,
     requiredNeeds: ['detect-changes'],
     // Drafts hold the shards; the aggregator accepts that skip only while
     // Detect Changes reports the run's PR as a draft.
     jobIf: "needs.detect-changes.outputs.ready == 'true'",
     timeoutMinutes: budgets.timeouts.e2e.minutes,
-    matrixShards: [1, 2, 3, 4],
+    matrixShards: prShards,
     skipIf:
       "needs.detect-changes.outputs.code != 'true' && needs.detect-changes.outputs.e2e != 'true'",
     changeGateIf: E2E_CHANGE_GATE_IF,
@@ -221,7 +223,7 @@ export const requiredWorkflowJobContracts = [
           '--project=chromium',
           ...gates.options,
           `--workers=${gates.workers}`,
-          '--shard=${{ matrix.shard }}/4',
+          `--shard=${prShard}`,
           '--output=test-results/gates',
         ].join(' '),
         env: {
