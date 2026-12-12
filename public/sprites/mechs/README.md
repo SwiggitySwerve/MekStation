@@ -30,4 +30,4 @@ published unit is named, traced, or rendered here.
 
 ## Spec
 
-`openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md`
+`openspec/changes/archive/2026-04-24-add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md`

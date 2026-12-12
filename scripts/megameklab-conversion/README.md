@@ -1,11 +1,10 @@
-# MegaMekLab Conversion Scripts (PostgreSQL Version)
+# MegaMekLab Conversion Scripts
 
-This directory contains the PostgreSQL-based version of the MegaMekLab data conversion scripts. These scripts were used for initial development but have been superseded by the SQLite version in the `mekstation-app/data` directory.
+Active MTF/BLK unit conversion and cross-language JSON Schema bridge tooling.
 
 ## Current MTF unit conversion and encoding repair
 
-The historical PostgreSQL notes below do not describe the shipped BattleMech
-pipeline. `mtf_converter.py` and `mtf_parser.py` produce the JSON under
+`mtf_converter.py` and `mtf_parser.py` produce the JSON under
 `public/data/units/battlemechs`. MTF and BLK inputs are UTF-8; invalid input must
 fail decoding rather than silently discard bytes.
 
@@ -56,36 +55,15 @@ properties outside the active family owners. Use `npm run convert:mtf` or the
 `convert:blk:<family>` scripts listed in `package.json`; pass `--help` to inspect
 options. This retirement does not change native converters or regenerate data.
 
-## Files
+## Active Scripts
 
 - `mtf_converter.py` / `mtf_parser.py` - Active BattleMech MTF conversion
 - `blk_*_converter.py` - Active BLK converters for each supported family
-- `schema.sql` - PostgreSQL database schema for storing units and equipment
-- `populate_db.py` - Populates PostgreSQL database with converted JSON data (NOT IMPLEMENTED)
 - `run_validation.py` - Validates units against BattleTech construction rules
 - `run_schema_validation_only.py` - Validates JSON files against schema only
 - `validator.py` - Core validation logic
 - `extract_types.py` - Utility to extract unique equipment types
 - `update_json_files_for_new_schema.py` - Updates JSON files to match schema changes
-
-## Current Status
-
-**DEPRECATED**: The mekstation-app now uses SQLite instead of PostgreSQL. The active conversion scripts are located in:
-
-- `mekstation-app/data/populate_db.py` (SQLite version)
-- `mekstation-app/data/schema_sqlite.sql` (SQLite schema)
-
-These PostgreSQL scripts are kept for reference only.
-
-## Usage (Historical)
-
-These scripts were originally designed to:
-
-1. Convert MegaMekLab data files to JSON
-2. Populate a PostgreSQL database
-3. Validate unit construction rules
-
-The conversion process is still used but now targets SQLite for easier deployment.
 
 ---
 

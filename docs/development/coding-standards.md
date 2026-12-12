@@ -92,11 +92,7 @@ export const Component: React.FC<ComponentProps> = ({ unit, onEdit }) => {
 
 ## Formatting
 
-- **Indentation**: 2 spaces
-- **Line length**: 100 characters max
-- **Semicolons**: Always
-- **Trailing commas**: Yes, in multi-line structures
-- **Quotes**: Single quotes for strings
+Enforced automatically by `oxfmt` (`.oxfmtrc.json`: 2-space indent, `printWidth: 80`, semicolons, trailing commas, single quotes) and `oxlint` (`.oxlintrc.json`). Run `npm run format:check` and `npm run lint`.
 
 ## Error Handling
 
@@ -109,7 +105,7 @@ try {
   if (error instanceof ValidationError) {
     showError('Invalid unit configuration');
   } else {
-    console.error('Failed to fetch unit:', error);
+    logger.error('Failed to fetch unit:', error);
     showError('Failed to load unit');
   }
 }
@@ -200,8 +196,8 @@ Add TypeScript utilities to `src/components/customizer/styles.ts` and CSS utilit
 
 ## Pre-Commit Checklist
 
-- [ ] `npm run build` passes
-- [ ] `npm run lint` passes
+- [ ] `npm run typecheck` passes
+- [ ] `npm run lint` and `npm run format:check` pass
 - [ ] No `as any` casts in new code
 - [ ] Types imported from `@/types/core` or `@/types/enums`
 - [ ] Constants used instead of magic strings

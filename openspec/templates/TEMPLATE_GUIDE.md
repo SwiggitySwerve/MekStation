@@ -185,4 +185,4 @@ node tools/openspec/run.mjs 1.5.0 list --specs
 
 - `example-tech-base-spec.md` - Complete example spec
 - `openspec/AGENTS.md` - OpenSpec workflow guide
-- `openspec/project.md` - Project conventions
+- `openspec/config.yaml` - Project OpenSpec configuration

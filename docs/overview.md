@@ -63,7 +63,7 @@ OpenSpec Specs → TypeScript Types → Services → Components
 ### Project Structure (summary)
 
 ```
-megamek-web/
+MekStation/
 ├── openspec/               # Specifications (domain truth)
 │   ├── specs/              # Capability specs
 │   └── changes/            # Proposals (active & archived)

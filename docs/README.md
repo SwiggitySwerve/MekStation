@@ -18,7 +18,7 @@ node tools/openspec/run.mjs 1.5.0 show construction-rules-core --type spec
 rg "MASC" openspec/specs/
 ```
 
-See [`openspec/specs/`](../openspec/specs/) for 38 comprehensive specifications covering:
+See [`openspec/specs/`](../openspec/specs/) for the canonical domain specifications covering:
 
 - Construction rules (engines, gyros, armor, structure)
 - Equipment systems (weapons, electronics, ammunition)

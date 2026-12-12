@@ -32,4 +32,4 @@ node scripts/swarm-configs/smoke/run-matrix.js
 
 ## Triage
 
-After running, sweep the JSONL outputs through `src/simulation/invariants/checkers.ts` + `src/simulation/detectors/`. Cross-reference findings against `openspec/specs/simulation-system/known-limitations.md` and the **known-limitations exclusion list** in [snappy-sprouting-giraffe.md](../../../../Users/wroll/.claude/plans/snappy-sprouting-giraffe.md). Anything not on either list → file in `playtest/ISSUES.md` as a Phase-1 defect.
+After running, sweep the JSONL outputs through `src/simulation/invariants/checkers.ts` + `src/simulation/detectors/`. Cross-reference findings against `src/simulation/known-limitations.md` and `playtest/baseline.md`. Anything not already covered goes to `playtest/ISSUES.md` as a Phase-1 defect.
