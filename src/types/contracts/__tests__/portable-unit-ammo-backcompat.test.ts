@@ -151,6 +151,9 @@ it('imports the exact pre-A portable bytes with main-identical state, ammo and B
       false,
     );
     expect(again.equipment.map((mount) => mount.instanceId)).toEqual(mountIds);
+    // Row 2.2.35 moves normalizedStateSha256 only by the loader's new loaded
+    // baselines (bvContext.types year, rulesLevel, era); without them main's
+    // 86e459b9… reproduces. Ammo and BV are unchanged.
     const facts = {
       normalizedStateSha256: createHash('sha256')
         .update(normalizeIds(state))

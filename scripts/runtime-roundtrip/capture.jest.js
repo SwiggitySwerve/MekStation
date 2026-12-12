@@ -193,7 +193,7 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
       item.noticeBefore = state.unrecoveredCriticalSlots;
       item.equipmentBefore = state.equipment;
       // The save dialog's own writer (unitLibrarySave.ts): its identity defaults are this store's id, chassis and
-      // model, and it owns the era (getEraForYear of the unit's year).
+      // model, and it owns the era (getSaveEra: the stored era while the year is unedited).
       item.saved = JSON.parse(
         JSON.stringify(serializeCustomLibraryState(state)),
       );

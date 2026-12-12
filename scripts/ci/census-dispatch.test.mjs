@@ -586,3 +586,12 @@ test('the pre-check inputs are the deriver files and the enabled baselines, read
     assert.match(lines.join('\n'), expected);
   }
 });
+
+// A PR that changes a deriver (facts-core.mjs or facts-<family>.mjs) must regenerate EVERY measure's baseline of every
+// family it fingerprints, not only the measure it worked on: #3598 rebaselined battlemechs reopen and left load on the
+// old fingerprint, so the Nightly load gate failed closed with FACTS_DERIVER_CHANGED (row 2.2.36). This runs the same
+// pre-check the dispatcher runs, against the committed registry and baselines, in PR CI.
+test("the committed baselines carry this checkout's deriver fingerprints for every measure of every enabled family", () => {
+  const root = path.resolve(import.meta.dirname, '../..');
+  assert.equal(deriverPrecheck({ registry: readRegistry(root), root }), null);
+});
