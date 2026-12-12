@@ -83,11 +83,21 @@ describe('BattleMech: the editor state and the same total the validator sums', (
     near(result.values.criticalSlots, 78);
     near(result.values.weightExact, 50);
   });
-  test('weightRounded has no local owner and says so', () => {
+  test('reports the rounded total, retaining exact mass independently', () => {
     const result = fact(mech(blackHawk));
-    expect(result.values).not.toHaveProperty('weightRounded');
-    expect(result.gaps.weightRounded).toContain('no local owner');
-    expect(result.gaps.weightRounded).toContain('WeightOverflowValidation');
+    expect(result.values.weightRounded).toBe(50);
+    expect(result.gaps).not.toHaveProperty('weightRounded');
+    const supplied = fact(
+      captureConstructionQuantities(
+        { path: 'meks/probe.mtf', unit: blackHawk },
+        Buffer.alloc(0),
+        { terms: {}, total: 49.75, roundedTotal: 50 },
+      ),
+    );
+    expect(supplied.values).toMatchObject({
+      weightExact: 49.75,
+      weightRounded: 50,
+    });
   });
   test('probes the real overweight rule: zero tolerance', () => {
     expect(fact(mech(blackHawk)).probes?.overweightTolerance).toBe(0);
@@ -109,7 +119,8 @@ describe('Tank: handler fields and the native weight total', () => {
     near(result.values.armorPoints, 184);
     near(result.values.weightExact, 95);
     expect(result.gaps.criticalSlots).toContain('itemSlots.ts');
-    expect(result.gaps.weightRounded).toContain('no local owner');
+    expect(result.values.weightRounded).toBe(95);
+    expect(result.gaps).not.toHaveProperty('weightRounded');
     expect(result.probes?.overweightTolerance).toBe(0);
   });
   test('uses the weights fact it is given, so one owner feeds both comparators', () => {
@@ -121,6 +132,8 @@ describe('Tank: handler fields and the native weight total', () => {
       ),
     );
     near(result.values.weightExact, 77);
+    expect(result.values).not.toHaveProperty('weightRounded');
+    expect(result.gaps.weightRounded).toBeDefined();
   });
   test('an unavailable weights fact leaves weightExact missing with the reason', () => {
     const result = fact(

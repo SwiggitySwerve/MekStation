@@ -39,6 +39,7 @@ import {
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
 import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
+import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
 import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
 import { getEquipmentPayloadWeight } from '../src/utils/equipment/equipmentWeightAccounting';
 import {
@@ -507,6 +508,12 @@ const TANK_LUMP = [
   'getArmoredComponentWeight',
 ] as const;
 
+function standardTotals(
+  total: number,
+): Pick<ILocalWeights, 'total' | 'roundedTotal'> {
+  return { total, roundedTotal: roundStandardConstructionMass(total) };
+}
+
 /**
  * Editor projection of a converted BattleMech, in tons. Jump jets are
  * MiscType in Java, so they belong to the equipment lump, not getWeightMisc
@@ -540,7 +547,7 @@ function captureMechWeights(unit: unknown): ILocalWeights {
           ours: calc.jumpJetWeight + calc.retainedEquipmentWeight + payload,
         },
       },
-      total: calc.totalStructuralWeight + payload,
+      ...standardTotals(calc.totalStructuralWeight + payload),
     };
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}`);
@@ -596,7 +603,7 @@ function mapTankWeights(
 ): ILocalWeights {
   return {
     ...mapCombatVehicleWeightTerms(weights),
-    total: tonnage - (weights.remaining ?? NaN),
+    ...standardTotals(tonnage - (weights.remaining ?? NaN)),
   };
 }
 
@@ -648,7 +655,7 @@ function captureVTOLWeights(
     ...mapCombatVehicleWeightTerms(weights),
     // Only a complete typed breakdown establishes that this published field
     // is computed mass; incomplete parses retain a nominal default here.
-    total: unit.totalWeight,
+    ...standardTotals(unit.totalWeight),
   };
 }
 

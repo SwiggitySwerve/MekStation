@@ -488,8 +488,21 @@ export function buildQuantityReport(
 // absent with its reason, so the comparator reports it as missing-local.
 // ---------------------------------------------------------------------------
 
-const ROUNDED_GAP =
-  'no local owner of the rounded total: the validators compare the unrounded sum (WeightOverflowValidation.ts:54, AbstractUnitTypeHandler.ts:353) and ceilToHalfTon exists per component only';
+function massQuantities(weights: LocalWeightFact): ILocalQuantities {
+  if ('failure' in weights) throw new Error(weights.failure);
+  const values: ILocalQuantities['values'] = {};
+  const gaps: ILocalQuantities['gaps'] = {};
+  if (weights.total !== undefined) values.weightExact = weights.total;
+  else
+    gaps.weightExact =
+      weights.unavailable ??
+      (weights.unresolved?.join(', ') || 'no local weight total');
+  if (weights.roundedTotal !== undefined)
+    values.weightRounded = weights.roundedTotal;
+  else gaps.weightRounded = gaps.weightExact ?? 'no local rounded mass';
+  return { values, gaps };
+}
+
 const SLOT_GAP =
   'no local owner of the Java per-location slot table (vehicle slot use is private inside combatVehicleSlotErrors, itemSlots.ts:196-224)';
 const PERSONNEL_GAP: Record<string, string> = {
@@ -517,7 +530,9 @@ function captureMechQuantities(
       true,
     );
     stage = 'mtf-quantities';
+    const mass = massQuantities(weights);
     const values: ILocalQuantities['values'] = {
+      ...mass.values,
       weightDesign: state.tonnage,
       armorPoints: getTotalAllocatedArmor(
         state.armorAllocation,
@@ -529,14 +544,10 @@ function captureMechQuantities(
         0,
       ),
     };
-    const gaps: ILocalQuantities['gaps'] = { weightRounded: ROUNDED_GAP };
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else gaps.weightExact = weights.unavailable ?? 'no local weight total';
     stage = 'mtf-overweight-probe';
     return {
       values,
-      gaps,
+      gaps: mass.gaps,
       probes: { overweightTolerance: probeMechOverweightTolerance() },
     };
   } catch (error) {
@@ -570,21 +581,8 @@ function captureBlkQuantities(
       totalArmorPoints?: unknown;
     };
     stage = 'blk-quantities';
-    const values: ILocalQuantities['values'] = {};
-    const gaps: ILocalQuantities['gaps'] = {};
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else
-      gaps.weightExact =
-        weights.unavailable ??
-        (weights.unresolved?.join(', ') || 'no local weight total');
-    if (weights.roundedTotal !== undefined)
-      values.weightRounded = weights.roundedTotal;
-    else gaps.weightRounded = ROUNDED_GAP;
+    const { values, gaps } = massQuantities(weights);
     if (isProtoMech(unit.data.unit)) {
-      if (gaps.weightRounded)
-        gaps.weightRounded =
-          gaps.weightExact ?? 'missing ProtoMech rounded mass';
       values.weightDesign = unit.data.unit.weightPerUnit;
       values.armorPoints = getProtoArmorPoints(unit.data.unit);
       values.criticalSlots = PROTO_CRITICAL_SLOT_COUNT;

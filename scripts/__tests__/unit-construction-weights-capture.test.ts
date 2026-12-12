@@ -156,6 +156,7 @@ describe('Tank: the native weight breakdown', () => {
     const result = fact(capture(puma.content, 'infantry/misfiled.blk'));
     near(result.terms.getWeightEngine, 25);
     near(result.total, 95);
+    near(result.roundedTotal, 95);
   });
   test('a malformed source is a staged failure, not a silent gap', () => {
     expect(capture('not a blk', 'vehicles/x.blk')).toEqual({
@@ -250,7 +251,21 @@ describe('combat VTOL: capture complete typed mass only', () => {
     },
   );
   test('Marten uses published 13.5 t rather than its nominal 15 t', () => {
-    expect(capture(pinnedVTOL.rows[0].content).total).toBe(13.5);
+    expect(capture(pinnedVTOL.rows[0].content)).toMatchObject({
+      total: 13.5,
+      roundedTotal: 13.5,
+    });
+  });
+  test('keeps the fractional payload in the exact total before rounding', () => {
+    const row = fixture(vehicles.rows, 'Skadi Swift Attack VTOL.blk');
+    const edited = row.content.replace(
+      '</Body Equipment>',
+      'CLLightMG\n</Body Equipment>',
+    );
+    expect(capture(edited, row.path)).toMatchObject({
+      total: 30.25,
+      roundedTotal: 30.5,
+    });
   });
   test('Skadi retains the existing combined chin and rotor term', () => {
     const row = fixture(vehicles.rows, 'Skadi Swift Attack VTOL.blk');

@@ -425,8 +425,11 @@ Local sources, all existing owners:
   (BattleMech) or the handler `totalArmorPoints` (vehicle, aerospace, capital).
 - `criticalSlots` uses the BattleMech configuration's location counts or
   `PROTO_CRITICAL_SLOT_COUNT`. ProtoMech slots include the Body display slot.
-- `weightRounded` uses a family's separately reported rounded total where
-  available. The ProtoMech owner rounds to the nearest kilogram.
+- `weightRounded` uses the family's final construction mass. BattleMechs,
+  combat tanks and combat VTOLs round the complete sum to the nearest
+  kilogram before applying the half-ton ceiling. ProtoMechs stop at the
+  nearest kilogram. See MegaMek `48fcb2f64`, `TestEntity.java:993–1003`
+  and `TestEntity.java:2069–2078`. Keep the exact sum available separately.
 - ProtoMech design weight and armor points use `weightPerUnit` and
   `getProtoArmorPoints`. The comparison covers an individual unit.
 - BattleArmor and infantry handlers expose none of the five.
