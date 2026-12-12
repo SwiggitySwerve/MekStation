@@ -1,22 +1,14 @@
-# MekStation Agent Instructions
+# MekStation
 
-Next.js 16 Pages Router app (React 19, strict TypeScript with `@/*` -> `src/`, Zustand, SQLite, custom authoritative WebSocket `server.js` on port 3600, separate Electron shell in `desktop/`). OpenSpec (`openspec/specs/`) is the domain-rules workflow; executable code and fresh validation remain runtime authority.
+Use the Next.js Pages Router and existing React, Zustand and TypeScript conventions. The app runs through `server.js` on port 3600. Check OpenSpec against live code and fresh tests. Link rules and tests to current specs with `@spec`. Put dated audits in `docs/audits/`.
 
-## Key conventions and seams
-
-- Formatting/linting is `oxfmt` + `oxlint` (not ESLint); use concrete enums, type guards, and `I`-prefixed domain interfaces.
-- Architecture boundaries (Pages Router only, browser/server import separation, validation `types -> utils -> services`, no ambient `Math.random()` in `src/engine/`, no `e2e/` app imports, no root browser imports in `desktop/`) are enforced by `npm run qc:agent-invariants`.
-- Shared API method/query/error/DB helpers live in `src/pages-modules/api/routeHelpers.ts`.
-- Zustand unit stores split pure `xxxState.ts` from `useXxxStore.ts`; preserve facade exports and registry/reset seams.
-- Split runtime modules by responsibility while preserving facade exports; tests and generated catalogs are exempt from size targets.
-- Use `@spec` annotations to link rule code/tests to live `openspec/specs/` paths (verify live paths first).
-- Use `src/utils/logger.ts` for runtime diagnostics; avoid new raw `console` calls in product code.
-- Put audit deliverables in `docs/audits/<date>-<topic>.md`, never in planning scratch.
-- Root `build` moves the previous build aside (`scripts/next/set-aside-previous-build.mjs`), runs `scripts/next/run-next.mjs`, and hydrates `.next/standalone` with multiplayer runtime files.
-- Jest root projects are `unit` and `a11y` (excluding `e2e/` and `desktop/`). `desktop/` has its own `package.json`, lockfile, TS config, Jest, and ABI rebuild (`npm --prefix desktop ...`); `rebuild:next-standalone` consumes a fresh root standalone build.
-- `e2e/` runs via `scripts/playwright/run-playwright.mjs`; keep `@mobile-touch` off contract/parity specs, run `flow-audit` only via `npm run qc:flow` (`MEKSTATION_FLOW_ID`), and run `scenario-pack-mint` only via `scripts/qc/mint-scenario-pack.mjs` (`MEKSTATION_MINT_PACK_ID`).
-- `postinstall` asset checks are intentionally non-blocking; CI-grade asset proof is `npm run validate:assets:strict`.
-- This repository is often used through linked worktrees; inspect live branch/status before changing Git state and preserve unrelated worktree edits.
+- Inspect the branch and worktree before editing. Preserve unrelated changes.
+- Keep routing in `src/pages/` and substantial orchestration in `src/pages-modules/`. Reuse `src/pages-modules/api/routeHelpers.ts`. Keep server dependencies out of client bundles. Audit links, callers and tests before changing dynamic routes or response shapes.
+- Separate validation types, pure rules and service orchestration. Split by responsibility and preserve public exports. Keep pure Zustand state separate from hooks and preserve store registration and reset behavior.
+- Use concrete enums, type guards and I-prefixed interfaces. Route diagnostics through `src/utils/logger.ts`.
+- Use npm scripts, oxfmt and oxlint. Run `npm run qc:agent-invariants` for architecture checks. Root Jest excludes browser and desktop tests. Follow `e2e/TESTING_CHECKLIST.md` for browser runs and special projects.
+- Electron has its own lockfile and tests. Use `npm --prefix desktop`. Keep preload access narrow, validate IPC inputs and paths in the main process, and preserve sandboxing, context isolation, navigation and external-link restrictions. Keep credentials and signing keys out of commits. Check native ABI rebuilds and hydrate a fresh standalone build before packaging.
+- Use `npm run validate:assets:strict` for release evidence. The postinstall check allows missing optional assets.
 
 ## Working invariants
 
@@ -39,26 +31,10 @@ Next.js 16 Pages Router app (React 19, strict TypeScript with `@/*` -> `src/`, Z
 14. **Splices travel with their converter:** a committed data splice that the converters cannot reproduce is silently dropped by the next regeneration (for example #3287's `componentTechBases.chassis`, present in 83 committed non-mech files but not emitted by any converter), so a data splice lands in the same PR as, or immediately behind, the converter change that reproduces it, with a fresh-equals-committed test covering the spliced fields.
 15. **No mutating git command depends on a prior `cd`:** a failed `cd` silently leaves the shell in the primary checkout (on 2026-11-10 a trial checkout and merge ran in `E:/Projects/Personal/MekStation` for 50 seconds), so run every state-changing git command as `git -C <absolute path> …`, or assert in the same command that `git rev-parse --show-toplevel` equals the expected path before it runs; the primary checkout `E:/Projects/Personal/MekStation` is never a trial location.
 
-## Anti-patterns
+## Boundaries
 
-- Do not use Open Brain, Jira, Outline, or AstraBit workflow infrastructure for MekStation; keep work in this repository, OpenSpec, and local audit/draft surfaces.
-- Do not hand-edit `src/types/contracts/generated/*.zod.ts`, `.next/standalone/**`, fetched `public/record-sheets/`, or generated QC/data indexes; use their generators and check modes.
-- Do not introduce ambient `Math.random()` into seeded simulation/gameplay paths or broaden the CI allowlist without an explicit compatibility reason.
-- Do not let multiplayer clients resolve canonical actions or expose fogged events; clients submit intents and mirror server broadcasts.
-- Do not treat dated audits, validation summaries, screenshots, or catalog presence as proof of current runtime behavior.
-- Do not run destructive helpers (`npm run docker:clean`, asset fetches, `desktop/scripts/release/` publishers, or scenario-pack minting) as routine verification.
-
-## Commands
-
-```bash
-npm run dev
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test:stable
-npm run verify
-npm run verify:full   # adds perf-sensitive tests, strict rules, and production build
-npm run test:e2e
-npm run electron:test
-npm run openspec:validate
-```
+- Keep MekStation work in this repository, OpenSpec and local audit or draft files. Do not use Open Brain, Jira, Outline or AstraBit workflows.
+- Use generators and their check modes for Zod contracts, standalone output, fetched record sheets and generated indexes.
+- Keep seeded simulation and gameplay deterministic. Do not add ambient `Math.random()` calls or expand CI exceptions without an explicit compatibility reason.
+- Multiplayer clients submit intents and mirror server broadcasts. Keep canonical resolution and hidden events on the server.
+- Treat older audits and screenshots as historical evidence. Avoid destructive cleanup, asset fetching, publishing and scenario-pack minting during routine verification.

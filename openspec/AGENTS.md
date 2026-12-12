@@ -9,7 +9,7 @@
 
 ## Commands
 
-- Pinned CLI (install once with `npm ci --prefix tools/openspec`):
+- Use the pinned CLI from the repository root.
   - `node tools/openspec/run.mjs 1.5.0 list --json`
   - `node tools/openspec/run.mjs 1.5.0 validate <name> --strict`
   - `npm run openspec:validate`
