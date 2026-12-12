@@ -9,6 +9,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
+import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
@@ -253,6 +254,7 @@ export class SimulationRunner {
             optionalRules: config.optionalRules ?? [],
           },
           units: gameUnits,
+          replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
           // Per `add-scenario-objective-engine`: stamp the placed
           // objective markers so the event log fully replays
           // objective state. Omitted for markerless runs.

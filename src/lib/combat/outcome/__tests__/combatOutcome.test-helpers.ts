@@ -87,6 +87,12 @@ function buildCompletedSession(): IGameSession {
 describe('outcome compatibility bytes', () => {
   it('preserves completed-session fixture outputs outside provenance', () => {
     const session = buildCompletedSession();
+    // New histories carry replayFidelityVersion 2 in GameCreated. The pinned
+    // bytes predate the stamp, so assert it and strip it (strip proof in
+    // docs/audits/2026-12-11-r11a-fidelity-writer.md).
+    expect(session.events[0].payload).toMatchObject({
+      replayFidelityVersion: 2,
+    });
     const fixtures = [
       session,
       injectKillEvents(session, 'attacker', 'target', 50, true),
@@ -100,6 +106,14 @@ describe('outcome compatibility bytes', () => {
             id: `event-${index}`,
             gameId: 'compatibility-match',
             timestamp: '2026-11-07T00:00:00Z',
+            payload:
+              index === 0
+                ? (Object.fromEntries(
+                    Object.entries(event.payload).filter(
+                      ([key]) => key !== 'replayFidelityVersion',
+                    ),
+                  ) as typeof event.payload)
+                : event.payload,
           })),
         },
         { capturedAt: '2026-11-07T00:00:00Z' },

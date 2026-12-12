@@ -7,6 +7,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide, type IGameUnit } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -139,7 +140,14 @@ it('keeps custom construction private through live, replay, and reconnect public
     );
     expect(snapshotIds(socket.sent)).toEqual(expected);
     socket.sent.length = 0;
-    await host.handleSessionJoin(socket, viewer, undefined);
+    await host.handleSessionJoin(
+      socket,
+      viewer,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );

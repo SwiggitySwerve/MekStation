@@ -62,13 +62,13 @@ describe('replay producer-rules reader preparation', () => {
     expect(readReplayFidelityVersion({ replayFidelityVersion: 3 }, 3)).toBe(3);
   });
 
-  it('keeps the real producer unstamped', () => {
+  it('stamps the real new-session producer with 2', () => {
     const session = createGameSession(
       { mapRadius: 3, turnLimit: 1, victoryConditions: [], optionalRules: [] },
       [],
     );
     expect(
-      Object.hasOwn(session.events[0].payload, 'replayFidelityVersion'),
-    ).toBe(false);
+      Reflect.get(session.events[0].payload, 'replayFidelityVersion'),
+    ).toBe(2);
   });
 });

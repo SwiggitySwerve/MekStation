@@ -229,6 +229,7 @@ describe('resuming a viewer from their delivery cursor', () => {
       undefined,
       matchId,
       0,
+      2,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -256,6 +257,7 @@ describe('resuming a viewer from their delivery cursor', () => {
       undefined,
       matchId,
       0,
+      2,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -271,7 +273,7 @@ describe('resuming a viewer from their delivery cursor', () => {
     await advance(host, 0);
 
     const cold = makeSocket();
-    await host.handleSessionJoin(cold as never, 'pB', undefined, matchId, 7);
+    await host.handleSessionJoin(cold as never, 'pB', undefined, matchId, 7, 2);
 
     const seqs = deliveredEvents(cold).map((e) => e.deliverySequence ?? -1);
     expect(seqs.length).toBeGreaterThan(0);

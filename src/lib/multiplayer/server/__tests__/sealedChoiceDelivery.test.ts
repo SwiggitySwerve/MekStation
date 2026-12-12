@@ -20,6 +20,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -524,7 +525,14 @@ describe('sealed two-player tactical choices', () => {
     // viewer carries the same payload fields the live reveal did.
     const rejoin = socket();
     host.attachSocket(rejoin, 'player-two');
-    await host.handleSessionJoin(rejoin, 'player-two', undefined, MATCH_ID, 0);
+    await host.handleSessionJoin(
+      rejoin,
+      'player-two',
+      undefined,
+      MATCH_ID,
+      0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const replayedMove = replayedEvents(rejoin).filter(
       (event) => event.id === move.id,
     );
@@ -606,7 +614,14 @@ describe('sealed choices to a current spectator seat', () => {
 
       const rejoin = socket();
       host.attachSocket(rejoin, 'watcher');
-      await host.handleSessionJoin(rejoin, 'watcher', undefined, MATCH_ID, 0);
+      await host.handleSessionJoin(
+        rejoin,
+        'watcher',
+        undefined,
+        MATCH_ID,
+        0,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(
         replayedEvents(rejoin)
           .filter((event) => event.id === move.id)
@@ -1071,7 +1086,14 @@ describe('same-side sealed declarations on replay and reconnect', () => {
     const viewer = socket();
     if (path === 'reconnect') {
       host.attachSocket(viewer, playerId);
-      await host.handleSessionJoin(viewer, playerId, undefined, MATCH_ID, 0);
+      await host.handleSessionJoin(
+        viewer,
+        playerId,
+        undefined,
+        MATCH_ID,
+        0,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
     } else {
       await host.sendReplay(viewer, 0, playerId);
     }

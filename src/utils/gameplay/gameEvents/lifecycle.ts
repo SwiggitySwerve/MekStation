@@ -16,6 +16,7 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
+import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { createEventBase } from './base';
 
@@ -74,6 +75,7 @@ export function createGameCreatedEvent(
 ): IGameEvent {
   const input = normalizeGameCreatedEventInput(args);
   const payload: IGameCreatedPayload = {
+    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
     config: input.config,
     units: input.units,
     ...(input.encounterMeta !== undefined

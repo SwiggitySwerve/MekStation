@@ -17,6 +17,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -305,6 +306,16 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
 
   it('one ack from the isolated viewer resumes it from firstMissedAuthoritySequence, not from the live head', async () => {
     const { host, sockP2 } = await seatedHost();
+    // A production socket joins before it can be resumed; the resume
+    // replays with the reader maximum recorded at that join.
+    await host.handleSessionJoin(
+      sockP2,
+      P2,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const { step } = await isolateP2(host);
     await advance(host, step);
     await advance(host, step + 1);

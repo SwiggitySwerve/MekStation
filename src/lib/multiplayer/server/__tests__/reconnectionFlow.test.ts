@@ -20,6 +20,7 @@ import {
   GameEventType,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
@@ -219,7 +220,14 @@ describe('Reconnection Flow (Wave 4)', () => {
     // Opponent reconnects.
     const oppSock2 = makeSocket();
     host.attachSocket(oppSock2, 'pid_opp');
-    await host.handleSessionJoin(oppSock2, 'pid_opp', initialSeqBeforeDrop);
+    await host.handleSessionJoin(
+      oppSock2,
+      'pid_opp',
+      initialSeqBeforeDrop,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     // Flush any async meta reads inside handleSessionJoin.
     await Promise.resolve();
 
@@ -561,7 +569,14 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
     const { host } = await pausedForOpponent();
     const rejoined = makeSocket();
     host.attachSocket(rejoined, 'pid_host');
-    await host.handleSessionJoin(rejoined, 'pid_host');
+    await host.handleSessionJoin(
+      rejoined,
+      'pid_host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const kinds = kindsOf(rejoined);
     const paused = kinds.lastIndexOf('MatchPaused');
     expect(paused).toBeGreaterThan(kinds.indexOf('ReplayEnd'));
@@ -585,7 +600,14 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
     });
     const watcher = makeSocket();
     host.attachSocket(watcher, 'watcher');
-    await host.handleSessionJoin(watcher, 'watcher');
+    await host.handleSessionJoin(
+      watcher,
+      'watcher',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(
       watcher.sent.find((s) => s.parsed.kind === 'MatchPaused')?.parsed,
     ).toMatchObject({ reason: 'peer-pending', pendingSlots: ['bravo-1'] });

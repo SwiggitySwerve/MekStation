@@ -45,6 +45,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -322,6 +323,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
       undefined,
       MATCH,
       lastHeld as number,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const replayed = deliveredSequences(rejoined);

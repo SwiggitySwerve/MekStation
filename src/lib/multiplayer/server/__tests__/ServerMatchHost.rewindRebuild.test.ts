@@ -38,6 +38,7 @@ import {
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   advancePhase,
   createGameSession,
@@ -119,7 +120,14 @@ describe('ServerMatchHost rewind rebuild', () => {
     const { host, result } = await standUpCommittedRewind();
     const socket = makeSocket();
     host.attachSocket(socket, 'gm-1');
-    await host.handleSessionJoin(socket, 'gm-1');
+    await host.handleSessionJoin(
+      socket,
+      'gm-1',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(host.viewerDeliveryIssuedForTests('gm-1')).toBeGreaterThan(0);
 
     // Snapshot before rebuild: getEvents after supersedeFrom is the
@@ -152,7 +160,14 @@ describe('ServerMatchHost rewind rebuild', () => {
 
     const resync = makeSocket();
     host.attachSocket(resync, 'gm-1');
-    await host.handleSessionJoin(resync, 'gm-1', 99, MATCH_ID, 99);
+    await host.handleSessionJoin(
+      resync,
+      'gm-1',
+      99,
+      MATCH_ID,
+      99,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const replayed = resync.sent.flatMap((frame) =>
       frame.parsed.kind === 'ReplayChunk' ? frame.parsed.events : [],
     );
@@ -361,7 +376,14 @@ describe('ServerMatchHost rewind rebuild', () => {
 
       const socket = makeSocket();
       host.attachSocket(socket, 'player-2');
-      await host.handleSessionJoin(socket, 'player-2');
+      await host.handleSessionJoin(
+        socket,
+        'player-2',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
 
       expect(host.servedBranchId()).toBe(result.activatedBranchId);
       expect(host.getSessionForTests().currentState.phase).toBe(expectedPhase);
