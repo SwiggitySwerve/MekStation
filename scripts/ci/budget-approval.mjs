@@ -458,10 +458,16 @@ export async function fullScopeRun(github, owner, repo, source) {
   const jobs = data?.jobs;
   if (!Array.isArray(jobs) || data.total_count !== jobs.length) return false;
   const e2e = jobs.filter((job) => job.name?.startsWith(E2E_JOB_PREFIX));
+  // The API total can agree with a partial matrix. Require each i/n exactly
+  // once, using the attempt's own shape so older complete runs still count.
+  const names = new Set(e2e.map((job) => job.name));
   return (
     e2e.length > 0 &&
     e2e.every(
-      (job) => job.status === 'completed' && job.conclusion === 'success',
+      (job, i) =>
+        job.status === 'completed' &&
+        job.conclusion === 'success' &&
+        names.has(`${E2E_JOB_PREFIX}${i + 1}/${e2e.length})`),
     )
   );
 }

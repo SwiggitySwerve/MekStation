@@ -197,7 +197,10 @@ test('the workflow transports the generated JSON to all existing shard invocatio
     jobs.e2e.env.CI_E2E_DATA_SPECS,
     "${{ needs.detect-changes.outputs.data-specs || '[]' }}",
   );
-  assert.deepEqual(jobs.e2e.strategy.matrix.shard, [1, 2, 3, 4]);
+  assert.deepEqual(jobs.e2e.strategy, {
+    'fail-fast': false,
+    matrix: { shard: [1, 2, 3, 4, 5, 6] },
+  });
   assert.equal(jobs.e2e['timeout-minutes'], 15);
   const data = jobs.e2e.steps.find(
     ({ name }) => name === 'Run data- and flow-keyed regression specs',
@@ -208,7 +211,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   );
   assert.equal(
     data.run,
-    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/data',
+    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/data',
   );
   assert.equal(
     data.env.MEKSTATION_E2E_SERVER_COMMAND,
@@ -222,15 +225,54 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   const runners = jobs.e2e.steps.filter(({ run }) =>
     run?.includes('scripts/playwright/run-ci-e2e.mjs test'),
   );
-  assert.ok(runners.length >= 3, `runner steps: ${runners.length}`);
-  const expected = '--shard=${{ matrix.shard }}/' + shards.length;
-  for (const { name, run } of runners) {
-    assert.equal(run.split('--shard').length, 2, `${name}: one --shard flag`);
-    assert.ok(
-      run.includes(`${expected} `) || run.endsWith(expected),
-      `${name}: ${run}`,
+  const specs = ['e2e/audit-capture.spec.ts'];
+  const suites = suitesForDataSpecs(specs);
+  for (const shard of shards) {
+    const names = runners.map(({ run }) => {
+      const argv = run
+        .replace('${{ matrix.shard }}', String(shard))
+        .split(' ')
+        .slice(2);
+      const parsed = parseInvocation(argv, specs);
+      assert.equal(parsed.shardIndex, shard);
+      assert.equal(parsed.shardCount, shards.length);
+      return parsed.suite.name;
+    });
+    assert.deepEqual(
+      names,
+      suites.map(({ name }) => name),
     );
   }
+});
+
+test('each PR shard uploads distinct artifacts and scans every suite for retry-passes', () => {
+  const { jobs } = parse(
+    fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
+  );
+  const suites = suitesForDataSpecs(['e2e/audit-capture.spec.ts']);
+  const uploads = jobs.e2e.steps.filter(({ uses }) =>
+    uses?.startsWith('actions/upload-artifact@'),
+  );
+  assert.deepEqual(
+    uploads.map((step) => step.with.name),
+    [
+      'e2e-timings-${{ matrix.shard }}',
+      'library-open-screenshots-${{ matrix.shard }}',
+      'e2e-report-${{ matrix.shard }}',
+    ],
+  );
+  assert.equal(uploads[0].with['if-no-files-found'], 'error');
+  assert.equal(uploads[0].with.path, 'e2e-timings');
+  const retry = jobs.e2e.steps.find(
+    ({ name }) => name === 'Report E2E retry-passes',
+  );
+  assert.equal(
+    retry.run,
+    [
+      'node scripts/playwright/report-retry-passes.mjs',
+      ...suites.map(({ name }) => `e2e-timings/${name}.json`),
+    ].join(' '),
+  );
 });
 
 test('data files are allocated by measured file weight; unmeasured tests retain the maximum fallback', () => {
