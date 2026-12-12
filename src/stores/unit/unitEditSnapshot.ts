@@ -8,9 +8,10 @@ import {
   createUnitLibrarySaveReceipt,
   getUnitLibrarySavePatch,
 } from '@/stores/unitSaveState';
-import { Era } from '@/types/temporal/Era';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
-import { getEraForYear } from '@/utils/temporal/eraUtils';
+import {
+  getSaveEra,
+  serializeCustomUnitState,
+} from '@/utils/serialization/CustomUnitSerializer';
 
 import type { UnitState, UnitStore } from '../unitState';
 
@@ -96,7 +97,7 @@ export function getUnitLibraryFingerprint(state: UnitState): string {
       id: '',
       chassis: state.chassis,
       variant: state.model,
-      era: getEraForYear(state.year) ?? Era.LATE_SUCCESSION_WARS,
+      era: getSaveEra(state.year, state.bvContext?.types),
     },
   );
   return stringifyUnitSaveFingerprint({

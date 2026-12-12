@@ -147,7 +147,7 @@ it('auto-lands short positive-altitude WiGE movement after declaration', () => {
     movementByUnit: capability({ walkMP: 4, runMP: 6, movementMode: 'wige' }),
     unitId: 'm1',
     to: { q: 0, r: 1 },
-    facing: Facing.Northeast,
+    facing: Facing.South,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -2705,7 +2705,7 @@ it('keeps prone stand-up movement preview, commit cost, and unit state aligned',
     movementByUnit,
     unitId: 'm1',
     to: { q: 0, r: 2 },
-    facing: Facing.Southeast,
+    facing: Facing.South,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -3167,7 +3167,7 @@ it('keeps intact quad stand-up preview and commit aligned without rolling a PSR'
     movementByUnit,
     unitId: 'm1',
     to: { q: 0, r: 2 },
-    facing: Facing.Southeast,
+    facing: Facing.South,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -3231,7 +3231,7 @@ it('stops prone ground movement at the origin when the stand-up PSR fails', () =
     movementByUnit,
     unitId: 'm1',
     to: { q: 0, r: 2 },
-    facing: Facing.Southeast,
+    facing: Facing.South,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -3591,7 +3591,7 @@ it('allows tracked movement with a destroyed gyro through preview and commit', (
     movementByUnit,
     unitId: 'm1',
     to: { q: 1, r: 0 },
-    facing: Facing.Northeast,
+    facing: Facing.Southeast,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -3660,7 +3660,7 @@ it('keeps two-hit heavy-duty gyro stand-up projection and commit rollable', () =
     movementByUnit,
     unitId: 'm1',
     to: { q: 1, r: 0 },
-    facing: Facing.Northeast,
+    facing: Facing.Southeast,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -3909,7 +3909,7 @@ it('keeps Playtest2 trying-to-stand bonus aligned between preview and commit', (
     movementByUnit,
     unitId: 'm1',
     to: { q: 1, r: 0 },
-    facing: Facing.Northeast,
+    facing: Facing.Southeast,
     movementType: MovementType.Walk,
     path: [
       { q: 0, r: 0 },
@@ -4359,7 +4359,7 @@ it('declares legal terrain movement with the same MP and heat cost the validator
     unitId: 'm1',
     to: { q: 1, r: 0 },
     movementType: MovementType.Walk,
-    mpUsed: 2,
+    mpUsed: 4,
     heatGenerated: 1,
   });
   expect(

@@ -26,6 +26,7 @@ import {
   standUpCapabilityFromUnitData,
   waterCapabilityFromUnitData,
 } from './CompendiumAdapter.movementProfiles';
+import { turnsAreFreeFromUnitData } from './CompendiumAdapter.turnRules';
 
 export interface AdaptedMovementState {
   walkMP: number;
@@ -34,6 +35,7 @@ export interface AdaptedMovementState {
   movementMode?: MovementMotiveMode;
   movementHeatProfile?: MovementHeatProfile;
   movementTerrainProfile?: MovementTerrainProfile;
+  turnsAreFree?: boolean;
   pavementRoadBonusProfile?: MovementPavementRoadBonusProfile;
   unitHeight?: number;
   unitHeightProfile?: MovementUnitHeightProfile;
@@ -60,6 +62,7 @@ export function calculateMovement(
   const movementMode = movementModeFromUnitData(unitData);
   const movementHeatProfile = movementHeatProfileFromUnitData(unitData);
   const movementTerrainProfile = movementTerrainProfileFromUnitData(unitData);
+  const turnsAreFree = turnsAreFreeFromUnitData(unitData);
   const pavementRoadBonusProfile =
     pavementRoadBonusProfileFromUnitData(unitData);
   const unitHeight = unitHeightFromUnitData(unitData);
@@ -73,6 +76,7 @@ export function calculateMovement(
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
+    ...(turnsAreFree ? { turnsAreFree } : {}),
     ...(pavementRoadBonusProfile ? { pavementRoadBonusProfile } : {}),
     ...(unitHeight !== undefined ? { unitHeight } : {}),
     ...(unitHeightProfile ? { unitHeightProfile } : {}),
