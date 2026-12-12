@@ -35,14 +35,12 @@
     {
       "id": "b-large-laser",
       "name": "(B) Large Laser",
-      "location": "FRONT_LEFT_SIDE",
-      "isRearMounted": false
+      "location": "FRONT_LEFT_SIDE"
     },
     {
       "id": "b-large-laser",
       "name": "(B) Large Laser",
-      "location": "FRONT_RIGHT_SIDE",
-      "isRearMounted": false
+      "location": "FRONT_RIGHT_SIDE"
     }
   ],
   "fluff": {

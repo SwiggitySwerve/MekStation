@@ -4,7 +4,7 @@
 
 **Older campaigns.** For future battles, automatically pin an older campaign to v1 only when its prior behavior is demonstrably equivalent. If any rule differs or the evidence is incomplete, ask the GM to review the differences and choose before the next launch. Existing battles retain their original behavior in either case.
 
-**Status.** This is a plan for [Phases 3–5](ACTIVE-CHANGES-ROADMAP.md). Phase 2 establishes shared calculations and verifies defaults. The option names, first two settings and storage choices below are recommendations for implementation. No settings, permissions or replay formats change in this planning pass.
+**Status.** This plan covers [engine integration](#phase-3--engine-and-authority), [player controls](#phase-4--gm-and-player-experience) and [cutover](#phase-5--compatibility-and-cutover). Phase 2 establishes shared calculations and verifies defaults. The option names, first two settings and storage choices below are recommendations for implementation. No settings, permissions or replay formats change in this planning pass.
 
 ## What a group can do
 

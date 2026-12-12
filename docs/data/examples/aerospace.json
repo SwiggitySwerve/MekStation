@@ -35,98 +35,82 @@
     {
       "id": "lrm-15",
       "name": "LRM 15",
-      "location": "NOSE",
-      "isRearMounted": false
+      "location": "NOSE"
     },
     {
       "id": "lrm-15",
       "name": "LRM 15",
-      "location": "NOSE",
-      "isRearMounted": false
+      "location": "NOSE"
     },
     {
       "id": "srm-6",
       "name": "SRM 6",
-      "location": "NOSE",
-      "isRearMounted": false
+      "location": "NOSE"
     },
     {
       "id": "medium-laser",
       "name": "Medium Laser",
-      "location": "NOSE",
-      "isRearMounted": false
+      "location": "NOSE"
     },
     {
       "id": "medium-laser",
       "name": "Medium Laser",
-      "location": "NOSE",
-      "isRearMounted": false
+      "location": "NOSE"
     },
     {
       "id": "large-laser",
       "name": "Large Laser",
-      "location": "LEFT_WING",
-      "isRearMounted": false
+      "location": "LEFT_WING"
     },
     {
       "id": "large-laser",
       "name": "Large Laser",
-      "location": "LEFT_WING",
-      "isRearMounted": false
+      "location": "LEFT_WING"
     },
     {
       "id": "large-laser",
       "name": "Large Laser",
-      "location": "RIGHT_WING",
-      "isRearMounted": false
+      "location": "RIGHT_WING"
     },
     {
       "id": "large-laser",
       "name": "Large Laser",
-      "location": "RIGHT_WING",
-      "isRearMounted": false
+      "location": "RIGHT_WING"
     },
     {
       "id": "small-laser",
       "name": "Small Laser",
-      "location": "AFT",
-      "isRearMounted": false
+      "location": "AFT"
     },
     {
       "id": "small-laser",
       "name": "Small Laser",
-      "location": "AFT",
-      "isRearMounted": false
+      "location": "AFT"
     },
     {
       "id": "is-ammo-lrm-15",
       "name": "IS Ammo LRM-15",
-      "location": "FUSELAGE",
-      "isRearMounted": false
+      "location": "FUSELAGE"
     },
     {
       "id": "is-ammo-lrm-15",
       "name": "IS Ammo LRM-15",
-      "location": "FUSELAGE",
-      "isRearMounted": false
+      "location": "FUSELAGE"
     },
     {
       "id": "is-ammo-lrm-15",
       "name": "IS Ammo LRM-15",
-      "location": "FUSELAGE",
-      "isRearMounted": false
+      "location": "FUSELAGE"
     },
     {
       "id": "is-ammo-lrm-15",
       "name": "IS Ammo LRM-15",
-      "location": "FUSELAGE",
-      "isRearMounted": false
+      "location": "FUSELAGE"
     },
     {
       "id": "is-ammo-srm-6",
       "name": "IS Ammo SRM-6",
-      "location": "FUSELAGE",
-      "isRearMounted": false
+      "location": "FUSELAGE"
     }
   ],
   "isOmni": false,

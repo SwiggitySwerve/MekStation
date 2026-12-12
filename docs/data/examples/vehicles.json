@@ -21,14 +21,13 @@
       "LEFT": 11,
       "RIGHT": 11,
       "REAR": 10,
-      "TURRET": 16,
-      "TURRET_2": 0,
-      "BODY": 0
+      "TURRET": 16
     }
   },
   "movement": {
     "cruiseMP": 4,
-    "flankMP": 6
+    "flankMP": 6,
+    "jumpMP": 0
   },
   "equipment": [
     {

@@ -435,7 +435,7 @@ describe('applyDamageToLocation', () => {
       expect(result.structureRemaining).toBe(7); // 12 - 5
     });
 
-    it('should destroy location from rear damage', () => {
+    it('destroys the side torso and transfers rear damage to the center rear', () => {
       const state = createTestState({
         rearArmor: { ...createTestState().rearArmor, right_torso: 0 },
         structure: { ...createTestState().structure, right_torso: 5 },
@@ -448,7 +448,7 @@ describe('applyDamageToLocation', () => {
 
       expect(result.destroyed).toBe(true);
       expect(result.transferredDamage).toBe(5);
-      expect(result.transferLocation).toBe('center_torso');
+      expect(result.transferLocation).toBe('center_torso_rear');
       expect(newState.destroyedLocations).toContain('right_torso_rear');
       expect(newState.destroyedLocations).toContain('right_torso');
     });

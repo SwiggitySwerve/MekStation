@@ -152,6 +152,27 @@ it.each(cases)(
   },
 );
 
+it('keeps both rear lasers through a save of a legacy Atlas with default false flags', () => {
+  const legacy = JSON.parse(
+    readFileSync(
+      join(
+        process.cwd(),
+        'src/types/contracts/__tests__/fixtures/portable-battlemechs-before-ammo-identity.saved',
+      ),
+      'utf8',
+    ),
+  );
+  const loaded = loader.mapToUnitState(parseUnit(legacy), false);
+  const saved = save(loaded);
+  expect(saved.criticalSlots['Center Torso'].slice(10, 12)).toEqual([
+    'Medium Laser (R)',
+    'Medium Laser (R)',
+  ]);
+  const reopened = loader.mapToUnitState(parseUnit(saved), false);
+  expect(score(reopened)).toStrictEqual(score(loaded));
+  expect(score(reopened).bv).toBe(1897);
+});
+
 it.each([
   [undefined, true],
   [false, false],

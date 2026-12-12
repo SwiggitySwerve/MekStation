@@ -215,8 +215,13 @@ it.each(['vehicles', 'aerospace'] as const)(
       family,
       unitType: saved.unitType,
       armor: saved.armor,
-      movement: saved.movement,
+      movement:
+        family === 'vehicles' ? { cruiseMP: 3, flankMP: 5 } : saved.movement,
     });
+    if (family === 'vehicles') {
+      expect(saved.movement).toHaveProperty('jumpMP', 0);
+      expect(snapshot?.movement).not.toHaveProperty('jumpMP');
+    }
     expect(snapshot).not.toHaveProperty(
       family === 'vehicles' ? 'vehicleEditor' : 'aerospaceEditor',
     );
@@ -231,7 +236,7 @@ it.each(['vehicles', 'aerospace'] as const)(
     ).toThrow(/invalid/i);
     expect(() =>
       requireRecordedCustomCombatSnapshot(
-        { ...snapshot, movement: { ...saved.movement, injected: true } },
+        { ...snapshot, movement: { ...snapshot?.movement, injected: true } },
         reference,
       ),
     ).toThrow(/invalid/i);
@@ -260,6 +265,7 @@ it.each(['vehicles', 'aerospace'] as const)(
       parseCustomCombatDefinition({ ...saved, unitType: 'Infantry' }, saved.id),
     ).toBeNull();
     const adapted = await adaptUnit(reference, {}, () => saved);
+    if (family === 'vehicles') expect(adapted?.jumpMP).toBe(0);
     expect(adapted?.customUnitDefinition).toEqual(snapshot);
     expect(adapted?.vehicleInit ?? adapted?.aerospaceInit).toBeDefined();
   },

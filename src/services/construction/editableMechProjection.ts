@@ -405,9 +405,10 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     if (live && live.isRearMounted === original.isRearMounted) {
       kept.add(live);
       const raw = source?.equipment?.[index];
-      // An explicit front-facing flag overrides stale markers on this
-      // installation only. Preserve qualifiers and every other mount.
-      if (raw?.isRearMounted === false) {
+      // Old saves defaulted facing to false even for rear-mounted lasers.
+      // Keep their assigned cells intact. Only an unplaced source mount
+      // needs its explicit facing applied to the cells found by the loader.
+      if (raw?.slots === undefined && raw?.isRearMounted === false) {
         for (const part of getSlotParts(original)) {
           const cells = criticalSlots[critLocation(part.location)];
           for (const slot of part.slots) {
