@@ -21,6 +21,7 @@ import {
   hydrateRecoverableSessionWithReport,
   InteractiveSessionRecoveryCorruptError,
 } from '@/engine/InteractiveSession.persistence';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
@@ -70,6 +71,10 @@ describe('replay surface gate', () => {
         replayFidelityVersion: version,
       });
       const reason = version === 3 ? 'reload-required' : 'invalid-payload';
+      expect(buildMirrorSessionGated([created])).toMatchObject({
+        kind: 'blocked',
+        blockedEvents: [expect.objectContaining({ reason })],
+      });
       const gated = gateReplaySurfaceHistory([created], {
         surfaceId: 'cold-recovery',
         streamId: STREAM_ID,

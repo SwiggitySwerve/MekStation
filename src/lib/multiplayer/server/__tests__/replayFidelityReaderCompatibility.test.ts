@@ -77,8 +77,10 @@ async function fixture(
   const seeded = (seed: number | undefined) =>
     original.events.map((event) => {
       const payload: Record<string, unknown> = { ...event.payload };
-      if (event.type === GameEventType.GameCreated && seed !== undefined)
-        payload.replayFidelityVersion = seed;
+      if (event.type === GameEventType.GameCreated) {
+        delete payload.replayFidelityVersion;
+        if (seed !== undefined) payload.replayFidelityVersion = seed;
+      }
       return { ...event, gameId: matchId, payload };
     });
   const events = seeded(version);

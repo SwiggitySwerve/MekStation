@@ -38,6 +38,7 @@ import {
   type IGameState,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { deriveState } from '@/utils/gameplay/gameState';
 
@@ -538,7 +539,14 @@ async function joinStream(
     sideAssignments: SIDE_ASSIGNMENTS,
   };
   try {
-    const joined = await handleSessionJoin(ctx, socket, playerId, fromSeq);
+    const joined = await handleSessionJoin(
+      ctx,
+      socket,
+      playerId,
+      fromSeq,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(joined).toBe(true);
   } finally {
     mockReference = { ...mockReference, mode: 'live' };

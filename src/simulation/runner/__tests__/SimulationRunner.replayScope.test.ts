@@ -76,6 +76,10 @@ describe('standalone runner-log replay scope', () => {
       expect(result.turns).toBe(expected.turns);
       expect(endedBeforeEndPhase).toBe(expected.endedBeforeEndPhase);
       expect(result.events[0].type).toBe(GameEventType.GameCreated);
+      expect(result.events[0].payload).toHaveProperty(
+        'replayFidelityVersion',
+        2,
+      );
       for (const [sequence, event] of result.events.entries()) {
         expect(event.sequence).toBe(sequence);
         expect(event.gameId).toBe(gameId);

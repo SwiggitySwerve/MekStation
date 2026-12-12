@@ -24,6 +24,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -243,6 +244,7 @@ describe('broadcastEvent delivery numbering with two sockets per player', () => 
       undefined,
       matchId,
       0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const replayed = deliveredEvents(resumeSocket);

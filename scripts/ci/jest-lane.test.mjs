@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 import { buildLaneInvocations } from '../jest/run-jest-lane.mjs';
 
@@ -69,7 +72,7 @@ test('perf-sensitive refuses any extra argument with exit 2', () => {
 test('perf-sensitive with no extras runs one invocation per isolated path', () => {
   const plan = buildLaneInvocations('perf-sensitive', []);
   assert.deepEqual(plan.env, { SIMULATION_PERF_ASSERTIONS: 'true' });
-  assert.equal(plan.invocations.length, 11);
+  assert.equal(plan.invocations.length, 12);
   for (const { label, args } of plan.invocations) {
     assert.deepEqual(args, [...perfBaseArgs, label]);
   }
@@ -79,7 +82,7 @@ test('perf-sensitive with no extras runs one invocation per isolated path', () =
   );
   assert.equal(
     plan.invocations.at(-1).label,
-    'src/__tests__/performance.test.tsx',
+    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   );
 });
 
@@ -107,4 +110,50 @@ test('the CLI exits 2 for perf-sensitive plus an extra arg', () => {
     /perf-sensitive runs fixed files --runInBand; extra arguments are not supported: --foo/,
   );
   assert.equal(result.stdout, '');
+});
+
+// JEST_EXCLUDE_PERF_SENSITIVE keeps these files (or their budgets) out of the
+// PR unit shards and the Nightly coverage job, so each must run in a PR Checks
+// perf step or its budgets run in no CI lane at all.
+test('every perf-sensitive lane file runs in a PR Checks Simulation perf step', () => {
+  const workflow = parse(
+    fs.readFileSync('.github/workflows/pr-checks.yml', 'utf8'),
+  );
+  const perfSteps = workflow.jobs['simulation-checks'].steps.filter((step) =>
+    [
+      'Run CI-sized perf-sensitive simulation tests',
+      'Run simulation wall-clock budgets',
+    ].includes(step.name),
+  );
+  assert.equal(perfSteps.length, 2);
+  for (const step of perfSteps) {
+    assert.equal(step.env.JEST_EXCLUDE_PERF_SENSITIVE, undefined, step.name);
+  }
+  const listed = new Set(perfSteps.flatMap((step) => step.run.split(/\s+/)));
+  const missing = buildLaneInvocations('perf-sensitive', [])
+    .invocations.map(({ label }) => label)
+    .filter((file) => !listed.has(file));
+  assert.deepEqual(missing, []);
+});
+
+// The rest of the lane keeps running in the shards (env-gated budgets only),
+// so pin the exact lane files the exclusion patterns remove: a dropped pattern
+// sends a file back into a unit shard, and a broadened one pulls another lane
+// file's functional tests out of the shards.
+test('perf-sensitive.js excludes exactly these lane files from the shards', () => {
+  const { perfSensitiveTestPatterns } = createRequire(import.meta.url)(
+    '../../config/jest/perf-sensitive.js',
+  );
+  const patterns = perfSensitiveTestPatterns.map((p) => new RegExp(p));
+  const excluded = buildLaneInvocations('perf-sensitive', [])
+    .invocations.map(({ label }) => label)
+    .filter((file) => patterns.some((p) => p.test(file)));
+  assert.deepEqual(excluded, [
+    'src/simulation/__tests__/integration.test.ts',
+    'src/simulation/__tests__/simulation-combat-integration.test.ts',
+    'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+    'src/simulation/__tests__/swarm-throughput.test.ts',
+    'src/components/gameplay/__tests__/perfBudgets.test.tsx',
+    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+  ]);
 });

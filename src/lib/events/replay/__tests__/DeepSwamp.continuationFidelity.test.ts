@@ -457,6 +457,11 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     })
     .join(',')}]`;
   expect(changedEvents).toBe(3);
-  expect(JSON.stringify(events)).toBe(expectedBytes);
+  // R11a stamps the new session's creation payload. Removing only that stamp
+  // must give back the expected bytes exactly; nothing else may differ.
+  expect(events[0].payload).toHaveProperty('replayFidelityVersion', 2);
+  const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
+  Reflect.deleteProperty(stripped[0].payload, 'replayFidelityVersion');
+  expect(JSON.stringify(stripped)).toBe(expectedBytes);
   expect(session.getState().status).toBe(GameStatus.Completed);
 });

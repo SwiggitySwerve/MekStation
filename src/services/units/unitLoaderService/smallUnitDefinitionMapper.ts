@@ -247,12 +247,13 @@ export function mapBattleArmorDefinitionToState(
     source.armor.type,
   );
   const manipulator = (value: string | null) => {
-    const result = parseBattleArmorManipulator(
-      value
-        ?.replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/Claw|Manipulator/g, '')
-        .replace(/\s+/g, ' '),
-    );
+    // Raw-BLK imports before row 2.2.33 wrote the editor's "None"; the
+    // catalog and current imports write null (battlearmor/RULES.md).
+    if (value === 'None')
+      throw new UnsupportedUnitConfigurationError(
+        'This battle armor was imported before manipulators were read from its BLK. Re-import the BLK file to open it in the editor.',
+      );
+    const result = parseBattleArmorManipulator(value);
     if (value && result === ManipulatorType.NONE)
       throw new UnsupportedUnitConfigurationError(
         'The battle armor editor cannot open this manipulator type yet.',

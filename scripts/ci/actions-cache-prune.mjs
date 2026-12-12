@@ -15,12 +15,23 @@
 // A run spends at most REQUEST_BUDGET (250) API requests, listing and retries
 // included: a quarter of the GITHUB_TOKEN's 1,000 an hour, which every
 // workflow in the repository shares (PR Checks' required Lint and Test
-// among them). About 370 entries a day are saved; 8 runs a day delete up to
-// ~245 each, so the ~1,200 backlog clears in about 5 runs. Every delete
+// among them). About 380 entries a day are saved; listing takes ~15
+// requests, so 8 runs a day delete up to ~235 each, and the ~1,200 backlog
+// clears in about 6-7 runs. A run first reads GET /rate_limit (not counted
+// by GitHub, nor here) and spends at most the core requests left above
+// RATE_FLOOR (750), so however often main's PR Checks trigger it, the prune
+// never takes the token below 750 requests left in the hour; at or below
+// the floor it lists and deletes nothing and exits 0. If the read fails, the
+// budget is FALLBACK_BUDGET (25): 9 runs (the busiest hour seen: 8 PR Checks
+// completions plus the cron) take at most 225, under the 250 a 1,000-an-hour
+// token has above the floor. It also stops starting requests after
+// RUN_DEADLINE_MS (7 min), so slow 5xx responses (GitHub ends a REST request
+// after 10 s) cannot run into the job's 10-minute timeout. Every delete
 // stands alone and each run plans afresh from a new listing, oldest first,
 // so a stopped run leaves no half-done state; the next run continues.
-// A failed delete:
-// - 404: already gone (evicted, or PR Cache Cleanup); count it, go on.
+// A failed request (a delete, or a listing page):
+// - 404 on a delete: already gone (evicted, or PR Cache Cleanup); count it,
+//   go on.
 // - 429, or a rate limit (a message naming one, secondary included, or
 //   retry-after): stop cleanly, exit 0; other workflows spent the hour.
 // - 5xx: retry after RETRY_DELAYS_MS (each retry counts against the
@@ -29,21 +40,27 @@
 // - 401 or 403 that is not a rate limit: stop at once and exit 1. The token
 //   cannot delete, every further request would fail the same way, and a
 //   red run gets someone to fix the permission.
-// - Anything else: log it, go on, exit 1 at the end.
-// Every stop logs how many planned deletions are left.
+// - Anything else: on a delete, log it, go on, exit 1 at the end; on a
+//   listing page (a 404 included), exit 1 with nothing deleted.
+// Every stop logs how many planned deletions are left; a stop while listing
+// deletes nothing.
 // Usage: PRUNE_LIVE=true --repo <owner/name> [--dry-run]
 // Needs GH_TOKEN with actions:write (when live) and pull-requests:read.
 
 import { fileURLToPath } from 'node:url';
 
 import { ghRequest } from './pr-cache-cleanup.mjs';
+import { coreRemaining } from './rate-limit.mjs';
 
 export const KEEP = 2;
 export const IDLE_HOURS = 24;
 export const REQUEST_BUDGET = 250;
+export const RATE_FLOOR = 750;
+export const FALLBACK_BUDGET = 25;
 // Worst case, every delete retried twice: 83 x 3 s of backoff plus 250 gh
 // calls at ~1 s stays inside the job's 10-minute timeout.
 export const RETRY_DELAYS_MS = [1000, 2000];
+export const RUN_DEADLINE_MS = 7 * 60e3;
 
 /** The key minus what supersedes it: hashes and a trailing day or run id. */
 export function cacheFamily(key) {
@@ -84,68 +101,145 @@ export function planPrune(caches, { now, openPrs }) {
   );
 }
 
-async function listAll(request, endpoint, field) {
+/** Every page of a listing, or why to stop; other failures throw. */
+async function listAll(send, endpoint, field) {
   const all = [];
   for (let page = 1; ; page++) {
-    const response = await request(`${endpoint}&per_page=100&page=${page}`);
+    const { response, stop, error } = await send(
+      `${endpoint}&per_page=100&page=${page}`,
+    );
+    if (stop) return { stop, error };
+    if (error) throw error;
     const batch = field ? response?.[field] : response;
     if (!Array.isArray(batch)) throw new Error(`Invalid listing: ${endpoint}`);
     all.push(...batch);
-    if (batch.length < 100) return all;
+    if (batch.length < 100) return { all };
   }
+}
+
+/** The error policy's class of a failed request (header), or null. */
+function policyStop(error) {
+  if (error.status === 404) return null;
+  if (error.status === 429 || /rate limit|retry-after/i.test(error.message))
+    return 'rate-limit';
+  if (error.status === 401 || error.status === 403) return 'permission';
+  if (error.status >= 500) return 'server-error';
+  return null;
 }
 
 /** Thin I/O runner; tests inject the gh transport, clock and output. */
 export async function pruneCaches(
-  { repo, dryRun = false, budget = REQUEST_BUDGET },
+  { repo, dryRun = false, budget: cap = REQUEST_BUDGET },
   {
     request = ghRequest,
     now = Date.now(),
     log = console.log,
     warn = console.warn,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    clock = Date.now,
   } = {},
 ) {
   let requests = 0;
-  const call = (...args) => {
-    requests++;
-    return request(...args);
-  };
-  // One delete under the error policy (header): its outcome, or why to stop.
-  const remove = async (id) => {
+  const started = clock();
+  const nothingDone = (stopped) => ({
+    listed: 0,
+    planned: 0,
+    kept: 0,
+    deleted: 0,
+    gone: 0,
+    failed: 0,
+    stopped,
+    left: 0,
+    requests,
+    families: {},
+  });
+  // The rate floor (header). The read is free, so it is not one of the
+  // budget's requests.
+  let remaining = null;
+  let unread = 'no core remaining count';
+  try {
+    remaining = coreRemaining(await request('rate_limit'));
+  } catch (error) {
+    unread = error.message;
+  }
+  if (remaining !== null && remaining <= RATE_FLOOR) {
+    log(
+      `Rate limit: ${remaining} core requests remaining, at or below the floor of ${RATE_FLOOR}: no deletes this run.`,
+    );
+    return nothingDone('rate-floor');
+  }
+  const budget = Math.min(
+    cap,
+    remaining === null ? FALLBACK_BUDGET : remaining - RATE_FLOOR,
+  );
+  log(
+    remaining === null
+      ? `Rate limit unknown (${unread}): fallback budget of ${budget} requests.`
+      : `Rate limit: ${remaining} core requests remaining, floor ${RATE_FLOOR}: budget ${budget} requests.`,
+  );
+  // One request under the error policy (header): its response, why to stop,
+  // or an error the caller handles.
+  const send = async (endpoint, options) => {
     for (let attempt = 0; ; attempt++) {
       if (requests >= budget) return { stop: 'budget' };
+      if (clock() - started >= RUN_DEADLINE_MS) return { stop: 'deadline' };
       try {
-        await call(`repos/${repo}/actions/caches/${id}`, { method: 'DELETE' });
-        return { state: 'deleted' };
+        requests++;
+        return { response: await request(endpoint, options) };
       } catch (error) {
-        if (error.status === 404) return { state: 'gone' };
-        if (
-          error.status === 429 ||
-          /rate limit|retry-after/i.test(error.message)
-        )
-          return { stop: 'rate-limit' };
-        if (error.status === 401 || error.status === 403)
-          return { stop: 'permission', error };
-        if (error.status >= 500 && attempt < RETRY_DELAYS_MS.length) {
+        // gh prints a non-JSON error body (a gateway's 502 page) as a bare
+        // "gh: HTTP 502", which ghRequest's "(HTTP nnn)" match misses.
+        error.status ??=
+          Number(/HTTP (\d{3})/.exec(error.message)?.[1]) || undefined;
+        const stop = policyStop(error);
+        if (stop === 'server-error' && attempt < RETRY_DELAYS_MS.length) {
           await sleep(RETRY_DELAYS_MS[attempt]);
           continue;
         }
-        if (error.status >= 500) return { stop: 'server-error', error };
-        return { state: 'failed', error };
+        if (stop === 'rate-limit') return { stop };
+        if (stop) return { stop, error };
+        return { error };
       }
     }
+  };
+  const stopReason = (stop) =>
+    ({
+      budget: `the request budget (${budget})`,
+      deadline: `the run deadline (${RUN_DEADLINE_MS / 1000} s)`,
+      'rate-limit': 'the API rate limit',
+      'server-error': `a server error that persisted through ${RETRY_DELAYS_MS.length} retries`,
+      permission: 'a permission error (HTTP 401/403, not a rate limit)',
+    })[stop];
+  const remove = async (id) => {
+    const { stop, error } = await send(`repos/${repo}/actions/caches/${id}`, {
+      method: 'DELETE',
+    });
+    if (stop) return { stop, error };
+    if (error?.status === 404) return { state: 'gone' };
+    if (error) return { state: 'failed', error };
+    return { state: 'deleted' };
   };
   // Oldest first: an entry saved mid-listing lands on the last page, so a
   // page shift can hide only entries newer than every one already seen.
   const listed = await listAll(
-    call,
+    send,
     `repos/${repo}/actions/caches?sort=created_at&direction=asc`,
     'actions_caches',
   );
-  const caches = [...new Map(listed.map((c) => [c.id, c])).values()];
-  const open = await listAll(call, `repos/${repo}/pulls?state=open`);
-  const openPrs = new Set(open.map((pr) => String(pr.number)));
+  const open = listed.stop
+    ? listed
+    : await listAll(send, `repos/${repo}/pulls?state=open`);
+  const listStop = listed.stop ?? open.stop;
+  if (listStop) {
+    const error = listed.error ?? open.error;
+    if (error) warn(`Could not list: ${error.message}`);
+    log(
+      `Stopped at ${stopReason(listStop)} after ${requests} requests while listing; nothing was deleted, the next run lists again.`,
+    );
+    return nothingDone(listStop);
+  }
+  const caches = [...new Map(listed.all.map((c) => [c.id, c])).values()];
+  const openPrs = new Set(open.all.map((pr) => String(pr.number)));
   const doomed = planPrune(caches, { now, openPrs });
   const outcome = new Map();
   let stopped = null;
@@ -170,14 +264,8 @@ export async function pruneCaches(
   }
   const left = doomed.filter(({ cache }) => !outcome.has(cache.id)).length;
   if (stopped) {
-    const at = {
-      budget: `the request budget (${budget})`,
-      'rate-limit': 'the API rate limit',
-      'server-error': `a server error that persisted through ${RETRY_DELAYS_MS.length} retries`,
-      permission: 'a permission error (HTTP 401/403, not a rate limit)',
-    }[stopped];
     log(
-      `Stopped at ${at} after ${requests} requests; ${left} planned deletion(s) left for the next run.`,
+      `Stopped at ${stopReason(stopped)} after ${requests} requests; ${left} planned deletion(s) left for the next run.`,
     );
   }
   const families = new Map();

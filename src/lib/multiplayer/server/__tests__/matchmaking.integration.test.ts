@@ -27,6 +27,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   defaultSeats,
   type IMatchSeat,
@@ -239,7 +240,14 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
 
     const watcherSock = makeSocket();
     host.attachSocket(watcherSock, 'pid_watcher');
-    await host.handleSessionJoin(watcherSock, 'pid_watcher', undefined);
+    await host.handleSessionJoin(
+      watcherSock,
+      'pid_watcher',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(watcherSock.sent.some((s) => s.parsed.kind === 'ReplayEnd')).toBe(
       true,
     );

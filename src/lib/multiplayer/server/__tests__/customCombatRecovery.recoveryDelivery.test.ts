@@ -39,6 +39,7 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -194,7 +195,14 @@ async function deliveredSnapshotIds(
   for (const viewer of VIEWERS) {
     const socket = makeSocket();
     expect(await host.admitSocket(socket, viewer)).not.toBeNull();
-    await host.handleSessionJoin(socket, viewer, undefined);
+    await host.handleSessionJoin(
+      socket,
+      viewer,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );

@@ -14,6 +14,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../../InMemoryMatchStore';
@@ -106,7 +107,14 @@ describe('viewer publication SessionJoin', () => {
     expect(await host.admitSocket(socket, 'pid_guest')).not.toBeNull();
     socket.sent.length = 0;
 
-    await host.handleSessionJoin(socket, 'pid_guest');
+    await host.handleSessionJoin(
+      socket,
+      'pid_guest',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     const kinds = socket.sent.map((row) => row.parsed.kind);
     expect(kinds[0]).toBe('ReplayStart');
@@ -153,7 +161,14 @@ describe('viewer publication SessionJoin', () => {
     const socket = makeMockSocket();
     host.attachSocket(socket, 'pid_stranger');
 
-    await host.handleSessionJoin(socket, 'pid_stranger');
+    await host.handleSessionJoin(
+      socket,
+      'pid_stranger',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     const kinds = socket.sent.map((row) => row.parsed.kind);
     expect(kinds).toEqual(['Close']);
@@ -178,7 +193,14 @@ describe('viewer publication SessionJoin', () => {
     store.getMatchMeta = async () => {
       throw new Error('disk exploded');
     };
-    await host.handleSessionJoin(socket, 'pid_host');
+    await host.handleSessionJoin(
+      socket,
+      'pid_host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     store.getMatchMeta = originalGet;
     expect(socket.sent).toHaveLength(1);
     const frame = socket.sent[0]?.parsed;

@@ -1,12 +1,13 @@
 /**
  * Immutable producer-rules metadata, independent of schema/projector versions.
- * This preparation accepts version 2 without activating a version-2 producer.
+ * R11a writes 2 without adding rules or promising exact replay.
  * Absent/1 retains historical semantics; exactness requires separate evidence.
  * Published numbers never acquire new rules. C-1c 2b introduces its rule at 3.
- * @spec openspec/changes/prepare-replay-fidelity-readers/specs/game-state-management/spec.md
+ * @spec openspec/changes/activate-replay-fidelity-writer/specs/game-state-management/spec.md
  */
 import { GameEventType } from './GameSessionCoreTypes';
 
+export const CURRENT_REPLAY_FIDELITY_VERSION = 2;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
 export const REPLAY_FIDELITY_READER_MAX_VERSION = 2;
 export type ReplayFidelityVersion = 1 | 2;
@@ -98,26 +99,115 @@ export function parseReplayFidelityReaderMax(value: unknown): number {
 }
 
 /**
- * True only when the log is stamped above the requester's maximum. A
- * malformed stamp is not this gate's refusal: the route serves it as it
- * always has, and the requester's own reader refuses it.
+ * True when any GameCreated is stamped above the requester's maximum,
+ * whatever malformed stamps come before or after it. A log whose only
+ * problem is a malformed stamp is not this gate's refusal: the route serves
+ * it as it always has, and the requester's own reader refuses it.
  */
 export function isReplayLogAboveReaderMax(
   log: unknown,
   readerMaximum: number,
 ): boolean {
   if (!Array.isArray(log)) return false;
-  try {
-    readLogReplayFidelityVersion(log, readerMaximum);
-    return false;
-  } catch (error) {
-    if (!(error instanceof ReplayFidelityVersionError)) throw error;
-    return error.code === 'reload-required';
-  }
+  return log.some((event) => {
+    try {
+      readLogReplayFidelityVersion([event], readerMaximum);
+      return false;
+    } catch (error) {
+      if (!(error instanceof ReplayFidelityVersionError)) throw error;
+      return error.code === 'reload-required';
+    }
+  });
 }
 
 export function isReplayFidelityReloadRequired(error: {
   readonly reason?: string;
 }): boolean {
   return error.reason?.startsWith('reload-required:') === true;
+}
+
+export interface IReplayFidelityRule {
+  readonly introducedIn: number;
+  /** Immutable description of the introduced semantics. */
+  readonly definition: string;
+}
+export interface IReplayFidelityRelease {
+  readonly writer: number;
+  readonly rules: Readonly<Record<string, IReplayFidelityRule>>;
+}
+
+/** Append named introductions when their semantic PR raises the writer. */
+export const REPLAY_FIDELITY_RULES: Readonly<
+  Record<string, IReplayFidelityRule>
+> = Object.freeze({});
+export const REPLAY_FIDELITY_RELEASES: readonly IReplayFidelityRelease[] =
+  Object.freeze([
+    Object.freeze({ writer: 1, rules: Object.freeze({}) }),
+    Object.freeze({ writer: 2, rules: REPLAY_FIDELITY_RULES }),
+  ]);
+
+/** Consumers use the named registry entry instead of ad-hoc numeric guards. */
+export function isReplayFidelityRuleEnabled(
+  version: number,
+  rule: IReplayFidelityRule,
+): boolean {
+  assertSemanticRule(rule);
+  return version >= rule.introducedIn;
+}
+
+/** Compare against frozen published-release fixtures and behavior witnesses. */
+export function assertReplayFidelityRuleRelease(
+  previous: IReplayFidelityRelease,
+  next: IReplayFidelityRelease,
+): void {
+  if (
+    !Number.isSafeInteger(previous.writer) ||
+    previous.writer < 1 ||
+    !Number.isSafeInteger(next.writer) ||
+    next.writer < previous.writer ||
+    next.writer > previous.writer + 1
+  )
+    throw new Error('Replay release must retain or increment the writer once');
+  for (const release of [previous, next]) {
+    for (const rule of Object.values(release.rules)) {
+      assertSemanticRule(rule);
+      if (rule.introducedIn > release.writer)
+        throw new Error('Replay rule precedes its producer release');
+    }
+  }
+  let introduced = false;
+  for (const [name, rule] of Object.entries(previous.rules)) {
+    const retained = next.rules[name];
+    if (
+      !retained ||
+      retained.introducedIn !== rule.introducedIn ||
+      retained.definition !== rule.definition
+    )
+      throw new Error(`Published replay rule changed: ${name}`);
+  }
+  for (const [name, rule] of Object.entries(next.rules)) {
+    if (Object.hasOwn(previous.rules, name)) continue;
+    introduced = true;
+    if (
+      rule.introducedIn !== previous.writer + 1 ||
+      rule.introducedIn !== next.writer
+    )
+      throw new Error(`Replay rule reuses a published version: ${name}`);
+  }
+  if (introduced && next.writer !== previous.writer + 1)
+    throw new Error(
+      'A semantic release must increment the writer exactly once',
+    );
+}
+
+/** Published versions 1 and 2 are permanently rule-free. */
+function assertSemanticRule(rule: IReplayFidelityRule): void {
+  if (
+    !Number.isSafeInteger(rule.introducedIn) ||
+    rule.introducedIn <= 2 ||
+    rule.definition.trim().length === 0
+  )
+    throw new Error(
+      'Replay rules require a semantic release at version 3 or later',
+    );
 }

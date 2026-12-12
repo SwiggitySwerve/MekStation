@@ -9,6 +9,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import armorCodes from '@/types/formats/blk-armor-codes.json';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { resolveBlkAerospaceHeatSinkType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { battleArmorArmManipulators } from '@/utils/construction/battlearmor/manipulators';
 
 import type { importMTFDefinition } from './importMTFDefinition';
 
@@ -132,11 +133,15 @@ export async function importBLKDefinition(
   let battleArmorFields: Record<string, unknown> = {};
   if (unit.unitType === UnitType.BATTLE_ARMOR) {
     try {
-      battleArmorFields = projectBattleArmorDefinition({
-        ...unit,
-        weightClass: unit.baWeightClass,
-        groundMP: unit.movement.groundMP,
-      });
+      battleArmorFields = {
+        ...projectBattleArmorDefinition({
+          ...unit,
+          weightClass: unit.baWeightClass,
+          groundMP: unit.movement.groundMP,
+        }),
+        // Internal names, as the catalog carries them; editor types are lossy.
+        manipulators: battleArmorArmManipulators(unit.equipment),
+      };
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       return fail(

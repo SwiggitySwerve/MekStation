@@ -79,25 +79,29 @@ test('typical event census retains omitted, synchronize, ready and mixed types; 
 });
 
 test('event-aware census preserves the deployed main profile counts and included files', () => {
+  // Each count includes Actions Cache Prune, induced by PR Checks: an
+  // induced workflow_run job counts whenever its source does, though its
+  // `branches: [main]` filter keeps it from starting on a typical PR.
   const expected = {
-    docs: 12,
-    source: 13,
-    data: 13,
-    browser: 12,
+    docs: 13,
+    source: 14,
+    data: 14,
+    browser: 13,
     // desktop/ci/bootstrap/dependency include Web Build and the mac retry
     // leg, the retry counted as running (its worst case; it runs only after
     // an unacquired mac leg).
-    desktop: 17,
-    ci: 17,
-    budgets: 14,
-    bootstrap: 18,
-    dependency: 18,
+    desktop: 18,
+    ci: 18,
+    budgets: 15,
+    bootstrap: 19,
+    dependency: 19,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
     assert.deepEqual(
       profile.workflowFiles,
       [
+        'actions-cache-prune.yml',
         ...(['budgets', 'bootstrap', 'dependency'].includes(profile.id)
           ? ['ci-budget-approval.yml']
           : []),
@@ -495,8 +499,8 @@ test('matrix template metadata and soft timing projection share expanded names',
 test('expanded count includes matrix legs, detector, aggregator and induced trusted guard', () => {
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
-  assert.equal(source.active, 13); // 12 PR Checks + the automatically induced guard
-  assert.equal(source.expanded, 17); // also exposes Web Build, the 2 gated packaging legs and the mac retry
+  assert.equal(source.active, 14); // 12 PR Checks + the induced guard and cache prune
+  assert.equal(source.expanded, 18); // also exposes Web Build, the 2 gated packaging legs and the mac retry
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,

@@ -9,14 +9,21 @@ name: Actions Cache Prune
 # family (and the one before it while it was used in the last day) and
 # deletes the rest, plus any closed pull request's caches. No PR job changes.
 #
-# Nothing is deleted unless PRUNE_LIVE below is "true". Until then every run,
-# scheduled or dispatched (dry_run ticked or not), lists and logs the plan
-# and exits 0. Once live, a scheduled run deletes, and a dispatch deletes
-# only with dry_run unticked.
+# Live: PRUNE_LIVE below is "true", so a scheduled or PR Checks-triggered run
+# deletes, and a dispatch deletes only with dry_run unticked (it defaults to
+# ticked). With dry_run ticked, or PRUNE_LIVE set to anything but "true", a
+# run lists and logs the plan, deletes nothing and exits 0.
+#
+# GitHub delivers this repository's scheduled runs late and rarely, so main's
+# finished PR Checks runs trigger a prune too; the cron stays as a backstop.
 
 on:
   schedule:
     - cron: '41 */3 * * *'
+  workflow_run:
+    workflows: [PR Checks]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -26,11 +33,13 @@ on:
 
 permissions: {}
 
-# Go-live switch: a one-line PR sets it to "true".
+# Kill switch: a one-line PR setting it to 'false' stops every delete.
 env:
-  PRUNE_LIVE: 'false'
+  PRUNE_LIVE: 'true'
 
-# A delayed cron run waits for the one in progress instead of racing it.
+# A run waits for the one in progress instead of racing it or cutting it
+# short; GitHub keeps one waiting run per group and replaces an older one, so
+# a burst of PR Checks completions queues at most one more prune.
 concurrency:
   group: actions-cache-prune
   cancel-in-progress: false
@@ -39,8 +48,17 @@ jobs:
   prune:
     name: Delete unreachable Actions caches
     # Trusted code only: a dispatch from another branch would run that
-    # branch's script with the write token.
-    if: github.ref == 'refs/heads/main'
+    # branch's script with the write token. workflow_run runs main's file
+    # with the write token whatever started PR Checks, so only a finished
+    # push or schedule run of main in this repository starts a prune: never a
+    # pull request's (a fork's head branch can be named main), and never a
+    # cancelled or skipped one.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -48,12 +66,14 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # No ref: main's commit, never the triggering run's head commit.
       - name: Checkout the prune script
         uses: actions/checkout@v6
         with:
           sparse-checkout: |
             scripts/ci/actions-cache-prune.mjs
             scripts/ci/pr-cache-cleanup.mjs
+            scripts/ci/rate-limit.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 

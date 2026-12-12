@@ -28,6 +28,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   EventMessageSchema,
   nowIso,
@@ -480,7 +481,14 @@ describe('viewer frame raw-wire negative sweep', () => {
 
       const resync = makeRawSocket();
       host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(resync, 'pid_host');
+      await host.handleSessionJoin(
+        resync,
+        'pid_host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       const resyncFrames = projectionFrames(resync);
       expect(resyncFrames.length).toBeGreaterThan(0);
       for (const raw of resyncFrames) {
@@ -729,7 +737,14 @@ describe('viewer frame raw-wire negative sweep', () => {
 
       const resync = makeRawSocket();
       host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(resync, 'pid_host');
+      await host.handleSessionJoin(
+        resync,
+        'pid_host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
 
       const resyncIds = new Set(deliveredEventIds(projectionFrames(resync)));
       expect(resyncIds.size).toBeGreaterThan(0);
@@ -799,7 +814,14 @@ describe('viewer frame raw-wire negative sweep', () => {
       const { host } = await driveFogMatch('m-raw-infer-span');
       const resync = makeRawSocket();
       host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(resync, 'pid_host');
+      await host.handleSessionJoin(
+        resync,
+        'pid_host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
 
       let fromSeq: number | undefined;
       let toSeq: number | undefined;
@@ -846,7 +868,14 @@ describe('viewer frame raw-wire negative sweep', () => {
       const { host, stored } = await driveFogMatch('m-raw-infer-span-char');
       const resync = makeRawSocket();
       host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(resync, 'pid_host');
+      await host.handleSessionJoin(
+        resync,
+        'pid_host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
 
       const resyncIds = new Set(deliveredEventIds(projectionFrames(resync)));
       const hiddenOnResync = stored.filter((event) => !resyncIds.has(event.id));

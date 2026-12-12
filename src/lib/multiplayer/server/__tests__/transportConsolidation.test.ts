@@ -23,6 +23,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
@@ -111,8 +112,22 @@ describe('M2 — Transport Consolidation (DP1)', () => {
     host.attachSocket(oppSock, 'pid_opp');
 
     // Both clients join and replay over the server WebSocket transport.
-    await host.handleSessionJoin(hostSock, 'pid_host', undefined, matchId);
-    await host.handleSessionJoin(oppSock, 'pid_opp', undefined, matchId);
+    await host.handleSessionJoin(
+      hostSock,
+      'pid_host',
+      undefined,
+      matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    await host.handleSessionJoin(
+      oppSock,
+      'pid_opp',
+      undefined,
+      matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     await Promise.resolve();
 
     // An intent flows over the server transport and produces events

@@ -1,0 +1,6 @@
+{
+  "name": "activate-replay-fidelity-writer",
+  "status": "implemented",
+  "reason": "Writer 2 ported onto reader v2 (#3549) and the stored-log reader gate (#3599); stamp-only, two event locks re-pinned by strip proof.",
+  "lastReviewed": "2026-12-11"
+}
