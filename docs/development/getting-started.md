@@ -124,12 +124,11 @@ mekstation/
 ├── config/
 │   └── mm-data-assets.json  # Asset version pinning
 ├── public/
+│   ├── data/            # Canonical unit and equipment datasets
 │   └── record-sheets/   # Fetched mm-data assets (git-ignored)
 ├── openspec/
 │   ├── specs/           # Domain specifications (source of truth)
 │   └── changes/         # Change proposals
-├── data/
-│   └── megameklab_converted_output/  # Unit data files
 └── docs/                # This documentation
 ```
 
