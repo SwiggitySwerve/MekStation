@@ -455,20 +455,21 @@ test('committed ci-durations.json preserves file-level data weights for audit-ca
   );
 });
 
-test('four PR shards partition the census and balance across per-test suites', () => {
-  for (const { tests, timing } of [
-    seededPrCensus(),
-    { tests: census(), timing: seed(census()) },
-  ]) {
-    const plan = planShards(tests, timing, 4);
-    assert.equal(plan.shards.length, 4);
-    assertShardsCoverCensus(shardTestLists(plan), tests);
-    for (const list of shardTestLists(plan)) assertShardNotEmpty(list, 'pr');
-    const ms = plan.shards.map(({ milliseconds }) => milliseconds);
-    const mean = ms.reduce((a, b) => a + b) / ms.length;
-    assert.ok(Math.max(...ms) <= 1.25 * mean, JSON.stringify(ms));
-  }
-});
+for (const count of [4, 6])
+  test(`${count} PR shards partition the census and balance across per-test suites`, () => {
+    for (const { tests, timing } of [
+      seededPrCensus(),
+      { tests: census(), timing: seed(census()) },
+    ]) {
+      const plan = planShards(tests, timing, count);
+      assert.equal(plan.shards.length, count);
+      assertShardsCoverCensus(shardTestLists(plan), tests);
+      for (const list of shardTestLists(plan)) assertShardNotEmpty(list, 'pr');
+      const ms = plan.shards.map(({ milliseconds }) => milliseconds);
+      const mean = ms.reduce((a, b) => a + b) / ms.length;
+      assert.ok(Math.max(...ms) <= 1.25 * mean, JSON.stringify(ms));
+    }
+  });
 
 // ---- Suite sets: one planner for the PR suites and the Nightly suite ----
 

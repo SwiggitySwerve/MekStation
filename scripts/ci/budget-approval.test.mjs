@@ -240,7 +240,7 @@ test('a requested ready run holds Lint and Test pending over the draft run green
   assert.equal(f.statuses.at(-1).description, DRAFT_SCOPE_DESCRIPTION);
 });
 
-test('a completed draft-scope run publishes pending, never success, whatever the PR draft state now', async () => {
+test('a draft or incomplete E2E matrix stays pending regardless of the current PR draft state', async () => {
   // #3502: draft run 48426318500 finished green and its publisher wrote
   // `Lint and Test` success; for ~18 s after `gh pr ready` that green made
   // the PR CLEAN with E2E, Simulation and Build Test never run on the head.
@@ -260,15 +260,25 @@ test('a completed draft-scope run publishes pending, never success, whatever the
           ],
         },
       ],
-      [
-        'one shard skipped',
-        (() => {
-          const listing = fullRunJobs();
-          listing.jobs.find((job) => job.name === 'E2E (3/4)').conclusion =
-            'skipped';
-          return listing;
-        })(),
-      ],
+      ...[
+        'skipped',
+        'failure',
+        'cancelled',
+        'missing',
+        'duplicate',
+        'mixed',
+      ].map((outcome) => {
+        const listing = fullRunJobs();
+        const index = listing.jobs.findIndex((job) => job.name === 'E2E (6/6)');
+        if (outcome === 'missing') {
+          listing.jobs.splice(index, 1);
+          listing.total_count--;
+        } else if (outcome === 'duplicate')
+          listing.jobs[index].name = 'E2E (5/6)';
+        else if (outcome === 'mixed') listing.jobs[index].name = 'E2E (6/7)';
+        else listing.jobs[index].conclusion = outcome;
+        return [`one shard ${outcome}`, listing];
+      }),
       [
         'incomplete listing',
         { ...fullRunJobs(), total_count: fullRunJobs().total_count + 1 },
@@ -314,7 +324,16 @@ test('a completed draft-scope run publishes pending, never success, whatever the
 test('a full-scope run still publishes success and a red run still publishes failure', async () => {
   const run = (f) =>
     policy({ github: f.github, owner: 'o', repo: 'r', number: 1 });
-  // Ready run 48427305015's shape: every E2E shard ran.
+  // A pre-transition attempt (e.g. 48427305015) is still complete.
+  const previous = fixture();
+  previous.github.rest.actions.listJobsForWorkflowRunAttempt = async () => ({
+    data: fullRunJobs(4),
+  });
+  await run(previous);
+  assert.equal(
+    finalState(previous.statuses, RUN_HEAD, 'Lint and Test'),
+    'success',
+  );
   const ready = fixture();
   await run(ready);
   assert.equal(

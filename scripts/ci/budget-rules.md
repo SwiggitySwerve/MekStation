@@ -188,8 +188,10 @@ Trusted events publish `CI Budget Raise Approval` and a policy status under the 
 `Lint and Test` required name. Approval first holds that status pending and
 upgrades it only after the actual latest GitHub Actions aggregator check passed.
 Missing/running checks cannot become green through approval alone. A run that
-skipped E2E (a draft PR's run, whose `ready` gate is false) stays pending, so a
-green `Lint and Test` only ever comes from a full run. Label/review
+skipped E2E (a draft PR's run, whose `ready` gate is false) stays pending.
+A successful run must list each E2E shard from 1 through the denominator
+in its job names exactly once, completed and successful. This lets a complete
+older matrix count while a partial or mixed matrix stays pending. Label/review
 revocation fails the existing required context without needing a new required
 context setting. Default-branch trusted publishing begins after bootstrap lands;
 the bootstrap PR itself runs the required primary policy check read-only.

@@ -1,6 +1,6 @@
 # PR E2E duration allocation
 
-`scripts/playwright/ci-e2e-plan.mjs` owns the eight PR specs and their worker,
+`scripts/playwright/ci-e2e-plan.mjs` owns the fixed PR specs and their worker,
 retry and trace policies. The workflow continues to name those specs explicitly;
 the runner rejects an invocation that changes any of those policies.
 
@@ -15,12 +15,11 @@ is recorded like a pass. Missing specs, duplicates, collection errors or
 invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
-shards (`--shard=<i>/<n>`, n from 2 to 6; PR Checks runs 4), across suite
-boundaries. Gate files and the tactical-map smoke file stay intact,
-including the smoke file's serial describe. The library has no serial describes;
-its independent tests are already split by the previous native shard strategy
-and still run on one worker per invocation. If a library flow acquires a serial
-dependency, keep its whole group together before introducing that dependency.
+shards (`--shard=<i>/<n>`, n from 2 to 6), across suite boundaries.
+PR Checks uses six shards on ready PRs, pushes to main, scheduled runs and
+manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
+split by test, with one worker for gates and four for library-smoke. Data
+and shared-flow specs stay together by file on one worker.
 
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
@@ -98,7 +97,7 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
 
 - A changed file hits a `pr`-tier flow when it matches one of the flow's
   `paths`; the flow's `specs` join the data suite, which runs them on one worker,
-  whole files, spread over the 4 E2E shards by `ci-durations.json`
+  whole files, spread over the E2E shards by `ci-durations.json`
   `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`), stories and
   Markdown never hit a flow. An edited `pr`-tier spec selects itself.
 - `nightly`-tier flows, the by-design list and env-gated tooling never run on

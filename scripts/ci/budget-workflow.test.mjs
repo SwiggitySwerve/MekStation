@@ -83,18 +83,18 @@ test('event-aware census preserves the deployed main profile counts and included
   // induced workflow_run job counts whenever its source does, though its
   // `branches: [main]` filter keeps it from starting on a typical PR.
   const expected = {
-    docs: 13,
-    source: 14,
-    data: 14,
-    browser: 13,
+    docs: 15,
+    source: 16,
+    data: 16,
+    browser: 15,
     // desktop/ci/bootstrap/dependency include Web Build and the mac retry
     // leg, the retry counted as running (its worst case; it runs only after
     // an unacquired mac leg).
-    desktop: 18,
-    ci: 18,
-    budgets: 15,
-    bootstrap: 19,
-    dependency: 19,
+    desktop: 20,
+    ci: 20,
+    budgets: 17,
+    bootstrap: 21,
+    dependency: 21,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
@@ -490,17 +490,22 @@ test('matrix template metadata and soft timing projection share expanded names',
     'Build Test / win',
     'Build Test / mac',
   ]);
-  assert.equal(
-    projectTimingLimits(config, workflow).jobsMs['E2E (1/4)'],
-    config.timeouts.e2e.minutes * 60000,
+  const names = [1, 2, 3, 4, 5, 6].map((i) => `E2E (${i}/6)`);
+  assert.deepEqual(graph.matrixGroups[workflow.jobs.e2e.name], names);
+  assert.deepEqual(
+    graph.jobGraph[AGGREGATOR].filter((name) => name.startsWith('E2E (')),
+    names,
   );
+  const { jobsMs } = projectTimingLimits(config, workflow);
+  for (const name of names)
+    assert.equal(jobsMs[name], config.timeouts.e2e.minutes * 60000, name);
 });
 
 test('expanded count includes matrix legs, detector, aggregator and induced trusted guard', () => {
   const metrics = workflowMetrics(root, config);
   const source = metrics.profiles.find((p) => p.id === 'source');
-  assert.equal(source.active, 14); // 12 PR Checks + the induced guard and cache prune
-  assert.equal(source.expanded, 18); // also exposes Web Build, the 2 gated packaging legs and the mac retry
+  assert.equal(source.active, 16); // 14 PR Checks + the induced guard and cache prune
+  assert.equal(source.expanded, 20); // also exposes Web Build, the 2 gated packaging legs and the mac retry
   assert.equal(
     source.census.filter((j) => j.file === 'lint-and-test-guard.yml').length,
     1,
@@ -523,7 +528,6 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
     ),
   );
   const graph = expandedJobGraph(workflow);
-  assert.ok(graph['Lint and Test'].includes('E2E (4/4)'));
   assert.ok(graph['Lint and Test'].includes('Build Test / win'));
   assert.ok(
     inducedWorkflowCensus(root, ['src/utils/uuid.ts']).files.includes(
@@ -837,7 +841,7 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
     assert.throws(() => run({ ...draft, ready }, ['e2e']), /e2e=skipped/);
 });
 
-// The live workflow's typical job counts are over their limit too (four PR E2E
+// The live workflow's typical job counts are over their limit too (six PR E2E
 // shards); the expanded-count test pins those rows, these pin the others.
 const notJobCount = ({ code }) => code !== 'typicalPrJobs';
 
