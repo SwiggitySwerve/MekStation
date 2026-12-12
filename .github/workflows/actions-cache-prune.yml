@@ -9,10 +9,10 @@ name: Actions Cache Prune
 # family (and the one before it while it was used in the last day) and
 # deletes the rest, plus any closed pull request's caches. No PR job changes.
 #
-# Nothing is deleted unless PRUNE_LIVE below is "true". Until then every run,
-# scheduled or dispatched (dry_run ticked or not), lists and logs the plan
-# and exits 0. Once live, a scheduled run deletes, and a dispatch deletes
-# only with dry_run unticked.
+# Live: PRUNE_LIVE below is "true", so a scheduled run deletes, and a
+# dispatch deletes only with dry_run unticked (it defaults to ticked). With
+# dry_run ticked, or PRUNE_LIVE set to anything but "true", a run lists and
+# logs the plan, deletes nothing and exits 0.
 
 on:
   schedule:
@@ -26,9 +26,9 @@ on:
 
 permissions: {}
 
-# Go-live switch: a one-line PR sets it to "true".
+# Kill switch: a one-line PR setting it to 'false' stops every delete.
 env:
-  PRUNE_LIVE: 'false'
+  PRUNE_LIVE: 'true'
 
 # A delayed cron run waits for the one in progress instead of racing it.
 concurrency:

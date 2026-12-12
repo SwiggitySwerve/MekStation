@@ -817,6 +817,77 @@ test('error policy: every 5xx retry counts against the request budget', async ()
   );
 });
 
+test('error policy: a 5xx retry is never sent once the request budget is spent', async () => {
+  // Room for one request after the listing: the first delete 502s on it,
+  // and its retry would be request 4.
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: [serverError] },
+  });
+  const result = await pruneCaches(
+    { repo: REPO, budget: 3 },
+    { request: gh.request, now: NOW, ...quiet, sleep: async () => {} },
+  );
+  assert.equal(gh.calls.filter((c) => c.startsWith('DELETE')).length, 1);
+  assert.deepEqual(
+    [result.stopped, result.requests, result.deleted, result.left],
+    ['budget', 3, 0, 5],
+  );
+});
+
+// gh prints a non-JSON error body (a gateway's 502 page) as a bare
+// "gh: HTTP 502", which ghRequest's "(HTTP nnn)" match misses: the error
+// reaches the runner with only its message.
+test('error policy: the HTTP status is read from the message when the error carries none', async (t) => {
+  await t.test('gh: Bad Gateway (HTTP 502) is retried', async () => {
+    const { doomed, listing } = errorPolicyListing();
+    const gh = fakeGh(listing, {
+      failDelete: {
+        [doomed[0].id]: [{ message: 'gh: Bad Gateway (HTTP 502)' }],
+      },
+    });
+    const run = await liveRun(gh);
+    assert.deepEqual(run.sleeps, [1000]);
+    assert.equal(run.code, 0);
+    assert.equal(
+      run.lines.at(-1),
+      '6 listed; deleted 5, kept 1, 0 already gone, 0 failed.',
+    );
+  });
+  await t.test(
+    'a bare gh: HTTP 502 that persists stops cleanly, exit 0',
+    async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, {
+        failDelete: { [doomed[1].id]: { message: 'gh: HTTP 502' } },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.deletes, 4);
+      assert.deepEqual(run.sleeps, [1000, 2000]);
+      assert.equal(run.code, 0);
+      assert.ok(
+        run.lines.includes(
+          'Stopped at a server error that persisted through 2 retries after 6 requests; 4 planned deletion(s) left for the next run.',
+        ),
+        run.lines.join('\n'),
+      );
+    },
+  );
+  await t.test('gh: Not Found (HTTP 404) counts as already gone', async () => {
+    const { doomed, listing } = errorPolicyListing();
+    const gh = fakeGh(listing, {
+      failDelete: { [doomed[0].id]: { message: 'gh: Not Found (HTTP 404)' } },
+    });
+    const run = await liveRun(gh);
+    assert.deepEqual(run.sleeps, []);
+    assert.equal(run.code, 0);
+    assert.equal(
+      run.lines.at(-1),
+      '6 listed; deleted 4, kept 1, 1 already gone, 0 failed.',
+    );
+  });
+});
+
 test('error policy: any other failure is logged, the run goes on, and it exits 1', async () => {
   const { doomed, listing } = errorPolicyListing();
   const message = 'gh: Validation Failed (HTTP 422)';
@@ -1012,7 +1083,7 @@ test('deadline: the deadline plus one slow request and job setup fits the job ti
   assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
 });
 
-test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
+test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
   const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
   const text = fs.readFileSync(file, 'utf8');
   const workflow = parse(text);
@@ -1040,7 +1111,8 @@ test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:wri
   // Main only. The go-live switch is an in-repo constant at workflow level,
   // which neither the job nor the step overrides; no repository settings.
   assert.equal(job.if, "github.ref == 'refs/heads/main'");
-  assert.ok(['false', 'true'].includes(workflow.env.PRUNE_LIVE));
+  // Live since row 2.3.96; 'false' is the kill switch (next test proves it).
+  assert.equal(workflow.env.PRUNE_LIVE, 'true');
   assert.deepEqual(Object.keys(workflow.env), ['PRUNE_LIVE']);
   assert.equal(job.env, undefined);
   assert.doesNotMatch(text, /\bvars\./);

@@ -141,6 +141,10 @@ export async function pruneCaches(
         requests++;
         return { response: await request(endpoint, options) };
       } catch (error) {
+        // gh prints a non-JSON error body (a gateway's 502 page) as a bare
+        // "gh: HTTP 502", which ghRequest's "(HTTP nnn)" match misses.
+        error.status ??=
+          Number(/HTTP (\d{3})/.exec(error.message)?.[1]) || undefined;
         const stop = policyStop(error);
         if (stop === 'server-error' && attempt < RETRY_DELAYS_MS.length) {
           await sleep(RETRY_DELAYS_MS[attempt]);
