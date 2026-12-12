@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -71,7 +72,7 @@ test('perf-sensitive refuses any extra argument with exit 2', () => {
 test('perf-sensitive with no extras runs one invocation per isolated path', () => {
   const plan = buildLaneInvocations('perf-sensitive', []);
   assert.deepEqual(plan.env, { SIMULATION_PERF_ASSERTIONS: 'true' });
-  assert.equal(plan.invocations.length, 11);
+  assert.equal(plan.invocations.length, 12);
   for (const { label, args } of plan.invocations) {
     assert.deepEqual(args, [...perfBaseArgs, label]);
   }
@@ -81,7 +82,7 @@ test('perf-sensitive with no extras runs one invocation per isolated path', () =
   );
   assert.equal(
     plan.invocations.at(-1).label,
-    'src/__tests__/performance.test.tsx',
+    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   );
 });
 
@@ -133,4 +134,26 @@ test('every perf-sensitive lane file runs in a PR Checks Simulation perf step', 
     .invocations.map(({ label }) => label)
     .filter((file) => !listed.has(file));
   assert.deepEqual(missing, []);
+});
+
+// The rest of the lane keeps running in the shards (env-gated budgets only),
+// so pin the exact lane files the exclusion patterns remove: a dropped pattern
+// sends a file back into a unit shard, and a broadened one pulls another lane
+// file's functional tests out of the shards.
+test('perf-sensitive.js excludes exactly these lane files from the shards', () => {
+  const { perfSensitiveTestPatterns } = createRequire(import.meta.url)(
+    '../../config/jest/perf-sensitive.js',
+  );
+  const patterns = perfSensitiveTestPatterns.map((p) => new RegExp(p));
+  const excluded = buildLaneInvocations('perf-sensitive', [])
+    .invocations.map(({ label }) => label)
+    .filter((file) => patterns.some((p) => p.test(file)));
+  assert.deepEqual(excluded, [
+    'src/simulation/__tests__/integration.test.ts',
+    'src/simulation/__tests__/simulation-combat-integration.test.ts',
+    'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+    'src/simulation/__tests__/swarm-throughput.test.ts',
+    'src/components/gameplay/__tests__/perfBudgets.test.tsx',
+    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+  ]);
 });
