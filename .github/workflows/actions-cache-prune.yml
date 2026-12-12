@@ -73,6 +73,7 @@ jobs:
           sparse-checkout: |
             scripts/ci/actions-cache-prune.mjs
             scripts/ci/pr-cache-cleanup.mjs
+            scripts/ci/rate-limit.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 

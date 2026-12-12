@@ -17,7 +17,14 @@
 // workflow in the repository shares (PR Checks' required Lint and Test
 // among them). About 380 entries a day are saved; listing takes ~15
 // requests, so 8 runs a day delete up to ~235 each, and the ~1,200 backlog
-// clears in about 6-7 runs. It also stops starting requests after
+// clears in about 6-7 runs. A run first reads GET /rate_limit (not counted
+// by GitHub, nor here) and spends at most the core requests left above
+// RATE_FLOOR (750), so however often main's PR Checks trigger it, the prune
+// never takes the token below 750 requests left in the hour; at or below
+// the floor it lists and deletes nothing and exits 0. If the read fails, the
+// budget is FALLBACK_BUDGET (25): 9 runs (the busiest hour seen: 8 PR Checks
+// completions plus the cron) take at most 225, under the 250 a 1,000-an-hour
+// token has above the floor. It also stops starting requests after
 // RUN_DEADLINE_MS (7 min), so slow 5xx responses (GitHub ends a REST request
 // after 10 s) cannot run into the job's 10-minute timeout. Every delete
 // stands alone and each run plans afresh from a new listing, oldest first,
@@ -43,10 +50,13 @@
 import { fileURLToPath } from 'node:url';
 
 import { ghRequest } from './pr-cache-cleanup.mjs';
+import { coreRemaining } from './rate-limit.mjs';
 
 export const KEEP = 2;
 export const IDLE_HOURS = 24;
 export const REQUEST_BUDGET = 250;
+export const RATE_FLOOR = 750;
+export const FALLBACK_BUDGET = 25;
 // Worst case, every delete retried twice: 83 x 3 s of backoff plus 250 gh
 // calls at ~1 s stays inside the job's 10-minute timeout.
 export const RETRY_DELAYS_MS = [1000, 2000];
@@ -119,7 +129,7 @@ function policyStop(error) {
 
 /** Thin I/O runner; tests inject the gh transport, clock and output. */
 export async function pruneCaches(
-  { repo, dryRun = false, budget = REQUEST_BUDGET },
+  { repo, dryRun = false, budget: cap = REQUEST_BUDGET },
   {
     request = ghRequest,
     now = Date.now(),
@@ -131,6 +141,42 @@ export async function pruneCaches(
 ) {
   let requests = 0;
   const started = clock();
+  const nothingDone = (stopped) => ({
+    listed: 0,
+    planned: 0,
+    kept: 0,
+    deleted: 0,
+    gone: 0,
+    failed: 0,
+    stopped,
+    left: 0,
+    requests,
+    families: {},
+  });
+  // The rate floor (header). The read is free, so it is not one of the
+  // budget's requests.
+  let remaining = null;
+  let unread = 'no core remaining count';
+  try {
+    remaining = coreRemaining(await request('rate_limit'));
+  } catch (error) {
+    unread = error.message;
+  }
+  if (remaining !== null && remaining <= RATE_FLOOR) {
+    log(
+      `Rate limit: ${remaining} core requests remaining, at or below the floor of ${RATE_FLOOR}: no deletes this run.`,
+    );
+    return nothingDone('rate-floor');
+  }
+  const budget = Math.min(
+    cap,
+    remaining === null ? FALLBACK_BUDGET : remaining - RATE_FLOOR,
+  );
+  log(
+    remaining === null
+      ? `Rate limit unknown (${unread}): fallback budget of ${budget} requests.`
+      : `Rate limit: ${remaining} core requests remaining, floor ${RATE_FLOOR}: budget ${budget} requests.`,
+  );
   // One request under the error policy (header): its response, why to stop,
   // or an error the caller handles.
   const send = async (endpoint, options) => {
@@ -190,18 +236,7 @@ export async function pruneCaches(
     log(
       `Stopped at ${stopReason(listStop)} after ${requests} requests while listing; nothing was deleted, the next run lists again.`,
     );
-    return {
-      listed: 0,
-      planned: 0,
-      kept: 0,
-      deleted: 0,
-      gone: 0,
-      failed: 0,
-      stopped: listStop,
-      left: 0,
-      requests,
-      families: {},
-    };
+    return nothingDone(listStop);
   }
   const caches = [...new Map(listed.all.map((c) => [c.id, c])).values()];
   const openPrs = new Set(open.all.map((pr) => String(pr.number)));

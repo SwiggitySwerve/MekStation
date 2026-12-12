@@ -474,16 +474,35 @@ test('Nightly B still restores the 2026-12-11 coverage snapshot, before and afte
   assert.deepEqual(after, [older.key]);
 });
 
+/** A GET /rate_limit body with the GITHUB_TOKEN's core requests left. */
+const rateBody = (remaining) => ({ resources: { core: { remaining } } });
+/**
+ * The fakes' GET /rate_limit: the body, or the Error it throws. GitHub does
+ * not count it against the hourly limit, so neither the recorded calls nor
+ * the fake clock see it.
+ */
+async function readRate(rateLimit) {
+  if (rateLimit instanceof Error) throw rateLimit;
+  return structuredClone(rateLimit);
+}
+
 /** A fake gh API: paged listings, recorded calls, scripted delete failures. */
 function fakeGh(
   caches,
-  { open = [], failDelete = {}, failList = {}, onRequest = () => {} } = {},
+  {
+    open = [],
+    failDelete = {},
+    failList = {},
+    onRequest = () => {},
+    rateLimit = rateBody(1000),
+  } = {},
 ) {
   const calls = [];
   // An array scripts one error per attempt; a plain object fails every one.
   const scripted = (errors, key) =>
     Array.isArray(errors[key]) ? errors[key].shift() : errors[key];
   const request = async (endpoint, { method = 'GET' } = {}) => {
+    if (endpoint === 'rate_limit') return readRate(rateLimit);
     calls.push(`${method} ${endpoint}`);
     onRequest();
     if (method === 'DELETE') {
@@ -1407,9 +1426,14 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
 });
 
 /** A stateful cache API: deletes really remove entries from later listings. */
-function liveGh(initial) {
-  const state = { caches: [...initial], deletes: 0 };
+function liveGh(initial, { rateLimit = rateBody(1000) } = {}) {
+  const state = { caches: [...initial], deletes: 0, requests: 0, rateReads: 0 };
   const request = async (endpoint, { method = 'GET' } = {}) => {
+    if (endpoint === 'rate_limit') {
+      state.rateReads++;
+      return readRate(rateLimit);
+    }
+    state.requests++;
     const url = new URL(`https://x/${endpoint}`);
     if (method === 'DELETE') {
       const id = Number(url.pathname.split('/').pop());
@@ -1585,6 +1609,110 @@ test('budget: a live run stops cleanly at 250 requests, exits 0, and later runs 
   assert.equal(fourth.code, 0);
   assert.equal(gh.state.deletes, 700);
   assert.deepEqual(gh.state.caches, [newest]);
+});
+
+/**
+ * One live CLI run over a 700-entry backlog (8 listing pages and 1 PR page)
+ * after the given GET /rate_limit answer.
+ */
+async function floorRun(rateLimit) {
+  const gh = liveGh(seeds(700), { rateLimit });
+  const lines = [];
+  const warnings = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      log: (l) => lines.push(l),
+      warn: (l) => warnings.push(l),
+      error: () => {},
+    },
+  );
+  return { code, lines, warnings, state: gh.state };
+}
+
+test('rate floor: remaining well above the floor gives the full 250-request budget', async () => {
+  for (const remaining of [1000, 5000]) {
+    const run = await floorRun(rateBody(remaining));
+    assert.equal(run.state.rateReads, 1, `${remaining}: one read`);
+    assert.ok(
+      run.lines.includes(
+        `Rate limit: ${remaining} core requests remaining, floor 750: budget 250 requests.`,
+      ),
+      run.lines.join('\n'),
+    );
+    assert.equal(run.code, 0);
+    // The read is not one of the 250: 9 listing pages and 241 deletes.
+    assert.equal(run.state.requests, 250);
+    assert.equal(run.state.deletes, 241);
+  }
+});
+
+test('rate floor: remaining just above the floor gives remaining - 750', async () => {
+  for (const [remaining, budget] of [
+    [760, 10],
+    [999, 249],
+  ]) {
+    const run = await floorRun(rateBody(remaining));
+    assert.ok(
+      run.lines.includes(
+        `Rate limit: ${remaining} core requests remaining, floor 750: budget ${budget} requests.`,
+      ),
+      run.lines.join('\n'),
+    );
+    assert.equal(run.code, 0);
+    assert.equal(run.state.requests, budget);
+    assert.equal(run.state.deletes, budget - 9);
+    assert.ok(
+      run.lines.includes(
+        `Stopped at the request budget (${budget}) after ${budget} requests; ${700 - (budget - 9)} planned deletion(s) left for the next run.`,
+      ),
+      run.lines.join('\n'),
+    );
+  }
+});
+
+test('rate floor: remaining at or below the floor deletes nothing, lists nothing and exits 0', async () => {
+  for (const remaining of [751, 750, 749, 0]) {
+    const run = await floorRun(rateBody(remaining));
+    const line = `Rate limit: ${remaining} core requests remaining, at or below the floor of 750: no deletes this run.`;
+    if (remaining > 750) {
+      // One over the floor still runs, on a one-request budget.
+      assert.ok(!run.lines.includes(line));
+      assert.equal(run.state.requests, 1);
+      continue;
+    }
+    assert.ok(run.lines.includes(line), run.lines.join('\n'));
+    assert.equal(run.code, 0);
+    assert.equal(run.state.requests, 0, 'not even a listing page');
+    assert.equal(run.state.deletes, 0);
+  }
+});
+
+test('rate floor: a failed or unusable read falls back to a 25-request budget and logs it', async () => {
+  for (const [name, rateLimit, why] of [
+    [
+      'HTTP 502',
+      Object.assign(new Error('gh: Bad Gateway (HTTP 502)'), { status: 502 }),
+      'gh: Bad Gateway (HTTP 502)',
+    ],
+    ['no core resource', { resources: {} }, 'no core remaining count'],
+    ['a string count', rateBody('900'), 'no core remaining count'],
+    ['a negative count', rateBody(-1), 'no core remaining count'],
+  ]) {
+    const run = await floorRun(rateLimit);
+    assert.ok(
+      run.lines.includes(
+        `Rate limit unknown (${why}): fallback budget of 25 requests.`,
+      ),
+      `${name}\n${run.lines.join('\n')}`,
+    );
+    assert.equal(run.code, 0, name);
+    assert.equal(run.state.requests, 25, name);
+    assert.equal(run.state.deletes, 16, name);
+  }
 });
 
 test('budget: a full run fits the job timeout even if every delete needs both 5xx retries', () => {
