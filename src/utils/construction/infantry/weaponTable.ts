@@ -21,6 +21,7 @@
 
 import { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
 
+import { loadEquipmentCatalog } from '../equipmentBV/catalogLoader';
 import { findCatalogInfantryWeapon } from './catalogInfantryWeapon';
 
 type EditorWeapon = Omit<
@@ -30,8 +31,8 @@ type EditorWeapon = Omit<
 
 /**
  * Each option's catalog weapon, by the first rule that applies: the pinned
- * Java name or alias is the editor name; a pinned weapon already carries the
- * option's damage; the generic weapon of its kind.
+ * Java name or alias is the editor name; the generic TechManual (p.273) weapon
+ * of its kind. The editor's old numbers had no source and decide nothing.
  * Sorted: light/common first, heavy support last.
  */
 const EDITOR_WEAPONS: readonly EditorWeapon[] = [
@@ -72,8 +73,8 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
   {
     id: 'inf-needler',
     name: 'Needler',
-    // Damage 0.11: InfantryRifleMGFlechetteNeedlerWeapon.
-    catalogId: 'needler-rifle-m-g-flechette-registry',
+    // Generic: InfantryRifleNeedlerWeapon.
+    catalogId: 'needler-rifle-registry',
     isHeavy: false,
     damageDivisor: 10,
     ammoType: 'needler',
@@ -106,7 +107,7 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
   {
     id: 'inf-srm2',
     name: 'SRM Launcher',
-    // Damage 0.57, alias "InfantrySRM": InfantrySupportSRMLightWeapon.
+    // Alias "InfantrySRM": InfantrySupportSRMLightWeapon.
     catalogId: 'infantrysrmlight-registry',
     isHeavy: false,
     damageDivisor: 6,
@@ -129,7 +130,7 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
   {
     id: 'inf-mg',
     name: 'Machine Gun',
-    // Damage 0.49: InfantrySupportMGLightWeapon.
+    // Generic: InfantrySupportMGLightWeapon.
     catalogId: 'machine-gun-light-registry',
     isHeavy: false,
     damageDivisor: 10,
@@ -140,7 +141,7 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
   {
     id: 'inf-support-heavy-mg',
     name: 'Support Heavy MG',
-    // Damage 0.65: InfantrySupportMGPortableWeapon.
+    // Generic: InfantrySupportMGPortableWeapon.
     catalogId: 'machine-gun-portable-registry',
     isHeavy: true,
     damageDivisor: 5,
@@ -162,7 +163,7 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
   {
     id: 'inf-support-ppc',
     name: 'Support PPC',
-    // Damage 1.58, alias "Infantry Support PPC": InfantrySupportHeavyPPCWeapon.
+    // Alias "Infantry Support PPC": InfantrySupportHeavyPPCWeapon.
     catalogId: 'particle-cannon-support-registry',
     isHeavy: true,
     damageDivisor: 3,
@@ -189,13 +190,18 @@ function view(option: EditorWeapon): IInfantryWeaponEntry {
 }
 
 let table: readonly IInfantryWeaponEntry[] | undefined;
+let tableCatalog: ReturnType<typeof loadEquipmentCatalog> | undefined;
 
 /**
  * All infantry weapons available for primary and secondary selection, read
- * from the catalog on first use.
+ * from the catalog; rebuilt when the catalog is replaced or reset.
  */
 export function getInfantryWeaponTable(): readonly IInfantryWeaponEntry[] {
-  table ??= EDITOR_WEAPONS.map(view);
+  const catalog = loadEquipmentCatalog();
+  if (!table || tableCatalog !== catalog) {
+    table = EDITOR_WEAPONS.map(view);
+    tableCatalog = catalog;
+  }
   return table;
 }
 

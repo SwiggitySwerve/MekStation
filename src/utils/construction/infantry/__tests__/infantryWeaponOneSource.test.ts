@@ -14,6 +14,12 @@ import {
 } from '@/stores/infantryState';
 
 import {
+  initializeCatalog,
+  loadEquipmentCatalog,
+  resetCatalogCache,
+} from '../../equipmentBV/catalogLoader';
+import { getNativeInfantryWeaponTraits } from '../../equipmentBV/nativeWeaponFlags';
+import {
   findCatalogInfantryWeapon,
   getInfantryBVWeapon,
 } from '../catalogInfantryWeapon';
@@ -29,6 +35,14 @@ function catalogInfantryState(file: string) {
   ) as IUnitContract;
   const config = mapInfantryDefinition(definition);
   return { ...createDefaultInfantryState(config), ...config };
+}
+
+/** Every catalog infantry weapon: allowed only on Infantry, with weapon facts. */
+function catalogInfantryWeapons() {
+  return [...loadEquipmentCatalog().values()].flatMap((entry) => {
+    const weapon = findCatalogInfantryWeapon(entry.id);
+    return weapon ? [{ entry, weapon }] : [];
+  });
 }
 
 describe('infantry weapon data has one source', () => {
@@ -85,7 +99,8 @@ describe('infantry weapon data has one source', () => {
       'rifle-bolt-action-registry',
       'infantryassaultrifle-registry',
       'laser-rifle-registry',
-      'needler-rifle-m-g-flechette-registry',
+      // Generic TM p.273 needler: InfantryRifleNeedlerWeapon.java.
+      'needler-rifle-registry',
       'gyrojet-rifle-registry',
       'flamer-man-portable-registry',
       'infantrysrmlight-registry',
@@ -160,6 +175,62 @@ describe('infantry weapon data has one source', () => {
     expect(() => getInfantryBVWeapon('Rifle')).toThrow(
       'Unresolved infantry BV weapon: Rifle',
     );
+  });
+
+  it('prices every catalog infantry weapon with its catalog BV and pinned flags', () => {
+    // No name -> BV copy may come back for any weapon (AGENTS.md invariant 1).
+    const weapons = catalogInfantryWeapons();
+    expect(weapons.length).toBeGreaterThan(100);
+    // "Machine Gun (Light)" also names the Battle Armor light MG (balightmg);
+    // no pinned BLK uses that name, so only its id reaches the infantry one.
+    const shadowed = weapons.filter(
+      ({ entry, weapon }) =>
+        findCatalogInfantryWeapon(weapon.name)?.id !== entry.id,
+    );
+    expect(shadowed.map(({ entry }) => entry.id)).toEqual([
+      'machine-gun-light-registry',
+    ]);
+    for (const { entry, weapon } of weapons) {
+      const pinned = {
+        bv: entry.battleValue,
+        ...getNativeInfantryWeaponTraits(entry.id),
+      };
+      expect([entry.id, getInfantryBVWeapon(entry.id)]).toEqual([
+        entry.id,
+        pinned,
+      ]);
+      if (!shadowed.some((row) => row.entry === entry))
+        expect([entry.id, getInfantryBVWeapon(weapon.name)]).toEqual([
+          entry.id,
+          pinned,
+        ]);
+    }
+  });
+
+  it('gives every catalog infantry weapon and editor option heat 0', () => {
+    // InfantryWeapon.java:92 (48fcb2f64) sets heat = 0; all 371 pinned
+    // infantry weapons keep it.
+    for (const { entry, weapon } of catalogInfantryWeapons())
+      expect([entry.id, weapon.heat]).toEqual([entry.id, 0]);
+    for (const option of getInfantryWeaponTable())
+      expect([option.id, option.heat]).toEqual([option.id, 0]);
+  });
+
+  it('rebuilds the editor table when the catalog is replaced or reset', () => {
+    expect(findWeaponById('inf-needler')?.infantryDamage).toBe(0.23);
+    const entries = [...loadEquipmentCatalog().values()].map((entry) =>
+      entry.id === 'needler-rifle-registry' ? { ...entry, damage: 0.5 } : entry,
+    );
+    try {
+      initializeCatalog(entries);
+      expect(findWeaponById('inf-needler')?.infantryDamage).toBe(0.5);
+      expect(resolveInfantryWeapon({ id: 'inf-needler' }).infantryDamage).toBe(
+        0.5,
+      );
+    } finally {
+      resetCatalogCache();
+    }
+    expect(findWeaponById('inf-needler')?.infantryDamage).toBe(0.23);
   });
 
   it('keeps pinned BV for catalog units priced by weapon name', () => {
