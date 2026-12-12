@@ -202,7 +202,7 @@ function clusterRoll(total: number): readonly [number, number] {
 }
 
 // MegaMek Compute.clusterHitsTable, rolls 2..12.
-const LRM_20_HITS = [6, 6, 9, 12, 12, 12, 12, 16, 16, 20, 20];
+const RACK_20_HITS = [6, 6, 9, 12, 12, 12, 12, 16, 16, 20, 20];
 const SRM_6_HITS = [2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6];
 const ATM_12_HITS = [4, 4, 5, 8, 8, 8, 8, 10, 10, 12, 12];
 
@@ -218,14 +218,17 @@ describe('committed missile attacks use the cluster table', () => {
       name: 'LRM 20',
       id: 'lrm-20',
       distance: 7,
-      hits: LRM_20_HITS,
+      hits: RACK_20_HITS,
       perMissile: 1,
     },
     {
       name: 'MRM 20',
       id: 'mrm-20',
       distance: 3,
-      hits: LRM_20_HITS,
+      // MegaMek 48fcb2f64, CoreRulesWeapons.java:122-127 and
+      // MissileWeaponHandler.java:196-200. Without Apollo, subtract one
+      // from the roll, keeping the first column for a natural two.
+      hits: [RACK_20_HITS[0], ...RACK_20_HITS.slice(0, -1)],
       perMissile: 1,
     },
     {
