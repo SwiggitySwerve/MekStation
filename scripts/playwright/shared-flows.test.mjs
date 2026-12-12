@@ -76,6 +76,84 @@ test("#3590's movement-rule change selects movement-rules", () => {
   assert.deepEqual(specs, specsOf('movement-rules'));
 });
 
+test('each #3611 runtime change independently selects the three movement journeys', () => {
+  const specs = [
+    'e2e/battle-view-3d.spec.ts',
+    'e2e/playable-command-feature-screens.spec.ts',
+    'e2e/tactical-command-journey.spec.ts',
+  ];
+  for (const file of [
+    'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.ts',
+    'src/engine/adapters/CompendiumAdapter.turnRules.ts',
+    'src/stores/useGameplayStore.movementIntent.ts',
+  ]) {
+    assert.deepEqual(flowSpecsForChanges(map, [file]), {
+      flows: [{ id: 'movement-rules', file }],
+      specs,
+      dropped: [],
+    });
+  }
+});
+
+test('movement inputs, reachable hexes, composer and commit each trigger movement-rules', () => {
+  for (const file of [
+    'src/engine/adapters/CompendiumAdapter.movementProfiles.ts',
+    'src/utils/gameplay/hexGrid.ts',
+    'src/utils/gameplay/hexMath.ts',
+    'src/utils/gameplay/terrainMovementCost.ts',
+    'src/utils/gameplay/tacticalMapProjection.ts',
+    'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
+    'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook.ts',
+    'src/components/gameplay/MovementIntentComposer/CostLedger.tsx',
+    'src/components/gameplay/MovementIntentComposer/posturePaletteSource.ts',
+    'src/components/gameplay/overlays/FacingPickerOverlay.tsx',
+    'src/stores/useGameplayStore.movementPlan.ts',
+    'src/utils/gameplay/gameSessionCore.movement.ts',
+    'src/utils/gameplay/gameSessionMovementTerrain.ts',
+    'src/utils/gameplay/gameEvents/movementDeclared.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]).specs,
+      specsOf('movement-rules'),
+      file,
+    );
+  }
+});
+
+test('movement and GM command flows share one copy of the tactical journey', () => {
+  for (const file of [
+    'src/engine/InteractiveSession.actions.movement.ts',
+    'src/components/gameplay/TacticalActionDock/commands/movementTraversalCommands.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]).specs,
+      specsOf('gm-intervention-tactical-command', 'movement-rules'),
+      file,
+    );
+  }
+});
+
+test('display details, other movement domains and non-app files skip movement-rules', () => {
+  for (const file of [
+    'src/components/gameplay/HexMapDisplay/HexCell.movementReachBadge.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.movementOptionRows.tsx',
+    'src/utils/gameplay/tacticalMapProjection.movementFormatting.ts',
+    'src/components/gameplay/MovementIntentComposer/composer.types.ts',
+    'src/components/gameplay/MovementIntentComposer/CostLedger.stories.tsx',
+    'src/components/gameplay/MovementIntentComposer/__tests__/CostLedger.test.tsx',
+    'src/components/gameplay/pages/gameSession/GameSessionPage.movement.test-helpers.ts',
+    'src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
+    'src/utils/gameplay/aerospace/movement.ts',
+    'src/utils/gameplay/toHit/movementModifiers.ts',
+    'src/utils/construction/mechMovement.ts',
+    'src/simulation/runner/phases/movement.ts',
+    'src/hooks/replay/useReplayMovementAnimations.ts',
+  ]) {
+    const { flows } = flowSpecsForChanges(map, [file]);
+    assert.ok(!flows.some(({ id }) => id === 'movement-rules'), file);
+  }
+});
+
 test('unmapped, test-only and docs-only changes select nothing', () => {
   for (const changed of [
     ['docs/audits/README.md'],
