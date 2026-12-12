@@ -123,11 +123,16 @@ through `findEra` (the catalog's `SUCCESSION_WARS` spans two eras: the unit's
 year reads it as Early Succession Wars through 2900, `ERA_DEFINITIONS`, and
 as Late after). A live value still equal to its baseline is unedited
 (`keepSourceValue`), and the save then writes the source's own value (GetPut,
-row 2.2.35): the era while the year is unedited (`getSaveEra`, the one era
-owner for library saves and all library fingerprints, mech and non-mech), the
-rules level (the catalog's UNOFFICIAL, which `RulesLevel` cannot name) and the
-armor type. Equality is by value, on purpose: changing the rules level or armor
-type away and back to the value the editor shows also saves the source tag
+row 2.2.35): the era while the year is unedited (`getSaveEra`, the era owner
+for mech library saves and fingerprints), the rules level (the catalog's
+UNOFFICIAL, which `RulesLevel` cannot name) and the armor type. Non-mech eras
+follow other rules today: vehicle and aerospace saves and fingerprints also
+call `getSaveEra`, but with no loaded baseline, so they always write the year's
+era; infantry, battle armor and protomech saves and fingerprints keep the
+source file's era string while the year is unedited
+(`CustomUnitSerializer.smallUnits.ts`, `source.year === state.year`).
+Equality is by value, on purpose: changing the rules level or armor type away
+and back to the value the editor shows also saves the source tag
 (UNOFFICIAL, HEAVY_INDUSTRIAL), because the editor cannot name those values.
 
 Armor identity loss is a separate, clearly named diagnostic group. The source
