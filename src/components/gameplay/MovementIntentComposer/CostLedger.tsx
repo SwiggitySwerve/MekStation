@@ -24,6 +24,8 @@ import { MovementType } from '@/types/gameplay';
 export interface ICostLedgerRow {
   /** Stable key + composition index (for removal). */
   readonly index: number;
+  /** Key for a derived row that shares its item's index (the final facing). */
+  readonly id?: string;
   readonly label: string;
   readonly mpCost: number;
   /** `true` when this row can be individually removed (posture rows). */
@@ -51,12 +53,12 @@ const MODE_LABEL: Readonly<Record<MovementType, string>> = {
   [MovementType.Jump]: 'Jump',
 };
 
-/** The per-budget affordability state for the total against one budget. */
-function affordabilityFor(
-  ledgerTotalMp: number,
-  budget: IBudgetOption,
-): { readonly state: string; readonly label: string } {
-  const remaining = budget.budgetMp - ledgerTotalMp;
+/** The per-budget affordability state for the budget's own ledger total. */
+function affordabilityFor(budget: IBudgetOption): {
+  readonly state: string;
+  readonly label: string;
+} {
+  const remaining = budget.budgetMp - budget.ledgerMp;
   if (remaining < 0) return { state: 'over', label: `over by ${-remaining}` };
   if (remaining === 0) return { state: 'exhausted', label: '0 left' };
   return { state: 'affordable', label: `${remaining} left` };
@@ -65,7 +67,8 @@ function affordabilityFor(
 /**
  * Derive the ledger rows from the composed intent items. Posture rows are
  * individually removable; the single locomotion item renders one summary row
- * (the map's Waypoint Layer + pop affordance owns per-leg editing).
+ * (the map's Waypoint Layer + pop affordance owns per-leg editing), plus a
+ * row for the turn to a final facing picked past the path end.
  */
 export function buildCostLedgerRows(
   intent: IMovementIntentState,
@@ -88,6 +91,16 @@ export function buildCostLedgerRows(
       mpCost: legMp,
       removable: false,
     });
+    if ((item.finalFacingMpCost ?? 0) > 0) {
+      rows.push({
+        index,
+        id: 'final-facing',
+        // Jumps turn free, so only the Walk and Run budgets pay this row.
+        label: 'Turn to Facing (Walk/Run)',
+        mpCost: item.finalFacingMpCost ?? 0,
+        removable: false,
+      });
+    }
   });
   return rows;
 }
@@ -150,9 +163,9 @@ export function CostLedger({
         )}
         {rows.map((row) => (
           <div
-            key={`ledger-row-${row.index}`}
+            key={`ledger-row-${row.id ?? row.index}`}
             role="row"
-            data-testid={`ledger-row-${row.index}`}
+            data-testid={`ledger-row-${row.id ?? row.index}`}
             data-ledger-row-mp={row.mpCost}
             className="flex items-center justify-between gap-2 text-sm"
           >
@@ -191,7 +204,7 @@ export function CostLedger({
         data-testid="movement-cost-ledger-budgets"
       >
         {budgetOptions.map((budget) => {
-          const affordability = affordabilityFor(ledgerTotalMp, budget);
+          const affordability = affordabilityFor(budget);
           return (
             <span
               key={`ledger-budget-${budget.mode}`}

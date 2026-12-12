@@ -157,12 +157,16 @@ export function popWaypointReducer(
 }
 
 /**
- * Set the final facing on the (single) Locomotion Path Intent Item. No-op when
- * no locomotion item exists.
+ * Set the final facing on the (single) Locomotion Path Intent Item, with the
+ * turning MP it adds past the path end. The cost MUST come from the caller
+ * (`calculateFinalFacingTurningMpCost`); this reducer never derives it.
+ * Appending or popping a waypoint resets the facing to the path end, so those
+ * reducers drop the cost. No-op when no locomotion item exists.
  */
 export function setFinalFacingReducer(
   state: IMovementIntentState,
   finalFacing: Extract<IIntentItem, { kind: 'locomotion' }>['finalFacing'],
+  finalFacingMpCost: number,
 ): IMovementIntentState {
   const locomotionIndex = state.items.findIndex(
     (item) => item.kind === 'locomotion',
@@ -173,7 +177,7 @@ export function setFinalFacingReducer(
     IIntentItem,
     { kind: 'locomotion' }
   >;
-  const updated: IIntentItem = { ...existing, finalFacing };
+  const updated: IIntentItem = { ...existing, finalFacing, finalFacingMpCost };
   const items = state.items.map((item, i) =>
     i === locomotionIndex ? updated : item,
   );
@@ -203,14 +207,37 @@ export function lockInReducer(
 
 /**
  * Sum the MP cost of every composed Intent Item. Posture items contribute
- * their `mpCost`; a locomotion item contributes the sum of its legs' `mpCost`.
- * All leg / posture costs originate from `movement-system`.
+ * their `mpCost`; a locomotion item contributes the sum of its legs' `mpCost`
+ * plus the turning MP of its final facing. All leg / posture / facing costs
+ * originate from `movement-system`.
  */
 export function selectLedgerTotalMp(state: IMovementIntentState): number {
   return state.items.reduce((total, item) => {
     if (item.kind === 'posture') return total + item.mpCost;
-    return total + item.legs.reduce((legs, leg) => legs + leg.mpCost, 0);
+    return (
+      total +
+      item.legs.reduce((legs, leg) => legs + leg.mpCost, 0) +
+      (item.finalFacingMpCost ?? 0)
+    );
   }, 0);
+}
+
+/**
+ * The ledger total a budget is checked against. A Jump pays nothing to turn
+ * (MegaMek `TurnStep.java:76-79`, `isJumping`), and Lock In prices a Jump
+ * without turning (`commitValidationPath.ts`), so the final-facing turn counts
+ * only toward ground budgets.
+ */
+export function selectLedgerTotalMpForMode(
+  state: IMovementIntentState,
+  mode: MovementType,
+): number {
+  const total = selectLedgerTotalMp(state);
+  if (mode !== MovementType.Jump) return total;
+  const locomotion = state.items.find((item) => item.kind === 'locomotion');
+  return locomotion?.kind === 'locomotion'
+    ? total - (locomotion.finalFacingMpCost ?? 0)
+    : total;
 }
 
 /**
@@ -238,7 +265,8 @@ export interface IBudgetProjectionContext {
 /**
  * Project the full Movement Budget set for the composed intent. Each budget's
  * `budgetMp` is the damage/heat-adjusted MP via `getMaxMP` +
- * `getHeatMovementPenalty`; `affordable` is `ledgerTotal <= budgetMp`;
+ * `getHeatMovementPenalty`; `ledgerMp` is the mode's ledger total
+ * (`selectLedgerTotalMpForMode`) and `affordable` is `ledgerMp <= budgetMp`;
  * consequences (`heatGenerated`, `attackerToHitModifier`) come from
  * `calculateMovementHeat` / `calculateAttackerMovementModifier`. Jump is
  * omitted when the unit has no jump MP.
@@ -250,7 +278,6 @@ export function selectBudgetOptions(
   state: IMovementIntentState,
   context: IBudgetProjectionContext,
 ): readonly IBudgetOption[] {
-  const ledgerTotal = selectLedgerTotalMp(state);
   const heatPenalty = getHeatMovementPenalty(context.currentHeat);
   const jumpHexes = composedJumpHexes(state);
 
@@ -259,10 +286,12 @@ export function selectBudgetOptions(
     return context.capability.jumpMP > 0;
   }).map((mode) => {
     const budgetMp = getMaxMP(context.capability, mode, heatPenalty);
+    const ledgerMp = selectLedgerTotalMpForMode(state, mode);
     return {
       mode,
       budgetMp,
-      affordable: ledgerTotal <= budgetMp,
+      ledgerMp,
+      affordable: ledgerMp <= budgetMp,
       heatGenerated: calculateMovementHeat(
         mode,
         mode === MovementType.Jump ? jumpHexes : 0,

@@ -152,12 +152,68 @@ describe('movementIntent reducers', () => {
       leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
       Facing.North,
     );
-    const next = setFinalFacingReducer(composed, Facing.South);
+    const next = setFinalFacingReducer(composed, Facing.South, 0);
     const locomotion = next.items[0] as Extract<
       IIntentItem,
       { kind: 'locomotion' }
     >;
     expect(locomotion.finalFacing).toBe(Facing.South);
+  });
+
+  it('prices the final facing into the ledger so an unaffordable mode greys out (P7)', () => {
+    // Walk 4 straight North, then the picker turns 1 hexside to Northeast.
+    const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+    const straight = appendWaypointReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      leg(
+        { q: 0, r: 0 },
+        { q: 0, r: -4 },
+        [
+          { q: 0, r: -1 },
+          { q: 0, r: -2 },
+          { q: 0, r: -3 },
+          { q: 0, r: -4 },
+        ],
+        4,
+      ),
+      Facing.North,
+    );
+    const faced = setFinalFacingReducer(straight, Facing.Northeast, 1);
+    const budgets = selectBudgetOptions(faced, { capability, currentHeat: 0 });
+
+    expect(selectLedgerTotalMp(faced)).toBe(5);
+    expect(
+      budgets.find((budget) => budget.mode === MovementType.Walk)?.affordable,
+    ).toBe(false);
+    expect(
+      budgets.find((budget) => budget.mode === MovementType.Run)?.affordable,
+    ).toBe(true);
+  });
+
+  it('drops the final-facing price when a waypoint is appended or popped', () => {
+    const first = leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1);
+    const faced = setFinalFacingReducer(
+      appendWaypointReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        first,
+        Facing.Southeast,
+      ),
+      Facing.South,
+      1,
+    );
+    expect(selectLedgerTotalMp(faced)).toBe(2);
+
+    const appended = appendWaypointReducer(
+      faced,
+      leg({ q: 1, r: 0 }, { q: 2, r: 0 }, [{ q: 2, r: 0 }], 1),
+      Facing.Southeast,
+    );
+    expect(selectLedgerTotalMp(appended)).toBe(2);
+
+    const reFaced = setFinalFacingReducer(appended, Facing.South, 1);
+    expect(
+      selectLedgerTotalMp(popWaypointReducer(reFaced, Facing.Southeast)),
+    ).toBe(1);
   });
 
   it('lockInReducer records the explicit mode; resetCompositionReducer clears', () => {
