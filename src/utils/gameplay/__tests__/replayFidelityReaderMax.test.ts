@@ -79,6 +79,23 @@ describe('route gate predicate', () => {
     expect(isReplayLogAboveReaderMax(unstamped, 1)).toBe(false);
   });
 
+  it.each([1, 2])(
+    'refuses a stamp above max %i whatever malformed stamp precedes or follows it',
+    (max) => {
+      const malformed = stamped('x');
+      const future = stamped(3);
+      expect(isReplayLogAboveReaderMax([...malformed, ...future], max)).toBe(
+        true,
+      );
+      expect(isReplayLogAboveReaderMax([...future, ...malformed], max)).toBe(
+        true,
+      );
+      expect(isReplayLogAboveReaderMax([created(null), ...future], max)).toBe(
+        true,
+      );
+    },
+  );
+
   it('leaves malformed stamps and non-arrays to the existing readers', () => {
     expect(isReplayLogAboveReaderMax(stamped('2'), 1)).toBe(false);
     expect(isReplayLogAboveReaderMax([created(null)], 1)).toBe(false);

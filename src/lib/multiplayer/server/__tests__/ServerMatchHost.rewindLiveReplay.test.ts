@@ -56,6 +56,7 @@ import {
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   buildSpectatorSlotId,
   defaultSeats,
@@ -425,7 +426,14 @@ describe('ServerMatchHost rewind reaches connected players', () => {
     ): Promise<string[]> {
       const viewer = wireViewer(host, playerId);
       opened.push(viewer);
-      await host.handleSessionJoin(viewer.serverSocket, playerId, lastSeq);
+      await host.handleSessionJoin(
+        viewer.serverSocket,
+        playerId,
+        lastSeq,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       return replayedIds(viewer.sent);
     }
 
@@ -837,7 +845,14 @@ describe('ServerMatchHost rewind reaches connected players', () => {
   ): Promise<IWiredViewer> {
     const viewer = wireViewer(host, playerId);
     opened.push(viewer);
-    await host.handleSessionJoin(viewer.serverSocket, playerId);
+    await host.handleSessionJoin(
+      viewer.serverSocket,
+      playerId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     return viewer;
   }
 });

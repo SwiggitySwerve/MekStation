@@ -63,6 +63,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
@@ -381,6 +382,9 @@ describe('reconnect persistence integration', () => {
       reconnectedGuestSock,
       'pid_guest',
       lastGuestSequence,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     await Promise.resolve();
 
@@ -428,6 +432,9 @@ describe('reconnect persistence integration', () => {
       hostSock2,
       'pid_host',
       hostEvents[7]?.sequence ?? -1,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     await Promise.resolve();
 

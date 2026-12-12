@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -55,7 +56,14 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
     await Promise.resolve();
     const socket = { send(_data: string) {}, close() {}, readyState: 1 };
     expect(await host.admitSocket(socket, watcher.playerId)).not.toBeNull();
-    await host.handleSessionJoin(socket, watcher.playerId);
+    await host.handleSessionJoin(
+      socket,
+      watcher.playerId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const issued = host.viewerIssued(watcher.playerId);
     expect(issued).toBeGreaterThan(0);
     await host.handleDeliveryAck(watcher.playerId, issued - 1);
@@ -105,6 +113,7 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
       undefined,
       matchId,
       issued - 1,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     expect(recovered?.viewerIssued(watcher.playerId)).toBe(issued);
   } finally {

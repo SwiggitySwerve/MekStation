@@ -23,6 +23,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -272,7 +273,14 @@ describe('durable viewer delivery mapping', () => {
       }
       const socket = makeSocket();
       expect(await host.admitSocket(socket, viewerId)).not.toBeNull();
-      await host.handleSessionJoin(socket, viewerId);
+      await host.handleSessionJoin(
+        socket,
+        viewerId,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       let step = 0;
       while (host.viewerIssued(viewerId) <= MAX_VIEWER_UNACKED && step < 100) {
         await host.handleDeliveryAck(viewerId, host.viewerIssued(viewerId) - 1);
@@ -309,6 +317,7 @@ describe('durable viewer delivery mapping', () => {
         undefined,
         matchId,
         acked,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
       );
       expect(deliveredEvents(resumed)).toEqual(expectedTail);
       const before = resumed.sent.length;
@@ -407,6 +416,7 @@ describe('durable viewer delivery mapping', () => {
       undefined,
       matchId,
       0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -443,6 +453,7 @@ describe('durable viewer delivery mapping', () => {
             message.lastSeq,
             matchId,
             0,
+            REPLAY_FIDELITY_READER_MAX_VERSION,
           ),
         );
       },
@@ -512,6 +523,7 @@ describe('durable viewer delivery mapping', () => {
       undefined,
       matchId,
       7,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const seqs = deliveredEvents(cold).map((e) => e.deliverySequence ?? -1);

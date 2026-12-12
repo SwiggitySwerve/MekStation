@@ -28,6 +28,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   type IIntent,
@@ -372,7 +373,14 @@ describe('live-path rejection across viewer surfaces', () => {
 
   it("keeps another player's later reconnect baseline and full export free of the refusal", async () => {
     const before = makeSocket();
-    await host.handleSessionJoin(before, PLAYER_B_ROW.principalId);
+    await host.handleSessionJoin(
+      before,
+      PLAYER_B_ROW.principalId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(before.sent).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'ReplayStart' }),
@@ -395,7 +403,14 @@ describe('live-path rejection across viewer surfaces', () => {
       OWNER,
     );
     const later = makeSocket();
-    await host.handleSessionJoin(later, PLAYER_B_ROW.principalId);
+    await host.handleSessionJoin(
+      later,
+      PLAYER_B_ROW.principalId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(withoutSendClock(later.sent)).toEqual(withoutSendClock(before.sent));
     expect(JSON.stringify(later.sent)).not.toContain('cmd-later-baseline');
     expect(JSON.stringify(later.sent)).not.toContain('command-rejected');
@@ -633,7 +648,14 @@ describe('live-path rejection across viewer surfaces', () => {
         await host.admitSocket(first.server, OWNER, 'dead-key'),
       ).not.toBeNull();
       first.client.onopen?.({});
-      await host.handleSessionJoin(first.server, OWNER);
+      await host.handleSessionJoin(
+        first.server,
+        OWNER,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(client.isReady()).toBe(true);
       first.server.sent.length = 0;
       const baseline = await store.getEvents(SESSION_ID, 0);
@@ -759,7 +781,14 @@ describe('live-path rejection across viewer surfaces', () => {
         expect(client.lifecycle().pendingIntentCount).toBe(1);
         expect(errors).toEqual([]);
       }
-      await host.handleSessionJoin(replacement.server, OWNER);
+      await host.handleSessionJoin(
+        replacement.server,
+        OWNER,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(replacement.server.sent).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ kind: 'ReplayEnd' }),

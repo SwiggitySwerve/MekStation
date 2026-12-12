@@ -29,6 +29,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { connect, type IClientWebSocket } from '../../client';
@@ -668,7 +669,15 @@ describe('B14-0 fog containment', () => {
       const reads = jest.spyOn(store, 'getEvents');
       const socket = makeSocket();
       host.attachSocket(socket, 'pid_host');
-      if (mode === 'join') await host.handleSessionJoin(socket, 'pid_host');
+      if (mode === 'join')
+        await host.handleSessionJoin(
+          socket,
+          'pid_host',
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
       else
         await host.sendReplay(
           socket,
@@ -699,7 +708,15 @@ describe('B14-0 fog containment', () => {
       // Membership precedes policy on the join/replay entrance (review F1/R10).
       const { host } = await makeHostWithSpectator(true);
       const sock = makeSocket();
-      if (mode === 'join') await host.handleSessionJoin(sock, 'stranger');
+      if (mode === 'join')
+        await host.handleSessionJoin(
+          sock,
+          'stranger',
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
       else await host.sendReplay(sock, 0, 'stranger');
       expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
       expect(
@@ -723,7 +740,14 @@ describe('B14-0 fog containment', () => {
     try {
       const sock = makeSocket();
       host.attachSocket(sock, 'pid_host');
-      await host.handleSessionJoin(sock, 'pid_host');
+      await host.handleSessionJoin(
+        sock,
+        'pid_host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
       expect(sock.sent[0].parsed).toMatchObject({
         code: 'INTERNAL_ERROR',
@@ -744,7 +768,15 @@ describe('B14-0 fog containment', () => {
       const { host } = await makeHostWithSpectator(true);
       const sock = makeSocket();
       host.attachSocket(sock, 'pid_host');
-      if (mode === 'join') await host.handleSessionJoin(sock, 'pid_host');
+      if (mode === 'join')
+        await host.handleSessionJoin(
+          sock,
+          'pid_host',
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
       else
         await host.sendReplay(sock, 0, mode === 'raw' ? undefined : 'pid_host');
       expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
@@ -759,7 +791,15 @@ describe('B14-0 fog containment', () => {
       // A transport whose close has not completed still reports OPEN.
       Object.defineProperty(sock, 'readyState', { get: () => 1 });
       host.attachSocket(sock, 'pid_host');
-      if (mode === 'join') await host.handleSessionJoin(sock, 'pid_host');
+      if (mode === 'join')
+        await host.handleSessionJoin(
+          sock,
+          'pid_host',
+          undefined,
+          undefined,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
       else await host.sendReplay(sock, 0, 'pid_host');
       expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
       await broadcast(host, publicPhaseEvent(57));
@@ -809,7 +849,14 @@ describe('B14-0 fog containment', () => {
     jest
       .spyOn(store, 'getMatchMeta')
       .mockRejectedValue(new Error('private-config-secret'));
-    await host.handleSessionJoin(sock, 'pid_host');
+    await host.handleSessionJoin(
+      sock,
+      'pid_host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(sock.closes).toEqual([
       [1011, 'membership verification unavailable'],
     ]);
@@ -822,7 +869,14 @@ describe('B14-0 fog containment', () => {
     await store.updateMatchMeta(matchId, { seats: undefined });
     const sock = makeSocket();
     expect(await host.admitSocket(sock, 'pid_host')).not.toBeNull();
-    await host.handleSessionJoin(sock, 'pid_host');
+    await host.handleSessionJoin(
+      sock,
+      'pid_host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(JSON.stringify(sock.sent)).not.toContain(
       'fog-projection-unavailable',
     );
@@ -847,7 +901,14 @@ describe('B14-0 fog containment', () => {
     for (const id of ['pid_host', 'pid_opp', 'pid_gm']) {
       const sock = makeSocket();
       expect(await host.admitSocket(sock, id)).not.toBeNull();
-      await host.handleSessionJoin(sock, id);
+      await host.handleSessionJoin(
+        sock,
+        id,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(sock.sent.some((s) => s.parsed.kind === 'ReplayChunk')).toBe(true);
       expect(sock.closes).toEqual([]);
     }

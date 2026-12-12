@@ -18,6 +18,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -286,6 +287,7 @@ describe('ServerMatchHostEvents post-commit send fault', () => {
         undefined,
         matchId,
         lastHeld,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
       );
       expect(deliveredSequences(rejoined)[0]).toBe(missed);
     });

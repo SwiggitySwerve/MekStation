@@ -27,6 +27,7 @@ import {
   GameEventType,
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { IMatchMeta } from '../IMatchStore';
 import type { IRewindRebuildHost } from '../ServerMatchHostRewindRebuild';
@@ -275,7 +276,14 @@ it('captures crypto dice after live rewind across intents and replays durable ro
     close: () => {},
   } as IMatchSocket;
   host.attachSocket(socket, 'host');
-  await host.handleSessionJoin(socket, 'host');
+  await host.handleSessionJoin(
+    socket,
+    'host',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   const request = {
     branchId: result.activatedBranchId,
     effectiveRevision: targetRevision,
@@ -348,7 +356,14 @@ it('captures crypto dice after live rewind across intents and replays durable ro
   hosts.push(replayHost);
   frames.length = 0;
   replayHost.attachSocket(socket, 'host');
-  await replayHost.handleSessionJoin(socket, 'host');
+  await replayHost.handleSessionJoin(
+    socket,
+    'host',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   const replay = frames.flatMap((f) =>
     f.kind === 'ReplayChunk' ? (f.events ?? []) : [],
   );
