@@ -28,6 +28,7 @@ import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
 } from '../src/utils/construction/protomech';
+import { getProtoOverweightError } from '../src/utils/construction/protomech/validation';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -587,7 +588,17 @@ function captureBlkQuantities(
       values.weightDesign = unit.data.unit.weightPerUnit;
       values.armorPoints = getProtoArmorPoints(unit.data.unit);
       values.criticalSlots = PROTO_CRITICAL_SLOT_COUNT;
-      return { values, gaps };
+      const design = unit.data.unit.weightPerUnit;
+      return {
+        values,
+        gaps,
+        probes: {
+          overweightTolerance: toleranceFromProbe(
+            (over) =>
+              getProtoOverweightError(design + over, design) === undefined,
+          ),
+        },
+      };
     }
     gaps.criticalSlots = SLOT_GAP;
     if (typeof local.tonnage === 'number') values.weightDesign = local.tonnage;

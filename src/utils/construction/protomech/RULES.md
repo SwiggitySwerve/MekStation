@@ -609,6 +609,12 @@ build reports both the exact sum (TestEntity.java:1011–1033) and its nearest-k
 total (TestProtoMek.java:170–172). Armor, ammo and formula rounding retain their
 own rules. Ignored absent-Main-Gun mounts remain ignored.
 
+The source validator and the comparison probe both call `getProtoOverweightError`.
+An individual ProtoMech at its design mass passes. Any excess in the rounded
+mass or known subtotal fails, even when a squad would have capacity to spare.
+See MegaMek `48fcb2f64`, TestProtoMek.java:253, TestEntity.java:1063–1064,1083
+and UnitVerifierOptions.xml:81–86.
+
 The verifier counts critical slots by location, including the Body display
 slot, both arms even for a quad, and zero for a present Main Gun. The total is
 13 regardless of chassis or Main Gun. Equipment placement uses separate slot

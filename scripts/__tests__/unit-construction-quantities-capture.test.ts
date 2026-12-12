@@ -190,7 +190,23 @@ describe('ProtoMech: verifier quantities are per unit', () => {
       criticalSlots: 13,
     });
     expect(result.gaps).toEqual({});
-    expect(result.probes).toBeUndefined();
+    // MegaMek 48fcb2f64, TestProtoMek.java:253, TestEntity.java:1064,1083
+    // and UnitVerifierOptions.xml:81-86. Probe the native per-unit check
+    // independently of whether this particular source is already overweight.
+    expect(result.probes?.overweightTolerance).toBe(0);
+    const ctx = {
+      family: 'protomeks',
+      verifierClass: 'TestProtoMek',
+      javaOptions: {},
+      probes: [result.probes],
+    };
+    expect(defaultLocalSetting('getMaxOverweight', ctx)).toMatchObject({
+      value: 0,
+      owner: expect.stringContaining('protomech/validation.ts'),
+    });
+    expect(defaultLocalSetting('showOverweightedEntity', ctx)).toMatchObject({
+      value: true,
+    });
   });
 
   test('keeps exact and rounded outputs distinct and reuses the supplied capture', () => {
