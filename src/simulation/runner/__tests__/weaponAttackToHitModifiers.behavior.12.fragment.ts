@@ -109,8 +109,21 @@ describe('runAttackPhase to-hit modifier integration', () => {
     );
   });
 
-  it('threads explicit target hull-down state into AttackDeclared', () => {
+  it('leaves an exposed hull-down target at the base attack number', () => {
+    const payload = attackDeclaredPayload(
+      runModifierScenario({
+        state: createWeaponAttackState({ target: { hullDown: true } }),
+      }),
+    );
+    expect(payload.toHitNumber).toBe(4);
+    expect(payload.modifiers).not.toContainEqual(
+      expect.objectContaining({ name: 'Hull-Down' }),
+    );
+  });
+
+  it('threads covered target hull-down state into AttackDeclared', () => {
     const events = runModifierScenario({
+      grid: createGrid(TerrainType.Water),
       state: createWeaponAttackState({
         target: {
           hullDown: true,
@@ -120,7 +133,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
 
     const payload = attackDeclaredPayload(events);
 
-    expect(payload.toHitNumber).toBe(6);
+    // The runner also applies its local water modifier (CombatTerrainEnvironmentSupport).
+    expect(payload.toHitNumber).toBe(5);
+    expectModifier(payload, {
+      name: 'Target Terrain',
+      value: -1,
+      source: 'terrain',
+    });
     expectModifier(payload, {
       name: 'Hull-Down',
       value: 2,

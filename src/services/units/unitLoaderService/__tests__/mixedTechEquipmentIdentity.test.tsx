@@ -334,6 +334,9 @@ describe('frozen main-writer old saves', () => {
       expect(state.unrecoveredCriticalSlots).toEqual(
         fixture.mainOpen.unrecoveredCriticalSlots,
       );
+      // 1.2.3a writes source-only cells back; these saves hold none, so the
+      // pinned overwrite hashes below are unaffected by that writer.
+      expect(state.bvContext?.sourceOnlySlots).toBeUndefined();
       // The original spellings are absent even though the mounted IDs and catalog
       // link survive. A preserves available evidence; it does not repair old saves.
       for (const cell of fixture.nativeAmmoCells) {
@@ -814,9 +817,33 @@ describe('source ammo identity round trips', () => {
         'archer-c':
           'b82fe09cfb74fa35265fddc4ca9993bebee8f042f5863daf70c3e97ce382f409',
       };
-      expect(createHash('sha256').update(fingerprint).digest('hex')).toBe(
-        writerFingerprints[id],
-      );
+      // The old schema defaulted omitted facing to false even when the
+      // source cells said (R). Prove the two flags are the *only* change
+      // against the historical digest. Keep the real save and reopen intact.
+      let historicalFingerprint = fingerprint;
+      if (id === 'archer-c') {
+        const document = JSON.parse(fingerprint) as {
+          equipment: {
+            id: string;
+            location: string;
+            slots: number[];
+            isRearMounted: boolean;
+          }[];
+        };
+        const rear = document.equipment.filter((item) => item.isRearMounted);
+        expect(rear).toMatchObject(
+          [10, 11].map((slot) => ({
+            id: 'clan-er-medium-laser',
+            location: 'Center Torso',
+            slots: [slot],
+          })),
+        );
+        for (const item of rear) item.isRearMounted = false;
+        historicalFingerprint = JSON.stringify(document);
+      }
+      expect(
+        createHash('sha256').update(historicalFingerprint).digest('hex'),
+      ).toBe(writerFingerprints[id]);
       expect(ammoIdentityBV(loaded).bv).toBe(javaBV);
       const { saved, reopened } = saveAmmoIdentity(loaded);
       for (const mount of loaded.equipment.filter(

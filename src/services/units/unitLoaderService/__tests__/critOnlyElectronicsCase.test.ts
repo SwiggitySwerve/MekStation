@@ -213,16 +213,24 @@ describe('FrankenMek save/reopen acceptance units', () => {
 });
 
 describe('residual membership', () => {
-  it('loses exactly the recovered PR-D1 cells; deferred Chameleon stays explicit', () => {
-    const { loaded } = loadAndReopen(scarecrow);
-    const residual = (loaded.unrecoveredCriticalSlots ?? []).map(
-      (cell) => cell.text,
-    );
+  it('drops exactly the recovered PR-D1 cells; deferred Chameleon stays explicit as source-only cells', () => {
+    const { loaded, reopened } = loadAndReopen(scarecrow);
+    const kept = (state: UnitState) =>
+      (state.bvContext?.sourceOnlySlots ?? []).map((cell) => cell.text);
+    const residual = [
+      ...(loaded.unrecoveredCriticalSlots ?? []).map((cell) => cell.text),
+      ...kept(loaded),
+    ];
     expect(residual).not.toContain('BloodhoundActiveProbe');
     expect(residual).not.toContain('ISCASEII');
-    expect(
-      residual.filter((text) => text === 'Chameleon Light Polarization Shield'),
-    ).toHaveLength(6);
+    // 1.2.3a: no Scarecrow cell is lost, so Chameleon is kept, not reported.
+    expect(loaded.unrecoveredCriticalSlots).toEqual([]);
+    for (const state of [loaded, reopened])
+      expect(
+        kept(state).filter(
+          (text) => text === 'Chameleon Light Polarization Shield',
+        ),
+      ).toHaveLength(6);
   });
 });
 
@@ -323,6 +331,31 @@ describe('exact identity, never substring', () => {
 // equals the owner's computed criticals; otherwise every cell stays in the
 // residual with its notice.
 describe('targeting computer: one per unit', () => {
+  // MegaMek 48fcb2f64 WeaponType.java:2925–2926, MiscType.java:614–616,
+  // 1098–1102. Count the installed direct-fire weapons, including repeated
+  // mounts. AMS, flamers, machine guns and bins do not add to that mass.
+  it.each([
+    ['Falcon FLC-6C', 'clan-targeting-computer', L.RIGHT_TORSO, [2]],
+    ['Penetrator PTR-6T', 'targeting-computer', L.RIGHT_TORSO, [6, 7, 8, 9]],
+    ['Argus AGS-4D', 'targeting-computer', L.RIGHT_TORSO, [8, 9, 10]],
+    ['Centurion CN9-D5', 'targeting-computer', L.LEFT_TORSO, [3, 4, 5]],
+  ] as const)(
+    'sizes and reopens %s at its original cells',
+    (name, id, location, slots) => {
+      const source: unknown = JSON.parse(
+        readFileSync(
+          join(
+            process.cwd(),
+            'public/data/units/battlemechs/4-clan-invasion/advanced',
+            name + '.json',
+          ),
+          'utf8',
+        ),
+      );
+      expectBoth(source, id, [mount(location, [...slots], slots.length)]);
+    },
+  );
+
   const lookup = () => getEquipmentLookupService();
   const placed = (id: string, location: MechLocation, slots: number[]) => {
     const def = lookup().getById(id)!;

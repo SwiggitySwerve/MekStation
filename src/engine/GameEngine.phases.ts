@@ -41,9 +41,10 @@ import {
 } from '@/utils/gameplay/gameSessionProne';
 import {
   buildMovementEventPath,
+  hexesEnteredAlongPath,
   maxMovementCostForCapability,
 } from '@/utils/gameplay/movement/eventPath';
-import { validateMovement } from '@/utils/gameplay/movement/validation';
+import { planMovement } from '@/utils/gameplay/movement/validation';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
@@ -156,7 +157,7 @@ export function runMovementPhase(
         continue;
       }
 
-      const validation = validateMovement(
+      const validation = planMovement(
         grid,
         {
           unitId,
@@ -181,17 +182,21 @@ export function runMovementPhase(
         continue;
       }
 
-      const eventPath = buildMovementEventPath({
-        grid,
-        from: unit.position,
-        to: moveEvt.payload.to,
-        movementType: moveEvt.payload.movementType,
-        maxCost: Math.min(
-          validation.mpCost,
-          maxMovementCostForCapability(cap, moveEvt.payload.movementType),
-        ),
-        movementContext: { pilotAbilities: unit.abilities },
-      });
+      // Record the route validation charged for; jumps and turns in place
+      // have none and keep the event-path builder.
+      const eventPath =
+        validation.path ??
+        buildMovementEventPath({
+          grid,
+          from: unit.position,
+          to: moveEvt.payload.to,
+          movementType: moveEvt.payload.movementType,
+          maxCost: Math.min(
+            validation.mpCost,
+            maxMovementCostForCapability(cap, moveEvt.payload.movementType),
+          ),
+          movementContext: { pilotAbilities: unit.abilities },
+        });
       updatedSession = declareMovement(
         updatedSession,
         unitId,
@@ -202,6 +207,7 @@ export function runMovementPhase(
         validation.mpCost,
         validation.heatGenerated,
         eventPath,
+        { hexesMoved: hexesEnteredAlongPath(eventPath) },
       );
       updatedSession = appendInteractiveMovementTerrainEffects(updatedSession, {
         grid,

@@ -62,10 +62,8 @@ describe('calculateHullDownModifier', () => {
     expect(calculateHullDownModifier(false, false)).toBeNull();
   });
 
-  it('should return +2 when hull-down and no terrain partial cover', () => {
-    const mod = calculateHullDownModifier(true, false);
-    expect(mod).not.toBeNull();
-    expect(mod?.value).toBe(2);
+  it('should return null when hull-down without terrain partial cover', () => {
+    expect(calculateHullDownModifier(true, false)).toBeNull();
   });
 
   it('should override terrain partial cover when hull-down', () => {
@@ -75,17 +73,17 @@ describe('calculateHullDownModifier', () => {
   });
 
   it('should set source to terrain', () => {
-    const mod = calculateHullDownModifier(true, false);
+    const mod = calculateHullDownModifier(true, true);
     expect(mod?.source).toBe('terrain');
   });
 
   it('should set name to Hull-Down', () => {
-    const mod = calculateHullDownModifier(true, false);
+    const mod = calculateHullDownModifier(true, true);
     expect(mod?.name).toBe('Hull-Down');
   });
 
   it('should include hull-down description', () => {
-    const mod = calculateHullDownModifier(true, false);
+    const mod = calculateHullDownModifier(true, true);
     expect(mod?.description).toContain('hull-down');
   });
 });
@@ -93,7 +91,10 @@ describe('calculateHullDownModifier', () => {
 describe('calculateToHit with hull-down modifier', () => {
   it('should apply +2 hull-down modifier to attacks against hull-down target', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ hullDown: true });
+    const target = createTestTargetState({
+      hullDown: true,
+      partialCover: true,
+    });
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
 
     // Gunnery 4 + Hull-down +2 = 6
@@ -140,7 +141,10 @@ describe('calculateToHit with hull-down modifier', () => {
       gunnery: 4,
       movementType: MovementType.Walk,
     });
-    const target = createTestTargetState({ hullDown: true });
+    const target = createTestTargetState({
+      hullDown: true,
+      partialCover: true,
+    });
     const result = calculateToHit(attacker, target, RangeBracket.Medium, 5);
 
     // Gunnery 4 + Medium 2 + Walk 1 + Hull-down 2 = 9

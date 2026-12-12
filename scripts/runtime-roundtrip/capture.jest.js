@@ -36,6 +36,7 @@ import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
 // setupFilesAfterEnv before this file loads, so the formatter's import order here does not matter.
 import * as laws from '../lib/runtime-parity/lens-laws.cjs';
 import * as observer from '../lib/runtime-parity/status-observer';
+import { checkLawControl } from './law-control.cjs';
 import { createRoundTripDiff } from './round-trip-diff';
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -78,26 +79,7 @@ const reopenLaws = (item, reopenedState) => ({
   ),
 });
 
-/**
- * Positive control, once per capture process: a reopened state 5 t heavier must show `changed:tonnage` in both L2 and
- * L3. L2 and L3 are empty for every catalog unit today, so without this a law that compared d1 or v with itself would
- * write the same rows; with it, such a miswiring fails the capture as a harness failure.
- */
 let lawControlPassed = false;
-function checkLawControl(item, reopenedState) {
-  const control = reopenLaws(item, {
-    ...reopenedState,
-    tonnage: reopenedState.tonnage + 5,
-  });
-  for (const law of ['saveDrift', 'viewDrift'])
-    if (
-      !control[law].some((d) => d.path === 'tonnage' && d.change === 'changed')
-    )
-      throw harnessFailure(
-        `Law positive control: ${law} did not see a 5 t heavier reopened unit (${JSON.stringify(control[law])})`,
-      );
-  lawControlPassed = true;
-}
 
 beforeAll(() => {
   expect(new Set(plans.map((p) => p.unitId)).size).toBe(plans.length);
@@ -270,7 +252,8 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
       if (!lawControlPassed) {
         stage = 'law-control';
         infrastructure = true;
-        checkLawControl(item, reopenedState);
+        checkLawControl(item, reopenedState, reopenLaws);
+        lawControlPassed = true;
       }
       stage = 'comparison';
       infrastructure = false;
@@ -327,5 +310,6 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
         plans.length,
       );
   }
+  if (counts.ok > 0) expect(lawControlPassed).toBe(true);
   expect(counts.emitted).toBe(plans.length);
 }, 3600000);

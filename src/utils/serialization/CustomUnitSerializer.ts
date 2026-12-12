@@ -14,6 +14,7 @@ import {
   type IMechBVContext,
   keepSourceValue,
   projectEditableMech,
+  projectMechArmorIdentity,
 } from '@/services/construction/editableMechProjection';
 import {
   blkEngineName,
@@ -25,6 +26,10 @@ import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospa
 import { sidedArmorTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
+import {
+  createLinkedAmmoWriter,
+  createSourceMountLinkWriter,
+} from '@/services/units/unitLoaderService/mountInstanceId';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
@@ -69,8 +74,9 @@ import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
 import {
   getFixedSlotIdentity,
   getMountedRearSuffix,
-  getMountedSourceArmorSuffix,
+  getMountedSourceSystemSuffix,
   preserveSourceSystemCells,
+  preserveSourceOnlyCells,
 } from './CustomUnitSerializer.sourceCells';
 import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
@@ -154,28 +160,29 @@ function serializeArmor(state: UnitState): ISerializedArmor {
     allocation[location] = rear === undefined ? front : { front, rear };
   }
 
-  // An unedited armor type keeps the source's own tag, including the native-only
-  // ones the loader shows as Standard; the per-location Patchwork types go with it.
-  const source = state.bvContext?.source.armor;
-  const type = keepSourceValue(
-    state.armorType,
-    state.bvContext?.types.armorType,
-    source?.type,
-    ARMOR_TYPE[state.armorType],
-  );
   return {
-    type,
+    ...projectMechArmorIdentity(
+      state.armorType,
+      state.bvContext,
+      ARMOR_TYPE[state.armorType],
+    ),
     allocation,
-    ...(type === source?.type && source.typeByLocation
-      ? { typeByLocation: { ...source.typeByLocation } }
-      : {}),
   };
 }
 
 function serializeEquipment(
   equipment: readonly IMountedEquipmentInstance[],
+  purpose: 'document' | 'fingerprint',
 ): ISerializedEquipment[] {
+  // Fingerprints already carry normalized positional ids, so they keep them;
+  // both drop a link the document would drop.
+  const idOf = (item: IMountedEquipmentInstance) => item.instanceId;
+  const writeLink =
+    purpose === 'document'
+      ? createSourceMountLinkWriter(equipment, idOf)
+      : createLinkedAmmoWriter(equipment, idOf, idOf);
   return equipment.map((item) => {
+    const linkedAmmo = writeLink(item.linkedAmmoId);
     const isAmmo = item.category === EquipmentCategory.AMMUNITION;
     return {
       id: item.equipmentId,
@@ -190,12 +197,16 @@ function serializeEquipment(
       isRearMounted: item.isRearMounted,
       isRemovable: item.isRemovable,
       isOmniPodMounted: item.isOmniPodMounted,
-      ...(item.linkedAmmoId ? { linkedAmmo: item.linkedAmmoId } : {}),
+      ...(linkedAmmo ? { linkedAmmo } : {}),
     };
   });
 }
 
-function serializeCriticalSlots(state: UnitState, walk: number) {
+function serializeCriticalSlots(
+  state: UnitState,
+  walk: number,
+  purpose: 'document' | 'fingerprint',
+) {
   // Reuse the source-aware projection: editor mounts alone cannot represent
   // original critical-grid details such as the Atlas's rear laser markers.
   const projected = state.bvContext
@@ -205,11 +216,11 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
     : undefined;
   const result: Record<string, (string | null)[]> = {};
   const locations = getLocationsForConfig(state.configuration);
-  // A source-backed save writes every current fixed cell: topology owns the
-  // positions, MTFVocabulary the spelling, and preserveSourceSystemCells keeps
-  // engine cells and same-identity source tokens. Context-free saves keep
-  // their arm-only body, so their library fingerprints do not move.
-  const complete = state.bvContext !== undefined;
+  // Every document uses the same topology, including a new design's first
+  // save. Only the receipt comparison retains the historical arm-only
+  // projection of implicit systems on drafts without source context.
+  const complete = purpose === 'document' || state.bvContext !== undefined;
+  const topology = new Map<MechLocation, ReadonlyMap<number, string>>();
   for (const location of complete
     ? locations
     : [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM]) {
@@ -222,6 +233,7 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
       state.cockpitType,
       state.configuration,
     );
+    topology.set(location, fixed);
     if (fixed.size === 0) continue;
     const slots: (string | null)[] = Array.from(
       { length: LOCATION_SLOT_COUNTS[location] },
@@ -239,7 +251,7 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
     });
     result[location] = slots;
   }
-  preserveSourceSystemCells(state, result);
+  preserveSourceSystemCells(state, result, topology);
 
   for (const item of state.equipment) {
     if (!item.location || !item.slots) continue;
@@ -265,19 +277,21 @@ function serializeCriticalSlots(state: UnitState, walk: number) {
                 slot,
                 sourceSlots?.[slot],
               ) +
-              getMountedSourceArmorSuffix(state, item, location, slot);
+              getMountedSourceSystemSuffix(state, item, location, slot);
         }
       }
       result[location] = locationSlots;
     }
   }
 
+  preserveSourceOnlyCells(state, result, purpose, topology);
   return result;
 }
 
 export function serializeCustomUnitState(
   state: UnitState,
   identity: CustomUnitSaveIdentity,
+  purpose: 'document' | 'fingerprint' = 'document',
 ): ISerializedUnit & {
   readonly schemaVersion: string;
   readonly lamType?: string;
@@ -337,8 +351,8 @@ export function serializeCustomUnitState(
       jumpJetType: JUMP_JET_TYPE[state.jumpJetType],
       enhancements: state.enhancement ? [state.enhancement] : [],
     },
-    equipment: serializeEquipment(state.equipment),
-    criticalSlots: serializeCriticalSlots(state, walk),
+    equipment: serializeEquipment(state.equipment, purpose),
+    criticalSlots: serializeCriticalSlots(state, walk, purpose),
     isOmni: state.isOmni,
     baseChassisHeatSinks: state.baseChassisHeatSinks,
     clanName: state.clanName || undefined,
@@ -389,6 +403,14 @@ export function serializeCustomVehicleState(
     state.techBaseMode === TechBaseMode.MIXED && !state.usesBarArmor
       ? sidedArmorTechBase(state.armorType)
       : undefined;
+  // A sourced design writes the locations its source states (explicit zeros
+  // included), its installed turrets and any armored location; the editor's
+  // zero-filled remainder stays absent. A design without a source writes all.
+  const stated = state.sourceArmorLocations && [
+    ...state.sourceArmorLocations,
+    ...(state.turret ? [VehicleLocation.TURRET] : []),
+    ...(state.secondaryTurret ? [VehicleLocation.TURRET_2] : []),
+  ];
   const definition = UnitContract.parse({
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
@@ -414,15 +436,22 @@ export function serializeCustomVehicleState(
     ...(state.armorTechRating === undefined
       ? {}
       : { armorTechRating: state.armorTechRating }),
-    movement: { cruiseMP: state.cruiseMP, flankMP: state.flankMP },
+    movement: {
+      cruiseMP: state.cruiseMP,
+      flankMP: state.flankMP,
+      // The stated value, never derived; absent when the source states none.
+      ...(state.jumpMP === undefined ? {} : { jumpMP: state.jumpMP }),
+    },
     armor: {
       type: state.usesBarArmor ? 'BAR' : ARMOR_TYPE[state.armorType],
       ...(state.usesBarArmor ? { barRating: state.barRating } : {}),
       byLocation: Object.fromEntries(
-        Object.entries(state.armorAllocation).map(([location, points]) => [
-          locationTag(location),
-          points,
-        ]),
+        Object.entries(state.armorAllocation)
+          .filter(
+            ([location, points]) =>
+              !stated || points !== 0 || stated.includes(location),
+          )
+          .map(([location, points]) => [locationTag(location), points]),
       ),
     },
     ...serializeVehicleTurretContext(state),

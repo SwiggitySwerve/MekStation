@@ -11,12 +11,26 @@ import {
   HeatSinkType,
   getHeatSinkDefinition,
 } from '../../types/construction/HeatSinkType';
-import { calculateIntegralHeatSinks } from './engineCalculations';
+import {
+  calculateIntegralHeatSinks,
+  getWeightFreeEngineHeatSinks,
+} from './engineCalculations';
 
 /**
- * Minimum heat sinks required for a mech
+ * Construction minimum: a Mek must mount at least the heat sinks its engine
+ * carries weight-free (10 fusion, 5 fission, 1 fuel cell, 0 otherwise).
+ *
+ * @returns The error message, or null when the count meets the minimum
  */
-export const MINIMUM_HEAT_SINKS = 10;
+export function heatSinkMinimumError(
+  totalHeatSinks: number,
+  engineType: EngineType,
+): string | null {
+  const minimum = getWeightFreeEngineHeatSinks(engineType);
+  return totalHeatSinks < minimum
+    ? `Minimum ${minimum} heat sinks required (have ${totalHeatSinks})`
+    : null;
+}
 
 /**
  * Calculate total heat dissipation capacity
@@ -56,25 +70,30 @@ export function calculateExternalHeatSinks(
 /**
  * Calculate weight of heat sinks requiring weight
  *
- * Per BattleTech rules, the first 10 heat sinks are WEIGHT-FREE.
- * Only heat sinks beyond the first 10 add weight.
+ * The engine carries some heat sinks weight-free
+ * (getWeightFreeEngineHeatSinks); only sinks beyond that allowance add weight,
+ * each at its type's per-sink weight (compact sinks included).
  *
  * NOTE: This is different from "external" heat sinks (which refers to slots).
  * - External = heat sinks not integrated in engine (require slots)
- * - Weight-requiring = heat sinks beyond first 10 (add weight)
+ * - Weight-requiring = heat sinks beyond the engine's weight-free allowance
  *
  * @param totalHeatSinks - Total number of heat sinks on the mech
  * @param heatSinkType - Type of heat sinks
+ * @param engineType - Engine type, which sets the weight-free allowance
  * @returns Weight in tons
  */
 export function calculateHeatSinkWeight(
   totalHeatSinks: number,
   heatSinkType: HeatSinkType,
+  engineType: EngineType,
 ): number {
   const definition = getHeatSinkDefinition(heatSinkType);
   const weightPerSink = definition?.weight ?? 1.0;
-  // First 10 heat sinks are weight-free
-  const heatSinksRequiringWeight = Math.max(0, totalHeatSinks - 10);
+  const heatSinksRequiringWeight = Math.max(
+    0,
+    totalHeatSinks - getWeightFreeEngineHeatSinks(engineType),
+  );
   return heatSinksRequiringWeight * weightPerSink;
 }
 
@@ -114,11 +133,9 @@ export function validateHeatSinks(
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  // Minimum heat sink requirement
-  if (totalHeatSinks < MINIMUM_HEAT_SINKS) {
-    errors.push(
-      `Minimum ${MINIMUM_HEAT_SINKS} heat sinks required (have ${totalHeatSinks})`,
-    );
+  const minimumError = heatSinkMinimumError(totalHeatSinks, engineType);
+  if (minimumError) {
+    errors.push(minimumError);
   }
 
   // Check heat sink type definition exists
@@ -169,12 +186,17 @@ export function getHeatSinkSummary(
     engineRating,
     engineType,
   );
-  // Use correct weight formula: first 10 heat sinks are weight-free
-  const weight = calculateHeatSinkWeight(totalHeatSinks, heatSinkType);
+  const weight = calculateHeatSinkWeight(
+    totalHeatSinks,
+    heatSinkType,
+    engineType,
+  );
   const slots = calculateExternalHeatSinkSlots(external, heatSinkType);
   const dissipation = calculateHeatDissipation(heatSinkType, totalHeatSinks);
-  // First 10 heat sinks are weight-free
-  const weightFree = Math.min(totalHeatSinks, 10);
+  const weightFree = Math.min(
+    totalHeatSinks,
+    getWeightFreeEngineHeatSinks(engineType),
+  );
 
   return { integrated, external, weight, slots, dissipation, weightFree };
 }

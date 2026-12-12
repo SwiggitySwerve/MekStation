@@ -462,6 +462,30 @@ describe('Overview build readiness', () => {
 });
 
 describe('Overview tonnage breakdown', () => {
+  it('includes conversion gear and other installed systems in the displayed total', () => {
+    const breakdown = getTonnageBreakdown(
+      {
+        structureWeight: 3.5,
+        engineWeight: 4,
+        gyroWeight: 1,
+        cockpitWeight: 3,
+        heatSinkWeight: 0,
+        jumpJetWeight: 0,
+        armorWeight: 5,
+        conversionWeight: 4,
+        retainedEquipmentWeight: 3.5,
+      },
+      11,
+      { used: 35, max: 35, remaining: 0 },
+    );
+    expect(
+      breakdown.segments.reduce((sum, segment) => sum + segment.tons, 0),
+    ).toBe(breakdown.used);
+    expect(breakdown.segments.map((segment) => segment.id)).toEqual(
+      expect.arrayContaining(['conversion', 'retained']),
+    );
+  });
+
   it('keeps non-zero segments and reports overweight tonnage', () => {
     const breakdown = getTonnageBreakdown(
       {
@@ -471,6 +495,8 @@ describe('Overview tonnage breakdown', () => {
         cockpitWeight: 3,
         heatSinkWeight: 0,
         jumpJetWeight: 0,
+        conversionWeight: 0,
+        retainedEquipmentWeight: 0,
         armorWeight: 19,
       },
       53,

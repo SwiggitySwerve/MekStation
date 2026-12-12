@@ -7,20 +7,33 @@
  * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
+import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
-import { getArmorDefinition } from '@/types/construction/ArmorType';
+import { getUniformArmorMassType } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
   calculateArmorPoints,
+  calculateArmorWeight,
   getMaxArmorForLocation,
   getMaxTotalArmor,
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+
+export function selectArmorMassType(
+  state: Pick<UnitState, 'armorType' | 'bvContext'>,
+): UnitState['armorType'] {
+  const { armorType, bvContext } = state;
+  return getUniformArmorMassType(
+    armorType,
+    armorType === bvContext?.types.armorType
+      ? bvContext.source.armor?.type
+      : undefined,
+  );
+}
 
 // =============================================================================
 // Types
@@ -93,7 +106,7 @@ export function createArmorSlice(
       set((state) => {
         const availablePoints = calculateArmorPoints(
           state.armorTonnage,
-          state.armorType,
+          selectArmorMassType(state),
         );
         const allocation = calculateOptimalArmorAllocation(
           availablePoints,
@@ -134,9 +147,10 @@ export function createArmorSlice(
           state.tonnage,
           state.configuration,
         );
-        const armorDef = getArmorDefinition(state.armorType);
-        const pointsPerTon = armorDef?.pointsPerTon ?? 16;
-        const tonnageNeeded = ceilToHalfTon(maxTotalArmor / pointsPerTon);
+        const tonnageNeeded = calculateArmorWeight(
+          maxTotalArmor,
+          selectArmorMassType(state),
+        );
 
         return {
           armorTonnage: tonnageNeeded,

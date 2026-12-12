@@ -9,8 +9,12 @@ import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
 } from '@/stores/unit/unitEquipmentAddition';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import {
+  LOCATION_SLOT_COUNTS,
+  MechLocation,
+} from '@/types/construction/CriticalSlotAllocation';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { isValidLocationForConfig } from '@/types/construction/mechConfigHelpers';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
@@ -25,7 +29,11 @@ import {
 } from '@/utils/construction/constructionRules/tonnage';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { isLegacyEquipmentId } from '@/utils/construction/equipmentBVCatalogData';
-import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import {
+  claimedSlotsFor,
+  getSlotParts,
+  representedCriticalSlots,
+} from '@/utils/construction/slotOperations/parts';
 import {
   isSplittable,
   splitPartners,
@@ -44,11 +52,23 @@ import type {
   ICriticalSlotRecognitionResult,
   ICriticalSlotRecoveryInput,
   IRecognizedCriticalEntry,
+  ISourceOnlyCriticalSlot,
   UnitCriticalSlots,
 } from './criticalSlotRecognitionTypes';
 
 import { mapMechLocation } from './componentMappers';
+import {
+  getCriticalSlotMarker,
+  getCriticalSlotsForLocation,
+  isExactCriticalSlotMarker,
+} from './criticalSlotGrid';
+export { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import { classifyCriticalSlotRecoveryKind } from './criticalSlotNoticeEffects';
+import {
+  isPreservableMobility,
+  recoverDistributedEnhancement,
+  sizeListedDistributedEnhancement,
+} from './distributedEnhancementRecovery';
 export type {
   CriticalEntryEffect,
   CriticalEntryKind,
@@ -57,6 +77,7 @@ export type {
   ICriticalSlotRecognitionResult,
   ICriticalSlotRecoveryInput,
   IRecognizedCriticalEntry,
+  ISourceOnlyCriticalSlot,
   UnitCriticalSlots,
 } from './criticalSlotRecognitionTypes';
 import {
@@ -142,16 +163,6 @@ function resolveSlotIdentity(
   return { equipmentDef, equipmentId: equipmentDef?.id ?? registryId };
 }
 
-export function getCriticalSlotsForLocation(
-  criticalSlots: UnitCriticalSlots | undefined,
-  location: MechLocation | undefined,
-): ReadonlyArray<string | null> | undefined {
-  if (!criticalSlots || !location) return undefined;
-  return Object.entries(criticalSlots).find(
-    ([locationKey]) => mapMechLocation(locationKey) === location,
-  )?.[1];
-}
-
 function resolveCriticalSlots(
   criticalSlots: UnitCriticalSlots | undefined,
   unitTechBase: TechBase,
@@ -205,17 +216,6 @@ function resolveCriticalSlots(
     );
   }
   return result;
-}
-
-function claimedSlotsFor(
-  claimed: Map<MechLocation, Set<number>>,
-  location: MechLocation,
-): Set<number> {
-  const existing = claimed.get(location);
-  if (existing) return existing;
-  const created = new Set<number>();
-  claimed.set(location, created);
-  return created;
 }
 
 function claim(
@@ -333,15 +333,63 @@ function restoreSerializedCategory(
 
 export interface ICriticalSlotEquipmentResult {
   readonly equipment: IMountedEquipmentInstance[];
+  /** Every source cell no mount represents (legacy full diagnostics). */
   readonly unrecoveredCriticalSlots: readonly IUnrecoveredCriticalSlot[];
+  /** Unrepresented cells that can be retained at their original positions. */
+  readonly sourceOnlyCriticalSlots: readonly ISourceOnlyCriticalSlot[];
 }
 
-const criticalSlotMarkers = new Map(
-  Object.entries(vocabulary.criticalSlotMarkers).map(([name, marker]) => [
-    name.toLowerCase(),
-    marker,
-  ]),
-);
+/**
+ * Keep each safe source cell independently. Each cell must lie in
+ * range in a location of the unit's configuration, off every fixed system
+ * slot, and not be a configuration system; a marker must use its exact
+ * spelling. Other tokens, including unknown ones, are opaque.
+ */
+function sourceOnlyCriticalSlotsOf(
+  missing: readonly IRecognizedCriticalEntry[],
+  input: ICriticalSlotRecognitionInput,
+): readonly ISourceOnlyCriticalSlot[] {
+  const systems = input.systems;
+  const configuration = systems?.configuration;
+  if (!systems || configuration === undefined || missing.length === 0)
+    return [];
+  const fixedByLocation = new Map<MechLocation, ReadonlyMap<number, string>>();
+  const fixedAt = (location: MechLocation) => {
+    let fixed = fixedByLocation.get(location);
+    if (!fixed) {
+      fixed = getFixedSlotNames(
+        location,
+        systems.engineType,
+        systems.gyroType,
+        systems.armActuators,
+        systems.cockpitType,
+        configuration,
+      );
+      fixedByLocation.set(location, fixed);
+    }
+    return fixed;
+  };
+  const preservable = (cell: IRecognizedCriticalEntry) =>
+    cell.kind !== 'configuration-system' &&
+    isValidLocationForConfig(cell.location, configuration) &&
+    cell.slot < LOCATION_SLOT_COUNTS[cell.location] &&
+    !fixedAt(cell.location).has(cell.slot) &&
+    ((cell.kind !== 'armor-marker' && cell.kind !== 'structure-marker') ||
+      isExactCriticalSlotMarker(cell.text));
+  const mobility = missing.filter((cell) => cell.kind === 'mobility');
+  const keepMobility =
+    mobility.every(preservable) && isPreservableMobility(mobility, input);
+  return missing
+    .filter((cell) =>
+      cell.kind === 'mobility' ? keepMobility : preservable(cell),
+    )
+    .map(({ text, location, slot, kind }) => ({
+      text,
+      location,
+      slot,
+      kind,
+    }));
+}
 
 /** PR-D crit-only equipment rows, keyed by the exact resolved equipment id. */
 const criticalSlotEquipmentRows: ReadonlyMap<
@@ -368,19 +416,6 @@ function isVocabularyEquipment(
       .get(equipmentId)
       ?.spellings.includes(lookupToken)
   );
-}
-
-function representedCriticalSlots(
-  equipment: readonly IMountedEquipmentInstance[],
-): ReadonlyMap<MechLocation, ReadonlySet<number>> {
-  const represented = new Map<MechLocation, Set<number>>();
-  for (const item of equipment) {
-    for (const part of getSlotParts(item)) {
-      const slots = claimedSlotsFor(represented, part.location);
-      part.slots.forEach((slot) => slots.add(slot));
-    }
-  }
-  return represented;
 }
 
 function refreshCriticalSlotCoverage(
@@ -428,9 +463,7 @@ function recognizeResolvedCriticalSlotEntries(
       )
         continue;
       const kind = classifyCriticalSlotRecoveryKind({
-        markerKind: criticalSlotMarkers.get(
-          parsedToken.lookupToken.toLowerCase(),
-        )?.kind,
+        markerKind: getCriticalSlotMarker(parsedToken.lookupToken)?.kind,
         heatSink: !!slot.heatSinkType,
         equipmentCategory: slot.equipmentDef?.category,
         equipmentId: slot.equipmentId,
@@ -670,6 +703,7 @@ export function recoverCriticalSlotEntries(
       // the marker PR. Recognition does not grant recovery or hydration.
       return [];
     case 'mobility':
+      return recoverDistributedEnhancement(input);
     case 'configuration-system':
     case 'unclassified':
       return [];
@@ -711,7 +745,12 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       ),
     ),
   );
-  const normalizedMapped = restoredMapped.map((restored) => {
+  const normalizedMapped = restoredMapped.map((listed) => {
+    const restored = sizeListedDistributedEnhancement(
+      listed,
+      tonnage,
+      unitTechBase,
+    );
     const sizing =
       isSourcePhysicalWeapon(restored.equipmentId) &&
       getEquipmentCalculatorService().isVariable(
@@ -732,7 +771,11 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     };
   });
   if (!criticalSlots)
-    return { equipment: normalizedMapped, unrecoveredCriticalSlots: [] };
+    return {
+      equipment: normalizedMapped,
+      unrecoveredCriticalSlots: [],
+      sourceOnlyCriticalSlots: [],
+    };
 
   const claimed = new Map<MechLocation, Set<number>>();
 
@@ -1003,16 +1046,17 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
         };
       });
 
+  const finalInput: ICriticalSlotRecognitionInput = {
+    criticalSlots,
+    equipment: restoredEquipment,
+    unitTechBase,
+    unitTechBaseMode,
+    tonnage,
+    isOmni,
+    systems,
+  };
   const { missing } = recognizeResolvedCriticalSlotEntries(
-    {
-      criticalSlots,
-      equipment: restoredEquipment,
-      unitTechBase,
-      unitTechBaseMode,
-      tonnage,
-      isOmni,
-      systems,
-    },
+    finalInput,
     resolvedByLocation,
   );
   const unrecoveredCriticalSlots = missing.map(({ text, location, slot }) => ({
@@ -1020,7 +1064,11 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     location,
     slot,
   }));
-  return { equipment: restoredEquipment, unrecoveredCriticalSlots };
+  return {
+    equipment: restoredEquipment,
+    unrecoveredCriticalSlots,
+    sourceOnlyCriticalSlots: sourceOnlyCriticalSlotsOf(missing, finalInput),
+  };
 }
 
 /** Compatibility facade: recovery and its residual always have one owner. */

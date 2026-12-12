@@ -136,7 +136,7 @@ const TRIPOD_LIMB_ARMOR_LOCATIONS: readonly ArmorLocation[] = [
   MechLocation.CENTER_LEG,
 ];
 
-function armorLocationsForConfiguration(
+export function armorLocationsForConfiguration(
   configuration?: MechConfiguration,
 ): readonly ArmorLocation[] {
   if (

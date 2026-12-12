@@ -206,8 +206,9 @@ describe('editor path', () => {
     ['Lesseps Dump Truck.json', 26], // + rear dumper, 5% of the 20 t cargo
     ['Brunel Dump Truck.json', 57.5], // + rear dumper, 5% of the 50 t cargo
     ['Saurer-Bucher Fire Engine TLF-LL6500.json', 2.03], // + two 100 m ladders
-    // Advanced fire control 0.003 t (the SRM only), not 0.004 t: it was 0.049 t
-    ['Limpet Half-Track.json', 0.048],
+    // Advanced fire control 0.003 t (SRM only) plus two 0.005 t loads
+    // of extra clips (MegaMek 48fcb2f64, TestSupportVehicle.java:980-988).
+    ['Limpet Half-Track.json', 0.058],
   ])('%s weighs %s t of equipment', (file, expected) => {
     const result = figures(file);
     expect(result.unresolvedMountIds).toEqual([]);

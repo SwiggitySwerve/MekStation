@@ -56,10 +56,7 @@ const weigh = (content: string) => {
  * rounding, TestSupportVehicle.java:760-770) and the Omni Boreas rows carry a
  * fixed chassis fire-control mass (MiscType.java:707-711).
  */
-const closed = sources.filter((row) => row.closed);
-const open = sources.filter((row) => !row.closed);
-
-it.each(closed)('$path equals the pinned Java small-vehicle terms', (row) => {
+it.each(sources)('$path equals the pinned Java small-vehicle terms', (row) => {
   const weight = weigh(row.content);
   expect(weight.unresolved).toEqual([]);
   expect(weight.weapons).toBeCloseTo(row.java.weapons, 9);
@@ -67,32 +64,23 @@ it.each(closed)('$path equals the pinned Java small-vehicle terms', (row) => {
   expect(weight.total).toBeCloseTo(row.java.total, 9);
 });
 
-// Honest residuals: reported as unresolved, never guessed.
-it('reports the battle-armor gun on the Ibex RV as a misidentified mount, not a mass', () => {
-  const row = open.find((r) => r.path.includes('Ibex RV (Militarized MG)'));
+it('charges one extra clip per pintle without adding its mass to the mechanism', () => {
+  const row = sources.find((r) => r.path.includes('Ibex RV (Militarized MG)'));
   if (!row) throw new Error('fixture');
-  const weight = weigh(row.content);
-  expect(weight.unresolved).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining(
-        'Machine Gun (Light)(PT):SIZE:1.0 (not a support-vehicle weapon)',
-      ),
-    ]),
-  );
-  // balightmg weighs 0.075 t each; charging it would overshoot Java's 1.999 t.
-  expect(weight.weapons).toBe(0);
-  expect(weight.total).toBeLessThan(row.java.total);
+  // InfantrySupportMGLightWeapon.java:72,77 (MegaMek 48fcb2f64).
+  const weight = weigh(row.content.replaceAll(':SIZE:1.0', ':SIZE:2.0'));
+  expect(weight.unresolved).toEqual([]);
+  expect(weight.weapons).toBe(0.014);
+  expect(weight.miscEquipment).toBe(0.002);
+  expect(weight.ammo).toBe(0.004);
 });
 
-it('reports the clip ammunition mass of a size-2 Support Laser as unresolved (Java 0.003 t)', () => {
-  const row = open.find((r) => r.path.includes('RRV (Speed)'));
+it('charges only the second clip of a size-2 Support Laser (InfantrySupportLaserWeapon.java:77)', () => {
+  const row = sources.find((r) => r.path.includes('RRV (Speed)'));
   if (!row) throw new Error('fixture');
   const weight = weigh(row.content);
-  expect(weight.unresolved).toEqual([
-    'Support Laser:SIZE:2.0 (clip ammunition mass)',
-  ]);
-  // TestSupportVehicle.java:980-988: (size - 1) x 0.003 t, the whole gap to Java.
-  expect(row.java.total - weight.total).toBeCloseTo(0.003, 9);
+  expect(weight.ammo).toBe(0.003);
+  expect(weigh(row.content.replace(':SIZE:2.0', '')).ammo).toBe(0);
 });
 
 // internal_type -1 is MegaMek's T_STRUCTURE_UNKNOWN. A support vehicle's structure

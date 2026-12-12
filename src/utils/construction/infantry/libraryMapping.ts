@@ -12,20 +12,27 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
-import { FIELD_GUN_CATALOG, buildFieldGun } from './fieldGuns';
+import { buildFieldGun } from './fieldGuns';
 import {
   resolveInfantryProtection,
   type InfantryStateLike,
 } from './infantryBVAdapter';
+import {
+  fieldGunCatalogEntryFor,
+  infantryEditedEquipment,
+} from './infantrySourceMounts';
 import {
   resolveInfantryOffenseSource,
   squadMotionTypeForMotive,
 } from './platoonComposition';
 
 /** Reconstruct declarations for the existing source owner; never recalculate protection here. */
-function sourceTags(source: IUnitContract): Record<string, string | string[]> {
+function sourceTags(
+  source: IUnitContract,
+  fieldGuns: InfantryState['fieldGuns'],
+): Record<string, string | string[]> {
+  const equipment = infantryEditedEquipment(source, fieldGuns);
   const tags: Record<string, string | string[]> = {
     motion_type: source.motiveType ?? 'Leg',
     armordivisor: String(source.customArmorDamageDivisor ?? 1),
@@ -37,10 +44,10 @@ function sourceTags(source: IUnitContract): Record<string, string | string[]> {
         ([key, value]) => [`${key}Count`, String(value)],
       ),
     ),
-    'Troopers Equipment': [...(source.equipment ?? [])]
+    'Troopers Equipment': equipment
       .filter((e) => e.location === 'TROOPERS')
       .map((e) => e.name ?? e.id),
-    'Field Guns Equipment': [...(source.equipment ?? [])]
+    'Field Guns Equipment': equipment
       .filter((e) => e.location === 'FIELD_GUNS')
       .map((e) => e.name ?? e.id),
   };
@@ -58,9 +65,10 @@ function sourceOffense(
     | 'secondaryWeapon'
     | 'numberOfSquads'
     | 'secondaryWeaponCount'
+    | 'fieldGuns'
   >,
 ) {
-  const tags = sourceTags(source);
+  const tags = sourceTags(source, state.fieldGuns);
   tags.Primary = state.primaryWeapon;
   tags.squadn = String(state.numberOfSquads);
   if (state.secondaryWeapon) tags.Secondary = state.secondaryWeapon;
@@ -171,13 +179,7 @@ export function mapInfantryDefinition(
     fieldGuns: [...(definition.equipment ?? [])]
       .filter((e) => e.location === 'FIELD_GUNS')
       .flatMap((e) => {
-        const item = getEquipmentEntry(e.name ?? e.id);
-        const gun = FIELD_GUN_CATALOG.find(
-          (g) =>
-            g.name === e.name ||
-            g.id === e.id ||
-            (item && getEquipmentEntry(g.name)?.id === item.id),
-        );
+        const gun = fieldGunCatalogEntryFor(e);
         return gun ? [buildFieldGun(gun, 0)] : [];
       }),
   } satisfies Partial<InfantryState>;

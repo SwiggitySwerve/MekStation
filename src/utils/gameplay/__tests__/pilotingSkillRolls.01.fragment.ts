@@ -138,14 +138,46 @@ describe('Piloting Skill Rolls', () => {
       expect(result.passed).toBe(true);
     });
 
-    it('should use fixed TN 3 for shutdown PSR (ignoring piloting skill)', () => {
+    // MegaMek 48fcb2f64 HeatResolver.java:700/746 queue PilotingRollData
+    // (id, 3, "reactor shutdown"); TWGameManager.java:18399-18401 appends it
+    // to the base piloting roll, so the target is piloting + modifiers + 3.
+    it('targets piloting skill + 3 for the reactor-shutdown PSR', () => {
       const psr: IPendingPSR = createShutdownPSR('unit-1');
-      const roller = makeDiceSequence([2, 1]); // total = 3
-      const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 0, roller);
+      const failed = resolvePSR(
+        5,
+        psr,
+        DEFAULT_COMP_DAMAGE,
+        0,
+        makeDiceSequence([3, 4]),
+      );
+      expect(failed.targetNumber).toBe(8);
+      expect(failed.passed).toBe(false);
 
-      expect(result.targetNumber).toBe(3);
-      expect(result.roll).toBe(3);
-      expect(result.passed).toBe(true);
+      const passed = resolvePSR(
+        5,
+        psr,
+        DEFAULT_COMP_DAMAGE,
+        0,
+        makeDiceSequence([4, 4]),
+      );
+      expect(passed.passed).toBe(true);
+      expect(passed.modifiers).toContainEqual(
+        expect.objectContaining({
+          name: 'Reactor shutdown modifier',
+          value: 3,
+        }),
+      );
+    });
+
+    it('adds damage modifiers to the reactor-shutdown PSR (gyro hit +3)', () => {
+      const result = resolvePSR(
+        5,
+        createShutdownPSR('unit-1'),
+        { ...DEFAULT_COMP_DAMAGE, gyroHits: 1 },
+        0,
+        makeDiceSequence([6, 6]),
+      );
+      expect(result.targetNumber).toBe(11);
     });
 
     it('uses source-backed fixed MASC/Supercharger target numbers without piloting modifiers', () => {

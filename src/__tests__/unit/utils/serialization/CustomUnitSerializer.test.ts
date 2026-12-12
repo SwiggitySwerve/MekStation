@@ -401,7 +401,8 @@ describe('serializeCustomUnitState', () => {
           location: MechLocation.RIGHT_TORSO,
           slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
           isRearMounted: true,
-          linkedAmmoId: 'ac-20-ammo-1',
+          // The linked installation is not on the unit, so no link is kept.
+          linkedAmmoId: undefined,
         },
       ],
     });

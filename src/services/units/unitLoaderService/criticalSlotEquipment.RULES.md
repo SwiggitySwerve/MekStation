@@ -89,3 +89,49 @@ cells in several locations, more cells than computed, or a superheavy mismatch
 in the residual with their notice (no canonical unit; never mints an extra TC);
 Java would recover one shared TC there. A listed slotless Clan TC over
 IS-spelled TC cells still yields two TCs, as on main (no canonical case).
+
+## Distributed movement enhancement
+
+Triple Strength Myomer is six spreadable criticals (`MiscType.java:10035-10049`,
+MegaMek 48fcb2f64). `MtfFile.java:1053-1066` attaches every cell of a
+spreadable type to one shared mount, so the cells alone install it, and
+catalog movement summaries omit it. Cells of the editor's enhancement
+equipment ids (`ENHANCEMENT_EQUIPMENT_IDS`) classify as `mobility`. The
+dispatcher recovers only the distributed enhancement, through
+`distributedEnhancementRecovery.ts`. Recovery happens when the unit's cells of
+`getEnhancementEquipmentId(TSM)` total exactly the mounts that
+`createEnhancementEquipmentList` returns, and every such cell is unmarked,
+unreserved and unrepresented. Each mount takes one cell and a recovered id.
+`installedMovementEnhancement` then sets the enhancement.
+
+The editor can change one enhancement at a time. A listed, explicitly placed
+myomer mount takes the owner's per-mount size on reopen. Removing the
+enhancement removes its mounts, cells and summary. A library write refuses
+unresolved myomer cells, including incomplete or surplus sets.
+
+## Source-only cells
+
+The final recognition result lists all cells without a corresponding mount.
+The loader keeps the subset it can write back in `bvContext.sourceOnlySlots`.
+Only the remaining cells appear in the save loss notice. Old drafts without
+the placement data still need their loss list, even after a catalog refresh.
+
+A cell must be in bounds on the current configuration and outside fixed
+systems. A marker must match the vocabulary. An unknown token can be kept
+verbatim in a free cell. An unrelated invalid cell does not prevent this.
+Movement enhancement cells form one group. Without an installed enhancement
+or a summary, the editor can retain a single kind of enhancement. A Supercharger
+can also stay beside one MASC of either tech base, since a mixed-tech unit can
+carry Clan MASC, or beside complete unmarked Triple Strength Myomer. Superheavy
+movement layouts and conflicting myomer sets remain unresolved.
+
+The writer restores only the recorded source token at its original position
+after writing fixed systems and live mounts. Engine, gyro and cockpit edits
+can keep a placement if the new layout leaves that slot free. Implicit
+engine slots remain occupied even when the saved grid shows a null cell.
+The writer refuses a changed frame, a conflicting layout or installation,
+a stale source token, or an ambiguous
+change to the corresponding movement or heat sink system. A refusal leaves
+the draft editable. Fingerprinting a transient conflict does not throw.
+The editor, BV projection and writer use `isSourceMarkerRemoved` to drop
+superseded markers only for the armor or structure type that changed.

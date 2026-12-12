@@ -5,6 +5,7 @@ import {
   IWeaponAttackData,
 } from '@/types/gameplay';
 
+import { isMissileClusterWeapon } from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
@@ -27,6 +28,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { tryResolveVehicleAttackHit } from './gameSessionVehicleAttackResolution';
 import { determineHitLocationFromRoll } from './hitLocation';
+import { missileHitModifier, missileShotContext } from './missileGuidance';
 import {
   applyLowProfileGlancingDamage,
   getLowProfileGlancingCriticalHitModifier,
@@ -56,7 +58,35 @@ export interface IResolveWeaponHitInput {
 export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
   let currentSession = input.session;
   let resolvedWeaponData = input.weaponData;
+  const guidance = input.weaponData.guidance;
+  const clusterModifier = isMissileClusterWeapon(
+    input.weaponId,
+    input.weaponName,
+  )
+    ? missileHitModifier(
+        input.weaponId,
+        {
+          hasArtemisIV: guidance === 'artemis-iv',
+          hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',
+          hasArtemisV: guidance === 'artemis-v',
+        },
+        {
+          ...missileShotContext(
+            currentSession.currentState,
+            input.attackerId,
+            input.targetId,
+            input.attackRollTotal,
+            input.weaponToHitNumber,
+          ),
+          ammoBinId: input.ammoBinIdForResolved ?? undefined,
+          isIndirectFire:
+            input.weaponData.mode === 'Indirect' ||
+            input.payload.weaponModes?.[input.weaponId] === 'Indirect',
+        },
+      )
+    : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
+    clusterModifier,
     session: currentSession,
     payload: input.payload,
     weaponId: input.weaponId,
@@ -76,6 +106,7 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     };
   } else {
     const clusterDamage = resolveMissileClusterDamage({
+      clusterModifier,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
       damage: input.weaponData.damage,

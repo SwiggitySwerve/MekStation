@@ -9,6 +9,10 @@ import { createSupportRegistryMass } from '@/services/units/handlers/supportRegi
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { HEAT_SINK_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
+import {
+  getSaveEra,
+  serializeCustomVehicleState,
+} from '@/utils/serialization/CustomUnitSerializer';
 
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { computeSupportVehicleWeight } from '../supportWeight';
@@ -57,10 +61,7 @@ const weigh = (content: string) => {
  * sponson-mounted equipment split between the two. Both round up (kilogram on a
  * small support vehicle, half ton otherwise).
  */
-const closed = sources.filter((row) => row.closed);
-const open = sources.filter((row) => !row.closed);
-
-it.each(closed)('$path equals the pinned Java mechanism terms', (row) => {
+it.each(sources)('$path equals the pinned Java mechanism terms', (row) => {
   const weight = weigh(row.content);
   expect(weight.unresolved).toEqual([]);
   expect(weight.weapons).toBeCloseTo(row.java.weapons, 9);
@@ -70,22 +71,38 @@ it.each(closed)('$path equals the pinned Java mechanism terms', (row) => {
 
 // Honest residuals: a mechanism that depends on an unresolved weapon is itself
 // unresolved, never charged as if the weapon weighed nothing.
-it('leaves the pintles of the misidentified battle-armor gun unresolved (Java 0.001 t each)', () => {
-  const row = open.find((r) => r.path.includes('Militarized MG'));
+it('keeps an explicit battle-armor ID unresolved along with its pintles', () => {
+  const row = sources.find((r) => r.path.includes('Militarized MG'));
   if (!row) throw new Error('fixture');
-  expect(weigh(row.content).unresolved).toEqual(
-    expect.arrayContaining(['PintleTurret', 'PintleTurret']),
+  const content = row.content.replaceAll('Machine Gun (Light)', 'balightmg');
+  expect(weigh(content).unresolved).toEqual(
+    expect.arrayContaining([
+      'PintleTurret',
+      expect.stringContaining('not a support-vehicle weapon'),
+    ]),
   );
 });
 
-it('resolves the Limpet pintles; only the clip ammunition stays unresolved', () => {
-  const row = open.find((r) => r.path.includes('Limpet'));
+it('rounds the extra clips on each Limpet mount separately', () => {
+  const row = sources.find((r) => r.path.includes('Limpet'));
   if (!row) throw new Error('fixture');
-  const unresolved = weigh(row.content).unresolved;
-  expect(unresolved).not.toContain('PintleTurret');
-  expect(unresolved).toEqual([
-    'InfantryAssaultRifle(PT):SIZE:10.0 (clip ammunition mass)',
-    'InfantryAssaultRifle(PT):SIZE:10.0 (clip ammunition mass)',
+  // TestSupportVehicle.java:858-866,980-988 and InfantryRifleAutoRifleWeapon.java:80.
+  // Two mounts carrying nine extra clips of 0.48 kg each round to 5 kg each.
+  expect(weigh(row.content).ammo).toBe(0.01);
+  expect(weigh(row.content.replaceAll(':SIZE:10.0', ':SIZE:1.0')).ammo).toBe(0);
+  const mixed = row.content.replace(
+    'InfantryStandardSRM:SIZE:1.0',
+    'Support Laser:SIZE:2.0',
+  );
+  expect(weigh(mixed).ammo).toBeCloseTo(0.013, 12);
+  const unknown = weigh(
+    row.content.replace(
+      'InfantryStandardSRM:SIZE:1.0',
+      'InfantryStandardSRM:SIZE:2.0',
+    ),
+  );
+  expect(unknown.unresolved).toEqual([
+    'InfantryStandardSRM:SIZE:2.0 (clip ammunition mass)',
   ]);
 });
 
@@ -148,7 +165,7 @@ describe('sponson payload predicate', () => {
 // An unidentified mount that is not ammunition may be the weapon a pintle carries;
 // unidentified ammunition cannot be.
 it('does not let unidentified ammunition make a pintle unresolved', () => {
-  const row = closed.find((r) => r.path.includes('Militarized LDGR'));
+  const row = sources.find((r) => r.path.includes('Militarized LDGR'));
   if (!row) throw new Error('fixture');
   const content = row.content.replace(
     'PintleTurret\n',
@@ -221,25 +238,67 @@ describe('mechanism pass over mounted equipment', () => {
   });
 });
 
-// The editor reads the same owner: Ibex RV Militarized-Gauss mounts two Light
-// Gauss rifles (0.03 t each) with a pintle each; Java weapon 0.06 t plus pintles
-// 0.004 t.
-it('charges the editor the Java pintle masses', () => {
-  const state = mapToVehicleState(
+function editor(name: string) {
+  return mapToVehicleState(
     JSON.parse(
       readFileSync(
-        join(
-          process.cwd(),
-          'public/data/units/vehicles',
-          'Ibex RV (Militarized-Gauss).json',
-        ),
+        join(process.cwd(), 'public/data/units/vehicles', name + '.json'),
         'utf8',
       ),
     ),
   );
-  const figures = computeVehicleMountedWeightFigures(state, (id, isAmmo) =>
+}
+
+function mounted(state: ReturnType<typeof editor>) {
+  return computeVehicleMountedWeightFigures(state, (id, isAmmo) =>
     getEquipmentLookupService().getMountedById(id, isAmmo === true),
   );
-  expect(figures.unresolvedMountIds).toEqual([]);
-  expect(figures.equipment).toBeCloseTo(0.064, 9);
+}
+
+// TestEntity.java:1011-1032 and TestSupportVehicle.java:858-866,980-988
+// (48fcb2f64). The editor's equipment total is weapons + ammo + misc equipment.
+it.each([
+  ['Ibex RV (Militarized-Gauss)', 0.064],
+  ['Ibex RV (Militarized-MG)', 0.016],
+  ['Limpet Half-Track', 0.058],
+  ['Rock Rover Half-Track RRV', 0.108],
+  ['Rock Rover Half-Track RRV (Speed)', 0.088],
+] as const)(
+  'charges the editor the pinned weapon, clip and equipment masses for %s',
+  (name, expected) => {
+    const state = editor(name);
+    const saved = serializeCustomVehicleState(state, {
+      id: 'support-weight',
+      chassis: state.chassis,
+      variant: state.model,
+      era: getSaveEra(state.year, undefined),
+    });
+    const reopened = mapToVehicleState(JSON.parse(JSON.stringify(saved)));
+    for (const current of [state, reopened]) {
+      const figures = mounted(current);
+      expect(figures.unresolvedMountIds).toEqual([]);
+      expect(figures.equipment).toBeCloseTo(expected, 9);
+    }
+  },
+);
+
+it('withholds a small support total for unknown extra clip mass and stops weighing clips at five tons', () => {
+  const state = editor('Limpet Half-Track');
+  const weapon = state.equipment.find(
+    (m) => m.equipmentId === 'infantrystandardsrm-registry',
+  );
+  if (!weapon) throw new Error('missing fixture mount');
+  const equipment = [
+    {
+      ...weapon,
+      sourceIdentity: {
+        sourceId: 'infantrystandardsrm:size:2.0',
+        resolvedId: weapon.equipmentId,
+      },
+    },
+  ];
+  const small = mounted({ ...state, equipment });
+  expect(small.unresolvedMountIds).toEqual([weapon.id]);
+  expect(small.equipment).toBeNull();
+  expect(mounted({ ...state, equipment, tonnage: 5 }).equipment).toBe(0.03);
 });

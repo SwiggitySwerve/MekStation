@@ -39,6 +39,25 @@ export enum VehicleOnlyEngineType {
 export type VehicleEngineType = EngineType | VehicleOnlyEngineType;
 
 /**
+ * Engine types MegaMek 48fcb2f6 Engine.isFusion treats as non-fusion
+ * (Engine.java:361-365). Every other engine, including one this table does
+ * not recognise, is fusion.
+ */
+export const NON_FUSION_ENGINE_TYPES: ReadonlySet<VehicleEngineType> = new Set([
+  EngineType.ICE,
+  EngineType.FUEL_CELL,
+  EngineType.FISSION,
+  VehicleOnlyEngineType.NONE,
+  VehicleOnlyEngineType.STEAM,
+  VehicleOnlyEngineType.BATTERY,
+]);
+
+/** Engine.isFusion (Engine.java:352-365) at MegaMek 48fcb2f6. */
+export function isFusionEngineType(engineType: VehicleEngineType): boolean {
+  return !NON_FUSION_ENGINE_TYPES.has(engineType);
+}
+
+/**
  * Engine definition with all characteristics
  */
 export interface EngineDefinition {

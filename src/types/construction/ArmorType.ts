@@ -30,8 +30,8 @@ export enum ArmorTypeEnum {
   FERRO_LAMELLOR = 'Ferro-Lamellor',
   BALLISTIC_REINFORCED = 'Ballistic-Reinforced',
   COMMERCIAL = 'Commercial',
-  // Native-only identities (see NATIVE_ONLY_ARMOR_SOURCE_TAGS): the enum can
-  // name them; the loader, serializer and editor do not use them yet.
+  // Read-only source identities. The loader uses their mass independently
+  // of the fallback shown in the editor.
   INDUSTRIAL = 'Industrial',
   HEAVY_INDUSTRIAL = 'Heavy Industrial',
   PRIMITIVE = 'Primitive',
@@ -52,7 +52,7 @@ export const FERRO_FIBROUS_PROTO_SOURCE_TAG = armorTagForEnumKey(
   'FERRO_FIBROUS_PROTO',
 );
 
-/** The enum members that exist only as a name (see NATIVE_ONLY_ARMOR_SOURCE_TAGS). */
+/** Armor identities without editable support (see NATIVE_ONLY_ARMOR_SOURCE_TAGS). */
 export type NativeOnlyArmorType =
   | ArmorTypeEnum.INDUSTRIAL
   | ArmorTypeEnum.HEAVY_INDUSTRIAL
@@ -65,10 +65,10 @@ export type NativeOnlyArmorType =
   | ArmorTypeEnum.REFLECTIVE_CLAN;
 
 /**
- * Armor types that exist only as a name. The unit contract carries these tags
+ * Armor types without editable support. The unit contract carries these tags
  * (`armor.type`), but `componentMappers.mapArmorType` still folds them into
  * Standard, the editor offers none of them, and the BLK reader does not decode
- * them. Whoever teaches the loader and serializer about one removes it here.
+ * them. Remove a type here when editing it is supported.
  */
 export const NATIVE_ONLY_ARMOR_SOURCE_TAGS: Readonly<
   Record<NativeOnlyArmorType, string>
@@ -461,17 +461,29 @@ export const ARMOR_DEFINITIONS: readonly ArmorDefinition[] = [
   },
 ] as const;
 
-/**
- * Shared native identity; legacy exact and fuzzy mappings retain precedence.
- * Native-only types are not resolved here, so the loader keeps its Standard
- * fallback for them.
- */
-export function getNativeArmorType(source: string): ArmorTypeEnum | undefined {
+/** Source tags include uniform materials the editor cannot select. */
+function sourceArmorDefinition(source: string): ArmorDefinition | undefined {
   const normalized = source.trim().toUpperCase();
   return ARMOR_DEFINITIONS.find(
-    (definition) =>
-      !definition.nativeOnly && definition.sourceTag === normalized,
-  )?.type;
+    (definition) => definition.sourceTag === normalized,
+  );
+}
+
+/** Resolve a source tag for the editor, leaving native-only types read-only. */
+export function getNativeArmorType(source: string): ArmorTypeEnum | undefined {
+  const definition = sourceArmorDefinition(source);
+  return definition?.nativeOnly ? undefined : definition?.type;
+}
+
+/** Use a retained material's density while the editor shows its fallback.
+ * Patchwork has no uniform density and is calculated by section on load. */
+export function getUniformArmorMassType(
+  selected: ArmorTypeEnum,
+  sourceTag?: string,
+): ArmorTypeEnum {
+  if (!sourceTag || selected !== ArmorTypeEnum.STANDARD) return selected;
+  const definition = sourceArmorDefinition(sourceTag);
+  return definition?.nativeOnly ? definition.type : selected;
 }
 
 /**

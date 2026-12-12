@@ -32,6 +32,7 @@ import {
   calculateWalkMP,
 } from '@/utils/construction/engineCalculations';
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
+import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import {
   createJumpJetEquipmentList,
   filterOutJumpJets,
@@ -411,7 +412,7 @@ export function applyTonnageChange({
 
   return {
     equipment: [
-      ...updatedEquipment,
+      ...updatedEquipment.map((item) => sizeRoboticControl(item, newTonnage)),
       ...enhancementEquipment,
       ...jumpJetEquipment,
     ],

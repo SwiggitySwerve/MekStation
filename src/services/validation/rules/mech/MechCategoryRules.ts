@@ -7,6 +7,7 @@
  * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
@@ -16,6 +17,7 @@ import {
   IUnitValidationRuleResult,
   IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import {
   isMechType,
   requiresGyro,
@@ -195,7 +197,8 @@ export const MechStructureRequired: IUnitValidationRuleDefinition = {
 export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
   id: 'VAL-MECH-005',
   name: 'Minimum Heat Sinks',
-  description: 'BattleMech and OmniMech must have at least 10 heat sinks',
+  description:
+    "BattleMech and OmniMech must have at least the engine's weight-free heat sinks",
   category: MECH_CATEGORY_RULES_HEAT_CATEGORY,
   priority: 24,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
@@ -210,19 +213,22 @@ export const MechMinimumHeatSinks: IUnitValidationRuleDefinition = {
 
     if (isMechType(unit.unitType) && requiresMinimumHeatSinks(unit.unitType)) {
       const heatSinkCount = unit.heatSinkCount ?? 0;
-      const MINIMUM_HEAT_SINKS = 10;
+      // A missing engine type maps to standard fusion (10).
+      const minimumHeatSinks = getWeightFreeEngineHeatSinks(
+        mapEngineType(unit.engineType ?? '', unit.techBase),
+      );
 
-      if (heatSinkCount < MINIMUM_HEAT_SINKS) {
+      if (heatSinkCount < minimumHeatSinks) {
         addRuleDiagnostic(
           warnings,
           this,
           UnitValidationSeverity.WARNING,
-          `Unit should have at least ${MINIMUM_HEAT_SINKS} heat sinks (current: ${heatSinkCount})`,
+          `Unit should have at least ${minimumHeatSinks} heat sinks (current: ${heatSinkCount})`,
           {
             field: 'heatSinkCount',
-            expected: `>= ${MINIMUM_HEAT_SINKS}`,
+            expected: `>= ${minimumHeatSinks}`,
             actual: String(heatSinkCount),
-            suggestion: `Add ${MINIMUM_HEAT_SINKS - heatSinkCount} more heat sinks`,
+            suggestion: `Add ${minimumHeatSinks - heatSinkCount} more heat sinks`,
           },
         );
       }

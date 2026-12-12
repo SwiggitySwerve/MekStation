@@ -21,7 +21,7 @@ import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
 import {
   CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
-  getNearestClusterSize,
+  clusterParts,
   type ClusterSize,
 } from '../clusterWeapons/hitTable';
 import { missileRackSize } from '../clusterWeapons/missileRack';
@@ -221,20 +221,23 @@ function isOneShot(weapon: IWeapon): boolean {
 
 /**
  * Look up the expected cluster hits for an arbitrary rack size.
- * Snaps to the nearest supported column per the standard table
- * (e.g. rack size 11 falls back to the 10-column).
+ * Independent rolls contribute additive means and variances.
  */
 function expectedClusterHitsForSize(rackSize: number): number {
-  const nearest = getNearestClusterSize(rackSize);
-  return EXPECTED_CLUSTER_HITS_INTERNAL[nearest] ?? 0;
+  return clusterParts(rackSize).reduce(
+    (sum, column) => sum + EXPECTED_CLUSTER_HITS_INTERNAL[column],
+    0,
+  );
 }
 
 /**
  * Look up the cluster-hit variance for an arbitrary rack size.
  */
 function clusterHitsVarianceForSize(rackSize: number): number {
-  const nearest = getNearestClusterSize(rackSize);
-  return CLUSTER_HITS_VARIANCE_INTERNAL[nearest] ?? 0;
+  return clusterParts(rackSize).reduce(
+    (sum, column) => sum + CLUSTER_HITS_VARIANCE_INTERNAL[column],
+    0,
+  );
 }
 
 /**

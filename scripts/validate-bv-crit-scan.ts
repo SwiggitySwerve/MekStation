@@ -10,6 +10,7 @@ import {
   createEmptyCritScan,
   type CritScan,
 } from './validate-bv-crit-scan-types';
+import { criticalWeaponId } from './validate-bv-crit-weapon-mounts';
 import { normalizeCritName, toMechLoc } from './validate-bv-normalizers';
 import { classifyPhysicalWeapon } from './validate-bv-physical-weapons';
 import { linkSplitExplosiveMounts } from './validate-bv-split-mounts';
@@ -98,7 +99,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             } else {
               // Try to resolve equipment BV from catalog
               const eqResult = resolveWeaponForUnit(
-                armoredName,
+                criticalWeaponId(armoredName),
                 unit.techBase || 'INNER_SPHERE',
               );
               if (eqResult.resolved && eqResult.battleValue > 0) {
@@ -415,11 +416,10 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         if (
           (lo.includes('gauss') ||
             lo.includes('magshot') ||
-            /(?:cl|is)?hag\d/.test(lo) ||
+            /^hag\d/.test(normalizeCritName(clean)) ||
             lo.includes('sbgr') ||
             lo.includes('sbg')) &&
-          !lo.includes('ammo') &&
-          !lo.includes('ap gauss')
+          !lo.includes('ammo')
         ) {
           if (ml) {
             const part: CritScan['explosive'][number] = {

@@ -1,4 +1,3 @@
-import { CLUSTER_HIT_TABLE } from '@/utils/gameplay/clusterWeapons/hitTable';
 /**
  * Damage System Types
  *
@@ -159,8 +158,12 @@ export const TAC_LOCATIONS: Record<HitLocationTable, MechLocation> = {
   [HitLocationTable.MECH_KICK]: MechLocation.RIGHT_LEG, // N/A for kick
 };
 
-// Pure table owner; keep this module's floor selection and invalid-roll guard.
-export { CLUSTER_HIT_TABLE } from '@/utils/gameplay/clusterWeapons/hitTable';
+// The cluster table and this module's floor lookup (`getClusterHits`: invalid
+// roll -> 0, largest column not above the missile count) live in the owner.
+export {
+  CLUSTER_HIT_TABLE,
+  lookupClusterHitsFloor as getClusterHits,
+} from '@/utils/gameplay/clusterWeapons/hitTable';
 
 /**
  * Damage record for tracking
@@ -287,25 +290,4 @@ export function determineAttackDirection(
     default:
       return HitLocationTable.MECH_FRONT;
   }
-}
-
-/**
- * Get cluster hits from roll
- */
-export function getClusterHits(roll: number, missileCount: number): number {
-  const row = CLUSTER_HIT_TABLE[roll];
-  if (!row) return 0;
-
-  // Find closest missile count in table
-  const validCounts = Object.keys(row)
-    .map(Number)
-    .sort((a, b) => a - b);
-  let count = validCounts[0];
-
-  for (const c of validCounts) {
-    if (c <= missileCount) count = c;
-    else break;
-  }
-
-  return row[count] ?? 0;
 }

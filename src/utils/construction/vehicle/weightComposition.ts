@@ -6,16 +6,11 @@
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import {
-  EngineType,
-  type VehicleEngineType,
-} from '@/types/construction/EngineType';
+import { type VehicleEngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  computeVehicleInstalledEngineWeight,
-  isVehicleFusionEngine,
-} from '@/utils/construction/vehicle/engine';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
+import { computeVehicleInstalledEngineWeight } from '@/utils/construction/vehicle/engine';
 import {
   computePowerAmplifierWeight,
   requiresPowerAmplifiers,
@@ -97,13 +92,7 @@ export function computeVehicleWeightFigures(
   const isSupport = state.unitType === UnitType.SUPPORT_VEHICLE;
   const freeHeatSinks = isSupport
     ? 0
-    : isVehicleFusionEngine(state.engineType)
-      ? 10
-      : state.engineType === EngineType.FISSION
-        ? 5
-        : state.engineType === EngineType.FUEL_CELL
-          ? 1
-          : 0;
+    : getWeightFreeEngineHeatSinks(state.engineType);
   const heatSinks =
     isSupport && isSmallSupportVehicle(state.tonnage)
       ? 0

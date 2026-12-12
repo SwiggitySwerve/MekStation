@@ -6,6 +6,7 @@ import {
   type IINarcPodState,
 } from '@/types/gameplay';
 import { hexLine } from '@/utils/gameplay/hexMath';
+import { hasINarcPodType } from '@/utils/gameplay/missileGuidance';
 import {
   isEquivalentINarcPod,
   isNarc,
@@ -93,37 +94,10 @@ export function markTargetNarcedBy(options: {
   };
 }
 
-export function iNarcHomingTeams(
-  unit: IGameState['units'][string] | undefined,
-): readonly string[] {
-  if (!unit) return [];
-  const homingPodTeams = (unit.iNarcPods ?? [])
-    .filter((pod) => pod.podType === 'homing')
-    .map((pod) => pod.teamId);
-
-  const legacyTeams =
-    (
-      unit as IGameState['units'][string] & {
-        readonly iNarcMarkedByTeams?: readonly string[];
-      }
-    ).iNarcMarkedByTeams ?? [];
-
-  const teams: string[] = [];
-  for (const teamId of [...homingPodTeams, ...legacyTeams]) {
-    if (!teams.includes(teamId)) {
-      teams.push(teamId);
-    }
-  }
-
-  return teams;
-}
-
-export function hasINarcPodType(
-  unit: IGameState['units'][string] | undefined,
-  podType: IINarcPodState['podType'],
-): boolean {
-  return (unit?.iNarcPods ?? []).some((pod) => pod.podType === podType);
-}
+export {
+  iNarcHomingTeams,
+  hasINarcPodType,
+} from '@/utils/gameplay/missileGuidance';
 
 function isIndirectWeaponMode(mode: IWeaponFiringMode | undefined): boolean {
   return /\bindirect\b/i.test(mode?.id ?? '');

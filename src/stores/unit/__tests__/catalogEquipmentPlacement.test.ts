@@ -33,6 +33,42 @@ const makeUnit = () =>
   });
 beforeEach(() => localStorage.clear());
 
+// MiscType.java:614–616,12532–12543 and WeaponType.java:2925–2926
+// (MegaMek 48fcb2f64). At exactly four tons, one more eligible mount
+// increases the IS computer by one ton and one critical.
+it('prices the live computer on preview, add and removal without charging an ammo alias', () => {
+  const unit = makeUnit();
+  const add = unit.getState().addEquipment;
+  add({ ...laser, weight: 4 });
+  add({ ...laser, category: EquipmentCategory.AMMUNITION });
+  add({ ...laser, id: 'battlemech-taser' });
+  const computer = {
+    ...laser,
+    id: 'targeting-computer',
+    category: EquipmentCategory.ELECTRONICS,
+    variableEquipmentId: 'targeting-computer-is',
+  };
+  expect(
+    previewCatalogEquipmentPlacement(computer, unit.getState()).weightChange,
+  ).toBe(1);
+  const id = add(computer);
+  const installed = () =>
+    unit.getState().equipment.find((item) => item.instanceId === id);
+  expect(installed()).toMatchObject({ weight: 1, criticalSlots: 1 });
+  const module = {
+    ...laser,
+    id: 'risclaserpulsemodule',
+    category: EquipmentCategory.MISC_EQUIPMENT,
+  };
+  expect(
+    previewCatalogEquipmentPlacement(module, unit.getState()).weightChange,
+  ).toBe(2);
+  const moduleId = add(module);
+  expect(installed()).toMatchObject({ weight: 2, criticalSlots: 2 });
+  unit.getState().removeEquipment(moduleId);
+  expect(installed()).toMatchObject({ weight: 1, criticalSlots: 1 });
+});
+
 it.each([
   [CockpitType.SMALL, 4],
   [CockpitType.TORSO_MOUNTED, 2],

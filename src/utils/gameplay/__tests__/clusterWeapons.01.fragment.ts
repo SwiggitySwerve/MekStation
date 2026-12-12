@@ -150,9 +150,15 @@ describe('getNearestClusterSize', () => {
     expect(getNearestClusterSize(18)).toBe(18);
   });
 
-  it('should return 20 for sizes > 20', () => {
-    expect(getNearestClusterSize(25)).toBe(20);
-    expect(getNearestClusterSize(40)).toBe(20);
+  it('should return the tabulated 21-30 and 40 columns exactly', () => {
+    expect(getNearestClusterSize(25)).toBe(25);
+    expect(getNearestClusterSize(30)).toBe(30);
+    expect(getNearestClusterSize(40)).toBe(40);
+  });
+
+  it('should return 20 for untabulated sizes > 20', () => {
+    expect(getNearestClusterSize(35)).toBe(20);
+    expect(getNearestClusterSize(41)).toBe(20);
     expect(getNearestClusterSize(100)).toBe(20);
   });
 });

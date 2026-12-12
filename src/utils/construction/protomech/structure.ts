@@ -2,6 +2,24 @@
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
+// MegaMek 48fcb2f64, ProtoMek.java:334-342,1006-1008 and
+// TestEntity.java:2080-2086. The verifier includes the Body display slot
+// even on a quad. Main Gun adds no critical slots when present.
+const CRITICAL_SLOTS = {
+  Body: 1,
+  [ProtoMechLocation.HEAD]: 2,
+  [ProtoMechLocation.TORSO]: 3,
+  [ProtoMechLocation.LEFT_ARM]: 2,
+  [ProtoMechLocation.RIGHT_ARM]: 2,
+  [ProtoMechLocation.LEGS]: 3,
+  [ProtoMechLocation.MAIN_GUN]: 0,
+} satisfies Record<ProtoMechLocation | 'Body', number>;
+
+export const PROTO_CRITICAL_SLOT_COUNT = Object.values(CRITICAL_SLOTS).reduce(
+  (sum, slots) => sum + slots,
+  0,
+);
+
 // Head, Biped/Glider legs, Quad legs for weight pairs 2-3 through 12-13.
 // MegaMek 48fcb2f6, ProtoMek.java:785-826 (autoSetInternal and its tables).
 const STRUCTURE_BY_WEIGHT_PAIR: readonly (readonly [number, number, number])[] =

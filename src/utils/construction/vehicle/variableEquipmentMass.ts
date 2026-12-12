@@ -6,6 +6,10 @@ import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
 import { calculateJumpJetWeight, JumpJetType } from '../movementCalculations';
+import {
+  STANDARD_SRCS_ID,
+  standardRoboticControlWeight,
+} from '../roboticControl';
 import { isSmallSupportVehicle } from './engine';
 import {
   roundSupportComponentWeight,
@@ -107,9 +111,8 @@ export function resolveVehicleVariableMass(
   if (item.id === 'boobytrap') return round(tonnage / 10);
   if (item.id === 'dronecarriercontrolsystem') return 2 + size * 0.5;
   if (item.id === 'mash-equipment') return 2.5 + size;
-  // MiscType.java:745-767 (48fcb2f6): standard vehicle SRCS, not improved SRCS.
-  if (item.id === 'smartroboticcontrolsystem')
-    return tonnage < 10 ? 0 : round(tonnage / 20);
+  if (item.id === STANDARD_SRCS_ID)
+    return standardRoboticControlWeight(tonnage);
   // MiscType.java:607-613 (48fcb2f6): armored motive system is 10% Clan, 15% IS,
   // by the equipment's own tech base.
   if (ARMORED_MOTIVE_SYSTEM_IDS.has(item.id))

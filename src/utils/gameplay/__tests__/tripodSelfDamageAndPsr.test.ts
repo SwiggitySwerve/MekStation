@@ -203,7 +203,7 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
     ]);
   });
 
-  it('runner DFA attacker leg damage still alternates left/right for non-tripods without rolling', () => {
+  it('runner DFA attacker leg damage rolls the biped front kick table per cluster (Mek.java:2990-3003)', () => {
     const events: IGameEvent[] = [];
     const biped = { ...runnerTripod('attacker'), isTripod: undefined };
     applyDfaAttackerLegDamage({
@@ -212,7 +212,8 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
       gameId: 'tripod-round1',
       unitId: 'attacker',
       clusters: [5, 5],
-      d6Roller: scriptedD6([]),
+      // d6 4 -> left leg, d6 1 -> right leg.
+      d6Roller: scriptedD6([4, 1]),
     });
     expect(damagedLocations(events, 'attacker')).toEqual([
       'left_leg',
@@ -238,8 +239,7 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
         roll: 12,
         hit: true,
         targetDamage: 0,
-        attackerDamage: 0,
-        attackerLegDamagePerLeg: 5,
+        attackerDamage: 10,
         targetPSR: false,
         attackerPSR: false,
         attackerPSRModifier: 0,
@@ -434,7 +434,6 @@ const SELF_DAMAGE_RESULT = {
   hit: true,
   targetDamage: 0,
   attackerDamage: 0,
-  attackerLegDamagePerLeg: 0,
   targetPSR: false,
   attackerPSR: false,
   attackerPSRModifier: 0,
@@ -461,7 +460,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
       result: {
         ...SELF_DAMAGE_RESULT,
         attackType: 'dfa',
-        attackerLegDamagePerLeg: 5,
+        attackerDamage: 10,
       },
       attackerState: session.currentState.units.attacker,
       targetState: session.currentState.units.target,
@@ -498,7 +497,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
     expect(locationPoints(runner, 'attacker', 'center_leg')).toBe(74);
   });
 
-  it('a biped over 50 t takes every DFA leg point on the left/right/left/right alternation', () => {
+  it('a biped over 50 t takes every DFA point on the legs its kick-table rolls pick', () => {
     const session = tripodSession('atlas-as7-d');
     expect(session.currentState.units.attacker.isTripod).toBeUndefined();
     const leftBefore = locationPoints(
@@ -523,13 +522,13 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
       result: {
         ...SELF_DAMAGE_RESULT,
         attackType: 'dfa',
-        attackerLegDamagePerLeg: 8,
+        attackerDamage: 16,
       },
       attackerState: session.currentState.units.attacker,
       targetState: session.currentState.units.target,
-      d6Roller: scriptedD6([]),
+      d6Roller: scriptedD6([4, 1, 4, 1]),
     });
-    // 16 points -> clusters 5, 5, 5, 1 on left, right, left, right.
+    // 16 points -> clusters 5, 5, 5, 1 on d6 4, 1, 4, 1: left, right, left, right.
     expect(
       leftBefore - locationPoints(next.currentState, 'attacker', 'left_leg'),
     ).toBe(10);

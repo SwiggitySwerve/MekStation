@@ -1,4 +1,4 @@
-import { type IINarcPodState } from '@/types/gameplay';
+import { type FiringArc, type IINarcPodState } from '@/types/gameplay';
 import { CombatLocation } from '@/types/gameplay';
 
 export const CORE_PHYSICAL_ATTACK_TYPES = [
@@ -48,7 +48,7 @@ export function isZweihanderPhysicalAttackType(
   );
 }
 
-export type PhysicalHitTable = 'punch' | 'kick';
+export type PhysicalHitTable = 'punch' | 'kick' | 'normal';
 
 export type PhysicalTargetObjectType =
   | 'entity'
@@ -226,6 +226,8 @@ export interface IPhysicalAttackElevationContext {
 }
 
 export interface IPhysicalAttackTerrainContext {
+  readonly attackerWaterDepth?: number;
+  readonly targetWaterDepth?: number;
   readonly attackerInBuilding: boolean;
   readonly targetInBuilding: boolean;
   readonly attackerBuildingId?: string;
@@ -256,7 +258,6 @@ export interface IPhysicalModifier {
 export interface IPhysicalDamageResult {
   readonly targetDamage: number;
   readonly attackerDamage: number;
-  readonly attackerLegDamagePerLeg: number;
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;
@@ -265,13 +266,14 @@ export interface IPhysicalDamageResult {
 }
 
 export interface IPhysicalAttackResult {
+  readonly hitTable?: PhysicalHitTable;
+  readonly hitArc?: FiringArc;
   readonly attackType: PhysicalAttackType;
   readonly toHitNumber: number;
   readonly roll: number;
   readonly hit: boolean;
   readonly targetDamage: number;
   readonly attackerDamage: number;
-  readonly attackerLegDamagePerLeg: number;
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;

@@ -12,6 +12,7 @@ import type { ProtoMechState } from '@/stores/protoMechState';
 import type { VehicleState } from '@/stores/vehicleState';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type {
+  ISerializedArmor,
   ISerializedEquipmentInput,
   ISerializedFluff,
   ISerializedStructure,
@@ -62,7 +63,8 @@ export interface IRawSerializedUnit {
   readonly armor?: {
     readonly type: string;
     /** Source-only Patchwork identity, retained by the existing contract parser. */
-    readonly typeByLocation?: Readonly<Record<string, number>>;
+    readonly typeByLocation?: ISerializedArmor['typeByLocation'];
+    readonly techBaseByLocation?: ISerializedArmor['techBaseByLocation'];
     readonly allocation?: Record<
       string,
       number | { front: number; rear: number }

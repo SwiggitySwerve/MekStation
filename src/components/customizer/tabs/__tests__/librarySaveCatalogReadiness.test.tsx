@@ -169,7 +169,6 @@ it('holds a library save clicked before the equipment catalog loads, then writes
   await act(async () => {
     releaseCatalog();
   });
-  fireEvent.click(await screen.findByRole('button', { name: 'Save anyway' }));
   await waitFor(() =>
     expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
   );
@@ -180,6 +179,15 @@ it('holds a library save clicked before the equipment catalog loads, then writes
   expect(written.criticalSlots['Left Torso']?.[8]).toBe(
     'Clan Streak SRM 6 Ammo (OMNIPOD)',
   );
+  for (const [location, first] of [
+    ['Right Torso', 4],
+    ['Center Torso', 10],
+  ] as const) {
+    expect(written.criticalSlots[location]?.slice(first, first + 2)).toEqual([
+      'CLDoubleHeatSink (OMNIPOD)',
+      'CLDoubleHeatSink (OMNIPOD)',
+    ]);
+  }
   await waitFor(() =>
     expect(store.getState().librarySave).toMatchObject({
       id: 'new-library',
@@ -297,7 +305,6 @@ it('blocks a library save while the equipment catalog has failed, then saves onc
   await waitFor(() => expect(save).toBeEnabled());
   expect(screen.queryByText(/Can't load equipment data/)).toBeNull();
   fireEvent.click(save);
-  fireEvent.click(await screen.findByRole('button', { name: 'Save anyway' }));
   await waitFor(() =>
     expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
   );

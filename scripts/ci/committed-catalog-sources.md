@@ -293,10 +293,11 @@ Keep producer labels stable when publishing:
   `--mekfiles`, `--reference`, and personnel acknowledgement. Mech BV/validity
   and vehicle/aerospace/capital BV consume committed objects; BLK validity and
   personnel BV consume pinned source text through the existing handlers.
-  This diagnostic has BV 9,815/9,815 exact and validity 9,814/9,815. The one
-  named expected difference is **Javelin JVN-10U**, committed STANDARD versus
-  fresh INTRODUCTORY. It must remain a separate named drift, not disappear
-  inside an unlabelled total or replace the fresh headline when modes change.
+  Before the Phase 2 correction this diagnostic had BV 9,815/9,815 exact and
+  validity 9,814/9,815. **Javelin JVN-10U** had STANDARD in the catalog and
+  INTRODUCTORY in the conversion. Its catalog entry and index now retain
+  the source level. The old directory name stays stable. The converter
+  check in `scripts/__tests__/test_mtf_rules_level.py` covers both values.
 
 The primary numeric producer must not silently switch between fresh and
 committed mode. A deliberate producer change requires an explicit new label;

@@ -80,7 +80,7 @@ it.each([
   ],
   ['2-star-league/advanced/King Crab KGC-000', 14, { armor_structure: 14 }],
 ] as const)(
-  'groups exactly the loader residual for %s',
+  'groups exactly the final missing cells for %s',
   (file, count, expected) => {
     const source = parseUnit(
       JSON.parse(
@@ -90,10 +90,15 @@ it.each([
         ),
       ),
     );
-    const entries = new UnitLoaderService().mapToUnitState(
-      source,
-      true,
-    ).unrecoveredCriticalSlots!;
+    const state = new UnitLoaderService().mapToUnitState(source, true);
+    // 1.2.3a splits the final missing cells into kept source-only placements
+    // and reported losses; together they are the residual this table names.
+    const entries = [
+      ...(state.unrecoveredCriticalSlots ?? []),
+      ...(state.bvContext?.sourceOnlySlots ?? []).map(
+        ({ text, location, slot }) => ({ text, location, slot }),
+      ),
+    ];
     const groups = groupCriticalSlotNoticeEntries(entries, source);
     const flattened = groups.flatMap((group) =>
       group.kinds.flatMap((kind) => kind.entries),

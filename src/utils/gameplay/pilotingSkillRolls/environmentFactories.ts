@@ -69,8 +69,30 @@ function calculateEnteringWaterModifier(
 }
 
 /**
+ * Reactor-shutdown PSR modifier. MegaMek 48fcb2f64 queues
+ * `new PilotingRollData(id, 3, "reactor shutdown")` (HeatResolver.java:700,
+ * :746); TWGameManager.java:18399-18401 appends it to the unit's base
+ * piloting roll, and TargetRoll.java:85 + :276-294 treat that 3 as a
+ * modifier, so the target is piloting skill + modifiers + 3.
+ *
+ * `calculatePSRModifiers` applies it by trigger rather than through
+ * `additionalModifier`, so pending PSRs rebuilt from recorded events
+ * (which carry 0) resolve the same way.
+ */
+export const REACTOR_SHUTDOWN_PSR_MODIFIER = 3;
+
+/** Trigger-keyed modifier added to a PSR's own `additionalModifier`. */
+export function reactorShutdownPSRModifier(
+  psr: Pick<IPendingPSR, 'triggerSource'>,
+): number {
+  return psr.triggerSource === PSRTrigger.Shutdown
+    ? REACTOR_SHUTDOWN_PSR_MODIFIER
+    : 0;
+}
+
+/**
  * Create a pending PSR for reactor shutdown.
- * Note: This PSR uses a fixed TN of 3, not piloting skill.
+ * Resolves against piloting skill + modifiers + REACTOR_SHUTDOWN_PSR_MODIFIER.
  */
 export function createShutdownPSR(entityId: string): IPendingPSR {
   return {

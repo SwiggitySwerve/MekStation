@@ -258,7 +258,10 @@ describe('Special Weapon Mechanics', () => {
       expect(getArtemisIVBonus(equipment, target)).toBe(0);
     });
 
-    it('Artemis IV should be nullified by flight-path ECM without nullifying target-only NARC', () => {
+    // MegaMek 48fcb2f64 LRMHandler.java:249-343: linked Artemis guidance
+    // takes the first branch of the guidance chain, so a Narc beacon is
+    // never reached even when flight-path ECM cancels the Artemis bonus.
+    it('Artemis IV nullified by flight-path ECM gives no NARC fallback', () => {
       const result = calculateClusterModifiers(
         'lrm-15',
         { hasArtemisIV: true },
@@ -269,8 +272,8 @@ describe('Special Weapon Mechanics', () => {
       );
 
       expect(result.artemisBonus).toBe(0);
-      expect(result.narcBonus).toBe(2);
-      expect(result.total).toBe(2);
+      expect(result.narcBonus).toBe(0);
+      expect(result.total).toBe(0);
     });
 
     it('Artemis V should be nullified by ECM', () => {

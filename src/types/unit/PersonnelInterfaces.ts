@@ -70,6 +70,8 @@ export enum ManipulatorType {
  * Battle Armor-mounted equipment item
  */
 export interface IBattleArmorMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Row in librarySource.equipment. Null for an addition, absent in older drafts. */
+  readonly sourceRow?: number | null;
   /** Native entity location (Squad/Point/Trooper N), distinct from suit mount. */
   readonly unitLocation?: string;
   /** Location (Squad, Body, Left Arm, Right Arm, Turret) */
@@ -350,6 +352,8 @@ export interface IInfantry extends ISquadUnit {
  * ProtoMech-mounted equipment item
  */
 export interface IProtoMechMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Row in librarySource.equipment. Null for an addition, absent in older drafts. */
+  readonly sourceRow?: number | null;
   /** Original source declarations; retained when current mount fields change. */
   readonly blkSource?: IBlkProtoEquipmentSource;
   /** Location */

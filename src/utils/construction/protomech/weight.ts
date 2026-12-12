@@ -46,6 +46,8 @@ export interface ProtoWeightBreakdown {
   mounts: { equipmentId: string; weight: number | null }[];
   heatSinks: number | null;
   minimum: number | undefined;
+  /** Complete mass before TestProtoMek's final nearest-kilogram rounding. */
+  exact: number | null;
   total: number | null;
   missingEquipment: string[];
 }
@@ -125,6 +127,15 @@ function resolveProtoMountWeight(
   return getProtoMountWeight(syntax.lookupName);
 }
 
+export function getProtoArmorPoints(
+  unit: Pick<ProtoMinimumWeightInput, 'armorByLocation'>,
+): number {
+  return Object.values(unit.armorByLocation).reduce(
+    (sum, points) => sum + points,
+    0,
+  );
+}
+
 /** TestProtoMek.java:176-177: allocated armor stays unrounded. */
 export function computeProtoArmorWeight(
   points: number,
@@ -146,13 +157,7 @@ export function computeProtoWeightBreakdown(
     engine: computeProtoEngineWeight(unit.engineRating),
     structure: roundKg(unit.weightPerUnit * 0.1),
     controls: unit.weightPerUnit > PROTO_MAX_STANDARD_TONNAGE ? 0.75 : 0.5,
-    armor: computeProtoArmorWeight(
-      Object.values(unit.armorByLocation).reduce(
-        (sum, points) => sum + points,
-        0,
-      ),
-      unit.armorType,
-    ),
+    armor: computeProtoArmorWeight(getProtoArmorPoints(unit), unit.armorType),
   };
   if (core.engine === null || core.armor === null)
     return {
@@ -160,6 +165,7 @@ export function computeProtoWeightBreakdown(
       mounts: [],
       heatSinks: null,
       minimum: undefined,
+      exact: null,
       total: null,
       missingEquipment: ['Unsupported armor or engine mass'],
     };
@@ -219,6 +225,7 @@ export function computeProtoWeightBreakdown(
     mounts,
     heatSinks,
     minimum,
+    exact: missingEquipment.length ? null : exact,
     total: missingEquipment.length ? null : minimum,
     missingEquipment,
   };

@@ -1,3 +1,5 @@
+import type { ISerializedEquipment } from '@/types/unit/UnitSerialization';
+
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
@@ -171,6 +173,36 @@ export function formatArmorType(type: string): string {
 function lookup(table: Readonly<Record<string, string>>, name: string) {
   return Object.prototype.hasOwnProperty.call(table, name)
     ? table[name]
+    : undefined;
+}
+
+const unlocatedIds = new Map(
+  Object.entries(vocabulary.unlocatedEquipment).map(([id, name]) => [
+    name.toLowerCase(),
+    id,
+  ]),
+);
+
+/** MegaMek 48fcb2f64 MtfFile.java:550-551,1224-1235,1735-1737.
+ * Unlocated mounts occur separately from both summary weapons and slots. */
+export function parseUnlocatedEquipment(
+  lines: readonly string[],
+): ISerializedEquipment[] {
+  const equipment: ISerializedEquipment[] = [];
+  for (const line of lines) {
+    const match = /^nocrit:([^:]+)(?::\s*(?:none)?)?$/i.exec(line);
+    if (!match) continue;
+    const id = unlocatedIds.get(match[1].trim().toLowerCase());
+    if (id) equipment.push({ id, location: 'Unallocated' });
+  }
+  return equipment;
+}
+
+export function unlocatedEquipmentName(
+  item: ISerializedEquipment,
+): string | undefined {
+  return item.location === 'Unallocated'
+    ? lookup(vocabulary.unlocatedEquipment, item.id)
     : undefined;
 }
 

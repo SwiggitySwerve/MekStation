@@ -31,7 +31,10 @@ import {
   getMovementStepCostBreakdown,
   type IMovementCostContext,
 } from './calculations';
-import { calculateGroundPathTurningMpCost } from './eventPath';
+import {
+  calculateGroundPathTurningMpCost,
+  groundTurnMpCost,
+} from './eventPath';
 import {
   calculateManeuveringAceBipedLateralShiftCost,
   calculateManeuveringAceQuadLateralStepCost,
@@ -39,8 +42,12 @@ import {
 } from './lateralShift';
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
-import { findPath } from './pathfinding';
+import { createPathSearchSpace, findPath } from './pathfinding';
 import { isStuckMovementBlocked } from './stuckState';
+import {
+  findCheaperTurnAwareGroundPath,
+  TurnAwareGroundSearch,
+} from './turnAwareGroundSearch';
 
 export interface IValidateMovementInput {
   readonly grid: IHexGrid;
@@ -68,6 +75,16 @@ type ValidateMovementArgs =
       movementContext?: IMovementCostContext,
     ];
 
+/** `validateMovement`'s result plus the ground path it priced. */
+export interface IPlannedMovement extends IMovementValidation {
+  /**
+   * The ground path whose MP `mpCost` charges; absent for a jump, a turn in
+   * place, a rejected move, and a Maneuvering Ace lateral step priced below
+   * the path.
+   */
+  readonly path?: readonly IHexCoordinate[];
+}
+
 /**
  * Validate a movement action.
  *
@@ -77,6 +94,15 @@ type ValidateMovementArgs =
 export function validateMovement(
   ...args: ValidateMovementArgs
 ): IMovementValidation {
+  const { path: _path, ...validation } = planMovement(...args);
+  return validation;
+}
+
+/**
+ * `validateMovement`, also returning the ground path it priced so a caller
+ * records the route it charged for.
+ */
+export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
   const input = normalizeValidateMovementInput(args);
   const preconditionFailure = movementPreconditionFailure(input);
   if (preconditionFailure) return preconditionFailure;
@@ -125,6 +151,7 @@ export function validateMovement(
     valid: true,
     mpCost: costResolution.mpCost,
     heatGenerated,
+    ...(costResolution.path ? { path: costResolution.path } : {}),
   };
 }
 
@@ -215,7 +242,11 @@ function resolveMovementCostContext(
 }
 
 type MovementMpCostResolution =
-  | { readonly accepted: true; readonly mpCost: number }
+  | {
+      readonly accepted: true;
+      readonly mpCost: number;
+      readonly path?: readonly IHexCoordinate[];
+    }
   | { readonly accepted: false; readonly validation: IMovementValidation };
 
 interface IMovementMpCostInput extends IValidateMovementInput {
@@ -249,9 +280,10 @@ function resolveMovementMpCost(
   });
   if (!path) return groundPathFailure(input, unitMovementType);
 
+  const pricedPath = cheapestValidatedGroundPath(input, unitMovementType, path);
   mpCost = calculateGroundPathMpCost(
     input.grid,
-    path,
+    pricedPath,
     unitMovementType,
     input.position.facing,
     input.newFacing,
@@ -261,13 +293,61 @@ function resolveMovementMpCost(
     input,
     unitMovementType,
   );
-  return {
-    accepted: true,
-    mpCost:
-      lateralStepCost === undefined
-        ? mpCost
-        : Math.min(mpCost, lateralStepCost),
-  };
+  return lateralStepCost !== undefined && lateralStepCost < mpCost
+    ? { accepted: true, mpCost: lateralStepCost }
+    : { accepted: true, mpCost, path: pricedPath };
+}
+
+/**
+ * The entry-only path, unless a route costs strictly less here once turns
+ * to each step and to the declared facing are priced
+ * (`turnAwareGroundSearch.ts`).
+ */
+function cheapestValidatedGroundPath(
+  input: IMovementMpCostInput,
+  unitMovementType: UnitMovementType,
+  path: readonly IHexCoordinate[],
+): readonly IHexCoordinate[] {
+  const price = (candidate: readonly IHexCoordinate[]): number =>
+    calculateGroundPathMpCost(
+      input.grid,
+      candidate,
+      unitMovementType,
+      input.position.facing,
+      input.newFacing,
+      input.movementCostContext,
+    );
+  const currentCost = price(path);
+  if (!Number.isFinite(currentCost)) return path;
+  // No route turns less than the net facing change, and A* already found the
+  // cheapest entries, so a path turning only that much is cheapest.
+  const turning = calculateGroundPathTurningMpCost({
+    path,
+    fromFacing: input.position.facing,
+    toFacing: input.newFacing,
+  });
+  if (turning <= groundTurnMpCost(input.position.facing, input.newFacing)) {
+    return path;
+  }
+  const search = new TurnAwareGroundSearch({
+    space: createPathSearchSpace(
+      input.grid,
+      input.position.coord,
+      unitMovementType,
+      input.movementCostContext ?? {},
+    ),
+    fromFacing: input.position.facing,
+    maxCost: currentCost,
+  });
+  return (
+    findCheaperTurnAwareGroundPath({
+      search,
+      end: input.destination,
+      toFacing: input.newFacing,
+      currentCost,
+      price,
+    }) ?? path
+  );
 }
 
 function groundPathFailure(

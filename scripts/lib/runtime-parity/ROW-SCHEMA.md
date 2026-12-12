@@ -87,7 +87,7 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   `useUnitLoadDiagnostics()` (`MultiUnitTabs.tsx` `StoreValidatedSaveUnitDialog`). The shared observer calls that hook, so nothing is
   recomputed: `settled` (diagnostics not refreshing), `lossTrackingUnknown` (`entries === undefined`), `noticeBefore` (the store's exact
   entries, each `{location, slot, text, bucket, effectId, kind, responsibility}`; `null` exactly when unknown, never coerced to empty),
-  `armorSaveLoss` (`getArmorSaveLoss(source, armorType)` returned a loss) with its `armorSaveLossSourceType`, and `confirmation`
+  `armorSaveLoss` (`getArmorSaveDiagnostics` reported a loss for this draft) with its `armorSaveLossSourceType`, and `confirmation`
   (their `||`).
 - `saveLossAfter`: the same facts for the reopened store (entries under `noticeAfter`), for a cold-reopen headline: would the dialog
   ask if the reopened unit were saved. Its entries are the reopened residual, of which the row records the count

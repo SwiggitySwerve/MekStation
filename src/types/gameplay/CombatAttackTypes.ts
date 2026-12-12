@@ -64,6 +64,8 @@ export enum CriticalSeverity {
  * Weapon used in an attack.
  */
 export interface IWeaponAttack {
+  /** Linked guidance from the hydrated mount, captured at declaration. */
+  readonly guidance?: 'artemis-iv' | 'prototype-artemis-iv' | 'artemis-v';
   /** Weapon ID (slot reference) */
   readonly weaponId: string;
   /** Weapon name */

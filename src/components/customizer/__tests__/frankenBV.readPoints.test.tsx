@@ -177,6 +177,22 @@ describe("Hunchback HBK-LGN-Pin 'Anastasia' after setTonnage(80)", () => {
     expect(config.battleValue).toBe(JAVA);
   });
 
+  it('refuses to keep old structure markers if donor tonnages were not synced', () => {
+    const state = edited().getState();
+    const stale = openUnit(ANASTASIA).getState().frankenStructure;
+    expect(() =>
+      serializeCustomUnitState(
+        { ...state, frankenStructure: stale },
+        {
+          id: 'stale-donors',
+          chassis: state.chassis,
+          variant: state.model,
+          era: Era.DARK_AGE,
+        },
+      ),
+    ).toThrow(/layout edit conflicts/);
+  });
+
   it('save and reopen keep the synced donors and the Java BV', () => {
     const state = edited().getState();
     const saved = serializeCustomUnitState(state, {

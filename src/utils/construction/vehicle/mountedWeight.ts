@@ -13,7 +13,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { isDirectFireBVWeapon } from '@/utils/construction/battleValueWeapons';
 import {
   isFireWeaponCategory,
   isWeaponCategory,
@@ -22,7 +21,7 @@ import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import type { VehicleControlsLiftContext } from './controlsLift';
 
-import { getMountedBVLinkType } from '../equipmentBV/weaponLinks';
+import { countsTowardTargetingComputer } from '../targetingComputerMass';
 import {
   computeVehicleInstalledEngineWeight,
   isSmallSupportVehicle,
@@ -34,6 +33,7 @@ import {
   isClanCaseSourceId,
 } from './equipmentMounts';
 import { isPowerAmplifierEnergyWeapon } from './powerAmplifier';
+import { smallSupportClipWeight } from './smallSupportWeapons';
 import {
   applyVehicleMountMechanismWeights,
   getVehicleTurretMechanismFigures,
@@ -213,14 +213,9 @@ export function computeVehicleMountedWeightFigures(
               ? 'targeting-computer-clan'
               : 'targeting-computer-is'))
           : undefined,
-      // WeaponType.java:2925-2926; MiscType.java:12532-12543 (48fcb2f6).
       computerRelevant:
         item === undefined ||
-        (isFireWeaponCategory(item.category) &&
-          isDirectFireBVWeapon(equipmentId) &&
-          !/taser/i.test(equipmentId)) ||
-        (item.category !== EquipmentCategory.AMMUNITION &&
-          getMountedBVLinkType(equipmentId) === 'risc'),
+        countsTowardTargetingComputer(equipmentId, item.category),
       heat: item === undefined ? null : getVehicleHeatNeutralWeaponHeat(item),
       // Native MiscType includes electronics (Nova CEWS), but never weapons/ammo.
       miscHeatExcluded:
@@ -313,13 +308,14 @@ export function computeVehicleMountedWeightFigures(
     }
   // MiscType.java:563-603: the sponson and pintle mechanisms, one owner for the
   // editor and the support handler.
+  const smallSupport =
+    state.unitType === UnitType.SUPPORT_VEHICLE &&
+    state.tonnage !== undefined &&
+    isSmallSupportVehicle(state.tonnage);
   const mechanisms = applyVehicleMountMechanismWeights(mounted, {
     isOmni: state.isOmni,
     baseChassisWeight: state.baseChassisSponsonPintleWeight,
-    kilograms:
-      state.unitType === UnitType.SUPPORT_VEHICLE &&
-      state.tonnage !== undefined &&
-      isSmallSupportVehicle(state.tonnage),
+    kilograms: smallSupport,
   });
   for (const mount of mounted)
     if (isVehicleMechanismMountId(mount.id) && mount.weight === null)
@@ -328,7 +324,24 @@ export function computeVehicleMountedWeightFigures(
     issues.push('Sponson mechanism mass is unavailable or invalid');
   if (mechanisms.pintleUnavailable)
     issues.push('Pintle mechanism mass is unavailable or invalid');
-  const equipment = sum(mounted, 'Equipment');
+  let equipment = sum(mounted, 'Equipment');
+  if (smallSupport && state.tonnage !== undefined) {
+    for (const mount of mounted) {
+      if (!mount.weapon) continue;
+      const clips = smallSupportClipWeight(
+        mount.id,
+        mount.sourceId,
+        state.tonnage,
+      );
+      if (clips === undefined) {
+        unresolvedMountIds.push(mount.instanceId);
+        issues.push(
+          `Mount ${mount.instanceId}: unresolved clip ammunition mass`,
+        );
+        equipment = null;
+      } else if (equipment !== null) equipment += clips;
+    }
+  }
   const heatLoad = sumVehicleHeatLoad(mounted, {
     year: state.year,
     engineType: state.engineType,

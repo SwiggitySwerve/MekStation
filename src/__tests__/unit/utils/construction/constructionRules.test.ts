@@ -10,6 +10,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   validateTonnage,
   calculateInternalStructure,
@@ -46,6 +47,37 @@ describe('Construction Rules', () => {
       ...overrides,
     };
   }
+
+  // MegaMek 48fcb2f64 TestMek.java:191-200 and MiscType.java:867-890.
+  it.each([
+    [MechConfiguration.BIPED, 3, 1.5],
+    [MechConfiguration.LAM, 4, 7],
+    [MechConfiguration.QUADVEE, 0, 5],
+  ] as const)(
+    'charges %s movement consistently with %i jump MP',
+    (configuration, jumpMP, mass) => {
+      const base = createValidConfig();
+      const config = createValidConfig({ configuration, jumpMP });
+      const baseline = calculateStructuralWeight(base);
+      expect(calculateStructuralWeight(config)).toBe(baseline + mass);
+      expect(validateConstruction(config).totalWeight).toBe(baseline + mass);
+      expect(calculateRemainingTonnage(config)).toBe(
+        base.tonnage - baseline - mass,
+      );
+    },
+  );
+
+  it.each([-1, 1.5, Number.NaN])(
+    'rejects invalid jump MP %s without crediting negative weight',
+    (jumpMP) => {
+      const original = createValidConfig();
+      const invalid = createValidConfig({ jumpMP });
+      expect(validateConstruction(invalid).isValid).toBe(false);
+      expect(calculateStructuralWeight(invalid)).toBe(
+        calculateStructuralWeight(original),
+      );
+    },
+  );
 
   // ============================================================================
   // Step 1: validateTonnage

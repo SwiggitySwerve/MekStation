@@ -48,12 +48,22 @@ describe('heatSinkCalculations', () => {
 
   describe('calculateHeatSinkWeight()', () => {
     it('should calculate weight for first 10 as weight-free', () => {
-      expect(calculateHeatSinkWeight(10, HeatSinkType.SINGLE)).toBe(0);
-      expect(calculateHeatSinkWeight(15, HeatSinkType.SINGLE)).toBe(5);
+      expect(
+        calculateHeatSinkWeight(10, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
+      expect(
+        calculateHeatSinkWeight(15, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(5);
     });
 
     it('should calculate weight for double heat sinks beyond 10', () => {
-      expect(calculateHeatSinkWeight(15, HeatSinkType.DOUBLE_IS)).toBe(5);
+      expect(
+        calculateHeatSinkWeight(
+          15,
+          HeatSinkType.DOUBLE_IS,
+          EngineType.STANDARD,
+        ),
+      ).toBe(5);
     });
   });
 

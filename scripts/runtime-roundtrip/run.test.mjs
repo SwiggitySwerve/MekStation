@@ -14,11 +14,13 @@ import {
   main as gateMain,
   parseBaseline,
 } from '../lib/runtime-parity/gate.mjs';
+import { saveDrift, viewDrift } from '../lib/runtime-parity/lens-laws.cjs';
 import {
   parseRows,
   serializeRows,
   validateReceipt,
 } from '../lib/runtime-parity/rows.mjs';
+import { checkLawControl } from './law-control.cjs';
 import { capturedToRow, summarize } from './report.mjs';
 import { main } from './run.mjs';
 
@@ -862,4 +864,32 @@ test('--write-baseline through the reopen runner refuses a failed unit and write
   );
   assert.equal(JSON.parse(t.read('failure.json')).reason, 'BASELINE_REFUSED');
   assert.equal(fs.existsSync(dir), false);
+});
+
+test('the reopen control changes no layout and detects either self-comparison', () => {
+  const state = Object.freeze({
+    year: 3050,
+    tonnage: 50,
+    criticalSlots: ['Jump Jet'],
+  });
+  const item = { saved: state, view: JSON.stringify(state) };
+  const compare = (source, reopened) => {
+    assert.equal(reopened.tonnage, state.tonnage);
+    assert.equal(reopened.criticalSlots, state.criticalSlots);
+    return {
+      saveDrift: saveDrift(source.saved, reopened),
+      viewDrift: viewDrift(source.view, JSON.stringify(reopened)),
+    };
+  };
+  checkLawControl(item, state, compare);
+  for (const law of ['saveDrift', 'viewDrift']) {
+    assert.throws(
+      () =>
+        checkLawControl(item, state, (source, reopened) => ({
+          ...compare(source, reopened),
+          [law]: compare(source, state)[law],
+        })),
+      new RegExp(law),
+    );
+  }
 });

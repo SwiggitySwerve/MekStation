@@ -10,6 +10,7 @@ import type { IPhysicalAttackTerrainContext } from './types';
 
 import { coordToKey } from '../hexMath';
 import { terrainFeaturesFromString } from '../terrainEncoding';
+import { waterDepthAtPosition } from '../waterDepth';
 
 function buildingFeatureForUnit(
   unit: IUnitGameState,
@@ -35,6 +36,8 @@ export function buildPhysicalTerrainContext(
   const targetBuilding = buildingFeatureForUnit(target, grid);
 
   return {
+    attackerWaterDepth: waterDepthAtPosition(grid, attacker.position),
+    targetWaterDepth: waterDepthAtPosition(grid, target.position),
     attackerInBuilding: attackerBuilding !== undefined,
     targetInBuilding: targetBuilding !== undefined,
     attackerBuildingId: attackerBuilding?.buildingId,

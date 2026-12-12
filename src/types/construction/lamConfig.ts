@@ -22,6 +22,19 @@ export function getLAMConversionWeight(tonnage: number, type?: string): number {
   return Math.ceil(tonnage * (isBimodalLAM(type) ? 0.15 : 0.1));
 }
 
+/** TestMek.java:191-200 (48fcb2f64). QuadVee tracks and wheels are separate. */
+export function getMechConversionWeight(
+  tonnage: number,
+  configuration?: MechConfiguration,
+  lamType?: string,
+): number {
+  if (configuration === MechConfiguration.LAM)
+    return getLAMConversionWeight(tonnage, lamType);
+  if (configuration === MechConfiguration.QUADVEE)
+    return getLAMConversionWeight(tonnage);
+  return 0;
+}
+
 /**
  * LAM equipment definitions
  * Landing Gear: 3 slots total (1 each in CT, LT, RT)

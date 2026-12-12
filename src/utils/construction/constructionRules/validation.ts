@@ -17,7 +17,11 @@ import {
   calculateHeatSinks,
   calculateInternalStructure,
 } from './components';
-import { calculateArmor, validateTonnage } from './tonnage';
+import {
+  calculateArmor,
+  calculateMovementEquipment,
+  validateTonnage,
+} from './tonnage';
 
 /**
  * Run full construction validation
@@ -71,6 +75,9 @@ export function validateConstruction(
   steps.push(
     calculateArmor(config.armorType, config.totalArmorPoints, config.tonnage),
   );
+
+  const movement = calculateMovementEquipment(config);
+  if (movement.weight > 0 || !movement.isValid) steps.push(movement);
 
   // Aggregate results
   let totalWeight = 0;

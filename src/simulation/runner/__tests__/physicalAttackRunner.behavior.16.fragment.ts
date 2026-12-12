@@ -126,7 +126,8 @@ it('applies represented emp coordinate minefield effects during domino fallout w
     state,
     createDominoChargeGrid(),
     {
-      random: scriptedD6Random(Array.from({ length: 28 }, () => 6)),
+      // Allow for 2d6 per normal charge location before the minefield check.
+      random: scriptedD6Random(Array.from({ length: 48 }, () => 6)),
     },
   );
 
@@ -212,7 +213,7 @@ it('does not emit partial charge domino displacement when the downstream chain i
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'charge',
     hit: true,
-    damage: 28,
+    damage: 26,
   });
   expect(resolvedPayload(events).displacements).toBeUndefined();
   expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
@@ -251,7 +252,7 @@ it('keeps a successful charge in place when target displacement is blocked', () 
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'charge',
     hit: true,
-    damage: 28,
+    damage: 26,
   });
   expect(resolvedPayload(events).displacements).toBeUndefined();
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(6);
@@ -279,7 +280,7 @@ it('keeps a successful charge in place when displacement would climb too high', 
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'charge',
     hit: true,
-    damage: 28,
+    damage: 26,
   });
   expect(resolvedPayload(events).displacements).toBeUndefined();
   expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
@@ -312,7 +313,7 @@ it.each([
     expect(resolvedPayload(events)).toMatchObject({
       attackType: 'charge',
       hit: true,
-      damage: 28,
+      damage: 26,
     });
     expect(resolvedPayload(events).displacements).toBeUndefined();
     expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });

@@ -133,9 +133,26 @@ export function calculateLowProfileModifier(
 }
 
 /**
- * Low Profile glancing blows apply when the final attack roll exactly meets
- * the target number or exceeds it by one. This is separate from MekStation's
- * legacy local +1 to-hit helper above.
+ * The Low Profile glancing roll band: the final attack roll exactly meets the
+ * target number or exceeds it by one (MegaMek 48fcb2f64
+ * WeaponHandler.java:2445-2449). Missing or non-finite values never qualify.
+ */
+export function isLowProfileGlancingRoll(
+  attackRoll: number | undefined,
+  toHitNumber: number | undefined,
+): boolean {
+  if (attackRoll === undefined || toHitNumber === undefined) return false;
+  if (!Number.isFinite(attackRoll) || !Number.isFinite(toHitNumber)) {
+    return false;
+  }
+
+  return attackRoll === toHitNumber || attackRoll === toHitNumber + 1;
+}
+
+/**
+ * Low Profile glancing blows apply when the target has the quirk and the
+ * attack roll falls in the glancing band above. This is separate from
+ * MekStation's legacy local +1 to-hit helper above.
  */
 export function isLowProfileGlancingBlow(
   targetQuirks: readonly string[] | undefined,
@@ -143,11 +160,7 @@ export function isLowProfileGlancingBlow(
   toHitNumber: number,
 ): boolean {
   if (!hasQuirk(targetQuirks ?? [], UNIT_QUIRK_IDS.LOW_PROFILE)) return false;
-  if (!Number.isFinite(attackRoll) || !Number.isFinite(toHitNumber)) {
-    return false;
-  }
-
-  return attackRoll === toHitNumber || attackRoll === toHitNumber + 1;
+  return isLowProfileGlancingRoll(attackRoll, toHitNumber);
 }
 
 export function applyLowProfileGlancingDamage(damage: number): number {

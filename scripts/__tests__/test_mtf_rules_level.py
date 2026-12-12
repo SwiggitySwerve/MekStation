@@ -1,5 +1,6 @@
 """Pinned MtfFile.java:828-902 decodes one-based source rules levels."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -45,6 +46,15 @@ class MtfRulesLevelTest(unittest.TestCase):
             self.assertEqual(unit.rulesLevel, 'INTRODUCTORY')
             self.assertEqual((unit.id, unit.year, unit.tonnage),
                              ('javelin-jvn-10u', 2751, 30))
+            # Check the indexed file without assuming its historical directory
+            # name matches the current rules level.
+            root = Path(__file__).resolve().parents[2] / 'public/data/units/battlemechs'
+            index = json.loads((root / 'index.json').read_text(encoding='utf-8'))
+            entry, = (row for row in index['units'] if row['id'] == unit.id)
+            saved = json.loads((root / entry['path']).read_text(encoding='utf-8'))
+            self.assertEqual(saved['id'], unit.id)
+            self.assertEqual([entry['rulesLevel'], saved['rulesLevel']],
+                             [unit.rulesLevel, unit.rulesLevel])
 
     def test_named_aliases_and_legacy_zero_keep_their_existing_values(self):
         aliases = {'0': 'INTRODUCTORY', 'Introductory': 'INTRODUCTORY',

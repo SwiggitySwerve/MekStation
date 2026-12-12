@@ -1,5 +1,9 @@
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { TechBase } from '@/types/enums/TechBase';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
+import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 
 import type { IRawSerializedUnit } from './types';
 
@@ -54,4 +58,21 @@ export function mapMovementConfiguration(
     );
   }
   return { jumpMP: movement?.jump ?? 0, jumpJetType, enhancement };
+}
+
+/**
+ * The summary's enhancement, else the distributed system the critical cells
+ * installed: Triple Strength Myomer is listed in critical slots only, so a
+ * mount of its id means it is installed (MtfFile.java:1053-1066, 48fcb2f64).
+ */
+export function installedMovementEnhancement(
+  summary: MovementEnhancementType | null,
+  equipment: readonly Pick<IMountedEquipmentInstance, 'equipmentId'>[],
+  techBase: TechBase,
+): MovementEnhancementType | null {
+  if (summary) return summary;
+  const tsm = getEnhancementEquipmentId(MovementEnhancementType.TSM, techBase);
+  return equipment.some((item) => item.equipmentId === tsm)
+    ? MovementEnhancementType.TSM
+    : null;
 }

@@ -66,6 +66,7 @@ export function UnitEditorWithRouting({
   const chassis = useUnitStore((s) => s.chassis);
   const model = useUnitStore((s) => s.model);
   const tonnage = useUnitStore((s) => s.tonnage);
+  const lamType = useUnitStore((s) => s.lamType);
   const configuration = useUnitStore((s) => s.configuration);
   const armActuators = useUnitStore((s) => s.armActuators);
   const techBase = useUnitStore((s) => s.techBase);
@@ -130,6 +131,7 @@ export function UnitEditorWithRouting({
     model,
     tonnage,
     configuration,
+    lamType,
     techBase,
     techBaseMode,
     componentTechBases,

@@ -38,6 +38,24 @@ export function selectPhysicalHitTable(
 ): PhysicalHitTable {
   if (input.hitTableOverride) return input.hitTableOverride;
   if (input.attackType === 'kick') return 'kick';
+  // ChargeAttackAction.java:364-381 and DfaAttackAction.java:398-406 (48fcb2f64).
+  if (input.attackType === 'charge') {
+    if (
+      (input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth) ===
+        1 &&
+      !input.targetProne &&
+      representedMekTarget(input.targetUnitType)
+    )
+      return 'punch';
+    return (input.attackerHeight ?? 1) < (input.targetHeight ?? 1)
+      ? 'kick'
+      : 'normal';
+  }
+  if (
+    input.attackType === 'dfa' &&
+    (input.targetProne || /tank|vehicle/i.test(input.targetUnitType ?? ''))
+  )
+    return 'normal';
 
   if (input.attackType === 'punch') {
     if (!input.attackerHullDown || !input.elevationContext) return 'punch';

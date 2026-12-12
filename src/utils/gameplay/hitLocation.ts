@@ -389,14 +389,42 @@ export function determinePunchLocation(
   };
 }
 
-/**
- * Determine kick hit location.
- * For Tripod targets, delegates to `resolveTripodLegHitFromRoll`
- * (MegaMek 48fcb2f64 `TripodMek.java:673-722`).
+export interface IPhysicalHitLocationOptions {
+  readonly arc?: FiringArc;
+  readonly isTripod?: boolean;
+  readonly isQuad?: boolean;
+}
+
+/** MegaMek 48fcb2f64 Mek.java:2990-3012, QuadMek.java:570-578,
+ * TripodMek.java:685-718. A quad's front legs occupy its arm locations.
  */
+export function resolveKickHitFromRoll(
+  roll: number,
+  options?: IPhysicalHitLocationOptions,
+): CombatLocation {
+  const arc = options?.arc ?? FiringArc.Front;
+  if (options?.isTripod) return resolveTripodLegHitFromRoll(arc, roll);
+  if (options?.isQuad) {
+    switch (arc) {
+      case FiringArc.Front:
+        return roll <= 3 ? 'left_arm' : 'right_arm';
+      case FiringArc.Rear:
+        return roll <= 3 ? 'left_leg' : 'right_leg';
+      case FiringArc.Left:
+        return roll <= 3 ? 'left_leg' : 'left_arm';
+      case FiringArc.Right:
+        return roll <= 3 ? 'right_arm' : 'right_leg';
+    }
+  }
+  if (arc === FiringArc.Left) return 'left_leg';
+  if (arc === FiringArc.Right) return 'right_leg';
+  return KICK_HIT_LOCATION_TABLE[roll];
+}
+
+/** Determine kick hit location. */
 export function determineKickLocation(
   diceRoller: D6Roller = defaultD6Roller,
-  options?: { readonly arc?: FiringArc; readonly isTripod?: boolean },
+  options?: IPhysicalHitLocationOptions,
 ): {
   roll: number;
   location: CombatLocation;
@@ -404,9 +432,7 @@ export function determineKickLocation(
   const roll = rollD6(diceRoller);
   return {
     roll,
-    location: options?.isTripod
-      ? resolveTripodLegHitFromRoll(options.arc ?? FiringArc.Front, roll)
-      : KICK_HIT_LOCATION_TABLE[roll],
+    location: resolveKickHitFromRoll(roll, options),
   };
 }
 

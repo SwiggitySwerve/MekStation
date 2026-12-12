@@ -1,45 +1,67 @@
+/** Calculations shared by the construction and validation services. */
+import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
+import {
+  mapArmorAllocation,
+  mapArmorType,
+  mapEngineType,
+  mapGyroType,
+  mapHeatSinkType,
+} from '@/services/units/unitLoaderService/componentMappers';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
-/**
- * Calculation Service - Calculation Logic
- *
- * Complex calculation methods extracted from CalculationService.
- */
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
+import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
 
+import {
+  COCKPIT_WEIGHT_STANDARD,
+  STRUCTURE_WEIGHT_PERCENT,
+} from './constructionConstants';
 import { IEditableMech } from './editableMech.types';
 
-/**
- * Calculate total armor points from allocation
- */
-export function calculateTotalArmorPoints(mech: IEditableMech): number {
+function currentAllocation(mech: IEditableMech) {
   const a = mech.armorAllocation;
-  const core =
-    a.head +
-    a.centerTorso +
-    a.centerTorsoRear +
-    a.leftTorso +
-    a.leftTorsoRear +
-    a.rightTorso +
-    a.rightTorsoRear;
-  if (
-    mech.configuration === MechConfiguration.QUAD ||
-    mech.configuration === MechConfiguration.QUADVEE
-  ) {
-    return (
-      core +
-      (a.frontLeftLeg ?? 0) +
-      (a.frontRightLeg ?? 0) +
-      (a.rearLeftLeg ?? 0) +
-      (a.rearRightLeg ?? 0)
-    );
-  }
+  return mapArmorAllocation({
+    ...a,
+    centerTorso: { front: a.centerTorso, rear: a.centerTorsoRear },
+    leftTorso: { front: a.leftTorso, rear: a.leftTorsoRear },
+    rightTorso: { front: a.rightTorso, rear: a.rightTorsoRear },
+  });
+}
+
+export function calculateTotalArmorPoints(mech: IEditableMech): number {
+  return getTotalAllocatedArmor(currentAllocation(mech), mech.configuration);
+}
+
+/** Use the current points, even while the material comes from the original grid. */
+export function calculateEditableArmorWeight(mech: IEditableMech): number {
+  const source =
+    mech.armorType === mech.bvContext?.types.armorType
+      ? mech.bvContext?.source
+      : undefined;
+  return calculateArmorTonnage(
+    currentAllocation(mech),
+    mapArmorType(mech.armorType, mech.techBase),
+    mech.configuration,
+    source?.armor ?? { type: mech.armorType },
+    source?.criticalSlots,
+  );
+}
+
+/** Both the displayed total and the overweight check use this component sum. */
+export function calculateEditableComponentWeight(mech: IEditableMech): number {
+  const engineType = mapEngineType(mech.engineType, mech.techBase);
   return (
-    core +
-    a.leftArm +
-    a.rightArm +
-    a.leftLeg +
-    a.rightLeg +
-    (mech.configuration === MechConfiguration.TRIPOD ? (a.centerLeg ?? 0) : 0)
+    mech.tonnage * STRUCTURE_WEIGHT_PERCENT +
+    calculateEngineWeight(mech.engineRating, engineType) +
+    calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)) +
+    COCKPIT_WEIGHT_STANDARD +
+    calculateEditableArmorWeight(mech) +
+    calculateHeatSinkWeight(
+      mech.heatSinkCount,
+      mapHeatSinkType(mech.heatSinkType),
+      engineType,
+    )
   );
 }
 

@@ -280,6 +280,19 @@ it('standard missile salvos use the cluster table with NARC and MRM modifiers', 
     d6Roller: sequenceD6Roller(3, 4),
     clusterContext: {
       targetLowProfile: true,
+      attackRoll: 9,
+      toHitNumber: 8,
+    },
+  });
+  const lowProfileClearHit = resolveSpecialProjectileHit({
+    baseWeapon: lrm,
+    shotWeapon: lrm,
+    selectedMode: undefined,
+    d6Roller: sequenceD6Roller(3, 4),
+    clusterContext: {
+      targetLowProfile: true,
+      attackRoll: 10,
+      toHitNumber: 8,
     },
   });
 
@@ -299,6 +312,10 @@ it('standard missile salvos use the cluster table with NARC and MRM modifiers', 
   expect(lowProfileTarget).toMatchObject({
     projectileCount: 3,
     weapon: { damage: 3 },
+  });
+  expect(lowProfileClearHit).toMatchObject({
+    projectileCount: 6,
+    weapon: { damage: 6 },
   });
   expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT.narc.evidence).toContain(
     'cluster',

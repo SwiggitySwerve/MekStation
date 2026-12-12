@@ -9,9 +9,15 @@ import type {
 } from './types';
 
 export function physicalAttackUnitHeight(
-  unit?: IGameUnit | null,
+  unit?: {
+    readonly unitType?: string;
+    readonly unitHeight?: number;
+    readonly prone?: boolean;
+  } | null,
   fallback = 1,
 ): number {
+  if (unit?.prone) return 0;
+  if (unit?.unitHeight !== undefined) return unit.unitHeight;
   switch (unit?.unitType) {
     case UnitType.INFANTRY:
     case UnitType.BATTLE_ARMOR:

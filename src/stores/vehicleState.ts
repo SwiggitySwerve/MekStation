@@ -211,6 +211,13 @@ export interface VehicleState
   /** Flank MP (run equivalent) - derived from cruiseMP */
   readonly flankMP: number;
 
+  /**
+   * The source's stated jump MP (`movement.jumpMP`), written back as stated;
+   * absent when the source states none. The editor has no jump control, and
+   * effective jump MP stays with getVehicleJumpMP (stated value or jump jets).
+   */
+  readonly jumpMP?: number;
+
   // =========================================================================
   // Turret Configuration
   // =========================================================================
@@ -235,6 +242,15 @@ export interface VehicleState
 
   /** Per-location armor allocation */
   armorAllocation: IVehicleArmorAllocation | IVTOLArmorAllocation;
+
+  /**
+   * Allocation locations the source states, including explicit zeros. A save
+   * writes these, the installed turrets and any armored location; the rest of
+   * the editor's zero-filled allocation stays absent. Absent for a design with
+   * no source, and cleared when the allocation is replaced by a new layout:
+   * such a save writes every location.
+   */
+  readonly sourceArmorLocations?: readonly string[];
 
   // =========================================================================
   // Special Features

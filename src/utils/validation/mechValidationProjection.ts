@@ -8,6 +8,7 @@ import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
+import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
@@ -23,6 +24,7 @@ import { buildArmorByLocation } from './armorValidationUtils';
 import { buildSlotsByLocation } from './slotValidationUtils';
 
 export type MechConstructionSelections = IComponentSelections &
+  Partial<Pick<UnitState, 'bvContext' | 'equipment'>> &
   Pick<
     UnitState,
     | 'configuration'
@@ -38,6 +40,8 @@ export function getMechConstructionSelections(
   state: MechConstructionSelections,
 ): MechConstructionSelections {
   return {
+    bvContext: state.bvContext,
+    equipment: state.equipment,
     tonnage: state.tonnage,
     techBase: state.techBase,
     configuration: state.configuration,
@@ -63,23 +67,18 @@ export function projectMechBuildConfig(
   state: MechConstructionSelections & Pick<UnitState, 'armorAllocation'>,
 ): MechBuildConfig {
   const selections = getMechConstructionSelections(state);
+  const { components } = resolveEditorInstallation(
+    selections.tonnage,
+    selections,
+    selections.configuration,
+  );
   return {
-    tonnage: selections.tonnage,
-    configuration: selections.configuration,
-    frankenStructure: selections.frankenStructure,
-    engineRating: selections.engineRating,
-    engineType: selections.engineType,
-    gyroType: selections.gyroType,
-    internalStructureType: selections.internalStructureType,
+    ...components,
     armorType: selections.armorType,
     totalArmorPoints: getTotalAllocatedArmor(
       state.armorAllocation,
       selections.configuration,
     ),
-    cockpitType: selections.cockpitType,
-    heatSinkType: selections.heatSinkType,
-    totalHeatSinks: selections.heatSinkCount,
-    jumpMP: selections.jumpMP ?? 0,
   };
 }
 

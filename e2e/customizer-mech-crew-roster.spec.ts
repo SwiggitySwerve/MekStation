@@ -11,8 +11,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// Re-pin from the current checkout through the real loader (run at repo root):
-// npx tsx scripts/e2e/pin-mech-crew-save-losses.ts
+// Historical loss lists are the independent placement expectations for a fresh save.
 import saveLosses from './fixtures/mech-crew-save-losses.json';
 import {
   expectPrintWindowClosesAfterPrint,
@@ -137,80 +136,23 @@ async function section(page: Page, name: string) {
     .click();
 }
 
-/**
- * Pinned at saveLosses.sourceCommit from the real canonical loader:
- * mapToUnitState -> equipmentMapping -> criticalSlotEquipment diagnostics.
- * noticeGroups pins presentation at saveLosses.groupingSourceCommit, referencing
- * the unchanged entry list by index rather than replacing its membership.
- * Compare every source cell before acknowledging the product's save-loss gate.
- * Triskelion's center-leg structure/armor markers are in o3a's acceptance set;
- * remove those pinned entries when o3a recovers the markers. Poseidon's new
- * center-leg AP pods belong to PR-D's (C2) acceptance set and leave this fixture
- * when PR-D recovers them.
- */
-async function confirmCriticalSlotLoss(page: Page, unit: ICase) {
-  const pinned = saveLosses.units[unit.sourceId];
-  const expected = pinned.entries;
-  const confirmation = page.getByRole('dialog', {
-    name: 'Save with missing critical-slot entries?',
-    exact: true,
+async function expectSourcePlacements(page: Page, unit: ICase) {
+  const expected = saveLosses.units[unit.sourceId].entries;
+  const note = page.getByRole('note', {
+    name: 'Source placements kept read-only',
   });
-  if (expected.length === 0) {
-    await expect(confirmation).toHaveCount(0);
-    return;
-  }
-
-  await expect(confirmation).toBeVisible();
-  const region = confirmation.getByRole('region', {
-    name: 'Unrecovered critical-slot entries',
-    exact: true,
-  });
-  const indexes = pinned.noticeGroups.flatMap((group) =>
-    group.kinds.flatMap((kind) => kind.entryIndexes),
+  // The saved grid can enumerate limbs in a different order from the catalog.
+  const labels = expected.map(
+    ({ text, location, slot }) => `${text} — ${location} [${slot}]`,
   );
-  // Presentation indexes must remain a permutation of the original pinned list.
-  expect([...indexes].sort((a, b) => a - b)).toEqual(
-    expected.map((_, index) => index),
-  );
-  const entryText = (index: number) => {
-    const { text, location, slot } = expected[index];
-    return `${text} — ${location} [${slot}]`;
-  };
-  await expect(region.getByRole('listitem')).toHaveText(indexes.map(entryText));
-  await expect(region.getByRole('heading', { level: 3 })).toHaveText(
-    pinned.noticeGroups.map(
-      (group) =>
-        `${group.title} (${group.kinds.flatMap((kind) => kind.entryIndexes).length})`,
-    ),
-  );
-  for (const group of pinned.noticeGroups) {
-    const count = group.kinds.flatMap((kind) => kind.entryIndexes).length;
-    const section = region
-      .getByRole('heading', {
-        level: 3,
-        name: `${group.title} (${count})`,
-        exact: true,
-      })
-      .locator('..');
-    await expect(section.getByRole('heading', { level: 4 })).toHaveText(
-      group.kinds.map((kind) => `${kind.title} (${kind.entryIndexes.length})`),
-    );
-    for (const kind of group.kinds) {
-      const kindSection = section
-        .getByRole('heading', {
-          level: 4,
-          name: `${kind.title} (${kind.entryIndexes.length})`,
-          exact: true,
-        })
-        .locator('..');
-      await expect(kindSection.getByRole('listitem')).toHaveText(
-        kind.entryIndexes.map(entryText),
-      );
-    }
-  }
-  await confirmation
-    .getByRole('button', { name: 'Save anyway', exact: true })
-    .click();
+  await expect
+    .poll(async () =>
+      (await note.getByRole('listitem').allTextContents()).sort(),
+    )
+    .toEqual(labels.sort());
+  await expect(
+    page.getByRole('note', { name: 'Critical-slot entries lost on save' }),
+  ).toHaveCount(0);
 }
 
 async function expectSeatFields(page: Page, seats: readonly ISeat[]) {
@@ -274,8 +216,23 @@ test.describe('Tripod and QuadVee crew seats', () => {
       try {
         await page.goto('/customizer');
         await openFromLibrary(page, unit.chassis, unit.model, 'canonical');
+        await expectSourcePlacements(page, unit);
         if (unit.tonnage) {
+          // The 75-ton placement cannot be copied onto a superheavy frame.
+          // Retire both sets of markers through the editor before changing mass.
+          await section(page, 'Armor');
+          await page
+            .getByLabel('Armor Type', { exact: true })
+            .selectOption('Standard');
           await section(page, 'Structure');
+          await page
+            .getByRole('combobox', { name: 'Structure', exact: true })
+            .selectOption('Standard');
+          await expect(
+            page.getByRole('note', {
+              name: 'Source placements kept read-only',
+            }),
+          ).toHaveCount(0);
           await page
             .getByRole('spinbutton', { name: 'Tonnage', exact: true })
             .fill(String(unit.tonnage));
@@ -317,7 +274,11 @@ test.describe('Tripod and QuadVee crew seats', () => {
             r.request().method() === 'POST',
         );
         await save.getByRole('button', { name: 'Save', exact: true }).click();
-        await confirmCriticalSlotLoss(page, unit);
+        await expect(
+          page.getByRole('dialog', {
+            name: 'Save with missing critical-slot entries?',
+          }),
+        ).toHaveCount(0);
         const response = await posted;
         expect(response.ok()).toBe(true);
         savedId = (await response.json()).data.id;
@@ -332,6 +293,12 @@ test.describe('Tripod and QuadVee crew seats', () => {
           seat.pilot ? [{ slotIndex, ...seat.pilot }] : [],
         );
         expect(stored.crewSeats).toEqual(assigned);
+        for (const { text, location, slot } of saveLosses.units[unit.sourceId]
+          .entries) {
+          const saved = stored.criticalSlots[location]?.[slot];
+          if (unit.tonnage) expect(saved).not.toBe(text);
+          else expect(saved).toBe(text);
+        }
 
         await page.reload();
         await section(page, 'Overview');
@@ -352,6 +319,7 @@ test.describe('Tripod and QuadVee crew seats', () => {
         );
         await openFromLibrary(page, chassis, model, 'custom');
         expect((await fetched).ok()).toBe(true);
+        if (!unit.tonnage) await expectSourcePlacements(page, unit);
         await section(page, 'Overview');
         await expectSeatFields(page, unit.seats);
         await expect(page.getByTestId('overview-crew')).toBeVisible();

@@ -35,10 +35,11 @@ import {
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import {
   buildMovementEventPath,
+  hexesEnteredAlongPath,
   maxMovementCostForCapability,
 } from '@/utils/gameplay/movement/eventPath';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
-import { validateMovement } from '@/utils/gameplay/movement/validation';
+import { planMovement } from '@/utils/gameplay/movement/validation';
 import {
   getAllowedPhysicalAttackCount,
   physicalAttackDeclarationsForTurn,
@@ -168,7 +169,7 @@ function runInteractiveSessionMovementAI(
       cap,
     );
     if (moveEvt) {
-      const validation = validateMovement(
+      const validation = planMovement(
         occupiedGrid,
         {
           unitId,
@@ -194,17 +195,21 @@ function runInteractiveSessionMovementAI(
         continue;
       }
 
-      const eventPath = buildMovementEventPath({
-        grid: occupiedGrid,
-        from: refreshedUnit.position,
-        to: moveEvt.payload.to,
-        movementType: moveEvt.payload.movementType,
-        maxCost: Math.min(
-          validation.mpCost,
-          maxMovementCostForCapability(cap, moveEvt.payload.movementType),
-        ),
-        movementContext: { pilotAbilities: refreshedUnit.abilities },
-      });
+      // Record the route validation charged for; jumps and turns in place
+      // have none and keep the event-path builder.
+      const eventPath =
+        validation.path ??
+        buildMovementEventPath({
+          grid: occupiedGrid,
+          from: refreshedUnit.position,
+          to: moveEvt.payload.to,
+          movementType: moveEvt.payload.movementType,
+          maxCost: Math.min(
+            validation.mpCost,
+            maxMovementCostForCapability(cap, moveEvt.payload.movementType),
+          ),
+          movementContext: { pilotAbilities: refreshedUnit.abilities },
+        });
       setSession(
         declareMovement(
           session,
@@ -216,6 +221,7 @@ function runInteractiveSessionMovementAI(
           validation.mpCost,
           validation.heatGenerated,
           eventPath,
+          { hexesMoved: hexesEnteredAlongPath(eventPath) },
         ),
       );
       setSession(

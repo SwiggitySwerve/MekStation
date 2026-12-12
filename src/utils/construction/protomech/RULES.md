@@ -604,9 +604,16 @@ Java variable weight markers. Supported formulas receive unit context.
 Malformed/unknown mounts, unavailable engine/armor and unsupported heat remain
 explicit; they cannot certify a complete zero. computeProtoWeightBreakdown
 exposes the same core, mounts and heat used by both existing public wrappers.
-The known subtotal remains a lower bound for incomplete builds. Final mass is
-nearest kg (TestProtoMek:170-172); armor, ammo and formula rounding retain their
+The known subtotal remains a lower bound for incomplete builds. Only a complete
+build reports both the exact sum (TestEntity.java:1011–1033) and its nearest-kg
+total (TestProtoMek.java:170–172). Armor, ammo and formula rounding retain their
 own rules. Ignored absent-Main-Gun mounts remain ignored.
+
+The verifier counts critical slots by location, including the Body display
+slot, both arms even for a quad, and zero for a present Main Gun. The total is
+13 regardless of chassis or Main Gun. Equipment placement uses separate slot
+limits. See MegaMek `48fcb2f64`, ProtoMek.java:334–342,1006–1008 and
+TestEntity.java:2080–2086.
 
 The weight oracle records 106 original loaded entities (86 pinned canonical,
 20 C3 synthetics) and 90 directly observed mount boundaries. Tests compare every

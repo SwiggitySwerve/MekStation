@@ -28,6 +28,28 @@ export function getHeatStartupShutdownAction(
   return heat >= HEAT_THRESHOLDS.SHUTDOWN_CHECK ? 'shutdown-check' : 'none';
 }
 
+/**
+ * How a running unit resolves a heat-phase shutdown check at heat 14+.
+ * Shared by the interactive session and the simulation runner.
+ *
+ * - `automatic`: heat 30+ shuts down without a roll and queues the
+ *   reactor-shutdown PSR (MegaMek 48fcb2f64 HeatResolver.java:693-704).
+ * - `crew-inactive`: below 30 an inactive (unconscious) crew cannot roll, so
+ *   the unit shuts down without a roll and without a PSR
+ *   (HeatResolver.java:706-712).
+ * - `roll`: 2d6 against `getShutdownTN`; failure shuts down and queues the
+ *   reactor-shutdown PSR (HeatResolver.java:717-751).
+ */
+export type HeatShutdownCheck = 'automatic' | 'crew-inactive' | 'roll';
+
+export function getHeatShutdownCheck(
+  unit: Pick<IUnitGameState, 'pilotConscious'>,
+  heat: number,
+): HeatShutdownCheck {
+  if (heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN) return 'automatic';
+  return unit.pilotConscious ? 'roll' : 'crew-inactive';
+}
+
 /** Automatic startup needs no pilot action; a required roll needs a conscious pilot. */
 export function canRollHeatStartup(
   unit: Pick<IUnitGameState, 'pilotConscious'>,

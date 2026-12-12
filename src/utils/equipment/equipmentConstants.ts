@@ -7,6 +7,7 @@
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { TSM_EQUIPMENT_ID } from '@/types/construction/MovementEnhancement';
 
 // =============================================================================
 // Internal Structure & Armor Slot Constants
@@ -37,7 +38,7 @@ export const ENHANCEMENT_EQUIPMENT_IDS = [
   'masc',
   'clan-masc',
   'supercharger',
-  'tsm',
+  TSM_EQUIPMENT_ID,
   'industrial-tsm',
 ];
 

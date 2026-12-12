@@ -26,6 +26,7 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { formatTons } from '@/utils/formatting';
 
@@ -36,6 +37,7 @@ import type {
 
 import { customizerStyles as cs } from '../styles';
 import {
+  getAdditionalSystemWeights,
   TONNAGE_SEGMENT_COLORS,
   type TonnageSegmentId,
 } from './overview/tonnageBreakdown';
@@ -98,6 +100,10 @@ export function StructureTab({
 }: StructureTabProps): React.ReactElement {
   // Get unit state from context
   const tonnage = useUnitStore((s) => s.tonnage);
+  const bvContext = useUnitStore((s) => s.bvContext);
+  const equipment = useUnitStore((s) => s.equipment);
+  const techBase = useUnitStore((s) => s.techBase);
+  const lamType = useUnitStore((s) => s.lamType);
   const configuration = useUnitStore((s) => s.configuration);
   const frankenStructure = useUnitStore((s) => s.frankenStructure);
   const componentTechBases = useUnitStore((s) => s.componentTechBases);
@@ -146,6 +152,10 @@ export function StructureTab({
   const calculations = useUnitCalculations(
     tonnage,
     {
+      bvContext,
+      equipment,
+      techBase,
+      lamType,
       engineType,
       engineRating,
       gyroType,
@@ -285,13 +295,14 @@ export function StructureTab({
     [setHeatSinkType],
   );
 
+  // The minimum is the engine's weight-free count (fusion 10, fission 5,
+  // fuel cell 1, ICE 0); no explicit maximum (limited by tonnage/slots).
+  const minimumHeatSinks = getWeightFreeEngineHeatSinks(engineType);
   const handleHeatSinkCountChange = useCallback(
     (newCount: number) => {
-      // Minimum 10 heat sinks, no explicit maximum (limited by tonnage/slots)
-      const clampedCount = Math.max(10, newCount);
-      setHeatSinkCount(clampedCount);
+      setHeatSinkCount(Math.max(minimumHeatSinks, newCount));
     },
-    [setHeatSinkCount],
+    [setHeatSinkCount, minimumHeatSinks],
   );
 
   const handleBaseChassisHeatSinksChange = useCallback(
@@ -352,6 +363,15 @@ export function StructureTab({
                   {formatTons(calculations.jumpJetWeight)}
                 </span>
               </div>
+            )}
+            {getAdditionalSystemWeights(calculations).map(([id, label, tons]) =>
+              tons > 0 ? (
+                <div key={id} className={WEIGHT_ITEM}>
+                  <WeightDot id={id} />
+                  <span className={cs.text.label}>{label}:</span>
+                  <span className={WEIGHT_VALUE}>{formatTons(tons)}</span>
+                </div>
+              ) : null,
             )}
             <div className={WEIGHT_ITEM}>
               <WeightDot id="armor" />
@@ -433,6 +453,7 @@ export function StructureTab({
             isOmni={isOmni}
             heatSinkType={heatSinkType}
             heatSinkCount={heatSinkCount}
+            minimumHeatSinks={minimumHeatSinks}
             baseChassisHeatSinks={baseChassisHeatSinks}
             calculations={calculations}
             filteredOptions={filteredOptions}

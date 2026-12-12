@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import type { UnitState } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
-import { equipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -38,12 +37,18 @@ import rifleman from '../../../../../public/data/units/battlemechs/3-succession-
 import celerity from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
-import { mapMechLocation } from '../componentMappers';
 import { mapTechBase, mapTechBaseMode } from '../componentMappers';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
 import { mapEquipment, mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import {
+  byPosition,
+  cells,
+  legacyCriticalSlots,
+  lostCells,
+  sourceOnly,
+} from './criticalSlotSave.test-support';
 import scarecrowSourceCells from './fixtures/scarecrow-source-cells.library-fingerprint.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -108,45 +113,116 @@ const UNI_LOSS = [
   ...expectedCells('ISThumper', L.CENTER_TORSO, 10),
 ];
 
-/** Independent observation of the persisted grid, including configuration cells. */
-function lostCells(source: IRawSerializedUnit, reopened: IRawSerializedUnit) {
-  return Object.entries(source.criticalSlots ?? {}).flatMap(([key, slots]) => {
-    const location = mapMechLocation(key);
-    const after = getCriticalSlotsForLocation(reopened.criticalSlots, location);
-    return slots.flatMap((text, slot) =>
-      text && !equipmentNameResolver.isSystemComponent(text) && !after?.[slot]
-        ? [{ text, location, slot }]
-        : [],
-    );
+const finalMissing = (state: UnitState) =>
+  byPosition([...cells(state.unrecoveredCriticalSlots), ...sourceOnly(state)]);
+const save = (state: UnitState) =>
+  serializeCustomUnitState(state, {
+    id: 'saved-probe',
+    chassis: state.chassis,
+    variant: state.model,
+    era: Era.LATE_SUCCESSION_WARS,
   });
-}
 
+// Compare positions independently of the loader's preservation decision.
 it.each([
-  [scarecrow, SCARECROW_LOSS, 16],
-  [celerity, CELERITY_LOSS, 16],
-  [uni, UNI_LOSS, 21],
-  [crab, [], 0],
+  { source: scarecrow, expected: SCARECROW_LOSS, count: 16, kept: true },
+  { source: celerity, expected: CELERITY_LOSS, count: 16, kept: true },
+  { source: uni, expected: UNI_LOSS, count: 21, kept: true },
+  { source: crab, expected: [], count: 0, kept: false },
 ] as const)(
-  '$chassis $model exposes exactly the cells really lost on save/reopen',
-  (source, expected, count) => {
+  '$source.chassis $source.model exposes exactly the cells really lost on save/reopen',
+  ({ source, expected, count, kept }) => {
     const state = loader.mapToUnitState(parseUnit(source), true);
-    const saved = serializeCustomUnitState(state, {
-      id: 'saved-probe',
-      chassis: state.chassis,
-      variant: state.model,
-      era: Era.LATE_SUCCESSION_WARS,
-    });
+    const saved = save(state);
     const reopened = loader.mapToUnitState(parseUnit(saved), false);
     const reopenedSource = reopened.bvContext?.source;
     if (!reopenedSource) throw new Error('Missing reopened source');
     const actualLoss = lostCells(parseUnit(source), reopenedSource);
-    expect(actualLoss).toEqual(expected);
-    expect(actualLoss).toHaveLength(count);
+    expect(finalMissing(state)).toEqual(byPosition(expected));
+    expect(finalMissing(state)).toHaveLength(count);
     expect(state.unrecoveredCriticalSlots).toEqual(actualLoss);
+    if (kept) {
+      expect(actualLoss).toEqual([]);
+      for (const { text, location, slot } of sourceOnly(state))
+        expect(
+          getCriticalSlotsForLocation(saved.criticalSlots, location)?.[slot],
+        ).toBe(text);
+      expect(byPosition(sourceOnly(reopened))).toEqual(
+        byPosition(sourceOnly(state)),
+      );
+    } else {
+      expect(sourceOnly(state)).toEqual([]);
+      expect(actualLoss).toEqual(expected);
+    }
     expect(reopened.unrecoveredCriticalSlots).toEqual([]);
     expect(saved).not.toHaveProperty('unrecoveredCriticalSlots');
   },
 );
+
+// The same cells are exactly the loss when they cannot be kept: a draft from
+// before 1.2.3a carries no source-only placements.
+it.each([
+  { source: scarecrow, expected: SCARECROW_LOSS },
+  { source: uni, expected: UNI_LOSS },
+] as const)(
+  '$source.chassis $source.model loses exactly its listed cells without source-only placements',
+  ({ source, expected }) => {
+    const legacy = legacyCriticalSlots(
+      loader.mapToUnitState(parseUnit(source), true),
+    );
+    const reopened = loader.mapToUnitState(parseUnit(save(legacy)), false);
+    const reopenedSource = reopened.bvContext?.source;
+    if (!reopenedSource) throw new Error('Missing reopened source');
+    const actualLoss = lostCells(parseUnit(source), reopenedSource);
+    expect(byPosition(actualLoss)).toEqual(byPosition(expected));
+    expect(byPosition(legacy.unrecoveredCriticalSlots ?? [])).toEqual(
+      byPosition(actualLoss),
+    );
+    expect(reopened.unrecoveredCriticalSlots).toEqual([]);
+  },
+);
+
+it('keeps source-only cells through an unrelated edit: Uni ATAE-70 ArtilleryMech', () => {
+  const store = createUnitStore(loader.mapToUnitState(parseUnit(uni), false));
+  const kept = sourceOnly(store.getState());
+  expect(kept).toHaveLength(UNI_LOSS.length);
+  store.getState().setHeatSinkCount(store.getState().heatSinkCount + 1);
+  expect(store.getState().isModified).toBe(true);
+  const saved = save(store.getState());
+  for (const { text, location, slot } of kept)
+    expect(
+      getCriticalSlotsForLocation(saved.criticalSlots, location)?.[slot],
+    ).toBe(text);
+});
+
+it('refuses a save that would overwrite a source-only cell, leaving the draft unchanged', () => {
+  const state = loader.mapToUnitState(parseUnit(uni), false);
+  const [target] = sourceOnly(state).filter(
+    (cell) => cell.text === 'Cargo:SIZE:1.0',
+  );
+  expect(target).toBeDefined();
+  const mover = state.equipment.find(
+    (item) => item.criticalSlots === 1 && item.location,
+  );
+  if (!mover) throw new Error('Expected a one-slot mount to move');
+  const edited: UnitState = {
+    ...state,
+    isModified: true,
+    equipment: state.equipment.map((item) =>
+      item === mover
+        ? { ...item, location: target.location, slots: [target.slot] }
+        : item,
+    ),
+  };
+  const before = JSON.stringify(edited);
+  // The first conflicting cell in the moved mount's locations is named.
+  expect(() => save(edited)).toThrow(
+    /conflicts with read-only .+ Your draft remains open\./,
+  );
+  expect(JSON.stringify(edited)).toBe(before);
+  // A transient conflict never breaks dirty checks.
+  expect(() => getUnitLibraryFingerprint(edited)).not.toThrow();
+});
 
 it.each([scarecrow, celerity, uni, crab])(
   'keeps the array facade equipment identical for $chassis $model',
@@ -175,8 +251,9 @@ it('automatically removes a cell once a mount occupies it, without changing a no
     ],
   };
   const state = loader.mapToUnitState(parseUnit(source), true);
-  expect(state.unrecoveredCriticalSlots).toHaveLength(20);
-  expect(state.unrecoveredCriticalSlots).not.toContainEqual({
+  expect(finalMissing(state)).toHaveLength(20);
+  expect(sourceOnly(state)).toHaveLength(20);
+  expect(finalMissing(state)).not.toContainEqual({
     text: 'Cargo:SIZE:1.0',
     location: 'Left Torso',
     slot: 7,
@@ -195,6 +272,11 @@ it('retains the loader list through browser draft hydration without changing the
   expect(restored.unrecoveredCriticalSlots).toEqual(
     state.unrecoveredCriticalSlots,
   );
+  // 1.2.3a: the hydrated draft can still write its source-only cells back.
+  expect(sourceOnly(state)).toHaveLength(SCARECROW_LOSS.length);
+  expect(restored.bvContext?.sourceOnlySlots).toEqual(
+    state.bvContext?.sourceOnlySlots,
+  );
   expect(getUnitDraftFingerprint(restored)).toBe(before);
 });
 
@@ -208,7 +290,7 @@ const SCARECROW_LIBRARY_LITERAL =
 
 it('keeps pinned draft and source-cell save fingerprints independent of residual entries', () => {
   const state = loader.mapToUnitState(parseUnit(scarecrow), true);
-  expect(state.unrecoveredCriticalSlots).toHaveLength(16);
+  expect(finalMissing(state)).toHaveLength(16);
   expect(getUnitDraftFingerprint(state)).toBe(SCARECROW_DRAFT_LITERAL);
   // The fixture differs from the retained pre-A2 library literal only in
   // twelve native engine cells (A2), the persisted source quirks and
@@ -218,16 +300,26 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
   // native arm actuator tokens (S2), and the stored era (DARK_AGE, not the
   // year's Early Republic) and UNOFFICIAL rules level an unedited save keeps
   // (row 2.2.35). Keep the old literal for receipt compatibility.
-  expect(getUnitLibraryFingerprint(state)).toBe(
+  expect(getUnitLibraryFingerprint(legacyCriticalSlots(state))).toBe(
     scarecrowSourceCells.libraryFingerprint,
   );
-  const changedDiagnostics = { ...state, unrecoveredCriticalSlots: [] };
+  // Preserve the committed receipt. The only difference for a fresh load is
+  // the independently enumerated set of 16 previously empty positions.
+  const expected = JSON.parse(scarecrowSourceCells.libraryFingerprint);
+  for (const { location, slot, text } of SCARECROW_LOSS) {
+    expect(expected.criticalSlots[location][slot]).toBeNull();
+    expected.criticalSlots[location][slot] = text;
+  }
+  const current = stringifyUnitSaveFingerprint(expected);
+  expect(getUnitLibraryFingerprint(state)).toBe(current);
+  const changedDiagnostics = {
+    ...state,
+    unrecoveredCriticalSlots: SCARECROW_LOSS,
+  };
   expect(getUnitDraftFingerprint(changedDiagnostics)).toBe(
     SCARECROW_DRAFT_LITERAL,
   );
-  expect(getUnitLibraryFingerprint(changedDiagnostics)).toBe(
-    scarecrowSourceCells.libraryFingerprint,
-  );
+  expect(getUnitLibraryFingerprint(changedDiagnostics)).toBe(current);
 });
 
 it('pins the unchanged canonical editable snapshot independently of writer bytes', () => {

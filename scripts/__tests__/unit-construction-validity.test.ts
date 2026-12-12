@@ -195,6 +195,33 @@ describe('mech capture consumes the app projection', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
+  // MegaMek 48fcb2f64 MiscType.java:10035-10062 and
+  // TechAdvancement.java:95,691-698,720-731. Both designs predate TSM production.
+  test.each(['advanced/Locust LCT-1L', 'standard/Raven RVN-3X'])(
+    '%s keeps its distributed TSM and passes the introduction check',
+    (model) => {
+      const definition: IRawSerializedUnit = JSON.parse(
+        readFileSync(
+          join(
+            process.cwd(),
+            'public/data/units/battlemechs/3-succession-wars',
+            model + '.json',
+          ),
+          'utf8',
+        ),
+      );
+      const state = new UnitLoaderService().mapToUnitState(definition, true);
+      expect(state.equipment.some((e) => e.equipmentId === 'tsm')).toBe(true);
+      expect(getEquipmentLookupService().getById('tsm')?.introductionYear).toBe(
+        3050,
+      );
+      expect(captureMechValidity(definition, model)).toMatchObject({
+        isValid: true,
+        errors: [],
+      });
+    },
+  );
+
   test('Mixed mode rejects future opposite-tech equipment', () => {
     const result = captureMechValidity(mech, 'mixed.mtf');
     expect(result.isValid).toBe(false);

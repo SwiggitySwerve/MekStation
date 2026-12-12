@@ -56,6 +56,22 @@ export const MAX_HEAT = 30;
  */
 export const ENGINE_HIT_HEAT = 5;
 
+/**
+ * Heat added in the heat phase by engine critical hits.
+ * Single owner for the interactive session and the simulation runner.
+ *
+ * MegaMek 48fcb2f64 Mek.java:2242-2254 (getEngineCritHeat): 5 per engine
+ * critical only while the engine is running (`!isShutDown()`, Mek.java:2247).
+ * HeatResolver.java:363 applies it before the startup/shutdown step, so the
+ * shutdown state is the one held when the heat phase begins.
+ */
+export function getEngineCriticalHeat(
+  engineHits: number,
+  shutdown: boolean,
+): number {
+  return shutdown ? 0 : engineHits * ENGINE_HIT_HEAT;
+}
+
 // =============================================================================
 // To-Hit Penalty Table
 // =============================================================================
@@ -137,8 +153,8 @@ export function getStartupTN(
  *
  * Heat 19-22: TN 4
  * Heat 23-27: TN 6
- * Heat 28-29: TN 8
- * Heat 30+: Automatic explosion (no roll)
+ * Heat 28+:   TN 8 — the standard scale still rolls at 30+; there is no
+ *             automatic explosion (MegaMek 48fcb2f64 HeatResolver.java:805-806).
  */
 export const AMMO_EXPLOSION_TN_TABLE: readonly {
   minHeat: number;
@@ -147,7 +163,15 @@ export const AMMO_EXPLOSION_TN_TABLE: readonly {
 }[] = [
   { minHeat: 19, maxHeat: 22, tn: 4 },
   { minHeat: 23, maxHeat: 27, tn: 6 },
-  { minHeat: 28, maxHeat: 29, tn: 8 },
+  { minHeat: 28, maxHeat: Infinity, tn: 8 },
+];
+
+/**
+ * Optional MaxTech/TacOps heat scale: +2 to the ammunition avoid number at
+ * each of heat 35, 40 and 45 (HeatResolver.java:807-811).
+ */
+export const MAXTECH_AMMO_EXPLOSION_STEP_HEATS: readonly number[] = [
+  35, 40, 45,
 ];
 
 /**
@@ -155,19 +179,22 @@ export const AMMO_EXPLOSION_TN_TABLE: readonly {
  *
  * @param heat - Current heat level
  * @param targetNumberModifier - Heat-check target-number modifier (default 0)
- * @returns TN for 2d6 roll, Infinity for auto-explosion, or 0 for no check needed
+ * @param maxTechHeatScale - Optional MaxTech heat scale is in play
+ * @returns TN for 2d6 roll, or 0 for no check needed
  */
 export function getAmmoExplosionTN(
   heat: number,
   targetNumberModifier: number = 0,
+  maxTechHeatScale: boolean = false,
 ): number {
-  if (heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN) return Infinity; // Auto explode
-  for (const entry of AMMO_EXPLOSION_TN_TABLE) {
-    if (heat >= entry.minHeat && heat <= entry.maxHeat) {
-      return entry.tn + targetNumberModifier;
-    }
-  }
-  return 0; // No check needed
+  const entry = AMMO_EXPLOSION_TN_TABLE.find(
+    (candidate) => heat >= candidate.minHeat && heat <= candidate.maxHeat,
+  );
+  if (!entry) return 0; // No check needed
+  const maxTechSteps = maxTechHeatScale
+    ? MAXTECH_AMMO_EXPLOSION_STEP_HEATS.filter((step) => heat >= step).length
+    : 0;
+  return entry.tn + maxTechSteps * 2 + targetNumberModifier;
 }
 
 // =============================================================================

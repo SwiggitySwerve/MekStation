@@ -11,6 +11,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
+import type { JumpJetType } from '../movementCalculations';
 import type { IStructureWeightContext } from '../structureCalculations';
 
 /**
@@ -27,8 +28,16 @@ export interface MechBuildConfig extends IStructureWeightContext {
   cockpitType: CockpitType;
   heatSinkType: HeatSinkType;
   totalHeatSinks: number;
+  /** Installed jet count or mechanical booster size, excluding wing and underwater MP. */
   jumpMP: number;
+  jumpJetType?: JumpJetType;
+  lamType?: string;
 }
+
+export type StructuralComponents = Omit<
+  MechBuildConfig,
+  'armorType' | 'totalArmorPoints'
+>;
 
 /**
  * Construction step result

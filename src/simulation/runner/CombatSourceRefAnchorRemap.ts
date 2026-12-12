@@ -138,11 +138,11 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L1225-L1317':
     'src/simulation/runner/phases/weaponAttackHitResolution.ts#L145-L356',
   'src/simulation/runner/phases/weaponAttack.ts#L1273-L1302':
-    'src/simulation/runner/phases/weaponAttackShots.ts#L209-L249',
+    'src/simulation/runner/phases/weaponAttackShots.ts#L193-L226',
   'src/simulation/runner/phases/weaponAttack.ts#L141-L166':
     'src/simulation/runner/phases/weaponAttackC3.ts#L51-L68',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L1320':
-    'src/simulation/runner/phases/weaponAttackShots.ts#L123-L285',
+    'src/simulation/runner/phases/weaponAttackShots.ts#L118-L260',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L475':
     'src/simulation/runner/phases/weaponAttackAMSResolution.ts#L42-L119',
   'src/simulation/runner/phases/weaponAttack.ts#L581-L590':

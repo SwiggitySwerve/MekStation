@@ -108,6 +108,8 @@ export function computeSupportVehicleWeight(
   engine: number;
   armor: number;
   fuel: number;
+  armoredComponents: number;
+  exact: number;
   total: number;
 } & ReturnType<typeof computeSupportPayloadWeights> &
   ReturnType<typeof computeSupportTransportWeights> {
@@ -149,6 +151,23 @@ export function computeSupportVehicleWeight(
   const { weapons, ammo, miscEquipment, heatSinks, powerAmplifiers, misc } =
     payload;
   const { controls, carryingSpace } = transport;
+  // TestEntity.java:1011–1032,2065–2067 at 48fcb2f64. Support vehicles
+  // inherit zero armored-component mass. Fuel is added before rounding.
+  const armoredComponents = 0;
+  const exact =
+    engine +
+    structure +
+    controls +
+    heatSinks +
+    armor +
+    misc +
+    miscEquipment +
+    weapons +
+    ammo +
+    powerAmplifiers +
+    carryingSpace +
+    armoredComponents +
+    fuel;
   return {
     ...payload,
     ...transport,
@@ -157,20 +176,8 @@ export function computeSupportVehicleWeight(
     engine,
     armor,
     fuel,
-    total: ceilSupportWeight(
-      engine +
-        structure +
-        controls +
-        heatSinks +
-        armor +
-        misc +
-        miscEquipment +
-        weapons +
-        ammo +
-        powerAmplifiers +
-        carryingSpace +
-        fuel,
-      unit.tonnage,
-    ),
+    armoredComponents,
+    exact,
+    total: ceilSupportWeight(exact, unit.tonnage),
   };
 }

@@ -10,16 +10,13 @@ import {
   type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
+import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
 import {
   calculateTargetingComputerWeight,
   calculateTargetingComputerSlots,
 } from '@/utils/equipment/equipmentListUtils';
-import { calculateDirectFireWeaponTonnage } from '@/utils/equipment/weapons/utilities';
-
-const TARGETING_COMPUTER_IDS = [
-  'targeting-computer',
-  'clan-targeting-computer',
-];
 
 type CalculationContext = Pick<UnitState, 'tonnage' | 'equipment'> &
   Partial<Pick<UnitState, 'configuration'>>;
@@ -30,14 +27,13 @@ export function createCalculatedEquipment(
   state: CalculationContext,
 ): IMountedEquipmentInstance {
   const mounted = createMountedEquipment(item, instanceId);
-  if (!item.variableEquipmentId) return mounted;
+  if (!item.variableEquipmentId)
+    return sizeRoboticControl(mounted, state.tonnage);
   if (
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_IS ||
     item.variableEquipmentId === VARIABLE_EQUIPMENT.TARGETING_COMPUTER_CLAN
   ) {
-    const tonnage = calculateDirectFireWeaponTonnage(
-      state.equipment.map((equipment) => equipment.equipmentId),
-    );
+    const tonnage = targetingComputerBasis(state.equipment);
     return {
       ...mounted,
       weight: calculateTargetingComputerWeight(tonnage, item.techBase),
@@ -64,9 +60,12 @@ export function createCalculatedEquipment(
 export function recalculateTargetingComputers(
   equipment: IMountedEquipmentInstance[],
 ): IMountedEquipmentInstance[] {
-  const directFireTonnage = calculateDirectFireWeaponTonnage(
-    equipment.map((item) => item.equipmentId),
-  );
+  if (
+    !equipment.some((item) => TARGETING_COMPUTER_IDS.includes(item.equipmentId))
+  ) {
+    return equipment;
+  }
+  const directFireTonnage = targetingComputerBasis(equipment);
   return equipment.map((item) =>
     TARGETING_COMPUTER_IDS.includes(item.equipmentId)
       ? {

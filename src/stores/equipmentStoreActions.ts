@@ -74,14 +74,35 @@ export function addMountedEquipment<TEquipment>(
   });
 }
 
-export function removeMountedEquipment<TEquipment>(
+/** Keeps the matching mounts; a kept mount linked to a removed one is unlinked. */
+export function retainMountedEquipment<TEquipment extends object>(
+  equipment: readonly TEquipment[],
+  keep: (equipment: TEquipment) => boolean,
+  selectId: EquipmentIdSelector<TEquipment>,
+): TEquipment[] {
+  const kept = equipment.filter(keep);
+  const removed = new Set(
+    equipment.filter((item) => !keep(item)).map(selectId),
+  );
+  return kept.map((item) =>
+    'linkedAmmoId' in item &&
+    typeof item.linkedAmmoId === 'string' &&
+    removed.has(item.linkedAmmoId)
+      ? { ...item, linkedAmmoId: undefined }
+      : item,
+  );
+}
+
+export function removeMountedEquipment<TEquipment extends object>(
   state: EquipmentListState<TEquipment>,
   instanceId: string,
   selectId: EquipmentIdSelector<TEquipment>,
 ): EquipmentMutationPatch<TEquipment> {
   return modifiedPatch({
-    equipment: state.equipment.filter(
+    equipment: retainMountedEquipment(
+      state.equipment,
       (equipment) => selectId(equipment) !== instanceId,
+      selectId,
     ),
   });
 }

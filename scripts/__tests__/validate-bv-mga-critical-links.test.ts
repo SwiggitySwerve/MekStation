@@ -118,7 +118,9 @@ it.each<[number, number[]]>([
   },
 );
 
-it('retains the Mech closed gun-name policy rather than widening it', () => {
+// MekFileParser.java:909-910,933-934 at 48fcb2f64 links matching racks.
+// The saved catalog id and the native name describe the same installation.
+it('links a saved catalog gun id to its matching array', () => {
   const source = {
     ...unit,
     equipment: [{ id: 'clmga', location: 'LEFT_ARM' }],
@@ -133,5 +135,7 @@ it('retains the Mech closed gun-name policy rather than widening it', () => {
     },
   ];
   applyWeaponPostScanModifiers(source, scanCrits(source), weapons, false);
-  expect(weapons).toHaveLength(1);
+  expect(weapons.filter((w) => w.id === 'mga-bonus').map((w) => w.bv)).toEqual([
+    3.35,
+  ]);
 });

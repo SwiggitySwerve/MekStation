@@ -10,6 +10,8 @@ import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
+import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
 import {
   createUnitLibrarySaveReceipt,
   isUnitDraftModified,
@@ -28,6 +30,8 @@ import {
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
+import { SourceEquipmentRowConflict } from '@/utils/serialization/CustomUnitSerializer.smallUnitMounts';
+import { SourceSlotConflict } from '@/utils/serialization/CustomUnitSerializer.sourceCells';
 
 import {
   getLibrarySaveDisabledReason,
@@ -127,6 +131,22 @@ export function getLibrarySaveTarget(
   }
 
   const state = store.getState();
+  if (
+    'unrecoveredCriticalSlots' in state &&
+    state.unrecoveredCriticalSlots?.some(
+      (entry) =>
+        classifyCriticalSlotNoticeEntry(entry, state.bvContext?.source)
+          .subkind === CriticalSlotEntrySubkind.TSM,
+    )
+  ) {
+    return {
+      kind: 'refused',
+      // Also reached by drafts written before myomer recovery: a fresh catalog
+      // open installs it, so reopening is the recovery route.
+      reason:
+        'Saving would drop Triple Strength Myomer. Your draft remains open. Reopen the original design from your library or the catalog in a new tab. If the new tab shows no myomer loss, reapply your edits there.',
+    };
+  }
   return {
     kind: 'ready',
     store,
@@ -139,13 +159,19 @@ export function getLibrarySaveTarget(
 export function getLibrarySaveReadiness(
   tabId: string,
   unitType: UnitType | undefined,
-): { readonly isValid: boolean; readonly errorCount: number } {
+): {
+  readonly isValid: boolean;
+  readonly errorCount: number;
+  readonly blockedReason?: string;
+} {
   const state = getLibrarySaveStore(tabId, unitType)?.getState();
   if (!state) return { isValid: false, errorCount: 1 };
   try {
     serializeCustomLibraryState(state);
     return { isValid: true, errorCount: 0 };
   } catch (error) {
+    if (error instanceof SourceEquipmentRowConflict)
+      return { isValid: false, errorCount: 1, blockedReason: error.message };
     logger.warn('Native library payload is not ready to save', error);
     return { isValid: false, errorCount: 1 };
   }
@@ -318,6 +344,11 @@ export async function saveUnitToLibrary(request: {
       stillSaved: () => targetStillOpen() && contentStillSaved(),
     };
   } catch (error) {
+    if (
+      error instanceof SourceSlotConflict ||
+      error instanceof SourceEquipmentRowConflict
+    )
+      return { kind: 'refused', reason: error.message };
     const errorMessage =
       error instanceof Error ? error.message : 'Unknown save error';
     logger.error('Failed to save unit:', errorMessage);

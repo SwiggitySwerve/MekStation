@@ -6,6 +6,8 @@
  * @spec openspec/specs/serialization-formats/spec.md
  */
 
+import { createSourceMountLinkWriter } from '@/services/units/unitLoaderService/mountInstanceId';
+
 import { IBattleMech } from '../../types/unit/BattleMechInterfaces';
 import {
   ISerializedUnitEnvelope,
@@ -42,6 +44,10 @@ const APPLICATION_VERSION = '1.0.0';
  */
 export function serializeUnit(unit: IBattleMech): ISerializationResult {
   try {
+    const writeLink = createSourceMountLinkWriter(
+      unit.equipment,
+      (mount) => mount.id,
+    );
     const serialized: ISerializedUnit = {
       id: unit.id,
       chassis: unit.metadata.chassis,
@@ -100,7 +106,7 @@ export function serializeUnit(unit: IBattleMech): ISerializationResult {
         location: eq.location,
         slots: eq.slots,
         isRearMounted: eq.isRearMounted || undefined,
-        linkedAmmo: eq.linkedAmmoId,
+        linkedAmmo: writeLink(eq.linkedAmmoId),
       })),
       criticalSlots: unit.criticalSlots.reduce(
         (acc, cs) => {

@@ -9,6 +9,7 @@ import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import {
+  chargeAttackerHitArc,
   determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
   type IPhysicalAttackResult,
@@ -75,15 +76,19 @@ function appendTargetPhysicalDamageEvents(
     : [result.targetDamage];
 
   let currentSession = options.session;
-  for (const clusterDamage of clusters) {
-    const clusterIndex = clusters.indexOf(clusterDamage);
+  for (const [clusterIndex, clusterDamage] of clusters.entries()) {
     const clusterHitLocation =
       clusterIndex === 0
         ? result.hitLocation
         : determinePhysicalHitLocation(
-            payload.attackType === 'kick' ? 'kick' : 'punch',
+            result.hitTable ??
+              (payload.attackType === 'kick' ? 'kick' : 'punch'),
             options.d6Roller,
-            { isTripod: targetState.isTripod },
+            {
+              isTripod: targetState.isTripod,
+              isQuad: targetState.isQuad,
+              arc: result.hitArc,
+            },
           );
 
     currentSession = appendDamageAppliedEvents({
@@ -91,7 +96,9 @@ function appendTargetPhysicalDamageEvents(
       turn: options.turn,
       unitId: payload.targetId,
       damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(targetState),
+        buildDamageStateFromUnit(
+          currentSession.currentState.units[payload.targetId],
+        ),
         clusterHitLocation as CombatLocation,
         clusterDamage,
       ),
@@ -133,22 +140,19 @@ function appendDfaAttackerLegDamageEvents(
   if (
     !result.hit ||
     payload.attackType !== 'dfa' ||
-    result.attackerLegDamagePerLeg <= 0
+    result.attackerDamage <= 0
   ) {
     return options.session;
   }
 
   let currentSession = options.session;
-  const legClusters = splitPhysicalDamageIntoClusters(
-    result.attackerLegDamagePerLeg * 2,
-  );
+  const legClusters = splitPhysicalDamageIntoClusters(result.attackerDamage);
 
-  legClusters.forEach((clusterDamage, clusterIndex) => {
-    const leg = determineDfaAttackerLegLocation(
-      clusterIndex,
-      options.d6Roller,
-      options.attackerState.isTripod,
-    );
+  legClusters.forEach((clusterDamage) => {
+    const leg = determineDfaAttackerLegLocation(options.d6Roller, {
+      isTripod: options.attackerState.isTripod,
+      isQuad: options.attackerState.isQuad,
+    });
 
     currentSession = appendDamageAppliedEvents({
       session: currentSession,
@@ -183,6 +187,7 @@ function appendChargeAttackerDamageEvents(
   const attackerClusters = splitPhysicalDamageIntoClusters(
     result.attackerDamage,
   );
+  const arc = chargeAttackerHitArc(options.attackerState, options.targetState);
   for (const clusterDamage of attackerClusters) {
     currentSession = appendDamageAppliedEvents({
       session: currentSession,
@@ -193,8 +198,13 @@ function appendChargeAttackerDamageEvents(
           currentSession.currentState.units[payload.attackerId],
         ),
         determinePhysicalHitLocation(
-          'punch',
+          result.hitTable ?? 'punch',
           options.d6Roller,
+          {
+            arc,
+            isTripod: options.attackerState.isTripod,
+            isQuad: options.attackerState.isQuad,
+          },
         ) as CombatLocation,
         clusterDamage,
       ),

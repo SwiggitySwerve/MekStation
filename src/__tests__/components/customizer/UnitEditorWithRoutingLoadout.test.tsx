@@ -20,6 +20,30 @@ const laser = {
   introductionYear: 2300,
 };
 
+test('computer compatibility follows the installed mount, including ammo aliases', () => {
+  const store = createNewUnitStore({
+    name: 'Computer eligibility',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  const add = store.getState().addEquipment;
+  add(laser);
+  add({ ...laser, category: EquipmentCategory.AMMUNITION });
+  add({
+    ...laser,
+    id: 'machine-gun',
+    category: EquipmentCategory.BALLISTIC_WEAPON,
+  });
+  const { result } = renderHook(() =>
+    useUnitEditorLoadout({ ...store.getState(), unitId: store.getState().id }),
+  );
+  expect(
+    result.current.loadoutEquipment.map(
+      (item) => item.targetingComputerCompatible,
+    ),
+  ).toEqual([true, false, false]);
+});
+
 test.each([
   [CockpitType.SMALL, 4],
   [CockpitType.TORSO_MOUNTED, 2],

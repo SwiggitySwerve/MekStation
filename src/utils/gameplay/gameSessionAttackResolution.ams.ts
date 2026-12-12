@@ -14,7 +14,8 @@ import {
   damageForProjectiles,
   isMissileClusterWeapon,
   isStreakWeapon,
-  lookupClusterHits,
+  rollClusterParts,
+  countClusterHits,
   missileRackSize,
 } from './clusterWeapons';
 import { type DiceRoller } from './diceTypes';
@@ -24,6 +25,7 @@ import {
   createAMSInterceptionEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { missileHitModifier } from './missileGuidance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 
 const PLAYTEST_3_AMS_OPTIONAL_RULES = new Set([
@@ -95,6 +97,7 @@ function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
 }
 
 export function resolveSelectedAMSCluster(input: {
+  readonly clusterModifier?: number;
   readonly session: IGameSession;
   readonly payload: IAttackDeclaredPayload;
   readonly weaponId: string;
@@ -134,16 +137,28 @@ export function resolveSelectedAMSCluster(input: {
   if (rackSize === undefined) return undefined;
 
   const streakClusterRoll = isStreakMissile(input.weaponId, input.weaponName);
-  const clusterDice = streakClusterRoll
-    ? ([11] as const)
-    : diceRollToArray(input.diceRoller());
-  const clusterRoll = clusterDice.reduce((sum, die) => sum + die, 0);
+  const clusterDice: number[] = [];
+  const parts = rollClusterParts(rackSize, () => {
+    const dice = streakClusterRoll ? [11] : diceRollToArray(input.diceRoller());
+    clusterDice.push(...dice);
+    return dice.reduce((sum, die) => sum + die, 0);
+  });
+  const clusterRoll = parts[0].roll;
+  const guidance = streakClusterRoll
+    ? 0
+    : (input.clusterModifier ?? missileHitModifier(input.weaponId, {}));
   const incomingProjectiles = streakClusterRoll
     ? rackSize
-    : lookupClusterHits(clusterRoll, rackSize);
+    : countClusterHits(parts, guidance);
   const clusterModifier = -4;
-  const modifiedClusterRoll = Math.max(2, clusterRoll + clusterModifier);
-  const projectilesRemaining = lookupClusterHits(modifiedClusterRoll, rackSize);
+  const modifiedClusterRoll = Math.max(
+    2,
+    clusterRoll + guidance + clusterModifier,
+  );
+  const projectilesRemaining = countClusterHits(
+    parts,
+    guidance + clusterModifier,
+  );
   const ammoConsumed = isEnergyWeapon(selectedMount.weaponName) ? 0 : 1;
   let currentSession = input.session;
   let ammoBinId: string | undefined;
@@ -217,6 +232,7 @@ export function resolveSelectedAMSCluster(input: {
  * missiles. Streak lands every missile on a hit and rolls nothing.
  */
 export function resolveMissileClusterDamage(input: {
+  readonly clusterModifier?: number;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
@@ -235,6 +251,9 @@ export function resolveMissileClusterDamage(input: {
   return damageForProjectiles(
     input.damage,
     rackSize,
-    lookupClusterHits(input.diceRoller().total, rackSize),
+    countClusterHits(
+      rollClusterParts(rackSize, () => input.diceRoller().total),
+      input.clusterModifier ?? missileHitModifier(input.weaponId, {}),
+    ),
   );
 }

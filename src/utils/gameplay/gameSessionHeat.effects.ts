@@ -3,14 +3,12 @@ import {
   getMaxTechPilotHeatDamageAvoidTN,
   getPilotHeatDamage,
   getShutdownTN,
-  HEAT_THRESHOLDS,
 } from '@/constants/heat';
 import {
   GamePhase,
   IAmmoSlotState,
   IGameEvent,
   IGameSession,
-  PSRTrigger,
 } from '@/types/gameplay';
 
 import type {
@@ -35,9 +33,11 @@ import { appendHeatAmmoExplosionEvents } from './gameSessionHeat.ammoExplosion';
 import { emitHeatCriticalEvents } from './gameSessionHeat.criticalEvents';
 import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
 import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
+import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
 import {
   canAttemptHeatStartup,
   canRollHeatStartup,
+  getHeatShutdownCheck,
   getHeatStartupShutdownAction,
 } from './shutdownStartup';
 import { hasSPA } from './spaModifiers';
@@ -83,6 +83,7 @@ function appendReactorShutdownPsr(
   session: IGameSession,
   context: HeatPhaseUnitContext,
 ): IGameSession {
+  const psr = createShutdownPSR(context.unitId);
   return appendEvent(
     session,
     createPSRTriggeredEvent(
@@ -91,11 +92,11 @@ function appendReactorShutdownPsr(
       context.turn,
       GamePhase.Heat,
       context.unitId,
-      'Reactor shutdown',
-      0,
-      'heat_shutdown',
+      psr.reason,
+      psr.additionalModifier,
+      psr.triggerSource,
       context.unit.piloting,
-      PSRTrigger.Shutdown,
+      psr.reasonCode,
     ),
   );
 }
@@ -105,7 +106,11 @@ function appendShutdownCheckEvents(
   context: HeatPhaseUnitContext,
   finalHeat: number,
 ): IGameSession {
-  if (finalHeat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN) {
+  const check = getHeatShutdownCheck(
+    session.currentState.units[context.unitId],
+    finalHeat,
+  );
+  if (check !== 'roll') {
     const shutdownSession = appendEvent(
       session,
       createShutdownCheckEvent(
@@ -120,7 +125,9 @@ function appendShutdownCheckEvents(
         true,
       ),
     );
-    return appendReactorShutdownPsr(shutdownSession, context);
+    return check === 'automatic'
+      ? appendReactorShutdownPsr(shutdownSession, context)
+      : shutdownSession;
   }
 
   const shutdownTN = getShutdownTN(
@@ -165,10 +172,12 @@ function appendHeatAmmoExplosionIfTriggered(
   session: IGameSession,
   context: HeatPhaseUnitContext,
   finalHeat: number,
+  maxTechHeatScale: boolean,
 ): IGameSession {
   const ammoExplosionTN = getAmmoExplosionTN(
     finalHeat,
     context.hotDogTargetNumberModifier,
+    maxTechHeatScale,
   );
   if (ammoExplosionTN <= 0) {
     return session;
@@ -182,15 +191,6 @@ function appendHeatAmmoExplosionIfTriggered(
   const explosiveBin = firstExplosiveAmmoBin(unitAmmoState);
   if (!explosiveBin) {
     return session;
-  }
-
-  if (ammoExplosionTN === Infinity) {
-    return appendHeatAmmoExplosionEvents(
-      session,
-      context.unitId,
-      explosiveBin,
-      context.diceRoller,
-    );
   }
 
   const ammoRoll = context.diceRoller();
@@ -363,6 +363,7 @@ export function resolveHeatForUnit(
     currentSession,
     context,
     finalHeat,
+    heatCriticalContext.enabled,
   );
   currentSession = appendPilotHeatDamageIfNeeded(
     currentSession,

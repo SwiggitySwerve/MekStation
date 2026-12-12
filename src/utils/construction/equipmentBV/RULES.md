@@ -355,7 +355,12 @@ canonical MGA caliber. This includes the three IS records `ismga-registry`,
 `islmga-registry`, `ishmga-registry` in `official/weapons/java-registry.json`.
 There are no Clan MGA records in that registry file; the Clan catalog identities
 are `mga`, `lmga`, `hmga`. Arbitrary aliases that only resolve to those records
-do not gain admission. Caliber and linked-gun arithmetic keep their existing owners.
+do not gain admission. For a gun with an exact catalog ID, its native ammo
+group or its catalog name supplies the caliber. At MegaMek 48fcb2f64,
+`MekFileParser.java:909-910,933-934` links matching rack sizes across tech
+bases. The ammunition cap uses the same caliber before stripping tech
+prefixes from registry IDs. This keeps the native group through a save
+(48fcb2f64, `BVCalculator.java:1189-1242`).
 
 Mech front/rear weighting excludes arms through `isArmLoc`, which composes the
 loader's `mapMechLocation` with the construction `isArmLocation` predicate.

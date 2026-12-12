@@ -11,6 +11,7 @@ import { createNewUnitStore } from '@/stores/useUnitStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -130,6 +131,29 @@ describe('getLibrarySaveReadiness', () => {
 });
 
 describe('saveUnitToLibrary', () => {
+  it.each([undefined, 'custom-existing'])(
+    'refuses a write that would discard unresolved myomer cells (target %s)',
+    async (overwriteId) => {
+      const store = mechStore();
+      store.setState({
+        unrecoveredCriticalSlots: [
+          {
+            text: 'Triple Strength Myomer',
+            location: MechLocation.LEFT_TORSO,
+            slot: 0,
+          },
+        ],
+      });
+      mockGetUnitStore.mockReturnValue(store);
+      await expect(save(overwriteId)).resolves.toEqual({
+        kind: 'refused',
+        reason: expect.stringContaining('Triple Strength Myomer'),
+      });
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(mockSave).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     [
       'no tab',

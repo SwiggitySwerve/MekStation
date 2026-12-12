@@ -141,6 +141,7 @@ export function mapProtoMechDefinitionToState(
   });
   const equipment = [...(definition.equipment ?? [])].map((item, index) => ({
     id: `${state.id}-${index}`,
+    sourceRow: index,
     equipmentId: item.name ?? item.id,
     name: item.name ?? item.id,
     location:
@@ -262,6 +263,7 @@ export function mapBattleArmorDefinitionToState(
   };
   const equipment = [...(definition.equipment ?? [])].map((item, index) => ({
     id: `${state.id}-${index}`,
+    sourceRow: index,
     equipmentId: [
       item.name ?? item.id,
       ...(item.isDWPMounted ? ['DWP'] : []),

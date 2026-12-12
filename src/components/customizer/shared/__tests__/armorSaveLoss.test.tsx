@@ -167,7 +167,7 @@ function openSource(
 }
 
 it.each(cases)(
-  'warns and requires confirmation before %s armor is lost',
+  'explains the editor fallback and preserves %s armor without a loss prompt',
   async (type, file) => {
     const { store, source, onSave, openSaveDialog } = open(file);
     const before = store.getState();
@@ -183,17 +183,15 @@ it.each(cases)(
     const draft = getUnitDraftFingerprint(before),
       library = getUnitLibraryFingerprint(before);
     const warnings = screen.getAllByRole('note', {
-      name: 'Armor configuration lost on save',
+      name: 'Source armor kept read-only',
     });
     expect(warnings).toHaveLength(1);
     for (const warning of warnings) {
       expect(warning).toHaveTextContent(
-        `Armor type ${type} is not kept; this design is shown and will be saved with Standard armor, so its displayed weight and BV may differ from the original.`,
+        `The editor shows Standard armor. Saving keeps ${type} unless you change the armor type.`,
       );
       expect(warning).toHaveTextContent(
-        type === 'PATCHWORK'
-          ? 'BV can change after saving and reopening.'
-          : 'Effect on the unit not established.',
+        'Displayed weight and BV may differ from the original.',
       );
     }
     if (type === 'PATCHWORK') {
@@ -222,25 +220,16 @@ it.each(cases)(
     }
     openSaveDialog();
     expect(
-      screen.getAllByRole('note', {
-        name: 'Armor configuration lost on save',
-      }),
-    ).toHaveLength(2);
+      screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
+    ).toBeNull();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Save with armor loss?' }),
-    ).toBeVisible();
-    expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(store.getState()).toBe(before);
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1);
     expect(getUnitDraftFingerprint(store.getState())).toBe(draft);
     expect(getUnitLibraryFingerprint(store.getState())).toBe(library);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
-    expect(onSave).toHaveBeenCalledTimes(1);
     const saved = serializeCustomUnitState(before, {
       id: 'armor-roundtrip',
       chassis: before.chassis,
@@ -265,7 +254,7 @@ it('shows no armor warning or confirmation for supported Standard armor', async 
     '3-succession-wars/standard/King Crab KGC-0000',
   );
   expect(
-    screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
+    screen.queryByRole('note', { name: 'Source armor kept read-only' }),
   ).toBeNull();
   openSaveDialog();
   await waitFor(() =>
@@ -276,13 +265,22 @@ it('shows no armor warning or confirmation for supported Standard armor', async 
   expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
 });
 
-it('Striker STC-2L keeps armor loss beside the exact marker consequence on open and save', async () => {
+it('Striker STC-2L distinguishes the armor warning from its six preserved markers', async () => {
   const { store, source, onSave, openSaveDialog } = open(
     '6-dark-age/experimental/Striker STC-2L',
   );
   expect(source.id).toBe('striker-stc-2l');
   expect(source.armor?.type).toBe('HEAT_DISSIPATING');
-  expect(store.getState().unrecoveredCriticalSlots).toEqual([
+  expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
+  expect(
+    store
+      .getState()
+      .bvContext?.sourceOnlySlots?.map(({ text, location, slot }) => ({
+        text,
+        location,
+        slot,
+      })),
+  ).toEqual([
     { text: 'IS Heat-Dissipating', location: 'Left Torso', slot: 3 },
     { text: 'IS Heat-Dissipating', location: 'Left Torso', slot: 4 },
     { text: 'IS Heat-Dissipating', location: 'Left Torso', slot: 5 },
@@ -290,42 +288,37 @@ it('Striker STC-2L keeps armor loss beside the exact marker consequence on open 
     { text: 'IS Heat-Dissipating', location: 'Right Torso', slot: 5 },
     { text: 'IS Heat-Dissipating', location: 'Right Torso', slot: 6 },
   ]);
-  function expectBothConsequences(container: HTMLElement) {
+  function expectArmorWarningOnly(container: HTMLElement) {
     const scope = within(container);
     const armor = scope.getByRole('note', {
-      name: 'Armor configuration lost on save',
+      name: 'Source armor kept read-only',
     });
     expect(
       within(armor).getByText(
-        'Armor type HEAT_DISSIPATING is not kept; this design is shown and will be saved with Standard armor, so its displayed weight and BV may differ from the original.',
+        'The editor shows Standard armor. Saving keeps HEAT_DISSIPATING unless you change the armor type.',
         { exact: true },
       ),
     ).toBeVisible();
-    const markers = scope.getByRole('note', {
-      name: 'Critical-slot entries lost on save',
-    });
     expect(
-      within(markers).getByText(
-        'These structure and armor placement slots are not kept when you save. Weight, BV and validity are not affected, and the record sheet does not list them before or after saving.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    expect(within(markers).getAllByRole('listitem')).toHaveLength(6);
+      scope.queryByRole('note', { name: 'Critical-slot entries lost on save' }),
+    ).toBeNull();
   }
+  const markers = screen.getByRole('note', {
+    name: 'Source placements kept read-only',
+  });
+  expect(within(markers).getAllByRole('listitem')).toHaveLength(6);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expectBothConsequences(document.body);
+  expectArmorWarningOnly(document.body);
   expect(onSave).not.toHaveBeenCalled();
   openSaveDialog();
-  expectBothConsequences(screen.getByRole('dialog', { name: 'Save Unit' }));
+  expect(
+    screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
+  ).toBeNull();
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  expectBothConsequences(
-    screen.getByRole('dialog', { name: 'Save with armor loss?' }),
-  );
-  expect(screen.getByRole('button', { name: 'Save anyway' })).toBeVisible();
-  expect(onSave).not.toHaveBeenCalled();
+  expect(onSave).toHaveBeenCalledTimes(1);
 });
 
 it('keeps Patchwork source identity and per-location types through save/reopen', () => {
@@ -362,11 +355,11 @@ it('updates the warning when the user selects a different supported armor type',
     '1-age-of-war/experimental/Gladiator GLD-1R',
   );
   expect(
-    screen.getAllByRole('note', { name: 'Armor configuration lost on save' }),
+    screen.getAllByRole('note', { name: 'Source armor kept read-only' }),
   ).toHaveLength(1);
   act(() => store.getState().setArmorType(ArmorTypeEnum.REACTIVE));
   expect(
-    screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
+    screen.queryByRole('note', { name: 'Source armor kept read-only' }),
   ).toBeNull();
   openSaveDialog();
   await waitFor(() =>
@@ -418,9 +411,9 @@ it.each([['Heavy Industrial', 'HEAVY_INDUSTRIAL']] as const)(
     expect(store.getState().armorType).toBe(ArmorTypeEnum.STANDARD);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(
-      screen.getByRole('note', { name: 'Armor configuration lost on save' }),
+      screen.getByRole('note', { name: 'Source armor kept read-only' }),
     ).toHaveTextContent(
-      `Armor type ${type} is not kept; this design is shown and will be saved with Standard armor, so its displayed weight and BV may differ from the original.`,
+      `The editor shows Standard armor. Saving keeps ${type} unless you change the armor type.`,
     );
     expect(onSave).not.toHaveBeenCalled();
     openSaveDialog();
@@ -428,7 +421,7 @@ it.each([['Heavy Industrial', 'HEAVY_INDUSTRIAL']] as const)(
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('button', { name: 'Save anyway' })).toBeVisible();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1);
   },
 );

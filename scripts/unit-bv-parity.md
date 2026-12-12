@@ -358,8 +358,12 @@ the row (`unavailable`):
   `computeNativeTankWeight` breakdown. Engine, structure, controls, heat sinks,
   armor, power amplifiers and carrying space map one-to-one; `getWeightMisc` is
   turret + secondary turret + lift; total is tonnage minus remaining.
-- Everything else (VTOL, support vehicles, BattleArmor, ProtoMech, infantry,
-  aerospace, capital) has no additive local weight seam on main. BattleArmor's
+- ProtoMech (BLK) uses `computeProtoWeightBreakdown` once per unit. Engine,
+  structure, controls, armor and cooling map directly. The remaining Java
+  terms, including `getWeightMisc`, form the group compared with the mount sum.
+  An incomplete breakdown reports the unresolved inputs and omits the group
+  and both totals. The known minimum never stands in for a complete mass.
+- BattleArmor, infantry, aerospace and capital still have gaps. BattleArmor's
   `computeTrooperMass` takes editor-model mounts with `massKg` that no
   BLK-source adapter builds; `aerospaceSourceWeight` is a mass bound. Their
   terms report as `missing-local` and feed the follow-up seam lanes.
@@ -414,17 +418,18 @@ carries an exporter `status` is `reference-invalid`, never a zero.
 
 Local sources, all existing owners:
 
-- `weightExact`: the W1 total (BattleMech editor projection, Tank native weight).
+- `weightExact`: the W1 total, including ProtoMech mass before final rounding.
 - `weightDesign`: the editor state tonnage (BattleMech) or the handler unit
   tonnage (BLK families with a handler).
 - `armorPoints`: `getTotalAllocatedArmor` over the editor allocation
   (BattleMech) or the handler `totalArmorPoints` (vehicle, aerospace, capital).
-- `criticalSlots`: the sum of `getLocationSlotCount` over the configuration's
-  locations (BattleMech only).
-- `weightRounded`: no local owner. The validators compare the unrounded sum
-  (`WeightOverflowValidation.ts:54`, `AbstractUnitTypeHandler.ts:353`), and
-  `ceilToHalfTon` exists per component only; the script never derives it.
-- BattleArmor, infantry and ProtoMech handlers expose none of the five.
+- `criticalSlots` uses the BattleMech configuration's location counts or
+  `PROTO_CRITICAL_SLOT_COUNT`. ProtoMech slots include the Body display slot.
+- `weightRounded` uses a family's separately reported rounded total where
+  available. The ProtoMech owner rounds to the nearest kilogram.
+- ProtoMech design weight and armor points use `weightPerUnit` and
+  `getProtoArmorPoints`. The comparison covers an individual unit.
+- BattleArmor and infantry handlers expose none of the five.
 
 ### Settings (per cell)
 
@@ -525,20 +530,16 @@ source loading, catalog data or persistence.
 W1 also captures SupportTank, LargeSupportTank and SupportVTOL sources through
 `SupportVehicleUnitHandler` and `computeSupportVehicleWeight`. It passes
 `createSupportRegistryMass(unit.techBase)`, exactly as the handler does, so raw
-BLK launcher names use the same registry masses. Combat VTOL remains unavailable.
+BLK launcher names use the same registry masses.
 
 The adapter copies the owner's typed engine, structure, controls, heat sinks,
 armor, misc, misc equipment, weapons, ammo, power amplifiers, carrying space and
 fuel fields to the Java additive keys. Support fuel maps to `getFuelTonnage`.
-The total is the owner's `total`; no nominal weight or reference value supplies
-an absent result. Numeric-field coverage is checked against the public output,
-without making added owner fields a compile-time incompatibility.
-
-`getArmoredComponentWeight` has no typed support output. It stays absent and
-`missing-local`, with its reason in `local.gaps`, even when Java reports zero.
-The owner's `unresolved` inputs are retained verbatim in `local.unresolved`;
-the adapter does not interpret diagnostic names. Capturing these terms does not
-establish complete support weight parity: rows remain incomplete or different.
+The additive comparison reads the owner's `exact` sum, including fuel. The
+quantity comparison reads the rounded `total` separately. Support vehicles
+inherit zero armored-component mass (MegaMek `48fcb2f64`, TestEntity.java:1011–1032,
+2065–2067 and TestSupportVehicle.java:768–774). The adapter preserves the
+owner's `unresolved` inputs verbatim in `local.unresolved`.
 
 ## Combat VTOL weight capture (G1b)
 

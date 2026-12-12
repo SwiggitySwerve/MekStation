@@ -8,6 +8,7 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { calculateFiringArc } from './firingArc';
 import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
 import {
@@ -25,6 +26,7 @@ import {
   type IPhysicalAttackInput,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { waterDepthAtPosition } from './waterDepth';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -93,6 +95,11 @@ function buildWaterFields(
     isUnderwater:
       (context.isUnderwater ?? false) || (targetContext?.isUnderwater ?? false),
     attackerWaterDepth: resolveAttackerWaterDepth(context, grid, attackerState),
+    targetWaterDepth:
+      targetContext?.attackerWaterDepth ??
+      (grid && options.targetState
+        ? waterDepthAtPosition(grid, options.targetState.position)
+        : undefined),
   };
 }
 
@@ -159,6 +166,16 @@ function buildTargetStateFields(
     targetUnitType:
       context.targetUnitType ?? targetState?.unitType ?? targetUnit?.unitType,
     targetIsTripod: targetState?.isTripod ?? targetUnit?.isTripod,
+    attackerHeight: physicalAttackUnitHeight(options.attackerState),
+    targetHeight: physicalAttackUnitHeight(options.targetState),
+    targetIsQuad: targetState?.isQuad ?? targetUnit?.isQuad,
+    targetHitArc: targetState
+      ? calculateFiringArc(
+          attackerState.position,
+          targetState.position,
+          targetState.facing,
+        )
+      : undefined,
     targetPilotingSkill: targetState?.piloting,
     targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,

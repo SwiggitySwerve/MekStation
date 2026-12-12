@@ -340,6 +340,26 @@ describe('CalculationService', () => {
       },
     );
 
+    // MegaMek 48fcb2f64 Engine.java:480-494, TestMek.java:276-291,
+    // MiscType.java:6959-6962. Hold the engine fixed to isolate sink mass.
+    it.each([
+      [EngineType.STANDARD, HeatSinkType.SINGLE, 12, 2],
+      [EngineType.STANDARD, HeatSinkType.COMPACT, 12, 3],
+      ['FISSION', 'COMPACT', 7, 3],
+      ['FUEL_CELL', HeatSinkType.SINGLE, 3, 2],
+      ['ICE', HeatSinkType.SINGLE, 3, 3],
+      [EngineType.ICE, HeatSinkType.COMPACT, 3, 4.5],
+    ] as const)(
+      'charges %s for %s sinks at count %i',
+      (engineType, heatSinkType, count, tons) => {
+        const weight = (heatSinkCount: number) =>
+          service.calculateTotals(
+            createTestMech({ engineType, heatSinkType, heatSinkCount }),
+          ).totalWeight;
+        expect(weight(count) - weight(0)).toBe(tons);
+      },
+    );
+
     // Rating 300: base 3 t; XL /2, Compact x1.5, Heavy-Duty/Superheavy x2, None 0
     // (MegaMek 48fcb2f64 TestMek.java:249-263).
     it.each([

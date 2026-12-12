@@ -89,7 +89,7 @@ export function setProtoArmorEquipment(
     retained.push(
       existing
         ? { ...existing, location: ProtoMechLocation.TORSO }
-        : { id: instanceId, ...PROTO_EDP_MOUNT },
+        : { id: instanceId, sourceRow: null, ...PROTO_EDP_MOUNT },
     );
   }
   return retained;

@@ -7,6 +7,7 @@ import {
 import { ENGINE_DEFINITIONS } from '@/types/construction/EngineType';
 import { GYRO_DEFINITIONS } from '@/types/construction/GyroType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';
+import { getEnhancementPrototypeYear } from '@/types/construction/MovementEnhancement';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -41,7 +42,12 @@ export function getMechComponentIntroductionDates(
       continue;
     // A single-tech unit asks for its own date side (:1500-1503).
     if (!mixed && equipment.techBase !== unit.techBase) continue;
-    components.push(equipment);
+    components.push({
+      name: equipment.name,
+      introductionYear:
+        getEnhancementPrototypeYear(equipment.id, equipment.techBase) ??
+        equipment.introductionYear,
+    });
   }
   const cockpit = COCKPIT_DEFINITIONS.find((e) => e.type === unit.cockpitType);
   if (cockpit)

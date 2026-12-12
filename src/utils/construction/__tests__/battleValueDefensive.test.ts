@@ -213,15 +213,15 @@ describe('calculateDefensiveBV — Blue Shield bonus', () => {
 });
 
 describe('calculateDefensiveBV — UMU MP and BAR', () => {
-  it('uses max(jumpMP, umuMP) for TMM calculation', () => {
-    // run 4 → TMM 1; jump 0, umu 6 → jump TMM = 2+1 = 3 ⇒ factor 1.3
+  it('does not give underwater movement the jump bonus', () => {
+    // Run 4 gives 1. Underwater 6 gives 2. BVCalculator.java:678-687.
     const result = calculateDefensiveBV({
       ...baseConfig,
       runMP: 4,
       jumpMP: 0,
       umuMP: 6,
     });
-    expect(result.defensiveFactor).toBe(1.3);
+    expect(result.defensiveFactor).toBe(1.2);
   });
 
   it('honors a non-default BAR value (lower armor effectiveness)', () => {

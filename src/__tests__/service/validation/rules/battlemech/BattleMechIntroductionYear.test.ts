@@ -55,6 +55,49 @@ function check(overrides: Partial<DateUnit>, campaignYear?: number) {
 
 // MegaMek 48fcb2f64 TestEntity.java:1471-1622; no chassis-name exceptions.
 describe('BattleMech component introduction years', () => {
+  // MiscType.java:10059-10060 and TechAdvancement.java:95,691-698,720-731
+  // put the approximate 3028 prototype at 3023. TestEntity.java:1620-1622
+  // then applies its own five-year tolerance.
+  it.each([
+    [3017, false],
+    [3018, true],
+  ] as const)('checks TSM against the validation year %i', (year, valid) => {
+    const tsm = {
+      ...mace,
+      id: 'tsm',
+      name: 'Triple Strength Myomer',
+      category: EquipmentCategory.MISC_EQUIPMENT,
+      introductionYear: 3050,
+    };
+    const result = check(withEquipment(tsm), year);
+    expect(result.isValid).toBe(valid);
+    if (!valid) {
+      const rule = result.results.find(
+        (entry) => entry.ruleId === 'VAL-BM-011',
+      );
+      expect(rule?.errors).toContainEqual(
+        expect.objectContaining({
+          message: 'Triple Strength Myomer has intro date of 3023',
+        }),
+      );
+    }
+    expect(tsm.introductionYear).toBe(3050);
+  });
+
+  it.each([
+    ['industrial-tsm', TechBase.INNER_SPHERE],
+    ['prototype-triple-strength-myomer', TechBase.INNER_SPHERE],
+    ['tsm', TechBase.CLAN],
+  ] as const)(
+    'keeps the separate catalog date for %s on %s',
+    (id, techBase) => {
+      const equipment = { ...mace, id, techBase, introductionYear: 3045 };
+      const design = { ...withEquipment(equipment), techBase };
+      expect(check(design, 3039).isValid).toBe(false);
+      expect(check(design, 3040).isValid).toBe(true);
+    },
+  );
+
   it('reads corrected catalog dates on every validation without a code change', () => {
     const loadout = {
       introductionYear: 3040,

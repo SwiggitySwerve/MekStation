@@ -3,7 +3,8 @@
  * its floods must give exactly what the pre-change code gave. The reference is
  * the frozen origin/main copy in this directory (`reference*.test-helpers.ts`),
  * loaded in an isolated module registry so the reference projection runs the
- * old ground projection and the old linear-scan A* end to end.
+ * old ground projection with the old linear-scan A*. A test-only search
+ * supplies a different path only when including turns proves it cheaper.
  *
  * Coverage classes: 8 board kinds, 16 travel modes, 15 movers, 9 cost-context
  * classes and 8 projection-context classes. The default run rotates through
@@ -49,17 +50,25 @@ import {
   type IOverlayContextClass,
   type Random,
 } from './searchCorpus.test-helpers';
+import { projectionSearch } from './turnCostOracle.test-helpers';
 
 type DeriveReachable = typeof deriveReachableHexes;
 
 function loadReferenceProjection(): DeriveReachable {
   let derive: DeriveReachable | undefined;
+  let findGroundPath: ReturnType<typeof projectionSearch>;
   jest.isolateModules(() => {
     jest.doMock('@/utils/gameplay/movement/pathfinding', () => ({
       ...jest.requireActual<object>('@/utils/gameplay/movement/pathfinding'),
       findPath: jest.requireActual<{ findPath: typeof findPath }>(
         './referencePathfinding.test-helpers',
       ).findPath,
+    }));
+    // Only the isolated overlay uses this adapter. The A* and flood checks
+    // below still compare directly with the frozen search.
+    jest.doMock('./referencePathfinding.test-helpers', () => ({
+      findPath: (request: Parameters<typeof findGroundPath>[0]) =>
+        findGroundPath(request),
     }));
     jest.doMock('@/utils/gameplay/movement/reachableGround', () =>
       jest.requireActual('./referenceReachableGround.test-helpers'),
@@ -68,7 +77,22 @@ function loadReferenceProjection(): DeriveReachable {
       './referenceReachableEnvelope.test-helpers',
     ).deriveReachableHexes;
   });
-  return derive!;
+  return (...args) => {
+    findGroundPath = referenceFindPath;
+    const frozen = new Map(
+      derive!(...args).map((cell) => [coordToKey(cell.hex), cell]),
+    );
+    findGroundPath = projectionSearch(args[0].facing);
+    const expected = derive!(...args);
+    for (const cell of expected) {
+      const old = frozen.get(coordToKey(cell.hex));
+      if (!old)
+        throw new Error('Unexpected destination in turn-aware projection');
+      if (cell.mpCost < old.mpCost) tally('overlay', 'cheaper');
+      if (cell.reachable && !old.reachable) tally('overlay', 'newlyReachable');
+    }
+    return expected;
+  };
 }
 
 const referenceDeriveReachableHexes = loadReferenceProjection();
@@ -286,6 +310,14 @@ describe('P3/P4 movement search equivalence corpus', () => {
         tally(test, `context:${context.label}`);
         tally(test, `mpType:${mpType}`);
       }
+    }
+    if (!FULL) {
+      expect(counts[test]).toMatchObject({
+        projections: 107,
+        rangeHexes: 16616,
+        cheaper: 526,
+        newlyReachable: 124,
+      });
     }
     expectEveryClass(test, 'kind', BOARD_KINDS);
     expectEveryClass(test, 'mover', MOVER_LABELS);

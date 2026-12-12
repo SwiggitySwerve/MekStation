@@ -17,7 +17,6 @@
  */
 
 import {
-  AMMO_EXPLOSION_TN_TABLE,
   HEAT_THRESHOLDS,
   HEAT_TO_HIT_TABLE,
   getAmmoExplosionTN,
@@ -102,13 +101,8 @@ export function isShutdownRisk(currentHeat: number): boolean {
  * @returns Target number for 2d6 roll, or null if no explosion risk.
  */
 export function getAmmoExplosionRisk(currentHeat: number): number | null {
-  if (currentHeat < HEAT_THRESHOLDS.AMMO_EXPLOSION_1) return null;
-  const entry = AMMO_EXPLOSION_TN_TABLE.find(
-    (e) => currentHeat >= e.minHeat && currentHeat <= e.maxHeat,
-  );
-  if (entry) return entry.tn;
-  // Above the table's last entry → automatic explosion
-  return Infinity;
+  const targetNumber = getAmmoExplosionTN(currentHeat);
+  return targetNumber > 0 ? targetNumber : null;
 }
 
 /**

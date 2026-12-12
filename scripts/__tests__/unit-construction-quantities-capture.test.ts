@@ -173,11 +173,64 @@ describe('aerospace and capital: handler tonnage and armor points', () => {
   });
 });
 
-describe('battle armor, infantry and ProtoMechs expose none of the five', () => {
+describe('ProtoMech: verifier quantities are per unit', () => {
+  // MegaMek 48fcb2f64, TestProtoMek.java:135-177, ProtoMek.java:334-342,
+  // TestEntity.java:2080-2086. Exercise a Main Gun, a quad and an overweight unit.
+  test.each([
+    ['Centaur 2.blk', 5, 5, 21],
+    ['Procyon (Quad).blk', 6, 6, 30],
+    ['Svartalfa 3.blk', 14, 14.1, 39],
+  ] as const)('%s', (path, design, total, points) => {
+    const result = fact(blk(fixture(protos, path)));
+    expect(result.values).toEqual({
+      weightDesign: design,
+      weightExact: expect.closeTo(total, 9),
+      weightRounded: total,
+      armorPoints: points,
+      criticalSlots: 13,
+    });
+    expect(result.gaps).toEqual({});
+    expect(result.probes).toBeUndefined();
+  });
+
+  test('keeps exact and rounded outputs distinct and reuses the supplied capture', () => {
+    const row = fixture(protos, 'Centaur 2.blk');
+    const result = fact(
+      captureConstructionQuantities(row, Buffer.from(row.content), {
+        terms: {},
+        total: 5.0004,
+        roundedTotal: 5,
+      }),
+    );
+    expect(result.values.weightExact).toBe(5.0004);
+    expect(result.values.weightRounded).toBe(5);
+  });
+
+  test('an incomplete mass leaves independent quantities intact', () => {
+    const row = fixture(protos, 'Centaur 2.blk');
+    const result = fact(
+      blk({
+        ...row,
+        content: row.content.replace(
+          'CLHeavySmallLaser',
+          'UnresolvedEquipment',
+        ),
+      }),
+    );
+    expect(result.values).toEqual({
+      weightDesign: 5,
+      armorPoints: 21,
+      criticalSlots: 13,
+    });
+    expect(result.gaps.weightExact).toContain('UnresolvedEquipment');
+    expect(result.gaps.weightRounded).toEqual(result.gaps.weightExact);
+  });
+});
+
+describe('battle armor and infantry expose none of the five', () => {
   test.each([
     personnel.rows[0], // battlearmor
     personnel.rows[3], // infantry
-    protos[0],
   ])('$path', (row) => {
     const result = fact(blk(row));
     expect(result.values).toEqual({});

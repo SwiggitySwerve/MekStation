@@ -1,5 +1,7 @@
 import type { IComponentDamageState } from '@/types/gameplay';
 
+import { ENGINE_HIT_HEAT } from '@/constants/heat';
+
 // Engine ceiling for any single battle. Earlier this was 10, which capped
 // `swarm` runner output at 10 turns regardless of `simConfig.turnLimit` and
 // produced "always Incomplete" results for real catalog 2v2+ encounters.
@@ -10,7 +12,7 @@ export const DEFAULT_TONNAGE = 65;
 export const DEFAULT_PILOTING = 5;
 export const DEFAULT_GUNNERY = 4;
 export const BASE_HEAT_SINKS = 10;
-export const ENGINE_HEAT_PER_CRITICAL = 5;
+export const ENGINE_HEAT_PER_CRITICAL = ENGINE_HIT_HEAT;
 export const LETHAL_PILOT_WOUNDS = 6;
 export const WALK_HEAT = 1;
 export const RUN_HEAT = 2;

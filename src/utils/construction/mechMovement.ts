@@ -2,6 +2,11 @@
 
 const BASE_RUN_MULTIPLIER = 1.5;
 
+/** MegaMek 48fcb2f64 Mek.java:1938-1983. Normal atmosphere, intact wing. */
+export function getPartialWingJumpWeightClassBonus(tonnage: number): number {
+  return tonnage <= 55 ? 2 : 1;
+}
+
 export interface IMechRunModifiers {
   readonly masc?: boolean;
   readonly supercharger?: boolean;

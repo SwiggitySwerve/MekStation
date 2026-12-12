@@ -374,7 +374,6 @@ describe('TacticalActionDock', () => {
             damage: {
               targetDamage: 18,
               attackerDamage: 5,
-              attackerLegDamagePerLeg: 2,
               targetPSR: true,
               attackerPSR: true,
               attackerPSRModifier: 0,
@@ -383,7 +382,6 @@ describe('TacticalActionDock', () => {
             },
             selfRisk: {
               damageToAttacker: 5,
-              legDamagePerLeg: 2,
               pilotingSkillRoll: { trigger: 'DFACompleted', required: true },
               onMiss: 'AttackerFalls',
             },
@@ -405,7 +403,7 @@ describe('TacticalActionDock', () => {
     expect(preview).toHaveTextContent('Physical Preview');
     expect(preview).toHaveTextContent('Damage 18');
     expect(preview).toHaveTextContent('Self 5');
-    expect(preview).toHaveTextContent('Legs 2/leg');
+    expect(preview).not.toHaveTextContent('Legs');
     expect(preview).toHaveTextContent('PSR required');
     expect(preview).toHaveTextContent('Fall on miss');
     expect(preview).toHaveTextContent('TN8');

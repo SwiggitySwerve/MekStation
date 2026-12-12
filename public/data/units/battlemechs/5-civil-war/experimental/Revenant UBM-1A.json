@@ -82,6 +82,10 @@
     {
       "id": "light-machine-gun",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "smartroboticcontrolsystem",
+      "location": "Unallocated"
     }
   ],
   "criticalSlots": {

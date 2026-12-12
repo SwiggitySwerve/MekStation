@@ -14,6 +14,7 @@ export {
   hasLowProfile,
   calculateLowProfileModifier,
   isLowProfileGlancingBlow,
+  isLowProfileGlancingRoll,
   applyLowProfileGlancingDamage,
   getLowProfileGlancingCriticalHitModifier,
 } from './targetingQuirks';

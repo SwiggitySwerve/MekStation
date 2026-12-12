@@ -210,8 +210,10 @@ function resolveValidatorAcceptedMovement(input: {
     committedPath = projection.path ?? [from, originalInput.to];
   }
 
+  const pathToValidate = committedPathToValidate(originalInput, projection);
   const pathValidation = validateOptionalCommittedPath({
     input: originalInput,
+    path: pathToValidate,
     from,
     context,
     heatGenerated,
@@ -219,7 +221,7 @@ function resolveValidatorAcceptedMovement(input: {
   if (pathValidation?.valid === false) return pathValidation;
   if (pathValidation?.valid === true) {
     mpCost = pathValidation.mpCost ?? mpCost;
-    committedPath = originalInput.path;
+    committedPath = pathToValidate;
   }
 
   return {
@@ -260,20 +262,35 @@ function committedMovementBaseMpCost(input: {
     : input.validationMpCost;
 }
 
+/**
+ * The path a commit prices: the supplied path, or for a destination-only
+ * declaration the projection's route, so both price the entries, every turn
+ * and the turn to the declared final facing through one owner
+ * (`validateSuppliedMovementPath`; MegaMek `TurnStep.java:77-79`).
+ */
+function committedPathToValidate(
+  input: ICommittedMovementValidationInput,
+  projection: ReturnType<typeof deriveMovementRangeHexForDestination>,
+): readonly IHexCoordinate[] | undefined {
+  if (input.path !== undefined) return input.path;
+  return projection?.reachable ? projection.path : undefined;
+}
+
 function validateOptionalCommittedPath(input: {
   readonly input: ICommittedMovementValidationInput;
+  readonly path: readonly IHexCoordinate[] | undefined;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
   readonly heatGenerated: number;
 }): ISuppliedMovementPathValidation | null {
   const originalInput = input.input;
-  if (originalInput.path === undefined) return null;
+  if (input.path === undefined) return null;
 
   const pathValidation = validateSuppliedMovementPath({
     grid: originalInput.grid,
     from: input.from,
     to: originalInput.to,
-    path: originalInput.path,
+    path: input.path,
     fromFacing: originalInput.unit.facing,
     toFacing: originalInput.facing,
     startsAfterStanding: input.context.standingCost > 0,
@@ -288,6 +305,7 @@ function validateOptionalCommittedPath(input: {
     reservedCostLabel: input.context.reservedCostLabel,
     environmentalConditions: originalInput.environmentalConditions,
     optionalRules: originalInput.optionalRules,
+    pilotAbilities: originalInput.unit.abilities,
   });
   if (pathValidation.valid) return pathValidation;
 
@@ -363,13 +381,14 @@ function commitProjectionAcceptedResult(input: {
 }): CommittedMovementValidationResult | null {
   const { context, from, projection } = input;
   const originalInput = input.input;
+  const pathToValidate = committedPathToValidate(originalInput, projection);
 
-  if (originalInput.path !== undefined) {
+  if (pathToValidate !== undefined) {
     const pathValidation = validateSuppliedMovementPath({
       grid: originalInput.grid,
       from,
       to: originalInput.to,
-      path: originalInput.path,
+      path: pathToValidate,
       fromFacing: originalInput.unit.facing,
       toFacing: originalInput.facing,
       startsAfterStanding: context.standingCost > 0,
@@ -384,6 +403,7 @@ function commitProjectionAcceptedResult(input: {
       reservedCostLabel: context.reservedCostLabel,
       environmentalConditions: originalInput.environmentalConditions,
       optionalRules: originalInput.optionalRules,
+      pilotAbilities: originalInput.unit.abilities,
     });
     if (!pathValidation.valid) {
       return {
@@ -399,7 +419,7 @@ function commitProjectionAcceptedResult(input: {
         valid: true,
         mpCost: pathValidation.mpCost ?? projection.mpCost,
         heatGenerated: projection.heatGenerated ?? 0,
-        path: originalInput.path,
+        path: pathToValidate,
         validatorDisagreement: input.validatorDisagreement,
       };
     }

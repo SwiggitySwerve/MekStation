@@ -952,8 +952,7 @@
           "size": { "type": "number", "minimum": 0 },
           "isRearMounted": {
             "type": "boolean",
-            "default": false,
-            "description": "Whether weapon is rear-facing"
+            "description": "Explicit weapon facing. If omitted, use the matching critical slot rear marker."
           },
           "linkedAmmo": {
             "type": "string",

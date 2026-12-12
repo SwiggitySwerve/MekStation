@@ -97,15 +97,15 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
     });
   });
 
-  it('surfaces validateMovement disagreement instead of silently committing the permissive side', () => {
+  it('charges the declared final turn when the commit omits its path, as with one', () => {
     const grid = createHexGrid({ radius: 3 });
     const unit = makeUnitAtOrigin(); // facing North
     const capability: IMovementCapability = { walkMP: 1, runMP: 2, jumpMP: 0 };
 
-    // The projection (canonical) reaches the adjacent hex for 1 MP; it does
-    // not model facing. validateMovement additionally charges 3 turning MP
-    // for the 180° facing change and rejects. The commit must stay
-    // projection-authoritative but cannot stay silent about the split.
+    // The projection reaches the adjacent hex for 1 MP; it does not know the
+    // declared facing. Turning North -> South there is 3 more MP (MegaMek
+    // 48fcb2f64 `moves/TurnStep.java:77-79`), so 4 MP is over walk 1 with
+    // or without a supplied path.
     const projection = deriveMovementRangeHexForDestination(
       unit,
       MovementType.Walk,
@@ -115,20 +115,25 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
     );
     expect(projection).toMatchObject({ reachable: true, mpCost: 1 });
 
-    const commit = validateCommittedMovement({
+    const input = {
       grid,
       unit,
       to: { q: 0, r: -1 },
       facing: Facing.South,
       movementType: MovementType.Walk,
       capability,
-    });
-    if (!commit.valid) {
-      throw new Error('expected projection-backed commit to stay valid');
-    }
-    expect(commit.mpCost).toBe(1);
-    expect(commit.validatorDisagreement).toBeDefined();
-    expect(commit.validatorDisagreement).toContain('max range');
+    };
+    const refused = { valid: false, reason: 'InsufficientMP', mpCost: 4 };
+    expect(validateCommittedMovement(input)).toMatchObject(refused);
+    expect(
+      validateCommittedMovement({
+        ...input,
+        path: [
+          { q: 0, r: 0 },
+          { q: 0, r: -1 },
+        ],
+      }),
+    ).toMatchObject(refused);
   });
 
   it('projects bent-path turning MP before commit validation can disagree', () => {

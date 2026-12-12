@@ -160,3 +160,15 @@ test('a heat calculation that throws while the registry is ready shows unavailab
   expect(result.current.mobileLoadoutStats.heatGenerated).toBeUndefined();
   expect(result.current.mobileLoadoutStats.equipmentDataUnavailable).toBe(true);
 });
+
+// MegaMek 48fcb2f64 TestMek.java:192-196. At 55 t, ceil(15%) - ceil(10%) = 9 - 6.
+test('changing only the LAM type updates both weight displays', () => {
+  const base = { ...input(MechConfiguration.LAM), tonnage: 55 };
+  const { result, rerender } = renderHook(useUnitEditorRoutingStats, {
+    initialProps: { ...base, lamType: 'Standard' },
+  });
+  const initial = result.current.unitStats.weightUsed;
+  rerender({ ...base, lamType: 'Bimodal' });
+  expect(result.current.unitStats.weightUsed).toBe(initial + 3);
+  expect(result.current.mobileLoadoutStats.weightUsed).toBe(initial + 3);
+});

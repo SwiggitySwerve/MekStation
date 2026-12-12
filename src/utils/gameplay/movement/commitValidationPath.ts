@@ -105,6 +105,8 @@ export function validateSuppliedMovementPath(input: {
   readonly reservedCostLabel: string;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
+  /** Terrain-master abilities change entry MP, as in the projection. */
+  readonly pilotAbilities?: readonly string[];
 }): ISuppliedMovementPathValidation {
   if (input.path.length === 0) {
     return {
@@ -146,6 +148,7 @@ export function validateSuppliedMovementPath(input: {
     {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
+      pilotAbilities: input.pilotAbilities,
     },
   );
   const pavementRoadBonusMP = getPavementRoadBonusMP(movementMode, costContext);

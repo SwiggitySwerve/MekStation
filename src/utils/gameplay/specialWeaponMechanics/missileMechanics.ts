@@ -4,9 +4,10 @@
  * Implements BattleTech missile weapon resolution:
  * - LB-X: slug (standard) vs cluster (cluster table, -1 to-hit) modes
  * - Artemis IV/prototype IV/V: +2/+1/+3 cluster table roll bonus
- * - Narc/iNarc: +2 cluster table roll bonus for NARC-compatible missiles vs marked target
- * - Low Profile: -4 cluster table roll penalty against qualifying targets
- * - MRM: -1 cluster column modifier
+ * - Narc/iNarc: +2 cluster table roll bonus for NARC-compatible missiles vs
+ *   marked target, only when no linked Artemis guidance is present
+ * - Low Profile: -4 cluster table roll penalty on a low-profile glancing blow
+ * - MRM: -1 cluster column modifier (default Core Rules profile)
  * - Streak SRM: All-or-nothing (verification)
  *
  * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
@@ -16,10 +17,12 @@ import { FiringArc, CombatLocation } from '@/types/gameplay';
 import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 
 import {
-  lookupClusterHits,
+  countClusterHits,
+  rollClusterParts,
   determineClusterHitLocations,
 } from '../clusterWeapons';
 import { type DiceRoller } from '../diceTypes';
+import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
@@ -115,11 +118,12 @@ export function resolveLBXCluster(
 
   // Roll on cluster table
   const clusterRoll = diceRoller();
-  const modifiedRoll = Math.max(
-    2,
-    Math.min(12, clusterRoll.total + clusterModifier),
+  const hitsScored = countClusterHits(
+    rollClusterParts(clusterSize, (index) =>
+      index === 0 ? clusterRoll.total : diceRoller().total,
+    ),
+    clusterModifier,
   );
-  const hitsScored = lookupClusterHits(modifiedRoll, clusterSize);
 
   // Each pellet does 1 damage, determine hit locations
   const hitDistribution = determineClusterHitLocations(
@@ -223,10 +227,22 @@ export function getMRMClusterModifier(weaponId: string): number {
   return 0;
 }
 
+/**
+ * Low Profile cluster modifier: -4 only on a low-profile glancing blow, i.e.
+ * the target has the quirk and the attack roll equals the to-hit number or
+ * exceeds it by one (MegaMek 48fcb2f64 WeaponHandler.java:2345-2346,
+ * 2445-2449). Quirk presence alone, or a missing roll, changes nothing.
+ */
 export function getLowProfileClusterModifier(
   targetStatus: ITargetStatusFlags,
 ): number {
-  return targetStatus.lowProfile === true ? -4 : 0;
+  if (targetStatus.lowProfile !== true) return 0;
+  return isLowProfileGlancingRoll(
+    targetStatus.attackRoll,
+    targetStatus.toHitNumber,
+  )
+    ? -4
+    : 0;
 }
 
 function normalizeWeaponDesignation(value: string): string {
@@ -312,16 +328,27 @@ export function calculateClusterModifiers(
   clusterHitterSPA: boolean = false,
   sandblasterBonus: number = 0,
 ): IClusterModifiers {
-  const artemisBonus = isArtemisCompatibleMissileWeapon(weaponId)
+  // MegaMek resolves guidance through one if / else-if chain (48fcb2f64
+  // LRMHandler.java:249-343, MissileWeaponHandler.java:145-245): once linked
+  // Artemis guidance with Artemis-capable ammo is active, the Narc branch is
+  // never reached, even when ECM or stealth cancels the Artemis bonus.
+  // `hasArtemis*` flags are hydrated only with Artemis-capable ammo.
+  const artemisGuidanceLinked =
+    isArtemisCompatibleMissileWeapon(weaponId) &&
+    (equipment.hasArtemisIV === true ||
+      equipment.hasPrototypeArtemisIV === true ||
+      equipment.hasArtemisV === true);
+  const artemisBonus = artemisGuidanceLinked
     ? equipment.hasArtemisV
       ? getArtemisVBonus(equipment, targetStatus)
       : equipment.hasArtemisIV
         ? getArtemisIVBonus(equipment, targetStatus)
         : getPrototypeArtemisIVBonus(equipment, targetStatus)
     : 0;
-  const narcBonus = isNarcCompatibleMissileWeapon(weaponId)
-    ? getNarcBonus(targetStatus)
-    : 0;
+  const narcBonus =
+    !artemisGuidanceLinked && isNarcCompatibleMissileWeapon(weaponId)
+      ? getNarcBonus(targetStatus)
+      : 0;
   const lowProfilePenalty = getLowProfileClusterModifier(targetStatus);
   const clusterHitterBonus =
     sandblasterBonus > 0 ? 0 : clusterHitterSPA ? 1 : 0;
@@ -382,7 +409,12 @@ export function resolveModifiedClusterHits(
     2,
     Math.min(12, clusterRoll.total + clusterModifier),
   );
-  const hitsScored = lookupClusterHits(modifiedRoll, clusterSize);
+  const hitsScored = countClusterHits(
+    rollClusterParts(clusterSize, (index) =>
+      index === 0 ? clusterRoll.total : diceRoller().total,
+    ),
+    clusterModifier,
+  );
 
   const hitDistribution = determineClusterHitLocations(
     firingArc,

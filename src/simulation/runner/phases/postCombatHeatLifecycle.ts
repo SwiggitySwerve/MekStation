@@ -13,6 +13,7 @@ import {
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolvePilotWakeUpCheck } from '@/utils/gameplay/damage';
+import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
 
 import type { IWeapon } from '../../ai/types';
 import type { IHeatEmissionContext } from './postCombatHeatAccounting';
@@ -115,7 +116,8 @@ export function applyHeatShutdownCheck(options: {
     return { unit, shutdown };
   }
 
-  const automatic = heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN;
+  const check = getHeatShutdownCheck(unit, heat);
+  const automatic = check !== 'roll';
   let roll = 0;
   let shutdownOccurred = automatic;
   if (!automatic) {
@@ -147,6 +149,9 @@ export function applyHeatShutdownCheck(options: {
   }
 
   shutdown = true;
+  if (check === 'crew-inactive') {
+    return { unit, shutdown };
+  }
   return {
     unit: queueRunnerShutdownPSR({
       unit,
@@ -167,11 +172,13 @@ export function applyHeatAmmoExplosions(options: {
   readonly emission: IHeatEmissionContext | undefined;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly targetNumberModifier: number;
+  readonly maxTechHeatScale?: boolean;
 }): { readonly state: IGameState; readonly unit: IUnitGameState } {
   const {
     currentState,
     emission,
     heat,
+    maxTechHeatScale,
     targetNumberModifier,
     unit,
     unitId,
@@ -191,6 +198,7 @@ export function applyHeatAmmoExplosions(options: {
     d6Roller: emission.d6Roller,
     unitWeapons: weaponsByUnit?.get(unitId),
     targetNumberModifier,
+    maxTechHeatScale,
   });
   return { state, unit: state.units[unitId] };
 }

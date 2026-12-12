@@ -153,18 +153,24 @@ describe('serializeUnit()', () => {
     const unit = createMockUnit({
       equipment: [
         {
+          id: 'ml',
           equipmentId: 'medium-laser',
           location: 'RA',
           slots: [0, 1],
           isRearMounted: true,
-          linkedAmmoId: 'ml-ammo',
+          linkedAmmoId: 'ammo-2',
         },
         {
+          id: 'sl',
           equipmentId: 'small-laser',
           location: 'LA',
           slots: [2],
           isRearMounted: false,
+          // A link whose installation is gone is not written.
+          linkedAmmoId: 'removed-ammo',
         },
+        { id: 'ammo-1', equipmentId: 'ac-5-ammo', location: 'RT', slots: [0] },
+        { id: 'ammo-2', equipmentId: 'ac-5-ammo', location: 'RT', slots: [1] },
       ],
       criticalSlots: [
         {
@@ -212,13 +218,14 @@ describe('serializeUnit()', () => {
         location: 'RA',
         slots: [0, 1],
         isRearMounted: true,
-        linkedAmmo: 'ml-ammo',
+        linkedAmmo: 'mount:RT:ac-5-ammo:1',
       });
       expect(envelope.unit.equipment[1]).toMatchObject({
         id: 'small-laser',
         location: 'LA',
       });
       expect(envelope.unit.equipment[1].isRearMounted).toBeUndefined();
+      expect(envelope.unit.equipment[1].linkedAmmo).toBeUndefined();
       expect(envelope.unit.criticalSlots.RA).toEqual(['Medium Laser', null]);
       expect(envelope.unit.quirks?.[0]).toBe('Nimble Jumper');
       expect(envelope.unit.movement.enhancements).toEqual(

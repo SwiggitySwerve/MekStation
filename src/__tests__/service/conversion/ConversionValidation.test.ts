@@ -234,6 +234,27 @@ describe('ConversionValidation', () => {
       ).toBe(true);
     });
 
+    // MegaMek 48fcb2f64 TestMek.java:749-755 with Engine.java:480-494.
+    it.each([
+      ['ICE', 0, false],
+      ['Fission', 4, true],
+      ['Fission', 5, false],
+      ['Fuel Cell', 1, false],
+    ])(
+      'takes the minimum from a %s engine (%i sinks)',
+      (type, count, warns) => {
+        const unit = createValidUnit({
+          engine: { type, rating: 200 },
+          heatSinks: { type: 'Single', count },
+        });
+        expect(
+          validateConvertedUnit(unit).warnings.some(
+            (w) => w.code === 'INSUFFICIENT_HEAT_SINKS',
+          ),
+        ).toBe(warns);
+      },
+    );
+
     it('should not warn on 10 or more heat sinks', () => {
       const unit = createValidUnit({
         heatSinks: { type: 'Single', count: 10 },

@@ -207,6 +207,29 @@ describe('ValidationService', () => {
       },
     );
 
+    // MegaMek 48fcb2f64 TestMek.java:276-291, MiscType.java:6959-6962.
+    // At 1.5 t per paid sink one more compact sink crosses the tonnage limit.
+    it.each([
+      ['Standard', 27, 51],
+      ['ICE', 11, 50.5],
+    ] as const)(
+      'reports the first overweight compact sink with %s power',
+      (engineType, count, totalWeight) => {
+        const validate = (heatSinkCount: number) =>
+          service.validateWeight(
+            createValidMech({
+              engineType,
+              heatSinkType: 'COMPACT',
+              heatSinkCount,
+            }),
+          );
+        expect(validate(count - 1)).toHaveLength(0);
+        expect(validate(count)).toMatchObject([
+          { code: 'OVERWEIGHT', details: { totalWeight, maxWeight: 50 } },
+        ]);
+      },
+    );
+
     // Base 3 t at rating 300; XL /2, Compact x1.5, Heavy-Duty/Superheavy x2, None 0
     // (MegaMek 48fcb2f64 TestMek.java:249-263).
     it.each([
@@ -410,6 +433,36 @@ describe('ValidationService', () => {
       expect(
         result.errors.filter((e) => e.code === 'INSUFFICIENT_HEAT_SINKS'),
       ).toHaveLength(0);
+    });
+
+    // MegaMek 48fcb2f64 TestMek.java:749-755 with Engine.java:480-494.
+    it('uses the engine weight-free count as the minimum', () => {
+      const insufficient = (engineType: string, heatSinkCount: number) =>
+        service
+          .validate(createValidMech({ engineType, heatSinkCount }))
+          .errors.filter((e) => e.code === 'INSUFFICIENT_HEAT_SINKS');
+      expect(insufficient('ICE', 0)).toHaveLength(0);
+      expect(insufficient('Fission', 4)).toHaveLength(1);
+      expect(insufficient('Fission', 5)).toHaveLength(0);
+      expect(insufficient('Fuel Cell', 1)).toHaveLength(0);
+    });
+
+    // TestMek.java:276-291: heat sink tons are the count less weight-free.
+    it('charges every heat sink on an ICE engine in the weight check', () => {
+      const totalWeight = (engineType: string) => {
+        const mech = createValidMech({
+          engineType,
+          heatSinkCount: 10,
+          tonnage: 20,
+          engineRating: 300,
+        });
+        const overweight = service
+          .validateWeight(mech)
+          .find((e) => e.code === 'OVERWEIGHT');
+        return (overweight?.details as { totalWeight: number }).totalWeight;
+      };
+      // Standard 300 is 19 t; ICE doubles it to 38 t and adds 10 t of sinks.
+      expect(totalWeight('ICE') - totalWeight('Standard')).toBe(19 + 10);
     });
   });
 

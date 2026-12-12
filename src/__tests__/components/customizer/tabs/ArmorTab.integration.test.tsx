@@ -2,9 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { ArmorTab } from '@/components/customizer/tabs/ArmorTab';
+import { normalizeUnitConfiguration } from '@/services/units/unitLoaderService/normalizeUnitConfiguration';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -22,6 +24,47 @@ function makeStore(configuration = MechConfiguration.BIPED) {
 
 beforeEach(() => {
   useCustomizerSettingsStore.getState().resetToDefaults();
+});
+
+// MegaMek 48fcb2f64 ArmorType.java:61,301–302,761. Primitive gives 10.72 pts/t.
+test('uses the retained material for allocation until the armor type changes', async () => {
+  const store = makeStore();
+  store.setState(
+    normalizeUnitConfiguration(
+      {
+        id: 'primitive',
+        chassis: 'Example',
+        tonnage: 100,
+        techBase: 'INNER_SPHERE',
+        armor: { type: 'PRIMITIVE', allocation: { CENTER_TORSO: 32 } },
+      },
+      [],
+    ),
+  );
+  act(() => store.getState().setArmorTonnage(10));
+  await act(async () => {
+    render(
+      <UnitStoreContext.Provider value={store}>
+        <ArmorTab />
+      </UnitStoreContext.Provider>,
+    );
+  });
+  const picker = screen.getByRole('combobox', { name: 'Armor Type' });
+  expect(picker).toHaveValue('Standard');
+  expect(
+    within(picker).queryByRole('option', { name: /Primitive/ }),
+  ).toBeNull();
+  expect(screen.getByTestId('armor-points-explanation')).toHaveTextContent(
+    '107 pts from 10.0 t',
+  );
+  act(() => store.getState().autoAllocateArmor());
+  expect(getTotalAllocatedArmor(store.getState().armorAllocation)).toBe(107);
+  act(() => store.getState().maximizeArmor());
+  expect(store.getState().armorTonnage).toBe(29);
+  fireEvent.change(picker, { target: { value: 'Hardened' } });
+  expect(screen.getByTestId('armor-points-explanation')).toHaveTextContent(
+    '232 pts from 29.0 t',
+  );
 });
 
 test('offers Ferro-Fibrous Prototype and retains its selected identity and density', async () => {

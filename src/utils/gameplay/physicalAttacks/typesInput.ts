@@ -1,4 +1,4 @@
-import type { IComponentDamageState } from '@/types/gameplay';
+import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import type { GrappleAttackSide } from './grappleEligibility';
@@ -36,6 +36,9 @@ export interface IPhysicalAttackInput {
    * applies Frogman only when the attacker occupies water deeper than level 1.
    */
   readonly attackerWaterDepth?: number;
+  readonly targetWaterDepth?: number;
+  readonly targetHitArc?: FiringArc;
+  readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
    * Source-backed push legality: a BattleMech needs both arm locations

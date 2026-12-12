@@ -7,10 +7,7 @@ import type {
   ValidationResult,
 } from '../../../../scripts/validate-bv-types';
 
-import {
-  deriveDefensiveMovementInputs,
-  deriveUnitBvCalculatorSetup,
-} from '../../../../scripts/validate-bv-calculator-setup';
+import { deriveUnitBvCalculatorSetup } from '../../../../scripts/validate-bv-calculator-setup';
 import { hasClanChassis } from '../../../../scripts/validate-bv-chassis';
 import { scanCrits } from '../../../../scripts/validate-bv-crit-scan';
 import { deriveBvHeatAndMovement } from '../../../../scripts/validate-bv-movement-derived';
@@ -195,13 +192,6 @@ export function calculateUnitBV(
     }
   }
 
-  // Defensive BV
-  const { correctMaxTMM, defRunMP } = deriveDefensiveMovementInputs(
-    airMekFlankMP === undefined ? runMP : 0,
-    airMekFlankMP ?? jumpMP,
-    cs.umuMP,
-  );
-
   // Armored gyro correction: MegaMek uses weight × gyroMultiplier × 0.05 per slot
   // instead of flat 5 per slot. Apply the difference as a correction.
   let correctedArmoredBV = cs.armoredComponentBV;
@@ -290,10 +280,10 @@ export function calculateUnitBV(
     totalArmorPoints: totalArmor,
     totalStructurePoints: totalStructure,
     tonnage: unit.tonnage,
-    runMP: defRunMP,
+    runMP: airMekFlankMP === undefined ? runMP : 0,
     // MekBVCalculator.getRunningTMM uses airborne flank MP (+1), like jumping TMM.
-    jumpMP: airMekFlankMP ?? 0,
-    umuMP: 0,
+    jumpMP: airMekFlankMP ?? jumpMP,
+    umuMP: cs.umuMP,
     armorType: hasStealth ? 'standard' : armorType,
     structureType,
     gyroType,
@@ -415,10 +405,16 @@ export function calculateUnitBV(
     : cs.detectedDroneOS
       ? 0.95
       : getCockpitModifier(effectiveCockpit);
-  // RISC Heat Sink Override Kit: 1.01x multiplier to base BV
-  // Per MekBVCalculator.processSummarize() lines 479-501
+  // MegaMek 48fcb2f64 MekBVCalculator.java:456-497. Older catalog documents
+  // lack a kit field. Keep the existing catalog lookup across library renames
+  // only when the document identifies its original canonical definition.
+  const kitSource = unit.sourceDefinition
+    ? unit.sourceDefinition.source === 'canonical'
+      ? unit.sourceDefinition.id
+      : undefined
+    : unitId;
   const riscKitMod =
-    unitId && KNOWN_RISC_OVERRIDE_KIT_UNITS.has(unitId) ? 1.01 : 1.0;
+    kitSource && KNOWN_RISC_OVERRIDE_KIT_UNITS.has(kitSource) ? 1.01 : 1.0;
   const totalBV = Math.round(baseBV * finalCockpitMod * riscKitMod);
 
   const totalDefEquipBV = defEquipBV + harjelArmorBonus + correctedArmoredBV;
@@ -435,7 +431,7 @@ export function calculateUnitBV(
       harjelBonus: harjelArmorBonus,
       explosivePenalty: explResult.totalPenalty,
       defensiveFactor: defResult.defensiveFactor,
-      maxTMM: correctMaxTMM,
+      maxTMM: defResult.movementTMM,
       defensiveBV: defResult.totalDefensiveBV,
       // Offensive sub-components
       weaponBV: offResult.weaponBV,

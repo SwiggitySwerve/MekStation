@@ -150,20 +150,16 @@ export function TargetedSaveUnitDialog(
   if (props.currentUnitId && state && !('configuration' in state)) {
     // Native saves use the validated editor/contract serializers. Construction
     // diagnostics in the native editors remain separate from persistence.
-    const { isValid, errorCount } = getLibrarySaveReadiness(
-      props.currentUnitId,
-      unitType,
-    );
+    const readiness = getLibrarySaveReadiness(props.currentUnitId, unitType);
     return (
       <SaveUnitDialog
         key={session}
         {...props}
         constructionValidation={withSaveCatalogGate(
           {
-            isValid,
+            ...readiness,
             isLoading: false,
             isValidating: false,
-            errorCount,
           },
           catalog,
         )}

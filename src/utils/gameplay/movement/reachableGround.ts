@@ -23,17 +23,23 @@ import {
   facingForPathEnd,
 } from './eventPath';
 import {
+  createTurnAwareGroundSearch,
   type GroundSearchCache,
   type GroundSearchKind,
   groundSearchBounds,
 } from './groundSearchCache';
-import { findPath, findPathInSearchSpace } from './pathfinding';
+import {
+  createPathSearchSpace,
+  findPath,
+  findPathInSearchSpace,
+} from './pathfinding';
 import {
   blockedRangeHex,
   finalStepCost,
   overBudgetRangeHex,
 } from './rangeHexProjection';
 import { withPostureProjection } from './reachableProjectionHelpers';
+import { findCheaperTurnAwareGroundPath } from './turnAwareGroundSearch';
 
 export interface IGroundRangeHexInput {
   readonly unit: IUnitGameState;
@@ -58,9 +64,12 @@ export interface IGroundRangeHexInput {
 export function deriveGroundRangeHex(
   input: IGroundRangeHexInput,
 ): IMovementRangeHex {
-  const path = findReachableGroundPath(input);
-  if (!path || path.length === 0) return deriveBlockedGroundRangeHex(input);
+  const found = findReachableGroundPath(input);
+  if (!found || found.path.length === 0) {
+    return deriveBlockedGroundRangeHex(input);
+  }
 
+  const path = cheapestGroundPathWithTurns(input, found);
   const pathCost = calculatePathMovementCost(
     input.grid,
     path,
@@ -108,13 +117,64 @@ export function deriveGroundRangeHex(
   );
 }
 
+interface IFoundGroundPath {
+  readonly path: readonly IHexCoordinate[];
+  readonly kind: GroundSearchKind;
+}
+
 function findReachableGroundPath(
   input: IGroundRangeHexInput,
-): readonly IHexCoordinate[] | null {
+): IFoundGroundPath | null {
   const directPath = searchGroundPath(input, 'budget');
-  if (directPath || input.maxPathCost <= input.pathBudget) return directPath;
+  if (directPath) return { path: directPath, kind: 'budget' };
+  if (input.maxPathCost <= input.pathBudget) return null;
 
-  return searchGroundPath(input, 'roadBonus');
+  const roadPath = searchGroundPath(input, 'roadBonus');
+  return roadPath ? { path: roadPath, kind: 'roadBonus' } : null;
+}
+
+/**
+ * The entry-only search's path, unless a route within the same search's
+ * bound costs strictly less once turns are priced
+ * (`turnAwareGroundSearch.ts`).
+ */
+function cheapestGroundPathWithTurns(
+  input: IGroundRangeHexInput,
+  found: IFoundGroundPath,
+): readonly IHexCoordinate[] {
+  const price = (path: readonly IHexCoordinate[]): number =>
+    calculatePathMovementCost(
+      input.grid,
+      path,
+      input.movementMode,
+      input.costContext,
+    ) + calculateGroundProjectionTurningCost(input, path);
+  const currentCost = price(found.path);
+  if (calculateGroundProjectionTurningCost(input, found.path) === 0) {
+    return found.path;
+  }
+  const searches = input.groundSearches?.searchesFor(input);
+  const search = searches
+    ? searches.turnAwareSearch(found.kind, input.unit.facing)
+    : createTurnAwareGroundSearch(
+        input,
+        found.kind,
+        createPathSearchSpace(
+          input.grid,
+          input.origin,
+          input.movementMode,
+          input.costContext,
+        ),
+        input.unit.facing,
+      );
+  return (
+    findCheaperTurnAwareGroundPath({
+      search,
+      end: input.hex,
+      currentCost,
+      price,
+    }) ?? found.path
+  );
 }
 
 function searchGroundPath(

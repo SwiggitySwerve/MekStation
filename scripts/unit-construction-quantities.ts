@@ -23,6 +23,11 @@ import {
   getLocationSlotCount,
   getLocationsForConfig,
 } from '../src/types/construction/mechConfigHelpers';
+import { isProtoMech } from '../src/types/unit/PersonnelInterfaces';
+import {
+  getProtoArmorPoints,
+  PROTO_CRITICAL_SLOT_COUNT,
+} from '../src/utils/construction/protomech';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -491,7 +496,6 @@ const PERSONNEL_GAP: Record<string, string> = {
     'BattleArmorUnitHandler exposes no tonnage, armor points, slot count or weight total (requiresUnitTonnage is false, BattleArmorUnitHandler.ts:82)',
   infantry:
     'InfantryUnitHandler exposes none of the five (requiresUnitTonnage is false, InfantryUnitHandler.ts:98); Java reports armorPoints 0 and a computed weight',
-  proto: 'ProtoMechUnitHandler exposes none of the five',
 };
 const allGaps = (reason: string): ILocalQuantities => ({
   values: {},
@@ -566,18 +570,31 @@ function captureBlkQuantities(
     };
     stage = 'blk-quantities';
     const values: ILocalQuantities['values'] = {};
-    const gaps: ILocalQuantities['gaps'] = {
-      weightRounded: ROUNDED_GAP,
-      criticalSlots: SLOT_GAP,
-    };
+    const gaps: ILocalQuantities['gaps'] = {};
+    if ('failure' in weights) throw new Error(weights.failure);
+    if (weights.total !== undefined) values.weightExact = weights.total;
+    else
+      gaps.weightExact =
+        weights.unavailable ??
+        (weights.unresolved?.join(', ') || 'no local weight total');
+    if (weights.roundedTotal !== undefined)
+      values.weightRounded = weights.roundedTotal;
+    else gaps.weightRounded = ROUNDED_GAP;
+    if (isProtoMech(unit.data.unit)) {
+      if (gaps.weightRounded)
+        gaps.weightRounded =
+          gaps.weightExact ?? 'missing ProtoMech rounded mass';
+      values.weightDesign = unit.data.unit.weightPerUnit;
+      values.armorPoints = getProtoArmorPoints(unit.data.unit);
+      values.criticalSlots = PROTO_CRITICAL_SLOT_COUNT;
+      return { values, gaps };
+    }
+    gaps.criticalSlots = SLOT_GAP;
     if (typeof local.tonnage === 'number') values.weightDesign = local.tonnage;
     else gaps.weightDesign = 'the handler unit exposes no tonnage';
     if (typeof local.totalArmorPoints === 'number')
       values.armorPoints = local.totalArmorPoints;
     else gaps.armorPoints = 'the handler unit exposes no totalArmorPoints';
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else gaps.weightExact = weights.unavailable ?? 'no local weight total';
     stage = 'blk-overweight-probe';
     let probes: IProbes | undefined;
     try {

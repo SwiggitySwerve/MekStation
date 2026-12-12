@@ -26,6 +26,7 @@ import {
   getMountaineerRubblePSRModifier,
   getSwampBeastBogDownPSRModifier,
 } from '../spaModifiers';
+import { reactorShutdownPSRModifier } from './environmentFactories';
 import { IPSRModifier, PSRTrigger } from './types';
 
 export interface IPSRResolutionOptions extends Pick<
@@ -258,7 +259,7 @@ function appendAdditionalPSRModifier(
   appendModifier(
     modifiers,
     `${psr.reason} modifier`,
-    psr.additionalModifier,
+    psr.additionalModifier + reactorShutdownPSRModifier(psr),
     psr.triggerSource,
   );
 }

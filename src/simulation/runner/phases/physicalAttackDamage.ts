@@ -35,7 +35,8 @@ export function applyPhysicalDamageClusters(options: {
   gameId: string;
   unitId: string;
   clusters: readonly number[];
-  hitTable: 'punch' | 'kick';
+  hitTable: import('@/utils/gameplay/physicalAttacks/types').PhysicalHitTable;
+  hitArc?: import('@/types/gameplay').FiringArc;
   d6Roller: () => number;
   optionalRules?: readonly string[];
   sourceUnitId?: string;
@@ -49,6 +50,8 @@ export function applyPhysicalDamageClusters(options: {
         ? options.firstHitLocation
         : determinePhysicalHitLocation(options.hitTable, options.d6Roller, {
             isTripod: currentState.units[options.unitId]?.isTripod,
+            isQuad: currentState.units[options.unitId]?.isQuad,
+            arc: options.hitArc,
           });
     currentState = applyPhysicalDamage({
       state: currentState,
@@ -236,13 +239,12 @@ export function applyDfaAttackerLegDamage(options: {
   optionalRules?: readonly string[];
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
-  const isTripod = options.state.units[options.unitId]?.isTripod;
-  return options.clusters.reduce((nextState, clusterDamage, index) => {
-    const leg = determineDfaAttackerLegLocation(
-      index,
-      options.d6Roller,
-      isTripod,
-    );
+  const attacker = options.state.units[options.unitId];
+  return options.clusters.reduce((nextState, clusterDamage) => {
+    const leg = determineDfaAttackerLegLocation(options.d6Roller, {
+      isTripod: attacker?.isTripod,
+      isQuad: attacker?.isQuad,
+    });
     return applyPhysicalDamage({
       state: nextState,
       events: options.events,

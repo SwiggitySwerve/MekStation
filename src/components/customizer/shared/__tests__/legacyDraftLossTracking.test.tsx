@@ -8,7 +8,10 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { TabInfo } from '@/stores/useTabManagerStore';
+
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
+import { getLibrarySaveTarget } from '@/components/customizer/tabs/unitLibrarySave';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
@@ -20,8 +23,13 @@ import {
   hydrateOrCreateUnit,
 } from '@/stores/unitStoreRegistry';
 import { UnitStoreContext, createNewUnitStore } from '@/stores/useUnitStore';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createEnhancementEquipmentList } from '@/utils/equipment/enhancementEquipmentUtils';
 
+import locust from '../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Locust LCT-1L.json';
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import { EditorLoadDiagnostics } from '../UnrecoveredCriticalSlotsNotice';
 
@@ -212,10 +220,17 @@ it('hydrates a literal U3 pre-PR draft and recomputes an absent list from its ca
       <EditorLoadDiagnostics />
     </UnitStoreContext.Provider>,
   );
-  const expected = new UnitLoaderService().mapToUnitState(
+  const loaded = new UnitLoaderService().mapToUnitState(
     parseUnit(scarecrow),
     true,
-  ).unrecoveredCriticalSlots;
+  );
+  // This old draft has no source grid to write back. Even cells the new
+  // loader can retain on a fresh open are genuine losses on this draft.
+  const expected = loaded.bvContext?.sourceOnlySlots?.map(
+    ({ text, location, slot }) => ({ text, location, slot }),
+  );
+  expect(expected).toHaveLength(16);
+  expect(store.getState().bvContext?.sourceOnlySlots).toBeUndefined();
   await waitFor(() =>
     expect(store.getState().unrecoveredCriticalSlots).toEqual(expected),
   );
@@ -264,4 +279,132 @@ it('hydrates a literal pre-PR imported draft without a source and warns before a
   expect(getUnitDraftFingerprint(store.getState())).toBe(before);
   expect(store.getState().unrecoveredCriticalSlots).toBeUndefined();
   expect(mockReadCanonical).not.toHaveBeenCalled();
+});
+
+// Literal version-0 Locust LCT-1L draft written before Triple Strength Myomer
+// recovery: the old loader dropped the six cells, so there is no enhancement,
+// no myomer mount and no loss list.
+const LEGACY_LOCUST_DRAFT =
+  '{"state":{"id":"88888888-8888-4888-8888-888888888888","name":"Locust LCT-1L","chassis":"Locust","model":"LCT-1L","tonnage":20,"techBase":"Inner Sphere","sourceDefinition":{"source":"canonical","id":"locust-lct-1l"},"engineType":"Standard Fusion","engineRating":160,"enhancement":null,"equipment":[]},"version":0}';
+const LOCUST_ID = '88888888-8888-4888-8888-888888888888';
+const LOCUST_TSM = [0, 1, 2].flatMap((slot) =>
+  [MechLocation.LEFT_TORSO, MechLocation.RIGHT_TORSO].map((location) => ({
+    text: 'Triple Strength Myomer',
+    location,
+    slot,
+  })),
+);
+const battleMechTab = () => ({ unitType: UnitType.BATTLEMECH }) as TabInfo;
+
+function openLocustDraft(raw: string) {
+  localStorage.setItem(`megamek-unit-${LOCUST_ID}`, raw);
+  const store = hydrateOrCreateUnit(LOCUST_ID, {
+    name: 'Fallback',
+    tonnage: 20,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  mockReadCanonical.mockResolvedValue(locust);
+  return store;
+}
+
+it('lists Triple Strength Myomer the current loader recovers but a literal legacy Locust draft lacks, and refuses its save', async () => {
+  // The current loader installs the myomer on a fresh open, so neither its
+  // loss list nor its read-only placements name these cells.
+  const fresh = new UnitLoaderService().mapToUnitState(parseUnit(locust), true);
+  expect(fresh.enhancement).toBe(MovementEnhancementType.TSM);
+  expect(fresh.unrecoveredCriticalSlots).toEqual([]);
+  const store = openLocustDraft(LEGACY_LOCUST_DRAFT);
+  expect(store.getState().unrecoveredCriticalSlots).toBeUndefined();
+  expect(store.getState().enhancement).toBeNull();
+  const before = getUnitDraftFingerprint(store.getState());
+  render(
+    <UnitStoreContext.Provider value={store}>
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  await waitFor(() =>
+    expect(store.getState().unrecoveredCriticalSlots).toBeDefined(),
+  );
+  expect(store.getState().unrecoveredCriticalSlots).toEqual(
+    expect.arrayContaining(LOCUST_TSM),
+  );
+  expect(store.getState().unrecoveredCriticalSlots).toHaveLength(6);
+  // The refresh reports the loss; it never installs the source's myomer.
+  expect(store.getState().enhancement).toBeNull();
+  expect(store.getState().equipment).toEqual([]);
+  expect(getUnitDraftFingerprint(store.getState())).toBe(before);
+  expect(
+    screen.getByRole('note', { name: 'Critical-slot entries lost on save' }),
+  ).toHaveTextContent('Triple Strength Myomer');
+  const target = getLibrarySaveTarget(LOCUST_ID, battleMechTab);
+  expect(target).toEqual({
+    kind: 'refused',
+    reason: expect.stringContaining(
+      'Reopen the original design from your library or the catalog',
+    ),
+  });
+});
+
+it('adds no myomer loss to a legacy draft that installs Triple Strength Myomer', async () => {
+  const store = openLocustDraft(
+    LEGACY_LOCUST_DRAFT.replace(
+      '"enhancement":null',
+      `"enhancement":"${MovementEnhancementType.TSM}"`,
+    ),
+  );
+  render(
+    <UnitStoreContext.Provider value={store}>
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  await waitFor(() =>
+    expect(store.getState().unrecoveredCriticalSlots).toBeDefined(),
+  );
+  expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
+  expect(getLibrarySaveTarget(LOCUST_ID, battleMechTab)).toMatchObject({
+    kind: 'ready',
+  });
+});
+
+it('keeps a deliberate myomer removal from a current tracked draft saveable', async () => {
+  const store = openLocustDraft(
+    LEGACY_LOCUST_DRAFT.replace(
+      '"equipment":[]',
+      '"equipment":[],"unrecoveredCriticalSlots":[]',
+    ),
+  );
+  render(
+    <UnitStoreContext.Provider value={store}>
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  await waitFor(() => expect(mockReadCanonical).toHaveBeenCalledTimes(1));
+  // The source is read for display only; the tracked list stays the draft's.
+  await act(async () => undefined);
+  expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
+  expect(store.getState().enhancement).toBeNull();
+  expect(getLibrarySaveTarget(LOCUST_ID, battleMechTab)).toMatchObject({
+    kind: 'ready',
+  });
+});
+
+it('adds no myomer loss to a legacy draft that holds its own myomer mounts', async () => {
+  const store = openLocustDraft(LEGACY_LOCUST_DRAFT);
+  const mounts = createEnhancementEquipmentList(
+    MovementEnhancementType.TSM,
+    20,
+    TechBase.INNER_SPHERE,
+    0,
+  );
+  expect(mounts).toHaveLength(6);
+  store.setState({ equipment: mounts });
+  render(
+    <UnitStoreContext.Provider value={store}>
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  await waitFor(() =>
+    expect(store.getState().unrecoveredCriticalSlots).toBeDefined(),
+  );
+  expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
 });

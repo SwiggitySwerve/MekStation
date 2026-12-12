@@ -16,7 +16,6 @@ export const ENGINE_INTEGRAL_HEAT_SINK_DIVISOR = 25;
 export const ENGINE_RATING_MIN = 10;
 export const ENGINE_RATING_MAX = 400;
 export const ENGINE_RATING_INCREMENT = 5;
-export const HEAT_SINK_MINIMUM = 10;
 
 // Weight calculation
 export const STRUCTURE_WEIGHT_PERCENT = 0.1;

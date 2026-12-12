@@ -103,6 +103,11 @@ describe('native cluster counts for integer racks 1-20', () => {
     },
   );
 
+  it.each([NaN, 6.5])('returns no hits for invalid dice total %s', (roll) => {
+    expect(lookupClusterHits(roll, 30)).toBe(0);
+    expect(getClusterHits(roll, 30)).toBe(0);
+  });
+
   it.each([
     [-1, 2],
     [0, 2],
@@ -113,8 +118,13 @@ describe('native cluster counts for integer racks 1-20', () => {
     [12.5, 15],
     [15.5, 20],
     [19.5, 20],
-    [21, 20],
-    [40, 20],
+    [20.5, 20],
+    [21, 21],
+    [25.5, 20],
+    [30, 30],
+    [35, 20],
+    [40, 40],
+    [45, 20],
     [Infinity, 20],
     [-Infinity, 2],
     [NaN, 20],
@@ -122,10 +132,15 @@ describe('native cluster counts for integer racks 1-20', () => {
     expect(getNearestClusterSize(size)).toBe(selected);
   });
 
-  it('retains validation floor selection over the expanded columns', () => {
+  it('retains validation floor selection, capped at 20 for untabulated sizes', () => {
     expect(getClusterHits(12, 13.5)).toBe(13);
     expect(getClusterHits(12, 0)).toBe(1);
-    expect(getClusterHits(12, 40)).toBe(20);
+    expect(getClusterHits(12, NaN)).toBe(1);
+    expect(getClusterHits(12, 30)).toBe(30);
+    expect(getClusterHits(12, 40)).toBe(40);
+    expect(getClusterHits(12, 25.5)).toBe(20);
+    expect(getClusterHits(12, 35)).toBe(20);
+    expect(getClusterHits(12, 45)).toBe(20);
     expect(getClusterHits(1.5, 10)).toBe(0);
   });
 });

@@ -1,11 +1,8 @@
 import type { CockpitType } from '../src/utils/construction/battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
 
-import {
-  getMinimumMPForTMM,
-  getTMMByUpperBound,
-} from '../src/constants/movement';
 import { EngineType } from '../src/types/construction/EngineType';
+import { toMechLoc } from './validate-bv-normalizers';
 import {
   calcTotalArmor,
   calcTotalStructure,
@@ -70,22 +67,6 @@ export function deriveUnitBvCalculatorSetup(
   };
 }
 
-export function deriveDefensiveMovementInputs(
-  runMP: number,
-  jumpMP: number,
-  umuMP: number,
-): { correctMaxTMM: number; defRunMP: number } {
-  const runTMM = getTMMByUpperBound(runMP);
-  const effectiveJump = Math.max(jumpMP, umuMP);
-  const jumpTMM = effectiveJump > 0 ? getTMMByUpperBound(effectiveJump) + 1 : 0;
-  const correctMaxTMM = Math.max(runTMM, jumpTMM);
-
-  return {
-    correctMaxTMM,
-    defRunMP: getMinimumMPForTMM(correctMaxTMM),
-  };
-}
-
 function deriveEngineBVOverride(
   unit: UnitData,
   engineType: EngineType,
@@ -120,10 +101,10 @@ function deriveEngineBVOverride(
     unit.techBase === 'MIXED' &&
     unit.criticalSlots
   ) {
-    const stLocs = ['LEFT_TORSO', 'LT', 'RIGHT_TORSO', 'RT'];
     let maxSTEngineSlots = 0;
-    for (const loc of stLocs) {
-      const slots = unit.criticalSlots[loc];
+    for (const [key, slots] of Object.entries(unit.criticalSlots)) {
+      const loc = toMechLoc(key);
+      if (loc !== 'LT' && loc !== 'RT') continue;
       if (!Array.isArray(slots)) continue;
       const engSlots = slots.filter(
         (s): s is string =>

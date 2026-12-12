@@ -1,6 +1,7 @@
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import {
   buildCampaignEditorUnitState,
@@ -8,6 +9,30 @@ import {
 } from '../campaignCustomizerSession';
 
 describe('campaignCustomizerSession', () => {
+  it('keeps the conversion and jet subtypes when reopening a refit', () => {
+    const currentConfiguration = {
+      ...DEFAULT_UNIT_CONFIGURATION,
+      configuration: MechConfiguration.LAM,
+      lamType: 'Bimodal',
+      jumpMP: 3,
+      jumpJetType: JumpJetType.IMPROVED,
+    };
+    const state = buildCampaignEditorUnitState({
+      editorUnitId: 'lam-refit',
+      unit: {
+        unitId: 'lam',
+        unitName: 'LAM',
+        chassisVariant: 'Test',
+        readiness: 'Ready',
+      },
+      currentConfiguration,
+      rulesLevel: RulesLevel.EXPERIMENTAL,
+    });
+    expect(extractMechBuildConfigFromUnitState(state)).toEqual(
+      currentConfiguration,
+    );
+  });
+
   it('retains stored configuration and donor sections when reopening a refit', () => {
     const currentConfiguration = {
       ...DEFAULT_UNIT_CONFIGURATION,

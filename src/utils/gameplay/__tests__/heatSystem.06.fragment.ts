@@ -310,11 +310,11 @@ function createAmmoCookoffUnits(
 // =============================================================================
 
 describe('Water Cooling (Task 5.3)', () => {
-  it('depth-2 water adds +4 dissipation via getWaterDepth option', () => {
+  it('depth-2 water adds +6 dissipation via getWaterDepth option', () => {
     let session = setupGameAtHeatPhase();
     // unit-2 has 10 single HS → base 10 dissipation. With depth 2 water:
-    // +4 bonus = 14 total. Heat 15 → 15 - 14 = 1.
-    session = setUnitHeat(session, 'unit-2', 15);
+    // 10 working sinks plus 6 cooling leave 1 heat from 17.
+    session = setUnitHeat(session, 'unit-2', 17);
 
     session = resolveHeatPhase(session, createDiceRoller(12), {
       getWaterDepth: (unitId) => (unitId === 'unit-2' ? 2 : 0),
@@ -328,9 +328,9 @@ describe('Water Cooling (Task 5.3)', () => {
     expect(dissipationEvents).toHaveLength(1);
     const payload = dissipationEvents[0].payload as IHeatPayload;
     // Negative delta representation
-    expect(payload.amount).toBe(-14);
+    expect(payload.amount).toBe(-16);
     expect(payload.breakdown?.baseDissipation).toBe(10);
-    expect(payload.breakdown?.waterBonus).toBe(4);
+    expect(payload.breakdown?.waterBonus).toBe(6);
   });
 
   it('depth-1 water adds +2 dissipation', () => {

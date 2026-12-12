@@ -14,6 +14,7 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums';
 import { calculateOptimalArmorAllocation } from '@/utils/construction/armorCalculations';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { advanceRefitOrder, createRefitOrder } from '../refitPipeline';
 
@@ -52,12 +53,21 @@ const cases: [string, Partial<UnitState>, number, number, boolean][] = [
     79,
     true,
   ],
+  // TestMek.java:191-200. Conversion adds ceil(50 × 0.15) to this LAM.
   [
     'LAM',
     { configuration: MechConfiguration.LAM, lamType: 'Bimodal' },
     5,
-    50,
-    true,
+    58,
+    false,
+  ],
+  // MiscType.java:867-890. Improved jets weigh 1 t each at 50 t.
+  [
+    'improved jets',
+    { jumpMP: 3, jumpJetType: JumpJetType.IMPROVED },
+    5,
+    53,
+    false,
   ],
   ['Mixed', { techBaseMode: TechBaseMode.MIXED }, 5, 50, true],
 ];
@@ -109,7 +119,11 @@ describe('campaign editor → refit construction gate', () => {
       expect(result.order.targetConfiguration).toEqual(target);
       expect(result.order.status).toBe(advanced ? 'in-progress' : 'proposed');
       expect(result.errors).toEqual(
-        advanced ? [] : ['Total weight (50.5t) exceeds tonnage (50t)'],
+        advanced
+          ? []
+          : [
+              `Total weight (${totalWeight}t) exceeds tonnage (${state.tonnage}t)`,
+            ],
       );
     },
   );

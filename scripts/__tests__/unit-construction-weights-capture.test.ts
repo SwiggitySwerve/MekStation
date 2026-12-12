@@ -14,8 +14,8 @@ import {
   resetEquipmentRegistry,
 } from '../../src/services/equipment/EquipmentRegistry';
 import aeroCapital from '../../src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
-import protos from '../../src/services/units/handlers/__tests__/fixtures/native-protomek.json';
 import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import protoSources from '../../src/services/units/handlers/__tests__/fixtures/source-load-legality.json';
 import support from '../../src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import { resetHandlerInitialization } from '../../src/services/units/handlers/initializeHandlers';
@@ -24,6 +24,7 @@ import { SupportVehicleUnitHandler } from '../../src/services/units/handlers/Sup
 import { computeNativeVTOLWeight } from '../../src/services/units/handlers/vehicleHandlerWeight';
 import { VTOLUnitHandler } from '../../src/services/units/handlers/VTOLUnitHandler';
 import { resetUnitTypeRegistry } from '../../src/services/units/UnitTypeRegistry';
+import protoOracle from '../../src/utils/construction/protomech/__tests__/fixtures/weight-java.json';
 import { computeSupportVehicleWeight } from '../../src/utils/construction/vehicle/supportWeight';
 import {
   captureConstructionWeights,
@@ -289,6 +290,20 @@ describe('combat VTOL: capture complete typed mass only', () => {
 });
 
 describe('support vehicles: capture the existing typed owner', () => {
+  // MegaMek 48fcb2f64, TestSupportVehicle.java:768–774. Fuel contributes
+  // before the final ceiling. Removing 0.25 t leaves the rounded total intact.
+  test('keeps the exact fuel sum distinct from the rounded vehicle mass', () => {
+    const row = fixture(pinnedSupport.rows, 'Seahorse Cargo Sub.blk');
+    const content = row.content.replace('<fuel>\n26.5', '<fuel>\n26.25');
+    expect(content).not.toEqual(row.content);
+    expect(captureConstructionWeights(row, Buffer.from(content))).toMatchObject(
+      {
+        total: 249.75,
+        roundedTotal: 250,
+        terms: { getFuelTonnage: 26.25, getArmoredComponentWeight: 0 },
+      },
+    );
+  });
   const numericFields = {
     engine: 'getWeightEngine',
     structure: 'getWeightStructure',
@@ -302,6 +317,7 @@ describe('support vehicles: capture the existing typed owner', () => {
     powerAmplifiers: 'getWeightPowerAmp',
     carryingSpace: 'getWeightCarryingSpace',
     fuel: 'getFuelTonnage',
+    armoredComponents: 'getArmoredComponentWeight',
   } satisfies Partial<
     Record<keyof ReturnType<typeof computeSupportVehicleWeight>, string>
   >;
@@ -328,7 +344,8 @@ describe('support vehicles: capture the existing typed owner', () => {
     const captured = fact(
       captureConstructionWeights({ path }, Buffer.from(content)),
     );
-    expect(captured.total).toBe(handler.calculateWeight(unit));
+    expect(captured.total).toBe(weights.exact);
+    expect(captured.roundedTotal).toBe(handler.calculateWeight(unit));
     expect(captured.terms).toEqual(
       Object.fromEntries(
         Object.entries(numericFields).map(([field, key]) => [
@@ -345,12 +362,9 @@ describe('support vehicles: capture the existing typed owner', () => {
           (field) => typeof weights[field as keyof typeof weights] === 'number',
         )
         .sort(),
-    ).toEqual([...Object.keys(numericFields), 'total'].sort());
+    ).toEqual([...Object.keys(numericFields), 'exact', 'total'].sort());
     expect(captured.unresolved).toEqual(weights.unresolved);
-    expect(captured.terms).not.toHaveProperty('getArmoredComponentWeight');
-    expect(captured.gaps?.getArmoredComponentWeight).toMatch(
-      /no typed.*armored/i,
-    );
+    expect(captured.terms.getArmoredComponentWeight).toBe(0);
     expect(captured.unavailable).toBeUndefined();
   });
   test('classification uses the document even in a non-vehicle folder', () => {
@@ -358,6 +372,84 @@ describe('support vehicles: capture the existing typed owner', () => {
     const capture = (path: string) =>
       captureConstructionWeights({ path }, Buffer.from(row.content));
     expect(capture('infantry/misfiled.blk')).toEqual(capture(row.path));
+  });
+});
+
+describe('ProtoMech: native BLK mass per unit', () => {
+  const source = (row: (typeof protoOracle.rows)[number]) => {
+    const content =
+      row.content ??
+      protoSources.nativeValidity.rows.find((r) => r.path === row.path)
+        ?.content;
+    if (!content) throw new Error('Missing source: ' + row.path);
+    expect(createHash('sha256').update(content).digest('hex')).toBe(row.sha256);
+    return content;
+  };
+
+  // MegaMek 48fcb2f64, TestProtoMek.java:135-177, TestEntity.java:1011-1033.
+  test('reports every pinned core term, combined equipment and total', () => {
+    const rows = protoOracle.rows.filter((r) => r.cohort === 'canonical');
+    expect(rows).toHaveLength(86);
+    for (const row of rows) {
+      const result = fact(
+        captureConstructionWeights(row, Buffer.from(source(row))),
+      );
+      const t = row.terms;
+      expect({ path: row.path, terms: result.terms }).toEqual({
+        path: row.path,
+        terms: {
+          getWeightEngine: t.engine,
+          getWeightStructure: t.structure,
+          getWeightControls: t.controls,
+          getWeightArmor: expect.closeTo(t.armor, 9),
+          getWeightHeatSinks: t.heatSinks,
+        },
+      });
+      expect(result.groups?.mountedEquipment.members).toEqual([
+        'getWeightMisc',
+        'getWeightMiscEquip',
+        'getWeightWeapon',
+        'getWeightAmmo',
+        'getWeightPowerAmp',
+        'getWeightCarryingSpace',
+        'getArmoredComponentWeight',
+      ]);
+      near(
+        result.groups?.mountedEquipment.ours,
+        t.weapons +
+          t.ammo +
+          t.jumpJets +
+          t.umu +
+          t.myomer +
+          t.ei +
+          t.otherEquipment +
+          t.motiveExtras +
+          t.carryingSpace +
+          t.powerAmp +
+          t.armoredComponents,
+      );
+      near(result.total, row.total);
+      expect(result.roundedTotal).toBe(row.total);
+      expect(result.unresolved).toEqual([]);
+    }
+  });
+
+  test('a missing mount leaves the group and both totals unavailable', () => {
+    const content = source(fixture(protoOracle.rows, 'Centaur 2.blk')).replace(
+      'CLHeavySmallLaser',
+      'UnresolvedEquipment',
+    );
+    const result = fact(
+      captureConstructionWeights(
+        { path: 'vehicles/misfiled.blk' },
+        Buffer.from(content),
+      ),
+    );
+    expect(result.unresolved).toContain('UnresolvedEquipment');
+    expect(result.terms.getWeightStructure).toBe(0.5);
+    expect(result.groups).toBeUndefined();
+    expect(result.total).toBeUndefined();
+    expect(result.roundedTotal).toBeUndefined();
   });
 });
 
@@ -374,11 +466,6 @@ describe('families without an additive local seam say so instead of guessing', (
       'infantry',
       fixture(personnel.rows, 'Mob (Huge).blk').content,
       /infantry/i,
-    ],
-    [
-      'protomeks/probe.blk',
-      (protos as unknown as { content: string }[])[0].content,
-      /protomech/i,
     ],
     [
       'dropships/probe.blk',

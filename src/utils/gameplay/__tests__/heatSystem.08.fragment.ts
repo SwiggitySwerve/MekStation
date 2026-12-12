@@ -339,9 +339,11 @@ describe('Heat System Constants', () => {
       expect(getAmmoExplosionTN(29)).toBe(8);
     });
 
-    it('returns Infinity at heat 30+', () => {
-      expect(getAmmoExplosionTN(30)).toBe(Infinity);
-      expect(getAmmoExplosionTN(35)).toBe(Infinity);
+    // MegaMek 48fcb2f64 HeatResolver.java:805-806: the standard scale still
+    // rolls against 8 at heat 30+; there is no automatic explosion.
+    it('still rolls against 8 at heat 30+ on the standard scale', () => {
+      expect(getAmmoExplosionTN(30)).toBe(8);
+      expect(getAmmoExplosionTN(35)).toBe(8);
     });
   });
 

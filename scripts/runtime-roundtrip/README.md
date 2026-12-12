@@ -45,7 +45,10 @@ As in C3's accepted census: every unit is written inside **one committed transac
 unit-store registry and tab manager are **cleared** before any read. Each readback is deep-compared with what was saved
 (`sqlite-receipt.json` counts written, read and equal), the reopened store is asserted not to be the saved one, and the load
 side of every row is observed by the same observer in the same process, never read from a stored file. `variant` is the unit
-id, so catalog names cannot collide.
+id, so catalog names cannot collide. Once per capture process, a positive control perturbs the reopened unit's editable
+`year` (independent of frame/layout, so retained read-only installations stay valid) through the same `reopenLaws` helper
+that measures L2 (`saveDrift`) and L3 (`viewDrift`), failing the capture at stage `law-control` if either law misses
+`changed:year`.
 
 ## One observer
 
@@ -104,4 +107,26 @@ never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is
 `run.mjs` (spec), `capture.jest.js` (the Jest/jsdom capture, selected only by `config/jest/runtime-roundtrip.config.js`, not
 named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `compare.mjs`. Tests: `node --test
 scripts/runtime-roundtrip/run.test.mjs scripts/runtime-roundtrip/compare.test.mjs` (name the files; a directory is not accepted).
-Families: battlemechs first.
+
+## Other families
+
+Run the catalog comparison on the commit being tested. Point the separate
+library check at that output directory and a fresh row file. For example,
+from the repository root in PowerShell run
+
+```powershell
+$env:FAMILY_CATALOG_DIR = Join-Path $env:TEMP "catalog-$PID"
+$env:FAMILY_LIBRARY_ROWS = Join-Path $env:TEMP "family-library-$PID.ndjson"
+node --require tsx/cjs scripts/runtime-path-bv/catalog-comparison.mjs $env:FAMILY_CATALOG_DIR
+node node_modules/jest/bin/jest.js --config config/jest/family-library.config.js --runInBand --coverage=false
+```
+
+The check verifies the catalog row hash, family counts and unique identities.
+For vehicles, fighters, battle armor, infantry and ProtoMechs it compares
+catalog BV with the original, editor serialization, stored document and
+reopened serialization. It also compares the editor library fingerprint
+excluding the copy's name and variant. Fetch is routed to the real API
+handlers with an in-memory SQLite database. Store and repository instances
+are cleared before reopening. Capital designs must refuse the save with no
+write. That proves the refusal only. These rows do not measure component
+mass, legality or the loss of source fields outside the fingerprint.

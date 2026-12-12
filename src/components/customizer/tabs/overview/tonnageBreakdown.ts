@@ -16,6 +16,8 @@ export type TonnageSegmentId =
   | 'cockpit'
   | 'heatSinks'
   | 'jumpJets'
+  | 'conversion'
+  | 'retained'
   | 'armor'
   | 'equipment';
 
@@ -52,9 +54,25 @@ export const TONNAGE_SEGMENT_COLORS: Record<TonnageSegmentId, string> = {
   cockpit: 'bg-slate-400',
   heatSinks: 'bg-cyan-400',
   jumpJets: 'bg-emerald-600',
+  conversion: 'bg-indigo-500',
+  retained: 'bg-rose-400',
   armor: 'bg-slate-300',
   equipment: 'bg-stone-500',
 };
+
+type AdditionalSystems = Pick<
+  UnitCalculations,
+  'conversionWeight' | 'retainedEquipmentWeight'
+>;
+
+export function getAdditionalSystemWeights(
+  calculations: AdditionalSystems,
+): readonly [TonnageSegmentId, string, number][] {
+  return [
+    ['conversion', 'Conversion Gear', calculations.conversionWeight],
+    ['retained', 'Other Systems', calculations.retainedEquipmentWeight],
+  ];
+}
 
 export function getTonnageBreakdown(
   calculations: Pick<
@@ -66,7 +84,8 @@ export function getTonnageBreakdown(
     | 'heatSinkWeight'
     | 'jumpJetWeight'
     | 'armorWeight'
-  >,
+  > &
+    AdditionalSystems,
   equipmentWeight: number,
   weight: {
     readonly used: number;
@@ -81,6 +100,7 @@ export function getTonnageBreakdown(
     ['cockpit', 'Cockpit', calculations.cockpitWeight],
     ['heatSinks', 'Heat Sinks', calculations.heatSinkWeight],
     ['jumpJets', 'Jump Jets', calculations.jumpJetWeight],
+    ...getAdditionalSystemWeights(calculations),
     ['armor', 'Armor', calculations.armorWeight],
     ['equipment', 'Equipment', equipmentWeight],
   ];

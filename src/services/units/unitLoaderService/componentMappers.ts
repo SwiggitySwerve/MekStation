@@ -72,9 +72,12 @@ const ENGINE_TYPE_VALUES: ReadonlySet<string> = new Set(
 const ARMOR_TYPE_VALUES: ReadonlySet<string> = new Set(
   Object.values(ArmorTypeEnum),
 );
+const HEAT_SINK_TYPE_VALUES: ReadonlySet<string> = new Set(
+  Object.values(HeatSinkType),
+);
 
-const REAR_ARMOR_FIELD_BY_LOCATION: Partial<
-  Record<MechLocation, RearArmorField>
+export const REAR_ARMOR_FIELD_BY_LOCATION: Readonly<
+  Partial<Record<MechLocation, RearArmorField>>
 > = {
   [MechLocation.CENTER_TORSO]: 'centerTorsoRear',
   [MechLocation.LEFT_TORSO]: 'leftTorsoRear',
@@ -142,9 +145,11 @@ export function mapCockpitType(typeStr: string): CockpitType {
 }
 
 /**
- * Map heat sink type string to HeatSinkType enum
+ * Map heat sink type string to HeatSinkType enum. A HeatSinkType value is
+ * returned unchanged.
  */
 export function mapHeatSinkType(typeStr: string): HeatSinkType {
+  if (HEAT_SINK_TYPE_VALUES.has(typeStr)) return typeStr as HeatSinkType;
   const normalized = typeStr.toUpperCase().replace(/[_\s-]/g, '');
 
   if (

@@ -4,6 +4,10 @@ This module owns critical-slot occupancy and allocation. Loaders, editor stores,
 placement previews and validation consume its public functions. Equipment mass,
 BV, cockpit identity and source-format conversion remain with their existing owners.
 
+- `placement.ts` treats zero-slot equipment as fully assigned even without a
+  body location (MegaMek `48fcb2f64`, `TestMek.java:495-502`). An unlocated
+  robotic control therefore adds mass without reserving a slot or blocking
+  validation. Equipment requiring slots still needs a location.
 - `parts.ts` enumerates every occupied part of one mount; a split weapon is one
   equipment instance with two locations, never two separately charged weapons.
 - `splitAllocation.ts` owns weapon split eligibility and location adjacency.

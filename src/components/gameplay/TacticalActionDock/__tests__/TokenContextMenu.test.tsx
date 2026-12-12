@@ -86,7 +86,6 @@ function makePhysicalOption(
     damage: {
       targetDamage: 12,
       attackerDamage: 3,
-      attackerLegDamagePerLeg: 0,
       targetPSR: true,
       attackerPSR: true,
       attackerPSRModifier: 0,
@@ -95,7 +94,6 @@ function makePhysicalOption(
     },
     selfRisk: {
       damageToAttacker: 3,
-      legDamagePerLeg: 0,
       pilotingSkillRoll: { trigger: 'ChargeCompleted', required: true },
       onMiss: 'None',
     },

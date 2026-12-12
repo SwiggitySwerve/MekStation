@@ -18,10 +18,14 @@ export function calculateTMM(
   runMP: number,
   jumpMP: number = 0,
   runningBonus: number = 0,
+  umuMP: number = 0,
 ): number {
   const runTMM = getTMMByUpperBound(runMP) + runningBonus;
+  // Preserve the existing invalid secondary-movement fallback.
+  if (Number.isNaN(jumpMP) || Number.isNaN(umuMP)) return Math.max(runTMM, 0);
+  // MegaMek 48fcb2f64, BVCalculator.java:651-687. Only a jump gets +1.
   const jumpTMM = jumpMP > 0 ? getTMMByUpperBound(jumpMP) + 1 : 0;
-  return Math.max(runTMM, jumpTMM);
+  return Math.max(runTMM, jumpTMM, getTMMByUpperBound(umuMP));
 }
 
 export function calculateSpeedFactor(

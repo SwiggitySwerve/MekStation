@@ -23,22 +23,20 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import { ArmorStatusLegend } from '@/components/armor/shared/ArmorStatusLegend';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
+import { selectArmorMassType } from '@/stores/unit/useUnitArmorStore';
 import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUnitStore } from '@/stores/useUnitStore';
-import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-} from '@/types/construction/ArmorType';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { getArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 import {
   calculateArmorPoints,
+  calculateArmorWeight,
   getMaxTotalArmor,
   getArmorCriticalSlots,
 } from '@/utils/construction/armorCalculations';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import { LocationArmorEditor } from '../armor/LocationArmorEditor';
 import { customizerStyles as cs } from '../styles';
@@ -96,6 +94,7 @@ export function ArmorTab({
   const configuration = useUnitStore((s) => s.configuration);
   const componentTechBases = useUnitStore((s) => s.componentTechBases);
   const armorType = useUnitStore((s) => s.armorType);
+  const massType = useUnitStore(selectArmorMassType);
   const armorTonnage = useUnitStore((s) => s.armorTonnage);
   const armorAllocation = useUnitStore((s) => s.armorAllocation);
 
@@ -134,11 +133,9 @@ export function ArmorTab({
   }, [selectedLocation, configuration, armorDiagramMode, armorDiagramVariant]);
 
   // Calculate derived values
-  const armorDef = useMemo(() => getArmorDefinition(armorType), [armorType]);
-  const pointsPerTon = armorDef?.pointsPerTon ?? 16;
   const availablePoints = useMemo(
-    () => calculateArmorPoints(armorTonnage, armorType),
-    [armorTonnage, armorType],
+    () => calculateArmorPoints(armorTonnage, massType),
+    [armorTonnage, massType],
   );
   const allocatedPoints = useMemo(
     () => getTotalAllocatedArmor(armorAllocation, configuration),
@@ -155,8 +152,8 @@ export function ArmorTab({
 
   // Calculate max useful tonnage (ceiling to half-ton of max points / points per ton)
   const maxUsefulTonnage = useMemo(
-    () => ceilToHalfTon(maxTotalArmor / pointsPerTon),
-    [maxTotalArmor, pointsPerTon],
+    () => calculateArmorWeight(maxTotalArmor, massType),
+    [maxTotalArmor, massType],
   );
 
   const maximizeGain = describeMaximizeGain({
@@ -164,7 +161,7 @@ export function ArmorTab({
     availablePoints,
     maxTotalArmor,
     maxUsefulTonnage,
-    pointsAtMaxUsefulTonnage: calculateArmorPoints(maxUsefulTonnage, armorType),
+    pointsAtMaxUsefulTonnage: calculateArmorPoints(maxUsefulTonnage, massType),
   });
 
   // Calculate unallocated and wasted points

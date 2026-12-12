@@ -1,43 +1,70 @@
-import { CombatLocation, FiringArc } from '@/types/gameplay';
+import {
+  CombatLocation,
+  FiringArc,
+  type IUnitGameState,
+} from '@/types/gameplay';
 
-import { D6Roller, resolveTripodLegHitFromRoll } from '../hitLocation';
-import { KICK_HIT_TABLE, PUNCH_HIT_TABLE } from './constants';
+import type {
+  IPhysicalAttackInput,
+  IPhysicalAttackResult,
+  PhysicalHitTable,
+} from './types';
+
+import { calculateFiringArc } from '../firingArc';
+import {
+  D6Roller,
+  type IPhysicalHitLocationOptions,
+  resolveKickHitFromRoll,
+  determineHitLocation,
+} from '../hitLocation';
+import { PUNCH_HIT_TABLE } from './constants';
 import { calculatePhysicalDamage, getPhysicalMissConsequences } from './damage';
 import { calculatePhysicalToHit } from './toHit';
-import { IPhysicalAttackInput, IPhysicalAttackResult } from './types';
+
+/** TWGameManager.java:16140-16149 (48fcb2f64) rolls on the charger's own side. */
+export function chargeAttackerHitArc(
+  attacker: Pick<IUnitGameState, 'position' | 'facing'>,
+  target: Pick<IUnitGameState, 'position'>,
+): FiringArc {
+  return calculateFiringArc(
+    target.position,
+    attacker.position,
+    attacker.facing,
+  );
+}
 
 export function determinePhysicalHitLocation(
-  hitTable: 'punch' | 'kick',
+  hitTable: PhysicalHitTable,
   diceRoller: D6Roller,
-  options?: { readonly arc?: FiringArc; readonly isTripod?: boolean },
+  options?: IPhysicalHitLocationOptions,
 ): CombatLocation {
+  if (hitTable === 'normal')
+    return determineHitLocation(options?.arc ?? FiringArc.Front, diceRoller, {
+      isTripod: options?.isTripod,
+    }).location;
   const roll = diceRoller();
   const clamped = Math.max(1, Math.min(6, roll));
 
-  if (hitTable === 'kick') {
-    return options?.isTripod
-      ? resolveTripodLegHitFromRoll(options.arc ?? FiringArc.Front, clamped)
-      : KICK_HIT_TABLE[clamped];
-  }
+  if (hitTable === 'kick') return resolveKickHitFromRoll(clamped, options);
 
   return PUNCH_HIT_TABLE[clamped];
 }
 
 /**
- * Leg that takes one DFA attacker damage cluster. MegaMek 48fcb2f64
- * `TWGameManager.java:17199-17204` rolls the kick table once per 5-point
- * cluster; tripods follow it, so the center leg can take DFA self-damage.
- * Other Meks keep the left/right alternation.
+ * Location that takes one DFA attacker damage cluster. MegaMek 48fcb2f64
+ * `TWGameManager.java:17199-17205` rolls the front kick table once per
+ * 5-point cluster for every Mek: biped `Mek.java:2990-3003`, quad
+ * `QuadMek.java:570-572`, tripod `TripodMek.java:685-697`.
  */
 export function determineDfaAttackerLegLocation(
-  clusterIndex: number,
   diceRoller: D6Roller,
-  isTripod: boolean | undefined,
+  options: { readonly isTripod?: boolean; readonly isQuad?: boolean } = {},
 ): CombatLocation {
-  if (isTripod) {
-    return determinePhysicalHitLocation('kick', diceRoller, { isTripod });
-  }
-  return clusterIndex % 2 === 0 ? 'left_leg' : 'right_leg';
+  return determinePhysicalHitLocation('kick', diceRoller, {
+    arc: FiringArc.Front,
+    isTripod: options.isTripod,
+    isQuad: options.isQuad,
+  });
 }
 
 export function resolvePhysicalAttack(
@@ -54,7 +81,6 @@ export function resolvePhysicalAttack(
       hit: false,
       targetDamage: 0,
       attackerDamage: 0,
-      attackerLegDamagePerLeg: 0,
       targetPSR: false,
       attackerPSR: false,
       attackerPSRModifier: 0,
@@ -71,10 +97,18 @@ export function resolvePhysicalAttack(
 
   if (hit) {
     const damageResult = calculatePhysicalDamage(input);
+    const hitArc =
+      input.attackType === 'dfa' && damageResult.hitTable === 'normal'
+        ? input.targetProne
+          ? FiringArc.Rear
+          : FiringArc.Front
+        : input.targetHitArc;
     const hitLocation =
       damageResult.targetDamage > 0
         ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller, {
             isTripod: input.targetIsTripod,
+            isQuad: input.targetIsQuad,
+            arc: hitArc,
           })
         : undefined;
 
@@ -83,9 +117,10 @@ export function resolvePhysicalAttack(
       toHitNumber: toHitResult.finalToHit,
       roll,
       hit: true,
+      hitTable: damageResult.hitTable,
+      hitArc,
       targetDamage: damageResult.targetDamage,
       attackerDamage: damageResult.attackerDamage,
-      attackerLegDamagePerLeg: damageResult.attackerLegDamagePerLeg,
       targetPSR: damageResult.targetPSR,
       attackerPSR: damageResult.attackerPSR,
       attackerPSRModifier: damageResult.attackerPSRModifier,
@@ -109,7 +144,6 @@ export function resolvePhysicalAttack(
     hit: false,
     targetDamage: 0,
     attackerDamage: missConsequences.attackerDamage,
-    attackerLegDamagePerLeg: 0,
     targetPSR: false,
     attackerPSR: missConsequences.attackerPSR,
     attackerPSRModifier: missConsequences.attackerPSRModifier,

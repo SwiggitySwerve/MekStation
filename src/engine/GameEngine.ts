@@ -224,11 +224,7 @@ export class GameEngine {
         grid: this.grid,
       });
       session = advancePhase(session);
-      // Per `wire-heat-generation-and-effects` task 5: pass a
-      // grid-aware water depth resolver so flooded hexes dissipate
-      // +2 (depth 1) / +4 (depth ≥2). Current `createMinimalGrid`
-      // only emits `'clear'` hexes, yielding 0 bonus today — zero
-      // behavioural change until water-tagged grids arrive.
+      // The heat phase combines water depth with posture and working sinks.
       const grid = this.grid;
       session = resolveHeatPhase(session, diceRoller, {
         getWaterDepth: (unitId, position) => {

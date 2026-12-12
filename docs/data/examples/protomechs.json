@@ -33,26 +33,22 @@
     {
       "id": "clermediumlaser",
       "name": "CLERMediumLaser",
-      "location": "TORSO",
-      "isRearMounted": false
+      "location": "TORSO"
     },
     {
       "id": "clan-ammo-protomech-lrm-3-2",
       "name": "Clan Ammo ProtoMech LRM-3 (2)",
-      "location": "BODY",
-      "isRearMounted": false
+      "location": "BODY"
     },
     {
       "id": "eiinterface",
       "name": "EIInterface",
-      "location": "BODY",
-      "isRearMounted": false
+      "location": "BODY"
     },
     {
       "id": "cllrm3",
       "name": "CLLRM3",
-      "location": "MAIN_GUN",
-      "isRearMounted": false
+      "location": "MAIN_GUN"
     }
   ],
   "fluff": {
@@ -122,26 +118,22 @@
         {
           "id": "clermediumlaser",
           "name": "CLERMediumLaser",
-          "location": "TORSO",
-          "isRearMounted": false
+          "location": "TORSO"
         },
         {
           "id": "clan-ammo-protomech-lrm-3-2",
           "name": "Clan Ammo ProtoMech LRM-3 (2)",
-          "location": "BODY",
-          "isRearMounted": false
+          "location": "BODY"
         },
         {
           "id": "eiinterface",
           "name": "EIInterface",
-          "location": "BODY",
-          "isRearMounted": false
+          "location": "BODY"
         },
         {
           "id": "cllrm3",
           "name": "CLLRM3",
-          "location": "MAIN_GUN",
-          "isRearMounted": false
+          "location": "MAIN_GUN"
         }
       ],
       "fluff": {
@@ -208,6 +200,7 @@
         "id": "mount-0",
         "equipmentId": "CLERMediumLaser",
         "name": "CLERMediumLaser",
+        "sourceRow": 0,
         "location": "Torso",
         "blkSource": {
           "blockKey": "Torso",
@@ -221,6 +214,7 @@
         "id": "mount-1",
         "equipmentId": "Clan Ammo ProtoMech LRM-3 (2)",
         "name": "Clan Ammo ProtoMech LRM-3 (2)",
+        "sourceRow": 1,
         "location": "Torso",
         "blkSource": {
           "blockKey": "Body",
@@ -235,6 +229,7 @@
         "id": "mount-2",
         "equipmentId": "EIInterface",
         "name": "EIInterface",
+        "sourceRow": 2,
         "location": "Torso",
         "blkSource": {
           "blockKey": "Body",
@@ -248,6 +243,7 @@
         "id": "mount-3",
         "equipmentId": "CLLRM3",
         "name": "CLLRM3",
+        "sourceRow": 3,
         "location": "Main Gun",
         "blkSource": {
           "blockKey": "Main Gun",

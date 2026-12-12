@@ -1,8 +1,8 @@
 import type { IUnitContract } from '@/types/contracts';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
-import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 export type {
   UnitSource,
   IUnitDefinitionReference,
@@ -72,12 +72,17 @@ export type UnitEditorStore = NonNullable<
   (typeof UNIT_DEFINITION_FAMILIES)[UnitFamily]['store']
 >;
 
+export function getFamilyForUnitType(unitType: string): UnitFamily | undefined {
+  return UNIT_FAMILIES.find((family) => {
+    const types: readonly string[] = UNIT_DEFINITION_FAMILIES[family].unitTypes;
+    return types.includes(unitType);
+  });
+}
+
 /** The editor store that owns a unit type, read from the family table. */
 export function getStoreForUnitType(unitType: string): UnitEditorStore | null {
-  for (const { unitTypes, store } of Object.values(UNIT_DEFINITION_FAMILIES)) {
-    if ((unitTypes as readonly string[]).includes(unitType)) return store;
-  }
-  return null;
+  const family = getFamilyForUnitType(unitType);
+  return family ? UNIT_DEFINITION_FAMILIES[family].store : null;
 }
 
 type FamilyUnitType<F extends UnitFamily> =

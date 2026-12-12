@@ -255,8 +255,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '2e6518e7722bb8fedc5212f0a83b0b67f4568ab56326e54266cc2d94608c0de1'
-            : 'ea0c95e235a4bcdaddaf5e2e2f8da5c4383decb0d2b512d68d69967775821036',
+            ? 'b336e8cbd8c1c4e386e603b43a1bf376c75c689577acdcc02603b8c7e22a354d'
+            : '0a987978cd2712d8fd38b1a772247fb7aef37b1c660674e91b27267aa99ce17f',
         );
         const actual = {
           seed,
@@ -277,37 +277,39 @@ describe('GameEngine', () => {
         //   npx jest src/engine/__tests__/GameEngine.test.ts -t "C4 auto-resolve baseline" --no-color
         // and copy the Received values from the toEqual diff. Capture twice; both
         // runs must print identical values. Never compute or edit a digest by hand.
-        // R11a's creation stamp moved only the two event digests: each stripped
-        // encoder input equals the prior JSON and JCS bytes exactly, and the
-        // stripped digests above still equal the prior locks; see
-        // docs/audits/2026-12-11-r11a-fidelity-writer.md.
+        // Phase 2: both captures now record hexes entered, including the
+        // distance used for target movement modifiers. The stripped checks
+        // above still remove only the creation stamp. See the movement
+        // decision in docs/audits/2026-12-12-mekstation-direction.md.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 4,
               events:
-                '729e77594b25d0407b914a7149bdd421375fbe38c01ff0be0f94e44139076a99',
+                '6d1d5c9f22611efbd1a560040ba1a7e6006a9c842302a5fb42c5d04a8fda4166',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
                 turns: 8,
               },
               units:
-                '46bfa4fe3634d27bfa20d25d67df4c78ffedced150cf7cfe5e1b4f013448d7e6',
+                '43e569f6919bf0e059760df151feecdc8175ca6244f0b044caf14c2d1e314d64',
             },
             '12345': {
               seed: 12345,
               declarations: 12,
+              // Mek.java:2990-3012 at 48fcb2f64. The turn-20 right-side
+              // kick hits the right leg. Rolls and turn-limit draw are unchanged.
               events:
-                '50aff6ea78a927464e66f19c9c1fa068080de805053e2a8a88db9eb5b1b31a2d',
+                '3aa5fd3a5736a4e13f33732ad18def8cd1510c7930897167b78e0e823d6b87d2',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                'ef7ae9e28848ca2c199e1aa6522b9c20d1619117c260caad3eee8e274b4f2943',
+                '77eed2ce2db6f8c8eaf967e83f996495f79e453f79822eea6576c7d8000d874c',
             },
           }[seed],
         );

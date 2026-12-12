@@ -106,6 +106,7 @@ export function createProtoMechMountedEquipment(
 ): IProtoMechMountedEquipment {
   return {
     id: instanceId,
+    sourceRow: null,
     equipmentId: item.id,
     name: item.name,
     location: location ?? ProtoMechLocation.TORSO,

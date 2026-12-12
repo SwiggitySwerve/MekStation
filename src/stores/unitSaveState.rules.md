@@ -77,7 +77,12 @@ Version 4 (W2.2-ruleowner) writes the primitive-cockpit walk MP (MegaMek
 48fcb2f64 Mek.java:1720-1734) where earlier writers wrote rating / tonnage.
 Version 5 (row 2.2.35) keeps the loaded BattleMech's stored era while its year
 is unedited, and its rules level, armor type and Patchwork armor types while
-each is unedited.
+each is unedited. Version 6 writes the same fixed systems on a new design's
+first save and on reopen. It preserves distributed myomer placements and
+links to individual installations. It also keeps read-only source positions,
+turret markers and explicit vehicle movement and armor values. Receipts
+from earlier writers retain their original bytes. Drafts without a source still compare
+implicit systems using their original receipt bytes.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted

@@ -217,6 +217,19 @@ export function calculateGroundPathTurningMpCost(params: {
   return turningMpCost;
 }
 
+/**
+ * MP to turn in place from `fromFacing` to `toFacing` before one step: the
+ * turn price `calculateGroundPathTurningMpCost` charges at each direction
+ * change, for searches that price turns step by step.
+ */
+export function groundTurnMpCost(
+  fromFacing: Facing,
+  toFacing: Facing,
+  turnRules?: IGroundTurnRules,
+): number {
+  return turnRunMpCost(shortestRotation(fromFacing, toFacing), turnRules);
+}
+
 /** MP for one run of consecutive turns (`rotation` hexsides, signed). */
 function turnRunMpCost(
   rotation: number,

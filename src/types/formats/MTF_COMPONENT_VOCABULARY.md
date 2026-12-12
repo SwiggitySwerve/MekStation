@@ -10,6 +10,7 @@ for four mech components, and the serialized identity each one resolves to (armo
 | `heatSink`            | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                    |
 | `rulesLevel`          | `rules level:`          | one-based levels 1-5                                                                                     |
 | `criticalSlotMarkers` | native critical cells   | Exact armor/structure marker spellings, material, own tech and per-spelling pinned citation              |
+| `unlocatedEquipment`  | `nocrit:<name>:None`    | Standard Smart Robotic Control System, keyed by its serialized equipment ID                              |
 
 The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 
@@ -21,6 +22,15 @@ The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
   (`Mek.java:4879-4894`), and writes heat sinks as `Single`, `Laser`, `Compact`,
   `IS Double` or `Clan Double` (`Mek.java:5351-5362`).
 - `MtfFile.java:828-902` decodes one-based rules levels.
+- `MtfFile.java:550-551,1224-1235,1735-1737` loads each `nocrit` mount separately.
+  Both importers keep the listed unlocated controls with location `Unallocated`
+  when the native location is absent or `None`. MTF export writes one
+  `nocrit` line per control and excludes it from the weapon count. Located
+  CASE is outside this table. `MiscType.java:745-767,5161-5170` defines the
+  standard control with zero slots. `standardRoboticControlWeight` charges
+  non-aerospace units of at least 10 tons 5% of chassis mass rounded up to
+  the next half ton, and lighter units zero. Loading, adding and resizing a
+  Mek use that same calculation as the vehicle weight breakdown.
 
 Both consumers read this one file:
 

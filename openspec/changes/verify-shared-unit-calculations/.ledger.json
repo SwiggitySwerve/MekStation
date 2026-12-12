@@ -1,0 +1,6 @@
+{
+  "name": "verify-shared-unit-calculations",
+  "status": "implemented",
+  "reason": "All 9,815 designs match the pinned Battle Value and validity results. The Phase 2 audit records the save checks, unsupported mass comparisons and four differing verifier settings.",
+  "lastReviewed": "2026-12-12"
+}

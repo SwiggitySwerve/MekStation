@@ -80,6 +80,12 @@ export function getCatalogAmmoBVGroup(id: string): string | undefined {
 // MegaMek matches ammo to weapons by ammoType:rackSize. We normalize both
 // ammo weaponType and weapon IDs to a common key for matching.
 export function normalizeWeaponKey(id: string): string {
+  // A registry suffix can hide the rack once the tech prefix is stripped.
+  // Resolve the exact saved record first (BVCalculator.java:1189-1242, 48fcb2f64).
+  if (id.endsWith('-registry')) {
+    const gun = catalogMachineGunKey(id);
+    if (gun) return gun;
+  }
   const s = id
     .toLowerCase()
     .replace(/^clan-/, '')
@@ -610,6 +616,18 @@ const MG_ARRAY_GUN_IDS: Readonly<Record<string, string>> = {
   lmga: 'light-machine-gun',
   hmga: 'heavy-machine-gun',
 };
+// Share the same identity between the array bonus and its ammunition cap.
+// Do not promote arbitrary catalog aliases to supported gun spellings.
+export function catalogMachineGunKey(id: string): string | undefined {
+  const record = getEquipmentEntry(id);
+  if (record?.id !== id) return undefined;
+  const group = getNativeAmmoBVGroup(id) ?? getNativeAmmoBVGroup(record.name);
+  if (!group) return undefined;
+  return Object.values(MG_ARRAY_GUN_IDS).find(
+    (gun) => getNativeAmmoBVGroup(gun) === group,
+  );
+}
+
 /** Array caliber reuses the authoritative native ammo type/rack projection. */
 export function getMachineGunArrayBVGroup(id: string): string | undefined {
   if (!Object.hasOwn(MG_ARRAY_GUN_IDS, id)) return undefined;

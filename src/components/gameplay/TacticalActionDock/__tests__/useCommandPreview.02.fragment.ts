@@ -145,7 +145,6 @@ describe('buildCommandPreview', () => {
       damage: {
         targetDamage: 8,
         attackerDamage: 0,
-        attackerLegDamagePerLeg: 0,
         targetPSR: false,
         attackerPSR: false,
         attackerPSRModifier: 0,
@@ -192,7 +191,6 @@ describe('buildCommandPreview', () => {
       damage: {
         targetDamage: 13,
         attackerDamage: 3,
-        attackerLegDamagePerLeg: 0,
         targetPSR: true,
         attackerPSR: true,
         attackerPSRModifier: 0,
@@ -201,7 +199,6 @@ describe('buildCommandPreview', () => {
       },
       selfRisk: {
         damageToAttacker: 3,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: { trigger: 'ChargeCompleted', required: true },
         onMiss: 'None',
       },

@@ -20,10 +20,8 @@ import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
 import { findContiguousSlotStarts } from '@/utils/construction/slotOperations/topology';
-import {
-  getWeaponById,
-  isDirectFireWeaponById,
-} from '@/utils/equipment/weapons/utilities';
+import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
+import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 
 const JUMP_JET_IDS = new Set(JUMP_JETS.map((jj) => jj.id));
 
@@ -78,7 +76,6 @@ function toLoadoutEquipmentItem(
     : item.category;
 
   const weapon = getWeaponById(item.equipmentId);
-  const isDirectFire = isDirectFireWeaponById(item.equipmentId);
 
   return {
     instanceId: item.instanceId,
@@ -102,7 +99,10 @@ function toLoadoutEquipmentItem(
     location: item.location,
     isRemovable: item.isRemovable,
     isOmniPodMounted: item.isOmniPodMounted,
-    targetingComputerCompatible: isDirectFire,
+    targetingComputerCompatible: countsTowardTargetingComputer(
+      item.equipmentId,
+      item.category,
+    ),
   };
 }
 

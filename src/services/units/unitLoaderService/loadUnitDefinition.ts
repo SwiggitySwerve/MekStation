@@ -1,4 +1,5 @@
 import { UnitContract } from '@/types/contracts';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
 
 import type {
@@ -179,10 +180,7 @@ async function validateUnitDefinition(
       source: reference.source,
       id: reference.id,
       ...(family !== 'battlemechs' ? { family } : {}),
-      ...(reference.source === 'custom' &&
-      typeof version === 'number' &&
-      Number.isSafeInteger(version) &&
-      version > 0
+      ...(reference.source === 'custom' && isSavedDesignVersion(version)
         ? { version }
         : {}),
     },

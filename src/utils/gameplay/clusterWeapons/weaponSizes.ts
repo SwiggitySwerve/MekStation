@@ -20,11 +20,11 @@ export const CLUSTER_WEAPON_SIZES: Readonly<Record<string, number>> = {
   'srm-4': 4,
   'srm-6': 6,
 
-  // MRMs
+  // MRMs: 30 and 40 read their own rows, one roll each (Compute.java:5579-5583)
   'mrm-10': 10,
   'mrm-20': 20,
-  'mrm-30': 30, // Uses 20 column, then 10 column
-  'mrm-40': 40, // Uses 20 column twice
+  'mrm-30': 30,
+  'mrm-40': 40,
 
   // ATM
   'atm-3': 3,

@@ -534,8 +534,10 @@ describe('Cluster Weapons', () => {
       expect(getNearestClusterSize(3)).toBe(3);
     });
 
-    it('should cap at 20', () => {
-      expect(getNearestClusterSize(30)).toBe(20);
+    it('uses large table columns and keeps the legacy cap for missing sizes', () => {
+      expect(getNearestClusterSize(30)).toBe(30);
+      expect(getNearestClusterSize(31)).toBe(20);
+      expect(getNearestClusterSize(40)).toBe(40);
     });
   });
 

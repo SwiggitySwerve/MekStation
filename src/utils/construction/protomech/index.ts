@@ -17,7 +17,12 @@ export {
   protoArmorContractType,
   setProtoArmorEquipment,
 } from './armorType';
-export { computeProtoArmorWeight, computeProtoWeight } from './weight';
+export {
+  computeProtoArmorWeight,
+  computeProtoWeight,
+  computeProtoWeightBreakdown,
+  getProtoArmorPoints,
+} from './weight';
 export { getProtoArmorSlotErrors } from './mainGun';
 
 export {
@@ -132,6 +137,7 @@ export { protoMechBVTerms } from './bvTrace';
 export {
   computeProtoStructure,
   getProtoStructureTonnageError,
+  PROTO_CRITICAL_SLOT_COUNT,
 } from './structure';
 
 // Shared total and location armor limits, allocation and diagnostics.

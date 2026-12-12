@@ -21,6 +21,7 @@ import {
   writeFluff,
   writeLicenseHeader,
 } from './MTFExportHelpers';
+import { unlocatedEquipmentName } from './MTFVocabulary';
 
 export interface IMTFExportResult {
   readonly success: boolean;
@@ -118,6 +119,12 @@ export class MTFExportService {
       if (unit.isOmni && unit.baseChassisHeatSinks !== undefined) {
         lines.push(`Base Chassis Heat Sinks:${unit.baseChassisHeatSinks}`);
       }
+      const listedEquipment = [];
+      for (const item of unit.equipment) {
+        const native = unlocatedEquipmentName(item);
+        if (native) lines.push(`nocrit:${native}:None`);
+        else listedEquipment.push(item);
+      }
       lines.push(`walk mp:${unit.movement.walk}`);
       lines.push(`jump mp:${unit.movement.jump}`);
       lines.push('');
@@ -126,9 +133,8 @@ export class MTFExportService {
       writeArmorValues(lines, unit.armor.allocation, unit.configuration);
       lines.push('');
 
-      const weaponCount = unit.equipment.length;
-      lines.push(`Weapons:${weaponCount}`);
-      for (const eq of unit.equipment) {
+      lines.push(`Weapons:${listedEquipment.length}`);
+      for (const eq of listedEquipment) {
         let name = formatEquipmentName(eq.id);
         if (eq.isOmniPodMounted) {
           name = `${name} (omnipod)`;

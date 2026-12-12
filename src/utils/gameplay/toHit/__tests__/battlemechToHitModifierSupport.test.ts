@@ -161,7 +161,7 @@ describe('BattleMech to-hit support matrix modifiers', () => {
       calculate: () =>
         calculateToHit(
           makeAttacker(),
-          makeTarget({ hullDown: true }),
+          makeTarget({ hullDown: true, partialCover: true }),
           RangeBracket.Short,
           3,
         ),

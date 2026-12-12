@@ -99,6 +99,7 @@ export function getUnitLibraryFingerprint(state: UnitState): string {
       variant: state.model,
       era: getSaveEra(state.year, state.bvContext?.types),
     },
+    'fingerprint',
   );
   return stringifyUnitSaveFingerprint({
     ...data,

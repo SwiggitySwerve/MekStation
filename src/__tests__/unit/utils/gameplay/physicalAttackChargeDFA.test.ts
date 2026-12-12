@@ -226,7 +226,7 @@ describe('physical-attack — charge + DFA cluster fan-out (tasks 6.4-6.6, 7.4-7
 
     // Damage events split into clusters: target gets 18 damage as
     // 5+5+5+3 = 4 clusters minimum. Plus attacker leg damage (12 total
-    // = ceil(60/5), split per-leg 6 each → per resolver clusters).
+    // = ceil(60/5), applied as 5+5+2 kick-table clusters).
     const targetDamageEvents = session.events.filter(
       (e: IGameEvent) =>
         e.type === GameEventType.DamageApplied &&
@@ -241,8 +241,7 @@ describe('physical-attack — charge + DFA cluster fan-out (tasks 6.4-6.6, 7.4-7
     );
     expect(totalTargetDamage).toBe(18);
 
-    // Attacker leg damage: per resolver, clusters total
-    // attackerLegDamagePerLeg * 2 = 6 * 2 = 12.
+    // Attacker leg damage: ceil(60/5) = 12 (DfaAttackAction.java:85-87).
     const attackerDamageEvents = session.events.filter(
       (e: IGameEvent) =>
         e.type === GameEventType.DamageApplied &&

@@ -120,55 +120,71 @@ describe('heat environment runner/interactive parity boundaries', () => {
     });
   });
 
-  it('applies water cooling in the interactive resolver and quick-sim runHeatPhase', () => {
-    const interactive = resolveHeatPhase(
-      createInteractiveHeatSession([createPpc('ppc-1'), createPpc('ppc-2')]),
-      fixedRoller,
-      {
-        getWaterDepth: (unitId) => (unitId === 'player-1' ? 1 : 0),
-      },
-    );
-    const interactiveDissipation = heatPayloads(
-      interactive,
-      GameEventType.HeatDissipated,
-    )[0];
+  // MegaMek 48fcb2f64, Mek.java:2408-2429. Depth one retains the standing approximation.
+  it.each([
+    [1, false, 2],
+    [1, true, 6],
+    [2, false, 6],
+    [3, false, 6],
+  ] as const)(
+    'applies depth %i water cooling (prone %s) in the interactive resolver and quick-sim runHeatPhase',
+    (depth, prone, bonus) => {
+      const interactive = resolveHeatPhase(
+        withInteractiveUnit(
+          createInteractiveHeatSession([
+            createPpc('ppc-1'),
+            createPpc('ppc-2'),
+          ]),
+          'player-1',
+          { prone },
+        ),
+        fixedRoller,
+        {
+          getWaterDepth: (unitId) => (unitId === 'player-1' ? depth : 0),
+        },
+      );
+      const interactiveDissipation = heatPayloads(
+        interactive,
+        GameEventType.HeatDissipated,
+      )[0];
 
-    const runnerEvents: IGameEvent[] = [];
-    const runnerState = runHeatPhase({
-      state: createRunnerHeatState(createRunnerUnit({ heat: 20 })),
-      events: runnerEvents,
-      gameId: 'heat-environment-parity-test',
-      random: new SeededRandom(456),
-      grid: createRunnerTerrainGrid(`${TerrainType.Water}:1`),
-    });
-    const runnerDissipation = runnerEvents
-      .filter((event) => event.type === GameEventType.HeatDissipated)
-      .map((event) => event.payload as IHeatPayload)[0];
+      const runnerEvents: IGameEvent[] = [];
+      const runnerState = runHeatPhase({
+        state: createRunnerHeatState(createRunnerUnit({ heat: 20, prone })),
+        events: runnerEvents,
+        gameId: 'heat-environment-parity-test',
+        random: new SeededRandom(456),
+        grid: createRunnerTerrainGrid(`${TerrainType.Water}:${depth}`),
+      });
+      const runnerDissipation = runnerEvents
+        .filter((event) => event.type === GameEventType.HeatDissipated)
+        .map((event) => event.payload as IHeatPayload)[0];
 
-    expect(interactiveDissipation).toMatchObject({
-      amount: -12,
-      newTotal: 8,
-      breakdown: { baseDissipation: 10, waterBonus: 2 },
-    });
-    expect(runnerDissipation).toMatchObject({
-      amount: -12,
-      newTotal: 8,
-      breakdown: { baseDissipation: 10, waterBonus: 2 },
-    });
-    expect(runnerState.units['player-1'].heat).toBe(8);
-    expect(
-      RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-environment-and-water'],
-    ).toMatchObject({ level: 'integrated' });
-    expect(
-      RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-dissipation-event-payload'],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('negative HeatDissipated.amount'),
-    });
-    expect(HEAT_RULE_COMBAT_SUPPORT['water-cooling']).toMatchObject({
-      level: 'integrated',
-    });
-  });
+      expect(interactiveDissipation).toMatchObject({
+        amount: -10 - bonus,
+        newTotal: 10 - bonus,
+        breakdown: { baseDissipation: 10, waterBonus: bonus },
+      });
+      expect(runnerDissipation).toMatchObject({
+        amount: -10 - bonus,
+        newTotal: 10 - bonus,
+        breakdown: { baseDissipation: 10, waterBonus: bonus },
+      });
+      expect(runnerState.units['player-1'].heat).toBe(10 - bonus);
+      expect(
+        RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-environment-and-water'],
+      ).toMatchObject({ level: 'integrated' });
+      expect(
+        RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-dissipation-event-payload'],
+      ).toMatchObject({
+        level: 'integrated',
+        evidence: expect.stringContaining('negative HeatDissipated.amount'),
+      });
+      expect(HEAT_RULE_COMBAT_SUPPORT['water-cooling']).toMatchObject({
+        level: 'integrated',
+      });
+    },
+  );
 
   it('applies Hot Dog shutdown target-number relief in the interactive resolver and quick-sim runHeatPhase', () => {
     const hotDogInteractiveBelow = resolveHeatPhase(

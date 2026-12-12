@@ -130,8 +130,9 @@ describe('getAmmoExplosionRisk', () => {
     expect(getAmmoExplosionRisk(29)).toBe(8);
   });
 
-  it('returns Infinity (auto explode) at 30+ heat', () => {
-    expect(getAmmoExplosionRisk(30)).toBe(Infinity);
+  // MegaMek 48fcb2f64 HeatResolver.java:805-806 — still a roll against 8.
+  it('returns 8 at 30+ heat (standard scale has no automatic explosion)', () => {
+    expect(getAmmoExplosionRisk(30)).toBe(8);
   });
 });
 

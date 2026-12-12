@@ -2,6 +2,8 @@ import {
   damageForProjectiles,
   isMissileClusterWeapon,
   lookupClusterHits,
+  rollClusterParts,
+  countClusterHits,
   missileRackSize,
 } from '@/utils/gameplay/clusterWeapons';
 
@@ -82,15 +84,21 @@ function resolveMissileClusterHit(options: {
   const rackSize = missileRackSize(baseWeapon.id, baseWeapon.name);
   if (rackSize === undefined) return { weapon: shotWeapon };
 
-  const clusterDice = [d6Roller(), d6Roller()] as const;
-  const clusterRoll = clusterDice[0] + clusterDice[1];
+  const clusterDice: number[] = [];
+  const parts = rollClusterParts(rackSize, () => {
+    const a = d6Roller(),
+      b = d6Roller();
+    clusterDice.push(a, b);
+    return a + b;
+  });
+  const clusterRoll = parts[0].roll;
   const clusterModifier = missileClusterModifier({
     weapon: baseWeapon,
     context: clusterContext,
   });
-  const modifiedRoll = clusterRoll + clusterModifier;
-  const clusterHits = lookupClusterHits(modifiedRoll, rackSize);
+  const clusterHits = countClusterHits(parts, clusterModifier);
   const amsInterception = resolveAMSInterception({
+    parts,
     incomingProjectiles: clusterHits,
     rackSize,
     clusterRoll,

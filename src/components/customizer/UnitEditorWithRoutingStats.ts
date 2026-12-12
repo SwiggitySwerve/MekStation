@@ -51,6 +51,7 @@ interface UnitEditorStatsInput {
   model: string;
   tonnage: number;
   configuration: MechConfiguration;
+  lamType?: string;
   techBase: TechBase;
   techBaseMode: TechBaseMode;
   componentTechBases: IComponentTechBases;
@@ -75,6 +76,8 @@ interface UnitEditorStatsInput {
 }
 
 interface UnitEditorStatsResult {
+  calculations: ReturnType<typeof useUnitCalculations>;
+  equipmentWeight: number;
   unitStats: UnitStats;
   mobileLoadoutStats: MobileLoadoutStats;
 }
@@ -86,6 +89,7 @@ export function useUnitEditorRoutingStats(
     unitName,
     tonnage,
     configuration,
+    lamType,
     techBaseMode,
     componentTechBases,
     engineType,
@@ -121,6 +125,10 @@ export function useUnitEditorRoutingStats(
 
   const componentSelections = useMemo(
     () => ({
+      bvContext: input.bvContext,
+      equipment,
+      techBase: input.techBase,
+      lamType,
       engineType,
       engineRating,
       gyroType,
@@ -134,6 +142,10 @@ export function useUnitEditorRoutingStats(
       jumpJetType,
     }),
     [
+      input.bvContext,
+      equipment,
+      input.techBase,
+      lamType,
       engineType,
       engineRating,
       gyroType,
@@ -306,5 +318,7 @@ export function useUnitEditorRoutingStats(
   return {
     unitStats,
     mobileLoadoutStats,
+    calculations,
+    equipmentWeight: equipmentCalcs.totalWeight,
   };
 }
