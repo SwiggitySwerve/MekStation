@@ -129,6 +129,8 @@ export interface ISerializedStructure {
 export interface ISerializedArmor {
   readonly type: string;
   readonly allocation: Record<string, number | { front: number; rear: number }>;
+  /** Patchwork mech only: each location's native armor type code. */
+  readonly typeByLocation?: Readonly<Record<string, number>>;
   /**
    * Patchwork mech only: the tech base of each location's armor, parallel to
    * the contract's `typeByLocation` (which keeps only the integer type code).

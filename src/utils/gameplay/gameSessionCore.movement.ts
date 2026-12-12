@@ -22,6 +22,7 @@ export interface IDeclareMovementOptions {
   readonly conversionMpCost?: number;
   readonly altitudeControlStepCount?: number;
   readonly altitudeControlMpCost?: number;
+  readonly hexesMoved?: number;
 }
 
 export type DeclareMovement = (

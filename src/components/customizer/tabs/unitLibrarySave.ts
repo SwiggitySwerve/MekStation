@@ -19,16 +19,15 @@ import {
   getEditorLibraryFingerprint,
   getEditorLibrarySavePatch,
 } from '@/stores/unitSaveStateAdapters';
-import { Era } from '@/types/temporal/Era';
 import { logger } from '@/utils/logger';
 import {
   type CustomUnitSaveIdentity,
+  getSaveEra,
   serializeCustomUnitState,
   serializeCustomVehicleState,
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
-import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import {
   getLibrarySaveDisabledReason,
@@ -80,7 +79,10 @@ export function serializeCustomLibraryState(
 ): ISerializedUnit | IUnitContract {
   const saveIdentity = {
     ...identity,
-    era: getEraForYear(state.year) ?? Era.LATE_SUCCESSION_WARS,
+    era: getSaveEra(
+      state.year,
+      'bvContext' in state ? state.bvContext?.types : undefined,
+    ),
   };
   const editor = getLibrarySaveEditor(state);
   switch (editor.store) {

@@ -33,7 +33,7 @@ const patchworkConsequence = {
     testFile:
       'src/components/customizer/shared/__tests__/armorSaveLoss.test.tsx',
     testName:
-      'proves Patchwork source identity and per-location types are lost on save/reopen',
+      'keeps Patchwork source identity and per-location types through save/reopen',
   },
 } as const;
 

@@ -147,7 +147,7 @@ describe('runtime movement conversion replay', () => {
       grid,
       unit: converted,
       to: destination,
-      facing: Facing.Northeast,
+      facing: Facing.Southeast,
       movementType: MovementType.Walk,
       capability: BASIC_CAPABILITY,
       path: projection?.path,
