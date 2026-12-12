@@ -361,6 +361,23 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     ).toEqual(['purple-heart']);
   });
 
+  it('a battle no roster pilot fought grants nothing, even to a benched pilot already qualified', () => {
+    const BENCH = 'pilot-bench';
+    // One kill from before, never granted (the monthly tick has not run).
+    seed([rosterEntry(BENCH, { campaignKills: 1 })], [vaultPilot(BENCH)]);
+    const result = applyPostBattle(
+      outcome('match-empty', {
+        fighters: [{ unitId: 'unit-x', pilotRef: 'not-on-roster', kills: 1 }],
+      }),
+      campaign(),
+    );
+
+    expect(result.summary.pilotsUpdated).toEqual([]);
+    expect(awardIds(BENCH)).toEqual([]);
+    expect(grantEvents(result.events)).toEqual([]);
+    expect(saves).not.toHaveBeenCalled();
+  });
+
   it('a re-apply after the ledger lost the matchId grants nothing again (timesEarned stays 1)', () => {
     applyPostBattle(outcome('match-1'), campaign());
     // The campaign save never landed: the roster and ledger start over, the

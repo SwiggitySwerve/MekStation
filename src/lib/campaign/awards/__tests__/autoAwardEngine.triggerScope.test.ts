@@ -173,3 +173,23 @@ describe('P3(b): the trigger chooses the categories evaluated', () => {
     expect(kills.map((e) => e.awardId)).toEqual(['warrior']);
   });
 });
+
+describe('ruling (3): participantPilotIds limits the roster evaluated', () => {
+  it('an empty list evaluates nobody; absent evaluates the whole roster', () => {
+    expect(
+      processAutoAwards(campaign, 'post_mission', { participantPilotIds: [] }),
+    ).toEqual([]);
+    expect(
+      new Set(
+        processAutoAwards(campaign, 'post_mission').map((e) => e.personId),
+      ),
+    ).toEqual(new Set([PILOT]));
+    expect(
+      new Set(
+        processAutoAwards(campaign, 'post_mission', {
+          participantPilotIds: [PILOT],
+        }).map((e) => e.personId),
+      ),
+    ).toEqual(new Set([PILOT]));
+  });
+});

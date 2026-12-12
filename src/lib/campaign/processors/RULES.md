@@ -59,6 +59,11 @@ written to the vault in memory and marked unsaved. Two callers use it:
   injury, and the stubbed scenario-kill, combat and survival); time, skill and
   rank wait for the monthly tick. A co-op guest grants nothing.
 
+A post-battle grant evaluates only the battle's roster pilots
+(`pilotsUpdated`, passed as `participantPilotIds`); the monthly tick
+evaluates the whole roster. An empty participant list grants nothing; it
+never falls back to the whole roster.
+
 Grants are saved like battle records: in the day pipeline once the day stands
 (`persistDayAwardGrants` reads the `award_granted` events) and rolled back with
 it; `applyPostBattle` saves them at once. A held award is never granted again
