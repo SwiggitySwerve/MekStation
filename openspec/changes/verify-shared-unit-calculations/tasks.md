@@ -9,7 +9,9 @@ The first run on d5b4184e8 plus the Phase 1 changes executed 429 tests in 15 nam
 
 ## 2.2 Consolidate and verify
 
-- [ ] Identify the first differing input in each example. Verify mechanical consolidation separately from behavior changes.
-- [ ] Correct sourced discrepancies and check every active caller and adjacent controls.
-- [ ] Measure all available designs by family, compare unchanged saves and report unsupported paths separately.
-- [ ] Account for every discrepancy, rerun the integrated checks and obtain fresh independent review.
+- [x] Identify the first differing input in each example. Verify mechanical consolidation separately from behavior changes.
+- [x] Correct sourced discrepancies and check every active caller and adjacent controls.
+- [x] Measure all available designs by family, compare unchanged saves and report unsupported paths separately.
+- [x] Account for every discrepancy, rerun the integrated checks and obtain fresh independent review.
+
+The [verification record](../../../docs/audits/2026-12-12-mekstation-direction.md#phase-2-publication-checks) covers the reviewed corrections, repeated save checks, unsupported quantities and four remaining verifier settings. The aggregate construction report still exits with code 1.

@@ -343,4 +343,29 @@ Opus verified the corrected charge return arc and directional quad kicks. For bi
 
 After review, a scoped export passed 4,405 tests in 126 named suites, both TypeScript projects, generated schema checks and 248 OpenSpec validations. A Chromium comparison showed the Revenant at 28.5 t before and 30.0 t after, both BV 826. The same 65-ton charge forecast changed from 28 damage on the punch table to 26 on the normal table, with 7 self-damage. The Mackie MSK-6S displayed 214 points from 20 tons of primitive armor.
 
-Before closing Phase 2, repeat the corpus checks on the reviewed commit. Refit records still cannot price retained equipment absent from their construction data. Aerospace engine allowances, tripod side-kick dice and the published rulebook checks remain unresolved.
+### Phase 2 publication checks
+
+The clean checkout at `3a41102bc` excludes the separate campaign work. Both the committed catalog reader and the converted-source comparison matched all 9,815 reference BVs. All 9,815 validity flags matched. The [catalog reader](../../scripts/runtime-path-bv/catalog-comparison.mjs) joined by catalog file and verified source identity. Its row SHA-256 was `135ca3a7d83281cb041d45d58d82a374e7740b5d9dc8e66c09abab59b3244f3d`.
+
+The construction command returned exit code 1. The aggregate reports flag unavailable measurements and four verifier settings. The three families with additive mass produced 50,054 comparisons, including totals and grouped mounted-equipment sums. All matched within numerical precision. Of these, 86 had a nonzero floating-point difference, at most 3.56 × 10⁻¹⁵ tons. None needed the wider 1% threshold. Grouped sums alone cannot prove that each installation survived a save.
+
+The quantity comparison matched 24,069 individual values. Missing values include separate rounded mass for BattleMechs and 1,217 vehicles, vehicle slot counts and both mass calculations and slot counts for aerospace and capital units. Battle armor and infantry have no local adapter for these five quantities. Aerospace exposes a mass bound, battle armor needs trooper-level equipment mass, and infantry transport weight cannot substitute for additive component mass.
+
+Four existing settings differ on the maximum permitted overweight. The common handler allows zero excess. MegaMek allows 0.25 tons for 548 fighters, 39 aerospace small craft, 185 advanced aerospace units and 209 capital small craft (`48fcb2f64`, `TestAero.java:793`, `TestSmallCraft.java:560`, `TestAdvancedAerospace.java:661`). None of these 981 designs falls in the disputed interval. The verifier also reports 68 unavailable settings and no local equivalent for the per-unit ammunition tech level. See the [settings comparison](../../scripts/unit-bv-parity.md#accepted-d3-settings-exclusions-2026-11-09).
+
+The converter reproduced the Javelin JVN-10U rules level and index entry from `Javelin JVN-10U.mtf:27` and the Revenant UBM-1A equipment entry from `Revenant UBM-1A.mtf:40` at the mm-data pin above. The distinct, pre-existing Revenant rules level difference remains. The catalog says experimental while the converter reads advanced from line 29. Only its missing robotic control was approved for correction.
+
+The six-family editor check produced identical results on all 5,552 rows before and after review. The shared heat sink mapper now preserves the editor's double heat sink display names. Repeating the source comparison at `c73670038` produced byte-identical BV, validity, weight and quantity rows.
+
+At `03d7431d3`, two fresh runs split the 4,263 BattleMechs into three groups each, first by contiguous ranges and then by taking every third design. Both produced row SHA-256 `ce513a0d7b4a990ec4bcb4dc4124b4736a75c7ff52afbbe4b3a4538402b78660`, identical to the earlier single-group run. Every design retained its BV and validity. Both weight calculations agreed on every design.
+
+The original positive control changed tonnage and triggered the layout guard on designs such as the Matador. The control now changes the year on a separate copy and requires both the saved data and the editor view to detect the change. Comparing either side with itself failed the control in all four trials. The clean checkout passed 4,449 tests in 128 named suites, 32 verification-tool tests and both TypeScript projects.
+
+Chromium showed the same unedited Revenant on both builds. For the charge, a temporary page mounted the production forecast with the same 65-ton attacker, five hexes moved and 70-ton target. This isolates the displayed damage and table from the attack picker.
+
+| Example  | Before                                                                     | After                                                                             |
+| -------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Revenant | [28.5 tons](2026-12-12-shared-calculations/revenant-before.png)            | [30 tons with robotic control](2026-12-12-shared-calculations/revenant-after.png) |
+| Charge   | [28 damage, punch table](2026-12-12-shared-calculations/charge-before.png) | [26 damage, normal table](2026-12-12-shared-calculations/charge-after.png)        |
+
+Refit records still cannot price retained equipment absent from their construction data. Aerospace engine allowances, tripod side-kick dice and the published rulebook checks remain unresolved.
