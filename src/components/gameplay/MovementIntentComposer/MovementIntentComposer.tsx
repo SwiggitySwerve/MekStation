@@ -101,10 +101,10 @@ export function MovementIntentComposer({
   const bestRemainingMp = useMemo(
     () =>
       affordableBudgets.reduce(
-        (best, budget) => Math.max(best, budget.budgetMp - ledgerTotalMp),
+        (best, budget) => Math.max(best, budget.budgetMp - budget.ledgerMp),
         0,
       ),
-    [affordableBudgets, ledgerTotalMp],
+    [affordableBudgets],
   );
 
   const postureEntries = useMemo(

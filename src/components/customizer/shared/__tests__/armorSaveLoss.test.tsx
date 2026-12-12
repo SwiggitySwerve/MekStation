@@ -247,13 +247,16 @@ it.each(cases)(
       variant: before.model,
       era: Era.LATE_SUCCESSION_WARS,
     });
-    expect(saved.armor.type).toBe('STANDARD');
-    expect(saved.armor).not.toHaveProperty('typeByLocation');
+    // An unedited save keeps the source's armor (row 2.2.35); the editor still
+    // shows Standard after reopening, so the warning stays.
+    expect(saved.armor.type).toBe(type);
+    expect(saved.armor.typeByLocation).toEqual(source.armor?.typeByLocation);
     const reopened = new UnitLoaderService().mapToUnitState(
       parseUnit(saved),
       false,
     );
-    expect(reopened.bvContext?.source.armor?.type).toBe('STANDARD');
+    expect(reopened.bvContext?.source.armor?.type).toBe(type);
+    expect(reopened.armorType).toBe(ArmorTypeEnum.STANDARD);
   },
 );
 
@@ -325,7 +328,7 @@ it('Striker STC-2L keeps armor loss beside the exact marker consequence on open 
   expect(onSave).not.toHaveBeenCalled();
 });
 
-it('proves Patchwork source identity and per-location types are lost on save/reopen', () => {
+it('keeps Patchwork source identity and per-location types through save/reopen', () => {
   const loader = new UnitLoaderService();
   const state = loader.mapToUnitState(parseUnit(zeus), true);
   expect(state.bvContext?.source.armor?.typeByLocation).toEqual(
@@ -341,10 +344,14 @@ it('proves Patchwork source identity and per-location types are lost on save/reo
     parseUnit(JSON.parse(JSON.stringify(saved))),
     false,
   );
-  expect(reopened.bvContext?.source.armor?.type).toBe('STANDARD');
-  expect(reopened.bvContext?.source.armor).not.toHaveProperty('typeByLocation');
-  // This is the whole real round trip, not an assertion that armor alone causes
-  // its entire BV delta. Root's isolated/data-splice evidence is cited by the owner.
+  // An unedited save keeps the source armor (row 2.2.35).
+  expect(reopened.bvContext?.source.armor?.type).toBe('PATCHWORK');
+  expect(reopened.bvContext?.source.armor?.typeByLocation).toEqual(
+    zeus.armor.typeByLocation,
+  );
+  // The whole real round trip still moves BV: the reopened editor shows
+  // Standard armor and loses source cells. Root's isolated/data-splice evidence
+  // is cited by the owner.
   expect(calculateUnitBV(saved, zeus.id).bv).not.toBe(
     calculateUnitBV(zeus, zeus.id).bv,
   );

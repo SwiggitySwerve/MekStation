@@ -1,14 +1,13 @@
 /** Store/serializer adapters for the plain save-state owner; no construction decisions. */
 import type { FamilyEditorState } from '@/services/units/unitLoaderService/types';
 
-import { Era } from '@/types/temporal/Era';
 import { legacyProtoChassisLabel } from '@/utils/construction/protomech/legacyUltraheavy';
 import {
+  getSaveEra,
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
-import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import type { ILibrarySaveReceipt, SaveState } from './unitSaveState';
 import type { UnitState } from './unitState';
@@ -208,7 +207,8 @@ export function getEditorLibraryFingerprint(editor: UnitSaveEditor): string {
     id: 'unit-save-fingerprint',
     chassis: state.chassis,
     variant: state.model,
-    era: getEraForYear(state.year) ?? Era.LATE_SUCCESSION_WARS,
+    // The save's era owner: non-mech editors keep no loaded baselines.
+    era: getSaveEra(state.year, undefined),
   };
   const data =
     normalized.store === 'vehicle'

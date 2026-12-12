@@ -317,7 +317,7 @@ interface GameplayActions {
     finalFacing: Facing,
   ) => void;
   popWaypoint: (restoredFinalFacing: Facing) => void;
-  setFinalFacing: (finalFacing: Facing) => void;
+  setFinalFacing: (finalFacing: Facing, finalFacingMpCost: number) => void;
   resetComposition: () => void;
   /** Record the explicit player Lock-In choice (never auto-picked). */
   lockIn: (mode: MovementType) => void;
@@ -656,9 +656,13 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
         restoredFinalFacing,
       ),
     })),
-  setFinalFacing: (finalFacing) =>
+  setFinalFacing: (finalFacing, finalFacingMpCost) =>
     set((state) => ({
-      movementIntent: setFinalFacingReducer(state.movementIntent, finalFacing),
+      movementIntent: setFinalFacingReducer(
+        state.movementIntent,
+        finalFacing,
+        finalFacingMpCost,
+      ),
     })),
   resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
   lockIn: (mode) =>

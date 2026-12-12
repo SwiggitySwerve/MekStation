@@ -21,7 +21,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { Era } from '@/types/enums/Era';
+import { ALL_ERAS, Era, isYearInEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -187,9 +187,11 @@ const RULES_LEVEL_MAP = new Map<string, RulesLevel>([
 ]);
 
 /**
- * Era string to enum mapping
+ * Era string to enum mapping: the catalog's keys (`SUCCESSION_WARS` is the
+ * one that is not an `Era` key) and every `Era` value a library save writes.
  */
 const ERA_MAP = new Map<string, Era>([
+  ...ALL_ERAS.map((era): [string, Era] => [era.toUpperCase(), era]),
   ['AGE_OF_WAR', Era.AGE_OF_WAR],
   ['AGE-OF-WAR', Era.AGE_OF_WAR],
   ['STAR_LEAGUE', Era.STAR_LEAGUE],
@@ -316,7 +318,7 @@ class EnumParserRegistryImpl implements IEnumParserRegistry {
   };
 
   parseEra = (value: string): Era => {
-    return parseFromMap(value, ERA_MAP, Era.LATE_SUCCESSION_WARS);
+    return findEra(value) ?? Era.LATE_SUCCESSION_WARS;
   };
 
   parseMechConfiguration = (value: string): MechConfiguration => {
@@ -383,6 +385,23 @@ export const parseRulesLevel = (value: string): RulesLevel =>
 
 export const parseEra = (value: string): Era =>
   getEnumParserRegistry().parseEra(value);
+
+/**
+ * The era a stored era string names, or undefined (where `parseEra` defaults).
+ * The catalog's `SUCCESSION_WARS` spans two eras, so the unit's year picks
+ * Early Succession Wars (through 2900, `ERA_DEFINITIONS`) or Late.
+ */
+export function findEra(value: string, year?: number): Era | undefined {
+  const key = value.toUpperCase().trim();
+  if (
+    key === 'SUCCESSION_WARS' &&
+    year !== undefined &&
+    isYearInEra(year, Era.EARLY_SUCCESSION_WARS)
+  ) {
+    return Era.EARLY_SUCCESSION_WARS;
+  }
+  return ERA_MAP.get(key);
+}
 
 export const parseMechConfiguration = (value: string): MechConfiguration =>
   getEnumParserRegistry().parseMechConfiguration(value);
