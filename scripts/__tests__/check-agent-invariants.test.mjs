@@ -7,7 +7,11 @@ import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
-import { JOB_ENVS } from '../qc/wall-clock-gate-env.mjs';
+import {
+  BV_PROVENANCE_FILES,
+  JOB_ENVS,
+  MODELED_ENV_VARS,
+} from '../qc/wall-clock-gate-env.mjs';
 
 const tempDirs = [];
 
@@ -143,7 +147,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const assertBudget = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         `perfIt('a', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});`,
         `it('b', () => {\n${timed('if (assertBudget) expect(avg).toBeLessThan(10);')}});`,
-        'const derived = Boolean(process.env.X_BUDGET_MS) || assertBudget;',
+        'const derived = Boolean(process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) || assertBudget;',
         `it('d', () => {\n${timed('if (derived) expect(avg).toBeLessThan(10);')}});`,
         "it('c', () => { expect(run().durationMs).toBeGreaterThan(-1); });",
       ].join('\n'),
@@ -281,61 +285,175 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         'const result = runBatch();',
         'expect(result.durationMs).toBeLessThan(100);', // 9
         'expect(runBatch().durationMs).toBeLessThan(100);', // 10
+        'const copy = { ...runBatch() };',
+        'expect(copy.durationMs).toBeLessThan(100);', // 12
+        'expect({ ...runBatch(), durationMs: 5 }.durationMs).toBeLessThan(10);',
         '});',
       ].join('\n'),
     });
     assert.deepEqual(hits, [
       'src/ui/__tests__/anim.test.ts:10',
+      'src/ui/__tests__/anim.test.ts:12',
       'src/ui/__tests__/anim.test.ts:7',
       'src/ui/__tests__/anim.test.ts:9',
     ]);
   });
 
-  it("models each job's perf env as the workflows set it", () => {
-    const read = (name) =>
-      parse(fs.readFileSync(`.github/workflows/${name}`, 'utf8'));
-    const pr = read('pr-checks.yml');
-    const nightly = read('nightly-validation.yml');
-    const perfEnv = (env = {}) =>
-      Object.fromEntries(
-        Object.entries(env).filter(([key]) =>
-          /^(JEST_|SIMULATION_PERF_)/.test(key),
-        ),
-      );
-    const step = (job, name) => {
-      const found = job.steps.find((s) => s.name === name);
-      assert.ok(found, name);
-      assert.deepEqual(perfEnv(job.env), {}, name);
-      return found;
+  it('pins the job surfaces: a11y env, unloaded helpers, split suites in coverage, bv-provenance', () => {
+    const orPerfIt =
+      "const perfIt = process.env.SIMULATION_PERF_ASSERTIONS === 'true' || process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;\n";
+    const gatedBudget = `perfIt('b', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});\n`;
+    const hits = wallClockHits({
+      // Open in the a11y job, which sets no JEST_EXCLUDE_PERF_SENSITIVE.
+      'src/ui/__tests__/perf.a11y.test.tsx': orPerfIt + gatedBudget, // 7
+      // No entry is seen to load it, so every job env applies.
+      'src/sim/__tests__/orphan.test-helpers.ts': orPerfIt + gatedBudget, // 7
+      // Closed in the corpus shard, open in Nightly coverage.
+      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts': clocked(
+        [
+          "if (process.env.JEST_SPLIT_CORPUS !== 'true') expect(elapsed).toBeLessThan(5);", // 5
+        ],
+      ),
+      // Static Checks' bv-provenance lane sets no perf env.
+      'scripts/__tests__/unit-bv-provenance.test.ts': orPerfIt + gatedBudget, // 7
+      // Loaded only by an ordinary unit test: closed in its jobs.
+      'src/sim/__tests__/loader.test.ts': "import './loaded.test-helpers';\n",
+      'src/sim/__tests__/loaded.test-helpers.ts': orPerfIt + gatedBudget,
+    });
+    assert.deepEqual(hits, [
+      'scripts/__tests__/unit-bv-provenance.test.ts:7',
+      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
+      'src/sim/__tests__/orphan.test-helpers.ts:7',
+      'src/ui/__tests__/perf.a11y.test.tsx:7',
+    ]);
+  });
+
+  it('treats variables outside MODELED_ENV_VARS as unknown, so their gates stay open', () => {
+    const hits = wallClockHits({
+      'src/sim/__tests__/env.test.ts': clocked([
+        "if (process.env.NODE_ENV === 'test') expect(elapsed).toBeLessThan(5);", // 5
+        'if (process.env.JEST_WORKER_ID) expect(elapsed).toBeLessThan(5);', // 6
+        'if (process.env.CI) expect(elapsed).toBeLessThan(5);', // 7
+        "if (process.env['GITHUB_ACTIONS']) expect(elapsed).toBeLessThan(5);", // 8
+        'if (process.env.X_BUDGET_MS) expect(elapsed).toBeLessThan(5);', // 9
+        // Modeled: unset in every job without a perf lane (pinned below).
+        'if (process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) expect(elapsed).toBeLessThan(5);',
+        "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
+      ]),
+    });
+    assert.deepEqual(hits, [
+      'src/sim/__tests__/env.test.ts:5',
+      'src/sim/__tests__/env.test.ts:6',
+      'src/sim/__tests__/env.test.ts:7',
+      'src/sim/__tests__/env.test.ts:8',
+      'src/sim/__tests__/env.test.ts:9',
+    ]);
+  });
+
+  it('evaluates a gate name only when it is declared exactly once', () => {
+    // The later `on` must not lend its initializer to the shadowed one.
+    const hits = wallClockHits({
+      'src/sim/__tests__/shadow.test.ts': [
+        clocked([
+          'const on = true;',
+          'if (on) expect(elapsed).toBeLessThan(5);', // 6
+        ]),
+        "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
+      ].join('\n'),
+    });
+    assert.deepEqual(hits, ['src/sim/__tests__/shadow.test.ts:6']);
+  });
+
+  it("models each Jest step's env as the workflows set it", () => {
+    const workflows = Object.fromEntries(
+      fs
+        .readdirSync('.github/workflows')
+        .filter((file) => /\.ya?ml$/.test(file))
+        .map((file) => [
+          file,
+          parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8')),
+        ]),
+    );
+    // Steps that run Jest directly or through a package.json Jest script.
+    const JEST_RE =
+      /\bnpx jest\b|scripts\/jest\/(cached-tests|run-jest-lane|seed-tests)\.|\bnpm (run )?test(:(stable|perf-sensitive|corpus|roadmap|cached|seed|watch|coverage))?(?![\w:-])/;
+    const jestSteps = Object.entries(workflows).flatMap(([file, workflow]) =>
+      Object.entries(workflow.jobs ?? {}).flatMap(([jobName, job]) =>
+        (job.steps ?? [])
+          .filter((s) => JEST_RE.test(s.run ?? ''))
+          .map((s) => `${file} › ${jobName} › ${s.name}`),
+      ),
+    );
+    const MODELED = {
+      'pr-checks.yml › unit-test-shards › Run unit test shard': [
+        JOB_ENVS.unitShard,
+      ],
+      'pr-checks.yml › unit-test-shards › Run corpus test shard': [
+        JOB_ENVS.corpusRoadmap,
+      ],
+      'pr-checks.yml › unit-test-shards › Roadmap tooling tests': [
+        JOB_ENVS.corpusRoadmap,
+      ],
+      'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':
+        [JOB_ENVS.coverage],
+      'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
+        [JOB_ENVS.coverage],
+      'pr-checks.yml › static-checks › Start parallel background checks': [
+        JOB_ENVS.a11y,
+        JOB_ENVS.bvProvenance,
+      ],
     };
-    for (const workflow of [pr, nightly])
-      assert.deepEqual(perfEnv(workflow.env), {});
-
-    const shards = pr.jobs['unit-test-shards'];
-    const unit = step(shards, 'Run unit test shard');
-    assert.match(unit.run, /--project unit\b/);
-    assert.deepEqual(perfEnv(unit.env), JOB_ENVS.unitShard);
-    for (const name of ['Run corpus test shard', 'Roadmap tooling tests'])
-      assert.deepEqual(perfEnv(step(shards, name).env), JOB_ENVS.corpusRoadmap);
-
-    const coverage = step(
-      nightly.jobs.coverage,
-      'Run unit tests with coverage thresholds',
+    // Perf lanes run their budgets on purpose: --runInBand on a quiet job, with
+    // SIMULATION_PERF_ASSERTIONS or only perf-sensitive files.
+    const PERF_LANES = [
+      'pr-checks.yml › simulation-checks › Run CI-sized perf-sensitive simulation tests',
+      'pr-checks.yml › simulation-checks › Run simulation wall-clock budgets',
+      'pr-checks.yml › simulation-checks › Run 100-game statistical combat proofs',
+      'nightly-validation.yml › full-statistical-proofs › Run full-size statistical and perf proof suites',
+    ];
+    assert.deepEqual(
+      jestSteps.sort(),
+      [...Object.keys(MODELED), ...PERF_LANES].sort(),
     );
-    assert.match(coverage.run, /--selectProjects unit\b/);
-    assert.deepEqual(perfEnv(coverage.env), JOB_ENVS.coverage);
-    const simCoverage = step(
-      pr.jobs['simulation-checks'],
-      'Generate combat/simulation coverage summary',
-    );
-    assert.deepEqual(perfEnv(simCoverage.env), JOB_ENVS.coverage);
 
-    const a11y = step(
-      pr.jobs['static-checks'],
-      'Start parallel background checks',
+    const steps = {};
+    for (const [key, envs] of Object.entries(MODELED)) {
+      const [file, jobName, stepName] = key.split(' › ');
+      const job = workflows[file].jobs[jobName];
+      const step = job.steps.find((s) => s.name === stepName);
+      const env = { ...workflows[file].env, ...job.env, ...step.env };
+      const modeled = Object.fromEntries(
+        Object.entries(env).filter(([name]) => MODELED_ENV_VARS.has(name)),
+      );
+      for (const expected of envs) assert.deepEqual(modeled, expected, key);
+      steps[stepName] = step.run;
+    }
+    assert.match(steps['Run unit test shard'], /--project unit\b/);
+    assert.match(
+      steps['Run unit tests with coverage thresholds'],
+      /--selectProjects unit\b/,
     );
-    assert.match(a11y.run, /--selectProjects a11y\b/);
-    assert.deepEqual(perfEnv(a11y.env), JOB_ENVS.a11y);
+    const background = steps['Start parallel background checks'];
+    const jestLines = background
+      .split('\n')
+      .filter((line) => /\bnpx jest\b/.test(line));
+    for (const line of jestLines)
+      assert.match(line, /start (a11y-tests|bv-provenance) /, line);
+    const a11yLines = jestLines.filter((line) =>
+      /start a11y-tests /.test(line),
+    );
+    const bvLines = jestLines.filter((line) =>
+      /start bv-provenance /.test(line),
+    );
+    assert.ok(a11yLines.length > 0 && bvLines.length > 0);
+    for (const line of a11yLines) assert.match(line, /--selectProjects a11y\b/);
+    for (const line of bvLines) {
+      assert.match(line, /--selectProjects unit\b/);
+      assert.deepEqual(
+        line.split('--runTestsByPath ')[1].trim().split(/\s+/),
+        BV_PROVENANCE_FILES,
+      );
+    }
   });
 
   it('rejects legacy imports, forbidden ServiceImpl/V2 suffixes, and production test-reset hooks', () => {

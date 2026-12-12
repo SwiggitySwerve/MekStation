@@ -18,8 +18,8 @@
  * `perfIt = cond ? it : it.skip`, an `if` / `&&` / `?:` branch, or an earlier
  * `if (cond) return;`. Conditions are evaluated against that job's env, so
  * polarity counts: a block that runs only when JEST_EXCLUDE_PERF_SENSITIVE is
- * true is open in the shards. A condition that cannot be evaluated counts as
- * open. Files matching config/jest/perf-sensitive.js are absent from the `unit`
+ * true is open in the shards. A condition that cannot be evaluated, such as one
+ * reading a variable outside MODELED_ENV_VARS, counts as open. Files matching config/jest/perf-sensitive.js are absent from the `unit`
  * jobs, so only the corpus/roadmap envs apply to them, if they are split suites.
  */
 import fs from 'node:fs';
@@ -106,7 +106,8 @@ function polarity(expr, ctx, seen = new Set()) {
 
 /**
  * A `.durationMs` field is measured unless its object is a literal (directly
- * or through a name declared from one) whose own `durationMs` is not.
+ * or through a name declared from one) whose own `durationMs` is not. A spread
+ * (`{ ...runBatch() }`) supplies the field unless a later property sets it.
  */
 function durationFieldPolarity(objectExpr, ctx, seen) {
   let literal = unwrap(objectExpr);
@@ -120,12 +121,18 @@ function durationFieldPolarity(objectExpr, ctx, seen) {
     literal = unwrap(ctx.declarations.get(literal.text));
   }
   if (!ts.isObjectLiteralExpression(literal)) return new Set([1]);
-  const field = literal.properties.find(
-    (p) =>
+  for (const p of [...literal.properties].reverse()) {
+    if (ts.isSpreadAssignment(p)) {
+      const spread = durationFieldPolarity(p.expression, ctx, seen);
+      if (spread.size > 0) return spread;
+    } else if (
       ts.isPropertyAssignment(p) &&
-      p.name.getText().replace(/['"]/g, '') === 'durationMs',
-  );
-  return field ? polarity(field.initializer, ctx, seen) : new Set();
+      p.name.getText().replace(/['"]/g, '') === 'durationMs'
+    ) {
+      return polarity(p.initializer, ctx, seen);
+    }
+  }
+  return new Set();
 }
 
 /** Names holding elapsed clock time (or a throughput over it). */
