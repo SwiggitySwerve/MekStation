@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import type { UnitState } from '@/stores/unitState';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
+import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
@@ -12,6 +13,7 @@ import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
+import { validateConstruction } from '@/utils/construction/constructionRules';
 import {
   JumpJetType,
   calculateJumpJetWeight,
@@ -21,6 +23,7 @@ import {
   getMechConstructionSelections,
   projectMechWeight,
 } from '@/utils/validation/mechValidationProjection';
+import { calculateStructuralWeight as validationWeight } from '@/utils/validation/weightValidationUtils';
 
 import { clearSaveFamilies } from './saveStateFamilies.test-support';
 import { open, save } from './unitLibraryIdentity.test-support';
@@ -94,6 +97,28 @@ it.each([
       before: { total, jumpJetWeight, conversionWeight },
       after: { total, jumpJetWeight, conversionWeight },
     });
+  },
+);
+
+// MegaMek 48fcb2f64 Mek.java:1938-1983 and MiscType.java:867-890,1924-1933.
+it.each([
+  ['jade-hawk-jhk-03', 4, 3, 3],
+  ['nova-cat-f', 6, 12, 12],
+  ['hatamoto-kaeru-htm-35x', 4, 0, 0],
+] as const)(
+  'prices installed jets in the refit and validation for %s',
+  async (id, jumpMP, weight, slots) => {
+    const state = await load(id);
+    const target = extractMechBuildConfigFromUnitState(state);
+    const step = validateConstruction(target).steps.find((s) => s.step === 8);
+    expect(state.jumpMP).toBe(jumpMP);
+    expect({
+      weight: step?.weight ?? 0,
+      slots: step?.criticalSlots ?? 0,
+    }).toEqual({ weight, slots });
+    expect(
+      projectMechWeight(state, validationWeight(state)).allocatedWeight,
+    ).toBe(observe(state).total);
   },
 );
 

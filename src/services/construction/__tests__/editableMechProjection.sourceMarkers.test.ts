@@ -12,8 +12,8 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
@@ -86,20 +86,36 @@ describe('a source heat sink kit in a renamed library design', () => {
   ] as const)('preserves %s through a new library ID', (name, expected) => {
     const initial = load('6-dark-age/standard/' + name);
     const original = bvInput(initial);
-    const saved = serializeCustomUnitState({
-      ...initial,
-      sourceDefinition: {source: 'canonical', id: original.id},
-    }, { id: 'library-copy', chassis: 'Renamed', variant: 'Copy', era: Era.DARK_AGE });
-    const reopened = bvInput(new UnitLoaderService().mapToUnitState(
-      parseUnit(JSON.parse(JSON.stringify(saved))), false,
-    ));
+    const saved = serializeCustomUnitState(
+      {
+        ...initial,
+        sourceDefinition: { source: 'canonical', id: original.id },
+      },
+      {
+        id: 'library-copy',
+        chassis: 'Renamed',
+        variant: 'Copy',
+        era: Era.DARK_AGE,
+      },
+    );
+    const reopened = bvInput(
+      new UnitLoaderService().mapToUnitState(
+        parseUnit(JSON.parse(JSON.stringify(saved))),
+        false,
+      ),
+    );
     expect(reopened.id).toBe('library-copy');
     for (const design of [original, saved, reopened]) {
       expect(calculateUnitBV(design, design.id).bv).toBe(expected);
     }
-    const custom = {...saved, sourceDefinition: {source: 'custom' as const, id: original.id}};
-    const unlinked = {...saved, sourceDefinition: undefined};
-    expect(calculateUnitBV(custom, custom.id).bv).toEqual(calculateUnitBV(unlinked, unlinked.id).bv);
+    const custom = {
+      ...saved,
+      sourceDefinition: { source: 'custom' as const, id: original.id },
+    };
+    const unlinked = { ...saved, sourceDefinition: undefined };
+    expect(calculateUnitBV(custom, custom.id).bv).toEqual(
+      calculateUnitBV(unlinked, unlinked.id).bv,
+    );
     expect(calculateUnitBV(unlinked, unlinked.id).bv).not.toBe(expected);
   });
 });

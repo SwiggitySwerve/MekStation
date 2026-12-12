@@ -111,7 +111,12 @@ export function calculateDefensiveBV(
     resolvedDefensiveEquipmentBV -
     explosivePenalties;
 
-  const movementTMM = calculateTMM(config.runMP, config.jumpMP, 0, config.umuMP);
+  const movementTMM = calculateTMM(
+    config.runMP,
+    config.jumpMP,
+    0,
+    config.umuMP,
+  );
   let maxTMM = movementTMM;
 
   if (config.hasStealthArmor || config.hasNullSig) {

@@ -43,7 +43,6 @@ function makePhysicalOption(
     damage: {
       targetDamage: 7,
       attackerDamage: 0,
-      attackerLegDamagePerLeg: 0,
       targetPSR: false,
       attackerPSR: false,
       attackerPSRModifier: 0,

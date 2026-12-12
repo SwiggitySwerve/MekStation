@@ -212,7 +212,7 @@ describe('physicalAttacks', () => {
       );
       expect(result.targetDamage).toBe(21);
       expect(result.attackerDamage).toBe(14);
-      expect(result.attackerLegDamagePerLeg).toBe(0);
+      expect(result).not.toHaveProperty('attackerLegDamagePerLeg');
       expect(result.targetPSR).toBe(true);
       expect(result.attackerPSR).toBe(true);
       expect(result.attackerPSRModifier).toBe(4);

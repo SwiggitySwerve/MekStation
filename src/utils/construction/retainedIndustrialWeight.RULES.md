@@ -21,7 +21,10 @@ not change the saved design, create editable mounts or certify placement.
 - Environmental sealing and the ram plate each count once across the unit.
   Both use 10% of unit mass. Sealing rounds up to half tons and the plate
   rounds up to whole tons. Actuator enhancement counts once per enhanced
-  limb, with a divisor of 50 on quads and 35 otherwise.
+  limb, with a divisor of 50 on quads and 35 otherwise. A live mount with
+  positive payload mass covers the entire distributed installation or its
+  enhanced limb, even if other source cells survive. A zero-weight catalog
+  placeholder leaves the surviving cells responsible for the mass.
 
 ## Pinned sources
 

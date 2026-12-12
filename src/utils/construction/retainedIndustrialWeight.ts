@@ -40,12 +40,28 @@ export function getRetainedIndustrialWeight(
   input: RetainedEquipmentWeightInput,
 ): number {
   const { sourceOnlySlots, tonnage, configuration, engineWeight } = input;
+  if (sourceOnlySlots.length === 0) return 0;
   const context = { tonnage, engineWeight, isSupportVehicle: false };
   const cargo: IVehicleDumperMount<MechLocation>[] = [];
   const grouped = new RetainedMountCounts(tonnage);
   const enhancedLimbs = new Set<MechLocation>();
   const spread = new Set<string>();
   let weight = 0;
+
+  // A live mount can replace just one of the original cells. Its payload
+  // covers the whole installation, except for zero-mass catalog placeholders.
+  for (const mount of input.equipment) {
+    if (mount.weight <= 0) continue;
+    const id = mount.equipmentId.toLowerCase();
+    if (
+      id === 'environmental-sealing-mech' ||
+      id === 'environmental sealing (mech)'
+    )
+      spread.add('environmental sealing (mech)');
+    if (/^ram[ -]?plate$/.test(id)) spread.add('ram plate');
+    if (mount.location && /^(?:is|cl)?aes$/.test(id))
+      enhancedLimbs.add(mount.location);
+  }
 
   for (const { text, location } of sourceOnlySlots) {
     // "(Rear)" is part of the dumper's name, not a firing arc suffix.

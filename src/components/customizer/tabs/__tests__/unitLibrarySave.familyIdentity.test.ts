@@ -141,14 +141,19 @@ it.each([
   ['aquarius-escort-w1', 2653],
   ['lyonesse-escort-m1', 2486],
   ['lyonesse-escort-w1', 2479],
-] as const)('retains rear firing arcs in the saved BV of %s', async (id, bv) => {
-  const { definition, v1, v2 } = await roundTrip('aerospace', id);
-  expect(calculateUnitBV(definition)).toBe(bv);
-  for (const saved of [v1, v2]) {
-    expect(saved.equipment?.filter((item) => item.isRearMounted)).toHaveLength(2);
-    expect(calculateUnitBV(saved)).toBe(bv);
-  }
-});
+] as const)(
+  'retains rear firing arcs in the saved BV of %s',
+  async (id, bv) => {
+    const { definition, v1, v2 } = await roundTrip('aerospace', id);
+    expect(calculateUnitBV(definition)).toBe(bv);
+    for (const saved of [v1, v2]) {
+      expect(
+        saved.equipment?.filter((item) => item.isRearMounted),
+      ).toHaveLength(2);
+      expect(calculateUnitBV(saved)).toBe(bv);
+    }
+  },
+);
 
 describe.each(FAMILY_CASES)('$family $id', ({ family, id }) => {
   it('keeps installations, placements and armor through save, reopen and an unedited resave', async () => {

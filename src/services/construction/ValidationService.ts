@@ -7,10 +7,7 @@
  */
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  mapEngineType,
-  mapGyroType,
-} from '@/services/units/unitLoaderService/componentMappers';
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { UnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
@@ -20,11 +17,7 @@ import {
   IUnitValidationOptions,
   IUnitValidationResult,
 } from '@/types/validation/UnitValidationInterfaces';
-import {
-  calculateEngineWeight,
-  getWeightFreeEngineHeatSinks,
-} from '@/utils/construction/engineCalculations';
-import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 
 import {
   IValidationResult,
@@ -37,13 +30,11 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
-import { calculateEditableArmorWeight } from './CalculationService.calculations';
+import { calculateEditableComponentWeight } from './CalculationService.calculations';
 import {
   ENGINE_RATING_MIN,
   ENGINE_RATING_MAX,
   ENGINE_RATING_INCREMENT,
-  STRUCTURE_WEIGHT_PERCENT,
-  COCKPIT_WEIGHT_STANDARD,
   HEAD_ARMOR_MAX,
   ARMOR_TO_STRUCTURE_RATIO,
   CRITICAL_SLOTS,
@@ -107,27 +98,7 @@ export class ValidationService implements IValidationService {
   validateWeight = (mech: IEditableMech): IValidationError[] => {
     const errors: IValidationError[] = [];
 
-    const structureWeight = mech.tonnage * STRUCTURE_WEIGHT_PERCENT;
-    const engineType = mapEngineType(mech.engineType, mech.techBase);
-    const engineWeight = calculateEngineWeight(mech.engineRating, engineType);
-    const gyroWeight = calculateGyroWeight(
-      mech.engineRating,
-      mapGyroType(mech.gyroType),
-    );
-    const cockpitWeight = COCKPIT_WEIGHT_STANDARD;
-    const armorWeight = calculateEditableArmorWeight(mech);
-    const heatSinkWeight = Math.max(
-      0,
-      mech.heatSinkCount - getWeightFreeEngineHeatSinks(engineType),
-    );
-
-    const totalWeight =
-      structureWeight +
-      engineWeight +
-      gyroWeight +
-      cockpitWeight +
-      armorWeight +
-      heatSinkWeight;
+    const totalWeight = calculateEditableComponentWeight(mech);
 
     if (totalWeight > mech.tonnage) {
       const overage = (totalWeight - mech.tonnage).toFixed(1);

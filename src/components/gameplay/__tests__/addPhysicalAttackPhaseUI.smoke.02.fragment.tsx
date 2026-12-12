@@ -76,6 +76,27 @@ describe('PhysicalAttackForecastModal', () => {
     );
   });
 
+  it('shows the normal table and only total self-damage for a charge', () => {
+    render(
+      <PhysicalAttackForecastModal
+        open={true}
+        attackInput={buildAttackInput('charge', {
+          hexesMoved: 5,
+          targetTonnage: 70,
+        })}
+        onConfirm={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('physical-forecast-hit-table')).toHaveTextContent(
+      /Normal table.*2d6/,
+    );
+    expect(
+      screen.getByTestId('physical-forecast-self-damage'),
+    ).toHaveTextContent(/7 damage to attacker/);
+    expect(screen.queryByTestId('physical-forecast-leg-damage')).toBeNull();
+  });
+
   it('shows the restriction reason when the attack is blocked', () => {
     render(
       <PhysicalAttackForecastModal

@@ -20,6 +20,7 @@ import React, { useEffect } from 'react';
 import type {
   IPhysicalAttackInput,
   PhysicalAttackType,
+  PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
@@ -75,12 +76,12 @@ function hitProbability(tn: number): number {
   return 0;
 }
 
-/**
- * Map an attack type to the human-readable hit-location-table label
- * the modal surfaces at the bottom of the breakdown. Per
- * `IPhysicalDamageResult.hitTable` we only have two tables today
- * ('punch' / 'kick'); the rest fall back to 'punch'.
- */
+const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
+  normal: 'Normal table (2d6)',
+  kick: 'Kick table (1d6 — leg locations)',
+  punch: 'Punch table (1d6 — upper-body locations)',
+};
+
 const ATTACK_TYPE_LABELS: Record<PhysicalAttackType, string> = {
   punch: 'Punch',
   kick: 'Kick',
@@ -257,10 +258,7 @@ export function PhysicalAttackForecastModal({
                 className="text-text-theme-muted mt-1 text-xs"
                 data-testid="physical-forecast-hit-table"
               >
-                Damage location:{' '}
-                {damage.hitTable === 'kick'
-                  ? 'Kick table (1d6 — leg locations)'
-                  : 'Punch table (1d6 — upper-body locations)'}
+                Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
               </p>
               {damage.attackerDamage > 0 && (
                 <p

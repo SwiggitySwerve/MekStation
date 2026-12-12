@@ -3,10 +3,20 @@ import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorC
 import {
   mapArmorAllocation,
   mapArmorType,
+  mapEngineType,
+  mapGyroType,
+  mapHeatSinkType,
 } from '@/services/units/unitLoaderService/componentMappers';
 import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
+import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
+import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
 
+import {
+  COCKPIT_WEIGHT_STANDARD,
+  STRUCTURE_WEIGHT_PERCENT,
+} from './constructionConstants';
 import { IEditableMech } from './editableMech.types';
 
 function currentAllocation(mech: IEditableMech) {
@@ -35,6 +45,23 @@ export function calculateEditableArmorWeight(mech: IEditableMech): number {
     mech.configuration,
     source?.armor ?? { type: mech.armorType },
     source?.criticalSlots,
+  );
+}
+
+/** Both the displayed total and the overweight check use this component sum. */
+export function calculateEditableComponentWeight(mech: IEditableMech): number {
+  const engineType = mapEngineType(mech.engineType, mech.techBase);
+  return (
+    mech.tonnage * STRUCTURE_WEIGHT_PERCENT +
+    calculateEngineWeight(mech.engineRating, engineType) +
+    calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)) +
+    COCKPIT_WEIGHT_STANDARD +
+    calculateEditableArmorWeight(mech) +
+    calculateHeatSinkWeight(
+      mech.heatSinkCount,
+      mapHeatSinkType(mech.heatSinkType),
+      engineType,
+    )
   );
 }
 

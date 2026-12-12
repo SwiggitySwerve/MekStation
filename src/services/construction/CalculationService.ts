@@ -12,18 +12,12 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
-import {
-  mapEngineType,
-  mapGyroType,
-} from '@/services/units/unitLoaderService/componentMappers';
-import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
-import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
-  calculateEditableArmorWeight,
+  calculateEditableComponentWeight,
   calculateTotalArmorPoints,
   calculateMaxArmorPoints,
   extractJumpMP,
@@ -112,8 +106,7 @@ export class CalculationService implements ICalculationService {
    * Calculate all totals for a mech
    */
   calculateTotals = (mech: IEditableMech): IMechTotals => {
-    const weights = this.calculateComponentWeights(mech);
-    const totalWeight = Object.values(weights).reduce((sum, w) => sum + w, 0);
+    const totalWeight = calculateEditableComponentWeight(mech);
 
     const armorPoints = calculateTotalArmorPoints(mech);
     const maxArmorPoints = calculateMaxArmorPoints(mech.tonnage);
@@ -195,26 +188,6 @@ export class CalculationService implements ICalculationService {
       jumpMP,
     };
   };
-
-  // ============================================================================
-  // HELPER METHODS
-  // ============================================================================
-
-  private calculateComponentWeights(
-    mech: IEditableMech,
-  ): Record<string, number> {
-    return {
-      structure: mech.tonnage * 0.1,
-      engine: calculateEngineWeight(
-        mech.engineRating,
-        mapEngineType(mech.engineType, mech.techBase),
-      ),
-      gyro: calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)),
-      cockpit: 3,
-      armor: calculateEditableArmorWeight(mech),
-      heatSinks: Math.max(0, mech.heatSinkCount - 10),
-    };
-  }
 }
 
 // Singleton instance with lazy initialization

@@ -258,7 +258,6 @@ export interface IPhysicalModifier {
 export interface IPhysicalDamageResult {
   readonly targetDamage: number;
   readonly attackerDamage: number;
-  readonly attackerLegDamagePerLeg: number;
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;
@@ -275,7 +274,6 @@ export interface IPhysicalAttackResult {
   readonly hit: boolean;
   readonly targetDamage: number;
   readonly attackerDamage: number;
-  readonly attackerLegDamagePerLeg: number;
   readonly targetPSR: boolean;
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;

@@ -9,6 +9,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 import {
   calculateStructuralWeight,
   getEngineWeight,
@@ -35,6 +36,38 @@ describe('Weight Validation Utilities', () => {
       heatSinkCount: 10,
       armorTonnage: 8,
     };
+
+    // MegaMek 48fcb2f64 MiscType.java:867-890. Preserve directly entered armor mass.
+    it('includes installed jump jets even when validating a tonnage instead of armor points', () => {
+      const base = { ...baseParams, armorTonnage: 8.25 };
+      expect(
+        calculateStructuralWeight({
+          ...base,
+          jumpMP: 3,
+          jumpJetType: JumpJetType.IMPROVED,
+        }),
+      ).toBe(calculateStructuralWeight(baseParams) + 3.25);
+    });
+
+    // Engine.java:480-494 and TestMek.java:276-291 (48fcb2f64).
+    it('prices serialized engine and heat sink names just like their typed counterparts', () => {
+      const fuel = {
+        ...baseParams,
+        engineType: 'FUEL_CELL',
+        heatSinkType: 'COMPACT',
+        heatSinkCount: 5,
+      };
+      expect(calculateStructuralWeight(fuel)).toBe(
+        calculateStructuralWeight({
+          ...fuel,
+          engineType: EngineType.FUEL_CELL,
+          heatSinkType: HeatSinkType.COMPACT,
+        }),
+      );
+      expect(getHeatSinkWeight(5, 'COMPACT', 'FUEL_CELL')).toBe(6);
+      expect(getHeatSinkWeight(8, 'COMPACT', 'FISSION')).toBe(4.5);
+      expect(getHeatSinkWeight(3, 'SINGLE', 'ICE')).toBe(3);
+    });
 
     it('should calculate total structural weight', () => {
       const weight = calculateStructuralWeight(baseParams);

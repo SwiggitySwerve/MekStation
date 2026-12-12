@@ -8,6 +8,7 @@
  * BV parity for every mech we calculate.
  */
 
+import { getMinimumMPForTMM } from '@/constants/movement';
 import { MovementType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
@@ -16,7 +17,6 @@ import {
 } from '@/types/validation/BattleValue';
 import { calculateTMM as calculateGameplayTMM } from '@/utils/gameplay/toHit/movementModifiers';
 
-import { deriveDefensiveMovementInputs } from '../../../../scripts/validate-bv-calculator-setup';
 import {
   calculateOffensiveSpeedFactor,
   calculateSpeedFactor,
@@ -288,7 +288,7 @@ describe('legacy validation TMM compatibility', () => {
 });
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
-describe('validate:bv defensive movement adapter compatibility', () => {
+describe('defensive movement brackets and inverse lookup', () => {
   it.each([
     [-Infinity, 0, 0],
     [-1, 0, 0],
@@ -323,10 +323,8 @@ describe('validate:bv defensive movement adapter compatibility', () => {
   ])(
     'preserves running MP %s and its inverse mapping',
     (run, correctMaxTMM, defRunMP) => {
-      expect(deriveDefensiveMovementInputs(run, 0, 0)).toEqual({
-        correctMaxTMM,
-        defRunMP,
-      });
+      expect(calculateTMM(run, 0)).toBe(correctMaxTMM);
+      expect(getMinimumMPForTMM(correctMaxTMM)).toBe(defRunMP);
     },
   );
 
@@ -342,12 +340,12 @@ describe('validate:bv defensive movement adapter compatibility', () => {
     [9.5, 0, 5, 18],
     [17.5, 0, 6, 25],
     [24.5, 0, 7, 25],
-      [0, 2, 0, 0],
-      [0, 3, 1, 3],
-      [0, 6, 2, 5],
-      [0, 10, 4, 10],
-      [0, 25, 6, 25],
-      [0, Infinity, 6, 25],
+    [0, 2, 0, 0],
+    [0, 3, 1, 3],
+    [0, 6, 2, 5],
+    [0, 10, 4, 10],
+    [0, 25, 6, 25],
+    [0, Infinity, 6, 25],
     [25, 30, 7, 25],
     [Infinity, 0, 7, 25],
     [NaN, 30, 0, 0],
@@ -355,31 +353,21 @@ describe('validate:bv defensive movement adapter compatibility', () => {
   ])(
     'preserves Jump/UMU %s/%s and capped inverse mapping',
     (jump, umu, correctMaxTMM, defRunMP) => {
-      const expected = { correctMaxTMM, defRunMP };
-      expect(deriveDefensiveMovementInputs(0, jump, umu)).toEqual(expected);
+      expect(calculateTMM(0, jump, 0, umu)).toBe(correctMaxTMM);
+      expect(getMinimumMPForTMM(correctMaxTMM)).toBe(defRunMP);
     },
   );
 
   it('compares running, jump and underwater modifiers and retains a NaN running fallback', () => {
-    expect(deriveDefensiveMovementInputs(24, 4, 6)).toEqual({
-      correctMaxTMM: 5,
-      defRunMP: 18,
-    });
-    expect(deriveDefensiveMovementInputs(4, 6, 10)).toEqual({
-      correctMaxTMM: 4,
-      defRunMP: 10,
-    });
-    expect(deriveDefensiveMovementInputs(NaN, 0, 0)).toEqual({
-      correctMaxTMM: 6,
-      defRunMP: 25,
-    });
-    expect(deriveDefensiveMovementInputs(NaN, 25, 0)).toEqual({
-      correctMaxTMM: 7,
-      defRunMP: 25,
-    });
-    expect(deriveDefensiveMovementInputs(3, NaN, Infinity)).toEqual({
-      correctMaxTMM: 1,
-      defRunMP: 3,
-    });
+    expect(calculateTMM(24, 4, 0, 6)).toBe(5);
+    expect(getMinimumMPForTMM(5)).toBe(18);
+    expect(calculateTMM(4, 6, 0, 10)).toBe(4);
+    expect(getMinimumMPForTMM(4)).toBe(10);
+    expect(calculateTMM(NaN, 0, 0, 0)).toBe(6);
+    expect(getMinimumMPForTMM(6)).toBe(25);
+    expect(calculateTMM(NaN, 25, 0, 0)).toBe(7);
+    expect(getMinimumMPForTMM(7)).toBe(25);
+    expect(calculateTMM(3, NaN, 0, Infinity)).toBe(1);
+    expect(getMinimumMPForTMM(1)).toBe(3);
   });
 });

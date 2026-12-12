@@ -104,7 +104,6 @@ function dfaHitCase(
       hitLocation: 'center_torso' as const,
       targetDamage: targetSide ? damage.targetDamage : 0,
       attackerDamage: targetSide ? 0 : damage.attackerDamage,
-      attackerLegDamagePerLeg: damage.attackerLegDamagePerLeg,
     },
   };
 }

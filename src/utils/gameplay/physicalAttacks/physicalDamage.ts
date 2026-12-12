@@ -39,7 +39,6 @@ function noDamageResult(
   return {
     targetDamage: 0,
     attackerDamage: 0,
-    attackerLegDamagePerLeg: 0,
     targetPSR: false,
     attackerPSR: false,
     attackerPSRModifier: 0,
@@ -71,8 +70,7 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   dfa: (input) =>
     noDamageResult(input, {
       targetDamage: calculateDFADamageToTarget(input),
-      // The total, applied in 5-point kick-table clusters; MegaMek has no
-      // per-leg split, so attackerLegDamagePerLeg stays 0.
+      // Apply the total in five-point groups on the kick table.
       attackerDamage: calculateDFADamageToAttacker(input),
       targetPSR: true,
       attackerPSR: true,
@@ -140,7 +138,6 @@ export function calculatePhysicalDamage(
     PHYSICAL_DAMAGE_RESOLVERS[input.attackType]?.(input) ?? {
       targetDamage: 0,
       attackerDamage: 0,
-      attackerLegDamagePerLeg: 0,
       targetPSR: false,
       attackerPSR: false,
       attackerPSRModifier: 0,

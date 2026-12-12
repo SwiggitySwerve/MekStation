@@ -409,7 +409,9 @@ export function calculateUnitBV(
   // lack a kit field. Keep the existing catalog lookup across library renames
   // only when the document identifies its original canonical definition.
   const kitSource = unit.sourceDefinition
-    ? unit.sourceDefinition.source === 'canonical' ? unit.sourceDefinition.id : undefined
+    ? unit.sourceDefinition.source === 'canonical'
+      ? unit.sourceDefinition.id
+      : undefined
     : unitId;
   const riscKitMod =
     kitSource && KNOWN_RISC_OVERRIDE_KIT_UNITS.has(kitSource) ? 1.01 : 1.0;

@@ -161,7 +161,11 @@ function serializeArmor(state: UnitState): ISerializedArmor {
   }
 
   return {
-    ...projectMechArmorIdentity(state.armorType, state.bvContext, ARMOR_TYPE[state.armorType]),
+    ...projectMechArmorIdentity(
+      state.armorType,
+      state.bvContext,
+      ARMOR_TYPE[state.armorType],
+    ),
     allocation,
   };
 }

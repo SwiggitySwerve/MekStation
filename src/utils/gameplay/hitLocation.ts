@@ -395,7 +395,7 @@ export interface IPhysicalHitLocationOptions {
   readonly isQuad?: boolean;
 }
 
-/** MegaMek 48fcb2f64 Mek.java:2990-3003, QuadMek.java:570-578,
+/** MegaMek 48fcb2f64 Mek.java:2990-3012, QuadMek.java:570-578,
  * TripodMek.java:685-718. A quad's front legs occupy its arm locations.
  */
 export function resolveKickHitFromRoll(
@@ -416,6 +416,8 @@ export function resolveKickHitFromRoll(
         return roll <= 3 ? 'right_arm' : 'right_leg';
     }
   }
+  if (arc === FiringArc.Left) return 'left_leg';
+  if (arc === FiringArc.Right) return 'right_leg';
   return KICK_HIT_LOCATION_TABLE[roll];
 }
 

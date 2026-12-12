@@ -28,10 +28,16 @@ export interface MechBuildConfig extends IStructureWeightContext {
   cockpitType: CockpitType;
   heatSinkType: HeatSinkType;
   totalHeatSinks: number;
+  /** Installed jet count or mechanical booster size, excluding wing and underwater MP. */
   jumpMP: number;
   jumpJetType?: JumpJetType;
   lamType?: string;
 }
+
+export type StructuralComponents = Omit<
+  MechBuildConfig,
+  'armorType' | 'totalArmorPoints'
+>;
 
 /**
  * Construction step result

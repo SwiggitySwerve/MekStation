@@ -91,7 +91,10 @@ describe('calculateHullDownModifier', () => {
 describe('calculateToHit with hull-down modifier', () => {
   it('should apply +2 hull-down modifier to attacks against hull-down target', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ hullDown: true, partialCover: true });
+    const target = createTestTargetState({
+      hullDown: true,
+      partialCover: true,
+    });
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
 
     // Gunnery 4 + Hull-down +2 = 6
@@ -138,7 +141,10 @@ describe('calculateToHit with hull-down modifier', () => {
       gunnery: 4,
       movementType: MovementType.Walk,
     });
-    const target = createTestTargetState({ hullDown: true, partialCover: true });
+    const target = createTestTargetState({
+      hullDown: true,
+      partialCover: true,
+    });
     const result = calculateToHit(attacker, target, RangeBracket.Medium, 5);
 
     // Gunnery 4 + Medium 2 + Walk 1 + Hull-down 2 = 9

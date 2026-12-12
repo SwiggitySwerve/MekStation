@@ -207,6 +207,29 @@ describe('ValidationService', () => {
       },
     );
 
+    // MegaMek 48fcb2f64 TestMek.java:276-291, MiscType.java:6959-6962.
+    // At 1.5 t per paid sink one more compact sink crosses the tonnage limit.
+    it.each([
+      ['Standard', 27, 51],
+      ['ICE', 11, 50.5],
+    ] as const)(
+      'reports the first overweight compact sink with %s power',
+      (engineType, count, totalWeight) => {
+        const validate = (heatSinkCount: number) =>
+          service.validateWeight(
+            createValidMech({
+              engineType,
+              heatSinkType: 'COMPACT',
+              heatSinkCount,
+            }),
+          );
+        expect(validate(count - 1)).toHaveLength(0);
+        expect(validate(count)).toMatchObject([
+          { code: 'OVERWEIGHT', details: { totalWeight, maxWeight: 50 } },
+        ]);
+      },
+    );
+
     // Base 3 t at rating 300; XL /2, Compact x1.5, Heavy-Duty/Superheavy x2, None 0
     // (MegaMek 48fcb2f64 TestMek.java:249-263).
     it.each([

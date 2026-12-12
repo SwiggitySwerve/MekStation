@@ -124,7 +124,6 @@ export function weakLegsCase(options: IWeakLegsCaseOptions = {}): {
     hit,
     targetDamage: hit ? 5 : 0,
     attackerDamage: 0,
-    attackerLegDamagePerLeg: attackType === 'dfa' && hit ? 5 : 0,
     targetPSR: false,
     attackerPSR: false,
     attackerPSRModifier: 0,

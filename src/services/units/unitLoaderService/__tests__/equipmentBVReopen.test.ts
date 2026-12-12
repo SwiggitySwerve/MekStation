@@ -16,8 +16,8 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import type { IRawSerializedUnit } from '../types';
 
-import { parseUnit } from '../unitContractAdapter';
 import { loadUnitDefinition } from '../loadUnitDefinition';
+import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -124,24 +124,33 @@ const cases = [
   ['6-dark-age/standard/Wendigo-XR (Prime)', 1767],
   ['3-succession-wars/experimental/Cataphract CTF-0X', 1258],
 ] as const;
-it.each(cases)('preserves installations and Java BV for %s', async (file, bv) => {
-  const raw=catalog(file);
-  const result=await loadUnitDefinition({read:async()=>raw},{source:'canonical',id:raw.id});
-  if(!result.success) throw new Error(result.error);
-  const loaded = loader.mapToUnitState(result.definition as IRawSerializedUnit, true);
-  const reopened = loader.mapToUnitState(parseUnit(save(loaded)), false);
-  const before = score(loaded);
-  expect(before.bv).toBe(bv);
-  expect(score(reopened)).toStrictEqual(before);
-  const mounts = (state: UnitState) =>
-    state.equipment.map((item) => [
-      item.equipmentId,
-      item.location,
-      item.slots,
-      !!item.isRearMounted,
-    ]);
-  expect(mounts(reopened)).toEqual(mounts(loaded));
-});
+it.each(cases)(
+  'preserves installations and Java BV for %s',
+  async (file, bv) => {
+    const raw = catalog(file);
+    const result = await loadUnitDefinition(
+      { read: async () => raw },
+      { source: 'canonical', id: raw.id },
+    );
+    if (!result.success) throw new Error(result.error);
+    const loaded = loader.mapToUnitState(
+      result.definition as IRawSerializedUnit,
+      true,
+    );
+    const reopened = loader.mapToUnitState(parseUnit(save(loaded)), false);
+    const before = score(loaded);
+    expect(before.bv).toBe(bv);
+    expect(score(reopened)).toStrictEqual(before);
+    const mounts = (state: UnitState) =>
+      state.equipment.map((item) => [
+        item.equipmentId,
+        item.location,
+        item.slots,
+        !!item.isRearMounted,
+      ]);
+    expect(mounts(reopened)).toEqual(mounts(loaded));
+  },
+);
 
 it.each([
   [undefined, true],

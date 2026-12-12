@@ -10,7 +10,7 @@ for four mech components, and the serialized identity each one resolves to (armo
 | `heatSink`            | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                    |
 | `rulesLevel`          | `rules level:`          | one-based levels 1-5                                                                                     |
 | `criticalSlotMarkers` | native critical cells   | Exact armor/structure marker spellings, material, own tech and per-spelling pinned citation              |
-| `unlocatedEquipment`  | `nocrit:<name>:None`    | Standard Smart Robotic Control System, keyed by its serialized equipment ID                             |
+| `unlocatedEquipment`  | `nocrit:<name>:None`    | Standard Smart Robotic Control System, keyed by its serialized equipment ID                              |
 
 The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 

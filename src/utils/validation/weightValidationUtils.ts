@@ -2,20 +2,28 @@
  * Weight Validation Utilities
  *
  * Pure functions for calculating structural weight for validation.
- * Extracts weight calculation logic from useUnitValidation hook.
+ * Normalizes string inputs for the shared construction calculation.
  *
  * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
+import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';
 import type { IStructureWeightContext } from '@/utils/construction/structureCalculations';
 
+import {
+  mapEngineType,
+  mapHeatSinkType,
+} from '@/services/units/unitLoaderService/componentMappers';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { CockpitType } from '@/types/construction/CockpitType';
-import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import {
+  HeatSinkType,
+  getHeatSinkDefinition,
+} from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { getMechConversionWeight } from '@/types/construction/lamConfig';
+import { TechBase } from '@/types/enums/TechBase';
+import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
@@ -24,7 +32,18 @@ import { calculateStructureWeight } from '@/utils/construction/structureCalculat
 /**
  * Parameters for structural weight calculation
  */
-export interface StructuralWeightParams extends IStructureWeightContext {
+export interface StructuralWeightParams
+  extends
+    IStructureWeightContext,
+    Pick<
+      EditorWeightSelections,
+      | 'bvContext'
+      | 'equipment'
+      | 'techBase'
+      | 'jumpMP'
+      | 'jumpJetType'
+      | 'lamType'
+    > {
   /** Unit tonnage */
   tonnage: number;
   /** Engine type string */
@@ -43,76 +62,35 @@ export interface StructuralWeightParams extends IStructureWeightContext {
   heatSinkCount: number;
   /** Armor tonnage */
   armorTonnage: number;
-  lamType?: string;
 }
 
-/**
- * Calculate total structural weight for the unit
- *
- * This includes:
- * - Engine weight
- * - Gyro weight
- * - Internal structure weight
- * - Cockpit weight
- * - Heat sink weight (beyond the engine's weight-free sinks)
- * - Armor weight
- *
- * @param params - Structural weight calculation parameters
- * @returns Total structural weight in tons
- */
+function resolveSinkType(type: string): HeatSinkType {
+  return (
+    getHeatSinkDefinition(type as HeatSinkType)?.type ?? mapHeatSinkType(type)
+  );
+}
+
+/** Use the editor's purchased armor tonnage and installed components. */
 export function calculateStructuralWeight(
   params: StructuralWeightParams,
 ): number {
-  const {
-    tonnage,
-    engineType,
-    engineRating,
-    gyroType,
-    internalStructureType,
-    cockpitType,
-    heatSinkType,
-    heatSinkCount,
-    armorTonnage,
-  } = params;
-
-  // Engine weight
-  const engineWeight = calculateEngineWeight(
-    engineRating,
-    engineType as EngineType,
-  );
-
-  // Gyro weight
-  const gyroWeight = calculateGyroWeight(engineRating, gyroType as GyroType);
-
-  // Structure weight
-  const structureWeight = calculateStructureWeight(
-    tonnage,
-    internalStructureType as InternalStructureType,
-    params,
-  );
-
-  // Cockpit weight
-  const cockpitDef = getCockpitDefinition(cockpitType as CockpitType);
-  const cockpitWeight = cockpitDef?.weight ?? 3;
-
-  const heatSinkWeight = calculateHeatSinkWeight(
-    heatSinkCount,
-    heatSinkType as HeatSinkType,
-    engineType as EngineType,
-  );
-
-  // Armor weight
-  const armorWeight = armorTonnage;
-
-  return (
-    engineWeight +
-    gyroWeight +
-    structureWeight +
-    cockpitWeight +
-    heatSinkWeight +
-    armorWeight +
-    getMechConversionWeight(tonnage, params.configuration, params.lamType)
-  );
+  return getEditorMechWeight(
+    params.tonnage,
+    {
+      ...params,
+      engineType: mapEngineType(
+        params.engineType,
+        params.techBase ?? TechBase.INNER_SPHERE,
+      ),
+      gyroType: params.gyroType as GyroType,
+      internalStructureType:
+        params.internalStructureType as InternalStructureType,
+      cockpitType: params.cockpitType as CockpitType,
+      heatSinkType: resolveSinkType(params.heatSinkType),
+    },
+    params.armorTonnage,
+    params.configuration,
+  ).weights.totalStructuralWeight;
 }
 
 /**
@@ -126,7 +104,10 @@ export function getEngineWeight(
   engineRating: number,
   engineType: string,
 ): number {
-  return calculateEngineWeight(engineRating, engineType as EngineType);
+  return calculateEngineWeight(
+    engineRating,
+    mapEngineType(engineType, TechBase.INNER_SPHERE),
+  );
 }
 
 /**
@@ -185,8 +166,8 @@ export function getHeatSinkWeight(
 ): number {
   return calculateHeatSinkWeight(
     heatSinkCount,
-    heatSinkType as HeatSinkType,
-    engineType as EngineType,
+    resolveSinkType(heatSinkType),
+    mapEngineType(engineType, TechBase.INNER_SPHERE),
   );
 }
 

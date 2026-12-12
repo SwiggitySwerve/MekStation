@@ -1,4 +1,5 @@
-import { EngineType } from '@/types/construction/EngineType';
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
+import { TechBase } from '@/types/enums/TechBase';
 import {
   IValidationRuleDefinition,
   IValidationRuleResult,
@@ -9,8 +10,6 @@ import {
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 
 import { fail, pass } from './validationHelpers';
-
-const ENGINE_TYPES: ReadonlySet<string> = new Set(Object.values(EngineType));
 
 // ============================================================================
 // SLOT VALIDATION RULES
@@ -104,12 +103,22 @@ export const MinimumHeatSinksRule: IValidationRuleDefinition = {
     const engineType = (unit.engine as Record<string, unknown> | undefined)
       ?.type;
     const minimum = getWeightFreeEngineHeatSinks(
-      typeof engineType === 'string' && ENGINE_TYPES.has(engineType)
-        ? (engineType as EngineType)
-        : EngineType.STANDARD,
+      mapEngineType(
+        typeof engineType === 'string' ? engineType : '',
+        unit.techBase === TechBase.CLAN ? TechBase.CLAN : TechBase.INNER_SPHERE,
+      ),
     );
-    const total = heatSinks.total as number | undefined;
-    if (total === undefined || total < minimum) {
+    // Serialized units use count. Keep total authoritative for editor inputs.
+    const field =
+      heatSinks.total === undefined && heatSinks.count !== undefined
+        ? 'count'
+        : 'total';
+    const total = heatSinks[field];
+    if (
+      typeof total !== 'number' ||
+      !Number.isInteger(total) ||
+      total < minimum
+    ) {
       return fail(this.id, [
         {
           ruleId: this.id,
@@ -117,7 +126,7 @@ export const MinimumHeatSinksRule: IValidationRuleDefinition = {
           severity: ValidationSeverity.ERROR,
           category: this.category,
           message: `Minimum ${minimum} heat sinks required (have ${total ?? 0})`,
-          path: 'heatSinks.total',
+          path: `heatSinks.${field}`,
           expected: `>= ${minimum}`,
           actual: `${total ?? 0}`,
         },

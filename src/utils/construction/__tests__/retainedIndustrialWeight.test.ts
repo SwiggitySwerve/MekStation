@@ -11,6 +11,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { RetainedEquipmentWeightInput } from '../retainedEquipmentWeight';
@@ -206,25 +207,72 @@ it('links a dumper to one cargo mount in the same location only', () => {
   ).toBe(1.5);
 });
 
+function liveMount(
+  equipmentId: string,
+  location: MechLocation,
+  weight: number,
+) {
+  return {
+    instanceId: 'existing',
+    equipmentId,
+    category: EquipmentCategory.MISC_EQUIPMENT,
+    name: equipmentId,
+    location,
+    slots: [0],
+    criticalSlots: 1,
+    heat: 0,
+    weight,
+    techBase: TechBase.INNER_SPHERE,
+    isRearMounted: false,
+    isRemovable: true,
+    isOmniPodMounted: false,
+  };
+}
+
+function combinedWeight(retained: RetainedEquipmentWeightInput) {
+  return (
+    getEquipmentPayloadWeight(retained.equipment) +
+    getRetainedEquipmentWeight(retained, 0, JumpJetType.STANDARD)
+      .retainedEquipmentWeight
+  );
+}
+
+it.each([
+  ['environmental-sealing-mech', 'Environmental Sealing (Mech)', 5.5],
+  ['ram-plate', 'Ram Plate', 6],
+] as const)(
+  'counts a live %s once even when its other cells survive',
+  (id, token, mass) => {
+    const retained = {
+      ...input([
+        ...cells(MechLocation.LEFT_TORSO, token),
+        ...cells(MechLocation.RIGHT_TORSO, token),
+      ]),
+      tonnage: 55,
+    };
+    const mount = liveMount(id, MechLocation.LEFT_TORSO, mass);
+    expect(combinedWeight({ ...retained, equipment: [mount] })).toBe(mass);
+    expect(
+      combinedWeight({ ...retained, equipment: [{ ...mount, weight: 0 }] }),
+    ).toBe(mass);
+  },
+);
+
+it('counts a live AES once and preserves the opposite limb installation', () => {
+  const retained = input([
+    ...cells(LEFT_ARM, 'ISAES', 'ISAES', 'ISAES'),
+    ...cells(RIGHT_ARM, 'CLAES', 'CLAES', 'CLAES'),
+  ]);
+  const mount = liveMount('aes', LEFT_ARM, 2);
+  expect(combinedWeight({ ...retained, equipment: [mount] })).toBe(4);
+  expect(
+    combinedWeight({ ...retained, equipment: [{ ...mount, weight: 0 }] }),
+  ).toBe(4);
+});
+
 it('charges a live replacement once and retains the neighboring installation', () => {
   const retained = input(cells(LEFT_ARM, 'MechSprayer', 'MechSprayer'));
-  const equipment = [
-    {
-      instanceId: 'existing',
-      equipmentId: 'sprayer-mech',
-      category: EquipmentCategory.MISC_EQUIPMENT,
-      name: 'Sprayer (Mech)',
-      location: LEFT_ARM,
-      slots: [0],
-      criticalSlots: 1,
-      heat: 0,
-      weight: 0.5,
-      techBase: TechBase.INNER_SPHERE,
-      isRearMounted: false,
-      isRemovable: true,
-      isOmniPodMounted: false,
-    },
-  ];
+  const equipment = [liveMount('sprayer-mech', LEFT_ARM, 0.5)];
   expect(
     getRetainedEquipmentWeight(retained, 0, JumpJetType.STANDARD)
       .retainedEquipmentWeight,

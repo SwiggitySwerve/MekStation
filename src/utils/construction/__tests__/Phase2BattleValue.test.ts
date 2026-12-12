@@ -4,10 +4,12 @@
  * BVCalculator.java:651-687,889-895,1128-1137, MekBVCalculator.java:273-295,571-579,
  * Compute.java:3124-3145 and HeatTrackingBVCalculator.java:108-147.
  */
-import { deriveDefensiveMovementInputs } from '../../../../scripts/validate-bv-calculator-setup';
 import { calculateDefensiveBV } from '../battleValueDefensive';
 import { calculateHeatTrackedWeapons } from '../battleValueHeatTracking';
-import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
+import {
+  calculateOffensiveSpeedFactor,
+  calculateTMM,
+} from '../battleValueMovement';
 
 describe('independent BV examples', () => {
   it.each([
@@ -30,9 +32,7 @@ describe('independent BV examples', () => {
       umuMP,
     });
     expect(result.defensiveFactor).toBe(factor);
-    expect(
-      deriveDefensiveMovementInputs(runMP, jumpMP, umuMP).correctMaxTMM,
-    ).toBe(tmm);
+    expect(calculateTMM(runMP, jumpMP, 0, umuMP)).toBe(tmm);
   });
 
   it('uses the larger of the two secondary movement modes once on offense', () => {

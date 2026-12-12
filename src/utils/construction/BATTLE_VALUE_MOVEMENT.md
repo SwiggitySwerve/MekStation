@@ -33,17 +33,13 @@ validation helper in `src/types/validation/BattleValue.ts` first takes the
 greater raw Run/Jump MP, without a jump bonus. Either input being NaN retains
 TMM six; its `getDefensiveSpeedFactor` consumer is unchanged.
 
-The active `validate:bv` calculator adapter in
-`scripts/validate-bv-calculator-setup.ts` uses the same selector and the owner's
-`getMinimumMPForTMM` inverse lookup. It is a calculator input adapter, not an
-independent reference oracle. It retains the positive maximum of Jump/UMU plus
-one, compared with running TMM. Its returned TMM can be seven, while its
-representative Run remains capped at the final standard bracket minimum (25).
-The inverse helper returns the exact matching bracket minimum or the final
-minimum for an unmatched value. This adapter only produces integer TMM 0–7.
+The defensive calculator uses actual movement values. It compares running
+TMM plus the caller's bonus, positive jump TMM plus one and unmodified
+underwater TMM. A jump can reach seven while the inverse lookup
+`getMinimumMPForTMM` caps unmatched values at 25 MP, the minimum of the
+last bracket. The calculator never converts a modifier back to MP.
 
-Shared construction `calculateTMM` compares running TMM plus a caller-supplied
-bonus against positive-jump TMM plus one. The public `calculateVehicleTMM`
+The public `calculateVehicleTMM`
 wrapper keeps effective MP/submarine overrides, the unconditional VTOL running
 bonus and the positive-only jump guard, including NaN rejection.
 The separate `calculateVehicleBVDefensiveTMM` used only by vehicle defense uses flank MP,
@@ -52,8 +48,7 @@ uniform stealth. Within BV arithmetic, the submarine override remains only in of
 Gameplay to-hit reads
 the same table through its constants facade, with explicit lower and upper
 bounds and stationary/zero guards. These different input contracts remain
-separate. The legacy gameplay `movement/modifiers.ts` ceil(distance/5)
-approximation is a different rule and is not corrected here.
+separate. The gameplay movement helper delegates to the to-hit owner.
 
 The preserving extraction changes no numeric outputs. Optional MaxTech
 movement brackets and invalid-input admission remain outside this default

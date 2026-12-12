@@ -17,11 +17,11 @@ The remote main branch and local origin/main matched at d5b4184e8 during this as
 I verified the nine file hashes in the existing family comparison, joined captures by source path and SHA-256, and checked original load against the before-save result. A separate source check at 23277629f found 9,815 matching totals with no listed term differences. The historical construction comparison at 6835fd303 lacks local totals for five families covering 4,108 units. Missing results are unknown. The real application comparison at e6d1e6126 covers BattleMechs only.
 
 | Cumulative diagnostic on the same 4,263 BattleMechs | Remain | Newly excluded |
-| --- | ---: | ---: |
-| Loaded BV equals reference | 4,259 | 4 |
-| Also match used weight in tons | 3,141 | 1,118 |
-| Also agree on valid or invalid | 3,140 | 1 |
-| Also match BV after an unedited save and reopen | 2,976 | 164 |
+| --------------------------------------------------- | -----: | -------------: |
+| Loaded BV equals reference                          |  4,259 |              4 |
+| Also match used weight in tons                      |  3,141 |          1,118 |
+| Also agree on valid or invalid                      |  3,140 |              1 |
+| Also match BV after an unedited save and reopen     |  2,976 |            164 |
 
 This order assigns each design to its first failed check. It does not determine which code caused the error. Of the 938 reopened BV discrepancies, 773 also had weight discrepancies. Counting each list as separate work double-counts those designs. The diagnostic is deliberately narrower than full construction or gameplay accuracy. An incorrect component, changed equipment identity or unavailable launch path can pass all four checks.
 
@@ -29,13 +29,13 @@ Allowing 1% inclusive error against the reference at both BV readings and used w
 
 ### Small set of cases that distinguish different failures
 
-| Unit | Observed in saved captures | Question for the next run |
-| --- | --- | --- |
-| Locust LCT-1L | 474 to 432 BV. Weight stayed 20 t. Speed factor fell from 2.16 to 1.89. | Does an untouched design still have the same mobility equipment and legal moves? |
-| Javelin JVN-10U | 594 BV, 30 t, application valid, reference invalid. | Which rule leads to the disagreement? |
-| Merlin C | Same total, changed calculation terms. | Is the changed contribution reproducible on a fresh load and on the sheet? |
-| Avatar AV1-OJ and Crossbow C | Both changed silently by less than 1% on save. | Do model-independent corrections preserve both the displayed result and stored meaning? |
-| Caesar CES-5D | Isolated Avatar correction lowered reopened BV from 2,430 to 2,423 against 3,123. | Is a previously compensating error being exposed? Preserve the candidate and isolate mobility first. |
+| Unit                         | Observed in saved captures                                                        | Question for the next run                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Locust LCT-1L                | 474 to 432 BV. Weight stayed 20 t. Speed factor fell from 2.16 to 1.89.           | Does an untouched design still have the same mobility equipment and legal moves?                     |
+| Javelin JVN-10U              | 594 BV, 30 t, application valid, reference invalid.                               | Which rule leads to the disagreement?                                                                |
+| Merlin C                     | Same total, changed calculation terms.                                            | Is the changed contribution reproducible on a fresh load and on the sheet?                           |
+| Avatar AV1-OJ and Crossbow C | Both changed silently by less than 1% on save.                                    | Do model-independent corrections preserve both the displayed result and stored meaning?              |
+| Caesar CES-5D                | Isolated Avatar correction lowered reopened BV from 2,430 to 2,423 against 3,123. | Is a previously compensating error being exposed? Preserve the candidate and isolate mobility first. |
 
 The Crossbow candidate improved ten rows, with four newly exact and no larger absolute BV discrepancies in the saved comparison. The Avatar candidate improved four and worsened one. Neither is a verified merged fix. Of 938 reopen differences, 634 involve changed speed factors. Another 1,342 exact designs also lost mobility cells in the raw representation. Use those as controls. A missing cell alone does not prove a broken design.
 
@@ -98,15 +98,15 @@ Nine existing suites passed 104 tests covering readiness, encounter creation, bo
 
 The campaign catalog, battle selector and calculator for full-health values accept different inputs. One example per family went through all three checks. Counts describe the indexes, not successful loads.
 
-| Family | Indexed | Example ID | Campaign catalog | Battle family check | Armor / structure locations returned |
-| --- | ---: | --- | --- | --- | --- |
-| BattleMech | 4,263 | `locust-lct-1l` | Allowed | Allowed | 11 / 8 |
-| Vehicle | 1,444 | `manticore-heavy-tank` | Refused | Allowed | 5 / 5 |
-| Aerospace | 620 | `sparrowhawk-spr-h5` | Refused | Allowed | 4 / 1 |
-| Capital | 394 | `leopard-2537` | Refused | Refused | 0 / 8 |
-| Battle armor | 1,188 | `elemental-battle-armor-fire-[ap-gauss]sqd5` | Refused | Refused | 0 / 8 |
-| Infantry | 1,820 | `bandit-motorized-point-rifle` | Refused | Refused | 0 / 8 |
-| ProtoMech | 86 | `minotaur` | Refused | Refused | 0 / 8 |
+| Family       | Indexed | Example ID                                   | Campaign catalog | Battle family check | Armor / structure locations returned |
+| ------------ | ------: | -------------------------------------------- | ---------------- | ------------------- | ------------------------------------ |
+| BattleMech   |   4,263 | `locust-lct-1l`                              | Allowed          | Allowed             | 11 / 8                               |
+| Vehicle      |   1,444 | `manticore-heavy-tank`                       | Refused          | Allowed             | 5 / 5                                |
+| Aerospace    |     620 | `sparrowhawk-spr-h5`                         | Refused          | Allowed             | 4 / 1                                |
+| Capital      |     394 | `leopard-2537`                               | Refused          | Refused             | 0 / 8                                |
+| Battle armor |   1,188 | `elemental-battle-armor-fire-[ap-gauss]sqd5` | Refused          | Refused             | 0 / 8                                |
+| Infantry     |   1,820 | `bandit-motorized-point-rifle`               | Refused          | Refused             | 0 / 8                                |
+| ProtoMech    |      86 | `minotaur`                                   | Refused          | Refused             | 0 / 8                                |
 
 **How to reproduce.** Use Node with `tsx/cjs` and serve catalog fetches from the matching files under `public/data/units`. Use the real GET handler in `src/pages/api/units.ts:131–195` with an empty query and an empty custom list for `fetchCanonicalCatalogSnapshot`. For each ID use `formatUnitReference(id, family)`, then call `admitRosterUnitSource` with canonical source, `assertSkirmishUnitReference` and `resolveUnitMaxState` independently. The default request returned 4,263 entries. Each of the six rejected references returned `canonical_ref_missing`. The counts above come from the seven local indexes. The family defaults to BattleMechs in `src/types/unit/UnitIndex.ts:66–70`. See `src/lib/campaign/readiness/canonicalCatalogAdmission.ts:111–133,155–173` and `src/utils/gameplay/preBattleSessionBuilder.ts:23–37`.
 
@@ -118,16 +118,16 @@ The campaign catalog, battle selector and calculator for full-health values acce
 
 Keep each original until a copy can be restored and continued. Identify records by source, campaign, instance and design version as applicable. Report conflicts before selecting a survivor. No player data was inspected or converted.
 
-| Records | Evidence and conversion decision |
-| --- | --- |
-| Designs and versions | Preserve SQLite `custom_units` and `unit_versions` plus IndexedDB `mekstation` v5 custom units. Library saves call the API, card clones write locally. The campaign list prefers server IDs on collision, and combat reads the API. Compare contents before merging any duplicate ID. See `src/components/customizer/tabs/unitLibrarySave.ts:214`, `src/components/unit-card/useUnitCardActions.ts:157`, `src/services/units/listCampaignSavedDesigns.ts:18–44` and `src/engine/adapters/CompendiumAdapter.ts:227–259`. |
-| Pilots and instances | Keep pilot history, abilities, awards, battle records and each campaign instance with its design version. Reconcile the browser roster v3 separately. IndexedDB declares pilot and instance stores. Live writers for those three stores remain unconfirmed. Inventory their contents before retirement. See `src/services/persistence/SQLiteService.migrations.ts:76–228,265–337`, `IndexedDBService.ts:16–31,110–118` and `src/stores/campaign/useCampaignRosterStore.ts:308–345`. |
-| Browser equipment and metadata | Copy IndexedDB `custom-formulas` by equipment ID and verify each referenced formula before converting dependent designs. Preserve `unit-metadata` until its keys and contents are accounted for. Only its declaration and store creation were found. See `src/services/equipment/FormulaRegistry.ts:184–213` and `src/services/persistence/IndexedDBService.ts:22–30,104–105`. |
-| Browser awards | The current `mekstation-awards` v2 store persists an empty object. Rebuild from pilot vault awards and battle records. Inspect older blobs on copies before migration, which clears them. See `src/stores/useAwardStore.ts:42–52,100–104`. |
-| Campaigns and drafts | Migrate the campaign envelope through schema 2. Keep the write counter separate. Include browser-only campaigns, `campaign-store`, per-campaign records, pending writes, roster, unsaved unit drafts and quarantined legacy damage. Compare pending and processed outcomes by match ID. See `src/lib/campaign/persistence/campaignMigration.ts:25–60` and `src/stores/campaign/useCampaignStore.persistence.ts:461–478`. |
-| Battles and replay | Retain server match logs, authority baselines, session links, outcome inbox, journal events, branches, corrections and ordering. Preserve browser `mekstation-match-log` v3 events, matches and pending publications. It can be the only recovery source for a local battle. Capture before expiry. Require exact seeded continuation on converted active matches. Rebuild derived views only after comparison. See `src/lib/p2p/matchLogStorageSchema.ts:3–15` and `src/engine/InteractiveSession.ts:845–862`. |
-| Multiplayer and exports | Preserve grants, host IDs, seat and device links, delivery cursors, private records and audit history together. Verify access after restore. Test older vault exports separately. A design export cannot establish campaign recovery. Preserve simulation recordings separately from live match history. |
-| Backup coverage | Packaged Electron points SQLite and backup at the same user data directory (`desktop/electron/main.window.ts:219–234`, `desktop/electron/main.services.ts:78–80`). The version check accepts older or equal versions and skips comparison if either version is absent. Newer or unreadable recorded versions fail when both are present (`desktop/services/local/BackupService.ts:458–469`). Check the actual server database path independently. Browser storage backup and a complete restore across stores remain unproved. |
+| Records                        | Evidence and conversion decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Designs and versions           | Preserve SQLite `custom_units` and `unit_versions` plus IndexedDB `mekstation` v5 custom units. Library saves call the API, card clones write locally. The campaign list prefers server IDs on collision, and combat reads the API. Compare contents before merging any duplicate ID. See `src/components/customizer/tabs/unitLibrarySave.ts:214`, `src/components/unit-card/useUnitCardActions.ts:157`, `src/services/units/listCampaignSavedDesigns.ts:18–44` and `src/engine/adapters/CompendiumAdapter.ts:227–259`.        |
+| Pilots and instances           | Keep pilot history, abilities, awards, battle records and each campaign instance with its design version. Reconcile the browser roster v3 separately. IndexedDB declares pilot and instance stores. Live writers for those three stores remain unconfirmed. Inventory their contents before retirement. See `src/services/persistence/SQLiteService.migrations.ts:76–228,265–337`, `IndexedDBService.ts:16–31,110–118` and `src/stores/campaign/useCampaignRosterStore.ts:308–345`.                                            |
+| Browser equipment and metadata | Copy IndexedDB `custom-formulas` by equipment ID and verify each referenced formula before converting dependent designs. Preserve `unit-metadata` until its keys and contents are accounted for. Only its declaration and store creation were found. See `src/services/equipment/FormulaRegistry.ts:184–213` and `src/services/persistence/IndexedDBService.ts:22–30,104–105`.                                                                                                                                                 |
+| Browser awards                 | The current `mekstation-awards` v2 store persists an empty object. Rebuild from pilot vault awards and battle records. Inspect older blobs on copies before migration, which clears them. See `src/stores/useAwardStore.ts:42–52,100–104`.                                                                                                                                                                                                                                                                                     |
+| Campaigns and drafts           | Migrate the campaign envelope through schema 2. Keep the write counter separate. Include browser-only campaigns, `campaign-store`, per-campaign records, pending writes, roster, unsaved unit drafts and quarantined legacy damage. Compare pending and processed outcomes by match ID. See `src/lib/campaign/persistence/campaignMigration.ts:25–60` and `src/stores/campaign/useCampaignStore.persistence.ts:461–478`.                                                                                                       |
+| Battles and replay             | Retain server match logs, authority baselines, session links, outcome inbox, journal events, branches, corrections and ordering. Preserve browser `mekstation-match-log` v3 events, matches and pending publications. It can be the only recovery source for a local battle. Capture before expiry. Require exact seeded continuation on converted active matches. Rebuild derived views only after comparison. See `src/lib/p2p/matchLogStorageSchema.ts:3–15` and `src/engine/InteractiveSession.ts:845–862`.                |
+| Multiplayer and exports        | Preserve grants, host IDs, seat and device links, delivery cursors, private records and audit history together. Verify access after restore. Test older vault exports separately. A design export cannot establish campaign recovery. Preserve simulation recordings separately from live match history.                                                                                                                                                                                                                       |
+| Backup coverage                | Packaged Electron points SQLite and backup at the same user data directory (`desktop/electron/main.window.ts:219–234`, `desktop/electron/main.services.ts:78–80`). The version check accepts older or equal versions and skips comparison if either version is absent. Newer or unreadable recorded versions fail when both are present (`desktop/services/local/BackupService.ts:458–469`). Check the actual server database path independently. Browser storage backup and a complete restore across stores remain unproved. |
 
 Twelve additional suites passed 96 tests across import, selection, custom combat, migrations, saved designs, match logs and recovery. Together with the nine campaign suites above, wave 0.2 passed 200 tests. For the restore rehearsal use one versioned design, two differently damaged instances, one completed battle and one suspended battle. Compare identities, history, next action and retry effects after restore.
 
@@ -192,10 +192,10 @@ The initial assessment used project message history, selected local transcripts,
 
 These results apply to the uncommitted changes on top of d5b4184e8. The two focused runs below overlap. Both used the runtime round-trip script, the local catalog and fresh editor loads. Neither covered the entire catalog.
 
-| Selection | Equal BV before and after | Designs with lost cells or changed, added or lost loaded mounts | BV equal to the run's Java reference before and after |
-| --- | ---: | ---: | ---: |
-| All 144 designs with Triple Strength Myomer plus Commando COM-2D | 145/145 | 0 | 144/145 |
-| All 37 BattleMechs with a machine gun array in the equipment list | 37/37 | 0 | 37/37 |
+| Selection                                                         | Equal BV before and after | Designs with lost cells or changed, added or lost loaded mounts | BV equal to the run's Java reference before and after |
+| ----------------------------------------------------------------- | ------------------------: | --------------------------------------------------------------: | ----------------------------------------------------: |
+| All 144 designs with Triple Strength Myomer plus Commando COM-2D  |                   145/145 |                                                               0 |                                               144/145 |
+| All 37 BattleMechs with a machine gun array in the equipment list |                     37/37 |                                                               0 |                                                 37/37 |
 
 The Locust kept BV 474 and all six myomer cells. The Commando kept 541. Of the 144 myomer designs, 134 load as an editable enhancement and ten keep both myomer and Supercharger placements read-only. Aquagladius AQS-5 MAM scored 1610 on both loads, 336 points away from the reference. That difference already exists on first load and needs a separate calculation check.
 
@@ -203,8 +203,8 @@ The first myomer run kept BV on 115 of 144 designs while 130 lost cells. Checkin
 
 The final two runs used the same source tree after the review fixes. Each directory under `E:/Projects/Personal/_scratch/sm-audit-reports/` contains the receipt, rows, summary and `worktree-inputs.json`. The manifest records the base commit and raw byte hashes for 209 changed and untracked files, excluding Markdown, docs, OpenSpec and ignored files. Its SHA-256 was `97f6642e63a7ff1044f75f61063cd1c20d07ec0cb819696e58d7b4b874d84e11` before and after both runs. Both row hashes match the earlier runs on 113 changed files.
 
-| Run directory | SHA-256 of rows.ndjson |
-| --- | --- |
+| Run directory             | SHA-256 of rows.ndjson                                             |
+| ------------------------- | ------------------------------------------------------------------ |
 | phase1-d5b4184e8-7829818c | `a6e5f85bdca4ccdb7694b36bb895345f81238fcf4b9117ec3f4640611d1ba5f1` |
 | phase1-d5b4184e8-1de9ec0f | `f26a84d09b9fdd7368a465a17c10e61cca35bd3f105c0c906ce8b4685855b977` |
 
@@ -268,14 +268,14 @@ The first 15 suites passed 235 of 429 cases. The catalog BV reader matched all 9
 The uncached source conversion and term comparison used blocking reference checks and the separate infantry weight export. All 9,815 source BV totals and 396,218 reported terms matched. The construction comparison returned exit code 1. The two validity disagreements were the Locust LCT-1L and Raven RVN-3X. The following weight counts are the report's classifications, which allow tolerances. They do not establish exact mass equality.
 
 | Converted family | Designs | Validity matches | Weight matches | Weight differences | Incomplete or missing local weight |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Aerospace | 620 | 620 | 0 | 0 | 620 |
-| Battle armor | 1,188 | 1,188 | 0 | 0 | 1,188 |
-| BattleMechs | 4,263 | 4,261 | 3,168 | 1,095 | 0 |
-| Capital | 394 | 394 | 0 | 0 | 394 |
-| Infantry | 1,820 | 1,820 | 0 | 0 | 1,820 |
-| ProtoMechs | 86 | 86 | 0 | 0 | 86 |
-| Vehicles | 1,444 | 1,444 | 1,217 | 10 | 217 |
+| ---------------- | ------: | ---------------: | -------------: | -----------------: | ---------------------------------: |
+| Aerospace        |     620 |              620 |              0 |                  0 |                                620 |
+| Battle armor     |   1,188 |            1,188 |              0 |                  0 |                              1,188 |
+| BattleMechs      |   4,263 |            4,261 |          3,168 |              1,095 |                                  0 |
+| Capital          |     394 |              394 |              0 |                  0 |                                394 |
+| Infantry         |   1,820 |            1,820 |              0 |                  0 |                              1,820 |
+| ProtoMechs       |      86 |               86 |              0 |                  0 |                                 86 |
+| Vehicles         |   1,444 |            1,444 |          1,217 |                 10 |                                217 |
 
 No family has a complete comparison of construction quantities and settings. These reports measure converted sources. They cannot establish what an editor loads or saves. The local run directories under `sm-audit-reports` are `phase2-d5b4184e8-catalogbefore-fed0b7c2`, `phase2-d5b4184e8-baseline-2f837163` and `phase2-d5b4184e8-source-73fdedd5/terms`.
 
@@ -320,3 +320,27 @@ Interactive and simulation attacks now share guidance and roll unlisted integer 
 All 4,062 tests in 109 named suites passed, including the new controls, neighboring editor and combat tests, the two seeded C4 games and replay checks. Both TypeScript projects, generated schema checks and all 249 OpenSpec items passed. Six temporary changes caused eight expected failures across five suites. They removed the bimodal type, gave standard ammo the Artemis bonus, reused a cluster result, counted a damaged double sink, treated a depth-one torso as wet or moved prone DFA hits to the front. All six files were restored before the integrated run.
 
 This is targeted verification. The seven-family construction differences, missing runtime comparisons and independent review remain open. Published rules and errata have not been independently checked.
+
+### Phase 2 verification checkpoint
+
+The fresh conversion used 9,815 source files from mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985` and the pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` reference. The reference SHA-256 was `bb1c1bf38eedf821ddd665a441c9c949a1ae255ceecfebc81d6fa2ed5cff0f77`. The first validity comparison found one error. The Revenant's zero-slot control was required to occupy a location. The completed rerun (`terms3`) compared the following populations after the placement correction.
+
+| Family       | BV and validity both matched | Comparable mass matched | Unchanged library save     |
+| ------------ | ---------------------------: | ----------------------: | -------------------------- |
+| BattleMechs  |                        4,263 |                   4,263 | 4,263 reopened             |
+| Vehicles     |                        1,444 |                   1,444 | 1,444 reopened             |
+| Aerospace    |                          620 |             unavailable | 620 reopened               |
+| Capital      |                          394 |             unavailable | 394 refused before writing |
+| Battle armor |                        1,188 |             unavailable | 1,188 reopened             |
+| Infantry     |                        1,820 |             unavailable | 1,820 reopened             |
+| ProtoMechs   |                           86 |                      86 | 86 reopened                |
+
+Every compared BV term matched. The aggregate weight and quantity reports still return false. Four families lack comparable local component masses. Only ProtoMechs have a complete local quantity comparison. A matched validity flag does not establish that every constraint or verifier setting is implemented.
+
+Two sequential BattleMech captures on `b66ecfd35` produced identical rows (SHA-256 `ce513a0d7b4a990ec4bcb4dc4124b4736a75c7ff52afbbe4b3a4538402b78660`). There were no lost critical cells or lost, changed or added mounts. The writer changed 49,158 cell spellings. The [separate six-family check](../../scripts/runtime-roundtrip/README.md#other-families) compared BV and editor fingerprints on the five supported families and verified the capital refusal. These measurements precede the final review fixes.
+
+Opus verified the corrected charge return arc and directional quad kicks. For biped side kicks, `Mek.java:2990-3012` selects the near leg. Two captures agreed that the turn 20 right-side kick in generated C4 seed 12345 changed events 415 and 416 and the resulting left/right leg damage. The rolls, turn-limit draw and seed 42 stayed unchanged. The approved update changes the three seed 12345 hashes only. Existing recordings and their checks remain intact.
+
+After review, a scoped export passed 4,405 tests in 126 named suites, both TypeScript projects, generated schema checks and 248 OpenSpec validations. A Chromium comparison showed the Revenant at 28.5 t before and 30.0 t after, both BV 826. The same 65-ton charge forecast changed from 28 damage on the punch table to 26 on the normal table, with 7 self-damage. The Mackie MSK-6S displayed 214 points from 20 tons of primitive armor.
+
+Before closing Phase 2, repeat the corpus checks on the reviewed commit. Refit records still cannot price retained equipment absent from their construction data. Aerospace engine allowances, tripod side-kick dice and the published rulebook checks remain unresolved.

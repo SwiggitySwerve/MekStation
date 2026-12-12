@@ -186,6 +186,13 @@ describe('StandardValidationRules', () => {
     // MegaMek 48fcb2f64 TestMek.java:749-755 with Engine.java:480-494.
     it.each([
       [EngineType.ICE, 0, true],
+      ['ICE', 0, true],
+      ['FISSION', 4, false],
+      ['FISSION', 5, true],
+      ['FUEL_CELL', 0, false],
+      ['FUEL_CELL', 1, true],
+      ['unknown', 9, false],
+      [42, 9, false],
       [EngineType.FISSION, 4, false],
       [EngineType.FISSION, 5, true],
       [EngineType.FUEL_CELL, 1, true],
@@ -198,6 +205,26 @@ describe('StandardValidationRules', () => {
           heatSinks: { total },
         });
         expect(MinimumHeatSinksRule.validate(context).passed).toBe(passed);
+      },
+    );
+
+    it.each([
+      ['ICE', 0, true],
+      ['FISSION', 5, true],
+      ['FUEL_CELL', 1, true],
+      ['FUEL_CELL', 0, false],
+      ['ICE', '0', false],
+    ] as const)(
+      'validates serialized %s with count %j',
+      (type, count, passed) => {
+        const result = MinimumHeatSinksRule.validate(
+          createContext({
+            engine: { type, rating: 200 },
+            heatSinks: { type: 'SINGLE', count },
+          }),
+        );
+        expect(result.passed).toBe(passed);
+        if (!passed) expect(result.errors[0].path).toBe('heatSinks.count');
       },
     );
 

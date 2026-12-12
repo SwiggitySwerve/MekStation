@@ -46,7 +46,6 @@ describe('TacticalActionDock', () => {
             damage: {
               targetDamage: 13,
               attackerDamage: 3,
-              attackerLegDamagePerLeg: 0,
               targetPSR: true,
               attackerPSR: true,
               attackerPSRModifier: 0,

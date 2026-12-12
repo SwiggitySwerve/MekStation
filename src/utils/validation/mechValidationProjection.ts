@@ -6,9 +6,9 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 
 import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
-import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
-import { JumpJetType } from '@/utils/construction/movementCalculations';
+import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
@@ -67,31 +67,18 @@ export function projectMechBuildConfig(
   state: MechConstructionSelections & Pick<UnitState, 'armorAllocation'>,
 ): MechBuildConfig {
   const selections = getMechConstructionSelections(state);
+  const { components } = resolveEditorInstallation(
+    selections.tonnage,
+    selections,
+    selections.configuration,
+  );
   return {
-    tonnage: selections.tonnage,
-    configuration: selections.configuration,
-    frankenStructure: selections.frankenStructure,
-    engineRating: selections.engineRating,
-    engineType: selections.engineType,
-    gyroType: selections.gyroType,
-    internalStructureType: selections.internalStructureType,
+    ...components,
     armorType: selections.armorType,
     totalArmorPoints: getTotalAllocatedArmor(
       state.armorAllocation,
       selections.configuration,
     ),
-    cockpitType: selections.cockpitType,
-    heatSinkType: selections.heatSinkType,
-    totalHeatSinks: selections.heatSinkCount,
-    jumpMP: selections.jumpMP ?? 0,
-    ...(selections.jumpMP &&
-    selections.jumpJetType &&
-    selections.jumpJetType !== JumpJetType.STANDARD
-      ? { jumpJetType: selections.jumpJetType }
-      : {}),
-    ...(selections.configuration === MechConfiguration.LAM && selections.lamType
-      ? { lamType: selections.lamType }
-      : {}),
   };
 }
 

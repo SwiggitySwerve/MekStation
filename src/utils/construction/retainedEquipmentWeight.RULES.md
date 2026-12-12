@@ -35,9 +35,16 @@ underwater maneuvering units account for the reported jump MP, count those
 units once and charge no additional jets. Explicit jet selections, edited MP
 and live editor jet mounts take precedence.
 
-[Campaign refits](constructionRules/tonnage.ts) retain optional jump jet and
-LAM subtypes. Older configurations use standard equipment when those fields
-are absent. Refit configurations do not store retained critical cells. Their
+[The editor projection](editorMechWeight.ts) supplies the same installed
+components to validation and campaign refits. For example, the Jade Hawk
+JHK-03 reports 4 jump MP with a partial wing. The refit component list records
+3 installed jets. The original movement summary remains 4 MP.
+
+[The shared weight calculation](constructionRules/tonnage.ts) takes armor
+tonnage directly from the editor. Campaign refits instead supply the mass of
+their allocated armor points. They retain optional jump jet and LAM subtypes.
+Older configurations use standard equipment when those fields are absent.
+Refit configurations do not store retained critical cells. Their
 mass check therefore covers the selected components, including conversion
 gear and jets, and cannot certify equipment absent from that configuration.
 Weight alone does not establish legal installation or slot placement.

@@ -1,8 +1,6 @@
 import type { CockpitType } from '../src/utils/construction/battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
 
-import { getMinimumMPForTMM } from '../src/constants/movement';
-import { calculateTMM } from '../src/utils/construction/battleValueMovement';
 import { EngineType } from '../src/types/construction/EngineType';
 import { toMechLoc } from './validate-bv-normalizers';
 import {
@@ -66,19 +64,6 @@ export function deriveUnitBvCalculatorSetup(
     totalArmor,
     totalStructure,
     effectiveConfig,
-  };
-}
-
-export function deriveDefensiveMovementInputs(
-  runMP: number,
-  jumpMP: number,
-  umuMP: number,
-): { correctMaxTMM: number; defRunMP: number } {
-  const correctMaxTMM = calculateTMM(runMP, jumpMP, 0, umuMP);
-
-  return {
-    correctMaxTMM,
-    defRunMP: getMinimumMPForTMM(correctMaxTMM),
   };
 }
 

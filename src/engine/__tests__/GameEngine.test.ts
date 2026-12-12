@@ -256,7 +256,7 @@ describe('GameEngine', () => {
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
             ? 'b336e8cbd8c1c4e386e603b43a1bf376c75c689577acdcc02603b8c7e22a354d'
-            : 'ae06827b803129b2033e1a85274c5932fd4d8c1b42a1ed8f832749e35df9efcf',
+            : '0a987978cd2712d8fd38b1a772247fb7aef37b1c660674e91b27267aa99ce17f',
         );
         const actual = {
           seed,
@@ -299,15 +299,17 @@ describe('GameEngine', () => {
             '12345': {
               seed: 12345,
               declarations: 12,
+              // Mek.java:2990-3012 at 48fcb2f64. The turn-20 right-side
+              // kick hits the right leg. Rolls and turn-limit draw are unchanged.
               events:
-                '6193b4205c3765d00d00a3de39033d3bc86ca6baca8e6a2668b4a7e29dbd750b',
+                '3aa5fd3a5736a4e13f33732ad18def8cd1510c7930897167b78e0e823d6b87d2',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                '6461fdd3d3925ae284cca81911ad69fa057e24bbd9eae3aced95f2d6ab731145',
+                '77eed2ce2db6f8c8eaf967e83f996495f79e453f79822eea6576c7d8000d874c',
             },
           }[seed],
         );

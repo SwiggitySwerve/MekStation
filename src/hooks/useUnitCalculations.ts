@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 
-import type { UnitState } from '@/stores/unitState';
+import type { IComponentSelections } from '@/stores/useMultiUnitStore.types';
+import type { MechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
+import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';
 
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
 /**
  * Unit Calculations Hook
  *
@@ -15,48 +16,22 @@ import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getEngineDefinition } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
-import { getMechConversionWeight } from '@/types/construction/lamConfig';
 import {
   MechConfiguration,
   getLocationsForConfig,
   isLegLocation,
 } from '@/types/construction/MechConfigurationSystem';
 import { getArmorCriticalSlots } from '@/utils/construction/armorCalculations';
-import {
-  calculateEngineWeight,
-  calculateRatedWalkMP,
-} from '@/utils/construction/engineCalculations';
-import {
-  calculateGyroWeight,
-  getGyroCriticalSlots,
-} from '@/utils/construction/gyroCalculations';
-import { getHeatSinkSummary } from '@/utils/construction/heatSinkCalculations';
-import {
-  JumpJetType,
-  calculateJumpJetWeight,
-  calculateJumpJetSlots,
-  calculateRunMP,
-} from '@/utils/construction/movementCalculations';
-import { getRetainedEquipmentWeight } from '@/utils/construction/retainedEquipmentWeight';
-import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
+import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
+import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { getGyroCriticalSlots } from '@/utils/construction/gyroCalculations';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 // =============================================================================
 // Types
 // =============================================================================
 
-export interface UnitCalculations {
-  // Weights
-  engineWeight: number;
-  gyroWeight: number;
-  structureWeight: number;
-  cockpitWeight: number;
-  heatSinkWeight: number;
-  armorWeight: number;
-  jumpJetWeight: number;
-  conversionWeight: number;
-  retainedEquipmentWeight: number;
-  totalStructuralWeight: number;
-
+export interface UnitCalculations extends MechWeightBreakdown {
   // Critical Slots
   engineSlots: number;
   gyroSlots: number;
@@ -93,10 +68,7 @@ export interface UnitCalculations {
  */
 export function useUnitCalculations(
   tonnage: number,
-  selections: IComponentSelections &
-    Partial<
-      Pick<UnitState, 'lamType' | 'bvContext' | 'equipment' | 'techBase'>
-    >,
+  selections: IComponentSelections & EditorWeightSelections,
   armorTonnage: number = 0,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): UnitCalculations {
@@ -112,98 +84,17 @@ export function useUnitCalculations(
     // Weight Calculations
     // =========================================================================
 
-    // Engine weight
-    const engineWeight = calculateEngineWeight(
-      selections.engineRating,
-      selections.engineType,
-    );
-
-    // Gyro weight (depends on engine rating)
-    const gyroWeight = calculateGyroWeight(
-      selections.engineRating,
-      selections.gyroType,
-    );
-
-    // Structure weight
-    const structureWeight = calculateStructureWeight(
+    const { weights, heatSinkSummary, jumpJetSlots } = getEditorMechWeight(
       tonnage,
-      selections.internalStructureType,
-      { configuration, frankenStructure: selections.frankenStructure },
+      selections,
+      armorTonnage,
+      configuration,
     );
-
-    // Cockpit weight
-    const cockpitWeight = cockpitDef?.weight ?? 3;
-
-    // Heat sink calculations
-    // Engine-integrated heat sinks don't require critical slots
-    const heatSinkSummary = getHeatSinkSummary(
-      selections.heatSinkCount,
-      selections.heatSinkType,
-      selections.engineRating,
-      selections.engineType,
-    );
+    const jumpMP = selections.jumpMP ?? 0;
     const integralHeatSinks = heatSinkSummary.integrated;
     const externalHeatSinks = heatSinkSummary.external;
     const freeHeatSinks = heatSinkSummary.weightFree;
-
-    // The engine's weight-free sinks (fusion 10, fission 5, fuel cell 1,
-    // ICE 0) cost nothing; weight applies only beyond them.
     const heatSinksRequiringWeight = selections.heatSinkCount - freeHeatSinks;
-    const heatSinkWeight = heatSinkSummary.weight;
-
-    // Armor weight - use armorTonnage directly (not calculated from allocated points)
-    // The user sets armor tonnage in the Armor tab, and weight should reflect that setting
-    const armorWeight = armorTonnage;
-
-    // Jump jet calculations
-    const jumpMP = selections.jumpMP ?? 0;
-    const jumpJetType = selections.jumpJetType ?? JumpJetType.STANDARD;
-    const context = selections.bvContext;
-    const { retainedEquipmentWeight, jets } =
-      selections.techBase && selections.equipment
-        ? getRetainedEquipmentWeight(
-            {
-              tonnage,
-              engineWeight,
-              configuration,
-              engineType: selections.engineType,
-              techBase: selections.techBase,
-              equipment: selections.equipment,
-              originalEquipment: context?.equipment,
-              sourceOnlySlots: context?.sourceOnlySlots ?? [],
-              criticalSlots: context?.source.criticalSlots,
-              sourceMovement: context?.source.movement,
-            },
-            jumpMP,
-            jumpJetType,
-          )
-        : {
-            retainedEquipmentWeight: 0,
-            jets: { count: jumpMP, type: jumpJetType },
-          };
-    const jumpJetWeight = calculateJumpJetWeight(
-      tonnage,
-      jets.count,
-      jets.type,
-    );
-    const jumpJetSlots = calculateJumpJetSlots(jets.count, jets.type);
-    const conversionWeight = getMechConversionWeight(
-      tonnage,
-      configuration,
-      selections.lamType,
-    );
-
-    // Total structural weight (includes armor and jump jets)
-    const totalStructuralWeight =
-      engineWeight +
-      gyroWeight +
-      structureWeight +
-      cockpitWeight +
-      heatSinkWeight +
-      armorWeight +
-      jumpJetWeight +
-      retainedEquipmentWeight +
-      conversionWeight;
 
     // =========================================================================
     // Critical Slot Calculations
@@ -269,17 +160,7 @@ export function useUnitCalculations(
     const runMP = calculateRunMP(walkMP);
 
     return {
-      // Weights
-      engineWeight,
-      gyroWeight,
-      structureWeight,
-      cockpitWeight,
-      heatSinkWeight,
-      armorWeight,
-      jumpJetWeight,
-      retainedEquipmentWeight,
-      conversionWeight,
-      totalStructuralWeight,
+      ...weights,
 
       // Critical Slots
       engineSlots,

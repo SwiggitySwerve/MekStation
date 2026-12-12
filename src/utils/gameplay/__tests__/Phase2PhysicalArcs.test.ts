@@ -152,6 +152,21 @@ describe.each(['session', 'runner'] as const)(
       },
     );
 
+    // MegaMek 48fcb2f64 Mek.java:2990-3012. Preserve the die draw on sides.
+    it.each([
+      [Facing.Northwest, 'left_leg'],
+      [Facing.Northeast, 'right_leg'],
+    ] as const)(
+      'always kicks the near leg of a biped facing %s',
+      (facing, location) => {
+        for (const face of [1, 2, 3, 4, 5, 6]) {
+          expect(attack(path, 'kick', facing, false, [face])).toMatchObject([
+            { unitId: 'target', location },
+          ]);
+        }
+      },
+    );
+
     // ChargeAttackAction.java:361-381 and TWGameManager.java:16140-16149.
     it('strikes a fleeing target in the rear and the charger in front for every cluster', () => {
       expect(

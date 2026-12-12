@@ -104,6 +104,7 @@ never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is
 `run.mjs` (spec), `capture.jest.js` (the Jest/jsdom capture, selected only by `config/jest/runtime-roundtrip.config.js`, not
 named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `compare.mjs`. Tests: `node --test
 scripts/runtime-roundtrip/run.test.mjs scripts/runtime-roundtrip/compare.test.mjs` (name the files; a directory is not accepted).
+
 ## Other families
 
 Run the catalog comparison on the commit being tested. Point the separate
