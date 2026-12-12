@@ -2,7 +2,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
 import { GameSide, ReplaySource } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import { readReplayIndex } from '../index-reader';
 import { appendManifestEntry } from '../index-writer';
@@ -72,6 +74,44 @@ it('repairs unknown, missing and unreadable recordings once and preserves confir
     );
     expect(await readReplayIndex({ cwd, repairStoredBv: true })).toEqual(first);
     expect(await fs.readFile(index, 'utf8')).toBe(before);
+  } finally {
+    await fs.rm(cwd, { recursive: true, force: true });
+  }
+});
+
+// The 300-recording timing run is storedBvRepair.cost.test.ts, in the perf lane.
+it('repairs recordings written by the production writer', async () => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'stored-bv-prod-'));
+  try {
+    for (let i = 0; i < 4; i++) {
+      const session = createGameSession(
+        {
+          mapRadius: 3,
+          turnLimit: 1,
+          victoryConditions: ['destruction'],
+          optionalRules: [],
+        },
+        [],
+      );
+      const result = await persistQuickGame({
+        gameId: session.id,
+        events: session.events,
+        winner: null,
+        aiVariant: 'test',
+        cwd,
+        ...(i % 2 === 0 ? { bvTotal: 0 } : {}),
+      });
+      if (!result.manifestEntry)
+        throw new Error('Production writer did not persist');
+      await appendManifestEntry(
+        { ...result.manifestEntry, bvTotal: 0 },
+        { cwd },
+      );
+    }
+    const first = await readReplayIndex({ cwd, repairStoredBv: true });
+    expect(first.filter((row) => row.bvTotal === 0)).toHaveLength(2);
+    expect(first.filter((row) => row.bvTotal === null)).toHaveLength(2);
+    expect(await readReplayIndex({ cwd, repairStoredBv: true })).toEqual(first);
   } finally {
     await fs.rm(cwd, { recursive: true, force: true });
   }
