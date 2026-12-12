@@ -35,6 +35,9 @@ const BROADCAST_BUDGET_MS =
 const assertPerfBudgets = process.env.SIMULATION_PERF_ASSERTIONS === 'true';
 const assertBroadcastBudget =
   Boolean(process.env.FOG_OF_WAR_BROADCAST_BUDGET_MS) || assertPerfBudgets;
+// The direct-check test asserts nothing but its budget, so outside a perf lane
+// it reports skipped rather than passing with no assertions.
+const perfIt = assertPerfBudgets ? it : it.skip;
 
 type TestCanSeeUnit = (
   playerId: string,
@@ -436,17 +439,19 @@ describe('fog-of-war event filtering', () => {
       expect(elapsedMs).toBeLessThan(BROADCAST_BUDGET_MS);
   });
 
-  it('keeps direct visibility checks below the sub-millisecond target', () => {
-    const state = makeState();
-    const iterations = 256;
+  perfIt(
+    'keeps direct visibility checks below the sub-millisecond target',
+    () => {
+      const state = makeState();
+      const iterations = 256;
 
-    const start = performance.now();
-    for (let index = 0; index < iterations; index += 1) {
-      canPlayerSeeUnit(PLAYER_A, index % 2 === 0 ? 'target' : 'scout', state);
-    }
-    const elapsedMs = performance.now() - start;
+      const start = performance.now();
+      for (let index = 0; index < iterations; index += 1) {
+        canPlayerSeeUnit(PLAYER_A, index % 2 === 0 ? 'target' : 'scout', state);
+      }
+      const elapsedMs = performance.now() - start;
 
-    // Same perf-lane gate as the broadcast budget above.
-    if (assertPerfBudgets) expect(elapsedMs / iterations).toBeLessThan(1);
-  });
+      expect(elapsedMs / iterations).toBeLessThan(1);
+    },
+  );
 });

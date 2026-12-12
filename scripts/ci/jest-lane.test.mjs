@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { parse } from 'yaml';
 
 import { buildLaneInvocations } from '../jest/run-jest-lane.mjs';
 
@@ -107,4 +110,28 @@ test('the CLI exits 2 for perf-sensitive plus an extra arg', () => {
     /perf-sensitive runs fixed files --runInBand; extra arguments are not supported: --foo/,
   );
   assert.equal(result.stdout, '');
+});
+
+// JEST_EXCLUDE_PERF_SENSITIVE keeps these files (or their budgets) out of the
+// PR unit shards and the Nightly coverage job, so each must run in a PR Checks
+// perf step or its budgets run in no CI lane at all.
+test('every perf-sensitive lane file runs in a PR Checks Simulation perf step', () => {
+  const workflow = parse(
+    fs.readFileSync('.github/workflows/pr-checks.yml', 'utf8'),
+  );
+  const perfSteps = workflow.jobs['simulation-checks'].steps.filter((step) =>
+    [
+      'Run CI-sized perf-sensitive simulation tests',
+      'Run simulation wall-clock budgets',
+    ].includes(step.name),
+  );
+  assert.equal(perfSteps.length, 2);
+  for (const step of perfSteps) {
+    assert.equal(step.env.JEST_EXCLUDE_PERF_SENSITIVE, undefined, step.name);
+  }
+  const listed = new Set(perfSteps.flatMap((step) => step.run.split(/\s+/)));
+  const missing = buildLaneInvocations('perf-sensitive', [])
+    .invocations.map(({ label }) => label)
+    .filter((file) => !listed.has(file));
+  assert.deepEqual(missing, []);
 });
