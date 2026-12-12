@@ -37,7 +37,7 @@ const GATE_COMMAND =
   'e2e/customizer-mech-crew-roster.spec.ts ' +
   'e2e/gm-campaign-ledger-control-plane.spec.ts ' +
   '--project=chromium --retries=0 --trace=retain-on-failure ' +
-  '--workers=1 --shard=${{ matrix.shard }}/4 --output=test-results/gates';
+  '--workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/gates';
 
 interface ValidatorManifest {
   status: string;
@@ -570,8 +570,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/4)',
-            '    name: E2E Gate (${{ matrix.shard }}/4)',
+            '    name: E2E (${{ matrix.shard }}/6)',
+            '    name: E2E Gate (${{ matrix.shard }}/6)',
           ),
         'workflow-job-token-missing',
       ],
@@ -672,8 +672,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4]',
-            '        shard: [1, 2, 3]',
+            '        shard: [1, 2, 3, 4, 5, 6]',
+            '        shard: [1, 2, 3, 4, 5]',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -682,8 +682,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3, 4]',
-            '        shard: [1, 2, 3, 4]\n        exclude:\n          - shard: 4',
+            '        shard: [1, 2, 3, 4, 5, 6]',
+            '        shard: [1, 2, 3, 4, 5, 6]\n        exclude:\n          - shard: 6',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -769,8 +769,8 @@ describe('OpenSpec CI quality QC validator', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/4)',
-            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/4)',
+            '    name: E2E (${{ matrix.shard }}/6)',
+            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/6)',
           ),
       ],
       [
@@ -924,7 +924,7 @@ describe('OpenSpec CI quality QC validator', () => {
       [
         'runs one shard for every matrix leg',
         (block: string) =>
-          block.replace(' --shard=${{ matrix.shard }}/4', ' --shard=1/4'),
+          block.replace(' --shard=${{ matrix.shard }}/6', ' --shard=1/6'),
       ],
     ] as const)('rejects a browser gate that %s', (_label, mutate) => {
       const manifest = runWithWorkflow(
