@@ -18,6 +18,11 @@ export function isValidWeight(weight: number): boolean {
   return Number.isFinite(weight) && weight >= 0;
 }
 
+/** Tons rounded to the nearest kilogram (MegaMek 48fcb2f64, RoundWeight.java:51–52). */
+export function roundWeightToNearestKg(tons: number): number {
+  return Math.round(tons * 1000) / 1000;
+}
+
 /**
  * Round weight to nearest 0.5 ton increment
  *
