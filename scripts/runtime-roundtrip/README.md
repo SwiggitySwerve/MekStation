@@ -45,7 +45,10 @@ As in C3's accepted census: every unit is written inside **one committed transac
 unit-store registry and tab manager are **cleared** before any read. Each readback is deep-compared with what was saved
 (`sqlite-receipt.json` counts written, read and equal), the reopened store is asserted not to be the saved one, and the load
 side of every row is observed by the same observer in the same process, never read from a stored file. `variant` is the unit
-id, so catalog names cannot collide.
+id, so catalog names cannot collide. Once per capture process, a positive control perturbs the reopened unit's editable
+`year` (independent of frame/layout, so retained read-only installations stay valid) through the same `reopenLaws` helper
+that measures L2 (`saveDrift`) and L3 (`viewDrift`), failing the capture at stage `law-control` if either law misses
+`changed:year`.
 
 ## One observer
 
