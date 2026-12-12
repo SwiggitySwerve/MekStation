@@ -1,8 +1,11 @@
+import type { IUnitContract } from '@/types/contracts';
 import type { IBattleArmor } from '@/types/unit/PersonnelInterfaces';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
 import { battleArmorContractArmorType } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
+
+import { mapBattleArmorDefinitionToState } from './smallUnitDefinitionMapper';
 
 type BattleArmorProjectionInput = Pick<
   IBattleArmor,
@@ -21,7 +24,45 @@ type BattleArmorProjectionInput = Pick<
   readonly groundMP: number;
   readonly jumpMP: number;
   readonly umuMP: number;
+  readonly librarySource?: IUnitContract;
 };
+
+type BattleArmorArm = 'leftArm' | 'rightArm';
+
+/**
+ * The manipulator name each arm saves (row 2.2.39). An arm keeps its stored
+ * name while the editor still shows the type that name opens as, and takes
+ * the editor value once that arm is changed. The editor has no magnetic claws,
+ * so writing an untouched arm from the editor would turn BABattleClawMagnets
+ * into Battle.
+ */
+export function battleArmorSavedManipulators(
+  value: Pick<
+    BattleArmorProjectionInput,
+    'leftManipulator' | 'rightManipulator' | 'librarySource'
+  >,
+): Record<BattleArmorArm, string | null> {
+  const source = value.librarySource;
+  const opened = source && mapBattleArmorDefinitionToState(source);
+  const arm = (
+    key: BattleArmorArm,
+    editorKey: 'leftManipulator' | 'rightManipulator',
+  ): string | null => {
+    const stored = (
+      source as
+        | { manipulators?: Partial<Record<BattleArmorArm, string | null>> }
+        | undefined
+    )?.manipulators?.[key];
+    const editor = value[editorKey];
+    return opened && stored !== undefined && opened[editorKey] === editor
+      ? stored
+      : editor;
+  };
+  return {
+    leftArm: arm('leftArm', 'leftManipulator'),
+    rightArm: arm('rightArm', 'rightManipulator'),
+  };
+}
 
 /** Shared BA fields before UnitContract admission applies schema defaults. */
 export function projectBattleArmorDefinition(
@@ -46,10 +87,7 @@ export function projectBattleArmorDefinition(
       perTrooper: value.armorPerTrooper,
     },
     armorPerTrooper: value.armorPerTrooper,
-    manipulators: {
-      leftArm: value.leftManipulator,
-      rightArm: value.rightManipulator,
-    },
+    manipulators: battleArmorSavedManipulators(value),
     hasAntiPersonnelMount: value.hasAPMount,
     hasModularWeaponMount: value.hasModularMount,
     equipment: value.equipment.map((mount) => {

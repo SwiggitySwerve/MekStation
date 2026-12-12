@@ -394,6 +394,24 @@ The system SHALL serialize Battle Armor units to a standard format.
 - **WHEN** attempting to deserialize a Battle Armor unit
 - **THEN** the system SHALL return a failure result indicating "not yet implemented"
 
+### Requirement: Manipulators Through An Edited Save
+
+Each arm SHALL save its stored manipulator name until the user changes that arm, and the record sheet SHALL print each arm's exact MegaMek manipulator.
+
+#### Scenario: Untouched arm keeps its stored name
+
+- **GIVEN** a suit whose arms store MegaMek internal names, for example `BABattleClawMagnets`, which the editor shows as `Battle`
+- **WHEN** the user edits one arm and saves
+- **THEN** the edited arm SHALL save the editor value
+- **AND** the untouched arm SHALL save its stored name exactly, `null` included
+- **AND** an arm whose editor value equals the type its stored name opens as SHALL count as untouched, so an arm set back to its shown type saves its stored name again
+
+#### Scenario: Record sheet prints the exact manipulator
+
+- **WHEN** the record sheet is built for a suit
+- **THEN** each arm SHALL print the MegaMek short name (pinned `MiscType.java:11500-11821`) of the name that arm would save, for example `Magnetic Battle Claw`
+- **AND** an arm that saves an editor value SHALL print the short name of that editor type's internal name, for example `Basic Manipulator` for `Basic`
+
 ### Requirement: Scope — BV Calculation Included
 
 BA construction SHALL include full BV 2.0 calculation (previously scoped as simplified only).

@@ -127,3 +127,66 @@ export function parseBattleArmorManipulator(
 
   return ManipulatorType.NONE;
 }
+
+/**
+ * The short name of each manipulator by MegaMek internal name: the 12
+ * F_BA_MANIPULATOR MiscTypes plus "None" (BattleArmor.MANIPULATOR_TYPE_STRINGS,
+ * BattleArmor.java:112-119; shortName at MiscType.java:11500-11821; pin
+ * 48fcb2f64). MegaMekLab's record sheet prints the short name, as every
+ * manipulator's full name is over 20 characters
+ * (StandardInventoryEntry.getName, MegaMekLab 62bf193).
+ */
+const BA_MANIPULATOR_SHORT_NAMES = {
+  None: 'None',
+  BAArmoredGlove: 'Armored Glove',
+  BABasicManipulator: 'Basic Manipulator',
+  BABasicManipulatorMineClearance: 'Mine Clearance Equipment',
+  BABattleClaw: 'Battle Claw',
+  BABattleClawMagnets: 'Magnetic Battle Claw',
+  BABattleClawVibro: 'Vibro-Claw',
+  BAHeavyBattleClaw: 'Heavy Battle Claw',
+  BAHeavyBattleClawMagnets: 'Heavy Magnetic Battle Claw',
+  BAHeavyBattleClawVibro: 'Heavy Vibro-Claw',
+  BASalvageArm: 'Salvage Arm',
+  BACargoLifter: 'Cargo Lifter',
+  BAIndustrialDrill: 'Industrial Drill',
+} as const;
+type BAManipulatorInternalName = keyof typeof BA_MANIPULATOR_SHORT_NAMES;
+
+/**
+ * The internal name each editor type stands for. The editor has no magnetic
+ * claws: BABattleClawMagnets and BAHeavyBattleClawMagnets open as Battle and
+ * Heavy Battle.
+ */
+const EDITOR_MANIPULATOR_INTERNAL_NAMES: Readonly<
+  Record<ManipulatorType, BAManipulatorInternalName>
+> = {
+  [ManipulatorType.NONE]: 'None',
+  [ManipulatorType.ARMORED_GLOVE]: 'BAArmoredGlove',
+  [ManipulatorType.BASIC]: 'BABasicManipulator',
+  [ManipulatorType.BASIC_MINE_CLEARANCE]: 'BABasicManipulatorMineClearance',
+  [ManipulatorType.BATTLE]: 'BABattleClaw',
+  [ManipulatorType.BATTLE_VIBRO]: 'BABattleClawVibro',
+  [ManipulatorType.HEAVY_BATTLE]: 'BAHeavyBattleClaw',
+  [ManipulatorType.HEAVY_BATTLE_VIBRO]: 'BAHeavyBattleClawVibro',
+  [ManipulatorType.CARGO_LIFTER]: 'BACargoLifter',
+  [ManipulatorType.INDUSTRIAL_DRILL]: 'BAIndustrialDrill',
+  [ManipulatorType.SALVAGE_ARM]: 'BASalvageArm',
+};
+
+/**
+ * The manipulator name the record sheet prints for one arm: the short name of
+ * the arm's saved internal name, else of its editor type (an edited arm, or a
+ * save that wrote editor values).
+ */
+export function battleArmorManipulatorSheetName(
+  saved: string | null,
+  editor: ManipulatorType,
+): string {
+  const internal = saved ?? 'None';
+  return BA_MANIPULATOR_SHORT_NAMES[
+    Object.hasOwn(BA_MANIPULATOR_SHORT_NAMES, internal)
+      ? (internal as BAManipulatorInternalName)
+      : EDITOR_MANIPULATOR_INTERNAL_NAMES[editor]
+  ];
+}
