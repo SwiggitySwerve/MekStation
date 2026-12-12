@@ -888,6 +888,46 @@ test('error policy: the HTTP status is read from the message when the error carr
   });
 });
 
+test('error policy: a status ghRequest already parsed wins over the message', async () => {
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: { status: 403, message: 'gh: HTTP 502' } },
+  });
+  const run = await liveRun(gh);
+  // A permission stop, not a 502 retried twice.
+  assert.equal(run.deletes, 1);
+  assert.deepEqual(run.sleeps, []);
+  assert.equal(run.code, 1);
+  assert.ok(
+    run.lines.includes(
+      'Stopped at a permission error (HTTP 401/403, not a rate limit) after 3 requests; 5 planned deletion(s) left for the next run.',
+    ),
+    run.lines.join('\n'),
+  );
+});
+
+test('error policy: only gh\'s own "HTTP nnn" in the message is read as a status', async (t) => {
+  for (const message of [
+    // execFileSync's message when gh prints nothing: the cache id is no status.
+    'Command failed: gh api repos/owner/repo/actions/caches/404123 --method DELETE',
+    'gh: proxy said http 502',
+  ])
+    await t.test(message, async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, {
+        failDelete: { [doomed[0].id]: { message } },
+      });
+      const run = await liveRun(gh);
+      // Any other failure: not gone, not retried; logged, and the run goes on.
+      assert.deepEqual(run.sleeps, []);
+      assert.equal(run.code, 1);
+      assert.equal(
+        run.lines.at(-1),
+        '6 listed; deleted 4, kept 1, 0 already gone, 1 failed.',
+      );
+    });
+});
+
 test('error policy: any other failure is logged, the run goes on, and it exits 1', async () => {
   const { doomed, listing } = errorPolicyListing();
   const message = 'gh: Validation Failed (HTTP 422)';
@@ -1083,6 +1123,15 @@ test('deadline: the deadline plus one slow request and job setup fits the job ti
   assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
 });
 
+// Only a finished push or schedule run of PR Checks on main, in this
+// repository, may start a prune from workflow_run.
+const PRUNE_IF =
+  "github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||" +
+  " (github.event.workflow_run.head_branch == 'main' &&" +
+  " (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&" +
+  ' github.event.workflow_run.head_repository.full_name == github.repository &&' +
+  " (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))";
+
 test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
   const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
   const text = fs.readFileSync(file, 'utf8');
@@ -1090,8 +1139,16 @@ test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:wr
   assert.deepEqual(Object.keys(workflow.on).sort(), [
     'schedule',
     'workflow_dispatch',
+    'workflow_run',
   ]);
+  // The cron stays as a backstop; main's PR Checks completions are the
+  // reliable trigger.
   assert.deepEqual(workflow.on.schedule, [{ cron: '41 */3 * * *' }]);
+  assert.deepEqual(workflow.on.workflow_run, {
+    workflows: ['PR Checks'],
+    types: ['completed'],
+    branches: ['main'],
+  });
   assert.deepEqual(workflow.on.workflow_dispatch.inputs, {
     dry_run: {
       description: 'List what would be deleted, delete nothing',
@@ -1108,9 +1165,10 @@ test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:wr
   const jobs = Object.values(workflow.jobs);
   assert.equal(jobs.length, 1);
   const [job] = jobs;
-  // Main only. The go-live switch is an in-repo constant at workflow level,
-  // which neither the job nor the step overrides; no repository settings.
-  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  // Main only (the next test evaluates it). The go-live switch is an in-repo
+  // constant at workflow level, which neither the job nor the step
+  // overrides; no repository settings.
+  assert.equal(job.if, PRUNE_IF);
   // Live since row 2.3.96; 'false' is the kill switch (next test proves it).
   assert.equal(workflow.env.PRUNE_LIVE, 'true');
   assert.deepEqual(Object.keys(workflow.env), ['PRUNE_LIVE']);
@@ -1126,6 +1184,13 @@ test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:wr
     s.uses?.startsWith('actions/checkout'),
   );
   assert.equal(checkout.with['persist-credentials'], false);
+  // Main's commit, never the triggering run's head: no ref, no head_sha.
+  assert.deepEqual(Object.keys(checkout.with).sort(), [
+    'persist-credentials',
+    'sparse-checkout',
+    'sparse-checkout-cone-mode',
+  ]);
+  assert.doesNotMatch(text, /head_sha/);
   // The checkout carries the script and everything it imports.
   const sparse = checkout.with['sparse-checkout'].trim().split('\n');
   const source = fs.readFileSync(
@@ -1150,6 +1215,195 @@ test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:wr
     GH_TOKEN: '${{ github.token }}',
     REPO: '${{ github.repository }}',
   });
+});
+
+const truthy = (v) =>
+  !(v === false || v === 0 || v === '' || v == null || Number.isNaN(v));
+/**
+ * A GitHub Actions expression subset: string, boolean and null literals,
+ * context paths, ==, !=, !, &&, || and parentheses. A missing path reads
+ * null and strings compare case-insensitively, as on GitHub.
+ */
+function evaluate(expression, context) {
+  const tokens = expression.match(
+    /'(?:[^']|'')*'|[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*|==|!=|&&|\|\||[!()]|\S/g,
+  );
+  let i = 0;
+  const equal = (a, b) =>
+    typeof a === 'string' && typeof b === 'string'
+      ? a.toLowerCase() === b.toLowerCase()
+      : a === b;
+  const primary = () => {
+    const t = tokens[i++];
+    if (t === '(') {
+      const value = or();
+      assert.equal(tokens[i++], ')', expression);
+      return value;
+    }
+    if (t === '!') return !truthy(primary());
+    if (t.startsWith("'")) return t.slice(1, -1).replaceAll("''", "'");
+    if (t === 'true' || t === 'false' || t === 'null') return JSON.parse(t);
+    if (/^[A-Za-z_]/.test(t))
+      return t.split('.').reduce((o, k) => o?.[k] ?? null, context);
+    throw new Error(`Unexpected ${t} in ${expression}`);
+  };
+  const comparison = () => {
+    let value = primary();
+    while (tokens[i] === '==' || tokens[i] === '!=') {
+      const op = tokens[i++];
+      value = equal(value, primary()) === (op === '==');
+    }
+    return value;
+  };
+  const and = () => {
+    let value = comparison();
+    while (tokens[i] === '&&') {
+      i++;
+      const right = comparison();
+      value = truthy(value) ? right : value;
+    }
+    return value;
+  };
+  const or = () => {
+    let value = and();
+    while (tokens[i] === '||') {
+      i++;
+      const right = and();
+      value = truthy(value) ? value : right;
+    }
+    return value;
+  };
+  const value = or();
+  assert.equal(i, tokens.length, `parsed all of ${expression}`);
+  return value;
+}
+
+test('expression evaluator: literals, paths, comparisons, precedence and null paths', () => {
+  const context = { github: { ref: 'refs/heads/main', event: {} }, n: 0 };
+  assert.equal(evaluate("github.ref == 'refs/heads/main'", context), true);
+  assert.equal(evaluate("github.ref != 'refs/heads/main'", context), false);
+  assert.equal(evaluate("github.ref == 'REFS/HEADS/MAIN'", context), true);
+  assert.equal(evaluate('github.event.workflow_run.event', context), null);
+  assert.equal(
+    evaluate("github.event.workflow_run.event == 'push'", context),
+    false,
+  );
+  assert.equal(evaluate("'it''s'", context), "it's");
+  // && binds tighter than ||; parentheses override it.
+  assert.equal(evaluate('true || false && false', context), true);
+  assert.equal(evaluate('(true || false) && false', context), false);
+  assert.equal(evaluate('!n && !null', context), true);
+  assert.equal(evaluate("false && 'x' || 'y'", context), 'y');
+  assert.equal(evaluate("true && 'x' || 'y'", context), 'x');
+  assert.throws(() => evaluate('github.ref ==', context));
+});
+
+test("guard: workflow_run starts a prune only for main's finished push or schedule PR Checks in this repository", () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const job = Object.values(workflow.jobs)[0];
+  const run = (overrides) => ({
+    head_branch: 'main',
+    head_sha: 'f'.repeat(40),
+    event: 'push',
+    conclusion: 'success',
+    head_repository: { full_name: REPO },
+    ...overrides,
+  });
+  // workflow_run's ref is always the default branch, whatever triggered it.
+  const context = (event_name, workflow_run, ref = MAIN) => ({
+    github: {
+      ref,
+      event_name,
+      repository: REPO,
+      event: workflow_run ? { workflow_run } : {},
+    },
+  });
+  const cases = [
+    ['schedule on main', context('schedule'), true],
+    ['dispatch on main', context('workflow_dispatch'), true],
+    [
+      'dispatch from another branch',
+      context('workflow_dispatch', null, 'refs/heads/feature'),
+      false,
+    ],
+    ['main push run, success', context('workflow_run', run()), true],
+    [
+      'main push run, failure',
+      context('workflow_run', run({ conclusion: 'failure' })),
+      true,
+    ],
+    [
+      'main schedule run',
+      context('workflow_run', run({ event: 'schedule' })),
+      true,
+    ],
+    [
+      'pull_request run whose head branch is main',
+      context('workflow_run', run({ event: 'pull_request' })),
+      false,
+    ],
+    [
+      'pull_request run from a feature branch',
+      context(
+        'workflow_run',
+        run({ event: 'pull_request', head_branch: 'feature' }),
+      ),
+      false,
+    ],
+    [
+      'pull_request_target run',
+      context('workflow_run', run({ event: 'pull_request_target' })),
+      false,
+    ],
+    [
+      'manual PR Checks run on main',
+      context('workflow_run', run({ event: 'workflow_dispatch' })),
+      false,
+    ],
+    [
+      'push run of another branch',
+      context('workflow_run', run({ head_branch: 'feature' })),
+      false,
+    ],
+    [
+      'fork head repository',
+      context(
+        'workflow_run',
+        run({ head_repository: { full_name: 'fork/repo' } }),
+      ),
+      false,
+    ],
+    [
+      'fork head repository on a pull_request run',
+      context(
+        'workflow_run',
+        run({
+          event: 'pull_request',
+          head_repository: { full_name: 'fork/repo' },
+        }),
+      ),
+      false,
+    ],
+    [
+      'no head repository',
+      context('workflow_run', run({ head_repository: null })),
+      false,
+    ],
+    ...['cancelled', 'skipped', 'timed_out', 'action_required', null].map(
+      (conclusion) => [
+        `main push run, ${conclusion}`,
+        context('workflow_run', run({ conclusion })),
+        false,
+      ],
+    ),
+  ];
+  for (const [name, ctx, expected] of cases)
+    assert.equal(truthy(evaluate(job.if, ctx)), expected, name);
 });
 
 /** A stateful cache API: deletes really remove entries from later listings. */
@@ -1181,7 +1435,7 @@ const seeds = (n) =>
     }),
   );
 
-test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or either dispatch', async () => {
+test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule, PR Checks or either dispatch', async () => {
   const workflow = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/actions-cache-prune.yml'),
@@ -1207,12 +1461,34 @@ test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or
       .split(/\s+/)
       .slice(2);
   };
+  // workflow_run has no inputs: like the schedule it passes no flag, under
+  // GitHub's own evaluation too.
+  assert.equal(
+    evaluate(expr, { github: { event_name: 'workflow_run' }, inputs: {} }),
+    '',
+  );
+  assert.equal(
+    evaluate(expr, {
+      github: { event_name: 'workflow_dispatch' },
+      inputs: { dry_run: true },
+    }),
+    '--dry-run',
+  );
+  assert.equal(
+    evaluate(expr, {
+      github: { event_name: 'workflow_dispatch' },
+      inputs: { dry_run: false },
+    }),
+    '',
+  );
   const paths = {
     schedule: argsFor('schedule', null),
+    workflow_run: argsFor('workflow_run', null),
     'dispatch dry_run=true': argsFor('workflow_dispatch', true),
     'dispatch dry_run=false': argsFor('workflow_dispatch', false),
   };
   assert.deepEqual(paths.schedule, ['--repo', REPO]);
+  assert.deepEqual(paths.workflow_run, ['--repo', REPO]);
   assert.deepEqual(paths['dispatch dry_run=true'], [
     '--repo',
     REPO,
