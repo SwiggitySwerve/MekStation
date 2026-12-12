@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { checkBudgetPolicy, policyOutcomeLine } from './budget-approval.mjs';
 import { reconciliationPublisher } from './budget-reconcile-publisher.mjs';
 import { writeReconciliationSummary } from './budget-reconcile-summary.mjs';
+import { coreRemaining } from './rate-limit.mjs';
 
 const REQUEST_FLOOR = 150;
 // Trigger verify GET, current-status GET, correction POST and readback GET, plus the full
@@ -90,9 +91,8 @@ export async function reconcileBudgetStatuses({
       throw new Error('Invalid reconciliation run number');
     requests++;
     const { data } = await github.rest.rateLimit.get();
-    remaining = data.resources?.core?.remaining;
-    if (!Number.isSafeInteger(remaining) || remaining < 0)
-      throw new Error('REST request budget unavailable');
+    remaining = coreRemaining(data);
+    if (remaining === null) throw new Error('REST request budget unavailable');
     github.hook.wrap('request', requestHook);
     hooked = true;
     publisher = reconciliationPublisher({

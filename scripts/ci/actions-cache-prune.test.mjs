@@ -13,6 +13,7 @@ import {
   pruneCaches,
   REQUEST_BUDGET,
   RETRY_DELAYS_MS,
+  RUN_DEADLINE_MS,
   runCli,
 } from './actions-cache-prune.mjs';
 
@@ -473,22 +474,49 @@ test('Nightly B still restores the 2026-12-11 coverage snapshot, before and afte
   assert.deepEqual(after, [older.key]);
 });
 
+/** A GET /rate_limit body with the GITHUB_TOKEN's core requests left. */
+const rateBody = (remaining) => ({ resources: { core: { remaining } } });
+/**
+ * The fakes' GET /rate_limit: the body, or the Error it throws. GitHub does
+ * not count it against the hourly limit, so neither the recorded calls nor
+ * the fake clock see it.
+ */
+async function readRate(rateLimit) {
+  if (rateLimit instanceof Error) throw rateLimit;
+  return structuredClone(rateLimit);
+}
+
 /** A fake gh API: paged listings, recorded calls, scripted delete failures. */
-function fakeGh(caches, { open = [], failDelete = {} } = {}) {
+function fakeGh(
+  caches,
+  {
+    open = [],
+    failDelete = {},
+    failList = {},
+    onRequest = () => {},
+    rateLimit = rateBody(1000),
+  } = {},
+) {
   const calls = [];
+  // An array scripts one error per attempt; a plain object fails every one.
+  const scripted = (errors, key) =>
+    Array.isArray(errors[key]) ? errors[key].shift() : errors[key];
   const request = async (endpoint, { method = 'GET' } = {}) => {
+    if (endpoint === 'rate_limit') return readRate(rateLimit);
     calls.push(`${method} ${endpoint}`);
+    onRequest();
     if (method === 'DELETE') {
       const id = Number(endpoint.split('/').pop());
-      // An array scripts one error per attempt; a plain object fails every one.
-      const error = Array.isArray(failDelete[id])
-        ? failDelete[id].shift()
-        : failDelete[id];
+      const error = scripted(failDelete, id);
       if (error) throw Object.assign(new Error(error.message), error);
       return null;
     }
     const url = new URL(`https://x/${endpoint}`);
     const page = Number(url.searchParams.get('page'));
+    // failList keys: `caches:<page>` or `pulls:<page>`.
+    const kind = url.pathname.endsWith('/pulls') ? 'pulls' : 'caches';
+    const error = scripted(failList, `${kind}:${page}`);
+    if (error) throw Object.assign(new Error(error.message), error);
     if (url.pathname.endsWith('/pulls'))
       return open
         .slice((page - 1) * 100, page * 100)
@@ -808,6 +836,117 @@ test('error policy: every 5xx retry counts against the request budget', async ()
   );
 });
 
+test('error policy: a 5xx retry is never sent once the request budget is spent', async () => {
+  // Room for one request after the listing: the first delete 502s on it,
+  // and its retry would be request 4.
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: [serverError] },
+  });
+  const result = await pruneCaches(
+    { repo: REPO, budget: 3 },
+    { request: gh.request, now: NOW, ...quiet, sleep: async () => {} },
+  );
+  assert.equal(gh.calls.filter((c) => c.startsWith('DELETE')).length, 1);
+  assert.deepEqual(
+    [result.stopped, result.requests, result.deleted, result.left],
+    ['budget', 3, 0, 5],
+  );
+});
+
+// gh prints a non-JSON error body (a gateway's 502 page) as a bare
+// "gh: HTTP 502", which ghRequest's "(HTTP nnn)" match misses: the error
+// reaches the runner with only its message.
+test('error policy: the HTTP status is read from the message when the error carries none', async (t) => {
+  await t.test('gh: Bad Gateway (HTTP 502) is retried', async () => {
+    const { doomed, listing } = errorPolicyListing();
+    const gh = fakeGh(listing, {
+      failDelete: {
+        [doomed[0].id]: [{ message: 'gh: Bad Gateway (HTTP 502)' }],
+      },
+    });
+    const run = await liveRun(gh);
+    assert.deepEqual(run.sleeps, [1000]);
+    assert.equal(run.code, 0);
+    assert.equal(
+      run.lines.at(-1),
+      '6 listed; deleted 5, kept 1, 0 already gone, 0 failed.',
+    );
+  });
+  await t.test(
+    'a bare gh: HTTP 502 that persists stops cleanly, exit 0',
+    async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, {
+        failDelete: { [doomed[1].id]: { message: 'gh: HTTP 502' } },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.deletes, 4);
+      assert.deepEqual(run.sleeps, [1000, 2000]);
+      assert.equal(run.code, 0);
+      assert.ok(
+        run.lines.includes(
+          'Stopped at a server error that persisted through 2 retries after 6 requests; 4 planned deletion(s) left for the next run.',
+        ),
+        run.lines.join('\n'),
+      );
+    },
+  );
+  await t.test('gh: Not Found (HTTP 404) counts as already gone', async () => {
+    const { doomed, listing } = errorPolicyListing();
+    const gh = fakeGh(listing, {
+      failDelete: { [doomed[0].id]: { message: 'gh: Not Found (HTTP 404)' } },
+    });
+    const run = await liveRun(gh);
+    assert.deepEqual(run.sleeps, []);
+    assert.equal(run.code, 0);
+    assert.equal(
+      run.lines.at(-1),
+      '6 listed; deleted 4, kept 1, 1 already gone, 0 failed.',
+    );
+  });
+});
+
+test('error policy: a status ghRequest already parsed wins over the message', async () => {
+  const { doomed, listing } = errorPolicyListing();
+  const gh = fakeGh(listing, {
+    failDelete: { [doomed[0].id]: { status: 403, message: 'gh: HTTP 502' } },
+  });
+  const run = await liveRun(gh);
+  // A permission stop, not a 502 retried twice.
+  assert.equal(run.deletes, 1);
+  assert.deepEqual(run.sleeps, []);
+  assert.equal(run.code, 1);
+  assert.ok(
+    run.lines.includes(
+      'Stopped at a permission error (HTTP 401/403, not a rate limit) after 3 requests; 5 planned deletion(s) left for the next run.',
+    ),
+    run.lines.join('\n'),
+  );
+});
+
+test('error policy: only gh\'s own "HTTP nnn" in the message is read as a status', async (t) => {
+  for (const message of [
+    // execFileSync's message when gh prints nothing: the cache id is no status.
+    'Command failed: gh api repos/owner/repo/actions/caches/404123 --method DELETE',
+    'gh: proxy said http 502',
+  ])
+    await t.test(message, async () => {
+      const { doomed, listing } = errorPolicyListing();
+      const gh = fakeGh(listing, {
+        failDelete: { [doomed[0].id]: { message } },
+      });
+      const run = await liveRun(gh);
+      // Any other failure: not gone, not retried; logged, and the run goes on.
+      assert.deepEqual(run.sleeps, []);
+      assert.equal(run.code, 1);
+      assert.equal(
+        run.lines.at(-1),
+        '6 listed; deleted 4, kept 1, 0 already gone, 1 failed.',
+      );
+    });
+});
+
 test('error policy: any other failure is logged, the run goes on, and it exits 1', async () => {
   const { doomed, listing } = errorPolicyListing();
   const message = 'gh: Validation Failed (HTTP 422)';
@@ -825,15 +964,210 @@ test('error policy: any other failure is logged, the run goes on, and it exits 1
   assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
 });
 
-test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
+// Listings follow the same policy as deletes (404 aside: a listing has no
+// "already gone"). 150 caches, so the cache listing has two pages.
+function listingPolicyFixture() {
+  const caches = Array.from({ length: 150 }, (_, i) =>
+    cache(`Linux-jest-transform-${String(i).padStart(64, '0')}-20261101`, {
+      created: NOW - (200 - i) * HOUR,
+      accessed: NOW - (199 - i) * HOUR,
+    }),
+  );
+  return caches;
+}
+
+test('listing policy: a 429 or a secondary rate limit on a listing page stops cleanly, deletes nothing, exits 0', async (t) => {
+  for (const [page, error] of [
+    ['caches:2', { status: 429, message: 'gh: Too Many Requests (HTTP 429)' }],
+    [
+      'pulls:1',
+      {
+        status: 403,
+        message:
+          'gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)',
+      },
+    ],
+  ])
+    await t.test(`${page}: ${error.message}`, async () => {
+      const gh = fakeGh(listingPolicyFixture(), {
+        failList: { [page]: error },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.code, 0);
+      assert.equal(run.deletes, 0);
+      assert.deepEqual(run.sleeps, []);
+      assert.ok(
+        run.lines.includes(
+          `Stopped at the API rate limit after ${gh.calls.length} requests while listing; nothing was deleted, the next run lists again.`,
+        ),
+        run.lines.join('\n'),
+      );
+    });
+});
+
+test('listing policy: a 5xx on a listing page is retried after a short backoff, and the run carries on', async () => {
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'caches:2': [serverError, serverError] },
+  });
+  const run = await liveRun(gh);
+  assert.deepEqual(run.sleeps, [1000, 2000]);
+  assert.equal(run.code, 0);
+  assert.equal(run.deletes, 149);
+  assert.equal(
+    run.lines.at(-1),
+    '150 listed; deleted 149, kept 1, 0 already gone, 0 failed.',
+  );
+});
+
+test('listing policy: a 5xx that persists through the retries stops cleanly, deletes nothing, exits 0', async () => {
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'pulls:1': serverError },
+  });
+  const run = await liveRun(gh);
+  assert.deepEqual(run.sleeps, [1000, 2000]);
+  assert.equal(run.code, 0);
+  assert.equal(run.deletes, 0);
+  // Two cache pages, then the pulls page's first try and both retries.
+  assert.ok(
+    run.lines.includes(
+      'Stopped at a server error that persisted through 2 retries after 5 requests while listing; nothing was deleted, the next run lists again.',
+    ),
+    run.lines.join('\n'),
+  );
+  assert.ok(run.warnings.some((w) => w.endsWith(`: ${serverError.message}`)));
+});
+
+test('listing policy: a 401 or a 403 that is not a rate limit stops at once and exits 1', async (t) => {
+  for (const [status, message] of [
+    [403, 'gh: Resource not accessible by integration (HTTP 403)'],
+    [401, 'gh: Bad credentials (HTTP 401)'],
+  ])
+    await t.test(`HTTP ${status}`, async () => {
+      const gh = fakeGh(listingPolicyFixture(), {
+        failList: { 'caches:1': { status, message } },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.code, 1);
+      assert.equal(gh.calls.length, 1);
+      assert.deepEqual(run.sleeps, []);
+      assert.ok(
+        run.lines.includes(
+          'Stopped at a permission error (HTTP 401/403, not a rate limit) after 1 requests while listing; nothing was deleted, the next run lists again.',
+        ),
+        run.lines.join('\n'),
+      );
+      assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
+    });
+});
+
+test('listing policy: any other listing failure (a 404 included) deletes nothing and exits 1', async () => {
+  const message = 'gh: Not Found (HTTP 404)';
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'caches:1': { status: 404, message } },
+  });
+  const errors = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      ...quiet,
+      error: (l) => errors.push(l),
+      sleep: async () => {},
+    },
+  );
+  assert.equal(code, 1);
+  assert.deepEqual(gh.calls, [
+    `GET repos/${REPO}/actions/caches?sort=created_at&direction=asc&per_page=100&page=1`,
+  ]);
+  assert.deepEqual(errors, [message]);
+});
+
+test('deadline: slow 5xx responses stop the run cleanly at RUN_DEADLINE_MS, before the job timeout', async () => {
+  // Every request takes 30 s and every delete fails once with a 504 before
+  // it succeeds: no stop rule fires, and the 250-request budget alone would
+  // allow ~2 hours.
+  let clock = NOW;
+  const listing = listingPolicyFixture();
+  const gh = fakeGh(listing, {
+    failDelete: Object.fromEntries(
+      listing.map((c) => [
+        c.id,
+        [{ status: 504, message: 'gh: Gateway Timeout (HTTP 504)' }],
+      ]),
+    ),
+    onRequest: () => {
+      clock += 30e3;
+    },
+  });
+  const lines = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      clock: () => clock,
+      log: (l) => lines.push(l),
+      warn: () => {},
+      error: () => {},
+      sleep: async (ms) => {
+        clock += ms;
+      },
+    },
+  );
+  assert.equal(code, 0);
+  // Without the deadline: 7,624 s, stopped by the budget after 250 requests.
+  assert.equal(clock - NOW, 426e3);
+  assert.ok(
+    lines.includes(
+      'Stopped at the run deadline (420 s) after 14 requests; 144 planned deletion(s) left for the next run.',
+    ),
+    lines.join('\n'),
+  );
+});
+
+test('deadline: the deadline plus one slow request and job setup fits the job timeout', () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const timeout = Object.values(workflow.jobs)[0]['timeout-minutes'] * 60e3;
+  // GitHub ends any REST request after 10 s; allow 60 s for the one in flight
+  // at the deadline and 60 s for checkout, Node startup and the summary.
+  assert.equal(RUN_DEADLINE_MS, 420e3);
+  assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
+});
+
+// Only a finished push or schedule run of PR Checks on main, in this
+// repository, may start a prune from workflow_run.
+const PRUNE_IF =
+  "github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||" +
+  " (github.event.workflow_run.head_branch == 'main' &&" +
+  " (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&" +
+  ' github.event.workflow_run.head_repository.full_name == github.repository &&' +
+  " (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))";
+
+test('workflow: PRUNE_LIVE is "true", dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {
   const file = path.join(root, '.github/workflows/actions-cache-prune.yml');
   const text = fs.readFileSync(file, 'utf8');
   const workflow = parse(text);
   assert.deepEqual(Object.keys(workflow.on).sort(), [
     'schedule',
     'workflow_dispatch',
+    'workflow_run',
   ]);
+  // The cron stays as a backstop; main's PR Checks completions are the
+  // reliable trigger.
   assert.deepEqual(workflow.on.schedule, [{ cron: '41 */3 * * *' }]);
+  assert.deepEqual(workflow.on.workflow_run, {
+    workflows: ['PR Checks'],
+    types: ['completed'],
+    branches: ['main'],
+  });
   assert.deepEqual(workflow.on.workflow_dispatch.inputs, {
     dry_run: {
       description: 'List what would be deleted, delete nothing',
@@ -850,10 +1184,12 @@ test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:wri
   const jobs = Object.values(workflow.jobs);
   assert.equal(jobs.length, 1);
   const [job] = jobs;
-  // Main only. The go-live switch is an in-repo constant at workflow level,
-  // which neither the job nor the step overrides; no repository settings.
-  assert.equal(job.if, "github.ref == 'refs/heads/main'");
-  assert.ok(['false', 'true'].includes(workflow.env.PRUNE_LIVE));
+  // Main only (the next test evaluates it). The go-live switch is an in-repo
+  // constant at workflow level, which neither the job nor the step
+  // overrides; no repository settings.
+  assert.equal(job.if, PRUNE_IF);
+  // Live since row 2.3.96; 'false' is the kill switch (next test proves it).
+  assert.equal(workflow.env.PRUNE_LIVE, 'true');
   assert.deepEqual(Object.keys(workflow.env), ['PRUNE_LIVE']);
   assert.equal(job.env, undefined);
   assert.doesNotMatch(text, /\bvars\./);
@@ -867,6 +1203,13 @@ test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:wri
     s.uses?.startsWith('actions/checkout'),
   );
   assert.equal(checkout.with['persist-credentials'], false);
+  // Main's commit, never the triggering run's head: no ref, no head_sha.
+  assert.deepEqual(Object.keys(checkout.with).sort(), [
+    'persist-credentials',
+    'sparse-checkout',
+    'sparse-checkout-cone-mode',
+  ]);
+  assert.doesNotMatch(text, /head_sha/);
   // The checkout carries the script and everything it imports.
   const sparse = checkout.with['sparse-checkout'].trim().split('\n');
   const source = fs.readFileSync(
@@ -893,10 +1236,204 @@ test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:wri
   });
 });
 
+const truthy = (v) =>
+  !(v === false || v === 0 || v === '' || v == null || Number.isNaN(v));
+/**
+ * A GitHub Actions expression subset: string, boolean and null literals,
+ * context paths, ==, !=, !, &&, || and parentheses. A missing path reads
+ * null and strings compare case-insensitively, as on GitHub.
+ */
+function evaluate(expression, context) {
+  const tokens = expression.match(
+    /'(?:[^']|'')*'|[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*|==|!=|&&|\|\||[!()]|\S/g,
+  );
+  let i = 0;
+  const equal = (a, b) =>
+    typeof a === 'string' && typeof b === 'string'
+      ? a.toLowerCase() === b.toLowerCase()
+      : a === b;
+  const primary = () => {
+    const t = tokens[i++];
+    if (t === '(') {
+      const value = or();
+      assert.equal(tokens[i++], ')', expression);
+      return value;
+    }
+    if (t === '!') return !truthy(primary());
+    if (t.startsWith("'")) return t.slice(1, -1).replaceAll("''", "'");
+    if (t === 'true' || t === 'false' || t === 'null') return JSON.parse(t);
+    if (/^[A-Za-z_]/.test(t))
+      return t.split('.').reduce((o, k) => o?.[k] ?? null, context);
+    throw new Error(`Unexpected ${t} in ${expression}`);
+  };
+  const comparison = () => {
+    let value = primary();
+    while (tokens[i] === '==' || tokens[i] === '!=') {
+      const op = tokens[i++];
+      value = equal(value, primary()) === (op === '==');
+    }
+    return value;
+  };
+  const and = () => {
+    let value = comparison();
+    while (tokens[i] === '&&') {
+      i++;
+      const right = comparison();
+      value = truthy(value) ? right : value;
+    }
+    return value;
+  };
+  const or = () => {
+    let value = and();
+    while (tokens[i] === '||') {
+      i++;
+      const right = and();
+      value = truthy(value) ? value : right;
+    }
+    return value;
+  };
+  const value = or();
+  assert.equal(i, tokens.length, `parsed all of ${expression}`);
+  return value;
+}
+
+test('expression evaluator: literals, paths, comparisons, precedence and null paths', () => {
+  const context = { github: { ref: 'refs/heads/main', event: {} }, n: 0 };
+  assert.equal(evaluate("github.ref == 'refs/heads/main'", context), true);
+  assert.equal(evaluate("github.ref != 'refs/heads/main'", context), false);
+  assert.equal(evaluate("github.ref == 'REFS/HEADS/MAIN'", context), true);
+  assert.equal(evaluate('github.event.workflow_run.event', context), null);
+  assert.equal(
+    evaluate("github.event.workflow_run.event == 'push'", context),
+    false,
+  );
+  assert.equal(evaluate("'it''s'", context), "it's");
+  // && binds tighter than ||; parentheses override it.
+  assert.equal(evaluate('true || false && false', context), true);
+  assert.equal(evaluate('(true || false) && false', context), false);
+  assert.equal(evaluate('!n && !null', context), true);
+  assert.equal(evaluate("false && 'x' || 'y'", context), 'y');
+  assert.equal(evaluate("true && 'x' || 'y'", context), 'x');
+  assert.throws(() => evaluate('github.ref ==', context));
+});
+
+test("guard: workflow_run starts a prune only for main's finished push or schedule PR Checks in this repository", () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const job = Object.values(workflow.jobs)[0];
+  const run = (overrides) => ({
+    head_branch: 'main',
+    head_sha: 'f'.repeat(40),
+    event: 'push',
+    conclusion: 'success',
+    head_repository: { full_name: REPO },
+    ...overrides,
+  });
+  // workflow_run's ref is always the default branch, whatever triggered it.
+  const context = (event_name, workflow_run, ref = MAIN) => ({
+    github: {
+      ref,
+      event_name,
+      repository: REPO,
+      event: workflow_run ? { workflow_run } : {},
+    },
+  });
+  const cases = [
+    ['schedule on main', context('schedule'), true],
+    ['dispatch on main', context('workflow_dispatch'), true],
+    [
+      'dispatch from another branch',
+      context('workflow_dispatch', null, 'refs/heads/feature'),
+      false,
+    ],
+    ['main push run, success', context('workflow_run', run()), true],
+    [
+      'main push run, failure',
+      context('workflow_run', run({ conclusion: 'failure' })),
+      true,
+    ],
+    [
+      'main schedule run',
+      context('workflow_run', run({ event: 'schedule' })),
+      true,
+    ],
+    [
+      'pull_request run whose head branch is main',
+      context('workflow_run', run({ event: 'pull_request' })),
+      false,
+    ],
+    [
+      'pull_request run from a feature branch',
+      context(
+        'workflow_run',
+        run({ event: 'pull_request', head_branch: 'feature' }),
+      ),
+      false,
+    ],
+    [
+      'pull_request_target run',
+      context('workflow_run', run({ event: 'pull_request_target' })),
+      false,
+    ],
+    [
+      'manual PR Checks run on main',
+      context('workflow_run', run({ event: 'workflow_dispatch' })),
+      false,
+    ],
+    [
+      'push run of another branch',
+      context('workflow_run', run({ head_branch: 'feature' })),
+      false,
+    ],
+    [
+      'fork head repository',
+      context(
+        'workflow_run',
+        run({ head_repository: { full_name: 'fork/repo' } }),
+      ),
+      false,
+    ],
+    [
+      'fork head repository on a pull_request run',
+      context(
+        'workflow_run',
+        run({
+          event: 'pull_request',
+          head_repository: { full_name: 'fork/repo' },
+        }),
+      ),
+      false,
+    ],
+    [
+      'no head repository',
+      context('workflow_run', run({ head_repository: null })),
+      false,
+    ],
+    ...['cancelled', 'skipped', 'timed_out', 'action_required', null].map(
+      (conclusion) => [
+        `main push run, ${conclusion}`,
+        context('workflow_run', run({ conclusion })),
+        false,
+      ],
+    ),
+  ];
+  for (const [name, ctx, expected] of cases)
+    assert.equal(truthy(evaluate(job.if, ctx)), expected, name);
+});
+
 /** A stateful cache API: deletes really remove entries from later listings. */
-function liveGh(initial) {
-  const state = { caches: [...initial], deletes: 0 };
+function liveGh(initial, { rateLimit = rateBody(1000) } = {}) {
+  const state = { caches: [...initial], deletes: 0, requests: 0, rateReads: 0 };
   const request = async (endpoint, { method = 'GET' } = {}) => {
+    if (endpoint === 'rate_limit') {
+      state.rateReads++;
+      return readRate(rateLimit);
+    }
+    state.requests++;
     const url = new URL(`https://x/${endpoint}`);
     if (method === 'DELETE') {
       const id = Number(url.pathname.split('/').pop());
@@ -922,7 +1459,7 @@ const seeds = (n) =>
     }),
   );
 
-test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or either dispatch', async () => {
+test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule, PR Checks or either dispatch', async () => {
   const workflow = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/actions-cache-prune.yml'),
@@ -948,12 +1485,34 @@ test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule or
       .split(/\s+/)
       .slice(2);
   };
+  // workflow_run has no inputs: like the schedule it passes no flag, under
+  // GitHub's own evaluation too.
+  assert.equal(
+    evaluate(expr, { github: { event_name: 'workflow_run' }, inputs: {} }),
+    '',
+  );
+  assert.equal(
+    evaluate(expr, {
+      github: { event_name: 'workflow_dispatch' },
+      inputs: { dry_run: true },
+    }),
+    '--dry-run',
+  );
+  assert.equal(
+    evaluate(expr, {
+      github: { event_name: 'workflow_dispatch' },
+      inputs: { dry_run: false },
+    }),
+    '',
+  );
   const paths = {
     schedule: argsFor('schedule', null),
+    workflow_run: argsFor('workflow_run', null),
     'dispatch dry_run=true': argsFor('workflow_dispatch', true),
     'dispatch dry_run=false': argsFor('workflow_dispatch', false),
   };
   assert.deepEqual(paths.schedule, ['--repo', REPO]);
+  assert.deepEqual(paths.workflow_run, ['--repo', REPO]);
   assert.deepEqual(paths['dispatch dry_run=true'], [
     '--repo',
     REPO,
@@ -1050,6 +1609,110 @@ test('budget: a live run stops cleanly at 250 requests, exits 0, and later runs 
   assert.equal(fourth.code, 0);
   assert.equal(gh.state.deletes, 700);
   assert.deepEqual(gh.state.caches, [newest]);
+});
+
+/**
+ * One live CLI run over a 700-entry backlog (8 listing pages and 1 PR page)
+ * after the given GET /rate_limit answer.
+ */
+async function floorRun(rateLimit) {
+  const gh = liveGh(seeds(700), { rateLimit });
+  const lines = [];
+  const warnings = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      log: (l) => lines.push(l),
+      warn: (l) => warnings.push(l),
+      error: () => {},
+    },
+  );
+  return { code, lines, warnings, state: gh.state };
+}
+
+test('rate floor: remaining well above the floor gives the full 250-request budget', async () => {
+  for (const remaining of [1000, 5000]) {
+    const run = await floorRun(rateBody(remaining));
+    assert.equal(run.state.rateReads, 1, `${remaining}: one read`);
+    assert.ok(
+      run.lines.includes(
+        `Rate limit: ${remaining} core requests remaining, floor 750: budget 250 requests.`,
+      ),
+      run.lines.join('\n'),
+    );
+    assert.equal(run.code, 0);
+    // The read is not one of the 250: 9 listing pages and 241 deletes.
+    assert.equal(run.state.requests, 250);
+    assert.equal(run.state.deletes, 241);
+  }
+});
+
+test('rate floor: remaining just above the floor gives remaining - 750', async () => {
+  for (const [remaining, budget] of [
+    [760, 10],
+    [999, 249],
+  ]) {
+    const run = await floorRun(rateBody(remaining));
+    assert.ok(
+      run.lines.includes(
+        `Rate limit: ${remaining} core requests remaining, floor 750: budget ${budget} requests.`,
+      ),
+      run.lines.join('\n'),
+    );
+    assert.equal(run.code, 0);
+    assert.equal(run.state.requests, budget);
+    assert.equal(run.state.deletes, budget - 9);
+    assert.ok(
+      run.lines.includes(
+        `Stopped at the request budget (${budget}) after ${budget} requests; ${700 - (budget - 9)} planned deletion(s) left for the next run.`,
+      ),
+      run.lines.join('\n'),
+    );
+  }
+});
+
+test('rate floor: remaining at or below the floor deletes nothing, lists nothing and exits 0', async () => {
+  for (const remaining of [751, 750, 749, 0]) {
+    const run = await floorRun(rateBody(remaining));
+    const line = `Rate limit: ${remaining} core requests remaining, at or below the floor of 750: no deletes this run.`;
+    if (remaining > 750) {
+      // One over the floor still runs, on a one-request budget.
+      assert.ok(!run.lines.includes(line));
+      assert.equal(run.state.requests, 1);
+      continue;
+    }
+    assert.ok(run.lines.includes(line), run.lines.join('\n'));
+    assert.equal(run.code, 0);
+    assert.equal(run.state.requests, 0, 'not even a listing page');
+    assert.equal(run.state.deletes, 0);
+  }
+});
+
+test('rate floor: a failed or unusable read falls back to a 25-request budget and logs it', async () => {
+  for (const [name, rateLimit, why] of [
+    [
+      'HTTP 502',
+      Object.assign(new Error('gh: Bad Gateway (HTTP 502)'), { status: 502 }),
+      'gh: Bad Gateway (HTTP 502)',
+    ],
+    ['no core resource', { resources: {} }, 'no core remaining count'],
+    ['a string count', rateBody('900'), 'no core remaining count'],
+    ['a negative count', rateBody(-1), 'no core remaining count'],
+  ]) {
+    const run = await floorRun(rateLimit);
+    assert.ok(
+      run.lines.includes(
+        `Rate limit unknown (${why}): fallback budget of 25 requests.`,
+      ),
+      `${name}\n${run.lines.join('\n')}`,
+    );
+    assert.equal(run.code, 0, name);
+    assert.equal(run.state.requests, 25, name);
+    assert.equal(run.state.deletes, 16, name);
+  }
 });
 
 test('budget: a full run fits the job timeout even if every delete needs both 5xx retries', () => {

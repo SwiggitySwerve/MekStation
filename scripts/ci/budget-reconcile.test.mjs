@@ -135,6 +135,26 @@ for (const endpoint of ['list', 'rateLimit']) {
   });
 }
 
+test('a rate_limit body without a non-negative integer core count ends cleanly before any read', async () => {
+  const { reconcileBudgetStatuses } = await import('./budget-reconcile.mjs');
+  for (const core of [{}, { remaining: -1 }, { remaining: '900' }]) {
+    const f = apiFixture(1);
+    f.github.rest.rateLimit.get = async () => ({
+      data: { resources: { core } },
+    });
+    const result = await reconcileBudgetStatuses({
+      ...f,
+      owner: 'o',
+      repo: 'r',
+      runNumber: 1,
+    });
+    assert.deepEqual(f.failures, []);
+    assert.deepEqual(f.requests, []);
+    assert.equal(result.stopReason, 'REST request budget unavailable');
+    assert.match(f.core.summary.text, /Nothing was evaluated/);
+  }
+});
+
 test('PR-own sweep priorities visit #3 within five one-visit runs in the exact #2/#6 churn counterexample', async () => {
   const { reconcileBudgetStatuses } = await import('./budget-reconcile.mjs');
   const visited = [];

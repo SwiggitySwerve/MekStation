@@ -106,3 +106,25 @@ every misc name the 1,188 pinned sources reach, plus `Mine`, with the `MiscType.
 `ArmorType.java` line of its internal name and flags and its `misc.bv`. The test
 derives which names the probe visits from those flags and the list at
 `BVCalculator.java:1000-1017`, and checks that the projection agrees.
+
+## Manipulators
+
+BLKs carry no manipulator tag; a manipulator is an arm mount. `manipulators.ts`
+owns the rule. `battleArmorArmManipulators` follows `BattleArmor.getManipulator`
+(`BattleArmor.java:1820-1828`, pin 48fcb2f64): the first F_BA_MANIPULATOR mount
+whose mount location is that arm. The mount location and name follow
+`BLKBattleArmorFile.java:213-255`; slotless lines never count, as Java strips their
+location and mounts them at LOC_NONE (`BLKFile.java:431-469`). The F_BA_MANIPULATOR set is the 12 MiscTypes at
+`MiscType.java:11500-11821`. They match by internal name, alias or display name,
+case-insensitively, and resolve to the internal name; an arm without one is null.
+Raw-BLK import writes these internal names into the definition, as the catalog
+does, and the BLK handler and editor mapper read them with
+`parseBattleArmorManipulator`. A string the mapper cannot read is still refused,
+never defaulted to None. The exact string `"None"` is what raw-BLK imports wrote
+before row 2.2.33; the mapper refuses it with a message to re-import the BLK.
+The Python converter (`blk_battlearmor_fields.extract_manipulators`) also keeps
+the first manipulator per arm.
+
+Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right
+manipulator the same way the import does, and each imported suit opens with the
+same editor manipulators and BV as its catalog twin.

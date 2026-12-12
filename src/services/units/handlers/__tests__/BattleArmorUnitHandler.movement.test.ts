@@ -182,9 +182,8 @@ describe('BattleArmorUnitHandler', () => {
   describe('parse - manipulators', () => {
     it('should parse armored glove manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Armored Glove',
-          rightmanipulator: 'Armored Glove',
+        equipmentByLocation: {
+          Point: ['BAArmoredGlove:LA', 'BAArmoredGlove:RA'],
         },
       });
       const result = handler.parse(doc);
@@ -200,9 +199,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse basic manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Basic',
-          rightmanipulator: 'Basic',
+        equipmentByLocation: {
+          Point: ['BABasicManipulator:LA', 'BABasicManipulator:RA'],
         },
       });
       const result = handler.parse(doc);
@@ -214,9 +212,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse battle manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Battle',
-          rightmanipulator: 'Battle',
+        equipmentByLocation: {
+          Point: ['BABattleClaw:LA', 'BABattleClaw:RA'],
         },
       });
       const result = handler.parse(doc);
@@ -241,9 +238,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse battle vibro manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Battle Vibro Claw',
-          rightmanipulator: 'Battle Vibro Claw',
+        equipmentByLocation: {
+          Point: ['BABattleClawVibro:LA', 'BABattleClawVibro:RA'],
         },
       });
       const result = handler.parse(doc);
@@ -259,9 +255,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse heavy battle vibro manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Heavy Battle Vibro Claw',
-          rightmanipulator: 'Heavy Battle Vibro Claw',
+        equipmentByLocation: {
+          Point: ['BAHeavyBattleClawVibro:LA', 'BAHeavyBattleClawVibro:RA'],
         },
       });
       const result = handler.parse(doc);
@@ -277,9 +272,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse cargo lifter manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Cargo Lifter',
-          rightmanipulator: 'None',
+        equipmentByLocation: {
+          Point: ['BACargoLifter:LA'],
         },
       });
       const result = handler.parse(doc);
@@ -293,8 +287,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse industrial drill manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Industrial Drill',
+        equipmentByLocation: {
+          Point: ['BAIndustrialDrill:LA'],
         },
       });
       const result = handler.parse(doc);
@@ -307,8 +301,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse salvage arm manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Salvage Arm',
+        equipmentByLocation: {
+          Point: ['BASalvageArm:LA'],
         },
       });
       const result = handler.parse(doc);
@@ -321,8 +315,8 @@ describe('BattleArmorUnitHandler', () => {
 
     it('should parse basic mine clearance manipulator', () => {
       const doc = createMockBlkDocument({
-        rawTags: {
-          leftmanipulator: 'Basic Mine Clearance',
+        equipmentByLocation: {
+          Point: ['BABasicManipulatorMineClearance:LA'],
         },
       });
       const result = handler.parse(doc);
