@@ -80,8 +80,8 @@ navigation hints rather than semantic reference totals.
   current paths; `.cursorrules` and older architecture docs contain stale maps.
 - Zustand unit stores deliberately split pure `xxxState.ts` from
   `useXxxStore.ts`. Preserve facade exports and registry/reset seams.
-- Split modules by responsibility using `docs/FILE_MODULARITY_SPEC.md`; tests
-  and generated catalogs are exempt from one-size line limits.
+- Split runtime modules by responsibility while preserving facade exports; tests
+  and generated catalogs are exempt from size targets.
 - Runtime diagnostics use `src/utils/logger.ts`; avoid new raw `console` calls
   in product code.
 

@@ -19,7 +19,7 @@
 - Project context: `config.yaml`; terminology: `TERMINOLOGY_GLOSSARY.md`.
 - Active state: ledger plus actual non-archive directories; reconcile both before reporting.
 - Current validators: `scripts/terminology-tool.ts`, `scripts/spec-purpose-lint.ts`, and `../scripts/qc/validate-openspec-ci-quality.mjs`.
-- Dated `VALIDATION_FINDINGS_SUMMARY.md`, `VIOLATIONS_REPORT.md`, and audit reports are evidence snapshots, not live authority.
+- Dated audit reports are evidence snapshots, not live authority.
 
 ## CONVENTIONS
 
