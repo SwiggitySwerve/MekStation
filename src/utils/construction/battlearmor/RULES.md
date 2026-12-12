@@ -28,6 +28,26 @@ ammo BV 0.48 and speed factor 0.77: offensive BV 26.5496 per trooper. Defense is
 28.2. The existing squad factors yield rounded totals 285, 383 and 493 for sizes
 4, 5 and 6. The source's unimplemented HarJel note creates no additional BV rule.
 
+## Manipulators through an edit
+
+The editor has 11 manipulator types; MegaMek has 12 plus None
+(`BattleArmor.java:112-139`, pin 48fcb2f64). The editor has no magnetic claws, so
+`BABattleClawMagnets` and `BAHeavyBattleClawMagnets` open as Battle and Heavy
+Battle. `battleArmorSavedManipulators` (`battleArmorDefinitionProjection.ts`)
+owns the per-arm save rule. An arm saves its stored name, `null` included, while
+the editor shows the type that name opens as. Once that arm is changed, it saves
+the editor value. The rule compares values, not edit history, so an arm changed
+and then set back to its shown type saves its stored name again. Before row
+2.2.39, any edit wrote both arms from the editor, turning an untouched magnetic
+claw into Battle.
+
+The record sheet prints each arm's MegaMek short name through
+`battleArmorManipulatorSheetName` (`manipulators.ts`). That is the name of what
+the arm would save, or of its editor type's internal name when the arm saves an
+editor value. MegaMekLab prints the short name, since every manipulator's full
+name is over 20 characters (`StandardInventoryEntry.getName`, MegaMekLab 62bf193).
+BV reads the claw mounts, not these names, so it does not change.
+
 ## Native weapon diagnostics
 
 `classifyBAWeaponMount` in `battleArmorMounts.ts` is the one owner of BA weapon
