@@ -198,7 +198,38 @@
       "owner": "C4",
       "paths": [
         "src/utils/gameplay/movement/**",
-        "src/utils/gameplay/movement.ts"
+        "src/utils/gameplay/movement.ts",
+        "src/utils/gameplay/hexGrid.ts",
+        "src/utils/gameplay/hexMath.ts",
+        "src/utils/gameplay/terrainMovementCost.ts",
+        "src/utils/gameplay/tacticalMapProjection.ts",
+        "src/utils/gameplay/gameEvents/movement.ts",
+        "src/utils/gameplay/gameEvents/movementDeclared.ts",
+        "src/utils/gameplay/gameSessionCore.movement.ts",
+        "src/utils/gameplay/gameSessionMovementTerrain.ts",
+        "src/engine/InteractiveSession.actions.movement.ts",
+        "src/engine/adapters/CompendiumAdapter.movement.ts",
+        "src/engine/adapters/CompendiumAdapter.movementHeight.ts",
+        "src/engine/adapters/CompendiumAdapter.movementProfiles.ts",
+        "src/engine/adapters/CompendiumAdapter.turnRules.ts",
+        "src/stores/useGameplayStore.movementIntent.ts",
+        "src/stores/useGameplayStore.movementPlan.ts",
+        "src/components/gameplay/pages/gameSession/GameSessionPage.movement.ts",
+        "src/components/gameplay/pages/gameSession/GameSessionPage.movement.helpers.ts",
+        "src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.ts",
+        "src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook.ts",
+        "src/components/gameplay/pages/gameSession/GameSessionPage.movementPlanning.ts",
+        "src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts",
+        "src/components/gameplay/FacingPicker.tsx",
+        "src/components/gameplay/overlays/FacingPickerOverlay.tsx",
+        "src/components/gameplay/MovementIntentComposer/*.tsx",
+        "src/components/gameplay/MovementIntentComposer/index.ts",
+        "src/components/gameplay/MovementIntentComposer/posturePaletteSource.ts",
+        "src/components/gameplay/TacticalActionDock/commands/facingCommands.ts",
+        "src/components/gameplay/TacticalActionDock/commands/movementCommandAvailability.ts",
+        "src/components/gameplay/TacticalActionDock/commands/movementCommands.ts",
+        "src/components/gameplay/TacticalActionDock/commands/movementPostureCommands.ts",
+        "src/components/gameplay/TacticalActionDock/commands/movementTraversalCommands.ts"
       ],
       "specs": [
         "e2e/battle-view-3d.spec.ts",
@@ -206,7 +237,7 @@
         "e2e/tactical-command-journey.spec.ts"
       ],
       "tier": "pr",
-      "notes": "Movement rules (row 2.3.70): #3590 changed movement/intentRouting.ts and selected no flow. Imports cannot narrow this (_app.tsx reaches movement code), so these are the weighted PR specs that fail when movement breaks: battle-view-3d finishes a move started by a 3D hex click, tactical-command-journey previews and commits a composer move with its cost ledger and movement events, and playable-command-feature-screens waits for reachable hexes. tactical-map-visual-smoke (projection, jump, VTOL, hover, swim, stand-up) and active-session-recovery already run on every PR in the fixed suites."
+      "notes": "Movement rules and interactive commands (2.3.70, 2.3.77). Quick skirmish uses adapted unit capabilities, shared hex geometry, terrain costs and the reachable projection. The journeys check the composer and dock, a 3D waypoint and facing picker, the ledger, and a committed move with declared and locked events. Badge and tooltip details stay with fixed tactical-map-visual-smoke. Active-session recovery also runs in the fixed suites."
     },
     {
       "id": "multiplayer-session",
