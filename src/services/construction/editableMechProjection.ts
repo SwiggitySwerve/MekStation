@@ -1,3 +1,4 @@
+import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
@@ -239,6 +240,28 @@ export interface IMechBVContext {
       /** The source's stored era, read once by the loader (findEra). */
       readonly era?: Era;
     };
+  /**
+   * Source cells the editor cannot manipulate but a save writes back
+   * unchanged. The loader sets it only when every unrecovered cell qualifies.
+   */
+  readonly sourceOnlySlots?: readonly ISourceOnlyCriticalSlot[];
+}
+
+/**
+ * A source armor or structure marker is gone once the live type of its kind
+ * differs from the loaded baseline: changing that type replaces the old
+ * markers. Other source-only cells are never removed by a type change.
+ */
+export function isSourceMarkerRemoved(
+  cell: Pick<ISourceOnlyCriticalSlot, 'kind'>,
+  types: IMechBVContext['types'],
+  armorType: IEditableMech['armorType'],
+  internalStructureType: IEditableMech['structureType'],
+): boolean {
+  if (cell.kind === 'armor-marker') return armorType !== types.armorType;
+  if (cell.kind === 'structure-marker')
+    return internalStructureType !== types.internalStructureType;
+  return false;
 }
 
 /**
@@ -253,6 +276,34 @@ export function keepSourceValue<T>(
   derived: T,
 ): T {
   return live === baseline && original ? original : derived;
+}
+
+/** The source's armor tag and patchwork sections describe the same installation. */
+export function projectMechArmorIdentity(
+  live: IEditableMech['armorType'],
+  context: IMechBVContext | undefined,
+  fallback: string,
+) {
+  const source = context?.source.armor;
+  const type = keepSourceValue(
+    live,
+    context?.types.armorType,
+    source?.type,
+    fallback,
+  );
+  return {
+    type,
+    ...(live === context?.types.armorType &&
+    type === source?.type &&
+    source.typeByLocation
+      ? {
+          typeByLocation: { ...source.typeByLocation },
+          ...(source.techBaseByLocation && {
+            techBaseByLocation: { ...source.techBaseByLocation },
+          }),
+        }
+      : {}),
+  };
 }
 
 /** Every part of a projected mount; its location is '' when unallocated. */
@@ -328,6 +379,16 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       location.toUpperCase().replace(/ /g, '_')
     );
   };
+  // A changed armor or structure type drops its old source markers.
+  if (types)
+    for (const cell of context?.sourceOnlySlots ?? []) {
+      const cells = criticalSlots[critLocation(cell.location)];
+      if (
+        cells?.[cell.slot] === cell.text &&
+        isSourceMarkerRemoved(cell, types, mech.armorType, mech.structureType)
+      )
+        cells[cell.slot] = null;
+    }
   const equipment: UnitData['equipment'] = [];
   const matches = matchSourceMounts(
     context?.equipment ?? [],
@@ -341,6 +402,17 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     if (live && live.isRearMounted === original.isRearMounted) {
       kept.add(live);
       const raw = source?.equipment?.[index];
+      // An explicit front-facing flag overrides stale markers on this
+      // installation only. Preserve qualifiers and every other mount.
+      if (raw?.isRearMounted === false) {
+        for (const part of getSlotParts(original)) {
+          const cells = criticalSlots[critLocation(part.location)];
+          for (const slot of part.slots) {
+            const token = cells?.[slot];
+            if (token) cells[slot] = token.replace(/\s*\((?:R|Rear)\)/gi, '');
+          }
+        }
+      }
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
       if (raw)
@@ -427,6 +499,9 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   if (engine === EngineType.XL_CLAN) engine = 'CLAN_XL';
   return {
     id: source?.id ?? mech.id,
+    ...(source?.sourceDefinition && {
+      sourceDefinition: source.sourceDefinition,
+    }),
     chassis: mech.chassis,
     model: mech.variant,
     unitType: source?.unitType ?? 'BattleMech',
@@ -469,10 +544,10 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       ),
     },
     armor: {
-      type: sourceType(
+      ...projectMechArmorIdentity(
+        mech.armorType,
+        context,
         String(mech.armorType),
-        types?.armorType,
-        source?.armor?.type,
       ),
       allocation,
     },

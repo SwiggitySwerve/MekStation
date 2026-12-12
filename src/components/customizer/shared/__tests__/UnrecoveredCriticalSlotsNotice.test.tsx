@@ -4,13 +4,16 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { legacyCriticalSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import crewSaveLosses from '../../../../../e2e/fixtures/mech-crew-save-losses.json';
 import starLeagueCrab from '../../../../../public/data/units/battlemechs/2-star-league/advanced/King Crab KGC-000.json';
 import crab from '../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
+import daedalus from '../../../../../public/data/units/battlemechs/4-clan-invasion/standard/Daedalus DAD-4A.json';
 import celerity from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
@@ -36,14 +39,14 @@ it.each([
   ['poseidon-psd-v2', undefined],
   ['boreas-a', undefined],
 ] as const)(
-  'matches the pinned crew-dialog groups for %s at %s tons',
+  'matches the pinned legacy crew-dialog groups for %s at %s tons',
   (id, tonnage) => {
     const pinned = crewSaveLosses.units[id];
     const source = parseUnit(
       JSON.parse(readFileSync(join(process.cwd(), pinned.sourcePath), 'utf8')),
     );
     const store = createUnitStore(
-      new UnitLoaderService().mapToUnitState(source, true),
+      legacyCriticalSlots(new UnitLoaderService().mapToUnitState(source, true)),
     );
     if (tonnage !== undefined) store.getState().setTonnage(tonnage);
     expect(store.getState().unrecoveredCriticalSlots).toEqual(pinned.entries);
@@ -104,11 +107,10 @@ it.each([
   [uni, 21, 0],
   [starLeagueCrab, 0, 14],
 ] as const)(
-  'shows effect groups and counts for $chassis $model',
+  'shows legacy loss groups and counts for $chassis $model',
   (source, other, markers) => {
-    const state = new UnitLoaderService().mapToUnitState(
-      parseUnit(source),
-      true,
+    const state = legacyCriticalSlots(
+      new UnitLoaderService().mapToUnitState(parseUnit(source), true),
     );
     render(
       <UnitStoreContext.Provider value={createUnitStore(state)}>
@@ -155,8 +157,17 @@ it.each([scarecrow, celerity, uni, crab])(
       </UnitStoreContext.Provider>,
     );
     const entries = state.unrecoveredCriticalSlots ?? [];
+    const kept = state.bvContext?.sourceOnlySlots ?? [];
+    if (kept.length) {
+      const notice = screen.getByRole('note', { name: PLACEMENT_NOTE });
+      expect(
+        within(notice)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(kept.map(cellText));
+    }
     if (entries.length === 0) {
-      expect(screen.queryByRole('note')).toBeNull();
+      expect(screen.queryByRole('note', { name: LOSS_NOTE })).toBeNull();
       return;
     }
     const notices = screen.getAllByRole('note', {
@@ -179,3 +190,130 @@ it.each([scarecrow, celerity, uni, crab])(
     expect(notices[0]).toHaveTextContent('Why?');
   },
 );
+
+const LOSS_NOTE = 'Critical-slot entries lost on save';
+const PLACEMENT_NOTE = 'Source placements kept read-only';
+const cellText = ({
+  text,
+  location,
+  slot,
+}: {
+  text: string;
+  location: string;
+  slot: number;
+}) => `${text} — ${location} [${slot}]`;
+const SOURCE_ONLY = [
+  {
+    text: 'Triple Strength Myomer',
+    location: MechLocation.LEFT_LEG,
+    slot: 4,
+    kind: 'mobility',
+  },
+  {
+    text: 'Triple Strength Myomer',
+    location: MechLocation.RIGHT_ARM,
+    slot: 11,
+    kind: 'mobility',
+  },
+] as const;
+
+function renderWithSourceOnly(source: unknown) {
+  const state = legacyCriticalSlots(
+    new UnitLoaderService().mapToUnitState(
+      parseUnit(source as typeof crab),
+      true,
+    ),
+  );
+  if (!state.bvContext) throw new Error('Loader kept no source context');
+  render(
+    <UnitStoreContext.Provider
+      value={createUnitStore({
+        ...state,
+        bvContext: { ...state.bvContext, sourceOnlySlots: SOURCE_ONLY },
+      })}
+    >
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  return state.unrecoveredCriticalSlots ?? [];
+}
+
+it('lists read-only source placements apart from actual losses and never calls them lost', () => {
+  const losses = renderWithSourceOnly(scarecrow);
+  expect(losses.length).toBeGreaterThan(0);
+  const placementNote = screen.getByRole('note', { name: PLACEMENT_NOTE });
+  expect(
+    within(placementNote)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(SOURCE_ONLY.map(cellText));
+  expect(placementNote).toHaveTextContent(
+    'The editor cannot change these source critical-slot placements. Saving keeps each one in its original slot.',
+  );
+  expect(placementNote).not.toHaveTextContent(/lost|remove/i);
+  // The loss notice still lists exactly the loader's loss list, nothing more.
+  expect(
+    within(screen.getByRole('note', { name: LOSS_NOTE }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+      .sort(),
+  ).toEqual(losses.map(cellText).sort());
+});
+
+it('shows read-only placements without any loss notice when nothing is lost', () => {
+  expect(renderWithSourceOnly(crab)).toEqual([]);
+  expect(screen.queryByRole('note', { name: LOSS_NOTE })).toBeNull();
+  expect(
+    within(screen.getByRole('note', { name: PLACEMENT_NOTE }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(SOURCE_ONLY.map(cellText));
+});
+
+it('shows no placement notice when the loader kept no read-only placements', () => {
+  render(
+    <UnitStoreContext.Provider
+      value={createUnitStore(
+        new UnitLoaderService().mapToUnitState(parseUnit(crab), true),
+      )}
+    >
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  expect(screen.queryByRole('note', { name: PLACEMENT_NOTE })).toBeNull();
+});
+
+it('shows Daedalus DAD-4A Triple Strength Myomer as read-only placements, never as losses', () => {
+  const state = new UnitLoaderService().mapToUnitState(
+    parseUnit(daedalus),
+    true,
+  );
+  render(
+    <UnitStoreContext.Provider value={createUnitStore(state)}>
+      <EditorLoadDiagnostics />
+    </UnitStoreContext.Provider>,
+  );
+  const tsm = Object.entries(daedalus.criticalSlots).flatMap(([key, slots]) =>
+    slots.flatMap((text, slot) =>
+      text === 'Triple Strength Myomer'
+        ? [
+            cellText({
+              text,
+              location: MechLocation[key as keyof typeof MechLocation],
+              slot,
+            }),
+          ]
+        : [],
+    ),
+  );
+  expect(tsm).toHaveLength(6);
+  const placements = within(screen.getByRole('note', { name: PLACEMENT_NOTE }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+  expect(placements).toEqual(expect.arrayContaining(tsm));
+  const lost = (state.unrecoveredCriticalSlots ?? []).map(cellText);
+  expect(lost.filter((cell) => placements.includes(cell))).toEqual([]);
+  const lossNote = screen.queryByRole('note', { name: LOSS_NOTE });
+  if (lossNote)
+    expect(lossNote).not.toHaveTextContent('Triple Strength Myomer');
+});

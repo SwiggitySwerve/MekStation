@@ -271,14 +271,6 @@ export function PhysicalAttackForecastModal({
                   {damage.attackerPSR ? ' (auto PSR)' : ''}
                 </p>
               )}
-              {damage.attackerLegDamagePerLeg > 0 && (
-                <p
-                  className="mt-1 text-xs text-red-700"
-                  data-testid="physical-forecast-leg-damage"
-                >
-                  Leg damage: {damage.attackerLegDamagePerLeg} per leg
-                </p>
-              )}
             </section>
           </>
         )}

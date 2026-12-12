@@ -45,7 +45,15 @@ equipment and location facts before each next call. The component-kind set is
 stage scheduling only; admission, matching, native entry sizing and creation
 remain in the callable switch.
 
-`physicalOnly` retains the existing summary guard for ammo/bays/sinks only.
+`physicalOnly` is the summary guard for ammo, bays and sinks only. Cells
+supply them only when the summary relies on cells for placement, meaning
+some entry has a location and no slots, as in a catalog summary. An empty
+summary, unallocated entries and explicitly placed entries rely on nothing.
+A save lists the mounts recovered from an empty-summary source with their
+slots and writes its source-only heat sink cells back. So the reopen keeps
+those cells source-only instead of adding sinks
+(`summaryCellSupplement.test.ts`). A split mount in an editor document has
+no slots and still counts as relying on cells.
 `reservedSlots` preserves serialized reservations, including invalid ones;
 when omitted by a direct caller it defaults to actual input allocations through
 the same coverage owner. `sourceWeapon` is already grouped evidence from
@@ -144,6 +152,20 @@ per-location types, while the armor type is unedited (row 2.2.35), so a save
 of an unedited unit no longer writes Standard; a draft without its retained
 source (`bvContext`) still does. There is no second unsupported-type list.
 Per-location names use the existing native armor-code vocabulary.
+
+The loader and construction services weigh the active armor allocation using
+the retained material while the editor shows its Standard fallback. For a
+uniform material, the Armor tab and automatic allocation use that same
+density. Selecting an editable replacement uses its density instead.
+Patchwork uses each section's code and tech side, including the torso's rear
+points, and rounds the sum up once to the next half ton. A missing side can
+be resolved for mass from an unambiguous matching material marker in that
+section. The loader never fills in the saved tech map from the chassis or
+another location. An unresolved section retains the existing display
+estimate. Patchwork still has no uniform points-per-ton setting.
+See MegaMek `48fcb2f64`, TestEntity.java:588–615, MtfFile.java:483–525 and
+ArmorType.java:388–417,426–450,718,761,1073,1100,1131.
+
 The existing editor diagnostics show this warning on open for both catalog and
 MTF-imported custom sources, before any save action. The sentence explains that
 the editor shows Standard armor and displayed weight and BV may differ.
@@ -198,6 +220,31 @@ available for allocation validation. Unplaced source summaries retain their
 existing location-hint behavior. Native prefixes and display markers such as
 `(Clan)` name the token's own technology, including during split restoration.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1052-1064,1210-1212.
+
+## Native installations on a library save
+
+Battle armor and ProtoMech editor mounts carry the row number of the
+installation in the original library source. The row number stays with
+the mount through removal of a different mount and through draft restore.
+`smallUnitEquipmentRows` writes the original row with only the edited fields
+replaced. This preserves source locations such as NONE and BODY that the
+editor displays as SQUAD and TORSO. A duplicate claim or a missing source
+row prevents serialization. A new installation takes its editor values.
+New editor mounts record an explicit null source row. A sourced draft
+with missing row identities can still save unchanged equipment. After
+an equipment edit, refuse the write if an installation's origin is
+unknown. Keep the draft open so the player can review the edit.
+
+For infantry, `infantryEditedEquipment` supplies the installation rows
+for the library and the source-based BV calculation. Removing a gun type
+also removes its bins when no remaining gun uses their ammunition group.
+Keep other rows in source order. Adding a gun supplies the installation.
+The editor keeps its round count separately and cannot infer a bin layout.
+
+Vehicle saves retain declared jump MP, including zero, and distinguish
+unstated armor locations from empty ones. The recorded combat format has
+no vehicle jumpMP key. Only zero has the same combat meaning as omission.
+The library projection accepts that default and refuses nonzero values.
 AmmoType.java:10617-10692 gives IS Streak SRM bins 4/7/11 BV; 8566-8579 gives
 Clan LRM-20 bins 27 BV. Unmarked display names are not equivalent source IDs.
 

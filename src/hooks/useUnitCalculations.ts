@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import type { UnitState } from '@/stores/unitState';
+
 import { IComponentSelections } from '@/stores/useMultiUnitStore';
 /**
  * Unit Calculations Hook
@@ -13,7 +15,7 @@ import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getEngineDefinition } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
-import { getLAMConversionWeight } from '@/types/construction/lamConfig';
+import { getMechConversionWeight } from '@/types/construction/lamConfig';
 import {
   MechConfiguration,
   getLocationsForConfig,
@@ -35,6 +37,7 @@ import {
   calculateJumpJetSlots,
   calculateRunMP,
 } from '@/utils/construction/movementCalculations';
+import { getRetainedEquipmentWeight } from '@/utils/construction/retainedEquipmentWeight';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
 
 // =============================================================================
@@ -51,6 +54,7 @@ export interface UnitCalculations {
   armorWeight: number;
   jumpJetWeight: number;
   conversionWeight: number;
+  retainedEquipmentWeight: number;
   totalStructuralWeight: number;
 
   // Critical Slots
@@ -89,7 +93,10 @@ export interface UnitCalculations {
  */
 export function useUnitCalculations(
   tonnage: number,
-  selections: IComponentSelections & { readonly lamType?: string },
+  selections: IComponentSelections &
+    Partial<
+      Pick<UnitState, 'lamType' | 'bvContext' | 'equipment' | 'techBase'>
+    >,
   armorTonnage: number = 0,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): UnitCalculations {
@@ -139,8 +146,8 @@ export function useUnitCalculations(
     const externalHeatSinks = heatSinkSummary.external;
     const freeHeatSinks = heatSinkSummary.weightFree;
 
-    // First 10 heat sinks are WEIGHT-FREE per BattleTech rules
-    // Weight only applies to heat sinks beyond the free 10
+    // The engine's weight-free sinks (fusion 10, fission 5, fuel cell 1,
+    // ICE 0) cost nothing; weight applies only beyond them.
     const heatSinksRequiringWeight = selections.heatSinkCount - freeHeatSinks;
     const heatSinkWeight = heatSinkSummary.weight;
 
@@ -151,12 +158,40 @@ export function useUnitCalculations(
     // Jump jet calculations
     const jumpMP = selections.jumpMP ?? 0;
     const jumpJetType = selections.jumpJetType ?? JumpJetType.STANDARD;
-    const jumpJetWeight = calculateJumpJetWeight(tonnage, jumpMP, jumpJetType);
-    const jumpJetSlots = calculateJumpJetSlots(jumpMP, jumpJetType);
-    const conversionWeight =
-      configuration === MechConfiguration.LAM
-        ? getLAMConversionWeight(tonnage, selections.lamType)
-        : 0;
+    const context = selections.bvContext;
+    const { retainedEquipmentWeight, jets } =
+      selections.techBase && selections.equipment
+        ? getRetainedEquipmentWeight(
+            {
+              tonnage,
+              engineWeight,
+              configuration,
+              engineType: selections.engineType,
+              techBase: selections.techBase,
+              equipment: selections.equipment,
+              originalEquipment: context?.equipment,
+              sourceOnlySlots: context?.sourceOnlySlots ?? [],
+              criticalSlots: context?.source.criticalSlots,
+              sourceMovement: context?.source.movement,
+            },
+            jumpMP,
+            jumpJetType,
+          )
+        : {
+            retainedEquipmentWeight: 0,
+            jets: { count: jumpMP, type: jumpJetType },
+          };
+    const jumpJetWeight = calculateJumpJetWeight(
+      tonnage,
+      jets.count,
+      jets.type,
+    );
+    const jumpJetSlots = calculateJumpJetSlots(jets.count, jets.type);
+    const conversionWeight = getMechConversionWeight(
+      tonnage,
+      configuration,
+      selections.lamType,
+    );
 
     // Total structural weight (includes armor and jump jets)
     const totalStructuralWeight =
@@ -167,6 +202,7 @@ export function useUnitCalculations(
       heatSinkWeight +
       armorWeight +
       jumpJetWeight +
+      retainedEquipmentWeight +
       conversionWeight;
 
     // =========================================================================
@@ -241,6 +277,7 @@ export function useUnitCalculations(
       heatSinkWeight,
       armorWeight,
       jumpJetWeight,
+      retainedEquipmentWeight,
       conversionWeight,
       totalStructuralWeight,
 

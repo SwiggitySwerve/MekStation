@@ -1,5 +1,6 @@
 import { IGameState } from '@/types/gameplay';
 import {
+  chargeAttackerHitArc,
   isZweihanderPhysicalAttackType,
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
@@ -97,7 +98,10 @@ function applyTargetPhysicalDamage(
     gameId: options.gameId,
     unitId: options.target.id,
     clusters: targetClusters,
-    hitTable: options.attackType === 'kick' ? 'kick' : 'punch',
+    hitTable:
+      options.result.hitTable ??
+      (options.attackType === 'kick' ? 'kick' : 'punch'),
+    hitArc: options.result.hitArc,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
@@ -205,7 +209,8 @@ function applyChargeAttackerDamage(
     gameId: options.gameId,
     unitId: options.unitId,
     clusters: splitPhysicalDamageIntoClusters(options.result.attackerDamage),
-    hitTable: 'punch',
+    hitTable: options.result.hitTable ?? 'punch',
+    hitArc: chargeAttackerHitArc(options.unit, options.target),
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
@@ -218,7 +223,7 @@ function applyDfaAttackerLegDamageEffects(
   if (
     !options.result.hit ||
     options.attackType !== 'dfa' ||
-    options.result.attackerLegDamagePerLeg <= 0
+    options.result.attackerDamage <= 0
   ) {
     return options.state;
   }
@@ -227,9 +232,7 @@ function applyDfaAttackerLegDamageEffects(
     events: options.events,
     gameId: options.gameId,
     unitId: options.unitId,
-    clusters: splitPhysicalDamageIntoClusters(
-      options.result.attackerLegDamagePerLeg * 2,
-    ),
+    clusters: splitPhysicalDamageIntoClusters(options.result.attackerDamage),
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,

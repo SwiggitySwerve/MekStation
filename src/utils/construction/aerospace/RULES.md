@@ -302,8 +302,10 @@ marker states and same-side Artemis linking on a rear-mounted launcher.
 The unit BV adapter also retains the editor's existing isRearMounted flag:
 the definition mapper consumes the raw R- prefix when building editor mounts.
 An explicit editor flag takes precedence; absent flags retain native marker
-classification. The committed craft record-sheet suite verifies store-to-sheet
-BV against the source owner.
+classification. The contract adapter passes that optional flag through for
+library and force BV. The committed craft record-sheet suite verifies
+store-to-sheet BV against the source owner. The library test covers both
+Aquarius and Lyonesse after a save and a second save from a fresh editor.
 
 ## Offensive speed
 

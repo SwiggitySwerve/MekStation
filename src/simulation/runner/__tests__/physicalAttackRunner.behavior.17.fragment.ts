@@ -191,12 +191,21 @@ it('applies DFA target clusters, attacker leg damage, and both PSRs', () => {
     roll: 8,
     toHitNumber: 5,
     hit: true,
-    damage: 21,
+    // 65 t: ceil(65 / 10.0 * 3.0) = 20 (DfaAttackAction.java:92-93).
+    damage: 20,
   });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(5);
+  // 20 -> clusters 5, 5, 5, 5.
+  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(4);
   expect(
     damageEventsFor(events, 'player-1').map((payload) => payload.location),
   ).toEqual(expect.arrayContaining(['left_leg', 'right_leg']));
+  // ceil(65 / 5.0) = 13 back to the attacker (DfaAttackAction.java:85-87).
+  expect(
+    damageEventsFor(events, 'player-1').reduce(
+      (total, payload) => total + payload.damage,
+      0,
+    ),
+  ).toBe(13);
   expect(result.units['player-1'].armor.left_leg).toBeLessThan(
     initialState.units['player-1'].armor.left_leg ?? 0,
   );

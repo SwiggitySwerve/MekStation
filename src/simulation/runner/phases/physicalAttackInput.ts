@@ -1,4 +1,5 @@
 import { IGameState, IHexGrid } from '@/types/gameplay';
+import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
@@ -13,6 +14,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import {
   calculateAttackerMovementModifier,
   calculateTMM,
@@ -102,6 +104,14 @@ export function buildPhysicalAttackInput(options: {
       attackerArmsFlipped: unit.armsFlipped,
       targetUnitType: target.unitType,
       targetIsTripod: target.isTripod,
+      attackerHeight: physicalAttackUnitHeight(unit),
+      targetHeight: physicalAttackUnitHeight(target),
+      targetIsQuad: target.isQuad,
+      targetHitArc: calculateFiringArc(
+        unit.position,
+        target.position,
+        target.facing,
+      ),
       targetPilotingSkill: target.piloting,
       attackerEvading: unit.isEvading,
       attackerLoadingOrUnloadingCargo: unit.isLoadingOrUnloadingCargo,
@@ -155,6 +165,7 @@ export function buildPhysicalAttackInput(options: {
       targetDirectlyBehindFeet: targetDirectlyBehindFeet(unit, target),
       isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
+      targetWaterDepth: physicalAttackWaterDepth(grid, target),
       targetTonnage: DEFAULT_TONNAGE,
       targetProne: target.prone ?? false,
       targetEvading: target.isEvading,

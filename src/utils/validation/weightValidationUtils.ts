@@ -15,6 +15,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { getMechConversionWeight } from '@/types/construction/lamConfig';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
@@ -42,6 +43,7 @@ export interface StructuralWeightParams extends IStructureWeightContext {
   heatSinkCount: number;
   /** Armor tonnage */
   armorTonnage: number;
+  lamType?: string;
 }
 
 /**
@@ -52,7 +54,7 @@ export interface StructuralWeightParams extends IStructureWeightContext {
  * - Gyro weight
  * - Internal structure weight
  * - Cockpit weight
- * - Heat sink weight (first 10 are free)
+ * - Heat sink weight (beyond the engine's weight-free sinks)
  * - Armor weight
  *
  * @param params - Structural weight calculation parameters
@@ -93,10 +95,10 @@ export function calculateStructuralWeight(
   const cockpitDef = getCockpitDefinition(cockpitType as CockpitType);
   const cockpitWeight = cockpitDef?.weight ?? 3;
 
-  // Heat sink weight (first 10 are free)
   const heatSinkWeight = calculateHeatSinkWeight(
     heatSinkCount,
     heatSinkType as HeatSinkType,
+    engineType as EngineType,
   );
 
   // Armor weight
@@ -108,7 +110,8 @@ export function calculateStructuralWeight(
     structureWeight +
     cockpitWeight +
     heatSinkWeight +
-    armorWeight
+    armorWeight +
+    getMechConversionWeight(tonnage, params.configuration, params.lamType)
   );
 }
 
@@ -168,17 +171,23 @@ export function getCockpitWeight(cockpitType: string): number {
 }
 
 /**
- * Calculate heat sink weight (excluding the 10 free heat sinks)
+ * Calculate heat sink weight (excluding the engine's weight-free heat sinks)
  *
  * @param heatSinkCount - Total number of heat sinks
  * @param heatSinkType - Heat sink type string
+ * @param engineType - Engine type string
  * @returns Heat sink weight in tons
  */
 export function getHeatSinkWeight(
   heatSinkCount: number,
   heatSinkType: string,
+  engineType: string,
 ): number {
-  return calculateHeatSinkWeight(heatSinkCount, heatSinkType as HeatSinkType);
+  return calculateHeatSinkWeight(
+    heatSinkCount,
+    heatSinkType as HeatSinkType,
+    engineType as EngineType,
+  );
 }
 
 /**

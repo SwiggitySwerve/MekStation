@@ -9,6 +9,8 @@
 export {
   CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
+  rollClusterParts,
+  countClusterHits,
   type ClusterSize,
   getNearestClusterSize,
   lookupClusterHits,

@@ -73,9 +73,9 @@ const ARMOR_TYPE_VALUES: ReadonlySet<string> = new Set(
   Object.values(ArmorTypeEnum),
 );
 
-const REAR_ARMOR_FIELD_BY_LOCATION: Partial<
+export const REAR_ARMOR_FIELD_BY_LOCATION: Readonly<Partial<
   Record<MechLocation, RearArmorField>
-> = {
+>> = {
   [MechLocation.CENTER_TORSO]: 'centerTorsoRear',
   [MechLocation.LEFT_TORSO]: 'leftTorsoRear',
   [MechLocation.RIGHT_TORSO]: 'rightTorsoRear',

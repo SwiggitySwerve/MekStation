@@ -10,6 +10,7 @@ export interface CritWeaponMountCounts {
 }
 
 let _weaponSlotCache: Map<string, number> | null = null;
+const displayIds = new Map<string, string | null>();
 
 function getWeaponSlotCounts(): Map<string, number> {
   if (_weaponSlotCache) return _weaponSlotCache;
@@ -24,6 +25,14 @@ function getWeaponSlotCounts(): Map<string, number> {
         continue;
       const norm = item.id.toLowerCase().replace(/[^a-z0-9]/g, '');
       _weaponSlotCache.set(norm, item.criticalSlots);
+      if (typeof item.name === 'string') {
+        const name = item.name.trim().toLowerCase();
+        const existing = displayIds.get(name);
+        displayIds.set(
+          name,
+          existing === undefined || existing === item.id ? item.id : null,
+        );
+      }
       const clanNorm = ('clan' + item.id)
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '');
@@ -34,12 +43,20 @@ function getWeaponSlotCounts(): Map<string, number> {
   return _weaponSlotCache;
 }
 
+/** The save writer uses display names. Accept only unambiguous weapon names,
+ * preserving native identifiers and the existing alias precedence. */
+export function criticalWeaponId(name: string): string {
+  if (getEquipmentEntry(name)) return name;
+  getWeaponSlotCounts();
+  return displayIds.get(name.toLowerCase().trim()) ?? name;
+}
+
 function markedWeaponIdentity(name: string): { key: string; slots: number } {
   const clean = name
     .replace(/^\d+-/, '')
     .replace(/\s*\((?:R|T|OMNIPOD)\)/gi, '')
     .trim();
-  const entry = getEquipmentEntry(clean);
+  const entry = getEquipmentEntry(criticalWeaponId(clean));
   let identity = normalizeCritName(
     (entry?.id ?? clean).replace(/-registry$/, '').replace(/^clan-/, ''),
   );

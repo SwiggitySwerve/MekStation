@@ -14,6 +14,8 @@ import type { SlotAssignment } from '@/utils/construction/slotOperations';
 import {
   clearMountedEquipment,
   linkMountedAmmo,
+  removeMountedEquipment,
+  retainMountedEquipment,
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -150,15 +152,14 @@ export function createEquipmentSlice(
       set((state) => {
         const item = state.equipment.find((e) => e.instanceId === instanceId);
         if (!item || isFixedOmniEquipment(state.isOmni, item)) return state;
-        const filteredEquipment = state.equipment.filter(
-          (e) => e.instanceId !== instanceId,
+        const removed = removeMountedEquipment(
+          state,
+          instanceId,
+          (e) => e.instanceId,
         );
-        const updatedEquipment =
-          recalculateTargetingComputers(filteredEquipment);
         return {
-          equipment: updatedEquipment,
-          isModified: true,
-          lastModifiedAt: Date.now(),
+          ...removed,
+          equipment: recalculateTargetingComputers(removed.equipment),
         };
       }),
 
@@ -265,8 +266,10 @@ export function createEquipmentSlice(
 
     clearAllEquipment: () =>
       set((state) => {
-        const equipment = state.equipment.filter(
+        const equipment = retainMountedEquipment(
+          state.equipment,
           (e) => !e.isRemovable || isFixedOmniEquipment(state.isOmni, e),
+          (e) => e.instanceId,
         );
         return equipment.length === state.equipment.length
           ? state

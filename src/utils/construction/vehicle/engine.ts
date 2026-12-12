@@ -17,6 +17,7 @@
 import {
   ENGINE_DEFINITIONS,
   EngineType,
+  isFusionEngineType,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
@@ -37,25 +38,17 @@ import suspensionTable from './suspension.json';
 export const VEHICLE_MAX_ENGINE_RATING = 400;
 
 /**
- * Engine types considered non-fusion for engine classification and motion
- * restrictions (MegaMek 48fcb2f6 Engine.isFusion, Engine.java:361-365).
- * Power-amplifier requirements are decided separately by
- * requiresPowerAmplifiers; fission is exempt there.
+ * Non-fusion engines for engine classification and motion restrictions; the
+ * table is owned by EngineType. Power-amplifier requirements are decided
+ * separately by requiresPowerAmplifiers; fission is exempt there.
  */
-export const NON_FUSION_ENGINE_TYPES: ReadonlySet<VehicleEngineType> = new Set([
-  EngineType.ICE,
-  EngineType.FUEL_CELL,
-  EngineType.FISSION,
-  VehicleOnlyEngineType.NONE,
-  VehicleOnlyEngineType.STEAM,
-  VehicleOnlyEngineType.BATTERY,
-]);
+export { NON_FUSION_ENGINE_TYPES } from '@/types/construction/EngineType';
 
 /**
  * Check if an engine type is fusion-powered
  */
 export function isVehicleFusionEngine(engineType: VehicleEngineType): boolean {
-  return !NON_FUSION_ENGINE_TYPES.has(engineType);
+  return isFusionEngineType(engineType);
 }
 
 /** A single table is consumed by this owner and the Python BLK adapter. */

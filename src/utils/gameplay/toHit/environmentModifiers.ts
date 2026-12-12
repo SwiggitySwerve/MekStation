@@ -49,9 +49,10 @@ export function calculatePartialCoverModifier(
 
 export function calculateHullDownModifier(
   hullDown: boolean,
-  _partialCover: boolean,
+  partialCover: boolean,
 ): IToHitModifierDetail | null {
-  if (!hullDown) {
+  // MegaMek 48fcb2f64, ComputeTerrainMods.java:287-291.
+  if (!hullDown || !partialCover) {
     return null;
   }
 

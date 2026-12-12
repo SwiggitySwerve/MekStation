@@ -342,8 +342,6 @@ export interface IPhysicalAttackCommandPreview {
   readonly selfDamage: number;
   /** Whether a piloting skill roll is required. */
   readonly requiresPSR: boolean;
-  /** Per-leg self damage for DFA-style attacks. */
-  readonly attackerLegDamagePerLeg?: number;
   /** Miss consequence surfaced before commit. */
   readonly onMiss?: 'AttackerFalls' | 'None' | null;
   /** Engine-side physical restriction codes blocking this attack. */

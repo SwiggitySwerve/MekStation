@@ -9,7 +9,6 @@ import {
   type IC3NetworkState,
 } from '@/utils/gameplay/c3Network';
 import {
-  ECM_RADIUS,
   createEmptyEWState,
   resolveC3ECMDisruption,
 } from '@/utils/gameplay/electronicWarfare';
@@ -17,7 +16,6 @@ import {
   calculateFiringArc,
   getTorsoTwistFromSecondaryFacing,
 } from '@/utils/gameplay/firingArc';
-import { hexDistance } from '@/utils/gameplay/hexMath';
 import { isNarcCompatibleMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { IWeapon } from '../../ai/types';
@@ -63,28 +61,10 @@ export function isTargetInAttackerFrontArc(
   );
 }
 
-export function isAttackerStealthArmorActive(
-  attacker: IGameState['units'][string],
-  state: IGameState,
-): boolean {
-  if (
-    attacker.hasStealthArmor !== true ||
-    attacker.shutdown === true ||
-    !state.electronicWarfare
-  ) {
-    return false;
-  }
-
-  return state.electronicWarfare.ecmSuites.some(
-    (suite) =>
-      suite.teamId === attacker.side &&
-      suite.mode === 'ecm' &&
-      suite.operational &&
-      (suite.entityId === attacker.id ||
-        suite.entityId.startsWith(`${attacker.id}:`)) &&
-      hexDistance(attacker.position, suite.position) <= ECM_RADIUS,
-  );
-}
+export {
+  isAttackerStealthArmorActive,
+  isFlightPathAffectedByINarcECM,
+} from '@/utils/gameplay/missileGuidance';
 
 export function iNarcHomingToHitModifier(options: {
   attackerTeamId?: string;
@@ -121,12 +101,6 @@ export function iNarcHaywireToHitModifier(
     value: 1,
     source: 'equipment',
   };
-}
-
-export function isFlightPathAffectedByINarcECM(
-  attacker: IGameState['units'][string] | undefined,
-): boolean {
-  return hasINarcPodType(attacker, 'ecm');
 }
 
 const C3_CRITICAL_LOCATION_BY_CATALOG_LOCATION: Readonly<

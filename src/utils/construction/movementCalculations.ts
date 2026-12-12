@@ -13,6 +13,7 @@ import {
   calculateMaxRunMPWithModifiers,
   type MovementModifiers,
 } from './mechMovement';
+import { roundSupportComponentWeight } from './vehicle/supportRounding';
 
 export { calculateMaxRunMPWithModifiers };
 export type { MovementModifiers };
@@ -131,7 +132,7 @@ export const JUMP_JET_DEFINITIONS: readonly JumpJetDefinition[] = [
     techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.EXPERIMENTAL,
     slotsPerJump: 1,
-    getWeight: (tonnage) => tonnage * 0.025,
+    getWeight: (tonnage) => tonnage * 0.05,
     introductionYear: 3060,
   },
 ] as const;
@@ -163,7 +164,11 @@ export function calculateJumpJetWeight(
     return jumpMP * 0.5;
   }
 
-  return jumpMP * definition.getWeight(tonnage);
+  const weight = jumpMP * definition.getWeight(tonnage);
+  // MiscType.java:684-687 (48fcb2f64). Round the complete variable-size booster once.
+  return jumpJetType === JumpJetType.MECHANICAL
+    ? roundSupportComponentWeight(weight, tonnage, false)
+    : weight;
 }
 
 /**
@@ -220,6 +225,8 @@ export function validateJumpConfiguration(
 
   if (jumpMP < 0) {
     errors.push('Jump MP cannot be negative');
+  } else if (!Number.isInteger(jumpMP)) {
+    errors.push('Jump MP must be a whole number');
   }
 
   const maxJump = getMaxJumpMP(walkMP, jumpJetType);

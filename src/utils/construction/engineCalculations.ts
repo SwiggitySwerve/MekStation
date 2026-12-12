@@ -9,6 +9,8 @@
 import {
   EngineType,
   getEngineDefinition,
+  isFusionEngineType,
+  type VehicleEngineType,
 } from '../../types/construction/EngineType';
 import { roundToHalfTon, ceilToHalfTon } from '../physical/weightUtils';
 
@@ -334,6 +336,23 @@ export function calculateIntegralHeatSinks(
   }
 
   return Math.floor(rating / 25);
+}
+
+/**
+ * Heat sinks an engine carries weight-free: fusion 10, fission 5, fuel cell 1,
+ * every other engine 0. The same count is the construction minimum.
+ * See heatSinkCalculations.RULES.md for the pinned MegaMek citations.
+ *
+ * Support-vehicle engines never provide free sinks; that rule stays with the
+ * support-vehicle weight owner, not here.
+ */
+export function getWeightFreeEngineHeatSinks(
+  engineType: VehicleEngineType,
+): number {
+  if (isFusionEngineType(engineType)) return 10;
+  if (engineType === EngineType.FISSION) return 5;
+  if (engineType === EngineType.FUEL_CELL) return 1;
+  return 0;
 }
 
 /**

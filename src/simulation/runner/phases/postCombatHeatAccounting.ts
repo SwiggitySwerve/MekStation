@@ -1,5 +1,7 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
+import { getEngineCriticalHeat } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
@@ -11,7 +13,11 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
-import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
+import {
+  getGridTerrainHeatEffect,
+  legHeatSinkCapacity,
+  workingHeatSinkCapacity,
+} from '@/utils/gameplay/heat';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';
@@ -20,7 +26,6 @@ import { SeededRandom } from '../../core/SeededRandom';
 import {
   BASE_HEAT_SINKS,
   DEFAULT_COMPONENT_DAMAGE,
-  ENGINE_HEAT_PER_CRITICAL,
 } from '../SimulationRunnerConstants';
 import {
   computeMovementHeat,
@@ -101,6 +106,7 @@ function selectGeneratedHeatSource(options: {
 }
 
 export function computeHeatAccounting(options: {
+  readonly manifest?: CriticalSlotManifest;
   readonly unit: IUnitGameState;
   readonly unitId: string;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
@@ -118,9 +124,23 @@ export function computeHeatAccounting(options: {
   const movementHeat = computeMovementHeat(unit);
 
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
-  const engineHeat = componentDamage.engineHits * ENGINE_HEAT_PER_CRITICAL;
+  const engineHeat = getEngineCriticalHeat(
+    componentDamage.engineHits,
+    unit.shutdown ?? false,
+  );
+  const baseDissipation = workingHeatSinkCapacity(
+    unit.heatSinks ?? BASE_HEAT_SINKS,
+    unit.heatSinkType,
+    componentDamage.heatSinksDestroyed,
+  );
   const terrainHeatEffect = grid
-    ? getGridTerrainHeatEffect(grid, unit.position)
+    ? getGridTerrainHeatEffect(
+        grid,
+        unit.position,
+        baseDissipation,
+        unit.prone,
+        legHeatSinkCapacity(unit, options.manifest),
+      )
     : 0;
   const environmentHeat = Math.max(0, terrainHeatEffect);
   const waterBonus = Math.max(0, -terrainHeatEffect);
@@ -144,13 +164,6 @@ export function computeHeatAccounting(options: {
     previousExternalHeat + externalHeat,
   );
 
-  const heatSinkCount = unit.heatSinks ?? BASE_HEAT_SINKS;
-  const heatSinkRating = unit.heatSinkType === 'double' ? 2 : 1;
-  const heatSinksLost = componentDamage.heatSinksDestroyed ?? 0;
-  const baseDissipation = Math.max(
-    0,
-    (heatSinkCount - heatSinksLost) * heatSinkRating,
-  );
   const dissipation = Math.max(
     0,
     baseDissipation +

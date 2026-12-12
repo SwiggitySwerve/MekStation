@@ -13,6 +13,7 @@ import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
 } from '../src/services/units/handlers/initializeHandlers';
+import { ProtoMechUnitHandler } from '../src/services/units/handlers/ProtoMechUnitHandler';
 import { createSupportRegistryMass } from '../src/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '../src/services/units/handlers/SupportVehicleUnitHandler';
 import {
@@ -28,11 +29,16 @@ import {
 } from '../src/services/units/unitLoaderService';
 import { getUnitTypeRegistry } from '../src/services/units/UnitTypeRegistry';
 import {
+  isProtoMech,
+  type IProtoMech,
+} from '../src/types/unit/PersonnelInterfaces';
+import {
   isSupportVehicle,
   isVTOL,
   type ISupportVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
+import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
 import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
 import { getEquipmentPayloadWeight } from '../src/utils/equipment/equipmentWeightAccounting';
 import {
@@ -50,6 +56,8 @@ export interface ILocalWeights {
   /** A lump the local code cannot split; compared against the sum of its members. */
   groups?: Record<string, { members: readonly string[]; ours: number }>;
   total?: number;
+  /** Final rounded mass, where the family owner reports it separately. */
+  roundedTotal?: number;
   /** Unsupported Java terms, with their local-owner reason; never zero-filled. */
   gaps?: Record<string, string>;
   /** The owner's unresolved inputs, retained verbatim without interpreting names. */
@@ -529,7 +537,7 @@ function captureMechWeights(unit: unknown): ILocalWeights {
       groups: {
         mountedEquipment: {
           members: MECH_LUMP,
-          ours: calc.jumpJetWeight + payload,
+          ours: calc.jumpJetWeight + calc.retainedEquipmentWeight + payload,
         },
       },
       total: calc.totalStructuralWeight + payload,
@@ -545,8 +553,6 @@ const unavailableReason = (unitType: string): string => {
     return 'BattleArmor: computeTrooperMass needs editor-model mounts with massKg; no BLK-source adapter exists on main';
   if (type.includes('infantry'))
     return 'Infantry: no local additive weight seam, and Java marks its additive map unsupported until the W2 export';
-  if (type.includes('proto'))
-    return 'ProtoMech: only a private minimum-weight total (getProtoMinimumWeight); no additive local terms';
   if (/vtol|support/.test(type))
     return `${unitType}: only the Tank handler produces a native weight breakdown (computeNativeTankWeight)`;
   if (/fighter|aero|craft|dropship|jumpship|warship|station/.test(type))
@@ -615,12 +621,10 @@ function captureSupportWeights(unit: ISupportVehicle): ILocalWeights {
       getWeightPowerAmp: weights.powerAmplifiers,
       getWeightCarryingSpace: weights.carryingSpace,
       getFuelTonnage: weights.fuel,
+      getArmoredComponentWeight: weights.armoredComponents,
     },
-    total: weights.total,
-    gaps: {
-      getArmoredComponentWeight:
-        'computeSupportVehicleWeight has no typed armored-component output',
-    },
+    total: weights.exact,
+    roundedTotal: weights.total,
     unresolved: weights.unresolved,
   };
 }
@@ -648,6 +652,39 @@ function captureVTOLWeights(
   };
 }
 
+// TestProtoMek.java:135-177, TestEntity.java:1011-1033 (MegaMek 48fcb2f64).
+// The owner exposes one mount list. Compare it to the remaining additive
+// terms together, without inventing per-category weights or missing zeros.
+function captureProtoWeights(unit: IProtoMech): ILocalWeights {
+  const { core, heatSinks, mounts, exact, total, missingEquipment } =
+    computeProtoWeightBreakdown(unit);
+  const terms: Record<string, number> = {
+    getWeightStructure: core.structure,
+    getWeightControls: core.controls,
+  };
+  if (core.engine !== null) terms.getWeightEngine = core.engine;
+  if (core.armor !== null) terms.getWeightArmor = core.armor;
+  if (heatSinks !== null) terms.getWeightHeatSinks = heatSinks;
+  const result: ILocalWeights = { terms, unresolved: missingEquipment };
+  if (exact === null || total === null) return result;
+  let mounted = 0;
+  for (const mount of mounts) {
+    if (mount.weight === null) return result;
+    mounted += mount.weight;
+  }
+  return {
+    ...result,
+    groups: {
+      mountedEquipment: {
+        members: ['getWeightMisc', ...MECH_LUMP],
+        ours: mounted,
+      },
+    },
+    total: exact,
+    roundedTotal: total,
+  };
+}
+
 function captureBlkWeights(bytes: Buffer): ILocalWeights {
   let stage = 'blk-source-parser';
   try {
@@ -659,6 +696,7 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
     if (!handler) throw new Error(document.unitType);
     if (
+      !(handler instanceof ProtoMechUnitHandler) &&
       !(handler instanceof VehicleUnitHandler) &&
       !(handler instanceof SupportVehicleUnitHandler) &&
       !(handler instanceof VTOLUnitHandler)
@@ -672,6 +710,7 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
       throw new Error(JSON.stringify(unit.error));
     }
     stage = 'blk-weights';
+    if (isProtoMech(unit.data.unit)) return captureProtoWeights(unit.data.unit);
     if (isVTOL(unit.data.unit))
       return captureVTOLWeights(document, unit.data.unit);
     if (isSupportVehicle(unit.data.unit))

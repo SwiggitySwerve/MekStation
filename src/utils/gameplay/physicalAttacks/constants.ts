@@ -1,4 +1,7 @@
-import { CombatLocation } from '@/types/gameplay';
+export {
+  PUNCH_HIT_LOCATION_TABLE as PUNCH_HIT_TABLE,
+  KICK_HIT_LOCATION_TABLE as KICK_HIT_TABLE,
+} from '../hitLocation';
 
 export const PUNCH_DAMAGE_DIVISOR = 10;
 export const CLAW_PUNCH_DAMAGE_DIVISOR = 7;
@@ -44,23 +47,5 @@ export const SWORD_TO_HIT_MODIFIER = -2;
 export const MACE_TO_HIT_MODIFIER = 1;
 export const RETRACTABLE_BLADE_TO_HIT_MODIFIER = -2;
 export const DFA_MISS_PSR_MODIFIER = 4;
-
-export const PUNCH_HIT_TABLE: Readonly<Record<number, CombatLocation>> = {
-  1: 'left_arm',
-  2: 'left_torso',
-  3: 'center_torso',
-  4: 'right_torso',
-  5: 'right_arm',
-  6: 'head',
-};
-
-export const KICK_HIT_TABLE: Readonly<Record<number, CombatLocation>> = {
-  1: 'right_leg',
-  2: 'right_leg',
-  3: 'right_leg',
-  4: 'left_leg',
-  5: 'left_leg',
-  6: 'left_leg',
-};
 
 export const TSM_ACTIVATION_HEAT = 9;

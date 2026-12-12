@@ -106,6 +106,7 @@ export function parseCriticalSlotToken(token: string): {
   readonly isRearMounted: boolean;
   readonly isOmniPodMounted: boolean;
   readonly isArmored: boolean;
+  readonly isTurretMounted: boolean;
   readonly parameters: ICriticalSlotTokenParameters;
 } {
   const rearSuffix = / *[(](?:R|Rear)[)] *$/i;
@@ -114,12 +115,16 @@ export function parseCriticalSlotToken(token: string): {
   // MtfFile.java:952-956,1010-1021: armor, pod, Mek turret, then rear markers.
   const armoredSuffix = /\s*\(ARMORED\)\s*$/i;
   const unarmored = token.replace(armoredSuffix, '');
+  let isTurretMounted = false;
   const mountName = unarmored
     .replace(podSuffix, () => {
       isOmniPodMounted = true;
       return '';
     })
-    .replace(/\s*\(T\)\s*$/i, '');
+    .replace(/\s*\(T\)\s*$/i, () => {
+      isTurretMounted = true;
+      return '';
+    });
   // Java reads variable size before the pod flag (:1005-1013). Keep the
   // established lookup spelling while observing that same pre-size suffix.
   const sizeIndex = unarmored.toUpperCase().indexOf(':SIZE:');
@@ -134,6 +139,7 @@ export function parseCriticalSlotToken(token: string): {
     isRearMounted: rearSuffix.test(mountName),
     isOmniPodMounted,
     isArmored: armoredSuffix.test(token),
+    isTurretMounted,
     parameters: {
       ...(sizeRaw !== undefined
         ? {

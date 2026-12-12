@@ -246,13 +246,15 @@ it('rejects a second movement declaration after the unit is locked', () => {
   const session = setupSessionAtMovement();
   const grid = makeGrid();
   const movementByUnit = capability({ walkMP: 4, runMP: 6 });
+  // Facing North: turning to South (3 MP) and one hex (1 MP) is walk 4; a
+  // further turn would be over it (MegaMek 48fcb2f64 TurnStep.java:77-79).
   const first = applyInteractiveSessionMovement({
     session,
     grid,
     movementByUnit,
     unitId: 'm1',
     to: { q: 0, r: 1 },
-    facing: Facing.Northeast,
+    facing: Facing.South,
     movementType: MovementType.Walk,
   });
 

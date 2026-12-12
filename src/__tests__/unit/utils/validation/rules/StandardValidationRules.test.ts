@@ -6,6 +6,7 @@
  * @spec openspec/specs/validation-rules-master/spec.md
  */
 
+import { EngineType } from '@/types/construction/EngineType';
 import {
   IValidationContext,
   ValidationSeverity,
@@ -181,6 +182,24 @@ describe('StandardValidationRules', () => {
       expect(result.passed).toBe(false);
       expect(result.errors.length).toBeGreaterThan(0);
     });
+
+    // MegaMek 48fcb2f64 TestMek.java:749-755 with Engine.java:480-494.
+    it.each([
+      [EngineType.ICE, 0, true],
+      [EngineType.FISSION, 4, false],
+      [EngineType.FISSION, 5, true],
+      [EngineType.FUEL_CELL, 1, true],
+      [EngineType.XL_IS, 9, false],
+    ])(
+      'takes the minimum from a %s engine (%i sinks)',
+      (type, total, passed) => {
+        const context = createContext({
+          engine: { type, rating: 200 },
+          heatSinks: { total },
+        });
+        expect(MinimumHeatSinksRule.validate(context).passed).toBe(passed);
+      },
+    );
 
     it('should fail when heat sinks are missing', () => {
       const context = createContext({});

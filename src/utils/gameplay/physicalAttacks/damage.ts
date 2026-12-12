@@ -254,59 +254,77 @@ export function calculateBrushOffAttackDamage(
   return calculatePunchDamage(input);
 }
 
+/**
+ * MegaMek 48fcb2f64 `TWRulesPhysical.java:257-266`:
+ * ceil(weight / 10.0 * (hexesMoved - 1)), hexesMoved 0 counted as 1. The
+ * rounding happens once, after the multiply, and the expression keeps
+ * MegaMek's operation order so floating-point results match. The weight is
+ * the raw tonnage: TSM and Melee Specialist do not apply to charges
+ * (only `ClubAttackAction.java:214`, `KickAttackAction.java:134` and
+ * `PunchAttackAction.java:425` add the Melee Specialist bonus).
+ */
 export function calculateChargeDamageToTarget(
   input: IPhysicalAttackInput,
 ): number {
-  const effectiveWeight = getEffectiveWeight(
-    input.attackerTonnage,
-    input.heat ?? 0,
-    input.hasTSM ?? false,
+  const hexesMoved = Math.max(1, input.hexesMoved ?? 0);
+  return Math.ceil(
+    (input.attackerTonnage / CHARGE_DAMAGE_DIVISOR) *
+      (hexesMoved - 1) *
+      chargeWaterFactor(input),
   );
+}
 
-  const hexesMoved = input.hexesMoved ?? 0;
-  const multiplier = Math.max(0, hexesMoved - 1);
-  const damage =
-    Math.ceil(effectiveWeight / CHARGE_DAMAGE_DIVISOR) * multiplier +
-    physicalDamageBonus(input);
-
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+// TWRulesPhysical.java:262-266,291. A standing Mek's torso stays dry at depth one.
+function chargeWaterFactor(input: IPhysicalAttackInput): number {
+  const depth =
+    input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth;
+  const wet = depth === undefined ? input.isUnderwater : depth > 1;
+  return wet ? 0.5 : 1;
 }
 
 export function calculateChargeDamageToAttacker(
   input: IPhysicalAttackInput,
 ): number {
   const targetTonnage = input.targetTonnage ?? 0;
-  const damage = Math.ceil(targetTonnage / CHARGE_DAMAGE_DIVISOR);
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+  return Math.ceil(
+    (targetTonnage / CHARGE_DAMAGE_DIVISOR) * chargeWaterFactor(input),
+  );
 }
 
+/**
+ * MegaMek 48fcb2f64 `DfaAttackAction.java:92-97`:
+ * ceil(weight / 10.0 * 3.0), then talons (int)(damage * 1.5). The weight is
+ * the raw tonnage: TSM and Melee Specialist do not apply to DFA.
+ */
 export function calculateDFADamageToTarget(
   input: IPhysicalAttackInput,
 ): number {
-  const effectiveWeight = getEffectiveWeight(
-    input.attackerTonnage,
-    input.heat ?? 0,
-    input.hasTSM ?? false,
+  let damage = Math.ceil(
+    (input.attackerTonnage / DFA_TARGET_DAMAGE_DIVISOR) * DFA_DAMAGE_MULTIPLIER,
   );
-
-  let damage =
-    Math.ceil(effectiveWeight / DFA_TARGET_DAMAGE_DIVISOR) *
-    DFA_DAMAGE_MULTIPLIER;
   if (dfaHasWorkingTalons(input)) {
     damage = Math.trunc(damage * 1.5);
   }
-  damage += physicalDamageBonus(input);
-
-  return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
+  // TWGameManager.java:16942-16945 checks the target after DFA rounding.
+  const depth =
+    input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth;
+  const submerged =
+    depth === undefined
+      ? input.isUnderwater
+      : depth > (input.targetProne ? 0 : (input.targetHeight ?? 1));
+  return submerged ? Math.ceil(damage / 2) : damage;
 }
 
+/**
+ * Total damage a successful DFA deals back to the attacker, the one owner of
+ * that figure. MegaMek 48fcb2f64 `DfaAttackAction.java:85-87`:
+ * ceil(weight / 5.0); `TWGameManager.java:17199-17205` applies it in 5-point
+ * clusters, each rolled on the kick table.
+ */
 export function calculateDFADamageToAttacker(
   input: IPhysicalAttackInput,
 ): number {
-  const totalDamage = Math.ceil(
-    input.attackerTonnage / DFA_ATTACKER_DAMAGE_DIVISOR,
-  );
-  return Math.ceil(totalDamage / 2);
+  return Math.ceil(input.attackerTonnage / DFA_ATTACKER_DAMAGE_DIVISOR);
 }
 
 export function calculateHatchetDamage(input: IPhysicalAttackInput): number {

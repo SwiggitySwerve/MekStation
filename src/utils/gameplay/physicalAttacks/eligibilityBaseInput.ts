@@ -3,6 +3,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 import type { IEligibilityContext } from './eligibilityContext';
 
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
+import { physicalAttackUnitHeight } from './elevation';
 import {
   type IPhysicalAttackInput,
   isPhysicalAirborneVtolOrWigeTarget,
@@ -178,6 +179,8 @@ export function buildEligibilityBaseInput(options: {
   const baseInput = {
     attackerId: attacker.id,
     targetId: target.id,
+    attackerHeight: physicalAttackUnitHeight(attacker),
+    targetHeight: physicalAttackUnitHeight(target),
     attackerTonnage: context.attackerTonnage,
     pilotingSkill: context.attackerPilotingSkill,
     componentDamage,

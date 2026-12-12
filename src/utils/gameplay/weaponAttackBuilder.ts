@@ -73,8 +73,16 @@ export function buildWeaponAttack(
     );
     return null;
   }
+  const guidance = wData.hasArtemisIV
+    ? 'artemis-iv'
+    : wData.hasPrototypeArtemisIV
+      ? 'prototype-artemis-iv'
+      : wData.hasArtemisV
+        ? 'artemis-v'
+        : undefined;
   return {
     weaponId: wData.id,
+    ...(guidance ? { guidance } : {}),
     weaponName: wData.name,
     mode: resolveWeaponFireMode(wData.id, weaponModesByWeaponId?.[wData.id]),
     mountingArc: wData.mountingArc,

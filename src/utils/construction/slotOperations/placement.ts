@@ -22,8 +22,9 @@ export { getSlotParts } from './parts';
 export function hasAssignedCriticalSlots(
   item: IMountedEquipmentInstance,
 ): boolean {
-  if (!item.location) return false;
+  // MegaMek 48fcb2f64 TestMek.java:495-502 accepts LOC_NONE for zero slots.
   if (item.criticalSlots === 0) return true;
+  if (!item.location) return false;
   const parts = getSlotParts(item);
   return (
     parts.reduce((total, part) => total + part.slots.length, 0) ===
@@ -100,7 +101,8 @@ export function getEquipmentSlotIssues(
   };
   for (const item of equipment) {
     if (!item.location) {
-      add(item, `${item.name} needs a location.`);
+      if (!hasAssignedCriticalSlots(item))
+        add(item, `${item.name} needs a location.`);
       continue;
     }
     const location = item.location as MechLocation;

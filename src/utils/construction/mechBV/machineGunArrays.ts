@@ -5,7 +5,11 @@ import {
   normalizeCritName,
   toMechLoc,
 } from '../../../../scripts/validate-bv-normalizers';
-import { getMachineGunArrayBVGroup } from '../battleValueAmmo';
+import {
+  catalogMachineGunKey,
+  getMachineGunArrayBVGroup,
+  getNativeAmmoBVGroup,
+} from '../battleValueAmmo';
 import {
   linkMachineGunArrayBVWeapons,
   type IMachineGunArrayBVWeapon,
@@ -82,14 +86,22 @@ export function applyMechMachineGunArrays(
   weapons: WeaponEntry[],
 ): void {
   const guns: IMachineGunArrayBVWeapon<string>[] = weapons.map((w) => {
-    const policy = COMPATIBILITY_GROUPS.find((p) =>
-      p.guns.includes(w.name.replace(/^\d+-/, '')),
-    );
+    const rawId = w.name.replace(/^\d+-/, '');
+    const policy = COMPATIBILITY_GROUPS.find((p) => p.guns.includes(rawId));
+    // Saved mounts carry exact catalog record IDs (`clan-machine-gun`). Their
+    // rack is the native ammo group of the ID, else of the catalog name, as
+    // in aerospaceBVArcs. MekFileParser.java:909-910 (48fcb2f64) links any
+    // F_MG gun of the array's rack size, whatever its tech base.
+    const gun = policy ? undefined : catalogMachineGunKey(rawId);
     return {
       location: w.location.split(',')[0].toUpperCase(),
       baseBV: w.bv,
       bv: w.bv,
-      ammoGroup: policy ? getMachineGunArrayBVGroup(policy.typeId) : undefined,
+      ammoGroup: policy
+        ? getMachineGunArrayBVGroup(policy.typeId)
+        : gun
+          ? getNativeAmmoBVGroup(gun)
+          : undefined,
     };
   });
   const arrays: IMechArrayMount[] = [];

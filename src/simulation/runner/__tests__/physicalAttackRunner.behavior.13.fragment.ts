@@ -211,7 +211,8 @@ it('applies represented minefield fallout when domino displacement enters mined 
       hexes: minedHexes,
     },
     {
-      random: scriptedD6Random(Array.from({ length: 24 }, () => 6)),
+      // Allow for 2d6 per normal charge location before the minefield check.
+      random: scriptedD6Random(Array.from({ length: 48 }, () => 6)),
     },
   );
   const dominoTailDamageEvents = events.filter(

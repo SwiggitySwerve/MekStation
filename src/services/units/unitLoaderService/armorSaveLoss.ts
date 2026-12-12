@@ -1,3 +1,7 @@
+import {
+  keepSourceValue,
+  type IMechBVContext,
+} from '@/services/construction/editableMechProjection';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import armorCodes from '@/types/formats/blk-armor-codes.json';
 
@@ -37,30 +41,45 @@ const patchworkConsequence = {
   },
 } as const;
 
-/** A read-only warning about the existing mapper fallback, never a save fix. */
-export function getArmorSaveLoss(
+export type IReadOnlyArmor = Pick<IArmorSaveLoss, 'sourceType' | 'locations'>;
+
+/** A catalog refresh can describe a legacy draft but cannot change the data its writer uses. */
+export function getArmorSaveDiagnostics(
   source: IRawSerializedUnit | undefined,
   armorType: ArmorTypeEnum,
-): IArmorSaveLoss | undefined {
+  context?: IMechBVContext,
+): { armorSaveLoss?: IArmorSaveLoss; readOnlyArmor?: IReadOnlyArmor } {
   const armor = source?.armor;
   if (!source || !armor?.type || armorType !== ArmorTypeEnum.STANDARD)
-    return undefined;
+    return {};
   // The mapper's own resolver owns every native/alias support decision. Do not
   // compare wire spellings or maintain another list of unsupported armor types.
   if (resolveArmorType(armor.type, mapTechBase(source.techBase)) !== undefined)
-    return undefined;
+    return {};
   const names: Readonly<Record<string, string>> = armorCodes;
+  const locations = Object.entries(armor.typeByLocation ?? {}).map(
+    ([location, code]) => ({
+      location: mapMechLocation(location) ?? location,
+      type: names[String(code)] ?? `Armor code ${code}`,
+    }),
+  );
+  if (
+    keepSourceValue(
+      armorType,
+      context?.types.armorType,
+      context?.source.armor?.type,
+      undefined,
+    ) === armor.type
+  )
+    return { readOnlyArmor: { sourceType: armor.type, locations } };
   return {
-    sourceType: armor.type,
-    message: `Armor type ${armor.type} is not kept; this design is shown and will be saved with ${ArmorTypeEnum.STANDARD} armor, so its displayed weight and BV may differ from the original.`,
-    locations: Object.entries(armor.typeByLocation ?? {}).map(
-      ([location, code]) => ({
-        location: mapMechLocation(location) ?? location,
-        type: names[String(code)] ?? `Armor code ${code}`,
-      }),
-    ),
-    ...(armor.type === 'PATCHWORK'
-      ? patchworkConsequence
-      : { consequence: 'Effect on the unit not established.' }),
+    armorSaveLoss: {
+      sourceType: armor.type,
+      message: `This draft cannot retain ${armor.type} armor. Saving will replace it with ${ArmorTypeEnum.STANDARD} armor. Displayed weight and BV may differ from the original.`,
+      locations,
+      ...(armor.type === 'PATCHWORK'
+        ? patchworkConsequence
+        : { consequence: 'Effect on the unit not established.' }),
+    },
   };
 }

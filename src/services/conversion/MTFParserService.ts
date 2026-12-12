@@ -35,6 +35,7 @@ import {
   parseWeaponQuirks,
   parseWeapons,
 } from './MTFParserHelpers';
+import { parseUnlocatedEquipment } from './MTFVocabulary';
 
 /** Why a source component did not become its own identity. Saved with the
  * unit in `mtfSource.diagnostics`, so the fact survives save and reopen. */
@@ -226,7 +227,10 @@ export class MTFParserService {
 
       const extendedUnit = {
         ...unit,
-        equipment: appendSourceWeapons(unit, warnings),
+        equipment: [
+          ...appendSourceWeapons(unit, warnings),
+          ...parseUnlocatedEquipment(trimmedLines),
+        ],
         mtfSource: {
           text: mtfContent,
           configuration: header.config,

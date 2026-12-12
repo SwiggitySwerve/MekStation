@@ -155,8 +155,8 @@ describe('movementCalculations', () => {
       expect(calculateJumpJetWeight(90, 3, JumpJetType.IMPROVED)).toBe(12); // 3 × 4.0t
 
       expect(calculateJumpJetWeight(60, 4, JumpJetType.MECHANICAL)).toBeCloseTo(
-        6,
-      ); // 4 × (60 × 0.025)
+        12,
+      ); // MiscType.java:684-687 (48fcb2f64), 60 × 4 × 0.05.
       expect(calculateJumpJetWeight(45, 2, 'Unknown' as JumpJetType)).toBe(1); // default 0.5t per jump
     });
 

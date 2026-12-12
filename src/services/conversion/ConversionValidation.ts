@@ -7,8 +7,13 @@
  * @spec unit-json.plan.md
  */
 
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
+import { TechBase } from '@/types/enums/TechBase';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { calculateWalkMP } from '@/utils/construction/engineCalculations';
+import {
+  calculateWalkMP,
+  getWeightFreeEngineHeatSinks,
+} from '@/utils/construction/engineCalculations';
 
 // ============================================================================
 // VALIDATION TYPES
@@ -154,14 +159,18 @@ export function validateConvertedUnit(
     });
   }
 
-  // Validate heat sinks
-  if (unit.heatSinks.count < 10) {
+  // Validate heat sinks: the minimum is the engine's weight-free count.
+  // Tech base only selects IS/Clan XL, which share the fusion allowance.
+  const minimumHeatSinks = getWeightFreeEngineHeatSinks(
+    mapEngineType(unit.engine.type, unit.techBase as TechBase),
+  );
+  if (unit.heatSinks.count < minimumHeatSinks) {
     warnings.push({
       code: 'INSUFFICIENT_HEAT_SINKS',
-      message: `Mech has ${unit.heatSinks.count} heat sinks, minimum is 10`,
+      message: `Mech has ${unit.heatSinks.count} heat sinks, minimum is ${minimumHeatSinks}`,
       severity: ConversionValidationSeverity.Warning,
       field: 'heatSinks.count',
-      expected: 10,
+      expected: minimumHeatSinks,
       actual: unit.heatSinks.count,
     });
   }

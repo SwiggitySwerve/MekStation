@@ -103,17 +103,61 @@ function CriticalSlotEntriesNotice({
   );
 }
 
+/** Loader-listed source cells a save keeps unchanged; information, never a loss. */
+function SourcePlacementsNotice({
+  placements,
+}: {
+  readonly placements?: readonly IUnrecoveredCriticalSlot[];
+}): ReactElement | null {
+  if (!placements?.length) return null;
+  return (
+    <section
+      role="note"
+      aria-label="Source placements kept read-only"
+      className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
+    >
+      <p className="font-medium">
+        The editor cannot change these source critical-slot placements. Saving
+        keeps each one in its original slot.
+      </p>
+      <p className="text-text-theme-secondary mt-1">
+        Slot numbers are zero-based.
+      </p>
+      <ul
+        aria-label="Read-only source placements"
+        className="mt-2 list-disc pl-5 break-words"
+      >
+        {placements.map(({ text, location, slot }) => (
+          <li key={`${location}:${slot}`}>
+            {text} — {location} [{slot}]
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Mounted once in the editor's existing diagnostics area, on every tab. */
 export function EditorLoadDiagnostics(): ReactElement {
-  const { entries, isRefreshing, source, armorSaveLoss } =
-    useUnitLoadDiagnostics();
+  const {
+    entries,
+    isRefreshing,
+    source,
+    armorSaveLoss,
+    readOnlyArmor,
+    sourceOnlySlots,
+  } = useUnitLoadDiagnostics();
   return (
-    <UnrecoveredCriticalSlotsNotice
-      entries={entries}
-      source={source}
-      armorSaveLoss={armorSaveLoss}
-      unknown={entries === undefined}
-      checking={isRefreshing}
-    />
+    <>
+      <UnrecoveredCriticalSlotsNotice
+        entries={entries}
+        source={source}
+        armorSaveLoss={armorSaveLoss}
+        unknown={entries === undefined}
+        checking={isRefreshing}
+      />
+      <ArmorSaveLossNotice kept={readOnlyArmor} />
+      <SourcePlacementsNotice placements={sourceOnlySlots} />
+    </>
   );
 }

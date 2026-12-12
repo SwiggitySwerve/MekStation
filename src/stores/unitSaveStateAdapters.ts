@@ -215,7 +215,11 @@ export function getEditorLibraryFingerprint(editor: UnitSaveEditor): string {
       ? serializeCustomVehicleState(normalized.state, identity)
       : normalized.store === 'aerospace'
         ? serializeCustomAerospaceState(normalized.state, identity)
-        : serializeCustomSmallUnitState(normalized.state, identity);
+        : serializeCustomSmallUnitState(
+            normalized.state,
+            identity,
+            'fingerprint',
+          );
   return stringifyUnitSaveFingerprint({
     ...data,
     id: '',

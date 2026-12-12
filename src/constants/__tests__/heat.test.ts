@@ -273,8 +273,22 @@ describe('getAmmoExplosionTN', () => {
     expect(getAmmoExplosionTN(29)).toBe(8);
   });
 
-  it('should return Infinity at heat 30+ (auto-explode)', () => {
-    expect(getAmmoExplosionTN(30)).toBe(Infinity);
+  // MegaMek 48fcb2f64 HeatResolver.java:805-806 — standard scale rolls
+  // against 8 at 30+ (no automatic explosion).
+  it('should still roll against 8 at heat 30+ on the standard scale', () => {
+    expect(getAmmoExplosionTN(30)).toBe(8);
+    expect(getAmmoExplosionTN(50)).toBe(8);
+  });
+
+  // HeatResolver.java:807-811 — MaxTech/TacOps heat adds +2 at 35, 40, 45.
+  it('adds +2 at heat 35, 40 and 45 on the MaxTech heat scale', () => {
+    expect(getAmmoExplosionTN(34, 0, true)).toBe(8);
+    expect(getAmmoExplosionTN(35, 0, true)).toBe(10);
+    expect(getAmmoExplosionTN(39, 0, true)).toBe(10);
+    expect(getAmmoExplosionTN(40, 0, true)).toBe(12);
+    expect(getAmmoExplosionTN(45, 0, true)).toBe(14);
+    expect(getAmmoExplosionTN(45, -1, true)).toBe(13);
+    expect(getAmmoExplosionTN(18, 0, true)).toBe(0);
   });
 });
 

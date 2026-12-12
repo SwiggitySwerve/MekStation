@@ -8,7 +8,7 @@
  * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
  */
 
-import { lookupClusterHits } from '../clusterWeapons';
+import { countClusterHits, rollClusterParts } from '../clusterWeapons';
 import { type DiceRoller } from '../diceTypes';
 import { IAMSResult, ITargetStatusFlags } from './types';
 
@@ -62,7 +62,12 @@ export function resolveAMS(
   const clusterRoll = roll.total;
   const clusterModifier = -4;
   const modifiedClusterRoll = Math.max(2, clusterRoll + clusterModifier);
-  const hitsRemaining = lookupClusterHits(modifiedClusterRoll, rackSize);
+  const hitsRemaining = countClusterHits(
+    rollClusterParts(rackSize, (index) =>
+      index === 0 ? clusterRoll : diceRoller().total,
+    ),
+    clusterModifier,
+  );
   const hitsReduced = Math.max(0, incomingHits - hitsRemaining);
 
   return {

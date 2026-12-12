@@ -114,11 +114,6 @@ export interface IPhysicalAttackSelfRisk {
    */
   readonly damageToAttacker: number;
   /**
-   * Per-leg damage for attacks that split damage between legs (DFA).
-   * `0` when the attack type doesn't inflict leg damage.
-   */
-  readonly legDamagePerLeg: number;
-  /**
    * Piloting-skill-roll trigger surfaced to the UI. `null` when the
    * attack imposes no PSR on the attacker.
    */

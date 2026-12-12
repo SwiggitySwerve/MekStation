@@ -151,7 +151,8 @@ it('applies charge target clusters, attacker self-damage, and both PSRs', () => 
     roll: 8,
     toHitNumber: 7,
     hit: true,
-    damage: 28,
+    // 65 t after 5 hexes: ceil(65 / 10.0 * 4) = 26 (TWRulesPhysical.java:257-266).
+    damage: 26,
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(6);
   expect(damageEventsFor(events, 'player-1').length).toBeGreaterThan(0);

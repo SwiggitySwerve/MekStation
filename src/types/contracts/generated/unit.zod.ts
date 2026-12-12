@@ -732,8 +732,10 @@ export const UnitContract = z
                 size: z.never().optional(),
                 isRearMounted: z
                   .boolean()
-                  .describe('Whether weapon is rear-facing')
-                  .default(false),
+                  .describe(
+                    'Explicit weapon facing. If omitted, use the matching critical slot rear marker.',
+                  )
+                  .optional(),
                 linkedAmmo: z
                   .string()
                   .describe('Linked ammunition ID')
@@ -1295,8 +1297,10 @@ export const UnitContract = z
                 size: z.number().gte(0).optional(),
                 isRearMounted: z
                   .boolean()
-                  .describe('Whether weapon is rear-facing')
-                  .default(false),
+                  .describe(
+                    'Explicit weapon facing. If omitted, use the matching critical slot rear marker.',
+                  )
+                  .optional(),
                 linkedAmmo: z
                   .string()
                   .describe('Linked ammunition ID')

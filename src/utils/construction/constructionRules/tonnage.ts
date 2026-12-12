@@ -10,13 +10,23 @@ import {
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
+import { getMechConversionWeight } from '@/types/construction/lamConfig';
 
 import type { ConstructionStepResult, MechBuildConfig } from './types';
 
 import { calculateArmorWeight } from '../armorCalculations';
-import { calculateEngineWeight } from '../engineCalculations';
+import {
+  calculateEngineWeight,
+  calculateRatedWalkMP,
+} from '../engineCalculations';
 import { calculateGyroWeight } from '../gyroCalculations';
 import { calculateHeatSinkWeight } from '../heatSinkCalculations';
+import {
+  calculateJumpJetWeight,
+  calculateJumpJetSlots,
+  JumpJetType,
+  validateJumpConfiguration,
+} from '../movementCalculations';
 import { calculateStructureWeight } from '../structureCalculations';
 
 /**
@@ -126,9 +136,38 @@ export function calculateArmor(
   };
 }
 
-/**
- * Calculate total weight of structural components
- */
+/** Campaign builds describe jets and conversion gear. Legacy entries omit the
+ * subtypes and use the same standard equipment defaults as the refit editor. */
+export function calculateMovementEquipment(
+  config: MechBuildConfig,
+): ConstructionStepResult {
+  const {
+    tonnage,
+    jumpMP,
+    configuration,
+    lamType,
+    jumpJetType = JumpJetType.STANDARD,
+  } = config;
+  const walkMP = calculateRatedWalkMP(
+    config.engineRating,
+    tonnage,
+    config.cockpitType,
+  );
+  const validation = validateJumpConfiguration(walkMP, jumpMP, jumpJetType);
+  const installed = Number.isInteger(jumpMP) && jumpMP > 0 ? jumpMP : 0;
+  return {
+    step: 8,
+    name: 'Movement equipment',
+    weight:
+      getMechConversionWeight(tonnage, configuration, lamType) +
+      calculateJumpJetWeight(tonnage, installed, jumpJetType),
+    criticalSlots: calculateJumpJetSlots(installed, jumpJetType),
+    ...validation,
+    warnings: [],
+  };
+}
+
+/** Calculate total weight of structural components. */
 export function calculateStructuralWeight(config: MechBuildConfig): number {
   const structureWeight = calculateStructureWeight(
     config.tonnage,
@@ -142,10 +181,10 @@ export function calculateStructuralWeight(config: MechBuildConfig): number {
   const gyroWeight = calculateGyroWeight(config.engineRating, config.gyroType);
   const cockpitWeight = getCockpitDefinition(config.cockpitType)?.weight ?? 3;
 
-  // First 10 heat sinks are weight-free per BattleTech rules
   const heatSinkWeight = calculateHeatSinkWeight(
     config.totalHeatSinks,
     config.heatSinkType,
+    config.engineType,
   );
 
   const armorWeight = calculateArmorWeight(
@@ -159,7 +198,8 @@ export function calculateStructuralWeight(config: MechBuildConfig): number {
     gyroWeight +
     cockpitWeight +
     heatSinkWeight +
-    armorWeight
+    armorWeight +
+    calculateMovementEquipment(config).weight
   );
 }
 

@@ -855,7 +855,8 @@ subtracts `Engine.getWeightFreeEngineHeatSinks` (Engine.java:480-493) from the
 heat-neutral requirement (TestEntity.java:945-984) and clamps at zero. The
 allowance is 10 for every fusion-class engine (Fusion, XL, Light, XXL, Compact,
 Large and the Clan variants), 5 for fission, 1 for fuel cell, and 0 for ICE or
-no engine. `weightComposition.ts` matches this table, and a Java sweep over all
+no engine. `weightComposition.ts` reads this table from
+`getWeightFreeEngineHeatSinks` (see `../heatSinkCalculations.RULES.md`), and a Java sweep over all
 1,444 mobile corpus vehicles found no disagreement on count or mass for the
 1,150 vehicles that have a complete combat weight. `heatSinkEngines.pinned.test.ts`
 pins one real row per engine family, the clamp, non-patchwork stealth (+10),
@@ -1142,25 +1143,24 @@ although the catalog weight already equals the Java tonnage for 20 of the 21
 weapon ids the corpus mounts; that guard is removed. Eighteen small support
 sources become exactly Java (193 to 211 of 227 totals equal), none moves away.
 
-Three things stay reported rather than guessed:
+`smallSupportWeapons.ts` gives the source handler and editor the same equipment
+identity and clip mass rules. On support vehicles under 5 t, the native
+`Machine Gun (Light)` and its converted slug resolve to the infantry registry
+entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). The generic alias
+keeps its battle-armor meaning. Explicit battle-armor IDs remain unresolved in
+the support handler.
 
-- **Clip ammunition.** A small vehicle's weapon beyond its first clip adds
-  `nextKg((size - 1) x InfantryWeapon.getAmmoWeight())`
-  (`TestSupportVehicle.java:980-988`). The ammunition weight is a Java constant
-  the catalog does not carry (Java: Auto-Rifle 0.00048 t, Support Laser 0.003 t).
-  A small-vehicle weapon with `:SIZE:` above 1 is reported unresolved, three
-  sources: Limpet Half-Track and Rock Rover RRV and RRV (Speed). Needs a catalog
-  field (catalog lane).
-- **Misidentified weapon.** `Machine Gun (Light)(PT)` reaches the battle-armor
-  `balightmg` (0.075 t) through the shared native name `Machine Gun (Light)`,
-  where Java loads the infantry support gun (`machine-gun-light-registry`,
-  0.007 t). A weapon whose catalog `allowedUnitTypes` names neither
-  "Support Vehicle" nor "Infantry" is not a support-vehicle weapon, so it is
-  reported, not charged. Across all 317 weapon mounts of the 227 support sources
-  this flags exactly that one mount type (Ibex RV Militarized MG). The identity
-  itself is routed by `registry-routing.json` (`techRoutes`) and the protected
-  alias `Machine Gun (Light)`, which are catalog data.
-- **Pintle and sponson mechanisms, ladders, dumpers, manipulators** are d3 and d4.
+For each infantry weapon the first clip is included. Charge
+`nextKg((size - 1) × ammoWeight)` for additional clips, then sum the rounded
+amounts (`TestSupportVehicle.java:858–866,980–988`, `RoundWeight.java:58,119–120`).
+Clip mass stays outside the basis for fire controls and turret mechanisms.
+The pinned weights in tons per clip are 0.00048 for the auto-rifle
+(`InfantryRifleAutoRifleWeapon.java:80`), 0.003 for the support laser
+(`InfantrySupportLaserWeapon.java:77`) and 0.002 for the light machine gun
+(`InfantrySupportMGLightWeapon.java:77`). Additional clips without a verified
+weight remain unresolved. The Limpet's two size-10 mounts each add 5 kg.
+The Rock Rover adds another 3 kg for a size-2 support laser. The Speed variant
+only carries the laser and adds 3 kg.
 
 `MiscType.java:707-711`: an Omni support chassis carries a fixed fire-control mass
 (`baseChassisFireConWeight`) that wins over the 5% or 10% of weapon mass when
@@ -1210,8 +1210,8 @@ the editor owner.
 A mechanism whose weapons or payload have an unresolved mass is itself
 unresolved, never charged as if they weighed nothing. A mount the catalog cannot
 identify counts as a possible pintle weapon (unidentified ammunition does not).
-The Ibex RV (Militarized MG) pintles therefore stay unresolved while its
-battle-armor gun misidentification stands (Java 0.001 t each).
+The Ibex RV (Militarized MG) carries two 0.007 t infantry weapons. Its two
+pintles weigh 0.001 t each.
 
 Verified against the pinned verifier (`supportMechanisms.pinned.{json,test.ts}`):
 Apocalypse World Rover, Heavy Combat ATV, Ibex RV (Militarized LDGR) and Outrider
@@ -1221,9 +1221,8 @@ the 0.25 t `mga` entry where Java's ISMGA weighs 0.5 t, which left its total 0.5
 short until the "Decorated array weight token" section below; the row now equals
 Java at 200 t.
 
-Not modelled: the sponson Omni branch has no corpus source and the support unit
-does not expose `isOmni`; clip ammunition mass and the `Machine Gun (Light)`
-identity stay as listed in the small-vehicle section above.
+The sponson Omni branch remains unmodelled. It has no corpus source and the
+support unit does not expose `isOmni`.
 
 ## Decorated array weight token (pinned)
 

@@ -10,6 +10,8 @@
 import { RulesLevel } from '../enums/RulesLevel';
 import { TechBase } from '../enums/TechBase';
 
+export const TSM_EQUIPMENT_ID = 'tsm';
+
 /**
  * Movement enhancement type enumeration
  */
@@ -78,7 +80,9 @@ export const MOVEMENT_ENHANCEMENT_DEFINITIONS: readonly MovementEnhancementDefin
       rulesLevel: RulesLevel.STANDARD,
       activeMultiplier: 1.5, // +2 walk MP when activated
       exclusions: [MovementEnhancementType.MASC], // Incompatible with MASC
-      introductionYear: 3050,
+      // MegaMek 48fcb2f64 MiscType.java:10059-10060, TechAdvancement.java:95,
+      // 691-698,720-731. The approximate 3028 prototype precedes production.
+      introductionYear: 3023,
     },
     {
       type: MovementEnhancementType.PARTIAL_WING,
@@ -98,6 +102,16 @@ export function getMovementEnhancementDefinition(
   type: MovementEnhancementType,
 ): MovementEnhancementDefinition | undefined {
   return MOVEMENT_ENHANCEMENT_DEFINITIONS.find((def) => def.type === type);
+}
+
+/** Only return verified prototype dates. Other mounts use the live catalog. */
+export function getEnhancementPrototypeYear(
+  equipmentId: string,
+  techBase: TechBase,
+): number | undefined {
+  if (equipmentId !== TSM_EQUIPMENT_ID) return undefined;
+  const tsm = getMovementEnhancementDefinition(MovementEnhancementType.TSM);
+  return tsm?.techBase === techBase ? tsm.introductionYear : undefined;
 }
 
 /**

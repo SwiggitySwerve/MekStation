@@ -1,45 +1,40 @@
+/** Calculations shared by the construction and validation services. */
+import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
+import {
+  mapArmorAllocation,
+  mapArmorType,
+} from '@/services/units/unitLoaderService/componentMappers';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
-/**
- * Calculation Service - Calculation Logic
- *
- * Complex calculation methods extracted from CalculationService.
- */
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 
 import { IEditableMech } from './editableMech.types';
 
-/**
- * Calculate total armor points from allocation
- */
-export function calculateTotalArmorPoints(mech: IEditableMech): number {
+function currentAllocation(mech: IEditableMech) {
   const a = mech.armorAllocation;
-  const core =
-    a.head +
-    a.centerTorso +
-    a.centerTorsoRear +
-    a.leftTorso +
-    a.leftTorsoRear +
-    a.rightTorso +
-    a.rightTorsoRear;
-  if (
-    mech.configuration === MechConfiguration.QUAD ||
-    mech.configuration === MechConfiguration.QUADVEE
-  ) {
-    return (
-      core +
-      (a.frontLeftLeg ?? 0) +
-      (a.frontRightLeg ?? 0) +
-      (a.rearLeftLeg ?? 0) +
-      (a.rearRightLeg ?? 0)
-    );
-  }
-  return (
-    core +
-    a.leftArm +
-    a.rightArm +
-    a.leftLeg +
-    a.rightLeg +
-    (mech.configuration === MechConfiguration.TRIPOD ? (a.centerLeg ?? 0) : 0)
+  return mapArmorAllocation({
+    ...a,
+    centerTorso: { front: a.centerTorso, rear: a.centerTorsoRear },
+    leftTorso: { front: a.leftTorso, rear: a.leftTorsoRear },
+    rightTorso: { front: a.rightTorso, rear: a.rightTorsoRear },
+  });
+}
+
+export function calculateTotalArmorPoints(mech: IEditableMech): number {
+  return getTotalAllocatedArmor(currentAllocation(mech), mech.configuration);
+}
+
+/** Use the current points, even while the material comes from the original grid. */
+export function calculateEditableArmorWeight(mech: IEditableMech): number {
+  const source =
+    mech.armorType === mech.bvContext?.types.armorType
+      ? mech.bvContext?.source
+      : undefined;
+  return calculateArmorTonnage(
+    currentAllocation(mech),
+    mapArmorType(mech.armorType, mech.techBase),
+    mech.configuration,
+    source?.armor ?? { type: mech.armorType },
+    source?.criticalSlots,
   );
 }
 

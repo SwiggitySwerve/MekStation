@@ -12,6 +12,7 @@ import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.jso
 import {
   IVariableFormulas,
   fixed,
+  max,
   ceilDivide,
   roundDivide,
   multiply,
@@ -74,7 +75,8 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
    * Examples: 85t → 4 tons (4.25 rounds to 4), 90t → 5 tons (4.5 rounds to 5)
    */
   'masc-is': {
-    weight: roundDivide('tonnage', 20),
+    // MegaMek 48fcb2f64 MiscType.java:542. Both technologies have a one-ton floor.
+    weight: max(fixed(1), roundDivide('tonnage', 20)),
     criticalSlots: equalsWeight(),
     cost: multiply('tonnage', 1000),
     requiredContext: ['tonnage'],
@@ -89,7 +91,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
    * Examples: 75t → 3 tons, 100t → 4 tons
    */
   'masc-clan': {
-    weight: roundDivide('tonnage', 25),
+    weight: max(fixed(1), roundDivide('tonnage', 25)),
     criticalSlots: equalsWeight(),
     cost: multiply('tonnage', 1000),
     requiredContext: ['tonnage'],

@@ -34,7 +34,6 @@ function buildSelfRisk(
     case 'charge':
       return {
         damageToAttacker: damage.attackerDamage,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: {
           trigger: 'ChargeCompleted',
           required: true,
@@ -44,7 +43,6 @@ function buildSelfRisk(
     case 'dfa':
       return {
         damageToAttacker: damage.attackerDamage,
-        legDamagePerLeg: damage.attackerLegDamagePerLeg,
         pilotingSkillRoll: {
           trigger: 'DFACompleted',
           required: true,
@@ -54,7 +52,6 @@ function buildSelfRisk(
     case 'kick':
       return {
         damageToAttacker: 0,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: {
           trigger: 'KickMiss',
           required: false,
@@ -64,14 +61,12 @@ function buildSelfRisk(
     case 'push':
       return {
         damageToAttacker: 0,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: null,
         onMiss: null,
       };
     case 'thrash':
       return {
         damageToAttacker: 0,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: {
           trigger: 'ThrashCompleted',
           required: true,
@@ -81,14 +76,12 @@ function buildSelfRisk(
     case 'brush-off':
       return {
         damageToAttacker: damage.targetDamage,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: null,
         onMiss: 'None',
       };
     default:
       return {
         damageToAttacker: 0,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: null,
         onMiss: null,
       };

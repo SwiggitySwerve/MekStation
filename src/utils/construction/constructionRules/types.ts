@@ -11,6 +11,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
+import type { JumpJetType } from '../movementCalculations';
 import type { IStructureWeightContext } from '../structureCalculations';
 
 /**
@@ -28,6 +29,8 @@ export interface MechBuildConfig extends IStructureWeightContext {
   heatSinkType: HeatSinkType;
   totalHeatSinks: number;
   jumpMP: number;
+  jumpJetType?: JumpJetType;
+  lamType?: string;
 }
 
 /**

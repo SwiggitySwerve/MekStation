@@ -71,7 +71,9 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   dfa: (input) =>
     noDamageResult(input, {
       targetDamage: calculateDFADamageToTarget(input),
-      attackerLegDamagePerLeg: calculateDFADamageToAttacker(input),
+      // The total, applied in 5-point kick-table clusters; MegaMek has no
+      // per-leg split, so attackerLegDamagePerLeg stays 0.
+      attackerDamage: calculateDFADamageToAttacker(input),
       targetPSR: true,
       attackerPSR: true,
       attackerPSRModifier: DFA_HIT_ATTACKER_PSR_MODIFIER,

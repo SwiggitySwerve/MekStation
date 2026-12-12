@@ -18,6 +18,10 @@ import {
   requiresPowerAmplifiers,
 } from './powerAmplifier';
 import {
+  smallSupportClipWeight,
+  smallSupportEquipmentId,
+} from './smallSupportWeapons';
+import {
   applyVehicleMountMechanismWeights,
   computeTurretWeight,
   isSponsonMechanismPayload,
@@ -25,7 +29,6 @@ import {
 } from './turret';
 import {
   applyVehicleDumperWeights,
-  getMountSourceSize,
   isFireControlBasisWeapon,
   isVehicleDumperId,
   resolveVehicleVariableMass,
@@ -77,17 +80,21 @@ export function computeSupportPayloadWeights(
   unresolved: string[];
 } {
   const unresolved: string[] = [];
+  const small = isSmallSupportVehicle(unit.tonnage);
+  let clips = 0;
   const mounts = unit.equipment.map((mount) => {
     const ammo = isAmmunitionEquipmentId(mount.equipmentId);
+    const lookupId =
+      small && !ammo
+        ? smallSupportEquipmentId(mount.equipmentId)
+        : mount.equipmentId;
     const catalogItem = ammo
       ? getAmmunitionWeightEntry(mount.equipmentId)
-      : (getEquipmentEntry(mount.equipmentId) ??
+      : (getEquipmentEntry(lookupId) ??
         getEquipmentEntry(mount.equipmentId.replace(/[ /]+/g, '-')));
     // Ammunition keeps its own path; only a launcher can be a name stub.
     const registryMass =
-      ammo || !catalogItem
-        ? undefined
-        : registryMassOf?.(mount.equipmentId, mount.name);
+      ammo || !catalogItem ? undefined : registryMassOf?.(lookupId, mount.name);
     const item =
       catalogItem && registryMass !== undefined
         ? { ...catalogItem, weight: registryMass }
@@ -123,15 +130,16 @@ export function computeSupportPayloadWeights(
     }
     // TestEntity.java:716-724,753-769: an artillery ammo category is not a weapon.
     const weapon = !ammo && isFireWeaponCategory(item.category);
-    // TestSupportVehicle.java:980-988: a small vehicle's weapon beyond its first
-    // clip adds (size - 1) x the infantry weapon's ammunition weight, a Java
-    // constant the catalog does not carry. Report it, never guess it.
-    if (
-      isSmallSupportVehicle(unit.tonnage) &&
-      weapon &&
-      getMountSourceSize(mount.equipmentId) > 1
-    )
-      unresolved.push(`${mount.equipmentId} (clip ammunition mass)`);
+    if (small && weapon) {
+      const weight = smallSupportClipWeight(
+        item.id,
+        mount.equipmentId,
+        unit.tonnage,
+      );
+      if (weight === undefined)
+        unresolved.push(`${mount.equipmentId} (clip ammunition mass)`);
+      else clips += weight;
+    }
     const energy =
       weapon &&
       isPowerAmplifierEnergyWeapon({
@@ -210,7 +218,7 @@ export function computeSupportPayloadWeights(
   const sum = (predicate: (mount: (typeof mounts)[number]) => boolean) =>
     mounts.filter(predicate).reduce((n, m) => n + m.weight, 0);
   const weapons = sum((m) => m.weapon),
-    ammo = isSmallSupportVehicle(unit.tonnage) ? 0 : sum((m) => m.ammo);
+    ammo = small ? clips : sum((m) => m.ammo);
   // At this pin hasFlag(EXCLUDE) requires ALL flags (EquipmentBitSet.java:81-91),
   // so individual fire controls remain in misc, despite the stale exclusion comment.
   for (const mount of mounts)

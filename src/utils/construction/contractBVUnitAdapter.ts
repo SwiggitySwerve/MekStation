@@ -64,7 +64,11 @@ export interface IContractBVSource {
     readonly typeByLocation?: Readonly<Record<string, number>>;
     readonly barRatingByLocation?: Readonly<Record<string, number>>;
   };
-  readonly equipment?: readonly { id: string; location: string }[];
+  readonly equipment?: readonly {
+    id: string;
+    location: string;
+    isRearMounted?: boolean;
+  }[];
   readonly vehicleEditor?: unknown;
 }
 
@@ -114,7 +118,11 @@ export interface IContractBVAerospace {
   /** Calculator lookup key: lower-case, hyphenated (`FERRO_FIBROUS` -> `ferro-fibrous`). */
   readonly armorType: string;
   readonly totalArmorPoints: number;
-  readonly equipment: readonly { equipmentId: string; location: string }[];
+  readonly equipment: readonly {
+    equipmentId: string;
+    location: string;
+    isRearMounted?: boolean;
+  }[];
 }
 
 const VEHICLE_UNIT_TYPES: ReadonlySet<string> = new Set([
@@ -321,6 +329,7 @@ function contractAerospaceToBVUnit(
     equipment: (unit.equipment ?? []).map((item) => ({
       equipmentId: item.id,
       location: resolveAerospaceContractArc(item.location),
+      isRearMounted: item.isRearMounted,
     })),
   };
 }

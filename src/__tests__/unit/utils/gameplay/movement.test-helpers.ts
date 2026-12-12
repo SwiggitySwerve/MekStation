@@ -263,16 +263,17 @@ describe('movement', () => {
       expect(calculateTMM(MovementType.Stationary, 0)).toBe(0);
     });
 
-    it('should return minimum 1 for any movement', () => {
-      expect(calculateTMM(MovementType.Walk, 1)).toBe(1);
-      expect(calculateTMM(MovementType.Walk, 2)).toBe(1);
+    // MegaMek 48fcb2f64 `compute/Compute.java:3099-3146`.
+    it('should give no modifier for 1-2 hexes', () => {
+      expect(calculateTMM(MovementType.Walk, 1)).toBe(0);
+      expect(calculateTMM(MovementType.Walk, 2)).toBe(0);
     });
 
-    it('should calculate TMM as ceil(hexes / 5)', () => {
-      expect(calculateTMM(MovementType.Walk, 5)).toBe(1);
+    it('should use the standard brackets 3-4, 5-6, 7-9, 10-17', () => {
+      expect(calculateTMM(MovementType.Walk, 5)).toBe(2);
       expect(calculateTMM(MovementType.Walk, 6)).toBe(2);
-      expect(calculateTMM(MovementType.Walk, 10)).toBe(2);
-      expect(calculateTMM(MovementType.Walk, 11)).toBe(3);
+      expect(calculateTMM(MovementType.Walk, 10)).toBe(4);
+      expect(calculateTMM(MovementType.Walk, 11)).toBe(4);
     });
 
     it('should add +1 for jumping', () => {

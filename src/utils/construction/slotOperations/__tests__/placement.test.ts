@@ -72,7 +72,7 @@ describe('getSlotPlacementSummary', () => {
     });
   });
 
-  it('counts a slotless item as placed once it has a location', () => {
+  it('counts a located slotless item as placed', () => {
     const slotless = mounted('targeting-computer-link', 0, {
       location: MechLocation.CENTER_TORSO,
       slots: [],
@@ -94,7 +94,14 @@ describe('getEquipmentSlotIssues placement legality', () => {
       GyroType.STANDARD,
     );
 
-  it('reports equipment without a location as an error', () => {
+  // MegaMek 48fcb2f64 TestMek.java:495-502.
+  it('requires no location for a mount with zero critical slots', () => {
+    const control = mounted('smartroboticcontrolsystem', 0);
+    expect(issuesFor(control)).toEqual([]);
+    expect(getSlotPlacementSummary([control]).unplacedItems).toBe(0);
+  });
+
+  it('reports equipment requiring slots without a location as an error', () => {
     expect(issuesFor(mounted('PPC', 3))).toEqual([
       expect.objectContaining({
         instanceId: 'PPC',

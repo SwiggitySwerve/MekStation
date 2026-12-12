@@ -1,7 +1,10 @@
 import type { CritScan } from './validate-bv-crit-scan';
 import type { UnitData } from './validate-bv-types';
 
-import { calculateMechRunMP } from '../src/utils/construction/mechMovement';
+import {
+  calculateMechRunMP,
+  getPartialWingJumpWeightClassBonus,
+} from '../src/utils/construction/mechMovement';
 
 export interface BvHeatAndMovement {
   effectiveHSCount: number;
@@ -63,7 +66,9 @@ function partialWingBonus(
   cs: CritScan,
   baseJumpMP: number,
 ): number {
-  return cs.hasPartialWing && baseJumpMP > 0 ? (unit.tonnage <= 55 ? 2 : 1) : 0;
+  return cs.hasPartialWing && baseJumpMP > 0
+    ? getPartialWingJumpWeightClassBonus(unit.tonnage)
+    : 0;
 }
 
 function deriveJumpMP(

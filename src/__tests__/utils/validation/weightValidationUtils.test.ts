@@ -218,21 +218,41 @@ describe('Weight Validation Utilities', () => {
 
   describe('getHeatSinkWeight', () => {
     it('should return 0 for 10 or fewer heat sinks', () => {
-      expect(getHeatSinkWeight(10, HeatSinkType.SINGLE)).toBe(0);
-      expect(getHeatSinkWeight(5, HeatSinkType.SINGLE)).toBe(0);
-      expect(getHeatSinkWeight(0, HeatSinkType.SINGLE)).toBe(0);
+      expect(
+        getHeatSinkWeight(10, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
+      expect(
+        getHeatSinkWeight(5, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
+      expect(
+        getHeatSinkWeight(0, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
     });
 
     it('should charge for heat sinks beyond 10', () => {
-      expect(getHeatSinkWeight(11, HeatSinkType.SINGLE)).toBe(1);
-      expect(getHeatSinkWeight(15, HeatSinkType.SINGLE)).toBe(5);
-      expect(getHeatSinkWeight(20, HeatSinkType.SINGLE)).toBe(10);
+      expect(
+        getHeatSinkWeight(11, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(1);
+      expect(
+        getHeatSinkWeight(15, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(5);
+      expect(
+        getHeatSinkWeight(20, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(10);
     });
 
     it('should use correct weight per heat sink type', () => {
       // Both single and double heat sinks weigh 1 ton each
-      const single = getHeatSinkWeight(15, HeatSinkType.SINGLE);
-      const double = getHeatSinkWeight(15, HeatSinkType.DOUBLE_IS);
+      const single = getHeatSinkWeight(
+        15,
+        HeatSinkType.SINGLE,
+        EngineType.STANDARD,
+      );
+      const double = getHeatSinkWeight(
+        15,
+        HeatSinkType.DOUBLE_IS,
+        EngineType.STANDARD,
+      );
       expect(single).toBe(double);
     });
   });

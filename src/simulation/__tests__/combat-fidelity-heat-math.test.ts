@@ -19,7 +19,7 @@
  *      `src/constants/heat.ts:22-47` carries 12 thresholds — we lock all
  *      of them here.
  *   5. Water-cooling bonus: standing in shallow water (depth 1) adds +2
- *      heat sinks; depth 2+ adds +4 (per `getWaterCoolingBonus`).
+ *      heat sinks; depth 2+ adds working capacity capped at 6 (Mek.java:2408-2429, 48fcb2f64).
  *
  * Spec anchor: `heat-management-system/spec.md`,
  * `shutdown-startup-system/spec.md`, `terrain-system/spec.md`.
@@ -148,12 +148,13 @@ describe('combat-fidelity / Heat math (alpha-strike, dissipation, ladder, water)
     expect(getShutdownTN(26)).toBe(10);
     expect(getShutdownTN(30)).toBe(Infinity);
 
-    // Ammo explosion TN ladder: 0 below 19, TN 4 / 6 / 8 then auto.
+    // Ammo explosion TN ladder: 0 below 19, then TN 4 / 6 / 8 (8 holds at 30+).
     expect(getAmmoExplosionTN(18)).toBe(0);
     expect(getAmmoExplosionTN(19)).toBe(4);
     expect(getAmmoExplosionTN(23)).toBe(6);
     expect(getAmmoExplosionTN(28)).toBe(8);
-    expect(getAmmoExplosionTN(30)).toBe(Infinity);
+    // HeatResolver.java:805-806 (48fcb2f64): 30+ still rolls against 8.
+    expect(getAmmoExplosionTN(30)).toBe(8);
     expect(AMMO_EXPLOSION_TN_TABLE.length).toBe(3);
 
     // Active-effects union at heat 30 includes every threshold below.
@@ -171,25 +172,27 @@ describe('combat-fidelity / Heat math (alpha-strike, dissipation, ladder, water)
   // -------------------------------------------------------------------------
   // 5. Water-cooling bonus
   // -------------------------------------------------------------------------
-  it('Water cooling: depth 0 -> 0, depth 1 -> +2, depth 2+ -> +4 (and dissipation flows through)', () => {
-    expect(getWaterCoolingBonus(0)).toBe(0);
-    expect(getWaterCoolingBonus(1)).toBe(2);
-    expect(getWaterCoolingBonus(2)).toBe(4);
-    expect(getWaterCoolingBonus(3)).toBe(4);
+  it('Water cooling: depth 0 -> 0, depth 1 -> +2, depth 2+ -> +6 for ten sinks (and dissipation flows through)', () => {
+    expect(getWaterCoolingBonus(0, 10)).toBe(0);
+    expect(getWaterCoolingBonus(1, 10)).toBe(2);
+    expect(getWaterCoolingBonus(2, 10)).toBe(6);
+    expect(getWaterCoolingBonus(3, 10)).toBe(6);
 
     // The helper returns negative-signed totals when fed through the
     // terrain-effect aggregator (cooling is negative heat).
-    const shallow = getTerrainHeatEffect([
-      { type: TerrainType.Water, level: 1 } as never,
-    ]);
-    const deep = getTerrainHeatEffect([
-      { type: TerrainType.Water, level: 2 } as never,
-    ]);
+    const shallow = getTerrainHeatEffect(
+      [{ type: TerrainType.Water, level: 1 } as never],
+      10,
+    );
+    const deep = getTerrainHeatEffect(
+      [{ type: TerrainType.Water, level: 2 } as never],
+      10,
+    );
     expect(shallow).toBe(-2);
-    expect(deep).toBe(-4);
+    expect(deep).toBe(-6);
 
     // Dissipation includes the water bonus. 10 single HS in shallow
-    // water -> 12 dissipation; in deep water -> 14 dissipation.
+    // water -> 12 dissipation; in deep water -> 16 dissipation.
     expect(
       calculateHeatDissipation(10, [
         { type: TerrainType.Water, level: 1 } as never,
@@ -199,6 +202,6 @@ describe('combat-fidelity / Heat math (alpha-strike, dissipation, ladder, water)
       calculateHeatDissipation(10, [
         { type: TerrainType.Water, level: 2 } as never,
       ]),
-    ).toBe(14);
+    ).toBe(16);
   });
 });

@@ -190,6 +190,17 @@ const snapshotSchemas = [
   aerospaceSnapshot,
 ] as const;
 export const recordedCustomCombatSnapshotSchema = z.union(snapshotSchemas);
+// Saved vehicles can state the combat default explicitly. The recorded
+// protocol has no jumpMP key. Only zero is equivalent to omitting it in
+// contractVehicleToBVUnit. Refuse any value that would change movement.
+const savedVehicle = vehicleSnapshot.safeExtend({
+  movement: vehicleSnapshot.shape.movement
+    .extend({ jumpMP: z.literal(0).optional() })
+    .transform(({ jumpMP: _default, ...movement }) => movement),
+});
+const librarySchemas = snapshotSchemas.map((schema) =>
+  schema === vehicleSnapshot ? savedVehicle : schema,
+);
 export type CustomCombatSnapshot = z.infer<
   typeof recordedCustomCombatSnapshotSchema
 >;
@@ -226,7 +237,7 @@ export function projectCustomCombatSnapshot(
     !mech.shape.schemaVersion.safeParse(payload.schemaVersion).success
   )
     return null;
-  for (const schema of snapshotSchemas) {
+  for (const schema of librarySchemas) {
     const projected = schema.strip().safeParse(payload);
     if (!projected.success) continue;
     const recorded = recordedCustomCombatSnapshotSchema.safeParse(

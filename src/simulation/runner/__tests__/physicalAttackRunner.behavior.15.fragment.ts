@@ -126,7 +126,8 @@ it('queues represented inferno coordinate minefield heat when domino displacemen
     state,
     createDominoChargeGrid(),
     {
-      random: scriptedD6Random(Array.from({ length: 28 }, () => 6)),
+      // Allow for 2d6 per normal charge location before the minefield check.
+      random: scriptedD6Random(Array.from({ length: 48 }, () => 6)),
     },
   );
   const minefieldChanged = events.find(

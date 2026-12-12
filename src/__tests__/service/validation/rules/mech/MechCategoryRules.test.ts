@@ -133,6 +133,30 @@ describe('MechCategoryRules', () => {
       expect(result.warnings[0].message).toContain('at least 10 heat sinks');
     });
 
+    // MegaMek 48fcb2f64 TestMek.java:749-755 with Engine.java:480-494.
+    it.each([
+      ['Fission', 4, 5],
+      ['Fuel Cell', 0, 1],
+    ])('requires the %s weight-free count', (engineType, short, minimum) => {
+      const warn = MechMinimumHeatSinks.validate(
+        createContext(createBaseUnit({ engineType, heatSinkCount: short })),
+      );
+      expect(warn.warnings[0].message).toContain(
+        `at least ${minimum} heat sinks`,
+      );
+      const ok = MechMinimumHeatSinks.validate(
+        createContext(createBaseUnit({ engineType, heatSinkCount: minimum })),
+      );
+      expect(ok.warnings).toEqual([]);
+    });
+
+    it('places no minimum on an ICE engine', () => {
+      const result = MechMinimumHeatSinks.validate(
+        createContext(createBaseUnit({ engineType: 'ICE', heatSinkCount: 0 })),
+      );
+      expect(result.warnings).toEqual([]);
+    });
+
     it('should skip validation for non-combat mechs', () => {
       const unit = createBaseUnit({
         unitType: UnitType.INDUSTRIALMECH,

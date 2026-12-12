@@ -310,7 +310,6 @@ function buildPhysicalPreview(
       option?.damage.targetPSR ||
       option?.damage.attackerPSR,
     ),
-    attackerLegDamagePerLeg: option?.selfRisk.legDamagePerLeg,
     onMiss: option?.selfRisk.onMiss,
     restrictionReasonCodes,
     blockedReasons,

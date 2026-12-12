@@ -1,11 +1,14 @@
 # Cluster table ownership
 
-`hitTable.ts` owns cluster counts and gameplay lookup. `resolution.ts` preserves
-its public lookup export by forwarding to that owner. The legacy validation
-module imports the same pure table; the owner imports no types or consumers.
-Validation retains floor selection and invalid-roll zero, while gameplay keeps
-its ceiling fallback and integer-roll clamping. The refactor precedes numerical
-corrections and has separate unchanged-output evidence.
+`hitTable.ts` owns cluster counts and both lookup policies. `resolution.ts`
+preserves its public lookup export by forwarding to that owner, and the
+`clusterWeapons.ts` facade re-exports the `clusterWeapons/index.ts` barrel
+instead of keeping a second export list. The legacy validation module
+re-exports the table and `lookupClusterHitsFloor` as `getClusterHits`; the
+owner imports no types or consumers. Validation retains floor selection and
+invalid-roll zero, while gameplay keeps its ceiling fallback and integer-roll
+clamping. Each refactor precedes numerical corrections and has separate
+unchanged-output evidence.
 
 ## Native integer racks
 
@@ -21,12 +24,33 @@ autocannon rates, battle-armor damage/vibroclaws and expected-damage previews.
 This changes combat outcomes for affected racks, including existing SRM 3 and
 RAC 3 use. The expected-damage caches derive from the same table.
 
-Gameplay keeps its old selection for fractional, nonpositive, nonfinite and
-greater-than-20 sizes. Validation keeps its floor policy over available columns,
-so its unsupported inputs can select a newly added column. Neither policy is
-native parity for unsupported inputs. Fractional/nonfinite rolls, racks above
-20, complete ProtoMech combat, ammo eligibility/consumption and full source BV
-remain unverified; this prerequisite does not make PR #2408 merge-ready.
+The one-roll gameplay lookup keeps its old selection for fractional, nonpositive, nonfinite and
+untabulated sizes. Validation keeps its floor policy, capped at the 20 column
+for untabulated sizes. Neither policy is native parity for unsupported inputs.
+Fractional/nonfinite rolls, complete ProtoMech combat, ammo
+eligibility/consumption and full source BV remain unverified; this prerequisite
+does not make PR #2408 merge-ready.
+
+## Large racks (21-30 and 40)
+
+`Compute.clusterHitsTable` (Compute.java:164-195) also has rows for every
+integer rack 21-30 and for 40. `missilesHit` (:5579-5583) and
+`calculateClusterHitTableAmount` (:5599-5606) read an exact row with one roll,
+so MRM 30 and MRM 40 use their own rows instead of the 20 column (roll 7: 18
+and 24 hits, not 12). Those rows were generated from the pinned source, and
+the same run checked every existing 1-20 cell against it. Both lookups,
+`CLUSTER_SIZES` and the expected-damage caches now include them. Session
+(`resolveMissileClusterDamage`), runner (`resolveSpecialProjectileHit`),
+selected-AMS, battle-armor and preview consumers receive them unchanged in
+form. MRM 30 and 40 previews at p = 0.5 are now 9.5 and 12.69, matching
+MegaMek.
+
+For an unlisted positive integer, `clusterParts` takes the largest listed
+rack that fits and repeats for the remainder (Compute.java:5584–5594).
+A rack of 35 rolls independently for 30 and 5. AMS uses the same rolls
+before and after its modifier. The preview adds the independent means and
+variances. Callers with a single supplied roll keep the old fallback column
+for compatibility. An invalid roll with no table row produces zero hits.
 
 ## Total-to-projectile damage
 
@@ -69,14 +93,11 @@ explosive, 1 extended range, :78), `StreakHandler.calcHits` (whole rack on a
 lock, :97) and MegaMek's own `DamageProfile.expectedClusterHits` (:457).
 
 Not corrected, measured and left open: UAC/RAC/LB-X previews (legacy name/id
-rack lookup, no firing-mode input), MRM's column modifier (the runner applies
--1 to every MRM roll; the previews ignore situational cluster modifiers),
+rack lookup, no firing-mode input), MRM's column modifier (the session and runner apply
+-1 under Core; the previews ignore situational cluster modifiers),
 ATM's built-in +2 cluster modifier (`ATMHandler.java:236-250` adds it unless
 ECM or stealth prevents it; neither the runner nor the previews apply it, so ATM
-12 previews 8.14 at p = 0.5 where MegaMek gives 9.64), MegaMek's own MRM 30/40
-cluster rows (`Compute.clusterHitsTable`; here racks above 20 snap to the 20
-column, so MRM 30/40 preview 6.35 at p = 0.5 where MegaMek gives 9.5 and 12.69),
-ATM extended-range and high-explosive munition damage (every ATM hydrates as
+12 previews 8.14 at p = 0.5 where MegaMek gives 9.64), ATM extended-range and high-explosive munition damage (every ATM hydrates as
 standard 2 per missile; HE ATM 12 at p = 0.5 would be 12.21), MML's LRM/SRM
 mode (hydrated as SRM damage), and `critProbability`'s one location roll per landed
 missile (MegaMek groups LRM/MRM/ATM damage in 5-point clusters; the runner
@@ -85,9 +106,9 @@ rolls one location per salvo).
 ## Committed (interactive and host) missile attacks
 
 `resolveMissileClusterDamage` in `gameSessionAttackResolution.ams.ts` resolves a
-committed missile attack that has no selected AMS: one 2d6 cluster roll (drawn
+committed missile attack that has no selected AMS: each part gets a 2d6 cluster roll (drawn
 after the to-hit roll and before the hit-location roll, like the selected-AMS
-path) picks the landed missiles through `lookupClusterHits`, and
+path). `countClusterHits` totals the hits and
 `damageForProjectiles` turns the hydrated launcher total into their damage.
 Streak lands every missile on a hit and rolls nothing. Before this the whole
 launcher total landed (LRM 20 = 20).
@@ -97,7 +118,19 @@ group (`calculateNumCluster`: LRM/MRM 5 damage points, SRM and Streak 1, ATM 5
 under TW rules and 6 under Core, `MissileWeaponHandler.java:303`,
 `SRMHandler.java:82`, `StreakHandler.java:92`, `ATMHandler.java:124`; ATM
 converts missiles to points first, `ATMHandler.java:118-119`), while the
-session still applies all landed damage at one location. Cluster modifiers
-(Artemis, Narc, low profile, MRM) and the cluster roll's audit record outside
-AMS are absent. LB-X cluster mode and UAC/RAC rates cannot be selected through
+session still applies all landed damage at one location. Cluster rolls outside AMS have no separate audit record. LB-X cluster mode and UAC/RAC rates cannot be selected through
 the interactive fire modes.
+
+## Guidance
+
+`missileGuidance.ts` supplies the same shot facts to the session and the
+runner. The fired bin identifies compatible ammunition when its catalog
+ID is present. Legacy opaque IDs retain the existing eligibility. Artemis
+takes precedence over Narc even if ECM suppresses the bonus. Indirect LRM
+fire skips both. Low Profile requires a glancing roll at the attack number
+or one above it. The current paths consume the supplied unit quirks.
+Core Rules supplies the default MRM modifier of −1.
+
+See MegaMek `48fcb2f64`, MissileWeaponHandler.java:145–245,
+LRMHandler.java:248–343, WeaponHandler.java:2345–2346,2445–2449,
+BasicGameOptions.java:44–45 and CoreRulesWeapons.java:122–127.

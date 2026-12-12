@@ -131,6 +131,10 @@ export function setMotionTypeLogic(
     unitType:
       state.unitType === UnitType.SUPPORT_VEHICLE ? state.unitType : unitType,
     armorAllocation,
+    // A new layout has no stated source locations; its save writes them all.
+    ...(armorAllocation === state.armorAllocation
+      ? {}
+      : { sourceArmorLocations: undefined }),
     isModified: true,
     lastModifiedAt: Date.now(),
   };

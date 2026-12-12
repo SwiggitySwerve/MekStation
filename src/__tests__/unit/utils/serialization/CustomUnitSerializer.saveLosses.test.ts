@@ -67,6 +67,15 @@ function load(path: string): UnitState {
   return new UnitLoaderService().mapToUnitState(source(path), true);
 }
 
+/** Isolate fixed-system behavior using a draft without read-only cells. */
+function legacyLayout(path: string): UnitState {
+  const state = load(path);
+  if (!state.bvContext?.sourceOnlySlots?.length)
+    throw new Error('Expected read-only cells');
+  const { sourceOnlySlots, ...bvContext } = state.bvContext;
+  return { ...state, bvContext, unrecoveredCriticalSlots: sourceOnlySlots };
+}
+
 function loadExplicitRearAtlas(): UnitState {
   const atlas = source(ATLAS);
   return new UnitLoaderService().mapToUnitState(
@@ -188,19 +197,60 @@ it.each([
   { engineType: EngineType.STANDARD },
   { engineRating: 300 },
   { engineRating: 0 },
-  { tonnage: 30 },
-  { configuration: MechConfiguration.QUAD },
   { gyroType: GyroType.COMPACT },
   { cockpitType: CockpitType.TORSO_MOUNTED },
 ])('does not inherit old engine cells after configuration edit %j', (patch) => {
-  const document = save({ ...load(LOCUST), ...patch });
+  const original = load(LOCUST);
+  const edited = save({ ...original, ...patch });
+  expect(Object.values(edited.criticalSlots).flat()).not.toContain(
+    'Fusion Engine',
+  );
+  const markers = original.bvContext?.sourceOnlySlots ?? [];
+  expect(markers.length).toBeGreaterThan(0);
+  for (const { location, slot, text } of markers) {
+    expect(cells(edited, location)[slot]).toBe(text);
+  }
+  const document = save({ ...legacyLayout(LOCUST), ...patch });
   expect(Object.values(document.criticalSlots).flat()).not.toContain(
     'Fusion Engine',
   );
 });
 
+it('retains the changed engine rating and the original markers on a cold reopen', () => {
+  const state = load(LOCUST);
+  const reopened = coldReopen(save({ ...state, engineRating: 300 }));
+  expect(reopened.engineRating).toBe(300);
+  expect(reopened.bvContext?.sourceOnlySlots).toEqual(
+    expect.arrayContaining(state.bvContext!.sourceOnlySlots!),
+  );
+});
+
+it.each([{ tonnage: 30 }, { configuration: MechConfiguration.QUAD }])(
+  'refuses a changed frame %j while retaining legacy fixed-system safeguards',
+  (patch) => {
+    expect(() => save({ ...load(LOCUST), ...patch })).toThrow(
+      /layout edit conflicts with read-only/,
+    );
+    expect(
+      Object.values(
+        save({ ...legacyLayout(LOCUST), ...patch }).criticalSlots,
+      ).flat(),
+    ).not.toContain('Fusion Engine');
+  },
+);
+
+it('refuses an engine that would displace a retained marker even when the engine slot is implicit', () => {
+  const state = load('6-dark-age/experimental/Baboon 6.json');
+  expect(cells(save(state), MechLocation.LEFT_TORSO)[0]).toBe(
+    'Clan Endo Steel',
+  );
+  expect(() => save({ ...state, engineType: EngineType.XL_CLAN })).toThrow(
+    /read-only Clan Endo Steel at (Left|Right) Torso/,
+  );
+});
+
 it('rejects a writer mutant that drops the unchanged-engine guard', () => {
-  const state = { ...load(LOCUST), engineType: EngineType.STANDARD };
+  const state = { ...legacyLayout(LOCUST), engineType: EngineType.STANDARD };
   const document = save(state);
   const assertNoStaleEngine = (
     raw: Pick<IRawSerializedUnit, 'criticalSlots'>,
@@ -234,7 +284,7 @@ it('rejects a writer mutant that drops the unchanged-engine guard', () => {
 });
 
 it('requires an exact engine system identity, never an engine substring', () => {
-  const state = load(LOCUST);
+  const state = legacyLayout(LOCUST);
   if (!state.bvContext) throw new Error('Fixture must have source context');
   const document = save({
     ...state,
@@ -320,7 +370,7 @@ it('does not transfer source armor to a replacement mounted identity', () => {
 
 it('does not transfer armored cockpit/gyro source cells to changed systems', () => {
   const document = save({
-    ...load(TURTLE),
+    ...legacyLayout(TURTLE),
     cockpitType: CockpitType.STANDARD,
     gyroType: GyroType.STANDARD,
   });
@@ -354,7 +404,7 @@ it('cold reopens each Atlas rear mount with its boolean and cell marker', () => 
   }
 });
 
-it('keeps canonical Atlas source rear markers through the current load-side false fallback', () => {
+it('keeps canonical Atlas source rear markers when facing was omitted', () => {
   const document = save(load(ATLAS));
   for (const raw of [document, reopenedSource(document)]) {
     expect(cells(raw, MechLocation.CENTER_TORSO).slice(10, 12)).toEqual(
@@ -373,12 +423,16 @@ it.each(['moved', 'replaced', 'removed'] as const)(
         mount.slots?.includes(10),
     );
     if (!original) throw new Error('Expected Atlas center torso laser');
+    // The loader now recovers rear facing. Test a front-facing edit so
+    // a valid live rear flag cannot mask stale source marker reuse.
+    expect(original.isRearMounted).toBe(true);
+    const front = { ...original, isRearMounted: false };
     const mount =
       edit === 'moved'
-        ? { ...original, location: MechLocation.LEFT_ARM, slots: [4] }
+        ? { ...front, location: MechLocation.LEFT_ARM, slots: [4] }
         : edit === 'replaced'
-          ? { ...original, equipmentId: 'small-laser', name: 'Small Laser' }
-          : { ...original, instanceId: 'replacement-instance' };
+          ? { ...front, equipmentId: 'small-laser', name: 'Small Laser' }
+          : { ...front, instanceId: 'replacement-instance' };
     if (!mount.location) throw new Error('Expected allocated mount');
     const location = mount.location;
     const slot = mount.slots?.[0] ?? 0;
@@ -593,13 +647,17 @@ describe('weapon quirks stay only where their weapon sits', () => {
     const laser = mountAt(store.getState(), MechLocation.RIGHT_ARM, 10);
     store
       .getState()
-      .updateEquipmentLocation(laser.instanceId, MechLocation.RIGHT_ARM, [5]);
+      .updateEquipmentLocation(
+        laser.instanceId,
+        MechLocation.RIGHT_TORSO,
+        [5, 6],
+      );
     expect(
-      mountAt(store.getState(), MechLocation.RIGHT_ARM, 5).instanceId,
+      mountAt(store.getState(), MechLocation.RIGHT_TORSO, 5).instanceId,
     ).toBe(laser.instanceId);
     const after = savedWeaponQuirks(store.getState()) ?? {};
     expect(after).not.toHaveProperty(['RA:10:CLERLargeLaser']);
-    expect(Object.keys(after).filter((key) => key.startsWith('RA:5:'))).toEqual(
+    expect(Object.keys(after).filter((key) => key.startsWith('RT:5:'))).toEqual(
       [],
     );
     const { 'RA:10:CLERLargeLaser': _moved, ...others } = before;

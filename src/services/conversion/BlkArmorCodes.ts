@@ -53,16 +53,22 @@ export function decodeBlkArmorType(
   code: number,
   isClan: boolean,
 ): ArmorTypeEnum | undefined {
+  const type = decodeNativeArmorType(code, isClan);
+  return type !== undefined && !isNativeOnlyArmor(type) ? type : undefined;
+}
+
+/** Native section codes include armor that the uniform editor cannot select. */
+export function decodeNativeArmorType(
+  code: number,
+  isClan: boolean,
+): ArmorTypeEnum | undefined {
   if (code === 1)
     return isClan
       ? ArmorTypeEnum.FERRO_FIBROUS_CLAN
       : ArmorTypeEnum.FERRO_FIBROUS_IS;
   if (code === 8) return ArmorTypeEnum.STEALTH;
   const found = Object.entries(BLK_ARMOR_CODES).find(
-    ([type, value]) =>
-      value === code &&
-      type !== ArmorTypeEnum.FERRO_FIBROUS_CLAN &&
-      !isNativeOnlyArmor(type as ArmorTypeEnum),
+    ([, value]) => value === code,
   );
   return found ? (found[0] as ArmorTypeEnum) : undefined;
 }

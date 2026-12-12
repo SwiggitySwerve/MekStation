@@ -35,9 +35,10 @@ const TRANSFER_COMBAT_LOCATION_BY_DESTROYED_LOCATION: Readonly<
   right_leg: 'right_torso',
   center_leg: 'center_torso',
   left_torso: 'center_torso',
-  left_torso_rear: 'center_torso',
+  // MegaMek 48fcb2f64, Mek.java:3153-3175 keeps the rear flag on transfer.
+  left_torso_rear: 'center_torso_rear',
   right_torso: 'center_torso',
-  right_torso_rear: 'center_torso',
+  right_torso_rear: 'center_torso_rear',
 };
 
 /**

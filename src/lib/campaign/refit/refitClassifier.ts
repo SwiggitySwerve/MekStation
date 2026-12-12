@@ -20,6 +20,9 @@
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { RefitClass } from '@/types/campaign/Refit';
+import { isBimodalLAM } from '@/types/construction/lamConfig';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 // =============================================================================
 // Configuration Diff
@@ -32,7 +35,7 @@ import { RefitClass } from '@/types/campaign/Refit';
 export interface IRefitConfigDiff {
   /** Engine rating or engine type changed (a structural change). */
   readonly engineChanged: boolean;
-  /** Internal structure type changed (a structural change). */
+  /** Internal structure or LAM conversion system changed. */
   readonly structureChanged: boolean;
   /** Tonnage changed (a structural change — a different chassis weight). */
   readonly tonnageChanged: boolean;
@@ -40,7 +43,7 @@ export interface IRefitConfigDiff {
   readonly armorChanged: boolean;
   /** Heat-sink type or count changed. */
   readonly heatSinkChanged: boolean;
-  /** Jump MP changed. */
+  /** Jump MP or installed jet type changed. */
   readonly jumpChanged: boolean;
   /** Cockpit or gyro type changed. */
   readonly equipmentChanged: boolean;
@@ -63,7 +66,11 @@ export function diffConfigurations(
     current.engineRating !== target.engineRating ||
     current.engineType !== target.engineType;
   const structureChanged =
-    current.internalStructureType !== target.internalStructureType;
+    current.internalStructureType !== target.internalStructureType ||
+    (current.configuration === MechConfiguration.LAM &&
+      isBimodalLAM(current.lamType)) !==
+      (target.configuration === MechConfiguration.LAM &&
+        isBimodalLAM(target.lamType));
   const tonnageChanged = current.tonnage !== target.tonnage;
   const armorChanged =
     current.armorType !== target.armorType ||
@@ -71,7 +78,11 @@ export function diffConfigurations(
   const heatSinkChanged =
     current.heatSinkType !== target.heatSinkType ||
     current.totalHeatSinks !== target.totalHeatSinks;
-  const jumpChanged = current.jumpMP !== target.jumpMP;
+  const jumpChanged =
+    current.jumpMP !== target.jumpMP ||
+    (current.jumpMP > 0 &&
+      (current.jumpJetType ?? JumpJetType.STANDARD) !==
+        (target.jumpJetType ?? JumpJetType.STANDARD));
   const equipmentChanged =
     current.cockpitType !== target.cockpitType ||
     current.gyroType !== target.gyroType;

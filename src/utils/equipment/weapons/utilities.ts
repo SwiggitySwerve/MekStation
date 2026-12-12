@@ -78,17 +78,12 @@ export function getWeaponsAvailableByYear(year: number): IWeapon[] {
 }
 
 // ============================================================================
-// DIRECT FIRE WEAPON UTILITIES (for Targeting Computer calculations)
+// CATALOG CATEGORY QUERIES
 // ============================================================================
 
 /**
- * Direct fire weapon categories
- *
- * Per BattleTech TechManual:
- * - Energy weapons (lasers, PPCs, flamers) = DIRECT FIRE
- * - Ballistic weapons (autocannons, Gauss) = DIRECT FIRE
- * - Missile weapons (LRMs, SRMs) = INDIRECT FIRE (excluded)
- * - Artillery = INDIRECT FIRE (excluded)
+ * Legacy catalog grouping. For targeting computer mass, use the installed
+ * mounts and native flags in construction/targetingComputerMass.
  */
 export const DIRECT_FIRE_CATEGORIES: readonly WeaponCategory[] = [
   WeaponCategory.ENERGY,
@@ -96,14 +91,7 @@ export const DIRECT_FIRE_CATEGORIES: readonly WeaponCategory[] = [
 ] as const;
 
 /**
- * Check if a weapon category is direct fire
- * Direct fire weapons are those that benefit from Targeting Computers:
- * - Energy weapons (lasers, PPCs, flamers)
- * - Ballistic weapons (autocannons, Gauss rifles, machine guns)
- *
- * Excluded (indirect fire):
- * - Missile weapons (LRMs, SRMs, MRMs, ATMs)
- * - Artillery weapons
+ * Check if a weapon belongs to the energy or ballistic catalog category.
  *
  * @param category - The weapon category to check
  * @returns true if the category is direct fire
@@ -114,7 +102,6 @@ export function isDirectFireCategory(category: WeaponCategory): boolean {
 
 /**
  * Check if a weapon is a direct fire weapon
- * Direct fire weapons benefit from Targeting Computers.
  *
  * @param weapon - The weapon to check
  * @returns true if the weapon is direct fire (energy or ballistic)
@@ -143,7 +130,6 @@ export function getDirectFireWeapons(): IWeapon[] {
 
 /**
  * Calculate total direct fire weapon tonnage from weapon IDs
- * Used for Targeting Computer weight calculations.
  *
  * @param weaponIds - Array of weapon IDs to check
  * @returns Total weight of direct fire weapons in tons
@@ -165,7 +151,6 @@ export function calculateDirectFireWeaponTonnage(
 
 /**
  * Calculate direct fire weapon tonnage from weapons array
- * Used for Targeting Computer weight calculations.
  *
  * @param weapons - Array of weapons
  * @returns Total weight of direct fire weapons in tons

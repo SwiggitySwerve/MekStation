@@ -40,6 +40,7 @@ import {
   getPrimaryVehicleTurretType,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
+import { smallSupportEquipmentId } from '@/utils/construction/vehicle/smallSupportWeapons';
 import { generateUnitId } from '@/utils/uuid';
 
 import {
@@ -104,7 +105,10 @@ const requiredFields = z.object({
   chassis: z.string().min(1),
   tonnage: z.number().positive(),
   motionType: z.string(),
-  movement: z.object({ cruiseMP: z.number().int().nonnegative() }),
+  movement: z.object({
+    cruiseMP: z.number().int().nonnegative(),
+    jumpMP: z.number().int().nonnegative().optional(),
+  }),
 });
 
 /**
@@ -186,10 +190,16 @@ export function normalizeVehicleConfiguration(
     unitType,
   });
   const armorAllocation = { ...defaults.armorAllocation };
+  const stated = new Set<string>();
   for (const [tag, points] of Object.entries(armor.byLocation)) {
-    armorAllocation[resolveVehicleContractLocation(tag, 'armor location')] =
-      points;
+    const location = resolveVehicleContractLocation(tag, 'armor location');
+    armorAllocation[location] = points;
+    stated.add(location);
   }
+  // Allocation order, which a save writes, so a reopen records the same list.
+  const sourceArmorLocations = Object.keys(armorAllocation).filter((location) =>
+    stated.has(location),
+  );
   const armorType = mapArmorType(
     armor.type,
     resolveVehicleArmorTechBase(definition, armor.type, techBase),
@@ -270,7 +280,9 @@ export function normalizeVehicleConfiguration(
       ),
     cruiseMP: movement.cruiseMP,
     flankMP: computeFlankMP(movement.cruiseMP),
+    ...(movement.jumpMP === undefined ? {} : { jumpMP: movement.jumpMP }),
     armorAllocation,
+    sourceArmorLocations,
     armorType,
     armorTonnage:
       armor.type === 'BAR' && barRating !== null
@@ -307,6 +319,7 @@ export function normalizeVehicleConfiguration(
       techBase,
       mapTechBaseMode(definition.techBase ?? 'INNER_SPHERE'),
       motionType === GroundMotionType.VTOL,
+      unitType === UnitType.SUPPORT_VEHICLE && isSmallSupportVehicle(tonnage),
     ),
     ...mapUnitTechBaseIdentity('vehicles', definition),
   };
@@ -364,6 +377,7 @@ export function mapVehicleEquipment(
   techBase: TechBase,
   techBaseMode: TechBaseMode,
   chinTurret: boolean,
+  smallSupport = false,
 ): IVehicleMountedEquipment[] {
   return (equipment ?? []).map((item, index) => {
     const location = resolveVehicleContractLocation(item.location);
@@ -373,7 +387,7 @@ export function mapVehicleEquipment(
       chinTurret,
     );
     const { equipmentDef, resolvedId } = resolveEquipmentId(
-      item.id,
+      smallSupport ? smallSupportEquipmentId(item.id) : item.id,
       techBase,
       techBaseMode,
       undefined,

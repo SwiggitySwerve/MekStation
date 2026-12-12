@@ -10,7 +10,10 @@ import {
   VARIABLE_EQUIPMENT,
 } from '@/services/equipment/EquipmentCalculatorService';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
-import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import {
+  MovementEnhancementType,
+  TSM_EQUIPMENT_ID,
+} from '@/types/construction/MovementEnhancement';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
@@ -64,8 +67,8 @@ const ENHANCEMENT_FALLBACKS: Record<string, IMiscEquipment> = {
     introductionYear: 3068,
     variableEquipmentId: 'supercharger',
   },
-  tsm: {
-    id: 'tsm',
+  [TSM_EQUIPMENT_ID]: {
+    id: TSM_EQUIPMENT_ID,
     name: 'Triple Strength Myomer',
     category: MiscEquipmentCategory.MYOMER,
     techBase: TechBase.INNER_SPHERE,
@@ -89,7 +92,7 @@ export function getEnhancementEquipmentId(
     case MovementEnhancementType.SUPERCHARGER:
       return 'supercharger';
     case MovementEnhancementType.TSM:
-      return 'tsm';
+      return TSM_EQUIPMENT_ID;
     default:
       return 'masc';
   }

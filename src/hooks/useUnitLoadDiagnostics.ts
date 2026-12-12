@@ -2,16 +2,23 @@ import type { StoreApi } from 'zustand';
 
 import { useEffect, useState } from 'react';
 
-import type { IArmorSaveLoss } from '@/services/units/unitLoaderService/armorSaveLoss';
+import type {
+  IArmorSaveLoss,
+  IReadOnlyArmor,
+} from '@/services/units/unitLoaderService/armorSaveLoss';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 import type { UnitStore } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
+import { isSourceMarkerRemoved } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getArmorSaveLoss } from '@/services/units/unitLoaderService/armorSaveLoss';
+import { getArmorSaveDiagnostics } from '@/services/units/unitLoaderService/armorSaveLoss';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
+import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 import { logger } from '@/utils/logger';
 
 type Source = Pick<UnitStore, 'sourceDefinition' | 'bvContext'>;
@@ -24,6 +31,80 @@ interface PendingRefresh extends Source {
 }
 // The editor and targeted save dialog can mount together. Share their one refresh.
 const pending = new WeakMap<StoreApi<UnitStore>, PendingRefresh>();
+
+type LoadedDesign = Pick<
+  UnitStore,
+  | 'bvContext'
+  | 'unrecoveredCriticalSlots'
+  | 'enhancement'
+  | 'equipment'
+  | 'techBase'
+>;
+type DraftDesign = Pick<UnitStore, 'enhancement' | 'equipment' | 'techBase'>;
+
+// The current loader installs Triple Strength Myomer from its complete source
+// cells (distributedEnhancementRecovery.ts), so a fresh open lists no loss. A
+// draft written before that recovery holds no myomer: its cells are lost on
+// save unless the draft itself installs the myomer.
+function missingRecoveredMyomer(
+  loaded: LoadedDesign,
+  draft: DraftDesign,
+): readonly IUnrecoveredCriticalSlot[] {
+  const tsm = MovementEnhancementType.TSM;
+  if (
+    draft.enhancement === tsm ||
+    draft.equipment.some(
+      (item) =>
+        item.equipmentId === getEnhancementEquipmentId(tsm, draft.techBase),
+    )
+  )
+    return [];
+  const id = getEnhancementEquipmentId(tsm, loaded.techBase);
+  const grid = loaded.bvContext?.source?.criticalSlots;
+  return loaded.equipment.flatMap(({ equipmentId, location, slots, name }) =>
+    equipmentId === id && location
+      ? (slots ?? []).map((slot) => ({
+          location,
+          slot,
+          text: getCriticalSlotsForLocation(grid, location)?.[slot] ?? name,
+        }))
+      : [],
+  );
+}
+
+// Refreshing metadata cannot install a new source grid in an old draft.
+// A placement survives only when the draft's own writer knows about it.
+function legacyDiagnostics(
+  loaded: LoadedDesign | undefined,
+  draft: Source & { readonly design: DraftDesign },
+): RefreshedDiagnostics {
+  const entries = loaded?.unrecoveredCriticalSlots;
+  const myomer = loaded ? missingRecoveredMyomer(loaded, draft.design) : [];
+  const missing = loaded?.bvContext?.sourceOnlySlots?.filter(
+    (cell) =>
+      !draft.bvContext?.sourceOnlySlots?.some(
+        (kept) =>
+          cell.location === kept.location &&
+          cell.slot === kept.slot &&
+          cell.text === kept.text,
+      ),
+  );
+  return {
+    source: loaded?.bvContext?.source,
+    entries:
+      entries && (missing?.length || myomer.length)
+        ? [
+            ...entries,
+            ...(missing ?? []).map(({ location, slot, text }) => ({
+              location,
+              slot,
+              text,
+            })),
+            ...myomer,
+          ]
+        : entries,
+  };
+}
 
 function refreshLegacyDiagnostics(
   store: StoreApi<UnitStore>,
@@ -46,10 +127,10 @@ function refreshLegacyDiagnostics(
       ) {
         const result = await unitLoaderService.loadCanonicalUnit(reference.id);
         if (result.success)
-          loaded = {
-            entries: result.state?.unrecoveredCriticalSlots,
-            source: result.state?.bvContext?.source,
-          };
+          loaded = legacyDiagnostics(result.state, {
+            ...source,
+            design: store.getState(),
+          });
       }
       if (loaded.entries === undefined && source.bvContext?.source) {
         const outcome = await getEquipmentRegistry().initialize();
@@ -61,10 +142,10 @@ function refreshLegacyDiagnostics(
           source.bvContext.source,
           false,
         );
-        loaded = {
-          entries: state.unrecoveredCriticalSlots,
-          source: state.bvContext?.source,
-        };
+        loaded = legacyDiagnostics(state, {
+          ...source,
+          design: store.getState(),
+        });
       }
       return loaded;
     } catch (error) {
@@ -90,12 +171,18 @@ export function useUnitLoadDiagnostics(): {
   readonly isRefreshing: boolean;
   readonly source?: IRawSerializedUnit;
   readonly armorSaveLoss?: IArmorSaveLoss;
+  readonly readOnlyArmor?: IReadOnlyArmor;
+  /** Source placements the store's own context keeps read-only; never losses. */
+  readonly sourceOnlySlots?: NonNullable<
+    UnitStore['bvContext']
+  >['sourceOnlySlots'];
 } {
   const store = useUnitStoreApi();
   const entries = useUnitStore((state) => state.unrecoveredCriticalSlots);
   const sourceDefinition = useUnitStore((state) => state.sourceDefinition);
   const bvContext = useUnitStore((state) => state.bvContext);
   const armorType = useUnitStore((state) => state.armorType);
+  const structureType = useUnitStore((state) => state.internalStructureType);
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Source recovered for old drafts is transient diagnostics, never editable BV
   // context, persisted unit data, or part of either fingerprint.
@@ -162,6 +249,10 @@ export function useUnitLoadDiagnostics(): {
     isRefreshing:
       (entries === undefined || source === undefined) && isRefreshing,
     source,
-    armorSaveLoss: getArmorSaveLoss(source, armorType),
+    ...getArmorSaveDiagnostics(source, armorType, bvContext),
+    sourceOnlySlots: bvContext?.sourceOnlySlots?.filter(
+      (cell) =>
+        !isSourceMarkerRemoved(cell, bvContext.types, armorType, structureType),
+    ),
   };
 }

@@ -342,6 +342,12 @@ describe('validate:bv defensive movement adapter compatibility', () => {
     [9.5, 0, 5, 18],
     [17.5, 0, 6, 25],
     [24.5, 0, 7, 25],
+      [0, 2, 0, 0],
+      [0, 3, 1, 3],
+      [0, 6, 2, 5],
+      [0, 10, 4, 10],
+      [0, 25, 6, 25],
+      [0, Infinity, 6, 25],
     [25, 30, 7, 25],
     [Infinity, 0, 7, 25],
     [NaN, 30, 0, 0],
@@ -351,18 +357,17 @@ describe('validate:bv defensive movement adapter compatibility', () => {
     (jump, umu, correctMaxTMM, defRunMP) => {
       const expected = { correctMaxTMM, defRunMP };
       expect(deriveDefensiveMovementInputs(0, jump, umu)).toEqual(expected);
-      expect(deriveDefensiveMovementInputs(0, umu, jump)).toEqual(expected);
     },
   );
 
-  it('compares running against boosted Jump/UMU and retains a NaN running fallback', () => {
+  it('compares running, jump and underwater modifiers and retains a NaN running fallback', () => {
     expect(deriveDefensiveMovementInputs(24, 4, 6)).toEqual({
       correctMaxTMM: 5,
       defRunMP: 18,
     });
     expect(deriveDefensiveMovementInputs(4, 6, 10)).toEqual({
-      correctMaxTMM: 5,
-      defRunMP: 18,
+      correctMaxTMM: 4,
+      defRunMP: 10,
     });
     expect(deriveDefensiveMovementInputs(NaN, 0, 0)).toEqual({
       correctMaxTMM: 6,

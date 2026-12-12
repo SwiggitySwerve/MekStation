@@ -15,7 +15,7 @@ import {
 } from '@/types/gameplay';
 
 import { roll2d6, determineHitLocation } from '../hitLocation';
-import { lookupClusterHits } from './hitTable';
+import { rollClusterParts, countClusterHits } from './hitTable';
 
 export { lookupClusterHits } from './hitTable';
 
@@ -27,7 +27,11 @@ export function rollClusterHits(clusterSize: number): {
   hits: number;
 } {
   const roll = roll2d6();
-  const hits = lookupClusterHits(roll.total, clusterSize);
+  const hits = countClusterHits(
+    rollClusterParts(clusterSize, (index) =>
+      index === 0 ? roll.total : roll2d6().total,
+    ),
+  );
   return { roll, hits };
 }
 

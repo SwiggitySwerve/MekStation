@@ -41,6 +41,24 @@ cache or reuse across candidate destinations or calls. Path search, tie order,
 candidate ordering and MP cutoffs belong to their existing callers and do not
 change when a price is prepared.
 
+`findPath` minimises entry MP only. `turnAwareGroundSearch.ts` owns the
+comparison with turns priced: the ground projection and `validateMovement`
+keep their entry-only path unless a (hex, facing) search finds a route their
+own pricing makes strictly cheaper (MegaMek 48fcb2f64
+`pathfinder/MovePathFinder.java:55`, `ShortestPathFinder.java:101`). A
+destination-only commit prices the projection's route through
+`validateSuppliedMovementPath`, the owner for supplied paths, so the turn to
+the declared facing costs the same with or without a path. `planMovement`
+returns the path `validateMovement` priced. Both AI paths record the distance
+along it separately from MP. Older events without distance retain their
+original MP fallback.
+
+The search corpus runs the frozen projection and then checks a second
+projection with a test-only search by successive MP budgets. It replaces a
+frozen path only for a strictly cheaper legal route including turns, preserving
+ties and diagnostic paths. The comparison includes the complete ordered list
+of destinations, movement costs, heat and refusal details.
+
 The frozen pre-optimization references in the adjacent tests independently
 check the complete prices and ordered AI candidates. Runner equivalence tests
 retain every event and result field, controlling only envelope UUID generation

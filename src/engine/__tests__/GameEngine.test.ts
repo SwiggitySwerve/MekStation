@@ -255,8 +255,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '2e6518e7722bb8fedc5212f0a83b0b67f4568ab56326e54266cc2d94608c0de1'
-            : 'ea0c95e235a4bcdaddaf5e2e2f8da5c4383decb0d2b512d68d69967775821036',
+            ? 'b336e8cbd8c1c4e386e603b43a1bf376c75c689577acdcc02603b8c7e22a354d'
+            : 'ae06827b803129b2033e1a85274c5932fd4d8c1b42a1ed8f832749e35df9efcf',
         );
         const actual = {
           seed,
@@ -277,37 +277,37 @@ describe('GameEngine', () => {
         //   npx jest src/engine/__tests__/GameEngine.test.ts -t "C4 auto-resolve baseline" --no-color
         // and copy the Received values from the toEqual diff. Capture twice; both
         // runs must print identical values. Never compute or edit a digest by hand.
-        // R11a's creation stamp moved only the two event digests: each stripped
-        // encoder input equals the prior JSON and JCS bytes exactly, and the
-        // stripped digests above still equal the prior locks; see
-        // docs/audits/2026-12-11-r11a-fidelity-writer.md.
+        // Phase 2: both captures now record hexes entered, including the
+        // distance used for target movement modifiers. The stripped checks
+        // above still remove only the creation stamp. See the movement
+        // decision in docs/audits/2026-12-12-mekstation-direction.md.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 4,
               events:
-                '729e77594b25d0407b914a7149bdd421375fbe38c01ff0be0f94e44139076a99',
+                '6d1d5c9f22611efbd1a560040ba1a7e6006a9c842302a5fb42c5d04a8fda4166',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
                 turns: 8,
               },
               units:
-                '46bfa4fe3634d27bfa20d25d67df4c78ffedced150cf7cfe5e1b4f013448d7e6',
+                '43e569f6919bf0e059760df151feecdc8175ca6244f0b044caf14c2d1e314d64',
             },
             '12345': {
               seed: 12345,
               declarations: 12,
               events:
-                '50aff6ea78a927464e66f19c9c1fa068080de805053e2a8a88db9eb5b1b31a2d',
+                '6193b4205c3765d00d00a3de39033d3bc86ca6baca8e6a2668b4a7e29dbd750b',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                'ef7ae9e28848ca2c199e1aa6522b9c20d1619117c260caad3eee8e274b4f2943',
+                '6461fdd3d3925ae284cca81911ad69fa057e24bbd9eae3aced95f2d6ab731145',
             },
           }[seed],
         );

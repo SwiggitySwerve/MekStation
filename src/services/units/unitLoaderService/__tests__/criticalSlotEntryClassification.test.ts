@@ -116,12 +116,17 @@ it.each([
       (item) => item.equipmentId === 'bomb-bay',
     );
     expect(mounts).toHaveLength(bays);
-    const residual = state.unrecoveredCriticalSlots;
+    // 1.2.3a: the census count is every final missing cell, kept source-only
+    // placements and reported losses together.
+    const residual = [
+      ...(state.unrecoveredCriticalSlots ?? []),
+      ...(state.bvContext?.sourceOnlySlots ?? []),
+    ];
     expect(residual).toHaveLength(noticeCount);
     for (const mount of mounts) {
       expect(mount.slots).toHaveLength(1);
       expect(
-        residual?.some(
+        residual.some(
           (entry) =>
             entry.location === mount.location &&
             mount.slots?.includes(entry.slot),

@@ -1,21 +1,32 @@
+import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { UnitState } from '@/stores/unitState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { matchSourceMounts } from '@/services/construction/editableMechProjection';
+import {
+  isSourceMarkerRemoved,
+  matchSourceMounts,
+  type IMechBVContext,
+} from '@/services/construction/editableMechProjection';
 import { getMTFCriticalSlotSystemIdentity } from '@/services/conversion/MTFVocabulary';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
+import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
 import {
   getMountedEquipmentSourceToken,
   parseCriticalSlotToken,
 } from '@/services/units/unitLoaderService/equipmentResolution';
 import {
+  installedMovementEnhancement,
+  mapMovementConfiguration,
+} from '@/services/units/unitLoaderService/movementConfiguration';
+import { deriveHeatSinkState } from '@/services/units/unitLoaderService/normalizeUnitConfiguration';
+import {
   LOCATION_SLOT_COUNTS,
   MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
-import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
-import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
+import { syncFrankenStructureToChassis } from '@/utils/construction/structureCalculations';
 
 /** System identity of a topology fixed-slot name; topology names gyros by definition. */
 export function getFixedSlotIdentity(
@@ -27,23 +38,44 @@ export function getFixedSlotIdentity(
     : getMTFCriticalSlotSystemIdentity(name);
 }
 
-/** Save source evidence only while the selected systems still name that layout. */
-export function preserveSourceSystemCells(
-  state: UnitState,
-  result: Record<string, (string | null)[]>,
-): void {
-  const context = state.bvContext;
-  if (!context) return;
-  const { source, types } = context;
-  const sameFrame =
+type FixedTopology = ReadonlyMap<MechLocation, ReadonlyMap<number, string>>;
+
+function matchesFrame(state: UnitState, { source }: IMechBVContext): boolean {
+  return (
     source.configuration === state.configuration &&
-    source.tonnage === state.tonnage;
+    source.tonnage === state.tonnage
+  );
+}
+
+function sourceLayout(state: UnitState, context: IMechBVContext) {
+  const { source, types } = context;
+  const sameFrame = matchesFrame(state, context);
   const sameLayout =
     sameFrame &&
     types.engineType === state.engineType &&
     source.engine?.rating === state.engineRating &&
     types.gyroType === state.gyroType &&
     types.cockpitType === state.cockpitType;
+  return (location: MechLocation, engine = false) => {
+    const torsoOrHead =
+      location === MechLocation.HEAD ||
+      location === MechLocation.CENTER_TORSO ||
+      location === MechLocation.LEFT_TORSO ||
+      location === MechLocation.RIGHT_TORSO;
+    return engine || torsoOrHead ? sameLayout : sameFrame;
+  };
+}
+
+/** Save source evidence only while the selected systems still name that layout. */
+export function preserveSourceSystemCells(
+  state: UnitState,
+  result: Record<string, (string | null)[]>,
+  topology: FixedTopology,
+): void {
+  const context = state.bvContext;
+  if (!context) return;
+  const { source } = context;
+  const unchanged = sourceLayout(state, context);
   const occupied = new Map<MechLocation, Set<number>>();
   for (const item of state.equipment) {
     for (const part of getSlotParts(item)) {
@@ -52,17 +84,9 @@ export function preserveSourceSystemCells(
       occupied.set(part.location, slots);
     }
   }
-  for (const location of getLocationsForConfig(state.configuration)) {
+  for (const [location, fixed] of topology) {
     const entries = getCriticalSlotsForLocation(source.criticalSlots, location);
     if (!entries) continue;
-    const fixed = getFixedSlotNames(
-      location,
-      state.engineType,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-      state.configuration,
-    );
     entries.forEach((token, index) => {
       if (
         !token ||
@@ -74,15 +98,8 @@ export function preserveSourceSystemCells(
       const identity = getMTFCriticalSlotSystemIdentity(parsed.lookupToken);
       if (!identity) return;
       const engine = identity === 'engine';
-      if (engine && !sameLayout) return;
+      if (!unchanged(location, engine)) return;
       if (!engine) {
-        // Limb topology is independent of engine/gyro/cockpit selections.
-        const torsoOrHead =
-          location === MechLocation.HEAD ||
-          location === MechLocation.CENTER_TORSO ||
-          location === MechLocation.LEFT_TORSO ||
-          location === MechLocation.RIGHT_TORSO;
-        if (!sameFrame || (torsoOrHead && !sameLayout)) return;
         const current = fixed.get(index);
         if (
           current === undefined ||
@@ -96,6 +113,132 @@ export function preserveSourceSystemCells(
       ));
       slots[index] = token;
     });
+  }
+}
+
+export class SourceSlotConflict extends Error {}
+
+function changedSlotSystem(
+  cell: ISourceOnlyCriticalSlot,
+  state: UnitState,
+  { source, equipment, types }: IMechBVContext,
+): string | undefined {
+  if (cell.kind === 'heat-sink') {
+    if (
+      types.heatSinkType !== state.heatSinkType ||
+      deriveHeatSinkState(source).heatSinkCount !== state.heatSinkCount
+    )
+      return 'heat sink';
+  }
+  // Jump jets and other unresolved tokens can lack an equipment id. The
+  // notice classifier understands those source spellings as well.
+  if (cell.kind !== 'mobility' && cell.kind !== 'unclassified') return;
+  const movement = mapMovementConfiguration(source.movement);
+  const jumpChanged =
+    movement.jumpMP !== state.jumpMP ||
+    movement.jumpJetType !== state.jumpJetType;
+  const enhancementChanged =
+    installedMovementEnhancement(
+      movement.enhancement,
+      equipment,
+      state.techBase,
+    ) !== state.enhancement;
+  if (!jumpChanged && !enhancementChanged) return;
+  switch (classifyCriticalSlotNoticeEntry(cell, source).subkind) {
+    case CriticalSlotEntrySubkind.IMPROVED_JETS:
+    case CriticalSlotEntrySubkind.STANDARD_JETS:
+      if (jumpChanged) return 'jump movement';
+      break;
+    case CriticalSlotEntrySubkind.TSM:
+    case CriticalSlotEntrySubkind.MASC:
+    case CriticalSlotEntrySubkind.SUPERCHARGER:
+    case CriticalSlotEntrySubkind.PARTIAL_WING:
+      if (enhancementChanged) return 'movement enhancement';
+  }
+}
+
+/** A donor tonnage edit does not move structure slots. Verify the entire
+ * donor layout against the chassis edit owner before keeping those markers. */
+function hasSyncedDonors(
+  state: UnitState,
+  { source, types }: IMechBVContext,
+): boolean {
+  const donor = source.structure;
+  const current = state.frankenStructure;
+  if (
+    !donor?.locationTonnage ||
+    !current?.locationTonnage ||
+    source.configuration !== state.configuration ||
+    types.internalStructureType !== state.internalStructureType ||
+    current.type !== donor.type
+  )
+    return false;
+  const expected = syncFrankenStructureToChassis(
+    donor,
+    source.tonnage,
+    state.tonnage,
+    state.configuration,
+  );
+  const same = (
+    a: Readonly<Record<string, number | string>> = {},
+    b: Readonly<Record<string, number | string>> = {},
+  ) =>
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.entries(a).every(([key, value]) => b[key] === value);
+  return (
+    same(expected.locationTonnage, current.locationTonnage) &&
+    same(expected.typeByLocation, current.typeByLocation)
+  );
+}
+
+/** Only unrepresented cells belong here. Removed editor mounts stay removed. */
+export function preserveSourceOnlyCells(
+  state: UnitState,
+  result: Record<string, (string | null)[]>,
+  purpose: 'document' | 'fingerprint',
+  topology: FixedTopology,
+): void {
+  const context = state.bvContext;
+  if (!context?.sourceOnlySlots?.length) return;
+  const sameFrame = matchesFrame(state, context);
+  const syncedDonors = !sameFrame && hasSyncedDonors(state, context);
+  for (const cell of context.sourceOnlySlots) {
+    if (
+      isSourceMarkerRemoved(
+        cell,
+        context.types,
+        state.armorType,
+        state.internalStructureType,
+      )
+    )
+      continue;
+    const { location, slot, text } = cell;
+    const conflict = changedSlotSystem(cell, state, context);
+    if (
+      conflict ||
+      (!sameFrame && !(syncedDonors && cell.kind === 'structure-marker')) ||
+      // The writer deliberately leaves implicit engine cells null.
+      // Only a free cell in the current topology can hold a source token.
+      topology.get(location)?.has(slot) !== false ||
+      !Number.isInteger(slot) ||
+      slot < 0 ||
+      slot >= LOCATION_SLOT_COUNTS[location] ||
+      getCriticalSlotsForLocation(context.source.criticalSlots, location)?.[
+        slot
+      ] !== text ||
+      result[location]?.[slot] != null
+    ) {
+      // Transient conflicts must not break dirty checks or prevent draft recovery.
+      if (purpose === 'fingerprint') continue;
+      throw new SourceSlotConflict(
+        `The ${conflict ?? 'layout'} edit conflicts with read-only ${text} at ${location} [${slot}]. Your draft remains open.`,
+      );
+    }
+    const slots = (result[location] ??= Array.from(
+      { length: LOCATION_SLOT_COUNTS[location] },
+      () => null,
+    ));
+    slots[slot] = text;
   }
 }
 
@@ -128,8 +271,8 @@ function getMountedSourceCellToken(
   );
 }
 
-/** Retain armor without replacing the writer's existing equipment spelling. */
-export function getMountedSourceArmorSuffix(
+/** Retain turret and armor markers without replacing the writer's existing equipment spelling. */
+export function getMountedSourceSystemSuffix(
   state: UnitState,
   mount: IMountedEquipmentInstance,
   location: MechLocation,
@@ -139,10 +282,15 @@ export function getMountedSourceArmorSuffix(
     state.bvContext?.source.criticalSlots,
     location,
   )?.[slot];
-  if (!sourceToken || !parseCriticalSlotToken(sourceToken).isArmored) return '';
-  return getMountedSourceCellToken(state, mount, location, slot, sourceToken)
-    ? ' (ARMORED)'
-    : '';
+  if (!sourceToken) return '';
+  const { isArmored, isTurretMounted } = parseCriticalSlotToken(sourceToken);
+  if (
+    (!isArmored && !isTurretMounted) ||
+    !getMountedSourceCellToken(state, mount, location, slot, sourceToken)
+  )
+    return '';
+  // MtfFile.java:1010-1021 at 48fcb2f64 reads armor before the turret and rear markers.
+  return (isTurretMounted ? ' (T)' : '') + (isArmored ? ' (ARMORED)' : '');
 }
 
 /** The projection clears source rear markers when a mount's live flag changes. */

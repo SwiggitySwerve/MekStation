@@ -13,6 +13,8 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { classifyRefit, diffConfigurations } from '../refitClassifier';
 
@@ -53,6 +55,30 @@ describe('classifyRefit', () => {
   it('classifies a jump-MP change as VariantUpgrade', () => {
     const target: MechBuildConfig = { ...BASE, jumpMP: 5 };
     expect(classifyRefit(BASE, target)).toBe(RefitClass.VariantUpgrade);
+  });
+
+  it('detects changed jet types at the same jump MP and preserves legacy defaults', () => {
+    const current = { ...BASE, jumpMP: 3 };
+    expect(
+      diffConfigurations(current, {
+        ...current,
+        jumpJetType: JumpJetType.STANDARD,
+      }).identical,
+    ).toBe(true);
+    expect(
+      classifyRefit(current, { ...current, jumpJetType: JumpJetType.IMPROVED }),
+    ).toBe(RefitClass.VariantUpgrade);
+  });
+
+  it('detects a changed LAM conversion system', () => {
+    const current = { ...BASE, configuration: MechConfiguration.LAM };
+    expect(
+      diffConfigurations(current, { ...current, lamType: 'Standard' })
+        .identical,
+    ).toBe(true);
+    expect(classifyRefit(current, { ...current, lamType: 'Bimodal' })).toBe(
+      RefitClass.ChassisConversion,
+    );
   });
 
   it('classifies an engine change as ChassisConversion', () => {

@@ -15,6 +15,7 @@ interface StructureTabCoolingSectionProps {
   readonly isOmni: boolean;
   readonly heatSinkType: string;
   readonly heatSinkCount: number;
+  readonly minimumHeatSinks: number;
   readonly baseChassisHeatSinks: number;
   readonly calculations: StructureTabCalculations;
   readonly filteredOptions: StructureTabFilteredOptions;
@@ -35,6 +36,7 @@ export function StructureTabCoolingSection({
   isOmni,
   heatSinkType,
   heatSinkCount,
+  minimumHeatSinks,
   baseChassisHeatSinks,
   calculations,
   filteredOptions,
@@ -64,6 +66,7 @@ export function StructureTabCoolingSection({
         isOmni={isOmni}
         heatSinkType={heatSinkType}
         heatSinkCount={heatSinkCount}
+        minimumHeatSinks={minimumHeatSinks}
         baseChassisHeatSinks={baseChassisHeatSinks}
         calculations={calculations}
         heatSinkOptions={filteredOptions.heatSinks}

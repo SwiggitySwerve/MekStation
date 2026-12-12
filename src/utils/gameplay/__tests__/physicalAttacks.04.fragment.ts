@@ -83,21 +83,27 @@ describe('physicalAttacks', () => {
   });
 
   describe('calculateDFADamageToAttacker', () => {
-    it('should compute ceil(weight/5) per leg (split) for 70-ton mech', () => {
-      // Total = ceil(70/5) = 14, per leg = ceil(14/2) = 7
-      const perLeg = calculateDFADamageToAttacker(
+    it('should compute the ceil(weight/5) total for 70-ton mech', () => {
+      // DfaAttackAction.java:85-87: ceil(70/5) = 14, applied in kick-table clusters
+      const total = calculateDFADamageToAttacker(
         makeInput({ attackerTonnage: 70, attackType: 'dfa' }),
       );
-      expect(perLeg).toBe(7);
+      expect(total).toBe(14);
     });
 
-    it('should round up for odd total', () => {
-      // 50t: ceil(50/5)=10, per leg = 5
+    it('should round the total up rather than split it', () => {
+      // 50t: ceil(50/5) = 10
       expect(
         calculateDFADamageToAttacker(
           makeInput({ attackerTonnage: 50, attackType: 'dfa' }),
         ),
-      ).toBe(5);
+      ).toBe(10);
+      // 65t: ceil(65/5) = 13, not two 6.5-point legs
+      expect(
+        calculateDFADamageToAttacker(
+          makeInput({ attackerTonnage: 65, attackType: 'dfa' }),
+        ),
+      ).toBe(13);
     });
   });
 

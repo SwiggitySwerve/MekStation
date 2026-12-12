@@ -131,6 +131,8 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
     d6Roller: sequenceD6Roller(4, 4),
     clusterContext: {
       targetLowProfile: true,
+      attackRoll: 8,
+      toHitNumber: 8,
     },
   });
   const baseScenario = buildScenario({
@@ -153,6 +155,12 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
     targetStateOverride: { unitQuirks: ['low_profile'] },
     targetPosition: { q: 6, r: 0 },
   });
+  const lowProfileGlancingScenario = buildScenario({
+    attackerWeapons: [lbx],
+    attackerStateOverride: { gunnery: 8 },
+    targetStateOverride: { unitQuirks: ['low_profile'] },
+    targetPosition: { q: 6, r: 0 },
+  });
   const baseResult = runPhaseWithResult({
     ...baseScenario,
     botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
@@ -168,6 +176,11 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
     botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
     random: new SequenceRandom([6, 6, 4, 4, 1, 1]),
   });
+  const lowProfileGlancingResult = runPhaseWithResult({
+    ...lowProfileGlancingScenario,
+    botPlayer: new ScriptedAttackAI(lbx.id, 'cluster'),
+    random: new SequenceRandom([4, 4, 4, 4, 1, 1]),
+  });
 
   const baseResolved = baseResult.events.find(
     (event) =>
@@ -180,6 +193,11 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
       (event.payload as IAttackResolvedPayload).attackerId === 'player-1',
   ) as IGameEvent & { payload: IAttackResolvedPayload };
   const lowProfileResolved = lowProfileResult.events.find(
+    (event) =>
+      event.type === GameEventType.AttackResolved &&
+      (event.payload as IAttackResolvedPayload).attackerId === 'player-1',
+  ) as IGameEvent & { payload: IAttackResolvedPayload };
+  const lowProfileGlancingResolved = lowProfileGlancingResult.events.find(
     (event) =>
       event.type === GameEventType.AttackResolved &&
       (event.payload as IAttackResolvedPayload).attackerId === 'player-1',
@@ -199,7 +217,15 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
   });
   expect(baseResolved.payload.projectileCount).toBe(6);
   expect(sandblasterResolved.payload.projectileCount).toBe(10);
-  expect(lowProfileResolved.payload.projectileCount).toBe(4);
+  // Low Profile cuts the cluster roll by 4 only on a low-profile glancing
+  // blow, roll == to-hit or to-hit + 1 (MegaMek 48fcb2f64
+  // WeaponHandler.java:2345-2346,2445-2449); quirk presence alone does not.
+  expect(lowProfileResolved.payload.roll).toBe(12);
+  expect(lowProfileResolved.payload.toHitNumber).toBe(0);
+  expect(lowProfileResolved.payload.projectileCount).toBe(6);
+  expect(lowProfileGlancingResolved.payload.roll).toBe(8);
+  expect(lowProfileGlancingResolved.payload.toHitNumber).toBe(8);
+  expect(lowProfileGlancingResolved.payload.projectileCount).toBe(4);
   expect(SPA_COMBAT_SUPPORT.sandblaster).toMatchObject({
     level: 'integrated',
     evidence: expect.stringContaining('official ordinary AC rapid-fire modes'),

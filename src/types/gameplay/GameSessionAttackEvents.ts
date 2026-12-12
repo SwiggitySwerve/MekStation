@@ -101,6 +101,8 @@ export interface IAttacksRevealedPayload {
  * Carries the real weapon stats so resolveAttack can use actual damage/heat values.
  */
 export interface IWeaponAttackData {
+  readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
+  readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
   /** Weapon ID */
   readonly weaponId: string;
   /** Weapon name */
@@ -307,7 +309,7 @@ export interface IHeatPayload {
    * so UI / replay consumers can show "10 base + 4 water" without
    * re-reading terrain state. `baseDissipation` is the heat-sink
    * contribution (count × rating − destroyed × rating), `waterBonus`
-   * is the water-cooling add per `getWaterCoolingBonus(depth)`.
+   * is the water bonus for the unit's depth, working sinks and posture.
    * `environmentalModifier` is the net atmosphere/temperature adjustment.
    * `heatGenerationReduction` is the per-turn generated-heat reduction
    * from abilities such as Cool Under Fire, capped by generated heat.

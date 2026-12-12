@@ -20,7 +20,7 @@ import type {
   IBattleArmorResolveDamageResult,
 } from '@/types/gameplay';
 
-import { lookupClusterHits } from '../clusterWeapons/hitTable';
+import { countClusterHits, rollClusterParts } from '../clusterWeapons/hitTable';
 import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
 import {
   adjustTrooperArmor,
@@ -197,8 +197,9 @@ export function battleArmorResolveCluster(
   const diceRoller = params.diceRoller ?? defaultD6Roller;
   const clusterSize = params.clusterSize ?? params.missileCount;
   // Roll 2d6 to get the hits count from the cluster table.
-  const { total: roll } = roll2d6(diceRoller);
-  const missilesHit = lookupClusterHits(roll, clusterSize);
+  const missilesHit = countClusterHits(
+    rollClusterParts(clusterSize, () => roll2d6(diceRoller).total),
+  );
   const perHit: number[] = [];
   for (let i = 0; i < missilesHit; i++) {
     perHit.push(params.damagePerMissile);

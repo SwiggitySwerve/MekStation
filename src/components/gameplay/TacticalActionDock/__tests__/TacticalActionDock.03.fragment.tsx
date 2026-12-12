@@ -55,7 +55,6 @@ describe('TacticalActionDock', () => {
             },
             selfRisk: {
               damageToAttacker: 3,
-              legDamagePerLeg: 0,
               pilotingSkillRoll: {
                 trigger: 'ChargeCompleted',
                 required: true,

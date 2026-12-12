@@ -119,8 +119,7 @@ export function physicalContextByUnit(
  * map author can tag a hex as `'water:1'` / `'water:2'` and get
  * the dissipation bonus immediately; all other terrain strings
  * (including `'clear'`, `'woods'`, etc.) return depth 0 → no
- * water cooling contribution. Calling `getWaterCoolingBonus(0)`
- * yields 0, preserving behaviour for every existing grid.
+ * water cooling contribution.
  */
 export function waterDepthAt(grid: IHexGrid, position: IHexCoordinate): number {
   return waterDepthAtPosition(grid, position);

@@ -12,6 +12,7 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
@@ -23,7 +24,7 @@ import {
 } from './criticalSlotEquipment';
 import { resolveEquipmentId } from './equipmentResolution';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
-import { sourceMountInstanceId } from './mountInstanceId';
+import { createSourceMountIdAllocator } from './mountInstanceId';
 
 type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
 
@@ -43,13 +44,10 @@ export function mapEquipmentWithDiagnostics(
 ): ICriticalSlotEquipmentResult {
   const serialized = equipment ?? [];
 
-  const ordinals = new Map<string, number>();
+  const nextMountId = createSourceMountIdAllocator();
   const mapped = serialized.map((item) => {
     const location = mapMechLocation(item.location);
-    const ordinalKey = `${location}\0${item.id}`;
-    const ordinal = ordinals.get(ordinalKey) ?? 0;
-    ordinals.set(ordinalKey, ordinal + 1);
-    const instanceId = sourceMountInstanceId(location, item.id, ordinal);
+    const instanceId = nextMountId(location, item.id);
     const locationCriticalSlots = getCriticalSlotsForLocation(
       unitCriticalSlots,
       location,
@@ -107,14 +105,30 @@ export function mapEquipmentWithDiagnostics(
 
   return restoreCriticalSlotEquipmentWithDiagnostics(
     serialized,
-    mapped,
+    mapped.map((item) => sizeRoboticControl(item, tonnage)),
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
     tonnage,
-    serialized.length === 0,
+    !summaryReliesOnCells(serialized),
     isOmni,
     systems,
+  );
+}
+
+/**
+ * Cells supply ammunition, bays and heat sinks only to a summary that relies
+ * on them for placement: a located entry without slots, as in a catalog
+ * summary, which omits those installations. An empty summary, unallocated
+ * entries and explicitly placed entries rely on nothing; an editor document
+ * places what it lists, so cells it writes back stay source cells.
+ */
+function summaryReliesOnCells(
+  serialized: readonly ISerializedEquipmentInput[],
+): boolean {
+  return serialized.some(
+    (item) =>
+      item.slots === undefined && mapMechLocation(item.location) !== undefined,
   );
 }
 

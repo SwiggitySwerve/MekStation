@@ -1,5 +1,5 @@
 /**
- * Loader-minted mount ids (0c-UUID-001).
+ * Document mount ids (0c-UUID-001).
  *
  * The id names the mount by what the committed unit says: location, equipment
  * and either its source ordinal (equipment array) or every critical-slot cell
@@ -11,13 +11,51 @@
  * collide.
  */
 
-/** `ordinal` counts same-location, same-id entries in source order, from 0. */
-export function sourceMountInstanceId(
+/** Allocate once per equipment list. Equal types in one location count from 0. */
+export function createSourceMountIdAllocator(): (
   location: string | undefined,
   equipmentId: string,
-  ordinal: number,
-): string {
-  return `mount:${location ?? 'unplaced'}:${equipmentId}:${ordinal}`;
+) => string {
+  const ordinals = new Map<string, number>();
+  return (location: string | undefined, equipmentId: string) => {
+    const key = `${location}\0${equipmentId}`;
+    const ordinal = ordinals.get(key) ?? 0;
+    ordinals.set(key, ordinal + 1);
+    return `mount:${location ?? 'unplaced'}:${equipmentId}:${ordinal}`;
+  };
+}
+
+/**
+ * The one owner of a saved installation link. A link names the selected
+ * installation by `idOf`, and is written as that installation's `writtenId`,
+ * so it follows the installation through a move or reorder. A link whose
+ * installation is not in `equipment` is written as absent: its raw id could
+ * name a different copy that a later reopen mints with the same id.
+ */
+export function createLinkedAmmoWriter<T>(
+  equipment: readonly T[],
+  idOf: (item: T) => string,
+  writtenId: (item: T) => string,
+): (linkedAmmoId: string | undefined) => string | undefined {
+  let links: Map<string, string> | undefined;
+  return (linkedAmmoId) => {
+    if (!linkedAmmoId) return undefined;
+    links ??= new Map(equipment.map((item) => [idOf(item), writtenId(item)]));
+    return links.get(linkedAmmoId);
+  };
+}
+
+/** Links written as the document mount ids a reopen mints (`equipmentMapping`). */
+export function createSourceMountLinkWriter<
+  T extends { readonly location?: string; readonly equipmentId: string },
+>(
+  equipment: readonly T[],
+  idOf: (item: T) => string,
+): (linkedAmmoId: string | undefined) => string | undefined {
+  const nextMountId = createSourceMountIdAllocator();
+  return createLinkedAmmoWriter(equipment, idOf, (item) =>
+    nextMountId(item.location, item.equipmentId),
+  );
 }
 
 /**

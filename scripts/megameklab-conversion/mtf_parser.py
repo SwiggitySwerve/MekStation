@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 from blk_common import BLK_ARMOR_CODE_MAP
+from enum_mapping_tables import MTF_COMPONENT_VOCABULARY
 from weapon_quirks import append_weapon_quirk
 
 from enum_mappings import (
@@ -32,12 +33,17 @@ from mtf_parser_builders import (
 from mtf_serialized_models import (
     SerializedArmor,
     SerializedEngine,
+    SerializedEquipment,
     SerializedFluff,
     SerializedGyro,
     SerializedHeatSinks,
     SerializedMovement,
     SerializedUnit,
 )
+
+UNLOCATED_EQUIPMENT = {name.lower(): identity for identity, name
+                        in MTF_COMPONENT_VOCABULARY['unlocatedEquipment'].items()}
+
 
 class MTFParser:
     """Parser for MegaMek MTF files."""
@@ -202,6 +208,13 @@ class MTFParser:
         """Parse a key:value line."""
         if key == 'chassis':
             data['chassis'] = value
+        elif key == 'nocrit':
+            # MtfFile.java:1224-1235. Located CASE follows its own path.
+            name, _, location = value.partition(':')
+            identity = UNLOCATED_EQUIPMENT.get(name.strip().lower())
+            if identity and location.strip().lower() in ('', 'none'):
+                data.setdefault('unlocated_equipment', []).append(
+                    SerializedEquipment(id=identity, location='Unallocated'))
         elif key == 'model':
             data['model'] = value
         elif key == 'mul_id':
@@ -386,6 +399,7 @@ class MTFParser:
         equipment = build_equipment_list(
             data.get('weapons', []), data.get('criticals', {}), data.get('mass', 0),
             data.get('config', ''), map_tech_base(data.get('techbase', 'Inner Sphere')) == 'CLAN')
+        equipment.extend(data.get('unlocated_equipment', []))
 
         # Build critical slots
         critical_slots = build_critical_slots(data.get('criticals', {}))

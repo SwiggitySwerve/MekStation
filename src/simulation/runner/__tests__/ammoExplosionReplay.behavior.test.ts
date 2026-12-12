@@ -98,6 +98,10 @@ function explodeHeat(
   events: IGameEvent[],
   heat = 30,
 ): IGameState {
+  // MegaMek 48fcb2f64 HeatResolver.java:805-806: heat 30 still rolls against
+  // 8, so the ammo check rolls 3 + 4 = 7 and explodes; later rolls stay 6.
+  const ammoCheckDice = [3, 4];
+  let rolled = 0;
   return applyHeatInducedAmmoExplosions({
     currentState: state,
     unit: state.units[targetId],
@@ -105,7 +109,8 @@ function explodeHeat(
     heat,
     events,
     gameId: state.gameId,
-    d6Roller: () => 6,
+    d6Roller: () =>
+      rolled < ammoCheckDice.length ? ammoCheckDice[rolled++] : 6,
   });
 }
 

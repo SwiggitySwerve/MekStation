@@ -9,24 +9,19 @@ import {
   IHexGrid,
   RangeBracket,
 } from '@/types/gameplay';
-import { getECMProtectedFlag } from '@/utils/gameplay/electronicWarfare';
-import { hasLowProfile } from '@/utils/gameplay/quirkModifiers';
-import { getClusterHitterBonus, hasSPA } from '@/utils/gameplay/spaModifiers';
+import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { missileShotContext } from '@/utils/gameplay/missileGuidance';
+import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';
 
 import { createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
-  isAttackerStealthArmorActive,
-  isFlightPathAffectedByINarcECM,
-} from './weaponAttackC3';
-import {
   appendWeaponAttackInvalidEvent,
   isInactiveWeaponPhaseUnit,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
-import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
 import {
   getSelectedFiringMode,
   hasAmmoForValidShot,
@@ -195,46 +190,26 @@ export function runWeaponAttackShots(options: {
     }
 
     currentState = markWeaponFiredForHeat(currentState, unitId, baseWeapon.id);
-    const targetEcmProtected = currentState.electronicWarfare
-      ? getECMProtectedFlag(
-          attackerBeforeShot.position,
-          attackerBeforeShot.side as string,
-          unitId,
-          targetBeforeShot.position,
-          targetBeforeShot.side as string,
-          targetId,
-          currentState.electronicWarfare,
-        )
-      : undefined;
-    const attackerStealthActive = isAttackerStealthArmorActive(
-      attackerBeforeShot,
-      currentState,
-    );
-    const flightPathEcmAffected =
-      targetEcmProtected === true ||
-      isFlightPathAffectedByINarcECM(attackerBeforeShot);
-
     const resolvedShot = resolveSpecialProjectileHit({
       baseWeapon,
       shotWeapon,
       selectedMode,
       d6Roller,
       clusterContext: {
-        attackerTeamId: attackerBeforeShot.side as string,
-        hasArtemisIV: baseWeapon.hasArtemisIV,
-        hasPrototypeArtemisIV: baseWeapon.hasPrototypeArtemisIV,
-        hasArtemisV: baseWeapon.hasArtemisV,
-        attackerStealthActive,
-        flightPathEcmAffected,
-        targetLowProfile: hasLowProfile(targetBeforeShot.unitQuirks ?? []),
+        ...missileShotContext(
+          currentState,
+          unitId,
+          targetId,
+          attackRoll,
+          declaredAttack.toHitNumber,
+        ),
+        ammoBinId: findAvailableAmmoBin(
+          attackerBeforeShot.ammoState ?? {},
+          ammoWeaponType,
+        )?.binId,
         isIndirectFire:
           indirectFireResolution?.permitted === true &&
           indirectFireResolution.isIndirect,
-        targetNarcedBy: targetBeforeShot.narcedBy,
-        targetINarcedBy: iNarcHomingTeams(targetBeforeShot),
-        targetEcmProtected,
-        clusterHitterSPA:
-          getClusterHitterBonus(attackerBeforeShot.abilities ?? []) > 0,
         sandblasterSPA: hasSPA(
           attackerBeforeShot.abilities ?? [],
           'sandblaster',

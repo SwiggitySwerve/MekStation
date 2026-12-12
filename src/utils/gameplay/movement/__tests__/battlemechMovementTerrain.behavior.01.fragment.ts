@@ -92,10 +92,11 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
         attacker: 2,
       },
       {
+        // 2 hexes is the +0 bracket, plus 1 for jumping (Compute.java:3099-3146).
         movementType: MovementType.Jump,
         hexes: 2,
         heat: 3,
-        tmm: 2,
+        tmm: 1,
         attacker: 3,
       },
       {

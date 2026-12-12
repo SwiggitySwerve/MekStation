@@ -47,6 +47,7 @@ export interface DefensiveBVConfig {
 }
 
 export interface DefensiveBVResult {
+  movementTMM: number;
   armorBV: number;
   structureBV: number;
   gyroBV: number;
@@ -110,10 +111,8 @@ export function calculateDefensiveBV(
     resolvedDefensiveEquipmentBV -
     explosivePenalties;
 
-  let maxTMM = calculateTMM(
-    config.runMP,
-    Math.max(config.jumpMP, config.umuMP ?? 0),
-  );
+  const movementTMM = calculateTMM(config.runMP, config.jumpMP, 0, config.umuMP);
+  let maxTMM = movementTMM;
 
   if (config.hasStealthArmor || config.hasNullSig) {
     maxTMM += 2;
@@ -133,6 +132,7 @@ export function calculateDefensiveBV(
   const totalDefensiveBV = baseDef * defensiveFactor;
 
   return {
+    movementTMM,
     armorBV,
     structureBV,
     gyroBV,

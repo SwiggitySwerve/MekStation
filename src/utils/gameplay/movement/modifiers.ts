@@ -5,6 +5,7 @@
 import type { MovementHeatProfile, MovementMotiveMode } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { calculateTMM as calculateTargetMovementModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
 const STANDARD_EVADE_HEAT = 4;
 const STANDARD_SPRINT_HEAT = 3;
@@ -124,23 +125,16 @@ export function calculateMovementHeat(
 }
 
 /**
- * Calculate Target Movement Modifier based on movement this turn.
+ * Target Movement Modifier for hexes entered this turn, as a number. The
+ * bracket rule has one owner, `toHit/movementModifiers.ts#calculateTMM`
+ * (MegaMek 48fcb2f64 `compute/Compute.java:3099-3146`: 0-2 +0, 3-4 +1,
+ * 5-6 +2, 7-9 +3, 10-17 +4, 18-24 +5, 25+ +6, jumped +1).
  */
 export function calculateTMM(
   movementType: MovementType,
   hexesMoved: number,
 ): number {
-  if (movementType === MovementType.Stationary) {
-    return 0;
-  }
-
-  let tmm = Math.max(1, Math.ceil(hexesMoved / 5));
-
-  if (movementType === MovementType.Jump) {
-    tmm += 1;
-  }
-
-  return tmm;
+  return calculateTargetMovementModifier(movementType, hexesMoved).value;
 }
 
 /**

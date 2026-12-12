@@ -6,8 +6,9 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 
 import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
+import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
@@ -23,6 +24,7 @@ import { buildArmorByLocation } from './armorValidationUtils';
 import { buildSlotsByLocation } from './slotValidationUtils';
 
 export type MechConstructionSelections = IComponentSelections &
+  Partial<Pick<UnitState, 'bvContext' | 'equipment'>> &
   Pick<
     UnitState,
     | 'configuration'
@@ -38,6 +40,8 @@ export function getMechConstructionSelections(
   state: MechConstructionSelections,
 ): MechConstructionSelections {
   return {
+    bvContext: state.bvContext,
+    equipment: state.equipment,
     tonnage: state.tonnage,
     techBase: state.techBase,
     configuration: state.configuration,
@@ -80,6 +84,14 @@ export function projectMechBuildConfig(
     heatSinkType: selections.heatSinkType,
     totalHeatSinks: selections.heatSinkCount,
     jumpMP: selections.jumpMP ?? 0,
+    ...(selections.jumpMP &&
+    selections.jumpJetType &&
+    selections.jumpJetType !== JumpJetType.STANDARD
+      ? { jumpJetType: selections.jumpJetType }
+      : {}),
+    ...(selections.configuration === MechConfiguration.LAM && selections.lamType
+      ? { lamType: selections.lamType }
+      : {}),
   };
 }
 

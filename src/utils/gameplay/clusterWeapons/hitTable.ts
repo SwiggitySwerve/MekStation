@@ -6,299 +6,191 @@
  */
 
 /**
+ * Hits per tabulated rack size for 2d6 rolls 2 through 12, in the layout of
+ * pinned MegaMek 48fcb2f6 `Compute.clusterHitsTable` (Compute.java:164-195),
+ * which `missilesHit` (:5579-5583) and `calculateClusterHitTableAmount`
+ * (:5599-5606) read exactly; see RULES.md.
+ */
+const HITS_BY_RACK_SIZE: Readonly<Record<number, readonly number[]>> = {
+  1: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  2: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  3: [1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3],
+  4: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4],
+  5: [1, 2, 2, 3, 3, 3, 3, 4, 4, 5, 5],
+  6: [2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6],
+  7: [2, 2, 3, 4, 4, 4, 4, 6, 6, 7, 7],
+  8: [2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 8],
+  9: [3, 3, 4, 5, 5, 5, 5, 7, 7, 9, 9],
+  10: [3, 3, 4, 6, 6, 6, 6, 8, 8, 10, 10],
+  11: [4, 4, 5, 7, 7, 7, 7, 9, 9, 11, 11],
+  12: [4, 4, 5, 8, 8, 8, 8, 10, 10, 12, 12],
+  13: [4, 4, 5, 8, 8, 8, 8, 11, 11, 13, 13],
+  14: [5, 5, 6, 9, 9, 9, 9, 11, 11, 14, 14],
+  15: [5, 5, 6, 9, 9, 9, 9, 12, 12, 15, 15],
+  16: [5, 5, 7, 10, 10, 10, 10, 13, 13, 16, 16],
+  17: [5, 5, 7, 10, 10, 10, 10, 14, 14, 17, 17],
+  18: [6, 6, 8, 11, 11, 11, 11, 14, 14, 18, 18],
+  19: [6, 6, 8, 11, 11, 11, 11, 15, 15, 19, 19],
+  20: [6, 6, 9, 12, 12, 12, 12, 16, 16, 20, 20],
+  21: [7, 7, 9, 13, 13, 13, 13, 17, 17, 21, 21],
+  22: [7, 7, 9, 14, 14, 14, 14, 18, 18, 22, 22],
+  23: [7, 7, 10, 15, 15, 15, 15, 19, 19, 23, 23],
+  24: [8, 8, 10, 16, 16, 16, 16, 20, 20, 24, 24],
+  25: [8, 8, 10, 16, 16, 16, 16, 21, 21, 25, 25],
+  26: [9, 9, 11, 17, 17, 17, 17, 21, 21, 26, 26],
+  27: [9, 9, 11, 17, 17, 17, 17, 22, 22, 27, 27],
+  28: [9, 9, 11, 17, 17, 17, 17, 23, 23, 28, 28],
+  29: [10, 10, 12, 18, 18, 18, 18, 23, 23, 29, 29],
+  30: [10, 10, 12, 18, 18, 18, 18, 24, 24, 30, 30],
+  40: [12, 12, 18, 24, 24, 24, 24, 32, 32, 40, 40],
+};
+
+/**
  * Standard cluster hit table (TotalWarfare/MegaMek canonical).
- * Row = 2d6 roll, columns = integer rack sizes 1 through 20.
- * Pinned MegaMek 48fcb2f6 Compute.calculateClusterHitTableAmount; see RULES.md.
+ * Row = 2d6 roll, columns = integer rack sizes 1 through 30, then 40.
  * Value = number of hits
  */
 export const CLUSTER_HIT_TABLE: Readonly<
   Record<number, Readonly<Record<number, number>>>
-> = {
-  2: {
-    1: 1,
-    2: 1,
-    3: 1,
-    4: 1,
-    5: 1,
-    6: 2,
-    7: 2,
-    8: 2,
-    9: 3,
-    10: 3,
-    11: 4,
-    12: 4,
-    13: 4,
-    14: 5,
-    15: 5,
-    16: 5,
-    17: 5,
-    18: 6,
-    19: 6,
-    20: 6,
-  },
-  3: {
-    1: 1,
-    2: 1,
-    3: 1,
-    4: 2,
-    5: 2,
-    6: 2,
-    7: 2,
-    8: 3,
-    9: 3,
-    10: 3,
-    11: 4,
-    12: 4,
-    13: 4,
-    14: 5,
-    15: 5,
-    16: 5,
-    17: 5,
-    18: 6,
-    19: 6,
-    20: 6,
-  },
-  4: {
-    1: 1,
-    2: 1,
-    3: 1,
-    4: 2,
-    5: 2,
-    6: 3,
-    7: 3,
-    8: 3,
-    9: 4,
-    10: 4,
-    11: 5,
-    12: 5,
-    13: 5,
-    14: 6,
-    15: 6,
-    16: 7,
-    17: 7,
-    18: 8,
-    19: 8,
-    20: 9,
-  },
-  5: {
-    1: 1,
-    2: 1,
-    3: 2,
-    4: 2,
-    5: 3,
-    6: 3,
-    7: 4,
-    8: 4,
-    9: 5,
-    10: 6,
-    11: 7,
-    12: 8,
-    13: 8,
-    14: 9,
-    15: 9,
-    16: 10,
-    17: 10,
-    18: 11,
-    19: 11,
-    20: 12,
-  },
-  6: {
-    1: 1,
-    2: 1,
-    3: 2,
-    4: 2,
-    5: 3,
-    6: 4,
-    7: 4,
-    8: 4,
-    9: 5,
-    10: 6,
-    11: 7,
-    12: 8,
-    13: 8,
-    14: 9,
-    15: 9,
-    16: 10,
-    17: 10,
-    18: 11,
-    19: 11,
-    20: 12,
-  },
-  7: {
-    1: 1,
-    2: 1,
-    3: 2,
-    4: 3,
-    5: 3,
-    6: 4,
-    7: 4,
-    8: 5,
-    9: 5,
-    10: 6,
-    11: 7,
-    12: 8,
-    13: 8,
-    14: 9,
-    15: 9,
-    16: 10,
-    17: 10,
-    18: 11,
-    19: 11,
-    20: 12,
-  },
-  8: {
-    1: 1,
-    2: 2,
-    3: 2,
-    4: 3,
-    5: 3,
-    6: 4,
-    7: 4,
-    8: 5,
-    9: 5,
-    10: 6,
-    11: 7,
-    12: 8,
-    13: 8,
-    14: 9,
-    15: 9,
-    16: 10,
-    17: 10,
-    18: 11,
-    19: 11,
-    20: 12,
-  },
-  9: {
-    1: 1,
-    2: 2,
-    3: 2,
-    4: 3,
-    5: 4,
-    6: 5,
-    7: 6,
-    8: 6,
-    9: 7,
-    10: 8,
-    11: 9,
-    12: 10,
-    13: 11,
-    14: 11,
-    15: 12,
-    16: 13,
-    17: 14,
-    18: 14,
-    19: 15,
-    20: 16,
-  },
-  10: {
-    1: 1,
-    2: 2,
-    3: 3,
-    4: 3,
-    5: 4,
-    6: 5,
-    7: 6,
-    8: 7,
-    9: 7,
-    10: 8,
-    11: 9,
-    12: 10,
-    13: 11,
-    14: 11,
-    15: 12,
-    16: 13,
-    17: 14,
-    18: 14,
-    19: 15,
-    20: 16,
-  },
-  11: {
-    1: 1,
-    2: 2,
-    3: 3,
-    4: 4,
-    5: 5,
-    6: 6,
-    7: 7,
-    8: 8,
-    9: 9,
-    10: 10,
-    11: 11,
-    12: 12,
-    13: 13,
-    14: 14,
-    15: 15,
-    16: 16,
-    17: 17,
-    18: 18,
-    19: 19,
-    20: 20,
-  },
-  12: {
-    1: 1,
-    2: 2,
-    3: 3,
-    4: 4,
-    5: 5,
-    6: 6,
-    7: 7,
-    8: 8,
-    9: 9,
-    10: 10,
-    11: 11,
-    12: 12,
-    13: 13,
-    14: 14,
-    15: 15,
-    16: 16,
-    17: 17,
-    18: 18,
-    19: 19,
-    20: 20,
-  },
-};
+> = Object.fromEntries(
+  Array.from({ length: 11 }, (_, index) => [
+    index + 2,
+    Object.fromEntries(
+      Object.entries(HITS_BY_RACK_SIZE).map(([size, hits]) => [
+        Number(size),
+        hits[index],
+      ]),
+    ),
+  ]),
+);
 
 /**
- * Supported cluster sizes in the table.
+ * Tabulated cluster sizes, ascending: every integer 1-30, then 40
+ * (Compute.java:165-195 at the pin).
  */
 export const CLUSTER_SIZES = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+  23, 24, 25, 26, 27, 28, 29, 30, 40,
 ] as const;
 export type ClusterSize = (typeof CLUSTER_SIZES)[number];
 
 /**
- * Resolve an exact supported integer rack; retain the legacy upward fallback
- * for unsupported values, including fractional, nonpositive and large sizes.
+ * Largest column an untabulated size may select. MegaMek resolves an untabulated
+ * size above 20 by splitting it across two cluster rolls (Compute.java:5584-5594),
+ * and `calculateClusterHitTableAmount` returns 0 for it (Compute.java:5599-5606).
+ * Neither fits a single-roll lookup, so untabulated sizes keep the column they
+ * used before the 21-30 and 40 rows existed.
  */
-export function getNearestClusterSize(size: number): ClusterSize {
-  const exactSize = CLUSTER_SIZES.find((candidate) => candidate === size);
-  if (exactSize !== undefined) return exactSize;
+const UNTABULATED_COLUMN_CAP: ClusterSize = 20;
 
-  // Compatibility fallback: adding columns does not reroute unsupported sizes.
-  if (size <= 2) return 2;
-  if (size <= 3) return 3;
-  if (size <= 4) return 4;
-  if (size <= 5) return 5;
-  if (size <= 6) return 6;
-  if (size <= 7) return 7;
-  if (size <= 8) return 8;
-  if (size <= 9) return 9;
-  if (size <= 10) return 10;
-  if (size <= 12) return 12;
-  if (size <= 15) return 15;
-  return 20;
+/**
+ * Columns the gameplay fallback rounds an untabulated size up to; anything
+ * above the last one (and NaN) uses the cap.
+ */
+const LEGACY_CEILING_COLUMNS: readonly ClusterSize[] = [
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  12,
+  15,
+  UNTABULATED_COLUMN_CAP,
+];
+
+function exactClusterSize(size: number): ClusterSize | undefined {
+  return CLUSTER_SIZES.find((candidate) => candidate === size);
+}
+
+/** MegaMek 48fcb2f64 Compute.java:5584-5594. Each part gets its own roll. */
+export function clusterParts(size: number): readonly ClusterSize[] {
+  if (!Number.isSafeInteger(size) || size < 1)
+    return [getNearestClusterSize(size)];
+  const parts: ClusterSize[] = [];
+  let remaining = size;
+  for (let i = CLUSTER_SIZES.length - 1; i >= 0 && remaining > 0; i--) {
+    const column = CLUSTER_SIZES[i];
+    while (remaining >= column) {
+      parts.push(column);
+      remaining -= column;
+    }
+  }
+  return parts;
+}
+
+/** Keep the rolls so AMS reuses them and consumes ammunition only once. */
+export function rollClusterParts(
+  size: number,
+  roll: (index: number) => number,
+): { column: ClusterSize; roll: number }[] {
+  return clusterParts(size).map((column, index) => ({
+    column,
+    roll: roll(index),
+  }));
+}
+
+export function countClusterHits(
+  parts: ReturnType<typeof rollClusterParts>,
+  modifier = 0,
+): number {
+  return parts.reduce(
+    (total, part) =>
+      total + lookupClusterHits(part.roll + modifier, part.column),
+    0,
+  );
 }
 
 /**
- * Look up number of hits on the cluster table.
+ * Resolve an exact tabulated integer rack; retain the legacy upward fallback
+ * for untabulated values, including fractional, nonpositive and large sizes.
+ */
+export function getNearestClusterSize(size: number): ClusterSize {
+  const exactSize = exactClusterSize(size);
+  if (exactSize !== undefined) return exactSize;
+
+  // Compatibility fallback: adding columns does not reroute untabulated sizes.
+  return (
+    LEGACY_CEILING_COLUMNS.find((column) => size <= column) ??
+    UNTABULATED_COLUMN_CAP
+  );
+}
+
+/**
+ * Validation lookup (`DamageSystem.getClusterHits`): a roll outside the table
+ * yields 0. A tabulated size reads its own column; otherwise the column is the
+ * largest one not above `missileCount` and not above the cap, or the smallest
+ * column when every column is above it (including NaN).
+ */
+export function lookupClusterHitsFloor(
+  roll: number,
+  missileCount: number,
+): number {
+  const row = CLUSTER_HIT_TABLE[roll];
+  if (!row) return 0;
+
+  const exactSize = exactClusterSize(missileCount);
+  if (exactSize !== undefined) return row[exactSize] ?? 0;
+
+  let column: ClusterSize = CLUSTER_SIZES[0];
+  for (const candidate of CLUSTER_SIZES) {
+    if (candidate > UNTABULATED_COLUMN_CAP) break;
+    if (candidate <= missileCount) column = candidate;
+    else break;
+  }
+  return row[column] ?? 0;
+}
+
+/**
+ * Gameplay lookup: rolls outside 2-12 clamp to the nearest end, and the column
+ * comes from `getNearestClusterSize`.
  */
 export function lookupClusterHits(roll: number, clusterSize: number): number {
-  const tableRow = CLUSTER_HIT_TABLE[roll];
-  if (!tableRow) {
-    // Out of range roll, use closest valid
-    const clampedRoll = Math.max(2, Math.min(12, roll));
-    return lookupClusterHits(clampedRoll, clusterSize);
-  }
+  const tableRow = CLUSTER_HIT_TABLE[Math.max(2, Math.min(12, roll))];
+  if (!tableRow) return 0;
 
   const nearestSize = getNearestClusterSize(clusterSize);
   return tableRow[nearestSize] ?? 0;

@@ -17,7 +17,7 @@ export type CriticalSlotSystemContext = Pick<
   UnitState,
   'engineType' | 'gyroType' | 'armActuators' | 'cockpitType'
 > &
-  Partial<Pick<UnitState, 'configuration' | 'engineRating'>>;
+  Partial<Pick<UnitState, 'configuration' | 'engineRating' | 'enhancement'>>;
 
 export type CriticalEntryKind =
   | 'armor-marker'
@@ -59,6 +59,14 @@ export interface IRecognizedCriticalEntry extends IUnrecoveredCriticalSlot {
   readonly isRearMounted: boolean;
   readonly isOmniPodMounted: boolean;
   readonly represented: boolean;
+}
+
+/**
+ * A source cell the editor cannot manipulate but a save can write back
+ * unchanged: its token, position and recognised kind.
+ */
+export interface ISourceOnlyCriticalSlot extends IUnrecoveredCriticalSlot {
+  readonly kind: CriticalEntryKind;
 }
 
 export interface ICriticalSlotRecognitionResult {

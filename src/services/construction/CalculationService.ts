@@ -13,11 +13,9 @@ import {
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import {
-  mapArmorType,
   mapEngineType,
   mapGyroType,
 } from '@/services/units/unitLoaderService/componentMappers';
-import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
@@ -25,6 +23,7 @@ import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
+  calculateEditableArmorWeight,
   calculateTotalArmorPoints,
   calculateMaxArmorPoints,
   extractJumpMP,
@@ -212,10 +211,7 @@ export class CalculationService implements ICalculationService {
       ),
       gyro: calculateGyroWeight(mech.engineRating, mapGyroType(mech.gyroType)),
       cockpit: 3,
-      armor: calculateArmorWeight(
-        calculateTotalArmorPoints(mech),
-        mapArmorType(mech.armorType, mech.techBase),
-      ),
+      armor: calculateEditableArmorWeight(mech),
       heatSinks: Math.max(0, mech.heatSinkCount - 10),
     };
   }

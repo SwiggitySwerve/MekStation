@@ -25,9 +25,9 @@ import {
 } from '../engineCalculations';
 import { calculateGyroWeight, getGyroCriticalSlots } from '../gyroCalculations';
 import {
-  MINIMUM_HEAT_SINKS,
   calculateHeatSinkWeight,
   calculateExternalHeatSinkSlots,
+  heatSinkMinimumError,
 } from '../heatSinkCalculations';
 import { calculateStructureWeight } from '../structureCalculations';
 
@@ -181,17 +181,19 @@ export function calculateHeatSinks(
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  if (totalHeatSinks < MINIMUM_HEAT_SINKS) {
-    errors.push(
-      `Minimum ${MINIMUM_HEAT_SINKS} heat sinks required (have ${totalHeatSinks})`,
-    );
+  const minimumError = heatSinkMinimumError(totalHeatSinks, engineType);
+  if (minimumError) {
+    errors.push(minimumError);
   }
 
   const integrated = calculateIntegralHeatSinks(engineRating, engineType);
   const external = Math.max(0, totalHeatSinks - integrated);
 
-  // First 10 heat sinks are weight-free per BattleTech rules
-  const weight = calculateHeatSinkWeight(totalHeatSinks, heatSinkType);
+  const weight = calculateHeatSinkWeight(
+    totalHeatSinks,
+    heatSinkType,
+    engineType,
+  );
   const criticalSlots = calculateExternalHeatSinkSlots(external, heatSinkType);
 
   if (external > integrated) {

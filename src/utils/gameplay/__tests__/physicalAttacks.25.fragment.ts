@@ -261,7 +261,8 @@ describe('physicalAttacks', () => {
       );
       expect(result.hit).toBe(true);
       expect(result.targetDamage).toBe(21);
-      expect(result.attackerLegDamagePerLeg).toBe(7);
+      expect(result.attackerDamage).toBe(14);
+      expect(result.attackerLegDamagePerLeg).toBe(0);
       expect(result.hitLocation).toBe('head');
     });
   });

@@ -12,12 +12,8 @@
 import { useMemo } from 'react';
 
 import type { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
+import type { UnitCalculations } from '@/hooks/useUnitCalculations';
 
-import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
-import {
-  useUnitCalculations,
-  type UnitCalculations,
-} from '@/hooks/useUnitCalculations';
 import {
   useUnitValidation,
   type UnitValidationState,
@@ -45,6 +41,7 @@ export function useOverviewBuildSummary(): OverviewBuildSummaryData {
   const chassis = useUnitStore((s) => s.chassis);
   const model = useUnitStore((s) => s.model);
   const tonnage = useUnitStore((s) => s.tonnage);
+  const lamType = useUnitStore((s) => s.lamType);
   const configuration = useUnitStore((s) => s.configuration);
   const techBase = useUnitStore((s) => s.techBase);
   const techBaseMode = useUnitStore((s) => s.techBaseMode);
@@ -67,68 +64,35 @@ export function useOverviewBuildSummary(): OverviewBuildSummaryData {
 
   const validation = useUnitValidation();
 
-  const { unitStats } = useUnitEditorRoutingStats({
-    bvContext,
-    unitName,
-    chassis,
-    model,
-    tonnage,
-    configuration,
-    techBase,
-    techBaseMode,
-    componentTechBases,
-    engineType,
-    engineRating,
-    gyroType,
-    internalStructureType,
-    frankenStructure,
-    cockpitType,
-    heatSinkType,
-    heatSinkCount,
-    armorType,
-    armorTonnage,
-    armorAllocation,
-    equipment,
-    jumpMP,
-    jumpJetType,
-    validation,
-  });
+  const { unitStats, calculations, equipmentWeight } =
+    useUnitEditorRoutingStats({
+      bvContext,
+      unitName,
+      chassis,
+      model,
+      tonnage,
+      configuration,
+      lamType,
+      techBase,
+      techBaseMode,
+      componentTechBases,
+      engineType,
+      engineRating,
+      gyroType,
+      internalStructureType,
+      frankenStructure,
+      cockpitType,
+      heatSinkType,
+      heatSinkCount,
+      armorType,
+      armorTonnage,
+      armorAllocation,
+      equipment,
+      jumpMP,
+      jumpJetType,
+      validation,
+    });
 
-  const componentSelections = useMemo(
-    () => ({
-      engineType,
-      engineRating,
-      gyroType,
-      internalStructureType,
-      frankenStructure,
-      cockpitType,
-      heatSinkType,
-      heatSinkCount,
-      armorType,
-      jumpMP,
-      jumpJetType,
-    }),
-    [
-      engineType,
-      engineRating,
-      gyroType,
-      internalStructureType,
-      frankenStructure,
-      cockpitType,
-      heatSinkType,
-      heatSinkCount,
-      armorType,
-      jumpMP,
-      jumpJetType,
-    ],
-  );
-  const calculations = useUnitCalculations(
-    tonnage,
-    componentSelections,
-    armorTonnage,
-    configuration,
-  );
-  const equipmentCalcs = useEquipmentCalculations(equipment);
   const unplaced = useMemo(
     () => equipment.filter((item) => !hasAssignedCriticalSlots(item)),
     [equipment],
@@ -145,7 +109,7 @@ export function useOverviewBuildSummary(): OverviewBuildSummaryData {
   return {
     stats: unitStats,
     calculations,
-    equipmentWeight: equipmentCalcs.totalWeight,
+    equipmentWeight,
     equipmentCount: equipment.length,
     unplacedInstanceIds,
     unplacedItemNames,

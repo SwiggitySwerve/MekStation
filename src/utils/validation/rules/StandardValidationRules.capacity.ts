@@ -1,3 +1,4 @@
+import { EngineType } from '@/types/construction/EngineType';
 import {
   IValidationRuleDefinition,
   IValidationRuleResult,
@@ -5,8 +6,11 @@ import {
   ValidationCategory,
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 
 import { fail, pass } from './validationHelpers';
+
+const ENGINE_TYPES: ReadonlySet<string> = new Set(Object.values(EngineType));
 
 // ============================================================================
 // SLOT VALIDATION RULES
@@ -68,12 +72,15 @@ export const TotalSlotsRule: IValidationRuleDefinition = {
 // ============================================================================
 
 /**
- * Minimum 10 heat sinks required
+ * At least the engine's weight-free heat sinks are required (fusion 10,
+ * fission 5, fuel cell 1, ICE 0). A missing or unrecognised engine type is
+ * treated as standard fusion.
  */
 export const MinimumHeatSinksRule: IValidationRuleDefinition = {
   id: 'construction.min_heat_sinks',
   name: 'Minimum Heat Sinks',
-  description: 'Validates that the unit has at least 10 heat sinks',
+  description:
+    "Validates that the unit has at least the engine's weight-free heat sinks",
   category: ValidationCategory.CONSTRUCTION,
   priority: 10,
 
@@ -94,17 +101,24 @@ export const MinimumHeatSinksRule: IValidationRuleDefinition = {
       ]);
     }
 
+    const engineType = (unit.engine as Record<string, unknown> | undefined)
+      ?.type;
+    const minimum = getWeightFreeEngineHeatSinks(
+      typeof engineType === 'string' && ENGINE_TYPES.has(engineType)
+        ? (engineType as EngineType)
+        : EngineType.STANDARD,
+    );
     const total = heatSinks.total as number | undefined;
-    if (total === undefined || total < 10) {
+    if (total === undefined || total < minimum) {
       return fail(this.id, [
         {
           ruleId: this.id,
           ruleName: this.name,
           severity: ValidationSeverity.ERROR,
           category: this.category,
-          message: `Minimum 10 heat sinks required (have ${total ?? 0})`,
+          message: `Minimum ${minimum} heat sinks required (have ${total ?? 0})`,
           path: 'heatSinks.total',
-          expected: '>= 10',
+          expected: `>= ${minimum}`,
           actual: `${total ?? 0}`,
         },
       ]);

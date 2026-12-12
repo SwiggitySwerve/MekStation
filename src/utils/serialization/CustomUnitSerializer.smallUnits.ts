@@ -30,10 +30,15 @@ import { protoArmorContractType } from '@/utils/construction/protomech/armorType
 
 import type { CustomUnitSaveIdentity } from './CustomUnitSerializer';
 
+import { smallUnitEquipmentRows } from './CustomUnitSerializer.smallUnitMounts';
+
+type Row = Record<string, unknown>;
+
 /** Small-unit store -> contract, retaining source declarations and exact editor facts. */
 export function serializeCustomSmallUnitState(
   state: ProtoMechState | BattleArmorState | InfantryState,
   identity: CustomUnitSaveIdentity,
+  purpose: 'document' | 'fingerprint' = 'document',
 ): IUnitContract & {
   family: 'protomechs' | 'battlearmor' | 'infantry';
   smallUnitEditor:
@@ -77,10 +82,13 @@ export function serializeCustomSmallUnitState(
     techBase: value.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: RULES_LEVEL[value.rulesLevel],
     ...(value.unitType === UnitType.INFANTRY
-      ? projectInfantryDefinition({
-          ...value,
-          motiveType: squadMotionTypeForMotive(value.infantryMotive),
-        })
+      ? projectInfantryDefinition(
+          {
+            ...value,
+            motiveType: squadMotionTypeForMotive(value.infantryMotive),
+          },
+          value,
+        )
       : value.unitType === UnitType.PROTOMECH
         ? {
             tonnage: value.tonnage,
@@ -125,21 +133,41 @@ export function serializeCustomSmallUnitState(
         }
       : {}),
   });
-  const original = source
-    ? state.unitType === UnitType.INFANTRY
-      ? { ...state, ...mapInfantryDefinition(source) }
-      : state.unitType === UnitType.PROTOMECH
+  const loaded =
+    source && state.unitType !== UnitType.INFANTRY
+      ? state.unitType === UnitType.PROTOMECH
         ? mapProtoMechDefinitionToState(source)
         : mapBattleArmorDefinitionToState(source)
-    : undefined;
+      : undefined;
+  const original =
+    source && state.unitType === UnitType.INFANTRY
+      ? { ...state, ...mapInfantryDefinition(source) }
+      : loaded;
   const baseline = original ? project(original) : {};
+  // Two installations can look identical in the editor while their source
+  // placements differ. Check their row identities even on a visual no-op.
+  const hasRowIdentity =
+    state.unitType !== UnitType.INFANTRY &&
+    state.equipment.some((item) => item.sourceRow !== undefined);
+  const equipmentRows = (rows: Row[]) =>
+    source && loaded && state.unitType !== UnitType.INFANTRY
+      ? smallUnitEquipmentRows(
+          { mounts: state.equipment, rows },
+          { mounts: loaded.equipment, rows: baseline.equipment as Row[] },
+          (source.equipment ?? []) as Row[],
+          purpose,
+        )
+      : rows;
   const patch = Object.fromEntries(
     Object.entries(project(state))
       .filter(
         ([key, value]) =>
-          !source || JSON.stringify(value) !== JSON.stringify(baseline[key]),
+          !source ||
+          (key === 'equipment' && hasRowIdentity) ||
+          JSON.stringify(value) !== JSON.stringify(baseline[key]),
       )
       .map(([key, value]) => {
+        if (key === 'equipment') return [key, equipmentRows(value as Row[])];
         const original = source?.[key];
         return [
           key,

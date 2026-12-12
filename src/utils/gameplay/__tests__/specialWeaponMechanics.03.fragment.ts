@@ -135,17 +135,17 @@ describe('Special Weapon Mechanics', () => {
   // Combined Cluster Modifiers
   // =========================================================================
   describe('Combined Cluster Modifiers', () => {
-    it('should combine Artemis IV + Narc + Cluster Hitter', () => {
+    it('should combine Artemis IV + Cluster Hitter without stacking Narc', () => {
       const equipment: IWeaponEquipmentFlags = { hasArtemisIV: true };
       const target: ITargetStatusFlags = { narcedTarget: true };
 
       const mods = calculateClusterModifiers('lrm-10', equipment, target, true);
 
       expect(mods.artemisBonus).toBe(2);
-      expect(mods.narcBonus).toBe(2);
+      expect(mods.narcBonus).toBe(0);
       expect(mods.clusterHitterBonus).toBe(1);
       expect(mods.mrmPenalty).toBe(0);
-      expect(mods.total).toBe(5);
+      expect(mods.total).toBe(3);
     });
 
     it('should apply source-backed Sandblaster range bonuses and override Cluster Hitter', () => {
@@ -196,8 +196,12 @@ describe('Special Weapon Mechanics', () => {
       expect(mods.total).toBe(4);
     });
 
-    it('should apply Low Profile as a -4 cluster-table penalty', () => {
-      const target: ITargetStatusFlags = { lowProfile: true };
+    it('should apply Low Profile as a -4 cluster-table penalty on a glancing blow', () => {
+      const target: ITargetStatusFlags = {
+        lowProfile: true,
+        attackRoll: 8,
+        toHitNumber: 8,
+      };
 
       const mods = calculateClusterModifiers('lrm-10', {}, target);
 

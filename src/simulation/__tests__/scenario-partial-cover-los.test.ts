@@ -64,11 +64,8 @@ describe('Scenario: partial cover LOS (P6b — task 6.13)', () => {
     expect(mod!.value).toBe(2);
   });
 
-  it('hull-down adds +2 when partial cover is NOT active', () => {
-    // Without partial cover, hull-down on its own contributes +2.
-    const mod = calculateHullDownModifier(true, false);
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(2);
+  it('hull-down needs cover along this line of sight', () => {
+    expect(calculateHullDownModifier(true, false)).toBeNull();
   });
 
   // =============================================================================

@@ -134,7 +134,6 @@ describe('physicalAttacks', () => {
 
       expect(optionFor('charge', options)?.selfRisk).toEqual({
         damageToAttacker: 8,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: {
           trigger: 'ChargeCompleted',
           required: true,
@@ -142,8 +141,8 @@ describe('physicalAttacks', () => {
         onMiss: 'None',
       });
       expect(optionFor('dfa', options)?.selfRisk).toEqual({
-        damageToAttacker: 0,
-        legDamagePerLeg: 8,
+        // ceil(80/5) = 16 total (DfaAttackAction.java:85-87); no per-leg split.
+        damageToAttacker: 16,
         pilotingSkillRoll: {
           trigger: 'DFACompleted',
           required: true,
@@ -152,7 +151,6 @@ describe('physicalAttacks', () => {
       });
       expect(optionFor('kick', options)?.selfRisk).toEqual({
         damageToAttacker: 0,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: {
           trigger: 'KickMiss',
           required: false,
@@ -161,7 +159,6 @@ describe('physicalAttacks', () => {
       });
       expect(optionFor('brush-off', options)?.selfRisk).toEqual({
         damageToAttacker: 8,
-        legDamagePerLeg: 0,
         pilotingSkillRoll: null,
         onMiss: 'None',
       });

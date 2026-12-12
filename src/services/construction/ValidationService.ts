@@ -8,7 +8,6 @@
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
-  mapArmorType,
   mapEngineType,
   mapGyroType,
 } from '@/services/units/unitLoaderService/componentMappers';
@@ -21,8 +20,10 @@ import {
   IUnitValidationOptions,
   IUnitValidationResult,
 } from '@/types/validation/UnitValidationInterfaces';
-import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
-import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+import {
+  calculateEngineWeight,
+  getWeightFreeEngineHeatSinks,
+} from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 
 import {
@@ -36,12 +37,11 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
-import { calculateTotalArmorPoints } from './CalculationService.calculations';
+import { calculateEditableArmorWeight } from './CalculationService.calculations';
 import {
   ENGINE_RATING_MIN,
   ENGINE_RATING_MAX,
   ENGINE_RATING_INCREMENT,
-  HEAT_SINK_MINIMUM,
   STRUCTURE_WEIGHT_PERCENT,
   COCKPIT_WEIGHT_STANDARD,
   HEAD_ARMOR_MAX,
@@ -108,20 +108,18 @@ export class ValidationService implements IValidationService {
     const errors: IValidationError[] = [];
 
     const structureWeight = mech.tonnage * STRUCTURE_WEIGHT_PERCENT;
-    const engineWeight = calculateEngineWeight(
-      mech.engineRating,
-      mapEngineType(mech.engineType, mech.techBase),
-    );
+    const engineType = mapEngineType(mech.engineType, mech.techBase);
+    const engineWeight = calculateEngineWeight(mech.engineRating, engineType);
     const gyroWeight = calculateGyroWeight(
       mech.engineRating,
       mapGyroType(mech.gyroType),
     );
     const cockpitWeight = COCKPIT_WEIGHT_STANDARD;
-    const armorWeight = calculateArmorWeight(
-      calculateTotalArmorPoints(mech),
-      mapArmorType(mech.armorType, mech.techBase),
+    const armorWeight = calculateEditableArmorWeight(mech);
+    const heatSinkWeight = Math.max(
+      0,
+      mech.heatSinkCount - getWeightFreeEngineHeatSinks(engineType),
     );
-    const heatSinkWeight = Math.max(0, mech.heatSinkCount - HEAT_SINK_MINIMUM);
 
     const totalWeight =
       structureWeight +
@@ -348,11 +346,14 @@ export class ValidationService implements IValidationService {
 
   private validateHeatSinks(mech: IEditableMech): IValidationError[] {
     const errors: IValidationError[] = [];
+    const minimum = getWeightFreeEngineHeatSinks(
+      mapEngineType(mech.engineType, mech.techBase),
+    );
 
-    if (mech.heatSinkCount < HEAT_SINK_MINIMUM) {
+    if (mech.heatSinkCount < minimum) {
       errors.push({
         code: 'INSUFFICIENT_HEAT_SINKS',
-        message: `Mech must have at least ${HEAT_SINK_MINIMUM} heat sinks (has ${mech.heatSinkCount})`,
+        message: `Mech must have at least ${minimum} heat sinks (has ${mech.heatSinkCount})`,
         severity: ValidationSeverity.ERROR,
         field: 'heatSinkCount',
       });

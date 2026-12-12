@@ -5,8 +5,7 @@
  * `IHex.terrain` is a plain `string` at runtime — no structured
  * depth. Callers that want water cooling tag a hex as `'water'`,
  * `'water:1'`, or `'water:2'`. Everything else (e.g. `'clear'`,
- * `'woods'`) returns depth 0, and `getWaterCoolingBonus(0)` yields
- * a zero bonus — so existing grids keep their current behaviour.
+ * `'woods'`) returns depth 0 for a zero water bonus.
  *
  * Bare `'water'` maps to depth 1 (knee-deep) per convention.
  */

@@ -43,6 +43,7 @@ const mount = z.object({
   id: z.string(),
   equipmentId: z.string(),
   name: z.string(),
+  sourceRow: z.number().int().nonnegative().nullable().optional(),
 });
 const protoAllocation = z
   .object({

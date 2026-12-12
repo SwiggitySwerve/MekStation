@@ -154,7 +154,6 @@ function makePhysicalOption(
     },
     selfRisk: {
       damageToAttacker: 0,
-      legDamagePerLeg: 0,
       pilotingSkillRoll: null,
       onMiss: null,
     },

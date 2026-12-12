@@ -36,6 +36,7 @@ interface IApplyHeatInducedAmmoExplosionsOptions {
   readonly d6Roller: D6Roller;
   readonly unitWeapons?: readonly IWeapon[];
   readonly targetNumberModifier?: number;
+  readonly maxTechHeatScale?: boolean;
 }
 
 function explosionDamageForBin(
@@ -161,6 +162,7 @@ export function applyHeatInducedAmmoExplosions(
     events,
     gameId,
     heat,
+    maxTechHeatScale = false,
     targetNumberModifier = 0,
     unit,
     unitId,
@@ -185,17 +187,17 @@ export function applyHeatInducedAmmoExplosions(
     return currentState;
   }
 
-  const ammoTN = getAmmoExplosionTN(heat, targetNumberModifier);
+  const ammoTN = getAmmoExplosionTN(
+    heat,
+    targetNumberModifier,
+    maxTechHeatScale,
+  );
   if (ammoTN <= 0) {
     return currentState;
   }
 
-  const auto = ammoTN === Infinity;
-  let triggered = auto;
-  if (!auto) {
-    const ammoRoll = d6Roller() + d6Roller();
-    triggered = ammoRoll < ammoTN;
-  }
+  const ammoRoll = d6Roller() + d6Roller();
+  const triggered = ammoRoll < ammoTN;
 
   if (triggered) {
     const bin = selectHeatExplosionBin(loadedBins, unitWeapons);

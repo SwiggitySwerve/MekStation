@@ -14,6 +14,7 @@ interface Equipment {
 }
 export interface UnitData {
   id: string;
+  sourceDefinition?: ISerializedUnit['sourceDefinition'];
   chassis: string;
   model: string;
   unitType: string;

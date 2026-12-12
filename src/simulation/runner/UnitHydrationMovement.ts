@@ -1,6 +1,7 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IMovementCapability } from '@/types/gameplay';
 
+import { getPartialWingJumpWeightClassBonus } from '@/utils/construction/mechMovement';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -264,7 +265,7 @@ export function hydratePartialWingJumpBonusFromFullUnit(
     return undefined;
   }
 
-  return tonnage <= 55 ? 2 : 1;
+  return getPartialWingJumpWeightClassBonus(tonnage);
 }
 
 export function hydrateHasStealthArmorFromFullUnit(

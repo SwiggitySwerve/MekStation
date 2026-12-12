@@ -5,7 +5,10 @@ import {
   findAvailableAmmoBin,
   isEnergyWeapon,
 } from '@/utils/gameplay/ammoTracking';
-import { lookupClusterHits } from '@/utils/gameplay/clusterWeapons';
+import {
+  countClusterHits,
+  rollClusterParts,
+} from '@/utils/gameplay/clusterWeapons';
 import { isNarc } from '@/utils/gameplay/specialWeaponMechanics';
 import { isAMS } from '@/utils/gameplay/specialWeaponMechanics/defensiveSystems';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
@@ -129,6 +132,7 @@ function findOperationalAMS(
 }
 
 export function resolveAMSInterception(options: {
+  readonly parts?: ReturnType<typeof rollClusterParts>;
   readonly incomingProjectiles: number;
   readonly rackSize: number;
   readonly clusterRoll: number;
@@ -171,7 +175,10 @@ export function resolveAMSInterception(options: {
     2,
     clusterRoll + clusterModifier + amsClusterModifier,
   );
-  const projectilesRemaining = lookupClusterHits(modifiedClusterRoll, rackSize);
+  const projectilesRemaining = countClusterHits(
+    options.parts ?? rollClusterParts(rackSize, () => clusterRoll),
+    clusterModifier + amsClusterModifier,
+  );
   return {
     resolution: 'cluster-table',
     amsWeaponId: amsWeapon.id,

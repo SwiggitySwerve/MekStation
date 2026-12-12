@@ -132,6 +132,10 @@ export interface ITargetStatusFlags {
   readonly attackerStealthActive?: boolean;
   /** Target has the Low Profile unit quirk. */
   readonly lowProfile?: boolean;
+  /** Final attack roll of the hit; with `toHitNumber`, decides a Low Profile glancing blow. */
+  readonly attackRoll?: number;
+  /** Final to-hit target number of the hit. */
+  readonly toHitNumber?: number;
 }
 
 /** Attacker weapon equipment flags */

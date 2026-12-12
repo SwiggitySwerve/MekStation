@@ -213,7 +213,8 @@ export function declarePhysicalAttack(
       attackType,
       declaredTN,
       declaredLimb,
-      hitTable,
+      // Ordinary hits need no special-table override in the recorded declaration.
+      hitTable === 'normal' ? undefined : hitTable,
       context.twoHandedZweihander,
       selectedINarcPodForBrushOff(attackType, context, targetState),
       context.blockerStepOutDecision,

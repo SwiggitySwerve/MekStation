@@ -1,4 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
+
+import type { UnitState } from '@/stores/unitState';
 /**
  * Unit Loader Service - Main Service Class
  *
@@ -7,8 +9,6 @@ import { v4 as uuidv4 } from 'uuid';
  *
  * @spec openspec/specs/unit-services/spec.md
  */
-
-import type { UnitState } from '@/stores/unitState';
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -20,6 +20,7 @@ import {
   createEditorLibrarySaveReceipt,
   type UnitSaveEditor,
 } from '@/stores/unitSaveStateAdapters';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
@@ -34,7 +35,10 @@ import {
 } from './definitionTypes';
 import { mapEquipmentWithDiagnostics } from './equipmentMapping';
 import { loadUnitDefinition } from './loadUnitDefinition';
-import { UnsupportedUnitConfigurationError } from './movementConfiguration';
+import {
+  installedMovementEnhancement,
+  UnsupportedUnitConfigurationError,
+} from './movementConfiguration';
 import { normalizeUnitConfiguration } from './normalizeUnitConfiguration';
 import {
   mapProtoMechDefinitionToState,
@@ -99,13 +103,7 @@ function withLoadedLibrarySave<TEditor extends UnitSaveEditor>(
   reference: IUnitDefinitionReference,
 ): TEditor {
   const version = reference.version;
-  if (
-    source !== 'custom' ||
-    typeof version !== 'number' ||
-    !Number.isSafeInteger(version) ||
-    version < 1
-  )
-    return editor;
+  if (source !== 'custom' || !isSavedDesignVersion(version)) return editor;
   return {
     ...editor,
     state: {
@@ -246,28 +244,49 @@ export class UnitLoaderService {
     sourceDefinition?: IUnitDefinitionReference,
   ): UnitState {
     const configuration = normalizeUnitConfiguration(serialized, []);
-    const { equipment, unrecoveredCriticalSlots } = mapEquipmentWithDiagnostics(
-      serialized.equipment,
-      mapTechBase(serialized.techBase),
-      mapTechBaseMode(serialized.techBase),
-      serialized.criticalSlots,
-      serialized.tonnage,
-      serialized.isOmni === true,
-      configuration,
+    const { equipment, unrecoveredCriticalSlots, sourceOnlyCriticalSlots } =
+      mapEquipmentWithDiagnostics(
+        serialized.equipment,
+        mapTechBase(serialized.techBase),
+        mapTechBaseMode(serialized.techBase),
+        serialized.criticalSlots,
+        serialized.tonnage,
+        serialized.isOmni === true,
+        configuration,
+      );
+    // Only a loaded source can write source-only cells back; without one
+    // every unrecovered cell stays a loss.
+    const sourceOnlySlots = configuration.bvContext
+      ? sourceOnlyCriticalSlots
+      : [];
+    const sourceOnlyKeys = new Set(
+      sourceOnlySlots.map(({ location, slot }) => `${location}\0${slot}`),
     );
     return {
       ...createUnitSession(
         {
           ...configuration,
+          enhancement: installedMovementEnhancement(
+            configuration.enhancement,
+            equipment,
+            configuration.techBase,
+          ),
           equipment,
           bvContext: configuration.bvContext
-            ? { ...configuration.bvContext, equipment }
+            ? {
+                ...configuration.bvContext,
+                equipment,
+                ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
+              }
             : undefined,
         },
         { id: uuidv4(), createdAt: Date.now() },
         sourceDefinition ?? serialized.sourceDefinition,
       ),
-      unrecoveredCriticalSlots,
+      // Only cells a save will lose.
+      unrecoveredCriticalSlots: unrecoveredCriticalSlots.filter(
+        ({ location, slot }) => !sourceOnlyKeys.has(`${location}\0${slot}`),
+      ),
     };
   }
 }

@@ -14,6 +14,7 @@ import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabs
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { legacyCriticalSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
@@ -27,6 +28,7 @@ import { useTabManagerStore, type TabInfo } from '@/stores/useTabManagerStore';
 import markerOnly from '../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
 import primitive from '../../../../../public/data/units/battlemechs/1-age-of-war/experimental/Gladiator GLD-1R.json';
 import crab from '../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
+import daedalus from '../../../../../public/data/units/battlemechs/4-clan-invasion/standard/Daedalus DAD-4A.json';
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -114,7 +116,11 @@ afterEach(() => {
   useTabManagerStore.setState({ tabs: [], activeTabId: null });
 });
 
-function open(source: unknown, mode: Mode) {
+function open(
+  source: unknown,
+  mode: Mode,
+  draft: 'legacy' | 'current' = 'current',
+) {
   jest
     .mocked(unitNameValidator.validateUnitName)
     .mockImplementation(async (_chassis, variant) => ({
@@ -128,7 +134,22 @@ function open(source: unknown, mode: Mode) {
       conflictingUnitId: 'existing-library',
       suggestedName: 'Scarecrow UCU-F4-copy',
     }));
-  const state = new UnitLoaderService().mapToUnitState(parseUnit(source), true);
+  const loaded = new UnitLoaderService().mapToUnitState(
+    parseUnit(source),
+    true,
+  );
+  const state = draft === 'legacy' ? legacyCriticalSlots(loaded) : loaded;
+  // Consent proofs need genuine losses: no listed loss is a read-only placement.
+  const kept = new Set(
+    (state.bvContext?.sourceOnlySlots ?? []).map(
+      ({ location, slot }) => `${location}:${slot}`,
+    ),
+  );
+  expect(
+    (state.unrecoveredCriticalSlots ?? []).filter(({ location, slot }) =>
+      kept.has(`${location}:${slot}`),
+    ),
+  ).toEqual([]);
   const store = createUnitFromFullState(state);
   const tab = {
     id: state.id,
@@ -148,9 +169,9 @@ function open(source: unknown, mode: Mode) {
 }
 
 it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
-  'shows and confirms the exact loader list before %s completes; cancel preserves the open unit',
+  'shows and confirms the exact legacy list before %s completes; cancel preserves the open unit',
   async (mode) => {
-    const store = open(scarecrow, mode);
+    const store = open(scarecrow, mode, 'legacy');
     const before = store.getState();
     const fingerprint = getUnitDraftFingerprint(before);
     const notice = screen.getByRole('note', {
@@ -229,9 +250,9 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
 );
 
 it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
-  'requires Save anyway for marker-only %s, and cancel preserves the unit',
+  'requires Save anyway for legacy marker-only %s, and cancel preserves the unit',
   async (mode) => {
-    const store = open(markerOnly, mode);
+    const store = open(markerOnly, mode, 'legacy');
     const before = store.getState();
     expect(before.unrecoveredCriticalSlots).toHaveLength(14);
     expect(
@@ -275,6 +296,47 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
   },
 );
 
+it('writes a fresh marker-only design without a loss confirmation', async () => {
+  const store = open(markerOnly, 'create');
+  const kept = store.getState().bvContext?.sourceOnlySlots;
+  expect(kept).toHaveLength(14);
+  expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
+  const button = await screen.findByRole('button', { name: 'Save' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(customUnitApiService.create).toHaveBeenCalledTimes(1),
+  );
+  expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
+  const [written] = jest.mocked(customUnitApiService.create).mock.calls[0];
+  const grid = parseUnit(written).criticalSlots;
+  for (const cell of kept ?? []) {
+    expect(grid?.[cell.location]?.[cell.slot]).toBe(cell.text);
+  }
+});
+
+it('never lists Daedalus DAD-4A read-only Triple Strength Myomer among save losses', async () => {
+  const store = open(daedalus, 'create');
+  expect(
+    (store.getState().unrecoveredCriticalSlots ?? []).map(({ text }) => text),
+  ).not.toContain('Triple Strength Myomer');
+  expect(
+    store
+      .getState()
+      .bvContext?.sourceOnlySlots?.filter(
+        ({ text }) => text === 'Triple Strength Myomer',
+      ),
+  ).toHaveLength(6);
+  for (const note of screen.queryAllByRole('note', {
+    name: 'Critical-slot entries lost on save',
+  }))
+    expect(note).not.toHaveTextContent('Triple Strength Myomer');
+  // The save dialog keeps showing losses only; placements stay in the editor.
+  expect(
+    screen.queryByRole('note', { name: 'Source placements kept read-only' }),
+  ).toBeNull();
+});
+
 it('does not show a loss notice or extra confirmation for King Crab', async () => {
   open(crab, 'create');
   expect(
@@ -289,7 +351,7 @@ it('does not show a loss notice or extra confirmation for King Crab', async () =
 });
 
 it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
-  'requires confirmation for armor-only %s and preserves the open unit on cancel',
+  'keeps the native armor on %s without reporting a save loss',
   async (mode) => {
     const store = open(primitive, mode);
     const before = store.getState();
@@ -300,10 +362,8 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
       }),
     ).toBeNull();
     expect(
-      screen.getByRole('note', { name: 'Armor configuration lost on save' }),
-    ).toHaveTextContent(
-      'Armor type PRIMITIVE is not kept; this design is shown and will be saved with Standard armor, so its displayed weight and BV may differ from the original.',
-    );
+      screen.queryByRole('note', { name: 'Armor configuration lost on save' }),
+    ).toBeNull();
     if (mode === 'save-as-new')
       fireEvent.click(
         await screen.findByRole('button', { name: 'Save As New' }),
@@ -313,16 +373,7 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
       expect(screen.getByRole('button', { name: label })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(
-      screen.getByRole('dialog', { name: 'Save with armor loss?' }),
-    ).toBeVisible();
-    expect(customUnitApiService.create).not.toHaveBeenCalled();
-    expect(customUnitApiService.save).not.toHaveBeenCalled();
-    expect(closeTab).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(store.getState()).toBe(before);
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+    expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
     await waitFor(() =>
       expect(
         mode === 'overwrite'
@@ -330,6 +381,11 @@ it.each<Mode>(['create', 'overwrite', 'save-as-new', 'save-on-close'])(
           : customUnitApiService.create,
       ).toHaveBeenCalledTimes(1),
     );
+    const written =
+      mode === 'overwrite'
+        ? jest.mocked(customUnitApiService.save).mock.calls[0][1]
+        : jest.mocked(customUnitApiService.create).mock.calls[0][0];
+    expect(parseUnit(written).armor?.type).toBe('PRIMITIVE');
     if (mode === 'save-on-close')
       await waitFor(() => expect(closeTab).toHaveBeenCalledWith(before.id));
   },

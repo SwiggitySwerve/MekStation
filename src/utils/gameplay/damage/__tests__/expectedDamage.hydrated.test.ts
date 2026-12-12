@@ -66,10 +66,9 @@ function hydrateProtoLrm(rack: number): IWeapon {
  * The runner adds MRM's -1 cluster column modifier to every roll
  * (`missileClusterModifier`), a situational-modifier concern the previews do
  * not model. MRM rows therefore use the pinned table without the modifier here,
- * and the gap against the runner is pinned in its own test below. For racks
- * above 20 (MRM 30/40) `lookupClusterHits` snaps to the 20 column, while the
- * pinned `Compute.clusterHitsTable` has its own 30 and 40 rows; that gap, like
- * ATM's built-in +2 cluster modifier (`ATMHandler.java:236-250`), is open.
+ * and the gap against the runner is pinned in its own test below. Racks 30
+ * and 40 have their own rows. ATM's built-in +2 cluster modifier
+ * (`ATMHandler.java:236-250`) remains open.
  */
 function isMrm(weapon: IWeapon): boolean {
   return /mrm/i.test(weapon.id);

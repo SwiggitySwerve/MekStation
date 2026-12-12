@@ -1,4 +1,4 @@
-import { ENGINE_HIT_HEAT } from '@/constants/heat';
+import { getEngineCriticalHeat } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
@@ -21,7 +21,11 @@ import {
   createHeatGeneratedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
-import { getWaterCoolingBonus } from './heat';
+import {
+  getWaterCoolingBonus,
+  workingHeatSinkCapacity,
+  legHeatSinkCapacity,
+} from './heat';
 import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
@@ -123,7 +127,10 @@ function collectHeatSourceTotals(
   return {
     heatFromMovement: movementHeatForUnit(turnEvents, context.unitId),
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
-    heatFromEngine: (componentDamage?.engineHits ?? 0) * ENGINE_HIT_HEAT,
+    heatFromEngine: getEngineCriticalHeat(
+      componentDamage?.engineHits ?? 0,
+      context.unitState.shutdown ?? false,
+    ),
     heatFromEnvironment: Math.max(
       0,
       context.options?.getEnvironmentHeatEffect !== undefined
@@ -193,13 +200,10 @@ function appendPositiveHeatGeneratedEvents(
 function calculateHeatDissipation(
   context: HeatPhaseUnitContext,
 ): HeatDissipationBreakdown {
-  const unitHeatSinks = context.unit.heatSinks ?? 10;
-  const heatSinksDestroyed =
-    context.unitState.componentDamage?.heatSinksDestroyed ?? 0;
-  const heatSinkRating = context.unit.heatSinkType === 'double' ? 2 : 1;
-  const baseDissipation = Math.max(
-    0,
-    (unitHeatSinks - heatSinksDestroyed) * heatSinkRating,
+  const baseDissipation = workingHeatSinkCapacity(
+    context.unit.heatSinks ?? 10,
+    context.unit.heatSinkType,
+    context.unitState.componentDamage?.heatSinksDestroyed,
   );
   const waterDepth =
     context.options?.getWaterDepth !== undefined
@@ -208,7 +212,15 @@ function calculateHeatDissipation(
           context.unitState.position,
         )
       : 0;
-  const waterBonus = getWaterCoolingBonus(waterDepth);
+  const waterBonus = getWaterCoolingBonus(
+    waterDepth,
+    baseDissipation,
+    context.unitState.prone,
+    legHeatSinkCapacity(
+      context.unitState,
+      context.options?.criticalManifestsByUnit?.get(context.unitId),
+    ),
+  );
   const environmentalModifier =
     context.options?.environmentalConditions !== undefined
       ? calculateEnvironmentalHeatModifier(

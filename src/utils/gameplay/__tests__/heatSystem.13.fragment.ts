@@ -329,7 +329,15 @@ describe('resolveHeatPhase', () => {
       );
       session = setUnitHeat(session, 'unit-2', 30);
 
-      session = resolveHeatPhase(session, createDiceRoller(12));
+      // MegaMek 48fcb2f64 HeatResolver.java:805-806: heat 30 still rolls
+      // against 8, so the first roll (the ammo check) is a failing 7; every
+      // later roll stays 12.
+      let ammoCheckRolled = false;
+      session = resolveHeatPhase(session, () => {
+        const total = ammoCheckRolled ? 12 : 7;
+        ammoCheckRolled = true;
+        return createDiceRoller(total)();
+      });
 
       const ammoExplosion = session.events.find(
         (event) =>

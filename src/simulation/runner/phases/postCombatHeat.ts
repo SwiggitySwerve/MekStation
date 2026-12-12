@@ -62,6 +62,7 @@ export function runHeatPhase(options: {
     }
 
     const accounting = computeHeatAccounting({
+      manifest: manifestsByUnit?.get(unitId),
       unit,
       unitId,
       weaponsByUnit,
@@ -113,6 +114,7 @@ export function runHeatPhase(options: {
       emission,
       weaponsByUnit,
       targetNumberModifier: accounting.hotDogTargetNumberModifier,
+      maxTechHeatScale,
     });
     currentState = ammoResult.state;
     heatPhaseUnit = applyHeatPilotDamage({

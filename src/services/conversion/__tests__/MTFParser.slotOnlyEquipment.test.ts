@@ -1,3 +1,4 @@
+import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
@@ -10,6 +11,28 @@ const parse = (slots: string, weapons = '', mass = 80) =>
       `chassis:Slot test\nmodel:Native\nConfig:Biped\ntechbase:Inner Sphere\nmass:${mass}\nWeapons:0\n${weapons}\n\n${slots}`,
     ),
   );
+
+// MegaMek 48fcb2f64 MtfFile.java:550-551,1224-1235,1735-1737.
+it('round-trips unlocated controls outside Weapons and the critical grid', () => {
+  const parser = new MTFParserService();
+  const { unit } = parser.parse(
+    withRequiredMtfLines(
+      'chassis:Test\nmodel:Controls\nConfig:Biped\ntechbase:Inner Sphere\nmass:30\nnocrit:SmartRoboticControlSystem:None\nnocrit:CLCASE:RT\nnocrit:SmartRoboticControlSystem\nWeapons:0',
+    ),
+  );
+  const mount = { id: 'smartroboticcontrolsystem', location: 'Unallocated' };
+  expect(unit?.equipment).toEqual([mount, mount]);
+  if (!unit) throw new Error('MTF did not parse');
+  const exported = new MTFExportService().export(unit);
+  expect(exported.errors).toEqual([]);
+  expect(exported.content).toContain('Weapons:0');
+  expect(
+    exported.content?.match(/^nocrit:SmartRoboticControlSystem:None$/gm),
+  ).toHaveLength(2);
+  expect(parser.parse(exported.content ?? '').unit?.equipment).toEqual(
+    unit.equipment,
+  );
+});
 
 // Original left-torso sections, mm-data 50f7efe, meks/3075/Kiso KR4/KR5.
 it.each([

@@ -169,9 +169,6 @@ function PhysicalAttackCommandPreview({
       <div className="text-text-theme-secondary">
         Damage {preview.damage}
         {preview.selfDamage > 0 ? ` - Self ${preview.selfDamage}` : ''}
-        {preview.attackerLegDamagePerLeg && preview.attackerLegDamagePerLeg > 0
-          ? ` - Legs ${preview.attackerLegDamagePerLeg}/leg`
-          : ''}
       </div>
       {(preview.requiresPSR || preview.onMiss === 'AttackerFalls') && (
         <div className="text-text-theme-secondary">

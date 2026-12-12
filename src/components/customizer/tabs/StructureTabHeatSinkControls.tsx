@@ -26,6 +26,7 @@ export function HeatSinkSection({
   isOmni,
   heatSinkType,
   heatSinkCount,
+  minimumHeatSinks,
   baseChassisHeatSinks,
   calculations,
   heatSinkOptions,
@@ -37,6 +38,8 @@ export function HeatSinkSection({
   readonly isOmni: boolean;
   readonly heatSinkType: string;
   readonly heatSinkCount: number;
+  /** The engine's weight-free count, which is also the construction minimum. */
+  readonly minimumHeatSinks: number;
   readonly baseChassisHeatSinks: number;
   readonly calculations: StructureTabCalculations;
   readonly heatSinkOptions: readonly StructureOption[];
@@ -52,6 +55,7 @@ export function HeatSinkSection({
         readOnly={readOnly}
         heatSinkType={heatSinkType}
         heatSinkCount={heatSinkCount}
+        minimumHeatSinks={minimumHeatSinks}
         heatSinkOptions={heatSinkOptions}
         handleHeatSinkTypeChange={handleHeatSinkTypeChange}
         handleHeatSinkCountChange={handleHeatSinkCountChange}
@@ -94,6 +98,7 @@ function HeatSinkCountControl({
   readOnly,
   heatSinkType,
   heatSinkCount,
+  minimumHeatSinks,
   heatSinkOptions,
   handleHeatSinkTypeChange,
   handleHeatSinkCountChange,
@@ -101,6 +106,7 @@ function HeatSinkCountControl({
   readonly readOnly: boolean;
   readonly heatSinkType: string;
   readonly heatSinkCount: number;
+  readonly minimumHeatSinks: number;
   readonly heatSinkOptions: readonly StructureOption[];
   readonly handleHeatSinkTypeChange: (
     e: React.ChangeEvent<HTMLSelectElement>,
@@ -140,17 +146,20 @@ function HeatSinkCountControl({
           decreaseLabel="Decrease heat sink count"
           increaseLabel="Increase heat sink count"
           value={heatSinkCount}
-          min={10}
+          min={minimumHeatSinks}
           disabled={readOnly}
-          decreaseDisabled={heatSinkCount <= 10}
+          decreaseDisabled={heatSinkCount <= minimumHeatSinks}
           increaseDisabled={false}
           decreaseTestId="structure-heat-sink-decrement"
           increaseTestId="structure-heat-sink-increment"
           onDecrease={() => handleHeatSinkCountChange(heatSinkCount - 1)}
           onIncrease={() => handleHeatSinkCountChange(heatSinkCount + 1)}
-          onInputChange={(raw) =>
-            handleHeatSinkCountChange(parseInt(raw, 10) || 10)
-          }
+          onInputChange={(raw) => {
+            const parsed = parseInt(raw, 10);
+            handleHeatSinkCountChange(
+              Number.isNaN(parsed) ? minimumHeatSinks : parsed,
+            );
+          }}
         />
       </div>
     </div>

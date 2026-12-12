@@ -180,10 +180,10 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   'er-flamer': { bv: 16, heat: 4 },
   erflamer: { bv: 16, heat: 4 },
   iserflamer: { bv: 16, heat: 4 },
-  // Clan ER Flamer has BV 15 (different from IS BV 16)
-  clerflamer: { bv: 15, heat: 4 },
-  'clan-er-flamer': { bv: 15, heat: 4 },
-  clanerflamer: { bv: 15, heat: 4 },
+  // MegaMek 48fcb2f64, CLERFlamer.java:73.
+  clerflamer: { bv: 16, heat: 4 },
+  'clan-er-flamer': { bv: 16, heat: 4 },
+  clanerflamer: { bv: 16, heat: 4 },
   'small-re-engineered-laser': { bv: 14, heat: 4 },
   smallreengineeredlaser: { bv: 14, heat: 4 },
   issmallreengineeredlaser: { bv: 14, heat: 4 },
@@ -377,7 +377,11 @@ export function isWeaponEquip(
   category?: EquipmentCategory,
 ): boolean {
   // Ammo bins can share a weapon's catalog id. Mounted category wins over spelling.
-  if (category === EquipmentCategory.AMMUNITION) return false;
+  if (
+    category === EquipmentCategory.AMMUNITION ||
+    category === EquipmentCategory.MISC_EQUIPMENT
+  )
+    return false;
   const lo = id.toLowerCase();
   if (lo.includes('ammo')) return false;
   if (getEquipmentEntry(id)?.id === 'isc3remotesensorlauncher-registry')

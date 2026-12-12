@@ -6,8 +6,8 @@
 
 import { EngineType } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import {
-  MINIMUM_HEAT_SINKS,
   calculateHeatDissipation,
   calculateExternalHeatSinks,
   calculateHeatSinkWeight,
@@ -17,9 +17,9 @@ import {
 } from '@/utils/construction/heatSinkCalculations';
 
 describe('Heat Sink Calculations', () => {
-  describe('MINIMUM_HEAT_SINKS constant', () => {
+  describe('fusion weight-free allowance', () => {
     it('should be 10', () => {
-      expect(MINIMUM_HEAT_SINKS).toBe(10);
+      expect(getWeightFreeEngineHeatSinks(EngineType.STANDARD)).toBe(10);
     });
   });
 
@@ -71,25 +71,41 @@ describe('Heat Sink Calculations', () => {
   describe('calculateHeatSinkWeight (first 10 weight-free)', () => {
     it('should return 0 weight when total <= 10', () => {
       // First 10 heat sinks are weight-free
-      expect(calculateHeatSinkWeight(10, HeatSinkType.SINGLE)).toBe(0);
-      expect(calculateHeatSinkWeight(8, HeatSinkType.SINGLE)).toBe(0);
+      expect(
+        calculateHeatSinkWeight(10, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
+      expect(
+        calculateHeatSinkWeight(8, HeatSinkType.SINGLE, EngineType.STANDARD),
+      ).toBe(0);
     });
 
     it('should calculate weight for heat sinks beyond 10', () => {
       // 15 total - 10 free = 5 requiring weight at 1t each
-      const weight = calculateHeatSinkWeight(15, HeatSinkType.SINGLE);
+      const weight = calculateHeatSinkWeight(
+        15,
+        HeatSinkType.SINGLE,
+        EngineType.STANDARD,
+      );
       expect(weight).toBe(5);
     });
 
     it('should handle Marauder C case: 19 heat sinks = 9 tons', () => {
       // 19 total - 10 free = 9 requiring weight at 1t each
-      const weight = calculateHeatSinkWeight(19, HeatSinkType.SINGLE);
+      const weight = calculateHeatSinkWeight(
+        19,
+        HeatSinkType.SINGLE,
+        EngineType.STANDARD,
+      );
       expect(weight).toBe(9);
     });
 
     it('should work with double heat sinks (still 1t each)', () => {
       // Double heat sinks also weigh 1 ton each
-      const weight = calculateHeatSinkWeight(15, HeatSinkType.DOUBLE_IS);
+      const weight = calculateHeatSinkWeight(
+        15,
+        HeatSinkType.DOUBLE_IS,
+        EngineType.STANDARD,
+      );
       expect(weight).toBe(5);
     });
   });

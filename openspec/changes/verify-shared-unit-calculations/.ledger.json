@@ -1,0 +1,6 @@
+{
+  "name": "verify-shared-unit-calculations",
+  "status": "in-progress",
+  "reason": "Phase 2 compares independently sourced examples against the production calculation paths before consolidating owners.",
+  "lastReviewed": "2026-12-12"
+}

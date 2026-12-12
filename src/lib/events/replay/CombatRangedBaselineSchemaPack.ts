@@ -72,6 +72,9 @@ const toHitModifierSchema = z
 // these beyond the bare IWeaponAttackData.
 const weaponAttackDataSchema = z
   .object({
+    guidance: z
+      .enum(['artemis-iv', 'prototype-artemis-iv', 'artemis-v'])
+      .optional(),
     weaponId: z.string(),
     weaponName: z.string(),
     damage: finiteNumber,

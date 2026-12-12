@@ -172,7 +172,9 @@ function deriveCockpitType(serialized: IRawSerializedUnit): CockpitType {
   );
 }
 
-function deriveHeatSinkState(serialized: IRawSerializedUnit): HeatSinkState {
+export function deriveHeatSinkState(
+  serialized: IRawSerializedUnit,
+): HeatSinkState {
   return {
     heatSinkType: serialized.heatSinks?.type
       ? mapHeatSinkType(serialized.heatSinks.type)
@@ -198,6 +200,8 @@ function deriveArmorState(
       armorAllocation,
       armorType,
       configuration,
+      serialized.armor,
+      serialized.criticalSlots,
     ),
   };
 }

@@ -1,4 +1,5 @@
 import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { ENHANCEMENT_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 
 import type {
   ICriticalSlotNoticeIdentity,
@@ -137,8 +138,8 @@ export const CRITICAL_SLOT_NOTICE_RULES: readonly INoticeKindRule[] = [
         'Triple-strength myomer',
         CriticalSlotRecoveryResponsibility.O3B,
         'TSM walk and run MP boosts are lost.',
-        'Seraph C-SRP-O Invictus',
-        'TSM walk MP: Seraph C-SRP-O Invictus',
+        'Daedalus DAD-4A',
+        'TSM walk MP lost while TSM stays unrecovered: Daedalus DAD-4A',
         /triplestrengthmyomer|tsm/,
         /industrial/,
       ),
@@ -402,6 +403,13 @@ export function classifyCriticalSlotRecoveryKind(identity: {
   if (identity.equipmentCategory === EquipmentCategory.AMMUNITION)
     return 'ammunition';
   if (identity.equipmentId === 'bomb-bay') return 'bomb-bay';
+  // The editor's movement-enhancement equipment; the dispatcher admits only
+  // the distributed system it can represent.
+  if (
+    identity.equipmentId &&
+    ENHANCEMENT_EQUIPMENT_IDS.includes(identity.equipmentId)
+  )
+    return 'mobility';
   // Admission is the exact resolved id; this table only names its PR-D kind.
   if (identity.vocabularyEquipment) {
     const { kind } = classifyCriticalSlotNoticeIdentity({

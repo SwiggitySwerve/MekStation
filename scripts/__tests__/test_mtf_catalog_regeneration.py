@@ -16,6 +16,22 @@ PIN = Path(os.environ.get('MEKSTATION_MEKFILES',
 
 
 class MechCatalogRegenerationTest(unittest.TestCase):
+    def test_unlocated_robotic_controls_match_revenant_without_critical_slots(self):
+        # mm-data 50f7efef, Jihad Final Reckoning/Revenant UBM-1A.mtf:40.
+        source = ['chassis:Test', 'mass:30', 'nocrit:SmartRoboticControlSystem:None',
+                  'nocrit:CLCASE:RT', 'nocrit:SmartRoboticControlSystem', 'Weapons:0']
+        unit = dataclass_to_dict(MTFParser()._parse_lines(source, 'test.mtf'))
+        mount = {'id': 'smartroboticcontrolsystem', 'location': 'Unallocated'}
+        self.assertEqual(unit['equipment'], [mount, mount])
+        committed = json.loads((ROOT / 'public/data/units/battlemechs/5-civil-war/experimental/Revenant UBM-1A.json').read_text(encoding='utf-8'))
+        self.assertEqual([item for item in committed['equipment'] if item['id'] == mount['id']],
+                         unit['equipment'][:1])
+        if (PIN / 'meks').exists():
+            native = PIN / 'meks/Jihad Final Reckoning/Revenant UBM-1A.mtf'
+            converted = dataclass_to_dict(MTFParser().parse_file(str(native)))
+            self.assertEqual(converted['equipment'], committed['equipment'])
+            self.assertEqual(converted['criticalSlots'], committed['criticalSlots'])
+
     # Ruling item 3; pinned Kiso K-3N-KRHQ CommandMech.mtf:97-99.
     def test_colon_sized_critical_slots_keep_their_positions_and_parameters(self):
         source = ['chassis:Kiso', 'model:Test', 'mass:100', 'Weapons:0',

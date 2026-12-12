@@ -82,6 +82,8 @@ export function buildCampaignEditorUnitState({
     heatSinkType: currentConfiguration.heatSinkType,
     heatSinkCount: currentConfiguration.totalHeatSinks,
     jumpMP: currentConfiguration.jumpMP,
+    jumpJetType: currentConfiguration.jumpJetType ?? defaultState.jumpJetType,
+    lamType: currentConfiguration.lamType,
     isModified: false,
     lastModifiedAt: Date.now(),
   };

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { customizerStyles as cs } from '@/components/customizer/styles';
@@ -484,4 +484,29 @@ describe('StructureTab', () => {
     const tab = container.firstChild;
     expect(tab).toHaveClass('custom-class');
   });
+
+  // The count floor is the engine's weight-free count (MegaMek 48fcb2f64
+  // TestMek.java:749-755, Engine.java:480-494): 10 fusion, 0 ICE.
+  it.each([
+    ['Standard Fusion', 10, true],
+    ['Internal Combustion', 0, true],
+    ['Internal Combustion', 1, false],
+  ])(
+    'floors the %s heat sink count at its weight-free count (%i)',
+    (engineType, heatSinkCount, floored) => {
+      (useUnitStore as jest.Mock).mockImplementation(
+        (selector: (state: typeof mockStoreValues) => unknown) =>
+          selector({ ...mockStoreValues, engineType, heatSinkCount }),
+      );
+      render(<StructureTab />);
+      const decrement = screen.getByTestId('structure-heat-sink-decrement');
+      expect(decrement).toHaveProperty('disabled', floored);
+      if (!floored) {
+        fireEvent.click(decrement);
+        expect(mockStoreValues.setHeatSinkCount).toHaveBeenCalledWith(
+          heatSinkCount - 1,
+        );
+      }
+    },
+  );
 });
