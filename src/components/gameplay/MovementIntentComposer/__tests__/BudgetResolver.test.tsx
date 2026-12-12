@@ -28,6 +28,7 @@ function budget(
   return {
     mode,
     budgetMp,
+    ledgerMp: 0,
     affordable: true,
     heatGenerated,
     attackerToHitModifier,

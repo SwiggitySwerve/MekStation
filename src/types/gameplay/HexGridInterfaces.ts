@@ -327,6 +327,12 @@ export interface IMovementCapability {
   readonly movementHeatProfile?: MovementHeatProfile;
   /** Unit-type terrain-cost adjustments layered over motive-mode pathing. */
   readonly movementTerrainProfile?: MovementTerrainProfile;
+  /**
+   * Turns cost no MP: BattleArmor, and conventional infantry without field
+   * artillery (MegaMek `TurnStep.java:76-79`). Derived from the unit data at
+   * adapt time; undefined means every hexside turned costs 1 MP.
+   */
+  readonly turnsAreFree?: boolean;
   /** Optional profile controlling whether pavement/road +1 MP applies. */
   readonly pavementRoadBonusProfile?: MovementPavementRoadBonusProfile;
   /** MegaMek-style entity height() above elevation for bridge clearance; default is 0. */

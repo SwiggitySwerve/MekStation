@@ -78,6 +78,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly movementMode?: IMovementCapability['movementMode'];
   readonly movementHeatProfile?: IMovementCapability['movementHeatProfile'];
   readonly movementTerrainProfile?: IMovementCapability['movementTerrainProfile'];
+  readonly turnsAreFree?: IMovementCapability['turnsAreFree'];
   readonly pavementRoadBonusProfile?: IMovementCapability['pavementRoadBonusProfile'];
   readonly unitHeight?: IMovementCapability['unitHeight'];
   readonly unitHeightProfile?: IMovementCapability['unitHeightProfile'];

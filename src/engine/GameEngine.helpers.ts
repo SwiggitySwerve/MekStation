@@ -248,6 +248,7 @@ export function toMovementCapability(
     ...(adapted.movementTerrainProfile
       ? { movementTerrainProfile: adapted.movementTerrainProfile }
       : {}),
+    ...(adapted.turnsAreFree ? { turnsAreFree: true } : {}),
     ...(adapted.pavementRoadBonusProfile
       ? { pavementRoadBonusProfile: adapted.pavementRoadBonusProfile }
       : {}),
