@@ -13,6 +13,7 @@ import {
   pruneCaches,
   REQUEST_BUDGET,
   RETRY_DELAYS_MS,
+  RUN_DEADLINE_MS,
   runCli,
 } from './actions-cache-prune.mjs';
 
@@ -474,21 +475,29 @@ test('Nightly B still restores the 2026-12-11 coverage snapshot, before and afte
 });
 
 /** A fake gh API: paged listings, recorded calls, scripted delete failures. */
-function fakeGh(caches, { open = [], failDelete = {} } = {}) {
+function fakeGh(
+  caches,
+  { open = [], failDelete = {}, failList = {}, onRequest = () => {} } = {},
+) {
   const calls = [];
+  // An array scripts one error per attempt; a plain object fails every one.
+  const scripted = (errors, key) =>
+    Array.isArray(errors[key]) ? errors[key].shift() : errors[key];
   const request = async (endpoint, { method = 'GET' } = {}) => {
     calls.push(`${method} ${endpoint}`);
+    onRequest();
     if (method === 'DELETE') {
       const id = Number(endpoint.split('/').pop());
-      // An array scripts one error per attempt; a plain object fails every one.
-      const error = Array.isArray(failDelete[id])
-        ? failDelete[id].shift()
-        : failDelete[id];
+      const error = scripted(failDelete, id);
       if (error) throw Object.assign(new Error(error.message), error);
       return null;
     }
     const url = new URL(`https://x/${endpoint}`);
     const page = Number(url.searchParams.get('page'));
+    // failList keys: `caches:<page>` or `pulls:<page>`.
+    const kind = url.pathname.endsWith('/pulls') ? 'pulls' : 'caches';
+    const error = scripted(failList, `${kind}:${page}`);
+    if (error) throw Object.assign(new Error(error.message), error);
     if (url.pathname.endsWith('/pulls'))
       return open
         .slice((page - 1) * 100, page * 100)
@@ -823,6 +832,184 @@ test('error policy: any other failure is logged, the run goes on, and it exits 1
     '6 listed; deleted 4, kept 1, 0 already gone, 1 failed.',
   );
   assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
+});
+
+// Listings follow the same policy as deletes (404 aside: a listing has no
+// "already gone"). 150 caches, so the cache listing has two pages.
+function listingPolicyFixture() {
+  const caches = Array.from({ length: 150 }, (_, i) =>
+    cache(`Linux-jest-transform-${String(i).padStart(64, '0')}-20261101`, {
+      created: NOW - (200 - i) * HOUR,
+      accessed: NOW - (199 - i) * HOUR,
+    }),
+  );
+  return caches;
+}
+
+test('listing policy: a 429 or a secondary rate limit on a listing page stops cleanly, deletes nothing, exits 0', async (t) => {
+  for (const [page, error] of [
+    ['caches:2', { status: 429, message: 'gh: Too Many Requests (HTTP 429)' }],
+    [
+      'pulls:1',
+      {
+        status: 403,
+        message:
+          'gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)',
+      },
+    ],
+  ])
+    await t.test(`${page}: ${error.message}`, async () => {
+      const gh = fakeGh(listingPolicyFixture(), {
+        failList: { [page]: error },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.code, 0);
+      assert.equal(run.deletes, 0);
+      assert.deepEqual(run.sleeps, []);
+      assert.ok(
+        run.lines.includes(
+          `Stopped at the API rate limit after ${gh.calls.length} requests while listing; nothing was deleted, the next run lists again.`,
+        ),
+        run.lines.join('\n'),
+      );
+    });
+});
+
+test('listing policy: a 5xx on a listing page is retried after a short backoff, and the run carries on', async () => {
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'caches:2': [serverError, serverError] },
+  });
+  const run = await liveRun(gh);
+  assert.deepEqual(run.sleeps, [1000, 2000]);
+  assert.equal(run.code, 0);
+  assert.equal(run.deletes, 149);
+  assert.equal(
+    run.lines.at(-1),
+    '150 listed; deleted 149, kept 1, 0 already gone, 0 failed.',
+  );
+});
+
+test('listing policy: a 5xx that persists through the retries stops cleanly, deletes nothing, exits 0', async () => {
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'pulls:1': serverError },
+  });
+  const run = await liveRun(gh);
+  assert.deepEqual(run.sleeps, [1000, 2000]);
+  assert.equal(run.code, 0);
+  assert.equal(run.deletes, 0);
+  // Two cache pages, then the pulls page's first try and both retries.
+  assert.ok(
+    run.lines.includes(
+      'Stopped at a server error that persisted through 2 retries after 5 requests while listing; nothing was deleted, the next run lists again.',
+    ),
+    run.lines.join('\n'),
+  );
+  assert.ok(run.warnings.some((w) => w.endsWith(`: ${serverError.message}`)));
+});
+
+test('listing policy: a 401 or a 403 that is not a rate limit stops at once and exits 1', async (t) => {
+  for (const [status, message] of [
+    [403, 'gh: Resource not accessible by integration (HTTP 403)'],
+    [401, 'gh: Bad credentials (HTTP 401)'],
+  ])
+    await t.test(`HTTP ${status}`, async () => {
+      const gh = fakeGh(listingPolicyFixture(), {
+        failList: { 'caches:1': { status, message } },
+      });
+      const run = await liveRun(gh);
+      assert.equal(run.code, 1);
+      assert.equal(gh.calls.length, 1);
+      assert.deepEqual(run.sleeps, []);
+      assert.ok(
+        run.lines.includes(
+          'Stopped at a permission error (HTTP 401/403, not a rate limit) after 1 requests while listing; nothing was deleted, the next run lists again.',
+        ),
+        run.lines.join('\n'),
+      );
+      assert.ok(run.warnings.some((w) => w.endsWith(`: ${message}`)));
+    });
+});
+
+test('listing policy: any other listing failure (a 404 included) deletes nothing and exits 1', async () => {
+  const message = 'gh: Not Found (HTTP 404)';
+  const gh = fakeGh(listingPolicyFixture(), {
+    failList: { 'caches:1': { status: 404, message } },
+  });
+  const errors = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      ...quiet,
+      error: (l) => errors.push(l),
+      sleep: async () => {},
+    },
+  );
+  assert.equal(code, 1);
+  assert.deepEqual(gh.calls, [
+    `GET repos/${REPO}/actions/caches?sort=created_at&direction=asc&per_page=100&page=1`,
+  ]);
+  assert.deepEqual(errors, [message]);
+});
+
+test('deadline: slow 5xx responses stop the run cleanly at RUN_DEADLINE_MS, before the job timeout', async () => {
+  // Every request takes 30 s and every delete fails once with a 504 before
+  // it succeeds: no stop rule fires, and the 250-request budget alone would
+  // allow ~2 hours.
+  let clock = NOW;
+  const listing = listingPolicyFixture();
+  const gh = fakeGh(listing, {
+    failDelete: Object.fromEntries(
+      listing.map((c) => [
+        c.id,
+        [{ status: 504, message: 'gh: Gateway Timeout (HTTP 504)' }],
+      ]),
+    ),
+    onRequest: () => {
+      clock += 30e3;
+    },
+  });
+  const lines = [];
+  const code = await runCli(
+    ['--repo', REPO],
+    { PRUNE_LIVE: 'true' },
+    {
+      request: gh.request,
+      now: NOW,
+      clock: () => clock,
+      log: (l) => lines.push(l),
+      warn: () => {},
+      error: () => {},
+      sleep: async (ms) => {
+        clock += ms;
+      },
+    },
+  );
+  assert.equal(code, 0);
+  // Without the deadline: 7,624 s, stopped by the budget after 250 requests.
+  assert.equal(clock - NOW, 426e3);
+  assert.ok(
+    lines.includes(
+      'Stopped at the run deadline (420 s) after 14 requests; 144 planned deletion(s) left for the next run.',
+    ),
+    lines.join('\n'),
+  );
+});
+
+test('deadline: the deadline plus one slow request and job setup fits the job timeout', () => {
+  const workflow = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/actions-cache-prune.yml'),
+      'utf8',
+    ),
+  );
+  const timeout = Object.values(workflow.jobs)[0]['timeout-minutes'] * 60e3;
+  // GitHub ends any REST request after 10 s; allow 60 s for the one in flight
+  // at the deadline and 60 s for checkout, Node startup and the summary.
+  assert.equal(RUN_DEADLINE_MS, 420e3);
+  assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
 });
 
 test('workflow: PRUNE_LIVE constant, dry run by default on dispatch, actions:write on the one job, GITHUB_TOKEN only', () => {

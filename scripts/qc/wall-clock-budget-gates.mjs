@@ -1,42 +1,48 @@
 /**
- * Rule `no-ungated-wall-clock-budgets`: a Jest test must not compare a
- * wall-clock measurement against an upper bound where PR unit shards, the
- * Simulation Checks coverage step or the Nightly coverage job can run it. Those
- * jobs set JEST_EXCLUDE_PERF_SENSITIVE=true and run many workers on a shared
- * runner, so such an assertion measures contention, not the code (PR Checks run
- * 48866063258: scenario generation measured 10.83 ms against a 10 ms budget).
+ * Rule `no-ungated-wall-clock-budgets`: a Jest test must not bound a wall-clock
+ * measurement where a CI job without a perf lane's SIMULATION_PERF_ASSERTIONS
+ * can run it. Those jobs run many workers on a shared runner, so such an
+ * assertion measures contention, not the code (PR Checks run 48866063258:
+ * scenario generation measured 10.83 ms against a 10 ms budget).
  *
  * A measurement is an identifier assigned from a clock read minus something
  * (`Date.now() - start`, `performance.now() - t0`, `process.hrtime...`), any
- * value derived from one, or a `.durationMs` field. A budget assertion is
- * `expect(<measurement>).toBeLessThan(...)` or `.toBeLessThanOrEqual(...)`.
- * It is gated when any of these holds:
- * - every Jest test file that loads it matches the perf-sensitive patterns in
- *   config/jest/perf-sensitive.js;
- * - it sits inside a call to, or the then-branch of an `if` on, an identifier
- *   declared in the same file from SIMULATION_PERF_ASSERTIONS or
- *   JEST_EXCLUDE_PERF_SENSITIVE (the `perfIt` / `assert...Budget` pattern).
+ * value derived from one, or a `.durationMs` field that is not a literal object
+ * field. Dividing by a measurement gives a throughput (`ops / elapsed`).
+ * A budget assertion bounds time from above or throughput from below, in any
+ * form: `expect(elapsed).toBeLessThan(5)`, `expect(5).toBeGreaterThan(elapsed)`,
+ * `expect(elapsed < 5).toBe(true)`, `expect(opsPerSec).toBeGreaterThan(100)`.
+ *
+ * It is gated when, in every job env that runs a Jest file loading it
+ * (JOB_ENVS), an enclosing gate is closed: a runner such as
+ * `perfIt = cond ? it : it.skip`, an `if` / `&&` / `?:` branch, or an earlier
+ * `if (cond) return;`. Conditions are evaluated against that job's env, so
+ * polarity counts: a block that runs only when JEST_EXCLUDE_PERF_SENSITIVE is
+ * true is open in the shards. A condition that cannot be evaluated, such as one
+ * reading a variable outside MODELED_ENV_VARS, counts as open. Files matching config/jest/perf-sensitive.js are absent from the `unit`
+ * jobs, so only the corpus/roadmap envs apply to them, if they are split suites.
  */
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 
-const require = createRequire(import.meta.url);
-const {
-  perfSensitiveTestPatterns,
-} = require('../../config/jest/perf-sensitive.js');
+import {
+  collectDeclarations,
+  isClosed,
+  JOB_ENVS,
+  jobEnvsFor,
+  unwrap,
+} from './wall-clock-gate-env.mjs';
 
-const PERF_ENV_RE =
-  /\b(SIMULATION_PERF_ASSERTIONS|JEST_EXCLUDE_PERF_SENSITIVE)\b/;
 const JEST_ENTRY_RE = /\.(test|spec)\.(js|ts|tsx)$/;
 const JEST_SOURCE_RE = /\.(test|spec|test-helpers)\.(js|ts|tsx)$/;
 const UPPER_BOUND_MATCHERS = new Set(['toBeLessThan', 'toBeLessThanOrEqual']);
-
-const perfSensitiveRes = perfSensitiveTestPatterns.map((p) => new RegExp(p));
-const isPerfSensitive = (relFile) =>
-  perfSensitiveRes.some((re) => re.test(relFile));
-
+const LOWER_BOUND_MATCHERS = new Set([
+  'toBeGreaterThan',
+  'toBeGreaterThanOrEqual',
+]);
+const EQUALITY_MATCHERS = new Set(['toBe', 'toEqual', 'toStrictEqual']);
+const TRUTHINESS_MATCHERS = { toBeTruthy: true, toBeFalsy: false };
 function isClockRead(node) {
   if (!ts.isCallExpression(node)) return false;
   const text = node.expression.getText();
@@ -48,19 +54,89 @@ function isClockRead(node) {
   );
 }
 
-function someNode(node, predicate) {
-  if (predicate(node)) return true;
-  return Boolean(
-    ts.forEachChild(node, (child) => someNode(child, predicate) || undefined),
+function isClockOperand(node, starts) {
+  const inner = unwrap(node);
+  return (
+    isClockRead(inner) || (ts.isIdentifier(inner) && starts.has(inner.text))
   );
 }
 
-function mentionsName(node, names) {
-  return someNode(node, (n) => ts.isIdentifier(n) && names.has(n.text));
+/** `clock - clock`, where each side is a clock read or a clock start. */
+function isElapsedDifference(node, starts) {
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.MinusToken &&
+    isClockOperand(node.left, starts) &&
+    isClockOperand(node.right, starts)
+  );
 }
 
-/** Names holding elapsed clock time, and everything derived from them. */
-function collectMeasurements(sourceFile) {
+/**
+ * How `expr` moves with elapsed time: +1 grows with it (a duration), -1 shrinks
+ * with it (a throughput, `n / elapsed`). Empty when it is not a measurement.
+ */
+function polarity(expr, ctx, seen = new Set()) {
+  const out = new Set();
+  const walk = (node, sign) => {
+    if (isElapsedDifference(node, ctx.starts)) {
+      out.add(sign);
+    } else if (ts.isIdentifier(node)) {
+      for (const p of ctx.measured.get(node.text) ?? []) out.add(p * sign);
+    } else if (ts.isPropertyAccessExpression(node)) {
+      if (node.name.text === 'length') return;
+      if (node.name.text === 'durationMs') {
+        for (const p of durationFieldPolarity(node.expression, ctx, seen))
+          out.add(p * sign);
+        return;
+      }
+      walk(node.expression, sign);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.SlashToken
+    ) {
+      walk(node.left, sign);
+      walk(node.right, -sign);
+    } else {
+      ts.forEachChild(node, (child) => walk(child, sign));
+    }
+  };
+  walk(expr, 1);
+  return out;
+}
+
+/**
+ * A `.durationMs` field is measured unless its object is a literal (directly
+ * or through a name declared from one) whose own `durationMs` is not. A spread
+ * (`{ ...runBatch() }`) supplies the field unless a later property sets it.
+ */
+function durationFieldPolarity(objectExpr, ctx, seen) {
+  let literal = unwrap(objectExpr);
+  if (
+    ts.isIdentifier(literal) &&
+    !seen.has(literal.text) &&
+    ctx.declarations.has(literal.text) &&
+    ts.isObjectLiteralExpression(unwrap(ctx.declarations.get(literal.text)))
+  ) {
+    seen = new Set(seen).add(literal.text);
+    literal = unwrap(ctx.declarations.get(literal.text));
+  }
+  if (!ts.isObjectLiteralExpression(literal)) return new Set([1]);
+  for (const p of [...literal.properties].reverse()) {
+    if (ts.isSpreadAssignment(p)) {
+      const spread = durationFieldPolarity(p.expression, ctx, seen);
+      if (spread.size > 0) return spread;
+    } else if (
+      ts.isPropertyAssignment(p) &&
+      p.name.getText().replace(/['"]/g, '') === 'durationMs'
+    ) {
+      return polarity(p.initializer, ctx, seen);
+    }
+  }
+  return new Set();
+}
+
+/** Names holding elapsed clock time (or a throughput over it). */
+function collectMeasurements(sourceFile, declarations) {
   const assignments = [];
   const visit = (node) => {
     if (
@@ -94,145 +170,103 @@ function collectMeasurements(sourceFile) {
   // while `Date.now() - 50` is only an earlier timestamp.
   const starts = new Set(
     assignments
-      .filter(({ value }) => isClockRead(value))
+      .filter(({ value }) => isClockRead(unwrap(value)))
       .map(({ name }) => name),
   );
-  const measured = new Set();
+  const ctx = { starts, measured: new Map(), declarations };
   let grew = true;
   while (grew) {
     grew = false;
     for (const { name, value } of assignments) {
-      if (measured.has(name)) continue;
-      if (
-        hasElapsedDifference(value, starts) ||
-        mentionsName(value, measured)
-      ) {
-        measured.add(name);
-        grew = true;
+      const known = ctx.measured.get(name) ?? new Set();
+      for (const p of polarity(value, ctx)) {
+        if (!known.has(p)) {
+          known.add(p);
+          ctx.measured.set(name, known);
+          grew = true;
+        }
       }
     }
   }
-  return { measured, starts };
+  return ctx;
 }
 
-function unwrap(node) {
-  let current = node;
-  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current)) {
-    current = current.expression;
-  }
-  return current;
-}
-
-function isClockOperand(node, starts) {
-  const inner = unwrap(node);
-  return (
-    isClockRead(inner) || (ts.isIdentifier(inner) && starts.has(inner.text))
-  );
-}
-
-/** `clock - clock`, where each side is a clock read or a clock start. */
-function hasElapsedDifference(expr, starts) {
-  return someNode(
-    expr,
-    (n) =>
-      ts.isBinaryExpression(n) &&
-      n.operatorToken.kind === ts.SyntaxKind.MinusToken &&
-      isClockOperand(n.left, starts) &&
-      isClockOperand(n.right, starts),
-  );
-}
-
-function isMeasurement(expr, { measured, starts }) {
-  return (
-    hasElapsedDifference(expr, starts) ||
-    someNode(
-      expr,
-      (n) =>
-        (ts.isIdentifier(n) && measured.has(n.text)) ||
-        (ts.isPropertyAccessExpression(n) && n.name.text === 'durationMs'),
-    )
-  );
-}
-
-/** Names declared from the perf env vars, or from another such name. */
-function collectGateNames(sourceFile) {
-  const declarations = [];
-  const visit = (node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer
-    ) {
-      declarations.push({ name: node.name.text, value: node.initializer });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-
-  const gates = new Set();
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const { name, value } of declarations) {
-      if (gates.has(name)) continue;
-      if (PERF_ENV_RE.test(value.getText()) || mentionsName(value, gates)) {
-        gates.add(name);
-        grew = true;
-      }
-    }
-  }
-  return gates;
-}
-
-function isGated(node, gates) {
-  for (
-    let child = node, parent = node.parent;
-    parent;
-    child = parent, parent = parent.parent
-  ) {
-    if (
-      ts.isCallExpression(parent) &&
-      ts.isIdentifier(parent.expression) &&
-      gates.has(parent.expression.text)
-    ) {
-      return true;
-    }
-    if (
-      ts.isIfStatement(parent) &&
-      parent.thenStatement === child &&
-      (PERF_ENV_RE.test(parent.expression.getText()) ||
-        mentionsName(parent.expression, gates))
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function upperBoundAssertions(sourceFile) {
+/**
+ * Every assertion that orders two values, as the claim `small < big`:
+ * `expect(a).toBeLessThan(b)`, `expect(b).toBeGreaterThan(a)`,
+ * `expect(a < b).toBe(true)`, `expect(b > a).toBeTruthy()`, and their `.not`
+ * or `false` forms.
+ */
+function orderingAssertions(sourceFile) {
   const out = [];
   const visit = (node) => {
     if (
       ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      UPPER_BOUND_MATCHERS.has(node.expression.name.text)
+      ts.isPropertyAccessExpression(node.expression)
     ) {
-      let target = node.expression.expression;
-      if (ts.isPropertyAccessExpression(target) && target.name.text === 'not')
-        target = target.expression;
-      if (
-        ts.isCallExpression(target) &&
-        ts.isIdentifier(target.expression) &&
-        target.expression.text === 'expect' &&
-        target.arguments[0]
-      ) {
-        out.push({ call: node, received: target.arguments[0] });
-      }
+      const claim = orderingClaim(node);
+      if (claim) out.push({ call: node, ...claim });
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
   return out;
+}
+
+function orderingClaim(call) {
+  const matcher = call.expression.name.text;
+  let target = call.expression.expression;
+  let negated = false;
+  if (ts.isPropertyAccessExpression(target) && target.name.text === 'not') {
+    negated = true;
+    target = target.expression;
+  }
+  if (
+    !ts.isCallExpression(target) ||
+    !ts.isIdentifier(target.expression) ||
+    target.expression.text !== 'expect' ||
+    !target.arguments[0]
+  ) {
+    return undefined;
+  }
+  const received = target.arguments[0];
+  const [arg] = call.arguments;
+  let pair;
+  if (UPPER_BOUND_MATCHERS.has(matcher) && arg) pair = [received, arg];
+  else if (LOWER_BOUND_MATCHERS.has(matcher) && arg) pair = [arg, received];
+  else {
+    let expected = TRUTHINESS_MATCHERS[matcher];
+    if (EQUALITY_MATCHERS.has(matcher) && arg) {
+      const kind = unwrap(arg).kind;
+      if (kind === ts.SyntaxKind.TrueKeyword) expected = true;
+      if (kind === ts.SyntaxKind.FalseKeyword) expected = false;
+    }
+    const comparison = unwrap(received);
+    if (expected === undefined || !ts.isBinaryExpression(comparison))
+      return undefined;
+    const op = comparison.operatorToken.kind;
+    if (
+      op === ts.SyntaxKind.LessThanToken ||
+      op === ts.SyntaxKind.LessThanEqualsToken
+    ) {
+      pair = [comparison.left, comparison.right];
+    } else if (
+      op === ts.SyntaxKind.GreaterThanToken ||
+      op === ts.SyntaxKind.GreaterThanEqualsToken
+    ) {
+      pair = [comparison.right, comparison.left];
+    } else {
+      return undefined;
+    }
+    if (!expected) pair.reverse();
+  }
+  if (negated) pair.reverse();
+  return { small: pair[0], big: pair[1], received };
+}
+
+/** A budget caps a duration from above or a throughput from below. */
+function isBudget({ small, big }, ctx) {
+  return polarity(small, ctx).has(1) || polarity(big, ctx).has(-1);
 }
 
 const IMPORT_RE = /(?:^|\n)\s*(?:import|export)\b[^'"]*?['"]([^'"]+)['"]/g;
@@ -259,9 +293,7 @@ function relativeImports(relFile, text) {
  * @param {(rule: string, file: string, line: number, message: string) => void} add
  */
 export function checkWallClockBudgets(root, codeFiles, add) {
-  const sources = codeFiles.filter(
-    (f) => JEST_SOURCE_RE.test(f) && !f.includes('.a11y.test.'),
-  );
+  const sources = codeFiles.filter((f) => JEST_SOURCE_RE.test(f));
   const byStem = new Map(
     sources.map((f) => [f.replace(/\.(js|ts|tsx)$/, ''), f]),
   );
@@ -306,28 +338,37 @@ export function checkWallClockBudgets(root, codeFiles, add) {
   };
 
   for (const [relFile, sourceFile] of parsed) {
-    const assertions = upperBoundAssertions(sourceFile);
+    const assertions = orderingAssertions(sourceFile);
     if (assertions.length === 0) continue;
-    const measurements = collectMeasurements(sourceFile);
-    const gates = collectGateNames(sourceFile);
-    let fileExcluded;
-    for (const { call, received } of assertions) {
-      if (!isMeasurement(received, measurements) || isGated(call, gates))
-        continue;
-      if (fileExcluded === undefined) {
+    const declarations = collectDeclarations(sourceFile);
+    const ctx = collectMeasurements(sourceFile, declarations);
+    let envs;
+    for (const assertion of assertions) {
+      if (!isBudget(assertion, ctx)) continue;
+      if (envs === undefined) {
         const entries = entriesOf(relFile);
-        fileExcluded = entries.length > 0 && entries.every(isPerfSensitive);
+        // A helper no entry is seen to load may run anywhere.
+        envs = new Set(
+          entries.length > 0
+            ? entries.flatMap(jobEnvsFor)
+            : Object.values(JOB_ENVS),
+        );
       }
-      if (fileExcluded) continue;
+      const open = [...envs].some(
+        (env) => !isClosed(assertion.call, env, declarations),
+      );
+      if (!open) continue;
       const line =
-        sourceFile.getLineAndCharacterOfPosition(call.getStart(sourceFile))
-          .line + 1;
+        sourceFile.getLineAndCharacterOfPosition(
+          assertion.call.getStart(sourceFile),
+        ).line + 1;
       add(
         'no-ungated-wall-clock-budgets',
         relFile,
         line,
-        `Wall-clock budget '${received.getText()}' runs in PR unit shards and the Nightly coverage job. ` +
-          'Gate it on SIMULATION_PERF_ASSERTIONS / JEST_EXCLUDE_PERF_SENSITIVE (perfIt or an if) and run the file in a perf lane, ' +
+        `Wall-clock budget '${assertion.received.getText()}' runs in a CI job without SIMULATION_PERF_ASSERTIONS ` +
+          '(PR unit shards, corpus/roadmap tests, a11y tests, Validate Combat Suite or the Nightly coverage job). ' +
+          'Gate it so it is skipped there (perfIt = SIMULATION_PERF_ASSERTIONS === "true" ? it : it.skip, or an if) and run the file in a perf lane, ' +
           'or assert a deterministic bound instead.',
       );
     }
