@@ -185,3 +185,73 @@ test('imports pinned MTF and vehicle BLK into the library and reopens after relo
     for (const id of ids) await request.delete(`/api/units/custom/${id}`);
   }
 });
+
+test('imports a pinned battle armor BLK and opens it in the editor with its manipulators @customizer', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const source = fixtures.battleArmor;
+  const buffer = Buffer.from(source.base64, 'base64');
+  expect(createHash('sha256').update(buffer).digest('hex')).toBe(source.sha256);
+  let id: string | undefined;
+  try {
+    await page.goto('/units');
+    await page
+      .getByRole('button', { name: 'Import Unit', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Import Unit',
+      exact: true,
+    });
+    await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+      name: source.path.split('/').pop()!,
+      mimeType: 'text/plain',
+      buffer,
+    });
+    const response = page.waitForResponse(
+      (res) =>
+        res.url().endsWith('/api/units/import') &&
+        res.request().method() === 'POST',
+    );
+    await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+    const imported = await response;
+    expect(imported.status()).toBe(201);
+    id = (await imported.json()).data.unitId;
+    await expect(dialog.getByRole('status')).toContainText('Imported');
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+
+    await page.getByRole('link', { name: 'Create Unit' }).first().click();
+    await expect(page).toHaveURL(/\/customizer(?:\/|\?|$)/, {
+      timeout: 60_000,
+    });
+    await page
+      .getByRole('button', { name: 'Load from Library', exact: true })
+      .click();
+    const library = page.getByRole('dialog', { name: 'Add Unit', exact: true });
+    await library.getByLabel('Unit source').selectOption('custom');
+    await library
+      .getByPlaceholder('Search by chassis or variant...')
+      .fill(source.chassis);
+    await library
+      .getByRole('row', { name: new RegExp(source.chassis) })
+      .click();
+    await library
+      .getByRole('button', { name: 'Load Unit', exact: true })
+      .click();
+    await expect(library).toBeHidden();
+    const shell = page.getByTestId('battlearmor-customizer');
+    await expect(shell).toBeVisible();
+    await shell.getByRole('tab', { name: 'Chassis', exact: true }).click();
+    // Pinned Java: left BAHeavyBattleClaw (after a searchlight), right BABasicManipulator.
+    const manipulator = (label: string) =>
+      shell.locator(`div:has(> label:text-is("${label}")) > select`);
+    await expect(manipulator('Left Manipulator')).toHaveValue('Heavy Battle');
+    await expect(manipulator('Right Manipulator')).toHaveValue('Basic');
+    await page.screenshot({
+      path: testInfo.outputPath('imported-battle-armor-chassis.png'),
+    });
+  } finally {
+    if (id) await request.delete(`/api/units/custom/${id}`);
+  }
+});

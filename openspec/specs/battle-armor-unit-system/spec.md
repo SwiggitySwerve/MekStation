@@ -185,8 +185,10 @@ The system SHALL support 11 manipulator types for left and right arms.
 
 #### Scenario: Manipulator parsing from BLK
 
-- **WHEN** parsing manipulators from raw tags `leftmanipulator`/`rightmanipulator`
-- **THEN** the parser SHALL match substrings (case-insensitive) in priority order:
+- **WHEN** parsing manipulators from a BLK
+- **THEN** each arm's manipulator SHALL be its first F_BA_MANIPULATOR mount tagged `:LA` or `:RA` (pinned `BattleArmor.java:1820-1828`), named by its MegaMek internal name, or null when the arm has none
+- **AND** a raw-BLK import SHALL write those internal names into the unit definition, as the catalog does
+- **AND** the editor type SHALL be read from the internal name after splitting its CamelCase words and dropping `Claw` and `Manipulator`, matching substrings (case-insensitive) in priority order:
   1. `"armored glove"` -> `Armored Glove`
   2. `"heavy battle vibro"` -> `Heavy Battle Vibro`
   3. `"heavy battle"` -> `Heavy Battle`
@@ -197,12 +199,13 @@ The system SHALL support 11 manipulator types for left and right arms.
   8. `"cargo"` -> `Cargo Lifter`
   9. `"drill"` -> `Industrial Drill`
   10. `"salvage"` -> `Salvage Arm`
-- **AND** unrecognized values SHALL default to `None`
+- **AND** the editor mapper SHALL refuse a non-null manipulator string it cannot read rather than open it as `None`
+- **AND** a stored manipulator of exactly `"None"` (written by raw-BLK imports before manipulators were read from arm mounts) SHALL be refused with a message telling the user to re-import the BLK file
 
 #### Scenario: Default manipulators
 
-- **WHEN** manipulator tags are absent
-- **THEN** both left and right SHALL default to `None`
+- **WHEN** neither arm carries a manipulator mount
+- **THEN** both left and right SHALL be `None`
 
 ### Requirement: Equipment Mounting
 

@@ -537,6 +537,11 @@ const battleArmorSources = [
       weightCode: 1,
       motion: 'Jump',
       chassis: 'biped',
+      // Pinned Java BattleArmor.getLeft/RightManipulatorName (None -> null).
+      manipulators: {
+        leftArm: 'BABasicManipulator',
+        rightArm: 'BABasicManipulator',
+      },
     },
   },
   {
@@ -551,6 +556,7 @@ const battleArmorSources = [
       weightCode: 2,
       motion: 'Jump',
       chassis: 'biped',
+      manipulators: { leftArm: 'BABattleClaw', rightArm: null },
     },
   },
   {
@@ -565,6 +571,7 @@ const battleArmorSources = [
       weightCode: 2,
       motion: 'UMU',
       chassis: 'biped',
+      manipulators: { leftArm: null, rightArm: 'BABattleClaw' },
     },
   },
   {
@@ -579,6 +586,7 @@ const battleArmorSources = [
       weightCode: 1,
       motion: 'VTOL',
       chassis: 'biped',
+      manipulators: { leftArm: 'BABattleClaw', rightArm: null },
     },
   },
   {
@@ -593,6 +601,7 @@ const battleArmorSources = [
       weightCode: 3,
       motion: 'Jump',
       chassis: 'biped',
+      manipulators: { leftArm: 'BAHeavyBattleClaw', rightArm: null },
     },
   },
   {
@@ -607,6 +616,7 @@ const battleArmorSources = [
       weightCode: 4,
       motion: 'Leg',
       chassis: 'quad',
+      manipulators: { leftArm: null, rightArm: null },
     },
   },
   {
@@ -621,6 +631,7 @@ const battleArmorSources = [
       weightCode: 0,
       motion: 'Jump',
       chassis: 'biped',
+      manipulators: { leftArm: 'BAArmoredGlove', rightArm: 'BAArmoredGlove' },
     },
   },
   {
@@ -635,6 +646,10 @@ const battleArmorSources = [
       weightCode: 2,
       motion: 'UMU',
       chassis: 'biped',
+      manipulators: {
+        leftArm: 'BABasicManipulator',
+        rightArm: 'BAIndustrialDrill',
+      },
     },
   },
 ] as const;
@@ -665,10 +680,7 @@ async function expectBattleArmorImport(
       armorPerTrooper: source.facts.armorPerTrooper,
       armor: { perTrooper: source.facts.armorPerTrooper },
       movement: unit.movement,
-      manipulators: {
-        leftArm: unit.leftManipulator,
-        rightArm: unit.rightManipulator,
-      },
+      manipulators: source.facts.manipulators,
       hasAntiPersonnelMount: unit.hasAPMount,
       hasModularWeaponMount: unit.hasModularMount,
       equipment: unit.equipment.map((mount) => ({

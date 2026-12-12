@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'megameklab-conversion'))
 from blk_battlearmor_converter import convert_battlearmor_blk
-from blk_battlearmor_fields import parse_point_equipment
+from blk_battlearmor_fields import extract_manipulators, parse_point_equipment
 from schema_gate import validate_unit
 
 FIXTURES = json.loads((Path(__file__).parent / 'fixtures/blk_battlearmor_fidelity.json').read_text())['fixtures']
@@ -135,6 +135,11 @@ class BattleArmorFidelityTest(unittest.TestCase):
             with self.subTest(name=name):
                 unit = self.convert(fixture['blk'])
                 self.assertIn(name, unit['manipulators'].values())
+
+    def test_first_manipulator_per_arm_wins(self):
+        # BattleArmor.getManipulator (BattleArmor.java:1820-1828) takes the first match.
+        equipment, _, _, _ = parse_point_equipment(['BABattleClaw:LA', 'BABasicManipulator:LA', 'BAHeavyBattleClaw:RA', 'BACargoLifter:RA'])
+        self.assertEqual(extract_manipulators(equipment), {'LEFT_ARM': 'BABattleClaw', 'RIGHT_ARM': 'BAHeavyBattleClaw'})
 
     def test_pinned_equipment_qualifiers(self):
         for fixture in FIXTURES:

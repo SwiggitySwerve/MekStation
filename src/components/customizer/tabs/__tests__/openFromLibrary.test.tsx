@@ -32,6 +32,7 @@ import {
   resetCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
@@ -435,6 +436,53 @@ it('rejects a vehicle saved without its family rather than treating it as a Batt
   });
   expect(params.navigateToTab).not.toHaveBeenCalled();
 });
+
+it.each([
+  [
+    'None',
+    'None',
+    'This battle armor was imported before manipulators were read from its BLK. Re-import the BLK file to open it in the editor.',
+  ],
+  [
+    'BAModularEquipmentAdaptor',
+    null,
+    'The battle armor editor cannot open this manipulator type yet.',
+  ],
+])(
+  'refuses a saved battle armor with manipulators %s/%s and says why',
+  async (leftArm, rightArm, message) => {
+    // A raw-BLK import is saved as importBLKDefinition's definition; before
+    // row 2.2.33 it carried the editor's "None"/"None".
+    const [source] = (
+      JSON.parse(
+        fs.readFileSync(
+          'src/services/units/__tests__/fixtures/battle-armor-manipulators.pinned.json',
+          'utf8',
+        ),
+      ) as { fixtures: { blk: string }[] }
+    ).fixtures;
+    const imported = await importBLKDefinition(source.blk);
+    if (!imported.success) throw new Error(JSON.stringify(imported.error));
+    const { definition } = imported.data;
+    jest.mocked(customUnitApiService.getById).mockResolvedValue({
+      ...definition,
+      id: 'saved-ba',
+      manipulators: { leftArm, rightArm },
+      currentVersion: 1,
+    } as never);
+    const params = await open(
+      {
+        id: 'saved-ba',
+        family: 'battlearmor',
+        chassis: definition.chassis,
+        variant: definition.model,
+      } as IUnitIndexEntry,
+      'custom',
+    );
+    expect(showToast).toHaveBeenCalledWith({ message, variant: 'error' });
+    expect(params.navigateToTab).not.toHaveBeenCalled();
+  },
+);
 
 it('still opens a BattleMech through the BattleMech store and tab', async () => {
   const unit = await indexEntry('battlemechs', 'atlas-as7-d');

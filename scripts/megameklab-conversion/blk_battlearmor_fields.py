@@ -76,7 +76,8 @@ def parse_point_equipment(items):
 def extract_manipulators(equipment):
     result = {'RIGHT_ARM': None, 'LEFT_ARM': None}
     for item in equipment:
-        if item['name'] in MANIPULATORS and item['location'] in result:
+        # BattleArmor.getManipulator (BattleArmor.java:1820-1828) keeps the first.
+        if item['name'] in MANIPULATORS and item['location'] in result and result[item['location']] is None:
             result[item['location']] = item['name']
     return result
 

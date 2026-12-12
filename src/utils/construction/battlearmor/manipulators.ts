@@ -106,11 +106,96 @@ export function validateAllManipulatorCompatibility(
   return { isValid: errors.length === 0, errors };
 }
 
+/**
+ * Every F_BA_MANIPULATOR MiscType (MiscType.java:11500-11821, pin 48fcb2f64),
+ * keyed by each name EquipmentType.get resolves (EquipmentType.java:873-895,
+ * case-insensitive): internal name (BattleArmor.java:112-119), lookup aliases
+ * and display name (BattleArmor.java:127-139). The value is the internal name.
+ */
+const BA_MANIPULATOR_INTERNAL_NAMES: ReadonlyMap<string, string> = new Map(
+  [
+    ['BAArmoredGlove', 'BA Manipulators [Armored Gloves]'],
+    ['BABasicManipulator', 'BA Manipulators [Manipulator (Basic)]'],
+    [
+      'BABasicManipulatorMineClearance',
+      'BA Manipulator Adaptation [Mine Clearance Equipment]',
+    ],
+    ['BABattleClaw', 'BA Manipulators [Battle Claw]'],
+    ['BABattleClawMagnets', 'BA Manipulator Adaptation [Magnetic Battle Claw]'],
+    ['BABattleClawVibro', 'BA Manipulator Adaptation [Vibro-Claw]'],
+    ['BAHeavyBattleClaw', 'BA Manipulators [Heavy Battle Claw]'],
+    [
+      'BAHeavyBattleClawMagnets',
+      'Heavy Battle Claw (w/ Magnets)',
+      'BA Manipulator Adaptation [Heavy Magnetic Battle Claw]',
+    ],
+    [
+      'BAHeavyBattleClawVibro',
+      'Heavy Battle Claw (w/ Vibro-Claws)',
+      'BA Manipulator Adaptation [Heavy Vibro-Claw]',
+    ],
+    ['BASalvageArm', 'BA Manipulators [Salvage Arm]'],
+    ['BACargoLifter', 'BA Manipulators [Cargo Lifter]'],
+    ['BAIndustrialDrill', 'BA Manipulators [Industrial Drill]'],
+  ].flatMap(([internal, ...names]) =>
+    [internal, ...names].map((name) => [name.toLowerCase(), internal] as const),
+  ),
+);
+
+/**
+ * The manipulator internal name in each arm of a BA squad, from its BLK
+ * mount lines in load order; null where the arm has none.
+ *
+ * BattleArmor.getManipulator (BattleArmor.java:1820-1828) takes the first
+ * F_BA_MANIPULATOR mount whose mount location is that arm.
+ * BLKBattleArmorFile.loadEquipment (BLKBattleArmorFile.java:213-255) sets the
+ * mount location from the first of `:Body`, `:LA`, `:RA`, `:TU` the line
+ * contains, then strips that tag and the DWP/SSWM/APM/Shots/SIZE qualifiers.
+ * A line with a second location tag keeps it in its name and resolves nothing.
+ * Slotless lines (unit location NONE) never count: BLKFile strips their tags
+ * and mounts them at LOC_NONE (BLKFile.java:431-469).
+ */
+export function battleArmorArmManipulators(
+  mounts: readonly {
+    readonly equipmentId: string;
+    readonly unitLocation?: string;
+  }[],
+): {
+  readonly leftArm: string | null;
+  readonly rightArm: string | null;
+} {
+  const arms = {
+    leftArm: null as string | null,
+    rightArm: null as string | null,
+  };
+  for (const { equipmentId: line, unitLocation } of mounts) {
+    if (unitLocation === 'NONE') continue;
+    const [arm, tag] = line.includes(':LA')
+      ? (['leftArm', ':LA'] as const)
+      : line.includes(':RA')
+        ? (['rightArm', ':RA'] as const)
+        : [];
+    if (!arm || arms[arm] !== null) continue;
+    const name = line
+      .replaceAll(tag, '')
+      .replace(/:DWP|:SSWM|:APM|:Shots\d+#/g, '')
+      .replace(/:SIZE:.*$/i, '')
+      .trim();
+    arms[arm] = BA_MANIPULATOR_INTERNAL_NAMES.get(name.toLowerCase()) ?? null;
+  }
+  return arms;
+}
+
 /** Shared BLK and catalog manipulator interpretation. */
 export function parseBattleArmorManipulator(
-  input: string | undefined,
+  input: string | null | undefined,
 ): ManipulatorType {
-  const value = input?.toLowerCase();
+  // Internal names are CamelCase (BABattleClawVibro -> "battle vibro").
+  const value = input
+    ?.replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/Claw|Manipulator/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
   if (!value) return ManipulatorType.NONE;
 
   if (value.includes('armored glove')) return ManipulatorType.ARMORED_GLOVE;

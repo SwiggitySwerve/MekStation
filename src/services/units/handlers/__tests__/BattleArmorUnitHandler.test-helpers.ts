@@ -243,9 +243,8 @@ export function createBAWithManipulatorsDocument(): IBlkDocument {
     weightClass: 3,
     trooperCount: 5,
     armor: [10],
-    rawTags: {
-      leftmanipulator: 'Heavy Battle',
-      rightmanipulator: 'Heavy Battle',
+    equipmentByLocation: {
+      Point: ['BAHeavyBattleClaw:LA', 'BAHeavyBattleClaw:RA'],
     },
   });
 }
