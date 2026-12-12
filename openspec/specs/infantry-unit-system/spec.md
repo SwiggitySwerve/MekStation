@@ -154,6 +154,13 @@ weapon it lists. The record-sheet print type `IInfantryWeaponSheet`
 SHALL surface this per-trooper damage value threaded from the
 construction-domain weapon entry.
 
+Infantry weapon data (per-trooper damage, ranges, heat, BV, and the
+support and archaic flags) SHALL have one source: the equipment catalog,
+checked against pinned MegaMek. Each editor weapon option SHALL name one
+catalog infantry weapon and take its damage, ranges and heat from it, and
+no second table of infantry weapon damage, ranges, BV or flags SHALL
+exist.
+
 #### Scenario: Available primary weapon types
 
 - **WHEN** configuring Infantry primary weapon
@@ -195,6 +202,21 @@ construction-domain weapon entry.
 - **WHEN** that weapon's `IInfantryWeaponEntry` is read
 - **THEN** it SHALL expose a non-negative `infantryDamage` value
   representing damage per trooper, distinct from `damageDivisor`
+
+#### Scenario: Bare weapon name resolves to pinned facts
+
+- **GIVEN** a weapon reference with the name `Gyrojet Rifle` and no id
+- **WHEN** the infantry weapon is resolved
+- **THEN** its per-trooper damage SHALL be 0.35 and its long range 3,
+  the pinned `InfantryRifleGyrojetRifleWeapon` values, whether the name
+  matches the editor option or the catalog weapon
+
+#### Scenario: Source-fact BV reads the catalog
+
+- **GIVEN** a catalog infantry unit priced from source facts
+- **WHEN** its BV is computed
+- **THEN** each trooper weapon's BV and support and archaic flags SHALL
+  come from that weapon's equipment-catalog entry
 
 #### Scenario: Per-trooper damage threaded into the record-sheet type
 

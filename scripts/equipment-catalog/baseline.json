@@ -4602,7 +4602,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 44,
     "id": "sniper-rifle-hammel-marksman",
-    "sha256": "db373489f8500a98a441d2ab82c1647db38a90cf7565eac037db86b476752670",
+    "sha256": "fc0e6796b410694fd1345a1d2923751ed6b1c8c2f1eaa122688b92c167582b1b",
     "item": {
       "id": "sniper-rifle-hammel-marksman",
       "name": "Sniper Rifle (Hammel Marksman)",
@@ -4616,7 +4616,7 @@
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 12
       },
       "weight": 0.005,
       "criticalSlots": 0,

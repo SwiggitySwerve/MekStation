@@ -94,8 +94,10 @@ export enum InfantryArmorKitType {
  * damage/divisor and range info are consumed by combat calculations.
  */
 export interface IInfantryWeaponEntry {
-  /** Stable catalog ID matching equipment database keys */
+  /** Stable editor option id (`inf-*`) */
   readonly id: string;
+  /** Equipment catalog id of the infantry weapon this option is a view over */
+  readonly catalogId: string;
   /** Human-readable display name */
   readonly name: string;
   /** Whether this is a heavy support weapon (Mechanized/Motorized only) */

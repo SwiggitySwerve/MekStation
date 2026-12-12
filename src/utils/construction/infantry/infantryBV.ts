@@ -33,11 +33,11 @@ import {
 import { calculateOffensiveSpeedFactorForMP } from '../battleValueMovement';
 import { resolveAmmoBV, resolveEquipmentBV } from '../equipmentBVResolver';
 import { infantryBVTerms } from './bvTrace';
+import { getInfantryBVWeapon } from './catalogInfantryWeapon';
 import {
   infantryDefensiveFactor,
   infantrySpecializationModifier,
 } from './infantryBVFactors';
-import { getInfantryBVWeapon } from './weaponTable';
 
 // =============================================================================
 // Public Types

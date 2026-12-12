@@ -1119,7 +1119,7 @@
       "rulesLevel": "ADVANCED",
       "damage": 0.28,
       "heat": 0,
-      "ranges": { "minimum": 0, "short": 0, "medium": 0, "long": 0 },
+      "ranges": { "minimum": 0, "short": 0, "medium": 0, "long": 12 },
       "weight": 0.005,
       "criticalSlots": 0,
       "vehicleSlots": { "tank": 0, "supportVehicle": 1 },

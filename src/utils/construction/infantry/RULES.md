@@ -2,14 +2,28 @@
 
 ## Infantry weapon stats
 
+Infantry weapon data has one source: the equipment catalog, checked against
+pinned MegaMek 48fcb2f64. `catalogInfantryWeapon.ts` owns it. Catalog infantry
+weapons are the equipment-catalog entries allowed only on infantry that carry
+damage or a range; their damage, ranges, heat and BV are generated from the pin
+(`EquipmentFacts.java`), and their support and archaic flags
+(`F_INF_SUPPORT`, `F_INF_ARCHAIC`) come from `WeaponBVFlags.java` through
+`nativeWeaponFlags.getNativeInfantryWeaponTraits`, keyed by catalog id. Curated
+rows with damage 0 and every range 0 are placeholders and do not resolve.
+
+The editor's option list (`weaponTable.getInfantryWeaponTable()`) is a view
+over the catalog: each `inf-*` option names one catalog weapon (`catalogId`)
+and takes its damage, ranges and heat from it. Only editor-scale fields with no
+catalog equivalent stay in the table (display name, heavy flag, editor BV
+divisor and secondary ratio, ammo and special tags). An editor name that is
+also a catalog weapon name points at that same weapon, so the lookup order
+below never changes a number. No other table of infantry weapon damage, ranges,
+BV or flags exists.
+
 `infantryWeaponResolver.ts` is the one owner that turns an infantry weapon
 reference (editor `inf-*` id or name, catalog id or name) into per-trooper
 damage, ranges and, for editor weapons only, the editor divisor and secondary
-ratio. The record sheet and the BV adapter both call it. Catalog infantry
-weapons are the equipment-catalog entries allowed only on infantry that carry
-damage or a range; their damage and ranges are generated from pinned MegaMek
-48fcb2f64 (`EquipmentFacts.java`). Curated rows with damage 0 and every range
-0 are placeholders and do not resolve. An unresolvable reference throws
+ratio. The record sheet and the BV adapter both call it. An unresolvable reference throws
 `UnresolvedInfantryWeaponError`: BV and the BV dispatcher carry it to their
 callers, the editor shows BV unavailable with its message, and the record
 sheet marks the weapon (named, no numbers, damage row `-`) instead of failing.
@@ -22,8 +36,8 @@ baseline sits 1 unit below the top edge plus the ascent (upstream: on the top
 edge), and the 0.25 pt shrink starts from the size the MegaMekLab estimate
 picked, so sizes such as 6.51 occur and some notes upstream prints at 6.76
 print smaller or break differently here.
-`INFANTRY_WEAPON_TABLE` stays the editor's option list. Source-fact BV prices weapons by name through
-`getInfantryBVWeapon` and does not use the editor divisor.
+Source-fact BV prices weapons by name through `getInfantryBVWeapon`
+(`catalogInfantryWeapon.ts`): catalog BV and flags, no editor divisor.
 
 `infantryBV.ts` owns platoon arithmetic. Field guns and bins use the shared
 `battleValueAmmo.getNativeAmmoBVGroup` type:rack rule before the shared cap;
