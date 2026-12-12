@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { parse } from 'yaml';
 
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
+import { JOB_ENVS } from '../qc/wall-clock-budget-gates.mjs';
 
 const tempDirs = [];
 
@@ -161,6 +163,179 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/gen.chunk.test-helpers.ts:6',
       'src/sim/__tests__/hr.test.ts:4',
     ]);
+  });
+
+  const wallClockHits = (files) =>
+    auditAgentInvariants({ root: createTempRepo(files), postPrune: false })
+      .violations.filter((v) => v.rule === 'no-ungated-wall-clock-budgets')
+      .map((v) => `${v.file}:${v.line}`)
+      .sort();
+  const clocked = (lines) =>
+    [
+      "it('t', () => {",
+      'const start = performance.now();',
+      'work();',
+      'const elapsed = performance.now() - start;',
+      ...lines,
+      '});',
+    ].join('\n') + '\n';
+
+  it('rejects boolean, reversed and throughput budgets, not lower bounds on time', () => {
+    const hits = wallClockHits({
+      'src/sim/__tests__/forms.test.ts': clocked([
+        'expect(elapsed < 5).toBe(true);', // 5
+        'expect(5).toBeGreaterThan(elapsed);', // 6
+        'const opsPerSec = 1000 / elapsed;',
+        'expect(opsPerSec).toBeGreaterThan(100);', // 8
+        'expect(elapsed >= 5).toBeFalsy();', // 9
+        'expect(elapsed).not.toBeGreaterThan(5);', // 10
+        'expect(100).toBeLessThan(opsPerSec);', // 11
+        // Not budgets: a floor on time, a ceiling on throughput, a count.
+        'expect(elapsed).toBeGreaterThanOrEqual(0);',
+        'expect(elapsed > 0).toBe(true);',
+        'expect(opsPerSec).toBeLessThan(1e12);',
+        'const samples = [elapsed];',
+        'expect(samples.length).toBeLessThan(2);',
+      ]),
+    });
+    assert.deepEqual(hits, [
+      'src/sim/__tests__/forms.test.ts:10',
+      'src/sim/__tests__/forms.test.ts:11',
+      'src/sim/__tests__/forms.test.ts:5',
+      'src/sim/__tests__/forms.test.ts:6',
+      'src/sim/__tests__/forms.test.ts:8',
+      'src/sim/__tests__/forms.test.ts:9',
+    ]);
+  });
+
+  it('evaluates gate polarity: a gate open in the shards is no gate', () => {
+    const hits = wallClockHits({
+      'src/sim/__tests__/polarity.test.ts': [
+        "const excluded = process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true';",
+        "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
+        "const shardIt = process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true' ? it : it.skip;",
+        'const perfOnly = on ? it : it.skip;',
+        clocked([
+          'if (excluded) expect(elapsed).toBeLessThan(5);', // 9
+          'if (!on) expect(elapsed).toBeLessThan(5);', // 10
+          'if (on) {} else expect(elapsed).toBeLessThan(5);', // 11
+          '!on && expect(elapsed).toBeLessThan(5);', // 12
+          // Closed in every job without the perf env.
+          'if (on) expect(elapsed).toBeLessThan(5);',
+          'on && expect(elapsed).toBeLessThan(5);',
+          'if (!excluded) expect(elapsed).toBeLessThan(5);',
+        ]),
+        clocked(['if (!on) return;', 'expect(elapsed).toBeLessThan(5);']),
+        `shardIt('s', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});`, // 31
+        `perfOnly('p', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});`,
+      ].join('\n'),
+    });
+    assert.deepEqual(hits, [
+      'src/sim/__tests__/polarity.test.ts:10',
+      'src/sim/__tests__/polarity.test.ts:11',
+      'src/sim/__tests__/polarity.test.ts:12',
+      'src/sim/__tests__/polarity.test.ts:31',
+      'src/sim/__tests__/polarity.test.ts:9',
+    ]);
+  });
+
+  it('rejects budgets in a11y, corpus and roadmap jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
+    // simulation.test.ts's perfIt: closed where JEST_EXCLUDE_PERF_SENSITIVE is
+    // true, open where nothing perf-related is set.
+    const orPerfIt =
+      "const perfIt = process.env.SIMULATION_PERF_ASSERTIONS === 'true' || process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;\n";
+    const gatedBudget = `perfIt('b', () => {\n${clocked(['expect(elapsed).toBeLessThan(5);'])}});\n`;
+    const hits = wallClockHits({
+      'src/ui/__tests__/panel.a11y.test.tsx': clocked([
+        'expect(elapsed).toBeLessThan(5);', // 5
+      ]),
+      'src/ui/__tests__/gated.a11y.test.tsx': [
+        "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
+        clocked(['if (on) expect(elapsed).toBeLessThan(5);']),
+      ].join('\n'),
+      'src/services/units/__tests__/realCatalog.families.test.ts':
+        orPerfIt + gatedBudget, // 7
+      'scripts/__tests__/roadmap-loop-scripts.test.ts': clocked([
+        "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
+      ]),
+      // The same gate in an ordinary unit file is closed in its jobs.
+      'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
+    });
+    assert.deepEqual(hits, [
+      'scripts/__tests__/roadmap-loop-scripts.test.ts:5',
+      'src/services/units/__tests__/realCatalog.families.test.ts:7',
+      'src/ui/__tests__/panel.a11y.test.tsx:5',
+    ]);
+  });
+
+  it('rejects measured .durationMs fields, not literal ones', () => {
+    const hits = wallClockHits({
+      'src/ui/__tests__/anim.test.ts': [
+        "it('a', () => {",
+        'const anim = { durationMs: 200 };',
+        'expect(anim.durationMs).toBeLessThanOrEqual(300);',
+        "expect({ 'durationMs': 5 }.durationMs).toBeLessThan(10);",
+        'const t0 = performance.now();',
+        'const timed = { durationMs: performance.now() - t0 };',
+        'expect(timed.durationMs).toBeLessThan(5);', // 7
+        'const result = runBatch();',
+        'expect(result.durationMs).toBeLessThan(100);', // 9
+        'expect(runBatch().durationMs).toBeLessThan(100);', // 10
+        '});',
+      ].join('\n'),
+    });
+    assert.deepEqual(hits, [
+      'src/ui/__tests__/anim.test.ts:10',
+      'src/ui/__tests__/anim.test.ts:7',
+      'src/ui/__tests__/anim.test.ts:9',
+    ]);
+  });
+
+  it("models each job's perf env as the workflows set it", () => {
+    const read = (name) =>
+      parse(fs.readFileSync(`.github/workflows/${name}`, 'utf8'));
+    const pr = read('pr-checks.yml');
+    const nightly = read('nightly-validation.yml');
+    const perfEnv = (env = {}) =>
+      Object.fromEntries(
+        Object.entries(env).filter(([key]) =>
+          /^(JEST_|SIMULATION_PERF_)/.test(key),
+        ),
+      );
+    const step = (job, name) => {
+      const found = job.steps.find((s) => s.name === name);
+      assert.ok(found, name);
+      assert.deepEqual(perfEnv(job.env), {}, name);
+      return found;
+    };
+    for (const workflow of [pr, nightly])
+      assert.deepEqual(perfEnv(workflow.env), {});
+
+    const shards = pr.jobs['unit-test-shards'];
+    const unit = step(shards, 'Run unit test shard');
+    assert.match(unit.run, /--project unit\b/);
+    assert.deepEqual(perfEnv(unit.env), JOB_ENVS.unitShard);
+    for (const name of ['Run corpus test shard', 'Roadmap tooling tests'])
+      assert.deepEqual(perfEnv(step(shards, name).env), JOB_ENVS.corpusRoadmap);
+
+    const coverage = step(
+      nightly.jobs.coverage,
+      'Run unit tests with coverage thresholds',
+    );
+    assert.match(coverage.run, /--selectProjects unit\b/);
+    assert.deepEqual(perfEnv(coverage.env), JOB_ENVS.coverage);
+    const simCoverage = step(
+      pr.jobs['simulation-checks'],
+      'Generate combat/simulation coverage summary',
+    );
+    assert.deepEqual(perfEnv(simCoverage.env), JOB_ENVS.coverage);
+
+    const a11y = step(
+      pr.jobs['static-checks'],
+      'Start parallel background checks',
+    );
+    assert.match(a11y.run, /--selectProjects a11y\b/);
+    assert.deepEqual(perfEnv(a11y.env), JOB_ENVS.a11y);
   });
 
   it('rejects legacy imports, forbidden ServiceImpl/V2 suffixes, and production test-reset hooks', () => {
