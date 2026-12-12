@@ -64,6 +64,19 @@ describe('Weight Validation Utilities', () => {
           heatSinkType: HeatSinkType.COMPACT,
         }),
       );
+      // MegaMek 48fcb2f64 MiscType.java:6959-6962: Compact sinks add 1.5 t each beyond engine-free count.
+      expect(
+        calculateStructuralWeight({
+          ...baseParams,
+          heatSinkType: HeatSinkType.COMPACT,
+          heatSinkCount: 14,
+        }) -
+          calculateStructuralWeight({
+            ...baseParams,
+            heatSinkType: HeatSinkType.SINGLE,
+            heatSinkCount: 14,
+          }),
+      ).toBe(2);
       expect(getHeatSinkWeight(5, 'COMPACT', 'FUEL_CELL')).toBe(6);
       expect(getHeatSinkWeight(8, 'COMPACT', 'FISSION')).toBe(4.5);
       expect(getHeatSinkWeight(3, 'SINGLE', 'ICE')).toBe(3);
@@ -281,12 +294,32 @@ describe('Weight Validation Utilities', () => {
         HeatSinkType.SINGLE,
         EngineType.STANDARD,
       );
-      const double = getHeatSinkWeight(
+      const doubleIs = getHeatSinkWeight(
         15,
         HeatSinkType.DOUBLE_IS,
         EngineType.STANDARD,
       );
-      expect(single).toBe(double);
+      const doubleClan = getHeatSinkWeight(
+        15,
+        HeatSinkType.DOUBLE_CLAN,
+        EngineType.STANDARD,
+      );
+      expect(single).toBe(5);
+      expect(doubleIs).toBe(5);
+      expect(doubleClan).toBe(5);
+    });
+
+    it('should charge 1.5 tons per weight-requiring Compact heat sink for enum and stored alias', () => {
+      // MegaMek 48fcb2f64 MiscType.java:6959-6962: Compact heat sinks weigh 1.5 tons each
+      expect(
+        getHeatSinkWeight(14, HeatSinkType.COMPACT, EngineType.STANDARD),
+      ).toBe(6);
+      expect(getHeatSinkWeight(14, 'COMPACT', 'STANDARD')).toBe(6);
+    });
+
+    it('should fall back to Single heat sink weight for unknown heat sink types', () => {
+      expect(getHeatSinkWeight(14, 'Unknown', EngineType.STANDARD)).toBe(4);
+      expect(getHeatSinkWeight(14, '', EngineType.STANDARD)).toBe(4);
     });
   });
 

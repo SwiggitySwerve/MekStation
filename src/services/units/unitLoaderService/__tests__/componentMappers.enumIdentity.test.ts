@@ -7,14 +7,17 @@
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { TechBase } from '@/types/enums/TechBase';
 
 import {
   mapArmorType,
   mapEngineType,
   mapGyroType,
+  mapHeatSinkType,
   resolveArmorType,
 } from '../componentMappers';
+import { deriveHeatSinkState } from '../normalizeUnitConfiguration';
 
 const TECH_BASES = [TechBase.INNER_SPHERE, TechBase.CLAN];
 
@@ -28,6 +31,12 @@ describe('componentMappers parsers are total over their own enums', () => {
   it('every GyroType value round-trips', () => {
     for (const value of Object.values(GyroType)) {
       expect(mapGyroType(value)).toBe(value);
+    }
+  });
+
+  it('every HeatSinkType value round-trips', () => {
+    for (const value of Object.values(HeatSinkType)) {
+      expect(mapHeatSinkType(value)).toBe(value);
     }
   });
 
@@ -74,5 +83,40 @@ describe('componentMappers legacy tags', () => {
     expect(resolveArmorType('Ferro-Fibrous', TechBase.INNER_SPHERE)).toBe(
       ArmorTypeEnum.FERRO_FIBROUS_IS,
     );
+  });
+
+  it('heat sink stored aliases map cleanly and unknown values fall back to Single', () => {
+    expect(mapHeatSinkType('SINGLE')).toBe(HeatSinkType.SINGLE);
+    expect(mapHeatSinkType('DOUBLE')).toBe(HeatSinkType.DOUBLE_IS);
+    expect(mapHeatSinkType('DOUBLE_IS')).toBe(HeatSinkType.DOUBLE_IS);
+    expect(mapHeatSinkType('Double IS')).toBe(HeatSinkType.DOUBLE_IS);
+    expect(mapHeatSinkType('DHS')).toBe(HeatSinkType.DOUBLE_IS);
+    expect(mapHeatSinkType('DOUBLE_CLAN')).toBe(HeatSinkType.DOUBLE_CLAN);
+    expect(mapHeatSinkType('Double Clan')).toBe(HeatSinkType.DOUBLE_CLAN);
+    expect(mapHeatSinkType('COMPACT')).toBe(HeatSinkType.COMPACT);
+    expect(mapHeatSinkType('LASER')).toBe(HeatSinkType.LASER);
+
+    // Fallback: unrecognized strings (including non-enum parenthesized strings)
+    // do not get broadly normalized.
+    expect(mapHeatSinkType('Unknown')).toBe(HeatSinkType.SINGLE);
+    expect(mapHeatSinkType('')).toBe(HeatSinkType.SINGLE);
+    expect(mapHeatSinkType('Double (Unknown)')).toBe(HeatSinkType.SINGLE);
+  });
+
+  it.each([
+    [HeatSinkType.DOUBLE_IS, HeatSinkType.DOUBLE_IS],
+    [HeatSinkType.DOUBLE_CLAN, HeatSinkType.DOUBLE_CLAN],
+    ['COMPACT', HeatSinkType.COMPACT],
+    ['Unknown', HeatSinkType.SINGLE],
+  ])('loads %s without losing the sink count', (type, heatSinkType) => {
+    expect(
+      deriveHeatSinkState({
+        id: 'test',
+        chassis: 'Test',
+        tonnage: 50,
+        techBase: 'INNER_SPHERE',
+        heatSinks: { type, count: 14 },
+      }),
+    ).toEqual({ heatSinkType, heatSinkCount: 14 });
   });
 });

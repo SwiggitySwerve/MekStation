@@ -17,10 +17,6 @@ import {
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
-import {
-  HeatSinkType,
-  getHeatSinkDefinition,
-} from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
@@ -64,12 +60,6 @@ export interface StructuralWeightParams
   armorTonnage: number;
 }
 
-function resolveSinkType(type: string): HeatSinkType {
-  return (
-    getHeatSinkDefinition(type as HeatSinkType)?.type ?? mapHeatSinkType(type)
-  );
-}
-
 /** Use the editor's purchased armor tonnage and installed components. */
 export function calculateStructuralWeight(
   params: StructuralWeightParams,
@@ -86,7 +76,7 @@ export function calculateStructuralWeight(
       internalStructureType:
         params.internalStructureType as InternalStructureType,
       cockpitType: params.cockpitType as CockpitType,
-      heatSinkType: resolveSinkType(params.heatSinkType),
+      heatSinkType: mapHeatSinkType(params.heatSinkType),
     },
     params.armorTonnage,
     params.configuration,
@@ -166,7 +156,7 @@ export function getHeatSinkWeight(
 ): number {
   return calculateHeatSinkWeight(
     heatSinkCount,
-    resolveSinkType(heatSinkType),
+    mapHeatSinkType(heatSinkType),
     mapEngineType(engineType, TechBase.INNER_SPHERE),
   );
 }

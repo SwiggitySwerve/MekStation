@@ -283,7 +283,10 @@ export function projectMechArmorIdentity(
   live: IEditableMech['armorType'],
   context: IMechBVContext | undefined,
   fallback: string,
-) {
+): Pick<
+  NonNullable<IRawSerializedUnit['armor']>,
+  'type' | 'typeByLocation' | 'techBaseByLocation'
+> {
   const source = context?.source.armor;
   const type = keepSourceValue(
     live,
