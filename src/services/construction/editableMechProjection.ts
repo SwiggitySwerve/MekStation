@@ -10,6 +10,7 @@ import type {
   ICriticalSlotPart,
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
+import type { Era } from '@/types/temporal/Era';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
@@ -220,6 +221,11 @@ export function projectEditableMech(
 export interface IMechBVContext {
   readonly source: IRawSerializedUnit;
   readonly equipment: readonly IMountedEquipmentInstance[];
+  /**
+   * What the loader made of the source: a live value still equal to its
+   * baseline is unedited (keepSourceValue). Drafts persisted before row 2.2.35
+   * lack year, rulesLevel and era.
+   */
   readonly types: Pick<
     UnitState,
     | 'engineType'
@@ -228,7 +234,25 @@ export interface IMechBVContext {
     | 'cockpitType'
     | 'armorType'
     | 'heatSinkType'
-  >;
+  > &
+    Partial<Pick<UnitState, 'year' | 'rulesLevel'>> & {
+      /** The source's stored era, read once by the loader (findEra). */
+      readonly era?: Era;
+    };
+}
+
+/**
+ * A live value still equal to its loaded baseline is unedited, so it keeps the
+ * source's own value (GetPut); an edited one, or a source without the value,
+ * takes `derived`.
+ */
+export function keepSourceValue<T>(
+  live: unknown,
+  baseline: unknown,
+  original: T | undefined,
+  derived: T,
+): T {
+  return live === baseline && original ? original : derived;
 }
 
 /** Every part of a projected mount; its location is '' when unallocated. */
@@ -289,7 +313,7 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     live: string,
     baseline: string | undefined,
     original: string | undefined,
-  ) => (live === baseline && original ? original : live);
+  ) => keepSourceValue(live, baseline, original, live);
   const criticalSlots = Object.fromEntries(
     Object.entries(source?.criticalSlots ?? {}).map(([loc, slots]) => [
       loc,
