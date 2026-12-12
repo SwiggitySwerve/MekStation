@@ -1,6 +1,6 @@
 # Can I trust the unit I bring into a game?
 
-Evidence for the [campaign-first rework](../../openspec/planning/ACTIVE-CHANGES-ROADMAP.md), 12 December 2026. The roadmap owns decisions and sequencing.
+Evidence for the campaign-first rework, 12 December 2026. The [Phase 2 tasks](../../openspec/changes/verify-shared-unit-calculations/tasks.md) cover shared calculations. The earlier worktree observations below include separate campaign changes outside this release.
 
 I want to bring a unit into a campaign, fight a battle and come back to the right roster. An untouched save should preserve the design. A damaged campaign unit should carry that damage without changing its template. The same rules should explain the numbers in the editor, on the sheet and in play.
 
@@ -201,7 +201,7 @@ The Locust kept BV 474 and all six myomer cells. The Commando kept 541. Of the 1
 
 The first myomer run kept BV on 115 of 144 designs while 130 lost cells. Checking totals alone missed 101 losses. On the repeat run the weight calculations agreed and no design requested loss confirmation. Token spelling changed on 140 of the 145 designs and on all 37 array designs. Raw path comparisons also flagged armor keys and era labels. The myomer and control tests compare armor values, types and decoded eras after loading. These tests establish preservation of the measured facts. They do not establish byte equality.
 
-The final two runs used the same source tree after the review fixes. Each directory under `E:/Projects/Personal/_scratch/sm-audit-reports/` contains the receipt, rows, summary and `worktree-inputs.json`. The manifest records the base commit and raw byte hashes for 209 changed and untracked files, excluding Markdown, docs, OpenSpec and ignored files. Its SHA-256 was `97f6642e63a7ff1044f75f61063cd1c20d07ec0cb819696e58d7b4b874d84e11` before and after both runs. Both row hashes match the earlier runs on 113 changed files.
+The final two runs used the same source tree after the review fixes. Each local run directory contains the receipt, rows, summary and `worktree-inputs.json`. The manifest records the base commit and raw byte hashes for 209 changed and untracked files, excluding Markdown, docs, OpenSpec and ignored files. Its SHA-256 was `97f6642e63a7ff1044f75f61063cd1c20d07ec0cb819696e58d7b4b874d84e11` before and after both runs. Both row hashes match the earlier runs on 113 changed files.
 
 | Run directory             | SHA-256 of rows.ndjson                                             |
 | ------------------------- | ------------------------------------------------------------------ |
@@ -369,3 +369,9 @@ Chromium showed the same unedited Revenant on both builds. For the charge, a tem
 | Charge   | [28 damage, punch table](2026-12-12-shared-calculations/charge-before.png) | [26 damage, normal table](2026-12-12-shared-calculations/charge-after.png)        |
 
 Refit records still cannot price retained equipment absent from their construction data. Aerospace engine allowances, tripod side-kick dice and the published rulebook checks remain unresolved.
+
+### Compatibility checks after hosted testing
+
+The original 156-suite trial missed two Atlas regressions. Seven omitted facing flags changed the recorded construction hash. Applying the existing false default in the combat schema restored the original hash. In an older portable save, two assigned lasers carried both a false flag and a rear slot marker. Removing those markers raised BV from 1,897 to 1,932. The editor now keeps both markers through an unchanged save and reopen. The original import and recording checks pass unchanged.
+
+Fresh exports changed six documentation examples. The Atlas now explicitly records the two rear lasers. The vehicle keeps its stated zero jump movement and omits two unstated armor locations. Four families omit unspecified facing flags. Battle armor and ProtoMechs retain equipment source row numbers. The infantry example is byte-identical.

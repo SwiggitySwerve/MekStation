@@ -8,4 +8,4 @@ Check calculation inputs and intermediate values against independent examples. R
 
 ## Impact
 
-This covers [Phase 2](tasks.md) only. It affects construction, BV and tabletop play. An omitted rear-facing flag can now inherit its critical-slot marker. Explicit facing values take precedence. New attacks can carry optional guidance details. Existing recordings retain their checks and require no conversion. The [verification record](../../../docs/audits/2026-12-12-mekstation-direction.md#phase-2-publication-checks) identifies unsupported measurements.
+This covers [Phase 2](tasks.md) only. It affects construction, BV and tabletop play. The editor infers omitted facing from critical slots. Older saves can carry a default false flag on an assigned rear mount, so unchanged assigned slots keep their markers. Live facing edits replace those markers. Combat recordings keep their original facing default. New attacks can carry optional guidance details. Existing recordings retain their checks and require no conversion. The [verification record](../../../docs/audits/2026-12-12-mekstation-direction.md#phase-2-publication-checks) identifies unsupported measurements.

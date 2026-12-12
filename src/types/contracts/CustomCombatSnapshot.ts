@@ -16,6 +16,13 @@ import { UnitContract } from './generated/unit.zod';
 
 const mech = UnitContract.options[0];
 
+// GameCreated has always materialized omitted facing as false. Keep this
+// wire default independent of the editor's inference from critical slots.
+const recordedFacing = {
+  isRearMounted:
+    mech.shape.equipment.element.shape.isRearMounted.default(false),
+};
+
 const ARMOR_POINTS = z.number().int().nonnegative();
 const ARMOR_LOCATION = z.union([
   ARMOR_POINTS,
@@ -97,6 +104,7 @@ export const customCombatSnapshotSchema = mech
   .extend({
     unitType: z.literal('BattleMech'),
     configuration: z.literal('Biped'),
+    equipment: mech.shape.equipment.element.extend(recordedFacing).array(),
     // The generated engine enum is shared with vehicles; NONE and STEAM
     // (BLKFile.java:88,90) are vehicle-only and refused on a BattleMech.
     engine: mech.shape.engine.extend({
@@ -153,7 +161,14 @@ const nativeSnapshot = native
     armor: true,
     equipment: true,
   })
-  .extend({ movement: nativeMovement, motionType: z.string().min(1) })
+  .extend({
+    movement: nativeMovement,
+    motionType: z.string().min(1),
+    equipment: native.shape.equipment
+      .unwrap()
+      .element.extend(recordedFacing)
+      .array(),
+  })
   .strict();
 const vehicleSnapshot = nativeSnapshot
   .extend({

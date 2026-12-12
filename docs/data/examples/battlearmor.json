@@ -26,86 +26,74 @@
       "id": "baapmount",
       "name": "BAAPMount",
       "location": "LEFT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "infantryassaultrifle",
       "name": "InfantryAssaultRifle",
       "location": "LEFT_ARM",
       "unitLocation": "Squad",
-      "isAPMMounted": true,
-      "isRearMounted": false
+      "isAPMMounted": true
     },
     {
       "id": "isimprovedsensors",
       "name": "ISImprovedSensors",
       "location": "BODY",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-ecm",
       "name": "IS BA ECM",
       "location": "BODY",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "babasicmanipulator",
       "name": "BABasicManipulator",
       "location": "LEFT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "babasicmanipulator",
       "name": "BABasicManipulator",
       "location": "RIGHT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-stealth-improved",
       "name": "IS BA Stealth (Improved)",
       "location": "RIGHT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-stealth-improved",
       "name": "IS BA Stealth (Improved)",
       "location": "RIGHT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-stealth-improved",
       "name": "IS BA Stealth (Improved)",
       "location": "BODY",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-stealth-improved",
       "name": "IS BA Stealth (Improved)",
       "location": "LEFT_ARM",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "is-ba-stealth-improved",
       "name": "IS BA Stealth (Improved)",
       "location": "BODY",
-      "unitLocation": "Squad",
-      "isRearMounted": false
+      "unitLocation": "Squad"
     },
     {
       "id": "bajumpjet",
       "name": "BAJumpJet",
       "location": "NONE",
-      "unitLocation": "NONE",
-      "isRearMounted": false
+      "unitLocation": "NONE"
     }
   ],
   "fluff": {
@@ -169,86 +157,74 @@
           "id": "baapmount",
           "name": "BAAPMount",
           "location": "LEFT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "infantryassaultrifle",
           "name": "InfantryAssaultRifle",
           "location": "LEFT_ARM",
           "unitLocation": "Squad",
-          "isAPMMounted": true,
-          "isRearMounted": false
+          "isAPMMounted": true
         },
         {
           "id": "isimprovedsensors",
           "name": "ISImprovedSensors",
           "location": "BODY",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-ecm",
           "name": "IS BA ECM",
           "location": "BODY",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "babasicmanipulator",
           "name": "BABasicManipulator",
           "location": "LEFT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "babasicmanipulator",
           "name": "BABasicManipulator",
           "location": "RIGHT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-stealth-improved",
           "name": "IS BA Stealth (Improved)",
           "location": "RIGHT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-stealth-improved",
           "name": "IS BA Stealth (Improved)",
           "location": "RIGHT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-stealth-improved",
           "name": "IS BA Stealth (Improved)",
           "location": "BODY",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-stealth-improved",
           "name": "IS BA Stealth (Improved)",
           "location": "LEFT_ARM",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "is-ba-stealth-improved",
           "name": "IS BA Stealth (Improved)",
           "location": "BODY",
-          "unitLocation": "Squad",
-          "isRearMounted": false
+          "unitLocation": "Squad"
         },
         {
           "id": "bajumpjet",
           "name": "BAJumpJet",
           "location": "NONE",
-          "unitLocation": "NONE",
-          "isRearMounted": false
+          "unitLocation": "NONE"
         }
       ],
       "fluff": {
@@ -305,6 +281,7 @@
         "id": "mount-0",
         "equipmentId": "BAAPMount",
         "name": "BAAPMount",
+        "sourceRow": 0,
         "location": "Left Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -315,6 +292,7 @@
         "id": "mount-1",
         "equipmentId": "InfantryAssaultRifle",
         "name": "InfantryAssaultRifle",
+        "sourceRow": 1,
         "location": "Left Arm",
         "unitLocation": "Squad",
         "isAPMount": true,
@@ -325,6 +303,7 @@
         "id": "mount-2",
         "equipmentId": "ISImprovedSensors",
         "name": "ISImprovedSensors",
+        "sourceRow": 2,
         "location": "Body",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -335,6 +314,7 @@
         "id": "mount-3",
         "equipmentId": "IS BA ECM",
         "name": "IS BA ECM",
+        "sourceRow": 3,
         "location": "Body",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -345,6 +325,7 @@
         "id": "mount-4",
         "equipmentId": "BABasicManipulator",
         "name": "BABasicManipulator",
+        "sourceRow": 4,
         "location": "Left Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -355,6 +336,7 @@
         "id": "mount-5",
         "equipmentId": "BABasicManipulator",
         "name": "BABasicManipulator",
+        "sourceRow": 5,
         "location": "Right Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -365,6 +347,7 @@
         "id": "mount-6",
         "equipmentId": "IS BA Stealth (Improved)",
         "name": "IS BA Stealth (Improved)",
+        "sourceRow": 6,
         "location": "Right Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -375,6 +358,7 @@
         "id": "mount-7",
         "equipmentId": "IS BA Stealth (Improved)",
         "name": "IS BA Stealth (Improved)",
+        "sourceRow": 7,
         "location": "Right Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -385,6 +369,7 @@
         "id": "mount-8",
         "equipmentId": "IS BA Stealth (Improved)",
         "name": "IS BA Stealth (Improved)",
+        "sourceRow": 8,
         "location": "Body",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -395,6 +380,7 @@
         "id": "mount-9",
         "equipmentId": "IS BA Stealth (Improved)",
         "name": "IS BA Stealth (Improved)",
+        "sourceRow": 9,
         "location": "Left Arm",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -405,6 +391,7 @@
         "id": "mount-10",
         "equipmentId": "IS BA Stealth (Improved)",
         "name": "IS BA Stealth (Improved)",
+        "sourceRow": 10,
         "location": "Body",
         "unitLocation": "Squad",
         "isAPMount": false,
@@ -415,6 +402,7 @@
         "id": "mount-11",
         "equipmentId": "BAJumpJet",
         "name": "BAJumpJet",
+        "sourceRow": 11,
         "location": "Squad",
         "unitLocation": "NONE",
         "isAPMount": false,
