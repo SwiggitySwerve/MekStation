@@ -1,12 +1,12 @@
 # MekStation instruction cleanup, 12 December 2026
 
-Compared with `612b2faca`, the cleanup removed 46 Markdown files. The root instructions fell by 44%. The three remaining directory guides cover components, scripts and OpenSpec. The estimated token counts use four bytes per token. A session only needs the directory guides that apply to its work.
+Compared with `612b2faca`, the cleanup removed 46 Markdown files. The root instructions fell by 44%. The three remaining directory guides cover components, scripts and OpenSpec. Sizes use the bytes stored in Git. A session only needs the directory guides that apply to its work.
 
 | Instructions     |   Before |    After |  Removed |
 | ---------------- | -------: | -------: | -------: |
 | Root             | 14,872 B |  8,329 B |  6,543 B |
-| Directory guides | 21,374 B |  4,600 B | 16,774 B |
-| Combined         | 36,246 B | 12,929 B | 23,317 B |
+| Directory guides | 21,374 B |  4,584 B | 16,790 B |
+| Combined         | 36,246 B | 12,913 B | 23,333 B |
 
 ## What changed
 
