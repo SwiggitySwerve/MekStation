@@ -21,10 +21,12 @@ function budget(
   mode: MovementType,
   budgetMp: number,
   affordable: boolean,
+  ledgerMp: number,
 ): IBudgetOption {
   return {
     mode,
     budgetMp,
+    ledgerMp,
     affordable,
     heatGenerated: mode === MovementType.Run ? 2 : 1,
     attackerToHitModifier: mode === MovementType.Run ? 2 : 1,
@@ -60,6 +62,36 @@ describe('buildCostLedgerRows', () => {
     });
     expect(rows[1]).toMatchObject({ mpCost: 3, removable: false });
   });
+
+  it('adds a row for the turn to a final facing past the path end', () => {
+    const intent: IMovementIntentState = {
+      items: [
+        {
+          kind: 'locomotion',
+          legs: [
+            {
+              from: { hex: { q: 0, r: 0 }, facingChange: 0 },
+              to: { hex: { q: 0, r: -1 }, facingChange: 0 },
+              path: [{ q: 0, r: -1 }],
+              mpCost: 1,
+            },
+          ],
+          finalFacing: 1,
+          finalFacingMpCost: 1,
+        },
+      ],
+      lockedMode: null,
+    };
+    const rows = buildCostLedgerRows(intent);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      id: 'final-facing',
+      label: 'Turn to Facing (Walk/Run)',
+      mpCost: 1,
+      removable: false,
+    });
+  });
 });
 
 describe('CostLedger', () => {
@@ -72,8 +104,8 @@ describe('CostLedger', () => {
         ]}
         ledgerTotalMp={2}
         budgetOptions={[
-          budget(MovementType.Walk, 2, true),
-          budget(MovementType.Run, 3, true),
+          budget(MovementType.Walk, 2, true, 2),
+          budget(MovementType.Run, 3, true, 2),
         ]}
         overEveryBudget={false}
         onRemoveRow={() => {}}
@@ -99,7 +131,7 @@ describe('CostLedger', () => {
           { index: 0, label: 'Careful Stand', mpCost: 4, removable: true },
         ]}
         ledgerTotalMp={4}
-        budgetOptions={[budget(MovementType.Walk, 2, false)]}
+        budgetOptions={[budget(MovementType.Walk, 2, false, 4)]}
         overEveryBudget
         onRemoveRow={() => {}}
       />,
@@ -113,13 +145,44 @@ describe('CostLedger', () => {
     );
   });
 
+  it("marks each budget against its own ledger total: a facing turn leaves Jump's chip alone", () => {
+    render(
+      <CostLedger
+        rows={[
+          { index: 0, label: 'Move (1 leg)', mpCost: 3, removable: false },
+          {
+            index: 0,
+            id: 'final-facing',
+            label: 'Turn to Facing (Walk/Run)',
+            mpCost: 2,
+            removable: false,
+          },
+        ]}
+        ledgerTotalMp={5}
+        budgetOptions={[
+          budget(MovementType.Run, 3, false, 5),
+          budget(MovementType.Jump, 3, true, 3),
+        ]}
+        overEveryBudget={false}
+        onRemoveRow={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('ledger-budget-run')).toHaveTextContent(
+      'Run 3 (over by 2)',
+    );
+    expect(screen.getByTestId('ledger-budget-jump')).toHaveAttribute(
+      'data-budget-affordability',
+      'exhausted',
+    );
+  });
+
   it('dispatches onRemoveRow with the row index for removable rows', () => {
     const onRemoveRow = jest.fn();
     render(
       <CostLedger
         rows={[{ index: 1, label: 'Stand Up', mpCost: 2, removable: true }]}
         ledgerTotalMp={2}
-        budgetOptions={[budget(MovementType.Walk, 4, true)]}
+        budgetOptions={[budget(MovementType.Walk, 4, true, 2)]}
         overEveryBudget={false}
         onRemoveRow={onRemoveRow}
       />,

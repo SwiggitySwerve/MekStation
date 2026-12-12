@@ -215,8 +215,9 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
   // publication source (S1), the recovered Bloodhound and IS CASE II
   // mounts (PR-D1), the native RT:7 ammo token the real save writes
   // (instanceId-free BV projection), and the fixed-system cells with the
-  // native arm actuator tokens (S2). Keep the old literal for receipt
-  // compatibility.
+  // native arm actuator tokens (S2), and the stored era (DARK_AGE, not the
+  // year's Early Republic) and UNOFFICIAL rules level an unedited save keeps
+  // (row 2.2.35). Keep the old literal for receipt compatibility.
   expect(getUnitLibraryFingerprint(state)).toBe(
     scarecrowSourceCells.libraryFingerprint,
   );

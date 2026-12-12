@@ -34,6 +34,7 @@ import { type IEnvironmentalConditions } from '@/types/gameplay';
 
 import {
   buildIntentEnvelopeHexes,
+  finalFacingTurningMpCost,
   lastWaypointHex as intentLastWaypointHex,
   resolveIntentHoverPreview,
   resolveWaypointClick,
@@ -166,8 +167,15 @@ export function useIntentComposerMap({
   );
 
   const handleFacingSelect = useCallback(
-    (facing: Facing) => setFinalFacing(facing),
-    [setFinalFacing],
+    (facing: Facing) => {
+      // A composed path (the only time the picker shows) needs a unit.
+      if (!unit) return;
+      setFinalFacing(
+        facing,
+        finalFacingTurningMpCost(movementIntent, unit, capability, facing),
+      );
+    },
+    [unit, capability, movementIntent, setFinalFacing],
   );
 
   const handleBackspace = useCallback(() => {

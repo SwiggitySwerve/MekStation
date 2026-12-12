@@ -126,6 +126,43 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     );
   });
 
+  it('rejects wall-clock budgets that PR unit shards can run, and allows gated or perf-lane ones', () => {
+    const timed = (bound) =>
+      `const start = Date.now();\nwork();\nconst elapsed = Date.now() - start;\nconst avg = elapsed / 10;\n${bound}\n`;
+    const dir = createTempRepo({
+      // Flagged: helper loaded by an ordinary unit test, plus a direct one.
+      'src/sim/__tests__/gen.test.ts': "import './gen.chunk.test-helpers';\n",
+      'src/sim/__tests__/gen.chunk.test-helpers.ts': `it('budget', () => {\n${timed('expect(avg).toBeLessThan(10);')}});\n`,
+      'src/sim/__tests__/hr.test.ts':
+        "it('hr', () => {\nconst t0 = process.hrtime.bigint();\nconst t1 = process.hrtime.bigint();\nexpect(Number(t1 - t0) / 1e6).toBeLessThanOrEqual(5);\n});\n",
+      // Allowed: perfIt and if gates declared from the perf env vars.
+      'src/sim/__tests__/gated.test.ts': [
+        "const perfIt = process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true' ? it : it.skip;",
+        "const assertBudget = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
+        `perfIt('a', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});`,
+        `it('b', () => {\n${timed('if (assertBudget) expect(avg).toBeLessThan(10);')}});`,
+        'const derived = Boolean(process.env.X_BUDGET_MS) || assertBudget;',
+        `it('d', () => {\n${timed('if (derived) expect(avg).toBeLessThan(10);')}});`,
+        "it('c', () => { expect(run().durationMs).toBeGreaterThan(-1); });",
+      ].join('\n'),
+      // Allowed: only perf-sensitive test files load this helper.
+      'src/simulation/__tests__/integration.test.ts':
+        "import './integration.chunk.test-helpers';\n",
+      'src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
+      // Not a measurement: timestamp bracketing and earlier timestamps.
+      'src/sim/__tests__/stamps.test.ts':
+        "it('s', () => {\nconst before = Date.now();\nconst sent = Date.now() - 50;\nconst after = Date.now();\nexpect(stamp()).toBeLessThanOrEqual(after);\nexpect(sent).toBeLessThan(before);\n});\n",
+    });
+    const result = auditAgentInvariants({ root: dir, postPrune: false });
+    const hits = result.violations
+      .filter((v) => v.rule === 'no-ungated-wall-clock-budgets')
+      .map((v) => `${v.file}:${v.line}`);
+    assert.deepEqual(hits.sort(), [
+      'src/sim/__tests__/gen.chunk.test-helpers.ts:6',
+      'src/sim/__tests__/hr.test.ts:4',
+    ]);
+  });
+
   it('rejects legacy imports, forbidden ServiceImpl/V2 suffixes, and production test-reset hooks', () => {
     const dir = createTempRepo({
       'src/services/BadServiceImpl.ts':

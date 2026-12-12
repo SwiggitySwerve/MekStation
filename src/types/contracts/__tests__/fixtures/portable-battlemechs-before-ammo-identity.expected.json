@@ -3,7 +3,7 @@
   "sourceFile": "docs/data/examples/battlemechs.json",
   "sourceSha256": "82e0cbc705b501e764571894ec9eceb6b4a05824aef461f8470813391788b951",
   "mainImport": {
-    "normalizedStateSha256": "86e459b92aaeaa084bbfbe88dd1c1eb03b9c22fc92dd36708d924708bff44fae",
+    "normalizedStateSha256": "6bf5142e7c8f4e78d183feebbff0cd50737028e0bdabb581b0d393cc6bd6d6f2",
     "ammo": [
       {
         "id": "ammo-lrm-20",

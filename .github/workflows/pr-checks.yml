@@ -479,6 +479,7 @@ jobs:
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
           src/simulation/__tests__/simulation.test.ts
+          src/simulation/__tests__/scenarioGenerator.test.ts
           src/lib/multiplayer/server/__tests__/fogOfWar.test.ts
           src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
           src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts

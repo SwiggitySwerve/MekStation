@@ -34,6 +34,7 @@ import {
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
+import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 
 import {
   appendInteractiveMovementInvalid,
@@ -277,6 +278,7 @@ export function applyInteractiveSessionMovement(
       conversionMpCost: pendingConversion.mpCost,
       altitudeControlStepCount: pendingAltitudeControl.stepCount,
       altitudeControlMpCost: pendingAltitudeControl.mpCost,
+      hexesMoved: hexesEnteredAlongPath(validation.path),
     },
   );
   session = appendInteractiveMovementTerrainEffects(session, {

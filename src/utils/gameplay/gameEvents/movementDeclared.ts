@@ -46,6 +46,8 @@ export interface IMovementDeclaredEventOptions {
   readonly conversionMpCost?: number;
   readonly altitudeControlStepCount?: number;
   readonly altitudeControlMpCost?: number;
+  /** Hexes entered along the path (MegaMek `delta_distance`). */
+  readonly hexesMoved?: number;
 }
 
 export interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -114,6 +116,9 @@ export function createMovementDeclaredEvent(
       ? { altitudeControlStepCount, altitudeControlMpCost }
       : {}),
     ...(conversionSteps.length > 0 ? { steps: conversionSteps } : {}),
+    ...(options?.hexesMoved !== undefined
+      ? { hexesMoved: options.hexesMoved }
+      : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }

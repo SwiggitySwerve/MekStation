@@ -1,4 +1,5 @@
 import type {
+  Facing,
   IEnvironmentalConditions,
   IHexCoordinate,
   IHexGrid,
@@ -8,6 +9,8 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { MovementType } from '@/types/gameplay';
 
+import type { IGroundTurnRules } from './groundTurnRules';
+
 import { isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
 import {
@@ -16,6 +19,7 @@ import {
   movementCostContextForCapability,
   movementCostContextForStep,
 } from './calculations';
+import { calculateGroundPathTurningMpCost } from './eventPath';
 import { movementModeForPath } from './mode';
 import { hexHasPavementRoadBonusSurface } from './pathfinding';
 
@@ -90,6 +94,10 @@ export function validateSuppliedMovementPath(input: {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly path: readonly IHexCoordinate[];
+  readonly fromFacing: Facing;
+  readonly toFacing: Facing;
+  readonly startsAfterStanding: boolean;
+  readonly turnRules: IGroundTurnRules;
   readonly movementType: MovementType;
   readonly capability: IMovementCapability;
   readonly maxCost: number;
@@ -213,6 +221,27 @@ export function validateSuppliedMovementPath(input: {
         mpCost: totalCost,
       };
     }
+  }
+
+  const turningCost = calculateGroundPathTurningMpCost({
+    path: input.path,
+    fromFacing: input.fromFacing,
+    toFacing: input.toFacing,
+    startsAfterStanding: input.startsAfterStanding,
+    turnRules: input.turnRules,
+  });
+  totalCost += turningCost;
+  const maxAllowedCost =
+    input.maxCost + (isPavementRoadBonusPath ? pavementRoadBonusMP : 0);
+  if (totalCost > maxAllowedCost) {
+    const reserved =
+      input.standingCost > 0 ? ` including ${input.reservedCostLabel}` : '';
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Committed movement path costs ${totalCost} MP including turning +${turningCost}${reserved}, but only ${maxAllowedCost} MP is available`,
+      mpCost: totalCost,
+    };
   }
 
   return {
