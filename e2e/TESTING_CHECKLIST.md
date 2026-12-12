@@ -1,5 +1,12 @@
 # MekStation E2E Testing Checklist
 
+## Operational Constraints
+
+- Do not import production `@/` modules into specs (enforced by `no-e2e-app-imports`); read exposed state via `window.__ZUSTAND_STORES__` (`src/lib/e2e/storeExposure.ts`) with explicit hydration waits.
+- `chromium` is the default project; `mobile-touch` selects only `@mobile-touch`. Do not add `@mobile-touch` to anchor, deep-play, layout-sweep, or scenario-pack parity specs, and do not add viewport-multiplying projects.
+- `flow-audit` registers only with `MEKSTATION_FLOW_ID` (invoke via `npm run qc:flow`); `scenario-pack-mint` registers only with `MEKSTATION_MINT_PACK_ID` (invoke via `node scripts/qc/mint-scenario-pack.mjs <pack-id>`, never through ordinary `npm run test:e2e`).
+- Use `node scripts/playwright/run-playwright.mjs ...` in repo scripts so run IDs, `.sisyphus/e2e-runtime/<runId>/`, and server setup stay consistent.
+
 ## Quick Start
 
 ```bash
