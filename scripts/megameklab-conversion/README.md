@@ -63,7 +63,6 @@ options. This retirement does not change native converters or regenerate data.
 - `run_schema_validation_only.py` - Validates JSON files against schema only
 - `validator.py` - Core validation logic
 - `extract_types.py` - Utility to extract unique equipment types
-- `update_json_files_for_new_schema.py` - Updates JSON files to match schema changes
 
 ---
 
