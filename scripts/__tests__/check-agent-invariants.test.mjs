@@ -7,7 +7,7 @@ import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
-import { JOB_ENVS } from '../qc/wall-clock-budget-gates.mjs';
+import { JOB_ENVS } from '../qc/wall-clock-gate-env.mjs';
 
 const tempDirs = [];
 
