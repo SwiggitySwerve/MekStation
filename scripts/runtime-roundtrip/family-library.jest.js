@@ -1,42 +1,34 @@
 // Opt-in catalog proof. Load the test support before the editor to install
 // the API transport and file-reader mocks. The handlers and SQLite are real.
-const {
+import '@/components/customizer/tabs/__tests__/unitLibraryIdentity.test-support';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+
+import { clearSaveFamilies } from '@/components/customizer/tabs/__tests__/saveStateFamilies.test-support';
+import {
   open,
   save,
   writes,
-} = require('@/components/customizer/tabs/__tests__/unitLibraryIdentity.test-support');
-const {
-  clearSaveFamilies,
-} = require('@/components/customizer/tabs/__tests__/saveStateFamilies.test-support');
-const {
-  getCanonicalUnitService,
-} = require('@/services/units/CanonicalUnitService');
-const { resetUnitRepository } = require('@/services/units/UnitRepository');
-const {
-  resetVersionRepository,
-} = require('@/services/units/VersionRepository');
-const {
-  customUnitApiService: api,
-} = require('@/services/units/CustomUnitApiService');
-const {
+} from '@/components/customizer/tabs/__tests__/unitLibraryIdentity.test-support';
+import {
+  getLibrarySaveEditor,
+  getLibrarySaveStore,
+} from '@/components/customizer/tabs/MultiUnitTabsUnitState';
+import { serializeCustomLibraryState } from '@/components/customizer/tabs/unitLibrarySave';
+import {
   getSQLiteService,
   resetSQLiteService,
-} = require('@/services/persistence/SQLiteService');
-const { mapCustomUnitIndexEntry } = require('@/services/units/unitIndexMapper');
-const { useTabManagerStore } = require('@/stores/useTabManagerStore');
-const {
-  getLibrarySaveStore,
-  getLibrarySaveEditor,
-} = require('@/components/customizer/tabs/MultiUnitTabsUnitState');
-const {
-  serializeCustomLibraryState,
-} = require('@/components/customizer/tabs/unitLibrarySave');
-const {
-  getEditorLibraryFingerprint,
-} = require('@/stores/unitSaveStateAdapters');
-const { calculateUnitBV } = require('@/utils/construction/bvAdapter');
-const fs = require('fs');
-const { isDeepStrictEqual } = require('node:util');
+} from '@/services/persistence/SQLiteService';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { customUnitApiService as api } from '@/services/units/CustomUnitApiService';
+import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import { resetUnitRepository } from '@/services/units/UnitRepository';
+import { resetVersionRepository } from '@/services/units/VersionRepository';
+import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 function clean() {
   clearSaveFamilies();
   useTabManagerStore.setState({ tabs: [], activeTabId: null });
@@ -84,8 +76,6 @@ function observe(tab) {
     }
   return { view, bv: readbv(doc) };
 }
-const { createHash } = require('node:crypto');
-const { join } = require('node:path');
 const catalog = process.env.FAMILY_CATALOG_DIR;
 const out = process.env.FAMILY_LIBRARY_ROWS;
 if (!catalog || !out)

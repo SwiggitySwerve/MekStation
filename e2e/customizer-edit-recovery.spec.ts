@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => {
@@ -150,6 +150,7 @@ async function saveLibrary(
     .getByRole('button', { name: 'Save active unit to library', exact: true })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Save Unit', exact: true });
+  await expect(dialog).toBeVisible();
   if (variant)
     await dialog
       .getByLabel('Variant Designation', { exact: true })
@@ -167,38 +168,27 @@ async function saveLibrary(
     name: variant ? 'Save' : 'Overwrite',
     exact: true,
   });
+  const confirmation = page.getByRole('dialog', {
+    name: 'Save with missing critical-slot entries?',
+    exact: true,
+  });
   if (!acknowledgeMissingCriticalSlots) {
+    await expect(
+      dialog.getByRole('note', {
+        name: 'Critical-slot entries lost on save',
+        exact: true,
+      }),
+    ).toHaveCount(0);
     response = waitForSaveResponse();
     await submit.click();
   } else {
     // This click only opens the confirmation; it sends nothing.
     await submit.click();
-    // The Mad Cat fixture has existing BV-neutral heat-sink placement losses.
-    // Acknowledge only that named confirmation, after checking every entry.
-    const confirmation = page.getByRole('dialog', {
-      name: 'Save with missing critical-slot entries?',
-      exact: true,
-    });
+    // Legacy Mad Cat drafts without sourceOnlySlots still lose these four
+    // heat-sink placements and 19 placement markers. Acknowledge only that
+    // named confirmation, after checking the exact entries.
     await expect(confirmation).toBeVisible();
-    await expect(
-      confirmation.getByRole('heading', {
-        name: 'Other critical-slot entries (4)',
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      confirmation
-        .getByRole('list', {
-          name: 'Heat sinks critical-slot entries',
-          exact: true,
-        })
-        .getByRole('listitem'),
-    ).toHaveText([
-      'CLDoubleHeatSink (OMNIPOD) — Right Torso [4]',
-      'CLDoubleHeatSink (OMNIPOD) — Right Torso [5]',
-      'CLDoubleHeatSink (OMNIPOD) — Center Torso [10]',
-      'CLDoubleHeatSink (OMNIPOD) — Center Torso [11]',
-    ]);
+    await expectMadCatLosses(confirmation);
     const saveAnyway = confirmation.getByRole('button', {
       name: 'Save anyway',
       exact: true,
@@ -209,7 +199,12 @@ async function saveLibrary(
   const result = await response;
   expect(result.ok()).toBe(true);
   const receipt = (await result.json()).data as { id: string; version: number };
-  await expect(dialog).toBeHidden();
+  await expect(
+    acknowledgeMissingCriticalSlots ? confirmation : dialog,
+  ).toBeHidden();
+  if (!acknowledgeMissingCriticalSlots) {
+    await expect(confirmation).toHaveCount(0);
+  }
   return receipt;
 }
 async function openHistory(page: Page) {
@@ -468,6 +463,47 @@ test('explicit Structure URL overrides a saved Preview tab while omitted tabs re
   expect((await draft(page)).engineType).toBe(before.engineType);
 });
 
+async function expectMadCatLosses(container: Locator) {
+  await expect(
+    container.getByRole('heading', {
+      name: 'Other critical-slot entries (4)',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    container.getByRole('heading', {
+      name: 'Placement markers only (19)',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    container
+      .getByRole('list', {
+        name: 'Heat sinks critical-slot entries',
+        exact: true,
+      })
+      .getByRole('listitem'),
+  ).toHaveText([
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso [4]',
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso [5]',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso [10]',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso [11]',
+  ]);
+}
+
+// Saved grids use display names, while catalog grids use uppercase keys.
+const MAD_CAT_POD_HEAT_SINKS = [
+  { location: 'Center Torso', slot: 10 },
+  { location: 'Center Torso', slot: 11 },
+  { location: 'Right Torso', slot: 4 },
+  { location: 'Right Torso', slot: 5 },
+].map((cell) => ({ ...cell, token: 'CLDoubleHeatSink (OMNIPOD)' }));
+
+const CANONICAL_MAD_CAT_POD_HEAT_SINKS = MAD_CAT_POD_HEAT_SINKS.map((cell) => ({
+  ...cell,
+  location: cell.location.toUpperCase().replaceAll(' ', '_'),
+}));
+
 function armoredCells(criticalSlots: Record<string, (string | null)[]>) {
   return Object.entries(criticalSlots)
     .flatMap(([location, slots]) =>
@@ -486,25 +522,66 @@ function armoredCells(criticalSlots: Record<string, (string | null)[]>) {
     .sort((a, b) => a.location.localeCompare(b.location) || a.slot - b.slot);
 }
 
+function heatSinkCells(criticalSlots: Record<string, (string | null)[]>) {
+  return Object.entries(criticalSlots)
+    .flatMap(([location, slots]) =>
+      slots.flatMap((token, slot) =>
+        token && /heatsink/i.test(token) ? [{ location, slot, token }] : [],
+      ),
+    )
+    .sort((a, b) => a.location.localeCompare(b.location) || a.slot - b.slot);
+}
+
+function sourceOnlyHeatSinkCells(
+  sourceOnlySlots: readonly {
+    location: string;
+    slot: number;
+    text: string;
+  }[] = [],
+) {
+  return sourceOnlySlots
+    .filter((cell) => /heatsink/i.test(cell.text))
+    .map(({ location, slot, text }) => ({ location, slot, token: text }))
+    .sort((a, b) => a.location.localeCompare(b.location) || a.slot - b.slot);
+}
+
 test('armored Mad Cat Mk IV survives a real save and cold library reopen with its BV @customizer', async ({
   page,
 }, testInfo) => {
   await load(page, 'Mad Cat Mk IV', '(Prime)', true);
-  // Pinned MegaMek 48fcb2f64, matched by the b9b922d07 census. This unit's
-  // save/reopen closure belongs to A2 alone: its armored gyro must survive.
+  // Pinned MegaMek 48fcb2f64, matched by the b9b922d07 census. Its armored
+  // gyro and four read-only pod double heat-sink cells must all survive a real
+  // save and cold library reopen without triggering a save-loss confirmation.
   const bv = page.getByTestId('unit-info-stat-bv');
   await expect(bv).toHaveText(/^BV\s*2,?681$/);
+  await expect(
+    page.getByRole('note', {
+      name: 'Critical-slot entries lost on save',
+      exact: true,
+    }),
+  ).toHaveCount(0);
   const initial = await draft(page);
   const nativeArmor = armoredCells(initial.bvContext.source.criticalSlots);
   expect(nativeArmor).toHaveLength(4);
+  expect(initial.unrecoveredCriticalSlots).toEqual([]);
+  expect(heatSinkCells(initial.bvContext.source.criticalSlots)).toEqual(
+    CANONICAL_MAD_CAT_POD_HEAT_SINKS,
+  );
+  expect(sourceOnlyHeatSinkCells(initial.bvContext.sourceOnlySlots)).toEqual(
+    MAD_CAT_POD_HEAT_SINKS,
+  );
+  const initialEquipmentIds = initial.equipment.map(
+    (item: { equipmentId: string }) => item.equipmentId,
+  );
   const variant = `A2-ARMOR-${Date.now()}`;
-  const receipt = await saveLibrary(page, variant, true);
+  const receipt = await saveLibrary(page, variant);
   try {
     const url = `/api/units/custom/${encodeURIComponent(receipt.id)}`;
     const savedResponse = await page.request.get(url);
     expect(savedResponse.ok()).toBe(true);
     const saved = (await savedResponse.json()).parsedData;
     expect(armoredCells(saved.criticalSlots)).toEqual(nativeArmor);
+    expect(heatSinkCells(saved.criticalSlots)).toEqual(MAD_CAT_POD_HEAT_SINKS);
     await page
       .getByRole('button', {
         name: `Close Mad Cat Mk IV ${variant}`,
@@ -518,21 +595,41 @@ test('armored Mad Cat Mk IV survives a real save and cold library reopen with it
     );
     await load(page, 'Mad Cat Mk IV', variant, true);
     expect((await fetched).ok()).toBe(true);
-    await expect(bv).toHaveText(/^BV\s*2,?681$/);
-    expect(
-      armoredCells((await draft(page)).bvContext.source.criticalSlots),
-    ).toEqual(nativeArmor);
+    const expectReopenedDraft = async () => {
+      await expect(bv).toHaveText(/^BV\s*2,?681$/);
+      await expect(
+        page.getByRole('note', {
+          name: 'Critical-slot entries lost on save',
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      const reopened = await draft(page);
+      expect(reopened.unrecoveredCriticalSlots).toEqual([]);
+      expect(armoredCells(reopened.bvContext.source.criticalSlots)).toEqual(
+        nativeArmor,
+      );
+      expect(heatSinkCells(reopened.bvContext.source.criticalSlots)).toEqual(
+        MAD_CAT_POD_HEAT_SINKS,
+      );
+      expect(
+        sourceOnlyHeatSinkCells(reopened.bvContext.sourceOnlySlots),
+      ).toEqual(MAD_CAT_POD_HEAT_SINKS);
+      expect(
+        reopened.equipment.map(
+          (item: { equipmentId: string }) => item.equipmentId,
+        ),
+      ).toEqual(initialEquipmentIds);
+    };
+    await expectReopenedDraft();
     await page.reload();
-    await expect(bv).toHaveText(/^BV\s*2,?681$/);
-    expect(
-      armoredCells((await draft(page)).bvContext.source.criticalSlots),
-    ).toEqual(nativeArmor);
+    await expectReopenedDraft();
     await testInfo.attach('a2-armored-library-roundtrip.json', {
       body: JSON.stringify(
         {
           receipt,
           nativeArmor,
           savedArmor: armoredCells(saved.criticalSlots),
+          savedHeatSinks: heatSinkCells(saved.criticalSlots),
           bv: 2681,
         },
         null,
@@ -551,7 +648,7 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
   page,
 }) => {
   await load(page, 'Mad Cat Mk IV', '(Prime)', true);
-  const receipt = await saveLibrary(page, `A2-OLDER-${Date.now()}`, true);
+  const receipt = await saveLibrary(page, `A2-OLDER-${Date.now()}`);
   try {
     await expect(page.getByTestId('unit-save-label')).toHaveAttribute(
       'data-state',
@@ -560,8 +657,11 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
     const seeded = await page.evaluate(() => {
       const id = location.pathname.split('/')[2];
       type SavedReceipt = {
+        id: string;
+        version: number;
         fingerprint: string;
         draftFingerprint?: string;
+        writerVersion?: number;
       };
       const exposed = window as unknown as {
         __UNIT_REGISTRY__?: {
@@ -578,17 +678,23 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
       if (!store || !saved?.draftFingerprint)
         throw new Error('Expected a confirmed draft fingerprint');
       const originalDraftFingerprint = saved.draftFingerprint;
+      const originalWriterVersion = saved.writerVersion;
       const previous = JSON.parse(saved.fingerprint) as {
         criticalSlots: Record<string, (string | null)[]>;
       };
-      // Seed the previous writer's documented omission, leaving the draft and
-      // its fingerprint untouched. No product modules are imported into E2E.
-      let removed = 0;
+      // Seed an older writer's documented omissions (implicit fixed systems
+      // and the four pod double heat-sink cells), leaving the draft and its
+      // fingerprint untouched. No product modules are imported into E2E.
+      let removedFixed = 0;
+      let removedHeatSinks = 0;
       for (const [location, slots] of Object.entries(previous.criticalSlots)) {
         slots.forEach((token, slot) => {
           if (token === 'Fusion Engine' || token === 'Gyro (ARMORED)') {
             slots[slot] = null;
-            removed++;
+            removedFixed++;
+          } else if (token === 'CLDoubleHeatSink (OMNIPOD)') {
+            slots[slot] = null;
+            removedHeatSinks++;
           }
         });
         if (slots.every((token) => token === null))
@@ -596,19 +702,26 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
       }
       const previousFingerprint = JSON.stringify(previous);
       const changed = previousFingerprint !== saved.fingerprint;
+      const { writerVersion: _currentWriter, ...olderReceipt } = saved;
       store.setState({
-        librarySave: { ...saved, fingerprint: previousFingerprint },
+        librarySave: { ...olderReceipt, fingerprint: previousFingerprint },
       });
       return {
-        removed,
+        removedFixed,
+        removedHeatSinks,
+        removedCenterTorso: !('Center Torso' in previous.criticalSlots),
         changed,
+        originalWriterVersion,
         draftUnchanged:
           store.getState().librarySave?.draftFingerprint ===
           originalDraftFingerprint,
       };
     });
-    expect(seeded.removed).toBeGreaterThan(0);
+    expect(seeded.removedFixed).toBeGreaterThan(0);
+    expect(seeded.removedHeatSinks).toBe(4);
+    expect(seeded.removedCenterTorso).toBe(true);
     expect(seeded.changed).toBe(true);
+    expect(seeded.originalWriterVersion).toBeGreaterThan(0);
     expect(seeded.draftUnchanged).toBe(true);
     await page.reload();
     const message =
@@ -633,7 +746,7 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
     await expect(page.getByTestId('unit-save-label')).not.toContainText(
       'Changed Since',
     );
-    const updated = await saveLibrary(page, undefined, true);
+    const updated = await saveLibrary(page);
     expect(updated.id).toBe(receipt.id);
     expect(updated.version).toBe(2);
     await expect(page.getByTestId('unit-save-label')).toHaveAttribute(
@@ -643,9 +756,85 @@ test('an unchanged draft with an older-writer receipt explains saving again @cus
     await expect(page.getByTestId('unit-save-label')).toContainText(
       'In Library v2',
     );
+    expect((await draft(page)).librarySave.writerVersion).toBe(
+      seeded.originalWriterVersion,
+    );
+    const updatedResponse = await page.request.get(
+      `/api/units/custom/${encodeURIComponent(receipt.id)}`,
+    );
+    expect(updatedResponse.ok()).toBe(true);
+    const updatedSaved = (await updatedResponse.json()).parsedData;
+    expect(armoredCells(updatedSaved.criticalSlots)).toHaveLength(4);
+    expect(heatSinkCells(updatedSaved.criticalSlots)).toEqual(
+      MAD_CAT_POD_HEAT_SINKS,
+    );
   } finally {
     expect(
       (await page.request.delete(`/api/units/custom/${receipt.id}`)).ok(),
+    ).toBe(true);
+  }
+});
+
+test('a legacy Mad Cat Mk IV draft without source-only placements confirms missing heat sinks before saving @customizer', async ({
+  page,
+}) => {
+  await load(page, 'Mad Cat Mk IV', '(Prime)', true);
+  const initial = await draft(page);
+  const nativeArmor = armoredCells(initial.bvContext.source.criticalSlots);
+  expect(nativeArmor).toHaveLength(4);
+  expect(sourceOnlyHeatSinkCells(initial.bvContext.sourceOnlySlots)).toEqual(
+    MAD_CAT_POD_HEAT_SINKS,
+  );
+  // Seed a historical browser draft saved before sourceOnlySlots and
+  // unrecoveredCriticalSlots existed. Reload must recompute the real loss
+  // list from the canonical source and gate saving behind confirmation.
+  const downgraded = await page.evaluate(() => {
+    const id = location.pathname.split('/')[2];
+    const key = `megamek-unit-${id}`;
+    const envelope = JSON.parse(localStorage.getItem(key)!) as {
+      state: {
+        bvContext?: { sourceOnlySlots?: unknown };
+        unrecoveredCriticalSlots?: unknown;
+      };
+    };
+    const hadSourceOnly = Array.isArray(
+      envelope.state.bvContext?.sourceOnlySlots,
+    );
+    if (envelope.state.bvContext) {
+      delete envelope.state.bvContext.sourceOnlySlots;
+    }
+    delete envelope.state.unrecoveredCriticalSlots;
+    localStorage.setItem(key, JSON.stringify(envelope));
+    return { hadSourceOnly };
+  });
+  expect(downgraded.hadSourceOnly).toBe(true);
+  await page.reload();
+  const lossNotice = page.getByRole('note', {
+    name: 'Critical-slot entries lost on save',
+    exact: true,
+  });
+  await expect(lossNotice).toBeVisible();
+  await expectMadCatLosses(lossNotice);
+  expect((await draft(page)).bvContext.sourceOnlySlots).toBeUndefined();
+  const variant = `LEGACY-DRAFT-${Date.now()}`;
+  const receipt = await saveLibrary(page, variant, true);
+  try {
+    const savedResponse = await page.request.get(
+      `/api/units/custom/${encodeURIComponent(receipt.id)}`,
+    );
+    expect(savedResponse.ok()).toBe(true);
+    const saved = (await savedResponse.json()).parsedData;
+    // Without sourceOnlySlots, saving the historical draft truly omits the
+    // four pod heat-sink cells while still preserving the armored gyro.
+    expect(heatSinkCells(saved.criticalSlots)).toEqual([]);
+    expect(armoredCells(saved.criticalSlots)).toEqual(nativeArmor);
+  } finally {
+    expect(
+      (
+        await page.request.delete(
+          `/api/units/custom/${encodeURIComponent(receipt.id)}`,
+        )
+      ).ok(),
     ).toBe(true);
   }
 });
