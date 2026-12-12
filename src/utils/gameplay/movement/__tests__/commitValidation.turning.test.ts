@@ -10,6 +10,11 @@
 import type { IGameUnit } from '@/types/gameplay';
 
 import {
+  finalFacingTurningMpCost,
+  resolveIntentHoverPreview,
+  resolveWaypointClick,
+} from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent';
+import {
   appendWaypointReducer,
   intentToMovementDeclaration,
   resetCompositionReducer,
@@ -722,6 +727,171 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
     expect(jumpSamples).toBeGreaterThan(30);
     expect(jumpPricedFacings).toBeGreaterThan(20);
     expect(refusals).toBeGreaterThan(10);
+    expect(mismatches).toEqual([]);
+  });
+
+  it('a hex added after a picked final facing is accepted, previewed and Locked In as appended (seeded)', () => {
+    // The composer flow, row 2.5.35: click a hex, pick a random final facing,
+    // click one more hex. Appending resets the facing to the new path end, so
+    // the click is accepted exactly when it is without the pick, the hover
+    // total is the appended ledger, and every budget agrees with Lock In.
+    const random = lcg(0x2535);
+    const capability = { walkMP: 4, runMP: 6, jumpMP: 0 };
+    const budgetContext = { capability, currentHeat: 0 };
+    const mismatches: string[] = [];
+    let samples = 0;
+    let appended = 0;
+    let rescued = 0;
+    let compared = 0;
+
+    for (let trial = 0; trial < 12; trial++) {
+      const grid = randomGrid(random);
+      const unit = {
+        ...makeUnitAtOrigin(),
+        facing: FACINGS[Math.floor(random() * FACINGS.length)],
+      };
+      const click = (
+        intent: ReturnType<typeof resetCompositionReducer>,
+        to: IHexCoordinate,
+      ) =>
+        resolveWaypointClick({
+          intent,
+          unit,
+          unitId: unit.id,
+          capability,
+          grid,
+          budgetContext,
+          clickedHex: to,
+          routeCache: new Map(),
+        });
+
+      const envelope = deriveReachableHexes(
+        unit,
+        MovementType.Run,
+        grid,
+        capability,
+      );
+      for (const hex of envelope) {
+        // Leave MP for a second leg.
+        if (!hex.reachable || hex.mpCost > 4) continue;
+        if (hexEquals(hex.hex, unit.position)) continue;
+        const first = click(resetCompositionReducer(), hex.hex);
+        if (first.kind !== 'append') continue;
+        const routed = appendWaypointReducer(
+          resetCompositionReducer(),
+          first.leg,
+          first.finalFacing,
+        );
+        const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
+        const faced = setFinalFacingReducer(
+          routed,
+          finalFacing,
+          finalFacingTurningMpCost(routed, unit, capability, finalFacing),
+        );
+        const to = [...grid.hexes.values()]
+          .map((cell) => cell.coord)
+          .filter((coord) => {
+            const distance = hexDistance(hex.hex, coord);
+            return distance >= 1 && distance <= 2;
+          });
+        const next = to[Math.floor(random() * to.length)];
+        samples++;
+
+        const control = click(routed, next);
+        const result = click(faced, next);
+        const label = `trial ${trial} (${hex.hex.q},${hex.hex.r}) facing ${finalFacing} then (${next.q},${next.r})`;
+        if (control.kind !== 'append') {
+          if (result.kind === 'append') {
+            mismatches.push(`${label}: appended only with the facing`);
+          }
+          continue;
+        }
+        if (
+          result.kind !== 'append' ||
+          result.leg.mpCost !== control.leg.mpCost ||
+          result.finalFacing !== control.finalFacing
+        ) {
+          mismatches.push(
+            `${label}: ${result.kind}, without the facing append`,
+          );
+          continue;
+        }
+        appended++;
+        if (selectLedgerTotalMp(faced) + result.leg.mpCost > capability.runMP) {
+          rescued++;
+        }
+
+        const intent = appendWaypointReducer(
+          faced,
+          result.leg,
+          result.finalFacing,
+        );
+        const preview = resolveIntentHoverPreview({
+          intent: faced,
+          unit,
+          capability,
+          grid,
+          budgetContext,
+          hoveredHex: next,
+          routeCache: new Map(),
+          unitId: unit.id,
+        });
+        if (preview?.cumulativeMpCost !== selectLedgerTotalMp(intent)) {
+          mismatches.push(
+            `${label}: hover ${preview?.cumulativeMpCost} ledger ${selectLedgerTotalMp(intent)}`,
+          );
+        }
+
+        // Lock In refuses a destination its projection prices above the
+        // budget, and the projection picks a path by hexes before it adds
+        // turns. A two-leg path it prices above the ledger is refused with or
+        // without a picked facing (pre-existing), so it is not compared.
+        const projected = envelope.find((cell) => hexEquals(cell.hex, next));
+        const ledger = selectLedgerTotalMp(intent);
+        if (
+          ledger <= capability.runMP &&
+          (!projected?.reachable || projected.mpCost > ledger)
+        ) {
+          continue;
+        }
+        compared++;
+
+        for (const budget of selectBudgetOptions(intent, budgetContext)) {
+          const declaration = intentToMovementDeclaration(
+            intent,
+            budget.mode,
+            unit.position,
+            unit.facing,
+          );
+          if (!declaration) throw new Error('no declaration');
+          const lockIn = validateCommittedMovement({
+            grid,
+            unit,
+            to: declaration.destination,
+            facing: declaration.facing,
+            movementType: declaration.movementType,
+            capability,
+            path: declaration.path,
+          });
+          const agrees = budget.affordable
+            ? lockIn.valid && lockIn.mpCost === budget.ledgerMp
+            : !lockIn.valid;
+          if (!agrees) {
+            mismatches.push(
+              `${label}: ${budget.mode} ledger ${budget.ledgerMp} affordable ${budget.affordable} lockIn ${
+                lockIn.valid ? lockIn.mpCost : lockIn.details
+              }`,
+            );
+          }
+        }
+      }
+    }
+
+    expect(samples).toBeGreaterThan(100);
+    expect(appended).toBeGreaterThan(25);
+    // Clicks the picked facing's turn used to push past every budget.
+    expect(rescued).toBeGreaterThan(10);
+    expect(compared).toBeGreaterThan(20);
     expect(mismatches).toEqual([]);
   });
 });

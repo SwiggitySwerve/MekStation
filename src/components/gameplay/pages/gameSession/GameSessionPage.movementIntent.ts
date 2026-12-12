@@ -32,6 +32,7 @@ import {
   selectAffordableBudgets,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
+  withoutFinalFacingTurn,
   type IBudgetProjectionContext,
 } from '@/stores/useGameplayStore.movementIntent';
 import {
@@ -327,9 +328,11 @@ export function resolveIntentHoverPreview({
     return { path: [], cumulativeMpCost: ledgerTotal, unreachable: true };
   }
 
+  // The append drops the picked facing's turn, so preview what it charges.
   return {
     path: [anchor.hex, ...leg.path],
-    cumulativeMpCost: ledgerTotal + leg.mpCost,
+    cumulativeMpCost:
+      selectLedgerTotalMp(withoutFinalFacingTurn(intent)) + leg.mpCost,
     unreachable: false,
   };
 }
@@ -442,11 +445,11 @@ function routeCheapestLeg({
   routeCache,
   terrainRevision,
 }: RouteCheapestLegParams): ILocomotionLeg | null {
+  // The new leg is appended to the path without the picked facing's turn.
+  const base = withoutFinalFacingTurn(intent);
   const modes: readonly MovementType[] = intent.lockedMode
     ? [intent.lockedMode]
-    : selectAffordableBudgets(intent, budgetContext).map(
-        (budget) => budget.mode,
-      );
+    : selectAffordableBudgets(base, budgetContext).map((budget) => budget.mode);
 
   for (const mode of modes) {
     const request: IRouteLegRequest = {
@@ -457,7 +460,7 @@ function routeCheapestLeg({
       mode,
       capability,
       currentHeat: budgetContext.currentHeat,
-      consumedMp: selectLedgerTotalMpForMode(intent, mode),
+      consumedMp: selectLedgerTotalMpForMode(base, mode),
       startsMove: composedLegs(intent).length === 0,
       terrainRevision,
     };
