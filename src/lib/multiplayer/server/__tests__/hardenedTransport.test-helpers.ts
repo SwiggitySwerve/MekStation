@@ -19,6 +19,7 @@ import {
   GameSide,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
@@ -201,7 +202,14 @@ describe('M2 — Active Match Recovery on Startup', () => {
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
     // Reconnect from lastSeq 0 — should stream events with sequence > 0.
-    await host.handleSessionJoin(sock, 'pid_host', 0, matchId);
+    await host.handleSessionJoin(
+      sock,
+      'pid_host',
+      0,
+      matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     await flush();
 
     const replayStart = sock.sent.find((s) => s.parsed.kind === 'ReplayStart');
@@ -293,7 +301,14 @@ describe('M2 — Host Migration on Host Disconnect', () => {
     // Open-Question resolution — no privilege ping-pong).
     const hostSock2 = makeSocket();
     host.attachSocket(hostSock2, 'pid_host');
-    await host.handleSessionJoin(hostSock2, 'pid_host', undefined, matchId);
+    await host.handleSessionJoin(
+      hostSock2,
+      'pid_host',
+      undefined,
+      matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     await flush();
 
     const meta = await store.getMatchMeta(matchId);
@@ -391,7 +406,14 @@ describe('M2 — Graceful Degradation on Host-Connection Loss', () => {
     // Host reconnects within grace → match resumes.
     const hostSock2 = makeSocket();
     host.attachSocket(hostSock2, 'pid_host');
-    await host.handleSessionJoin(hostSock2, 'pid_host', undefined, matchId);
+    await host.handleSessionJoin(
+      hostSock2,
+      'pid_host',
+      undefined,
+      matchId,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     await flush();
     expect(host.isPausedForReconnect()).toBe(false);
     const resumed = [...hostSock2.sent, ...oppSock.sent].find(

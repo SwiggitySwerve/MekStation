@@ -21,6 +21,7 @@ import {
   LockState,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   IntentSchema,
   type IIntent,
@@ -340,7 +341,14 @@ async function coldReopen() {
   const next = socket();
   expect(await host.admitSocket(next, 'host')).not.toBeNull();
   await host.resumePendingEventPublications();
-  await host.handleSessionJoin(next, 'host');
+  await host.handleSessionJoin(
+    next,
+    'host',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return next;
 }
 
@@ -528,7 +536,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       .spyOn(store, 'getMatchMeta')
       .mockRejectedValue(new Error('broken membership store'));
 
-    await host!.handleSessionJoin(hostSocket, 'host');
+    await host!.handleSessionJoin(
+      hostSocket,
+      'host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     expect(hostSocket.frames).toEqual([
       expect.objectContaining({
@@ -549,7 +564,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     const stranger = socket();
     const before = await store.getEvents(MATCH);
 
-    await host!.handleSessionJoin(stranger, 'stranger');
+    await host!.handleSessionJoin(
+      stranger,
+      'stranger',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     expect(stranger.frames).toEqual([
       expect.objectContaining({ kind: 'Close', code: 'AUTH_REJECTED' }),
@@ -570,7 +592,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     });
     const before = await store.getEvents(MATCH);
 
-    await host!.handleSessionJoin(hostSocket, 'host');
+    await host!.handleSessionJoin(
+      hostSocket,
+      'host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     expect(hostSocket.readyState).toBe(3);
     expect(driver).not.toHaveBeenCalled();
@@ -592,7 +621,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
         return run(input);
       });
 
-    await host!.handleSessionJoin(hostSocket, 'host');
+    await host!.handleSessionJoin(
+      hostSocket,
+      'host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     expect(driver).toHaveBeenCalledTimes(1);
     expect(hostSocket.frames.map((frame) => frame.kind)).toEqual([
@@ -747,7 +783,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     await coldReopen();
     const guest = socket();
     await host!.admitSocket(guest, 'guest');
-    await host!.handleSessionJoin(guest, 'guest');
+    await host!.handleSessionJoin(
+      guest,
+      'guest',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     const actual = (await store.getEvents(MATCH)).slice(prefix.length);
     const normalize = (events: readonly IGameEvent[]) =>
       events.map((event) => {
@@ -781,8 +824,22 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     const events = await store.getEvents(MATCH);
     expect(opponentLocks(events)).toHaveLength(1);
     await Promise.all([
-      host!.handleSessionJoin(hostSocket, 'host'),
-      host!.handleSessionJoin(hostSocket, 'host'),
+      host!.handleSessionJoin(
+        hostSocket,
+        'host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      ),
+      host!.handleSessionJoin(
+        hostSocket,
+        'host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      ),
       playerMove(),
     ]);
     expect(await store.getEvents(MATCH)).toEqual(events);
@@ -899,12 +956,26 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       const { hostSocket, guestSocket, commits } = await faulted();
       commits.mockRestore();
       const from = guestSocket.frames.length;
-      await host!.handleSessionJoin(hostSocket, 'host');
+      await host!.handleSessionJoin(
+        hostSocket,
+        'host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
       expect(host!.isPausedForReconnect()).toBe(false);
       expect(kindsAfter(guestSocket.frames, from)).toContain('MatchResumed');
       const events = await store.getEvents(MATCH);
-      await host!.handleSessionJoin(guestSocket, 'guest');
+      await host!.handleSessionJoin(
+        guestSocket,
+        'guest',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(await store.getEvents(MATCH)).toEqual(events);
       assertHidden(hostSocket.frames);
     });
@@ -913,7 +984,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       const { hostSocket, guestSocket } = await faulted();
       const events = await store.getEvents(MATCH);
       const from = guestSocket.frames.length;
-      await host!.handleSessionJoin(hostSocket, 'host');
+      await host!.handleSessionJoin(
+        hostSocket,
+        'host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(await store.getEvents(MATCH)).toEqual(events);
       expect(host!.isPausedForReconnect()).toBe(true);
       const after = guestSocket.frames.slice(from);
@@ -937,7 +1015,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       });
       const watcher = socket();
       expect(await host!.admitSocket(watcher, 'watcher')).not.toBeNull();
-      await host!.handleSessionJoin(watcher, 'watcher');
+      await host!.handleSessionJoin(
+        watcher,
+        'watcher',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
       expect(host!.isPausedForReconnect()).toBe(true);
       expect(watcher.frames).toContainEqual(
@@ -1019,7 +1104,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       const from = hostSocket.frames.length;
       const back = socket();
       expect(await host!.admitSocket(back, 'guest')).not.toBeNull();
-      await host!.handleSessionJoin(back, 'guest');
+      await host!.handleSessionJoin(
+        back,
+        'guest',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
       const after = hostSocket.frames.slice(from);
       expect(after.map((frame) => frame.kind)).not.toContain('MatchResumed');
       expect(after).toContainEqual(
@@ -1182,7 +1274,14 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       });
     entry.syncSession.noteGmConnected();
     await bounded(signal);
-    await host!.handleSessionJoin(hostSocket, 'host');
+    await host!.handleSessionJoin(
+      hostSocket,
+      'host',
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(opponentLocks(await store.getEvents(MATCH))).toHaveLength(1);
   });
 

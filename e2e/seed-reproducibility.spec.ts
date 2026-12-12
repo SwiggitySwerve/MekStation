@@ -20,6 +20,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createEncounterWithForces } from './fixtures/encounter';
 import { assignPilotAndUnit, createTestLance } from './fixtures/force';
 import { createRegularPilot } from './fixtures/pilot';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from './helpers/replayFidelity';
 
 const PLAYER_UNIT_ID = 'atlas-as7-d';
 const OPPONENT_UNIT_ID = 'marauder-mad-3r';
@@ -321,7 +322,7 @@ async function readPersistedHistory(
   page: Page,
   sessionId: string,
 ): Promise<PersistedHistory> {
-  const url = `/api/replay-library/encounter/${sessionId}`;
+  const url = `/api/replay-library/encounter/${sessionId}?${REPLAY_FIDELITY_READER_MAX_QUERY}`;
   // The completed page persists through its real terminal-state effect.
   await expect
     .poll(async () => (await page.request.get(url)).status())

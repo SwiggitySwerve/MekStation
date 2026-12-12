@@ -244,6 +244,20 @@ describe('GameEngine', () => {
             ({ type }) => type === GameEventType.PhysicalAttackDeclared,
           ),
         ).toBe(true);
+        const strippedEvents = JSON.parse(
+          JSON.stringify(events),
+        ) as typeof events;
+        expect(events[0].type).toBe(GameEventType.GameCreated);
+        expect(events[0].payload).toHaveProperty('replayFidelityVersion', 2);
+        Reflect.deleteProperty(
+          strippedEvents[0].payload,
+          'replayFidelityVersion',
+        );
+        expect(digestReplayCheckpointState(strippedEvents)).toBe(
+          seed === 42
+            ? '2e6518e7722bb8fedc5212f0a83b0b67f4568ab56326e54266cc2d94608c0de1'
+            : 'ea0c95e235a4bcdaddaf5e2e2f8da5c4383decb0d2b512d68d69967775821036',
+        );
         const actual = {
           seed,
           declarations: declarations.length,
@@ -263,13 +277,17 @@ describe('GameEngine', () => {
         //   npx jest src/engine/__tests__/GameEngine.test.ts -t "C4 auto-resolve baseline" --no-color
         // and copy the Received values from the toEqual diff. Capture twice; both
         // runs must print identical values. Never compute or edit a digest by hand.
+        // R11a's creation stamp moved only the two event digests: each stripped
+        // encoder input equals the prior JSON and JCS bytes exactly, and the
+        // stripped digests above still equal the prior locks; see
+        // docs/audits/2026-12-11-r11a-fidelity-writer.md.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 4,
               events:
-                '2e6518e7722bb8fedc5212f0a83b0b67f4568ab56326e54266cc2d94608c0de1',
+                '729e77594b25d0407b914a7149bdd421375fbe38c01ff0be0f94e44139076a99',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
@@ -282,7 +300,7 @@ describe('GameEngine', () => {
               seed: 12345,
               declarations: 12,
               events:
-                'ea0c95e235a4bcdaddaf5e2e2f8da5c4383decb0d2b512d68d69967775821036',
+                '50aff6ea78a927464e66f19c9c1fa068080de805053e2a8a88db9eb5b1b31a2d',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',

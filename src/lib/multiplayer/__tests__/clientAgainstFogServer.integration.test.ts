@@ -28,6 +28,7 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import type { IClientWebSocket } from '../client';
@@ -158,6 +159,8 @@ describe('real client against a real fog-of-war server', () => {
       'pid_host',
       undefined,
       MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     // Both sides reset together, so the comparison below counts only
     // post-join traffic. The replay flush lands in `applied` but not in
@@ -224,6 +227,8 @@ describe('real client against a real fog-of-war server', () => {
       'pid_host',
       undefined,
       MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     await host.handleIntent({
       kind: 'Intent',
@@ -277,6 +282,7 @@ describe('real client against a real fog-of-war server', () => {
             message.lastSeq,
             MATCH_ID,
             message.deliveryCursor,
+            REPLAY_FIDELITY_READER_MAX_VERSION,
           ),
         );
       },
@@ -323,7 +329,14 @@ describe('real client against a real fog-of-war server', () => {
     });
     clientSide.onopen?.({});
     host.attachSocket(serverSide, 'pid_host');
-    await host.handleSessionJoin(serverSide, 'pid_host', undefined, MATCH_ID);
+    await host.handleSessionJoin(
+      serverSide,
+      'pid_host',
+      undefined,
+      MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     joins.length = 0;
     applied.length = 0;
 
@@ -378,6 +391,8 @@ describe('real client against a real fog-of-war server', () => {
       'pid_host',
       undefined,
       MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
     link.sentToClient.length = 0;
 
@@ -455,6 +470,7 @@ describe('real client against a real fog-of-war server', () => {
             message.lastSeq,
             MATCH_ID,
             message.deliveryCursor,
+            REPLAY_FIDELITY_READER_MAX_VERSION,
           ),
         );
       },
@@ -519,7 +535,14 @@ describe('real client against a real fog-of-war server', () => {
     });
     clientSide.onopen?.({});
     host.attachSocket(serverSide, 'pid_host');
-    await host.handleSessionJoin(serverSide, 'pid_host', undefined, MATCH_ID);
+    await host.handleSessionJoin(
+      serverSide,
+      'pid_host',
+      undefined,
+      MATCH_ID,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     joins.length = 0;
     joinMessages.length = 0;
     applied.length = 0;
@@ -639,7 +662,14 @@ it('what the client emits from a sequence-stripped stream still hydrates a mirro
   });
   clientSide.onopen?.({});
   host.attachSocket(serverSide, 'pid_host');
-  await host.handleSessionJoin(serverSide, 'pid_host', undefined, MATCH_ID);
+  await host.handleSessionJoin(
+    serverSide,
+    'pid_host',
+    undefined,
+    MATCH_ID,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
 
   for (const intentId of ['m1', 'm2']) {
     await host.handleIntent(

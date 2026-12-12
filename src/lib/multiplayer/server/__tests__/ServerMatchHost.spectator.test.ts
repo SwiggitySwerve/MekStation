@@ -372,7 +372,14 @@ describe('ServerMatchHost spectator connection — design D5', () => {
     const { host } = await makeHostWithSpectator(false);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
-    await host.handleSessionJoin(sock, 'pid_watcher', undefined);
+    await host.handleSessionJoin(
+      sock,
+      'pid_watcher',
+      undefined,
+      host.matchId,
+      undefined,
+      2,
+    );
 
     expect(sock.sent.some((s) => s.parsed.kind === 'ReplayStart')).toBe(true);
     expect(sock.sent.some((s) => s.parsed.kind === 'ReplayEnd')).toBe(true);
@@ -664,7 +671,7 @@ describe('B10 current seats govern, not a snapshot', () => {
     await store.appendEvent(matchId, declaration);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
-    await host.handleSessionJoin(sock, 'pid_watcher', undefined, matchId, 0);
+    await host.handleSessionJoin(sock, 'pid_watcher', undefined, matchId, 0, 2);
     expect(sock.sent.some((row) => row.parsed.kind === 'ReplayEnd')).toBe(true);
     expect(wireOf(sock)).not.toContain(declaration.id);
     expect(wireOf(sock)).not.toContain(kind.marker);

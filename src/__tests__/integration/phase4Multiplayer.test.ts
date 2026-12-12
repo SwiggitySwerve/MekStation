@@ -58,6 +58,7 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -312,7 +313,14 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     // Reconnect: new socket, replay from lastSeq.
     const oppSock2 = makeSocket();
     host.attachSocket(oppSock2, OPP_PID);
-    await host.handleSessionJoin(oppSock2, OPP_PID, seqBeforeDrop);
+    await host.handleSessionJoin(
+      oppSock2,
+      OPP_PID,
+      seqBeforeDrop,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     await Promise.resolve();
     // Replay envelopes go ONLY to the reconnecting socket.
     const replayKinds = oppSock2.sent.map((s) => s.kind);

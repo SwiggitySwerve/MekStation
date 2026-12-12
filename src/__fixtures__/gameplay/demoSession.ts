@@ -24,6 +24,7 @@ import {
   MovementType,
   ITurnStartedPayload,
 } from '@/types/gameplay';
+import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 // =============================================================================
 // Demo Session Factory
@@ -187,6 +188,7 @@ export function createDemoSession(): IGameSession {
       turn: 0,
       phase: GamePhase.Initiative,
       payload: {
+        replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
         config,
         units: [playerUnit, opponentUnit],
       } as IGameCreatedPayload,
