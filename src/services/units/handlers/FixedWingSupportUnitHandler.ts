@@ -16,6 +16,9 @@ import {
  */
 export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler {
   readonly displayName = 'Fixed-Wing Support';
+  // FixedWingSupport.java:57,131-133 overrides isSupportVehicle() -> true, so
+  // TestEntity.java:147-148 verifies it with TestSupportVehicle(tankOption -> 0 t).
+  protected readonly isSupportVehicleHandler = true;
   readonly canHandle = (document: IBlkDocument): boolean =>
     document.unitType.toLowerCase() === 'fixedwingsupport';
 

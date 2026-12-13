@@ -19,11 +19,22 @@ import {
   UnitCategory,
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
-import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { assessAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { measureBlkSourceMass } from '@/utils/construction/blkSourceMass';
+import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 import { nonPositiveTonnageErrors } from '@/utils/validation/unitTonnage';
-import { unitOverweightErrors } from '@/utils/validation/unitWeight';
+import {
+  type IUnitOverweightContext,
+  unitOverweightContextFromRecord,
+  unitOverweightErrors,
+} from '@/utils/validation/unitWeight';
 
 import {
+  nativeConstructionWeight,
+  withNativeConstruction,
+} from './nativeSourceConstruction';
+import {
+  withConstructionDiagnostics,
   UnitValidationMessages,
   createParseMessages,
   createValidationMessages,
@@ -150,21 +161,12 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
       };
     }
 
-    // Combine into unit
-    const constructionSource =
-      this.category === UnitCategory.AEROSPACE &&
-      Object.keys(document.rawTags).some((k) => k.toLowerCase() === 'tonnage')
-        ? document
-        : undefined;
-    const unit = this.combineFields(commonFields, typeSpecificFields);
-    if (constructionSource) {
-      Object.assign(unit, { nativeAerospaceConstruction: constructionSource });
-      const validity = this.validate(unit);
-      Object.assign(unit, {
-        isValid: validity.isValid,
-        validationErrors: validity.errors,
-      });
-    }
+    const combined = this.combineFields(commonFields, typeSpecificFields);
+    const measured = withNativeConstruction(combined, document, this.category);
+    const unit =
+      measured === combined
+        ? combined
+        : withConstructionDiagnostics(measured, this.validate(measured));
 
     return {
       success: true,
@@ -177,6 +179,24 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * Types whose source has none override this to false.
    */
   protected readonly requiresUnitTonnage: boolean = true;
+
+  /**
+   * Whether this handler represents a support vehicle under MegaMek's
+   * `TestEntity.getEntityVerifier` (`TestEntity.java:147-148`, including
+   * `FixedWingSupport.isSupportVehicle()` at `FixedWingSupport.java:131-133`),
+   * which routes to `TestSupportVehicle` (`tankOption`, strict 0 t overweight).
+   */
+  protected readonly isSupportVehicleHandler: boolean = false;
+
+  protected getOverweightContext(unit: T): IUnitOverweightContext {
+    const base = unitOverweightContextFromRecord(unit);
+    return {
+      ...base,
+      unitType: base.unitType ?? this.unitType,
+      isSupportVehicle:
+        this.isSupportVehicleHandler || base.isSupportVehicle === true,
+    };
+  }
 
   /**
    * Parse common fields present in all unit types
@@ -350,14 +370,33 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     const { errors, warnings, infos } = createValidationMessages();
 
     // Tonnage validation
-    if (unit.nativeAerospaceConstruction)
-      errors.push(...validateAerospaceSource(unit.nativeAerospaceConstruction));
+    const aerospace =
+      unit.nativeAerospaceConstruction &&
+      assessAerospaceSource(unit.nativeAerospaceConstruction);
+    if (aerospace) errors.push(...aerospace.errors);
+    if (unit.nativePersonnelConstruction) {
+      const source = unit.nativePersonnelConstruction;
+      const mass = measureBlkSourceMass(source);
+      if (mass) errors.push(...constructionWeightErrors(mass, source.unitType));
+    }
     if (this.requiresUnitTonnage)
       errors.push(...nonPositiveTonnageErrors(unit.tonnage));
 
-    // Check total weight doesn't exceed tonnage
-    if (this.requiresUnitTonnage)
-      errors.push(...unitOverweightErrors(unit.totalWeight, unit.tonnage));
+    // Check total weight doesn't exceed tonnage (+ sourced maxOverweight)
+    // Avoid reporting a native failure twice. A distinct supplied total
+    // is also checked, including intentional edits to a parsed record.
+    const nativeTotalAlreadyChecked =
+      aerospace &&
+      unit.nativeAerospaceConstruction?.tonnage === unit.tonnage &&
+      Object.is(unit.totalWeight, aerospace.measuredWeight ?? Number.NaN);
+    if (this.requiresUnitTonnage && !nativeTotalAlreadyChecked)
+      errors.push(
+        ...unitOverweightErrors(
+          unit.totalWeight,
+          unit.tonnage,
+          this.getOverweightContext(unit),
+        ),
+      );
 
     // Metadata validation
     if (!unit.metadata?.chassis) {
@@ -375,7 +414,9 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * Calculate total weight for the unit
    */
   readonly calculateWeight = (unit: T): number => {
-    return this.calculateTypeSpecificWeight(unit);
+    return (
+      nativeConstructionWeight(unit) ?? this.calculateTypeSpecificWeight(unit)
+    );
   };
 
   /**

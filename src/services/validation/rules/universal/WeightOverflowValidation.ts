@@ -13,6 +13,10 @@ import {
   IUnitValidationError,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import {
+  assessUnitWeight,
+  unitOverweightContextFromRecord,
+} from '@/utils/validation/unitWeight';
 
 import {
   addRuleDiagnostic,
@@ -50,8 +54,12 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
 
     const allocated = unit.allocatedWeight;
     const max = unit.maxWeight;
-
-    if (allocated > max) {
+    const { overweight, limit } = assessUnitWeight(
+      allocated,
+      max,
+      unitOverweightContextFromRecord(unit),
+    );
+    if (overweight) {
       const overage = (allocated - max).toFixed(1);
       addRuleDiagnostic(
         errors,
@@ -60,7 +68,7 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
         `Unit exceeds maximum tonnage by ${overage} tons (${allocated.toFixed(1)}/${max} tons)`,
         {
           field: 'weight',
-          expected: `<= ${max} tons`,
+          expected: `<= ${limit} tons`,
           actual: `${allocated.toFixed(1)} tons`,
           suggestion:
             'Remove equipment or reduce armor/components to meet weight limit',

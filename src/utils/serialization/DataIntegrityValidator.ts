@@ -7,6 +7,11 @@
  */
 
 import {
+  assessUnitWeight,
+  unitOverweightContextFromRecord,
+} from '@/utils/validation/unitWeight';
+
+import {
   IIntegrityCheckResult,
   IIntegrityIssue,
   IntegritySeverity,
@@ -76,16 +81,23 @@ export function checkWeightConsistency(unitData: unknown): IIntegrityIssue[] {
   const tonnage = data.tonnage as number | undefined;
   const totalWeight = data.totalWeight as number | undefined;
 
-  if (tonnage && totalWeight && totalWeight > tonnage) {
-    issues.push({
-      severity: IntegritySeverity.ERROR,
-      code: IntegrityIssueCodes.WEIGHT_MISMATCH,
-      message: `Total weight (${totalWeight}t) exceeds tonnage (${tonnage}t)`,
-      path: 'totalWeight',
-      expected: `<= ${tonnage}`,
-      actual: `${totalWeight}`,
-      canAutoRepair: false,
-    });
+  if (tonnage !== undefined && totalWeight !== undefined) {
+    const { overweight, limit } = assessUnitWeight(
+      totalWeight,
+      tonnage,
+      unitOverweightContextFromRecord(data),
+    );
+    if (overweight) {
+      issues.push({
+        severity: IntegritySeverity.ERROR,
+        code: IntegrityIssueCodes.WEIGHT_MISMATCH,
+        message: `Total weight (${totalWeight}t) exceeds tonnage (${tonnage}t)`,
+        path: 'totalWeight',
+        expected: `<= ${limit}`,
+        actual: `${totalWeight}`,
+        canAutoRepair: false,
+      });
+    }
   }
 
   return issues;

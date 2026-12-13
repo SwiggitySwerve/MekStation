@@ -6,6 +6,10 @@ import {
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
 
+import {
+  assessUnitWeight,
+  unitOverweightContextFromRecord,
+} from '../unitWeight';
 import { fail, pass, warn } from './validationHelpers';
 
 // ============================================================================
@@ -31,7 +35,12 @@ export const TotalWeightRule: IValidationRuleDefinition = {
       return pass(this.id);
     }
 
-    if (totalWeight > tonnage) {
+    const { overweight, limit } = assessUnitWeight(
+      totalWeight,
+      tonnage,
+      unitOverweightContextFromRecord(unit),
+    );
+    if (overweight) {
       return fail(this.id, [
         {
           ruleId: this.id,
@@ -40,7 +49,7 @@ export const TotalWeightRule: IValidationRuleDefinition = {
           category: this.category,
           message: `Total weight (${totalWeight}t) exceeds tonnage (${tonnage}t)`,
           path: 'totalWeight',
-          expected: `<= ${tonnage}`,
+          expected: `<= ${limit}`,
           actual: `${totalWeight}`,
           suggestion: `Remove ${(totalWeight - tonnage).toFixed(1)} tons of equipment`,
         },

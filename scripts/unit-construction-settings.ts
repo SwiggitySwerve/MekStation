@@ -466,7 +466,7 @@ export function probeMechOverweightTolerance(): number | 'no-check' {
 
 function overweightOwner(verifierClass: string): string {
   if (verifierClass === 'TestMek')
-    return 'src/services/validation/rules/universal/WeightOverflowValidation.ts:54 (VAL-UNIV-014, allocated > max)';
+    return 'src/services/validation/rules/universal/WeightOverflowValidation.ts (VAL-UNIV-014) via src/utils/validation/unitWeight.ts';
   if (verifierClass === 'TestProtoMek')
     return 'src/utils/construction/protomech/validation.ts getProtoOverweightError';
   return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts';

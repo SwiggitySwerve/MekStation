@@ -38,12 +38,7 @@ import {
   type ISupportVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
-import { computeAerospaceConstructionMass } from '../src/utils/construction/aerospace/sourceMass';
-import { deriveBattleArmorSourceMass } from '../src/utils/construction/battlearmor/sourceMassAdapter';
-import {
-  computeInfantrySourceConstruction,
-  INFANTRY_ORIGINAL_ARMOR_POINTS,
-} from '../src/utils/construction/infantry/sourceWeight';
+import { measureBlkSourceMass } from '../src/utils/construction/blkSourceMass';
 import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
 import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
 import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
@@ -696,75 +691,31 @@ function captureProtoWeights(unit: IProtoMech): ILocalWeights {
   };
 }
 
-function capturePersonnelWeights(
-  document: IBlkDocument,
-): ILocalWeights | undefined {
-  if (document.unitType === 'Infantry') {
-    const result = computeInfantrySourceConstruction(document);
-    if (!result.available) {
-      return {
-        terms: {},
-        unavailable: result.reason,
-        unresolved: result.unresolved,
-        // Infantry protection is a damage divisor, independent of payload.
-        personnel: {
-          armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
-          gaps: { weightDesign: result.reason },
-        },
-      };
-    }
-    return {
-      terms: result.terms,
-      total: result.weightExact,
-      roundedTotal: result.weightRounded,
-      personnel: {
-        weightDesign: result.weightDesign,
-        armorPoints: result.armorPoints,
-      },
-    };
-  }
-  if (document.unitType !== 'BattleArmor') return undefined;
-  const result = deriveBattleArmorSourceMass(document);
-  return {
-    terms: result.terms,
-    total: result.weightTotal,
-    roundedTotal: result.roundedTotal,
-    gaps: result.termGaps,
-    unresolved: result.unresolved,
-    unavailable: result.unavailable,
-    personnel: {
-      weightDesign: result.quantities.weightDesign,
-      armorPoints: result.quantities.armorPoints,
-      gaps: result.quantityGaps,
-    },
-  };
-}
-
 function captureBlkWeights(bytes: Buffer): ILocalWeights {
   let stage = 'blk-source-parser';
   try {
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
-    stage = 'blk-personnel-weights';
-    const personnel = capturePersonnelWeights(document);
-    if (personnel) return personnel;
-    stage = 'blk-aerospace-weights';
-    const airframe = computeAerospaceConstructionMass(document);
-    if (airframe) {
-      if (airframe.available) {
-        return {
-          terms: { ...airframe.terms },
-          total: airframe.exact,
-          roundedTotal: airframe.rounded,
-        };
-      }
+    stage = 'blk-source-weights';
+    const native = measureBlkSourceMass(document);
+    if (native) {
       return {
-        terms: { ...airframe.terms },
-        unresolved: airframe.unresolved,
-        ...(airframe.terms && Object.keys(airframe.terms).length
-          ? { gaps: { weightTotal: airframe.reason } }
-          : { unavailable: airframe.reason }),
+        terms: native.terms,
+        total: native.weightExact,
+        roundedTotal: native.weightRounded,
+        gaps: native.termGaps,
+        unresolved: native.unresolved,
+        unavailable: native.unavailable,
+        ...(native.family !== 'aerospace'
+          ? {
+              personnel: {
+                weightDesign: native.weightDesign,
+                armorPoints: native.armorPoints,
+                ...(native.quantityGaps ? { gaps: native.quantityGaps } : {}),
+              },
+            }
+          : {}),
       };
     }
     stage = 'blk-handler-unavailable';
