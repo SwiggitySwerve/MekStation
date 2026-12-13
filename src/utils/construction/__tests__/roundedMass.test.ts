@@ -1,4 +1,6 @@
-﻿import { roundStandardConstructionMass } from '../roundedMass';
+import { ceilComponentTons } from '@/utils/physical/weightUtils';
+
+import { roundStandardConstructionMass } from '../roundedMass';
 
 // MegaMek 48fcb2f64, TestEntity.java:339–341,355–357,993–1003.
 // The unit capture suites cover family selection and real equipment sums.
@@ -28,4 +30,20 @@ describe('standard final construction mass (tons)', () => {
     'does not certify %s as zero',
     (invalid) => expect(roundStandardConstructionMass(invalid)).toBeNaN(),
   );
+});
+
+// MegaMek 48fcb2f64, RoundWeight.java:55?60,118?121.
+describe('component ceilings after gram rounding', () => {
+  it.each([
+    [0.075 * 0.75, 'kilogram', 0.057],
+    [0.14 * 0.4, 'kilogram', 0.056],
+    [0.05600049, 'kilogram', 0.056],
+    [0.05600051, 'kilogram', 0.057],
+    [0.50000049, 'half-ton', 0.5],
+    [0.50000051, 'half-ton', 1],
+    [1.00000049, 'ton', 1],
+    [1.00000051, 'ton', 2],
+  ] as const)('rounds %s up by %s', (weight, increment, result) => {
+    expect(ceilComponentTons(weight, increment)).toBe(result);
+  });
 });

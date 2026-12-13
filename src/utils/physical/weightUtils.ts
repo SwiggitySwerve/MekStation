@@ -24,6 +24,20 @@ export function roundWeightToNearestKg(tons: number): number {
 }
 
 /**
+ * MegaMek 48fcb2f64, RoundWeight.java:55?68,118?121. Remove gram
+ * noise before applying a component ceiling. The final design calculation
+ * rounds to kilograms instead and has its own sequence.
+ */
+export function ceilComponentTons(
+  tons: number,
+  increment: 'kilogram' | 'half-ton' | 'ton',
+): number {
+  const step =
+    increment === 'kilogram' ? 1000 : increment === 'half-ton' ? 2 : 1;
+  return Math.ceil((roundWeightToGrams(tons) / 1_000_000) * step) / step;
+}
+
+/**
  * Round weight to nearest 0.5 ton increment
  *
  * BattleTech uses half-ton increments for most component weights.

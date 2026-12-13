@@ -1,4 +1,5 @@
 import {
+  ceilComponentTons,
   ceilToHalfTon,
   roundWeightToGrams,
 } from '@/utils/physical/weightUtils';
@@ -20,6 +21,5 @@ export function roundSupportComponentWeight(
   tonnage: number,
   kilograms = isSmallSupportVehicle(tonnage),
 ): number {
-  const step = kilograms ? 1000 : 2;
-  return Math.ceil((roundWeightToGrams(weight) / 1e6) * step) / step;
+  return ceilComponentTons(weight, kilograms ? 'kilogram' : 'half-ton');
 }
