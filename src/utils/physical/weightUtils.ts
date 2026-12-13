@@ -6,6 +6,8 @@
  * @spec openspec/specs/physical-properties-system/spec.md
  */
 
+import { atTonnageBoundary } from './tonnage';
+
 /**
  * Validate that a weight value is valid
  *
@@ -34,7 +36,9 @@ export function ceilComponentTons(
 ): number {
   const step =
     increment === 'kilogram' ? 1000 : increment === 'half-ton' ? 2 : 1;
-  return Math.ceil((roundWeightToGrams(tons) / 1_000_000) * step) / step;
+  // Divide the integer gram count by the increment directly. Converting
+  // through tons first turns an exact 2,007 kg into 2,007.0000000000002.
+  return Math.ceil(roundWeightToGrams(tons) / (1_000_000 / step)) / step;
 }
 
 /**
@@ -52,34 +56,25 @@ export function roundToHalfTon(weight: number): number {
   return Math.round(weight * 2) / 2;
 }
 
-/**
- * Round weight up to nearest 0.5 ton increment
- *
- * Used when calculating minimum required weight.
- *
- * @param weight - Weight value to round
- * @returns Weight rounded up to nearest 0.5 ton
- */
-export function ceilToHalfTon(weight: number): number {
-  if (!Number.isFinite(weight)) {
-    return 0;
-  }
+/** Raw reference ceiling, including any Java-compatible binary64 artifacts.
+ * MegaMek 48fcb2f64 TestEntity.java:339-349, TestSupportVehicle.java:754-764. */
+export function ceilVerifierHalfTon(weight: number): number {
   return Math.ceil(weight * 2) / 2;
 }
 
-/**
- * Round weight down to nearest 0.5 ton increment
- *
- * Used when calculating available weight.
- *
- * @param weight - Weight value to round
- * @returns Weight rounded down to nearest 0.5 ton
- */
+function snapHalfTon(weight: number): number {
+  const nearest = roundToHalfTon(weight);
+  return atTonnageBoundary(weight, nearest) ? nearest : weight;
+}
+
+/** Local ceilings and caps share the same narrow guard at exact half tons.
+ * Rules that explicitly truncate to grams use ceilComponentTons instead. */
+export function ceilToHalfTon(weight: number): number {
+  return Number.isFinite(weight) ? ceilVerifierHalfTon(snapHalfTon(weight)) : 0;
+}
+
 export function floorToHalfTon(weight: number): number {
-  if (!Number.isFinite(weight)) {
-    return 0;
-  }
-  return Math.floor(weight * 2) / 2;
+  return Number.isFinite(weight) ? Math.floor(snapHalfTon(weight) * 2) / 2 : 0;
 }
 
 /**

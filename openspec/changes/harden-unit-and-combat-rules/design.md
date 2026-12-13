@@ -10,6 +10,14 @@ A complete comparison needs the source design, the installed components and the 
 4. Include unit-specific turns and standing up in paths and cache keys. Charge a turn from the state at that step.
 5. AI chooses an action. The same code responsible for resolving a player action derives distance, terrain, posture and pilot modifiers. Retain the existing MekStation defaults and keep the two known differences from MegaMek explicit.
 
+## Numerical decisions
+
+Each component rule selects its own increment. A rule that first rounds to grams divides that integer by the increment in grams. Ordinary half-ton ceilings only correct binary representation error at the boundary. Keep raw design inputs for lookup and classification, including the small support vehicle threshold.
+
+Compute the reference result and local capacity separately from the completed sum. A native final ceiling exists for reference comparisons. The editor, validation and save checks use whole hundredths of a ton, with ties rounded away from zero. The same operands produce the displayed balance. A missing or nonfinite input cannot establish a legal design.
+
+The optional calculation audit records each observed value and rule together with its inputs and unit. Reconstruct intermediate steps independently where the source exposes enough detail. Distinguish exact matches, representation error and intentional rounding from invalid data, missing facts and disagreements. Record the first unexplained change even if later terms cancel it. A locally reconstructed value alone provides no independent evidence about an upstream rule.
+
 ## Verification and recovery
 
 Compare all pinned families. Inspect the first differing fact for each failure. Test synthetic edits beside real sources and alter each sensitive rule temporarily to check that its test fails. Compare historical replay and seeded continuation separately. Stop on a changed digest and establish its cause before deciding whether the behavior is acceptable. Keep unsupported comparisons in the report.

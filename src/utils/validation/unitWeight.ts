@@ -33,6 +33,11 @@
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { resolveAerospaceChassisFamily } from '@/utils/construction/aerospace/sourceFamily';
+import {
+  formatTonnage,
+  roundTonnage,
+  tonnageDifference,
+} from '@/utils/physical/tonnage';
 
 /** TestXMLOption.java:54-55, EntityVerifier.java:88-93. Both aero and
  * battle armor retain the default. TestBattleArmor.java:1038,1050-1052
@@ -109,27 +114,40 @@ export function getMaxOverweight(context?: IUnitOverweightContext): number {
   return family ? DEFAULT_MAX_OVERWEIGHT_TONS : STRICT_MAX_OVERWEIGHT_TONS;
 }
 
+export interface IUnitWeightAssessment {
+  readonly allocated: number;
+  readonly design: number;
+  readonly limit: number;
+  /** Signed design capacity, excluding any allowed excess. */
+  readonly remaining: number;
+  /** Signed amount above the family-specific limit. */
+  readonly excess: number;
+  readonly overweight: boolean;
+}
+
 /**
- * Pinned `TestEntity.correctWeight` overweight predicate (`TestEntity.java:1083`):
- * `(weight + getMaxOverweight()) < weightSum`.
- *
- * Fails closed (`true`) for non-finite inputs and withholds tolerance when `tonnage <= 0`.
+ * The allowances are the pinned TestEntity.java:1083 rule. MekStation
+ * compares the finished design and its limit in whole hundredths of a ton.
+ * Never let an unavailable measurement pass as an empty design.
  */
 export function assessUnitWeight(
   totalWeight: number,
   tonnage: number,
   context?: IUnitOverweightContext,
-): { readonly limit: number; readonly overweight: boolean } {
+): IUnitWeightAssessment {
+  const allocated = roundTonnage(totalWeight);
+  const design = roundTonnage(tonnage);
   const limit =
-    Number.isFinite(tonnage) && tonnage > 0
-      ? tonnage + getMaxOverweight(context)
-      : tonnage;
+    design > 0 ? roundTonnage(design + getMaxOverweight(context)) : design;
+  const remaining = tonnageDifference(design, allocated);
+  const excess = tonnageDifference(allocated, limit);
   return {
+    allocated,
+    design,
     limit,
-    overweight:
-      !Number.isFinite(totalWeight) ||
-      !Number.isFinite(limit) ||
-      limit < totalWeight,
+    remaining,
+    excess,
+    overweight: !Number.isFinite(excess) || excess > 0,
   };
 }
 
@@ -147,14 +165,19 @@ export function unitOverweightErrors(
   tonnage: number,
   context?: IUnitOverweightContext,
 ): string[] {
-  if (!Number.isFinite(totalWeight) || !Number.isFinite(tonnage)) {
+  const { allocated, design, overweight } = assessUnitWeight(
+    totalWeight,
+    tonnage,
+    context,
+  );
+  if (!Number.isFinite(allocated) || !Number.isFinite(design)) {
     return [
       `Invalid weight comparison: total weight (${totalWeight}) and tonnage (${tonnage}) must be finite numbers`,
     ];
   }
-  return isUnitOverweight(totalWeight, tonnage, context)
+  return overweight
     ? [
-        `Total weight (${totalWeight.toFixed(2)}t) exceeds tonnage (${tonnage}t)`,
+        `Total weight (${formatTonnage(allocated, 2)}t) exceeds tonnage (${formatTonnage(design)}t)`,
       ]
     : [];
 }

@@ -1,6 +1,9 @@
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
-import { roundStandardConstructionMass } from '../roundedMass';
+import {
+  constructionAllocation,
+  roundStandardConstructionMass,
+} from '../roundedMass';
 
 // MegaMek 48fcb2f64, TestEntity.java:339–341,355–357,993–1003.
 // The unit capture suites cover family selection and real equipment sums.
@@ -32,8 +35,42 @@ describe('standard final construction mass (tons)', () => {
   );
 });
 
-// MegaMek 48fcb2f64, RoundWeight.java:55?60,118?121.
+// Local decisions use hundredths once on the sum, independently from the native final ceiling.
+describe('local final charge and native reference stay independent', () => {
+  it.each([
+    [0.0005, 0, 0.5],
+    [0.1 + 0.2 + 0.2, 0.5, 0.5],
+    [49.75, 49.75, 50],
+    [50.001, 50, 50.5],
+    [50.004999, 50, 50.5],
+    [50.005, 50.01, 50.5],
+    [50.25, 50.25, 50.5],
+    [44999.428571428565, 44999.43, 44999.5],
+    [250000.004, 250000, 250000.5],
+  ])('charges %s t at the intended boundary', (exact, local, native) => {
+    expect(constructionAllocation(exact)).toBe(local);
+    expect(roundStandardConstructionMass(exact)).toBe(native);
+  });
+  it.each([NaN, -0.0001, Number.MAX_VALUE, Infinity])(
+    'does not turn invalid %s into zero',
+    (invalid) => {
+      expect(constructionAllocation(invalid)).toBeNaN();
+    },
+  );
+});
+
+// MegaMek 48fcb2f64, RoundWeight.java:55–60,118–121.
 describe('component ceilings after gram rounding', () => {
+  it('never promotes exact kilograms during the conversion back from integer grams', () => {
+    const promoted = [];
+    for (let kilograms = 1; kilograms <= 20000; kilograms++) {
+      const exact = kilograms / 1000;
+      if (ceilComponentTons(exact, 'kilogram') !== exact)
+        promoted.push(kilograms);
+    }
+    expect(promoted.slice(0, 5)).toEqual([]);
+    expect(ceilComponentTons(2.007001, 'kilogram')).toBe(2.008);
+  });
   it.each([
     [0.075 * 0.75, 'kilogram', 0.057],
     [0.14 * 0.4, 'kilogram', 0.056],

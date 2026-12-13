@@ -1,3 +1,4 @@
+import { roundTonnage } from '@/utils/physical/tonnage';
 import {
   ceilToHalfTon,
   isValidWeight,
@@ -16,4 +17,13 @@ export function roundStandardConstructionMass(exactTons: number): number {
   // ceilToHalfTon uses zero as a display fallback for nonfinite inputs.
   if (!Number.isFinite(tons)) return NaN;
   return tons === 0 ? 0 : ceilToHalfTon(tons);
+}
+
+/**
+ * MekStation measures the completed sum once, to 0.01 t. Applying the
+ * verifier's final half-ton ceiling here would consume real free space.
+ * Keep the exact sum available to both calculations.
+ */
+export function constructionAllocation(exactTons: number): number {
+  return isValidWeight(exactTons) ? roundTonnage(exactTons) : NaN;
 }
