@@ -9,6 +9,8 @@
  * Requirement: Structural Integrity Calculation
  */
 
+import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+
 import { AerospaceSubType } from '../../../types/unit/AerospaceInterfaces';
 
 // ============================================================================
@@ -67,4 +69,52 @@ export function siWeightCost(si: number, tonnage: number): number {
  */
 export function siExtraWeightTons(si: number, tonnage: number): number {
   return siWeightCost(si, tonnage);
+}
+
+// ============================================================================
+// Pinned MegaMek Source Structure Mass (48fcb2f64)
+// ============================================================================
+
+export type AerospaceStructureInput =
+  | { readonly family: 'aerospaceFighter' | 'conventionalFighter' }
+  | {
+      readonly family: 'smallCraft' | 'dropShip';
+      readonly tonnage: number;
+      readonly structuralIntegrity: number;
+      readonly spheroid: boolean;
+    }
+  | {
+      readonly family: 'warShip';
+      readonly tonnage: number;
+      readonly structuralIntegrity: number;
+    }
+  | {
+      readonly family: 'jumpShip' | 'spaceStation';
+      readonly tonnage: number;
+    };
+
+/**
+ * Pinned MegaMek structural integrity tonnage (`TestAero.getWeightStructure`).
+ * MegaMek 48fcb2f64: TestAero.java:1202-1223 (inherited by TestSmallCraft and
+ * TestAdvancedAerospace). Fighters allocate 0 structure tonnage; SmallCraft/DropShip,
+ * SpaceStation, WarShip, and JumpShip round up to the next half ton.
+ */
+export function aerospaceStructureTons(input: AerospaceStructureInput): number {
+  switch (input.family) {
+    case 'aerospaceFighter':
+    case 'conventionalFighter':
+      return 0;
+    case 'smallCraft':
+    case 'dropShip':
+      return ceilToHalfTon(
+        (input.structuralIntegrity * input.tonnage) /
+          (input.spheroid ? 500 : 200),
+      );
+    case 'spaceStation':
+      return ceilToHalfTon(input.tonnage / 100);
+    case 'warShip':
+      return ceilToHalfTon((input.structuralIntegrity * input.tonnage) / 1000);
+    case 'jumpShip':
+      return ceilToHalfTon(input.tonnage / 150);
+  }
 }

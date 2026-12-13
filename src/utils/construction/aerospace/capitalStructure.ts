@@ -33,3 +33,84 @@ export function capitalStructure(
       : {}),
   };
 }
+
+// ============================================================================
+// Pinned MegaMek Capital Drive, Sail, LF Battery, and Grav-Deck Mass (48fcb2f64)
+// ============================================================================
+
+export interface ICapitalSailWeightInput {
+  readonly family: 'jumpShip' | 'warShip' | 'spaceStation';
+  readonly tonnage: number;
+  readonly hasSail: boolean;
+  readonly primitive: boolean;
+  readonly originalBuildYear: number;
+}
+
+export interface ILegacyGravDeckCounts {
+  readonly standard?: number;
+  readonly large?: number;
+  readonly huge?: number;
+}
+
+/**
+ * Lithium-fusion battery mass (1% of vessel tonnage when installed).
+ * MegaMek 48fcb2f64: TestAdvancedAerospace.java:522-527.
+ */
+export function capitalLFBatteryWeight(
+  tonnage: number,
+  hasLF: boolean,
+): number {
+  return hasLF ? tonnage * 0.01 : 0;
+}
+
+/**
+ * Energy collection sail mass for JumpShips, WarShips, and Space Stations.
+ * MegaMek 48fcb2f64: TestAdvancedAerospace.java:412-432.
+ */
+export function capitalSailWeight(input: ICapitalSailWeightInput): number {
+  if (!input.hasSail) return 0;
+  if (input.primitive) {
+    if (input.originalBuildYear < 2230) {
+      return Math.ceil(input.tonnage / 2000) + 300;
+    }
+    if (input.originalBuildYear < 2260) {
+      return Math.ceil(input.tonnage / 4000) + 150;
+    }
+    if (input.originalBuildYear < 2300) {
+      return Math.ceil(input.tonnage / 8000) + 75;
+    }
+    return Math.ceil(input.tonnage / 20000) + 30;
+  }
+  if (input.family === 'warShip') {
+    return Math.ceil(input.tonnage / 20000) + 30;
+  }
+  // Space stations with energy collection sail use the JumpShip formula.
+  return Math.ceil(input.tonnage / 7500) + 30;
+}
+
+/**
+ * Combined gravity deck mass from `<grav_decks>` diameters and legacy count tags.
+ * MegaMek 48fcb2f64: TestAdvancedAerospace.java:478-480;
+ * Jumpship.java:85-87,438-496 (standard < 100m = 50t, large 100..250m = 100t,
+ * huge > 250m = 500t); BLKJumpshipFile.java:178-195; BLKWarshipFile.java:194-211;
+ * BLKSpaceStationFile.java:173-190.
+ */
+export function capitalGravDeckWeight(
+  diameters: readonly number[],
+  legacyCounts?: ILegacyGravDeckCounts,
+): number {
+  let standard = legacyCounts?.standard ?? 0;
+  let large = legacyCounts?.large ?? 0;
+  let huge = legacyCounts?.huge ?? 0;
+  for (const diameter of diameters) {
+    if (!Number.isFinite(diameter)) continue;
+    if (diameter < 100) {
+      standard++;
+    } else if (diameter <= 250) {
+      large++;
+    } else {
+      huge++;
+    }
+  }
+  return standard * 50 + large * 100 + huge * 500;
+}

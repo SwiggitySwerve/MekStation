@@ -3,7 +3,7 @@ import { parseJavaInt, trimBlkWhitespace } from './BlkParserService.helpers';
 type BlkTags = Readonly<Record<string, string | readonly string[]>>;
 
 /** MegaMek 48fcb2f64, BuildingBlock.java:99–121,148,184. */
-function findField(
+export function findBlkField(
   tags: BlkTags | undefined,
   name: string,
 ): readonly string[] | undefined {
@@ -21,7 +21,7 @@ export function readBlkFieldLines(
   tags: BlkTags | undefined,
   name: string,
 ): readonly string[] {
-  return findField(tags, name) ?? [];
+  return findBlkField(tags, name) ?? [];
 }
 
 /**
@@ -34,7 +34,7 @@ export function readBlkInteger(
   name: string,
   typed?: number,
 ): { readonly present: boolean; readonly value?: number } {
-  const lines = findField(tags, name);
+  const lines = findBlkField(tags, name);
   if (lines) {
     return {
       present: true,

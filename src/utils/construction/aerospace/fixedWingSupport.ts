@@ -118,3 +118,13 @@ export function validateFixedWingSupport(d: IBlkDocument): string[] {
     );
   return errors;
 }
+
+export {
+  computeFixedWingSupportFuelTonnage,
+  computeFixedWingSupportWeight,
+  type FixedWingSupportFuelInput,
+  type FixedWingSupportWeightAvailable,
+  type FixedWingSupportWeightResult,
+  type FixedWingSupportWeightTerms,
+  type FixedWingSupportWeightUnavailable,
+} from './fixedWingSupportWeight';
