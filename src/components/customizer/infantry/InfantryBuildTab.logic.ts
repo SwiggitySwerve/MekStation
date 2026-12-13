@@ -24,7 +24,7 @@ import {
   totalTroopers,
 } from '@/utils/construction/infantry/platoonComposition';
 import {
-  INFANTRY_WEAPON_TABLE,
+  getInfantryWeaponTable,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
@@ -261,7 +261,7 @@ export function useInfantryWeaponControls(
         return;
       }
 
-      const entry = INFANTRY_WEAPON_TABLE.find(
+      const entry = getInfantryWeaponTable().find(
         (weapon) => weapon.id === event.target.value,
       );
       if (entry) {
@@ -284,7 +284,7 @@ export function useInfantryWeaponControls(
         return;
       }
 
-      const entry = INFANTRY_WEAPON_TABLE.find(
+      const entry = getInfantryWeaponTable().find(
         (weapon) => weapon.id === selectedId,
       );
       if (entry) {
@@ -304,7 +304,7 @@ export function useInfantryWeaponControls(
     secondaryWeapon,
     secondaryWeaponId,
     secondaryWeaponCount,
-    secondaryWeaponOptions: INFANTRY_WEAPON_TABLE,
+    secondaryWeaponOptions: getInfantryWeaponTable(),
     handlePrimaryWeaponChange,
     handleSecondaryWeaponChange,
   };

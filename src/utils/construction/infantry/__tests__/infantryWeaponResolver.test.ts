@@ -14,16 +14,17 @@ function thrown(run: () => unknown): unknown {
 }
 
 describe('resolveInfantryWeapon', () => {
-  it('resolves an editor id to its editor table entry', () => {
+  it('resolves an editor id to its editor entry and catalog facts', () => {
+    // InfantrySupportSRMLightWeapon.java (48fcb2f64): 0.57, infantryRange 2.
     const editor = findWeaponById('inf-srm2');
     expect(resolveInfantryWeapon({ id: 'inf-srm2' })).toEqual({
       id: 'inf-srm2',
       name: 'SRM Launcher',
       infantryDamage: 0.57,
       minimumRange: 0,
-      shortRange: 3,
-      mediumRange: 6,
-      longRange: 9,
+      shortRange: 0,
+      mediumRange: 0,
+      longRange: 6,
       editor,
     });
   });
@@ -51,14 +52,15 @@ describe('resolveInfantryWeapon', () => {
     expect(byId.editor).toBeUndefined();
   });
 
-  it('keeps a catalog weapon distinct from an editor weapon of the same name', () => {
-    // Catalog units carry catalog ids; a bare name stays the editor's weapon.
+  it('gives a bare editor name the facts of the catalog weapon it views', () => {
+    // A catalog id keeps the catalog identity; a bare name is the editor
+    // option, with the same pinned facts.
     expect(
       resolveInfantryWeapon({ id: 'gyrojet-rifle', name: 'Gyrojet Rifle' }),
     ).toMatchObject({ id: 'gyrojet-rifle-registry', infantryDamage: 0.35 });
     expect(resolveInfantryWeapon({ name: 'Gyrojet Rifle' })).toMatchObject({
       id: 'inf-gyrojet',
-      infantryDamage: 0.14,
+      infantryDamage: 0.35,
     });
   });
 
@@ -94,10 +96,10 @@ describe('resolveInfantryWeapon', () => {
       id: 'auto-pistol-registry',
       longRange: 0,
     });
-    // Curated with its real damage (7 catalog units).
+    // Curated with its real damage and range (7 catalog units).
     expect(
       resolveInfantryWeapon({ id: 'sniper-rifle-hammel-marksman' }),
-    ).toMatchObject({ infantryDamage: 0.28 });
+    ).toMatchObject({ infantryDamage: 0.28, longRange: 12 });
   });
 
   it('names the reference it could not resolve', () => {

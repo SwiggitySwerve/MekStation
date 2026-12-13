@@ -20,8 +20,8 @@ import {
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
+import { getInfantryBVWeapon } from './catalogInfantryWeapon';
 import { infantryProstheticDamage } from './infantryBVFactors';
-import { getInfantryBVWeapon } from './weaponTable';
 
 // ============================================================================
 // Composition helpers
