@@ -496,11 +496,16 @@ function massQuantities(weights: LocalWeightFact): ILocalQuantities {
   if (weights.total !== undefined) values.weightExact = weights.total;
   else
     gaps.weightExact =
+      weights.personnel?.gaps?.weightExact ??
       weights.unavailable ??
       (weights.unresolved?.join(', ') || 'no local weight total');
   if (weights.roundedTotal !== undefined)
     values.weightRounded = weights.roundedTotal;
-  else gaps.weightRounded = gaps.weightExact ?? 'no local rounded mass';
+  else
+    gaps.weightRounded =
+      weights.personnel?.gaps?.weightRounded ??
+      gaps.weightExact ??
+      'no local rounded mass';
   return { values, gaps };
 }
 
@@ -567,8 +572,14 @@ function captureBlkQuantities(
       document.unitType === 'Infantry'
     ) {
       captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
-      facts.gaps.weightDesign = facts.gaps.armorPoints =
-        'the personnel handler does not expose this quantity';
+      const design = 'personnel' in weights ? weights.personnel : undefined;
+      for (const key of ['weightDesign', 'armorPoints'] as const) {
+        const value = design?.[key];
+        if (value !== undefined) facts.values[key] = value;
+        else
+          facts.gaps[key] =
+            design?.gaps?.[key] ?? 'no personnel construction result';
+      }
       return facts;
     }
     stage = 'blk-handler-unavailable';

@@ -23,6 +23,10 @@ import {
 
 import { validateAntiMechEquipment } from './antiMech';
 import { camoBodySlots, validateArmor } from './armor';
+import {
+  BA_NEURAL_INTERFACE,
+  isBattleArmorNeuralInterface,
+} from './battleArmorMounts';
 import { isArmLocation, isLegLocation } from './chassis';
 import { validateAllManipulatorCompatibility } from './manipulators';
 import { computeTrooperMass } from './mass';
@@ -329,9 +333,7 @@ export function validateBattleArmorSource(unit: IBattleArmor): string[] {
     errors.push('BA Standard (Basic) armor has intro date of 2863');
   for (const mount of unit.equipment) {
     if (
-      /^(BABattleMechNIU|BattleMech Neural Interface Unit)$/i.test(
-        mount.equipmentId.split(':')[0],
-      ) &&
+      isBattleArmorNeuralInterface(mount.equipmentId.split(':')[0]) &&
       !/:(Body|LA|RA|TU)(:|$)/i.test(mount.equipmentId) &&
       ![
         BattleArmorLocation.BODY,
@@ -340,7 +342,7 @@ export function validateBattleArmorSource(unit: IBattleArmor): string[] {
         BattleArmorLocation.TURRET,
       ].includes(mount.location)
     )
-      errors.push('Unallocated Equipment:\n- BattleMech Neural Interface Unit');
+      errors.push('Unallocated Equipment:\n- ' + BA_NEURAL_INTERFACE.name);
   }
   return errors;
 }

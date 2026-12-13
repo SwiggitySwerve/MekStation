@@ -37,6 +37,11 @@ import {
   totalFieldGunCrew,
 } from './fieldGuns';
 import {
+  INFANTRY_BEAST_SIZE_SPECS,
+  findInfantrySampleMountByName,
+  parseInfantryMount,
+} from './infantryMounts';
+import {
   FIELD_GUN_ALLOWED_MOTIVES,
   HEAVY_WEAPON_MOTIVES,
   totalTroopers as calculateTotalTroopers,
@@ -291,12 +296,20 @@ export function validateInfantrySource(unit: IInfantry): string[] {
     tracked: [7, 4, 28, 2],
   };
   // Squad size/count, platoon strength, secondary weapons per squad.
+  const mount = mounted
+    ? (parseInfantryMount(String(tags.motion_type ?? unit.motionType)) ??
+      findInfantrySampleMountByName(mode.slice(6)))
+    : undefined;
+  const mountSpec = mount ? INFANTRY_BEAST_SIZE_SPECS[mount.size] : undefined;
   const [squad, ...limits] = mounted
-    ? /hipposaur/.test(mode)
-      ? [4, 2, 8, 3]
-      : /elephant|orca/.test(mode)
-        ? [2, 7, 14, 2]
-        : [10, 5, 21, 0]
+    ? mount && mountSpec
+      ? [
+          mountSpec.troopsPerCreature === 1 ? 10 : mountSpec.troopsPerCreature,
+          mount.size === 'LARGE' ? 5 : mountSpec.creaturesPerPlatoon,
+          mountSpec.creaturesPerPlatoon * mountSpec.troopsPerCreature,
+          mountSpec.supportWeaponsPerCreature,
+        ]
+      : [10, 5, 21, 0]
     : vtol
       ? [alt ? 2 : 4, 4, alt ? 8 : 16, alt ? 0 : 1]
       : scuba

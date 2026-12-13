@@ -38,6 +38,11 @@ import {
   type ISupportVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
+import { deriveBattleArmorSourceMass } from '../src/utils/construction/battlearmor/sourceMassAdapter';
+import {
+  computeInfantrySourceConstruction,
+  INFANTRY_ORIGINAL_ARMOR_POINTS,
+} from '../src/utils/construction/infantry/sourceWeight';
 import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
 import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
 import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
@@ -59,6 +64,17 @@ export interface ILocalWeights {
   total?: number;
   /** Final rounded mass, where the family owner reports it separately. */
   roundedTotal?: number;
+  /** The same personnel calculation supplies these fields for the quantity report. */
+  personnel?: {
+    weightDesign?: number;
+    armorPoints?: number;
+    gaps?: Partial<
+      Record<
+        'weightDesign' | 'armorPoints' | 'weightExact' | 'weightRounded',
+        string
+      >
+    >;
+  };
   /** Unsupported Java terms, with their local-owner reason; never zero-filled. */
   gaps?: Record<string, string>;
   /** The owner's unresolved inputs, retained verbatim without interpreting names. */
@@ -556,10 +572,6 @@ function captureMechWeights(unit: unknown): ILocalWeights {
 
 const unavailableReason = (unitType: string): string => {
   const type = unitType.toLowerCase().replace(/\s/g, '');
-  if (type.includes('battlearmor'))
-    return 'BattleArmor: computeTrooperMass needs editor-model mounts with massKg; no BLK-source adapter exists on main';
-  if (type.includes('infantry'))
-    return 'Infantry: no local additive weight seam, and Java marks its additive map unsupported until the W2 export';
   if (/vtol|support/.test(type))
     return `${unitType}: only the Tank handler produces a native weight breakdown (computeNativeTankWeight)`;
   if (/fighter|aero|craft|dropship|jumpship|warship|station/.test(type))
@@ -692,12 +704,59 @@ function captureProtoWeights(unit: IProtoMech): ILocalWeights {
   };
 }
 
+function capturePersonnelWeights(
+  document: IBlkDocument,
+): ILocalWeights | undefined {
+  if (document.unitType === 'Infantry') {
+    const result = computeInfantrySourceConstruction(document);
+    if (!result.available) {
+      return {
+        terms: {},
+        unavailable: result.reason,
+        unresolved: result.unresolved,
+        // Infantry protection is a damage divisor, independent of payload.
+        personnel: {
+          armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
+          gaps: { weightDesign: result.reason },
+        },
+      };
+    }
+    return {
+      terms: result.terms,
+      total: result.weightExact,
+      roundedTotal: result.weightRounded,
+      personnel: {
+        weightDesign: result.weightDesign,
+        armorPoints: result.armorPoints,
+      },
+    };
+  }
+  if (document.unitType !== 'BattleArmor') return undefined;
+  const result = deriveBattleArmorSourceMass(document);
+  return {
+    terms: result.terms,
+    total: result.weightTotal,
+    roundedTotal: result.roundedTotal,
+    gaps: result.termGaps,
+    unresolved: result.unresolved,
+    unavailable: result.unavailable,
+    personnel: {
+      weightDesign: result.quantities.weightDesign,
+      armorPoints: result.quantities.armorPoints,
+      gaps: result.quantityGaps,
+    },
+  };
+}
+
 function captureBlkWeights(bytes: Buffer): ILocalWeights {
   let stage = 'blk-source-parser';
   try {
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
+    stage = 'blk-personnel-weights';
+    const personnel = capturePersonnelWeights(document);
+    if (personnel) return personnel;
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);

@@ -93,3 +93,11 @@ export {
   calculateInfantryBVFromUnit,
 } from './infantryBVAdapter';
 export type { InfantryStateLike } from './infantryBVAdapter';
+
+export { computeInfantrySourceConstruction } from './sourceWeight';
+export type {
+  IInfantrySourceConstructionAvailable,
+  IInfantrySourceConstructionUnavailable,
+  InfantryBlkWeightSource,
+  InfantrySourceConstructionResult,
+} from './sourceWeight';

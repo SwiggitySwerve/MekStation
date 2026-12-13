@@ -468,20 +468,62 @@ describe('ProtoMech: native BLK mass per unit', () => {
   });
 });
 
+describe('personnel mass from the source design', () => {
+  // ConstructionReference.java:37-79, MegaMek 48fcb2f64, TestBattleArmor.java:1170-1313,
+  // TestInfantry.java:565-674. mm-data 50f7efef, sha256 prefixes 15c04915 and abf0436a.
+  const capturePersonnel = (source: string) =>
+    fact(
+      captureConstructionWeights(
+        { path: 'misfiled/probe.blk' },
+        Buffer.from(source),
+      ),
+    );
+  const achileus = fixture(
+    personnel.rows,
+    'Achileus BA (Sqd 4) [David].blk',
+  ).content;
+  const police = fixture(
+    personnel.rows,
+    'Clan Anti-Infantry Clan Jade Falcon Police.blk',
+  ).content;
+  test('reports the complete additive map across all four suits', () => {
+    const result = capturePersonnel(achileus);
+    near(result.total, 2.56);
+    near(result.roundedTotal, 2.56);
+    expect(Object.keys(result.terms)).toHaveLength(28);
+    expect(result.terms['trooper.0.getWeightMiscEquip']).toBe(0.005);
+    expect(result.terms['trooper.3.getWeightArmor']).toBe(0.36);
+    near(
+      Object.values(result.terms).reduce((sum, term) => sum + term, 0),
+      2.56,
+    );
+  });
+  test('conventional infantry mass is an independent local calculation', () => {
+    const result = capturePersonnel(police);
+    expect(result.terms).toEqual({ 'trooper.base': 20 });
+    expect(result.total).toBe(20);
+    expect(result.roundedTotal).toBe(20);
+  });
+  test('an unknown squad mount leaves the mass unavailable and preserves the original line', () => {
+    const result = capturePersonnel(
+      achileus.replace('BADavidLightGaussRifle:RA', 'UnresolvedEquipment:RA'),
+    );
+    expect(result.total).toBeUndefined();
+    expect(result.roundedTotal).toBeUndefined();
+    expect(result.unresolved).toEqual([
+      expect.stringMatching(
+        /^UnresolvedEquipment:RA: unresolved Battle Armor equipment/,
+      ),
+    ]);
+    expect(result.gaps?.['trooper.0.getWeightMiscEquip']).toContain(
+      'UnresolvedEquipment:RA',
+    );
+    expect(result.terms['trooper.0.getWeightArmor']).toBe(0.36);
+  });
+});
+
 describe('families without an additive local seam say so instead of guessing', () => {
-  // computeTrooperMass needs editor-model mounts with massKg; no BLK-source
-  // adapter builds them on main, and W1 builds no new seams.
   const cases: [string, string, RegExp][] = [
-    [
-      'battlearmor/probe.blk',
-      fixture(personnel.rows, 'Achileus BA (Sqd 4) [David].blk').content,
-      /battlearmor.*computeTrooperMass|computeTrooperMass.*editor/i,
-    ],
-    [
-      'infantry',
-      fixture(personnel.rows, 'Mob (Huge).blk').content,
-      /infantry/i,
-    ],
     [
       'dropships/probe.blk',
       fixture(aeroCapital.rows, 'Arcadia (3080).blk').content,

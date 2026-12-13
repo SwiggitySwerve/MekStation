@@ -128,3 +128,62 @@ the first manipulator per arm.
 Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right
 manipulator the same way the import does, and each imported suit opens with the
 same editor manipulators and BV as its catalog twin.
+
+## Source quantities and additive mass
+
+`deriveBattleArmorSourceMass` (`sourceMassAdapter.ts`), with `sourceArmor.ts`
+and `sourceEquipment.ts`, owns native Battle Armor verifier quantities
+(`weightDesign`, `armorPoints`, `weightExact`, `weightRounded`) and additive
+per-trooper weight terms (`trooper.<i>.getWeightStructure`, `getWeightArmor`,
+`getWeightMisc`, `getWeightMiscEquip`, `getWeightWeapon`, `getWeightAmmo`,
+`rounding`) from a parsed BLK document (`IBlkDocument`). Critical slot counts
+(`criticalSlots`) are owned separately and omitted here.
+
+Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+
+- `BLKBattleArmorFile.java:64-305`, `BLKFile.java:654-741,1950-1989`: required
+  `type`, `trooper count`, `weightclass`, `chassis`, `motion_type`, `cruiseMP`,
+  `armor` (length 1); optional `jumpingMP` (default 0), `armor_type` (default
+  `28`, `BattleArmor.java:328`), `armor_tech_level`/`armor_tech`, `Turret`,
+  `exoskeleton`, and `clan_exo_without_harjel`.
+- `TestBattleArmor.java:523-525`, `BattleArmor.java:1200-1201`,
+  `EntityWeightClass.java:77,438-440`: `weightDesign = getTrooperWeight() * squadSize`
+  using `{0.4, 0.75, 1.0, 1.5, 2.0}` t (`BA_WEIGHT_CLASS_LIMITS`).
+- `TestEntity.java:244-246`, `Entity.java:19081-19092`, `BattleArmor.java:653-658`:
+  `armorPoints = armorPerTrooper * squadSize` (`LOC_SQUAD` has `ARMOR_NA`).
+- `TestBattleArmor.java:72-90,187-238,435-510`:
+  - `getWeightStructure = getWeightChassis + getWeightGroundMP + getWeightSecondaryMotiveSystem`
+    (IS `{0.08, 0.1, 0.175, 0.3, 0.55}` vs Clan `{0.13, 0.15, 0.25, 0.4, 0.7}` when
+    `isClan && !clanExoWithoutHarJel`; free walk MP 1 biped / 2 quad; additional
+    walk `{0.025, 0.03, 0.04, 0.08, 0.16}`; Jump `{25, 25, 50, 125, 250}` kg/MP,
+    VTOL `{30, 40, 60}` kg/MP for PA(L)-Medium only, UMU `{45, 45, 85, 160, 250}` kg/MP).
+  - `getWeightArmor = ArmorType.forEntity(ba).getWeightPerPoint() * armorPerTrooper`
+    (`ArmorType.java:70-82,1422-1834`, with `normalizeAllTechBaseArmor` on
+    non-mixed suits and opposite-side lookup fallback).
+  - `getWeightMisc = getWeightTurret`: `turretSize * 0.01 + 0.03 + (modular ? 0.02 : 0)`
+    when `turretSize > 0`, else `0`.
+- `TestBattleArmor.java:1170-1314`, `Mounted.java:729-747,1323-1333`,
+  `RoundWeight.java:58,62-68,92-96,119-121`, `MekFileParser.java:670-699`,
+  `Entity.java:5400-5459`:
+  - Per-trooper terms iterate `i = 0 .. squadSize - 1` (`LOC_SQUAD` mounts count
+    for every `i`; `Trooper N` mounts count only for `i === N && i !== 0` when
+    their mount location is not `MOUNT_LOC_NONE`). `slotless_equipment` sits at
+    `LOC_NONE` and adds nothing.
+  - Weapon and misc mounts apply `:DWP` (`0.75`) or `:SSWM` (Clan `0.4` / IS `0.5`)
+    rounded via `RoundWeight.NEXT_KG`. `:APM` weapons are skipped by `getWeightWeapon`.
+  - Variable BA misc weights: `BAMechanicalJumpBooster` (`MiscType.java:673-683`),
+    `BACargoLifter` (`:844-845`), `Mission Equipment Storage` (`:846-848`);
+    `CLBAMyomerBooster`/`BAMyomerBooster` (`:12000`, `0.250 / 3` t per slot);
+    `ISDetachableWeaponPack`/`CLDetachableWeaponPack` (`:12207-12230`, `0` t).
+  - Ammo uses `getBAAmmoKgPerShot * shots / 1000 * modifier` (unrounded; `0.75`
+    when `linkedBy.isDWPMounted()` after `postLoadInit` + `loadAllWeapons`, else
+    Clan `0.4` / IS `0.5` for `:SSWM`, else `1`).
+  - Sum source mount tonnages in each category before rounding the weapons
+    to the nearest kilogram (TestBattleArmor.java:1216-1248). The editor
+    accepts manually entered kilogram masses for a different input shape.
+  - `calculateWeight(i)` rounds each trooper's sum to nearest kg (`rounding = total - raw`);
+    `weightExact` sums `calculateWeight(0..squadSize-1)`; `weightRounded` applies
+    `TestEntity.round(weightExact, Ceil.KILO)` (`TestEntity.java:1011-1020,1668-1673`).
+- Any missing header field, unsupported `armor_type`, VTOL on Heavy/Assault, or
+  unresolved equipment/ammo weight emits an explicit gap and omits dependent
+  terms/totals without guessing or zero-filling.

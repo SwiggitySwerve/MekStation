@@ -363,10 +363,13 @@ the row (`unavailable`):
   terms, including `getWeightMisc`, form the group compared with the mount sum.
   An incomplete breakdown reports the unresolved inputs and omits the group
   and both totals. The known minimum never stands in for a complete mass.
-- BattleArmor, infantry, aerospace and capital still have gaps. BattleArmor's
-  `computeTrooperMass` takes editor-model mounts with `massKg` that no
-  BLK-source adapter builds; `aerospaceSourceWeight` is a mass bound. Their
-  terms report as `missing-local` and feed the follow-up seam lanes.
+- Battle armor uses deriveBattleArmorSourceMass. Compare the separate
+  structure, armor, turret, equipment, weapon, ammunition and rounding
+  terms of each trooper. Missing mounts leave the dependent totals unknown.
+- Infantry uses computeInfantrySourceConstruction. It measures troopers and
+  their specializations, mounts, field equipment and ammunition. The W2
+  supplement supplies only the independent reference terms.
+- Aerospace and capital additive weights still require source calculations.
 
 Where the local code has only one figure for what Java splits, the report
 compares a declared group against the sum of the Java members present in that
@@ -436,7 +439,13 @@ Local sources, all existing owners:
   and `TestEntity.java:2069–2078`. Keep the exact sum available separately.
 - ProtoMech design weight and armor points use `weightPerUnit` and
   `getProtoArmorPoints`. The comparison covers an individual unit.
-- Personnel slot counts come from the source layout independently of mass.
+- Battle armor uses the class limit times the squad size for design mass and
+  adds each trooper's rounded mass for the exact squad mass. Infantry rounds
+  directly up to the half ton for transport. For final verifier weight it
+  rounds to kilograms first. Those results can differ at a half-ton boundary.
+  See MegaMek 48fcb2f64, TestBattleArmor.java:1293-1313, TestInfantry.java:538-553
+  and TestEntity.java:993-1003. Known slot counts and original armor points
+  remain measurable when a mounted item's mass is unavailable.
 
 ### Settings (per cell)
 

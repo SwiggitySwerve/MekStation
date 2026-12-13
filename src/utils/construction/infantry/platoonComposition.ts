@@ -21,6 +21,10 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 
 import { infantryProstheticDamage } from './infantryBVFactors';
+import {
+  findInfantrySampleMountByName,
+  getInfantryMountMovementTuple,
+} from './infantryMounts';
 import { getInfantryBVWeapon } from './weaponTable';
 
 // ============================================================================
@@ -181,23 +185,10 @@ export function resolveInfantryOffenseSource(
   }
   const mounted = mode.startsWith('beast:');
   if (mounted) {
-    // InfantryMount.java:263-305, independent of the armor damage divisor.
-    const mounts: Record<string, readonly [number, number, number]> = {
-      donkey: [2, 0, 0],
-      'coventry kangaroo': [3, 0, 0],
-      horse: [3, 0, 0],
-      camel: [2, 0, 0],
-      branth: [0, 6, 0],
-      'odessan raxx': [2, 0, 0],
-      tabiranth: [2, 0, 0],
-      tariq: [5, 0, 0],
-      elephant: [2, 0, 0],
-      orca: [0, 0, 5],
-      hipposaur: [1, 0, 2],
-    };
-    const mount = mounts[mode.slice(6)];
+    // InfantryMount.java:263-305, ConvInfantry.java:2093-2103 (48fcb2f64).
+    const mount = findInfantrySampleMountByName(mode.slice(6));
     if (!mount) throw new Error(`Unsupported infantry source mount: ${mode}`);
-    [walk, jump, umu] = mount;
+    [walk, jump, umu] = getInfantryMountMovementTuple(mount);
   } else {
     if (encumbering) walk = Math.max(walk - 1, 1);
     const burden =

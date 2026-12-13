@@ -41,6 +41,7 @@ import {
   InfantryWeaponRef,
 } from './infantryBV';
 import { infantryBVArmorFlags } from './infantryBVFactors';
+import { parseInfantryMount } from './infantryMounts';
 import {
   infantryCatalogFacts,
   infantryCatalogState,
@@ -486,25 +487,8 @@ export function resolveInfantryProtection(tags: SourceTags): {
   if (augmentations.includes('dermal_armor')) divisor += 1;
   const motion = values(tags, 'motion_type')[0] ?? '';
   if (motion.startsWith('Beast:')) {
-    const mount = motion.slice(6);
-    const multiplier = mount.startsWith('Custom:')
-      ? Number(mount.slice(7).split(',')[7])
-      : mount === 'Hipposaur'
-        ? 4
-        : ['Elephant', 'Orca'].includes(mount)
-          ? 2
-          : [
-                'Donkey',
-                'Coventry Kangaroo',
-                'Horse',
-                'Camel',
-                'Branth',
-                'Odessan Raxx',
-                'Tabiranth',
-                'Tariq',
-              ].includes(mount)
-            ? 1
-            : NaN;
+    const mount = parseInfantryMount(motion);
+    const multiplier = mount?.damageDivisor ?? NaN;
     if (!Number.isFinite(multiplier) || multiplier <= 0)
       throw new Error('Invalid infantry mount divisor');
     divisor *= multiplier;

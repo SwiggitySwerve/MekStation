@@ -14,6 +14,11 @@ export * from './chassis';
 export * from './manipulators';
 export * from './mass';
 export * from './movement';
+export { deriveBattleArmorSourceMass } from './sourceMassAdapter';
+export type {
+  BattleArmorSourceMassFacts,
+  BattleArmorBlkSource,
+} from './sourceMassAdapter';
 export * from './squad';
 export * from './validation';
 export * from './weaponGates';
