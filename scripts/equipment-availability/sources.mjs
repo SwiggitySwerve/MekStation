@@ -1,9 +1,23 @@
 /** Pinned upstream input and deliberately limited Java metadata parser. */
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 
-export const revision = 'fd2edfb36ac4bb06a0aa3fbfbdd38d79b7d62a60';
+const { goalPins } = JSON.parse(
+  readFileSync(
+    new URL('../../config/reference-policy/derivation.json', import.meta.url),
+    'utf8',
+  ),
+);
+if (typeof goalPins?.megamek !== 'string' || !goalPins.megamek) {
+  throw new Error('Missing goalPins.megamek in reference-policy derivation');
+}
+export const revision = goalPins.megamek;
 export const sourceRoot = `https://github.com/MegaMek/megamek/blob/${revision}/megamek/src/megamek/common/`;
+// MegaMek 48fcb2f64 TechAdvancement.java:95,243–254,334–345,421–425.
+// Each varargs call replaces all five flags for the selected side(s).
+const APPROXIMATE_MARGIN = 5;
+const ADVANCEMENT_PHASES = 5;
 
 export async function loadSources(root) {
   const cache = new URL(
@@ -75,16 +89,48 @@ function advancementsIn(metadata, constants, context) {
       const constant = constants.get(
         token.includes('.') ? token : `ITechnology.${token}`,
       );
-      if (constant !== undefined) return Number(constant);
+      if (constant !== undefined) {
+        const value = Number(constant);
+        return value === -1 ? null : value;
+      }
       throw new Error(`Unsupported date ${token} in ${context}`);
     });
     if (advance[1]) advancements[advance[1]] = dates;
     else {
-      advancements.IS = dates;
-      advancements.Clan = dates;
+      advancements.IS = [...dates];
+      advancements.Clan = [...dates];
     }
   }
   return advancements;
+}
+
+function approximatesIn(metadata, context) {
+  const approximates = {};
+  for (const approximate of metadata.matchAll(
+    /\.set(IS|Clan)?Approximate\(([^)]*)\)/g,
+  )) {
+    const raw = approximate[2].trim();
+    const parsed = raw
+      ? raw.split(',').map((value) => {
+          const token = value.trim();
+          if (token === 'true') return true;
+          if (token === 'false') return false;
+          throw new Error(
+            `Unsupported approximate flag ${token} in ${context}`,
+          );
+        })
+      : [];
+    const flags = Array.from(
+      { length: ADVANCEMENT_PHASES },
+      (_, phase) => parsed[phase] ?? false,
+    );
+    if (approximate[1]) approximates[approximate[1]] = flags;
+    else {
+      approximates.IS = [...flags];
+      approximates.Clan = [...flags];
+    }
+  }
+  return approximates;
 }
 
 function bodyAt(java, start) {
@@ -156,6 +202,7 @@ export function parseSources(sources) {
         constants,
         `${path}#${key}`,
       );
+      const approximates = approximatesIn(metadata, `${path}#${key}`);
       const tech = [
         ...metadata.matchAll(/\.setTechBase\(TechBase\.(IS|CLAN|ALL)\)/g),
       ].at(-1)?.[1];
@@ -166,6 +213,7 @@ export function parseSources(sources) {
         path,
         names,
         advancements,
+        approximates,
         tech,
         weight,
         slots,
@@ -193,6 +241,7 @@ export function parseSources(sources) {
             /new TechAdvancement\(TechBase\.(IS|CLAN|ALL)\)/,
           )?.[1],
           advancements: advancementsIn(metadata, constants, mutator[1]),
+          approximates: approximatesIn(metadata, mutator[1]),
         });
       }
     }
@@ -207,11 +256,24 @@ export function availabilityFor(record, item) {
       : record.tech === 'IS'
         ? 'INNER_SPHERE'
         : item.techBase;
-  const dates =
-    record.advancements[techBase === 'CLAN' ? 'Clan' : 'IS'] ??
-    record.advancements.Both;
+  const side = techBase === 'CLAN' ? 'Clan' : 'IS';
+  const dates = record.advancements[side] ?? record.advancements.Both;
   if (!dates) return null;
-  const introductionYear = dates[1] ?? dates[2] ?? dates[0];
+  const approximate = record.approximates?.[side] ?? record.approximates?.Both;
+  // TechAdvancement.java:691–699,720–735. The first positive phase
+  // determines introduction, even when a later phase has an earlier date.
+  let introductionYear = null;
+  for (const phase of [0, 1, 2]) {
+    const raw = dates[phase];
+    if (raw != null && raw > 0) {
+      const effective =
+        approximate?.[phase] === true ? raw - APPROXIMATE_MARGIN : raw;
+      if (effective > 0) {
+        introductionYear = effective;
+        break;
+      }
+    }
+  }
   if (introductionYear == null) return null;
   return {
     techBase,
