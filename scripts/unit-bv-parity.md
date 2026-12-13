@@ -425,6 +425,10 @@ Local sources, all existing owners:
   (BattleMech) or the handler `totalArmorPoints` (vehicle, aerospace, capital).
 - `criticalSlots` uses the BattleMech configuration's location counts or
   `PROTO_CRITICAL_SLOT_COUNT`. ProtoMech slots include the Body display slot.
+  Other families use `getBlkVerifierCriticalSlots` to sum the per-location
+  capacities. This measures the available array entries, independently of
+  installed equipment or the vehicle item limit (MegaMek `48fcb2f64`,
+  `TestEntity.java:2080–2086` and `Entity.java:6425–6431`).
 - `weightRounded` uses the family's final construction mass. BattleMechs,
   combat tanks and combat VTOLs round the complete sum to the nearest
   kilogram before applying the half-ton ceiling. ProtoMechs stop at the
@@ -432,7 +436,7 @@ Local sources, all existing owners:
   and `TestEntity.java:2069–2078`. Keep the exact sum available separately.
 - ProtoMech design weight and armor points use `weightPerUnit` and
   `getProtoArmorPoints`. The comparison covers an individual unit.
-- BattleArmor and infantry handlers expose none of the five.
+- Personnel slot counts come from the source layout independently of mass.
 
 ### Settings (per cell)
 

@@ -118,7 +118,8 @@ describe('Tank: handler fields and the native weight total', () => {
     near(result.values.weightDesign, 95);
     near(result.values.armorPoints, 184);
     near(result.values.weightExact, 95);
-    expect(result.gaps.criticalSlots).toContain('itemSlots.ts');
+    expect(result.values.criticalSlots).toBe(150);
+    expect(result.gaps).not.toHaveProperty('criticalSlots');
     expect(result.values.weightRounded).toBe(95);
     expect(result.gaps).not.toHaveProperty('weightRounded');
     expect(result.probes?.overweightTolerance).toBe(0);
@@ -169,19 +170,20 @@ describe('Tank: handler fields and the native weight total', () => {
 describe('aerospace and capital: handler tonnage and armor points', () => {
   const rowOf = (name: string) => fixture(aeroCapital.rows, name);
   test.each([
-    ['fighters/TRO3075/Centurion CNT-1A.blk'],
-    ['smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk'],
-    ['dropships/TRO3067/Clan/Outpost (3070).blk'],
-    ['jumpships/3057R/IS/Scout JumpShip (2712).blk'],
-    ['warship/3057/IS/Impavido Destroyer (3058).blk'],
-    ['spacestation/TRO 3057R/Alliance Space Station (2713).blk'],
-  ])('%s', (name) => {
+    ['fighters/TRO3075/Centurion CNT-1A.blk', 600],
+    ['smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk', 500],
+    ['dropships/TRO3067/Clan/Outpost (3070).blk', 500],
+    ['jumpships/3057R/IS/Scout JumpShip (2712).blk', 700],
+    ['warship/3057/IS/Impavido Destroyer (3058).blk', 700],
+    ['spacestation/TRO 3057R/Alliance Space Station (2713).blk', 700],
+  ] as const)('%s', (name, slots) => {
     const result = fact(blk(rowOf(name)));
     expect(Number.isFinite(result.values.weightDesign)).toBe(true);
     expect(result.values.weightDesign).toBeGreaterThan(0);
     expect(Number.isFinite(result.values.armorPoints)).toBe(true);
     expect(result.gaps.weightExact).toContain('Aerospace/capital');
-    expect(result.gaps.criticalSlots).toBeDefined();
+    expect(result.values.criticalSlots).toBe(slots);
+    expect(result.gaps).not.toHaveProperty('criticalSlots');
     expect(result.gaps.weightRounded).toBeDefined();
   });
 });
@@ -256,14 +258,16 @@ describe('ProtoMech: verifier quantities are per unit', () => {
   });
 });
 
-describe('battle armor and infantry expose none of the five', () => {
+describe('personnel slot capacity is independent of equipment mass', () => {
   test.each([
-    personnel.rows[0], // battlearmor
-    personnel.rows[3], // infantry
-  ])('$path', (row) => {
+    [personnel.rows[0], 28], // Achileus squad of four
+    [personnel.rows[3], 40], // conventional infantry
+  ] as const)('fixture %#', (row, criticalSlots) => {
     const result = fact(blk(row));
-    expect(result.values).toEqual({});
-    expect(Object.keys(result.gaps).sort()).toEqual([...QUANTITY_KEYS].sort());
+    expect(result.values).toEqual({ criticalSlots });
+    expect(Object.keys(result.gaps).sort()).toEqual(
+      QUANTITY_KEYS.filter((key) => key !== 'criticalSlots').sort(),
+    );
     expect(result.probes).toBeUndefined();
   });
 });

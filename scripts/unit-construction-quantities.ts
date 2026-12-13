@@ -29,6 +29,7 @@ import {
   PROTO_CRITICAL_SLOT_COUNT,
 } from '../src/utils/construction/protomech';
 import { getProtoOverweightError } from '../src/utils/construction/protomech/validation';
+import { getBlkVerifierCriticalSlots } from '../src/utils/construction/verifierSlotCapacity';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -503,18 +504,14 @@ function massQuantities(weights: LocalWeightFact): ILocalQuantities {
   return { values, gaps };
 }
 
-const SLOT_GAP =
-  'no local owner of the Java per-location slot table (vehicle slot use is private inside combatVehicleSlotErrors, itemSlots.ts:196-224)';
-const PERSONNEL_GAP: Record<string, string> = {
-  battlearmor:
-    'BattleArmorUnitHandler exposes no tonnage, armor points, slot count or weight total (requiresUnitTonnage is false, BattleArmorUnitHandler.ts:82)',
-  infantry:
-    'InfantryUnitHandler exposes none of the five (requiresUnitTonnage is false, InfantryUnitHandler.ts:98); Java reports armorPoints 0 and a computed weight',
-};
-const allGaps = (reason: string): ILocalQuantities => ({
-  values: {},
-  gaps: Object.fromEntries(QUANTITY_KEYS.map((key) => [key, reason])),
-});
+function captureSlotCount(
+  facts: ILocalQuantities,
+  slots: number | undefined,
+): void {
+  if (slots === undefined)
+    facts.gaps.criticalSlots = 'missing or invalid BLK location layout';
+  else facts.values.criticalSlots = slots;
+}
 
 function captureMechQuantities(
   unit: unknown,
@@ -564,11 +561,16 @@ function captureBlkQuantities(
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
-    const type = document.unitType.toLowerCase().replace(/\s/g, '');
-    const personnel = Object.keys(PERSONNEL_GAP).find((name) =>
-      type.includes(name),
-    );
-    if (personnel) return allGaps(PERSONNEL_GAP[personnel]);
+    const facts = massQuantities(weights);
+    if (
+      document.unitType === 'BattleArmor' ||
+      document.unitType === 'Infantry'
+    ) {
+      captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
+      facts.gaps.weightDesign = facts.gaps.armorPoints =
+        'the personnel handler does not expose this quantity';
+      return facts;
+    }
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
@@ -581,7 +583,7 @@ function captureBlkQuantities(
       totalArmorPoints?: unknown;
     };
     stage = 'blk-quantities';
-    const { values, gaps } = massQuantities(weights);
+    const { values, gaps } = facts;
     if (isProtoMech(unit.data.unit)) {
       values.weightDesign = unit.data.unit.weightPerUnit;
       values.armorPoints = getProtoArmorPoints(unit.data.unit);
@@ -598,7 +600,7 @@ function captureBlkQuantities(
         },
       };
     }
-    gaps.criticalSlots = SLOT_GAP;
+    captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
     if (typeof local.tonnage === 'number') values.weightDesign = local.tonnage;
     else gaps.weightDesign = 'the handler unit exposes no tonnage';
     if (typeof local.totalArmorPoints === 'number')
