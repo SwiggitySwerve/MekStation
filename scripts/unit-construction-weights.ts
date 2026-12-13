@@ -38,6 +38,7 @@ import {
   type ISupportVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
+import { computeAerospaceConstructionMass } from '../src/utils/construction/aerospace/sourceMass';
 import { deriveBattleArmorSourceMass } from '../src/utils/construction/battlearmor/sourceMassAdapter';
 import {
   computeInfantrySourceConstruction,
@@ -570,15 +571,6 @@ function captureMechWeights(unit: unknown): ILocalWeights {
   }
 }
 
-const unavailableReason = (unitType: string): string => {
-  const type = unitType.toLowerCase().replace(/\s/g, '');
-  if (/vtol|support/.test(type))
-    return `${unitType}: only the Tank handler produces a native weight breakdown (computeNativeTankWeight)`;
-  if (/fighter|aero|craft|dropship|jumpship|warship|station/.test(type))
-    return 'Aerospace/capital: aerospaceSourceWeight is a mass bound (undefined for ConvFighter/FixedWingSupport), not additive terms';
-  return `${unitType}: no local additive weight seam on main`;
-};
-
 function mapCombatVehicleWeightTerms(
   weights: VehicleWeightBreakdown,
 ): Pick<ILocalWeights, 'terms' | 'groups'> {
@@ -757,6 +749,24 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
     stage = 'blk-personnel-weights';
     const personnel = capturePersonnelWeights(document);
     if (personnel) return personnel;
+    stage = 'blk-aerospace-weights';
+    const airframe = computeAerospaceConstructionMass(document);
+    if (airframe) {
+      if (airframe.available) {
+        return {
+          terms: { ...airframe.terms },
+          total: airframe.exact,
+          roundedTotal: airframe.rounded,
+        };
+      }
+      return {
+        terms: { ...airframe.terms },
+        unresolved: airframe.unresolved,
+        ...(airframe.terms && Object.keys(airframe.terms).length
+          ? { gaps: { weightTotal: airframe.reason } }
+          : { unavailable: airframe.reason }),
+      };
+    }
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
@@ -767,7 +777,10 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
       !(handler instanceof SupportVehicleUnitHandler) &&
       !(handler instanceof VTOLUnitHandler)
     )
-      return { terms: {}, unavailable: unavailableReason(document.unitType) };
+      return {
+        terms: {},
+        unavailable: `${document.unitType}: no local additive construction weight`,
+      };
     stage = 'blk-handler-parser';
     const unit = handler.parse(document);
     if (!unit.success) {

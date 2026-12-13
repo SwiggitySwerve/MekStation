@@ -522,27 +522,65 @@ describe('personnel mass from the source design', () => {
   });
 });
 
-describe('families without an additive local seam say so instead of guessing', () => {
-  const cases: [string, string, RegExp][] = [
-    [
-      'dropships/probe.blk',
-      fixture(aeroCapital.rows, 'Arcadia (3080).blk').content,
-      /aerospace|capital|bound/i,
-    ],
-    [
-      'fighters/probe.blk',
-      fixture(aeroCapital.rows, 'Scytha A.blk').content,
-      /aerospace|capital|bound/i,
-    ],
-  ];
-  test.each(cases)('%s', (relative, content, reason) => {
-    const prefix = relative.includes('/') ? relative : `${relative}/probe.blk`;
-    // Classification comes from the parsed document, never from the folder.
-    const result = fact(
-      captureConstructionWeights({ path: prefix }, Buffer.from(content)),
+describe('aerospace source weights', () => {
+  // MegaMek 48fcb2f64 TestAero.java:1099-1119, TestSmallCraft.java:837-855,
+  // FixedWingSupport.java:157-200. The fixtures retain their pinned source bytes.
+  const capture = (content: string) =>
+    fact(
+      captureConstructionWeights(
+        { path: 'unclassified/example.blk' },
+        Buffer.from(content),
+      ),
     );
-    expect(result.terms).toEqual({});
-    expect(result.unavailable).toMatch(reason);
+  test.each([
+    [
+      'Arcadia (3080).blk',
+      3000,
+      12,
+      {
+        getWeightCarryingSpace: 290.5,
+        getWeightQuarters: 128,
+        getWeightAmmo: 394,
+      },
+    ],
+    [
+      'Scytha A.blk',
+      92,
+      11,
+      { getWeightEngine: 16.5, getWeightWeapon: 32.5, getWeightArmor: 14 },
+    ],
+    [
+      'Boomerang Spotter Plane.blk',
+      4.999,
+      13,
+      {
+        getFuelTonnage: 3.276,
+        getWeightCarryingSpace: 0.013,
+        getWeightEngine: 0.75,
+      },
+    ],
+  ] as const)(
+    'measures %s by its parsed type',
+    (name, total, terms, expected) => {
+      const result = capture(fixture(aeroCapital.rows, name).content);
+      expect(result.unavailable).toBeUndefined();
+      expect(Object.keys(result.terms)).toHaveLength(terms);
+      expect(result.terms).toMatchObject(expected);
+      expect(result.total).toBeCloseTo(total, 9);
+      expect(result.roundedTotal).toBe(total);
+    },
+  );
+  it('retains independent terms but withholds totals on an unknown mount', () => {
+    const input = fixture(aeroCapital.rows, 'Scytha A.blk').content;
+    const result = capture(
+      input.replace('CLLRM20:OMNI', 'UnresolvedProbe:OMNI'),
+    );
+    expect(result.unresolved).toContainEqual(
+      expect.stringContaining('UnresolvedProbe'),
+    );
     expect(result.total).toBeUndefined();
+    expect(result.roundedTotal).toBeUndefined();
+    expect(result.terms.getWeightEngine).toBe(16.5);
+    expect(result.terms.getWeightWeapon).toBeUndefined();
   });
 });

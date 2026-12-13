@@ -369,7 +369,14 @@ the row (`unavailable`):
 - Infantry uses computeInfantrySourceConstruction. It measures troopers and
   their specializations, mounts, field equipment and ammunition. The W2
   supplement supplies only the independent reference terms.
-- Aerospace and capital additive weights still require source calculations.
+- For aerospace and capital designs, computeAerospaceConstructionMass uses
+  the BLK type to select the verifier. Fighters, small craft and capital ships
+  have 11, 12 and 18 additive terms respectively. Fixed-wing support uses the
+  13 support-vehicle terms and its own fuel and rounding rules. Incomplete
+  inputs retain the independently measured components and omit both totals.
+  See TestAero.java:1099-1119, TestSmallCraft.java:837-855,
+  TestAdvancedAerospace.java:982-1006 and FixedWingSupport.java:157-200 at
+  MegaMek 48fcb2f64.
 
 Where the local code has only one figure for what Java splits, the report
 compares a declared group against the sum of the Java members present in that

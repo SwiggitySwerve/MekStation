@@ -497,6 +497,7 @@ function massQuantities(weights: LocalWeightFact): ILocalQuantities {
   else
     gaps.weightExact =
       weights.personnel?.gaps?.weightExact ??
+      weights.gaps?.weightTotal ??
       weights.unavailable ??
       (weights.unresolved?.join(', ') || 'no local weight total');
   if (weights.roundedTotal !== undefined)

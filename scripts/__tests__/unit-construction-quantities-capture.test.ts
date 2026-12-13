@@ -167,25 +167,44 @@ describe('Tank: handler fields and the native weight total', () => {
   });
 });
 
-describe('aerospace and capital: handler tonnage and armor points', () => {
-  const rowOf = (name: string) => fixture(aeroCapital.rows, name);
+describe('aerospace and capital verifier quantities', () => {
+  // mm-data 50f7efef source fixtures. TestAero.java:1099-1119,
+  // TestSmallCraft.java:837-855, TestAdvancedAerospace.java:982-1006,
+  // TestEntity.java:993-1003, FixedWingSupport.java:157-200 at 48fcb2f64.
   test.each([
-    ['fighters/TRO3075/Centurion CNT-1A.blk', 600],
-    ['smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk', 500],
-    ['dropships/TRO3067/Clan/Outpost (3070).blk', 500],
-    ['jumpships/3057R/IS/Scout JumpShip (2712).blk', 700],
-    ['warship/3057/IS/Impavido Destroyer (3058).blk', 700],
-    ['spacestation/TRO 3057R/Alliance Space Station (2713).blk', 700],
-  ] as const)('%s', (name, slots) => {
-    const result = fact(blk(rowOf(name)));
-    expect(Number.isFinite(result.values.weightDesign)).toBe(true);
-    expect(result.values.weightDesign).toBeGreaterThan(0);
-    expect(Number.isFinite(result.values.armorPoints)).toBe(true);
-    expect(result.gaps.weightExact).toContain('Aerospace/capital');
-    expect(result.values.criticalSlots).toBe(slots);
-    expect(result.gaps).not.toHaveProperty('criticalSlots');
-    expect(result.gaps.weightRounded).toBeDefined();
-  });
+    ['fighters/TRO3075/Centurion CNT-1A.blk', 600, 30, 32, 96],
+    [
+      'smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk',
+      500,
+      150,
+      171,
+      237,
+    ],
+    ['dropships/TRO3067/Clan/Outpost (3070).blk', 500, 7000, 7000, 1420],
+    ['jumpships/3057R/IS/Scout JumpShip (2712).blk', 700, 90000, 90000, 33],
+    ['warship/3057/IS/Impavido Destroyer (3058).blk', 700, 490000, 490000, 318],
+    [
+      'spacestation/TRO 3057R/Alliance Space Station (2713).blk',
+      700,
+      100000,
+      100000,
+      80,
+    ],
+    ['convfighter/3039u/Boomerang Spotter Plane.blk', 600, 4.999, 4.999, 0],
+  ] as const)(
+    '%s',
+    (name, criticalSlots, weightDesign, weightRounded, armorPoints) => {
+      const result = fact(blk(fixture(aeroCapital.rows, name)));
+      expect(result.values).toEqual({
+        weightDesign,
+        weightRounded,
+        weightExact: expect.closeTo(weightRounded, 9),
+        armorPoints,
+        criticalSlots,
+      });
+      expect(result.gaps).toEqual({});
+    },
+  );
 });
 
 describe('ProtoMech: verifier quantities are per unit', () => {
