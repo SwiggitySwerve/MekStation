@@ -131,6 +131,20 @@ it('owns the support fire-control mass rule after the weapon basis is known', ()
   ).toBe(1.5);
 });
 
+it('withholds a converted variable-weight placeholder without a supported formula', () => {
+  expect(
+    resolveVehicleVariableMass(
+      {
+        id: 'unregistered-variable',
+        special: ['Java variable weight: 1.401298464324817e-45'],
+        weight: 0,
+      },
+      'unregistered-variable',
+      { tonnage: 20, isSupportVehicle: true },
+    ),
+  ).toBeUndefined();
+});
+
 it('preserves fixed mass and reports an unsupported variable formula', () => {
   const context = { tonnage: 20, isSupportVehicle: true };
   expect(

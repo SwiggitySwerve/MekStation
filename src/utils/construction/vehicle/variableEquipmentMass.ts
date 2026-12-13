@@ -4,6 +4,7 @@ import { TechBase, parseTechBase } from '@/types/enums/TechBase';
 import { isInfantrySupportWeapon } from '@/utils/equipment/ammunitionCompatibility';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 
+import { isVariableCatalogWeight } from '../catalogWeight';
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
 import { calculateJumpJetWeight, JumpJetType } from '../movementCalculations';
 import {
@@ -134,8 +135,7 @@ export function resolveVehicleVariableMass(
       : weaponWeight === undefined
         ? item.weight
         : round(weaponWeight / (item.id === 'basic-fire-control' ? 20 : 10));
-  if (!item.special?.includes('Variable weight') && !item.variableEquipmentId)
-    return item.weight;
+  if (!isVariableCatalogWeight(item)) return item.weight;
   return evaluateVehicleMassFormula(item, context);
 }
 

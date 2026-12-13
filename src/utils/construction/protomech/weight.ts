@@ -10,6 +10,7 @@ import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 import type { IHeatLoadMount } from '../vehicle/vehicleHeatLoad';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
+import { isVariableCatalogWeight } from '../catalogWeight';
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { getCatalogHeatNeutralWeaponHeat } from '../vehicle/supportPayload';
 import {
@@ -71,11 +72,7 @@ export function getProtoMountWeight(equipmentId: string): number | undefined {
     entry.weight === undefined ||
     !Number.isFinite(entry.weight) ||
     entry.weight < 0 ||
-    entry.special?.some(
-      (value) =>
-        value === 'Variable weight' ||
-        value.startsWith('Java variable weight:'),
-    )
+    isVariableCatalogWeight(entry)
   )
     return undefined;
   return entry.weight;

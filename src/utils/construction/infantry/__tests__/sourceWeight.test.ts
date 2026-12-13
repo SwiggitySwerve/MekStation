@@ -15,6 +15,26 @@ function parseBlk(content: string): IBlkDocument {
 }
 
 describe('computeInfantrySourceConstruction (pinned MegaMek 48fcb2f64)', () => {
+  // ConvInfantry.java:2052-2067, TestInfantry.java:648-663 and
+  // TAGWeapon.java:55 classify by native WeaponType, independent of BV category.
+  it('includes a native field weapon catalogued as electronics', () => {
+    const result = computeInfantrySourceConstruction({
+      unitType: 'Infantry',
+      type: 'IS Level 3',
+      rawTags: {
+        squad_size: '5',
+        squadn: '2',
+        motion_type: 'Leg',
+        'Field Guns Equipment': ['ISTAG'],
+      },
+    });
+    expect(result).toMatchObject({
+      available: true,
+      terms: { 'fieldWeapon.0': 1 },
+      weightRounded: 2,
+    });
+  });
+
   // BuildingBlock.java:148,184,245–291. Raw tags take precedence over
   // numeric prefixes accepted by the permissive editor parser.
   it('reads mixed-case tags and reports unknown mounts', () => {

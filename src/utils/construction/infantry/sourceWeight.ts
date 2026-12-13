@@ -13,10 +13,12 @@ import {
 } from '@/services/conversion/blkConstructionFields';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
-import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
-import { isVariableCatalogWeight } from '../catalogWeight';
+import {
+  isVariableCatalogWeight,
+  isNativeMegaMekWeaponMount,
+} from '../catalogWeight';
 import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
 import {
   getAmmunitionWeightEntry,
@@ -315,7 +317,8 @@ export function computeInfantrySourceConstruction(
       continue;
     }
     // ConvInfantry.isFieldWeapon (ConvInfantry.java:2066-2068)
-    if (!isFireWeaponCategory(genericEntry.category)) continue;
+    // ConvInfantry.java:2066-2067 tests WeaponType, including TAG.
+    if (!isNativeMegaMekWeaponMount(genericEntry)) continue;
     if (
       genericEntry.weight === undefined ||
       !Number.isFinite(genericEntry.weight) ||

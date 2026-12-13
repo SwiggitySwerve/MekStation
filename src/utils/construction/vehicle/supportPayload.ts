@@ -1,7 +1,10 @@
-﻿import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
+import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { ISupportVehicle } from '@/types/unit/VehicleInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  ISupportVehicle,
+  IVehicleMountedEquipment,
+  TurretType,
+} from '@/types/unit/VehicleInterfaces';
 import {
   getEquipmentEntry,
   type EquipmentCatalogEntry,
@@ -10,6 +13,7 @@ import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalo
 import { getAmmunitionWeightEntry } from '@/utils/construction/equipmentBV/resolution';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 
+import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import { isSmallSupportVehicle } from './engine';
 import { getVehicleHeatNeutralWeaponHeat } from './mountedWeight';
 import {
@@ -62,12 +66,32 @@ export function getCatalogHeatNeutralWeaponHeat(
   });
 }
 
+/** Structural mount subset needed by TestSupportVehicle payload accounting. */
+export type SupportPayloadMountInput = Pick<
+  IVehicleMountedEquipment,
+  'equipmentId' | 'name' | 'isPintleTurretMounted' | 'isSponsonMounted'
+> & {
+  readonly location: string;
+};
+
+/** Structural unit subset shared by ground SupportVehicle and FixedWingSupport. */
+export type SupportPayloadUnitInput = Pick<
+  ISupportVehicle,
+  | 'tonnage'
+  | 'engineType'
+  | 'baseChassisFireConWeight'
+  | 'baseChassisSponsonPintleWeight'
+> & {
+  readonly equipment: readonly SupportPayloadMountInput[];
+  readonly metadata: { readonly year?: number };
+};
+
 /** TestEntity.java:631-667,716-769: sum catalog mount weights by kind.
  * A non-ammunition mount uses the injected registry mass when it has one,
  * otherwise its BV catalog entry's.
  */
 export function computeSupportPayloadWeights(
-  unit: ISupportVehicle,
+  unit: SupportPayloadUnitInput,
   engineWeight: number,
   registryMassOf?: SupportRegistryMass,
 ): {
@@ -117,6 +141,7 @@ export function computeSupportPayloadWeights(
       );
       return {
         ...mount,
+        id: mount.equipmentId,
         ammo,
         weapon: false,
         basis: false,
@@ -128,8 +153,9 @@ export function computeSupportPayloadWeights(
         known: false,
       };
     }
-    // TestEntity.java:716-724,753-769: an artillery ammo category is not a weapon.
-    const weapon = !ammo && isFireWeaponCategory(item.category);
+    // TestEntity.java:716-724,753-769: an artillery ammo category is not a weapon,
+    // while TAGWeapon / C3MasterWeapon subclasses extend WeaponType.
+    const weapon = !ammo && isNativeMegaMekWeaponMount(item);
     if (small && weapon) {
       const weight = smallSupportClipWeight(
         item.id,

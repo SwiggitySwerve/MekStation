@@ -2,7 +2,11 @@
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 
 import { getCatalogHeatNeutralWeaponHeat } from '../../vehicle/supportPayload';
-import { computeProtoWeight, getProtoMinimumWeight } from '../weight';
+import {
+  computeProtoWeight,
+  getProtoMinimumWeight,
+  getProtoMountWeight,
+} from '../weight';
 
 const base = {
   weightPerUnit: 5,
@@ -21,6 +25,13 @@ const base = {
 };
 
 describe('native ProtoMech weight accounting', () => {
+  it('withholds a variable catalog placeholder until its context is supplied', () => {
+    expect(getProtoMountWeight('ISMASC')).toBeUndefined();
+    expect(getProtoMountWeight('Supercharger')).toBeUndefined();
+    expect(getProtoMountWeight('ISTargeting Computer')).toBeUndefined();
+    expect(getProtoMountWeight('TAG')).toBe(1);
+  });
+
   it('includes structure, controls and odd-count Standard armor', () => {
     expect(getProtoMinimumWeight(base)).toBe(1.15);
     expect(getProtoMinimumWeight({ ...base, weightPerUnit: 10 })).toBe(1.9);

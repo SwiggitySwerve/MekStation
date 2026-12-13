@@ -24,7 +24,7 @@ export function roundWeightToNearestKg(tons: number): number {
 }
 
 /**
- * MegaMek 48fcb2f64, RoundWeight.java:55?68,118?121. Remove gram
+ * MegaMek 48fcb2f64, RoundWeight.java:55-68,118-121. Remove gram
  * noise before applying a component ceiling. The final design calculation
  * rounds to kilograms instead and has its own sequence.
  */
