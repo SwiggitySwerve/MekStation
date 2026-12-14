@@ -21,15 +21,13 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
+import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   parseCapitalArmorByArc,
   parseCapitalEquipment,
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
-import {
-  validateJumpShip,
-  calculateJumpShipBV,
-} from './JumpShipUnitHandler.calculations';
+import { validateJumpShip } from './JumpShipUnitHandler.calculations';
 import {
   getBooleanFromRaw,
   parseCrewConfiguration,
@@ -184,7 +182,7 @@ export class JumpShipUnitHandler extends AbstractUnitTypeHandler<IJumpShip> {
   }
 
   protected calculateTypeSpecificBV(unit: IJumpShip): number {
-    return calculateJumpShipBV(unit);
+    return calculateLargeAerospaceHandlerBV(unit);
   }
 }
 

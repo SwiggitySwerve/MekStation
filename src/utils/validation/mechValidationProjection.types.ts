@@ -1,7 +1,11 @@
 /** Public contracts for the pure mech validation projection and its hook adapters. */
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { RulesLevel, Era, TechBase } from '@/types/enums';
-import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type {
+  MechConfiguration,
+  UnitType,
+} from '@/types/unit/BattleMechInterfaces';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type {
   IArmorByLocation,
   ICriticalSlotIssue,
@@ -22,6 +26,8 @@ export interface UnitMetadata {
   rulesLevel: RulesLevel;
   /** Introduction year */
   year: number;
+  /** Positive original build year preserved from native source, when present */
+  originalBuildYear?: number;
   /** Era (derived from year) */
   era: Era;
   /** Extinction year (optional) */
@@ -32,7 +38,20 @@ export interface UnitMetadata {
   battleValue: number;
 }
 
-export interface ArmorValidationData {
+export interface BattleMechArmorValidationContext {
+  /** Purchased/allocated armor tonnage supplied by unit state */
+  readonly armorTonnage?: number;
+  /** Mech configuration (Biped, Quad, Tripod, LAM, QuadVee) */
+  readonly configuration?: MechConfiguration;
+  /** Retained unedited source armor tag (e.g. PATCHWORK, PRIMITIVE, INDUSTRIAL) */
+  readonly sourceArmorType?: string;
+  /** Whether the unit uses patchwork armor */
+  readonly hasPatchworkArmor?: boolean;
+  /** FrankenMek per-location structure donor metadata, when present */
+  readonly frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>;
+}
+
+export interface ArmorValidationData extends BattleMechArmorValidationContext {
   /** Total armor points allocated */
   totalArmorPoints: number;
   /** Maximum armor points allowed */
@@ -40,6 +59,9 @@ export interface ArmorValidationData {
   /** Per-location armor allocation */
   armorByLocation: IArmorByLocation;
 }
+
+export type MechValidatableUnit = IValidatableUnit &
+  BattleMechArmorValidationContext;
 
 export interface EquipmentValidationData {
   /** Per-location critical slot usage */

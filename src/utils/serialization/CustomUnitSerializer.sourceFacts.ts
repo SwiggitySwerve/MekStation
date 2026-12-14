@@ -18,7 +18,12 @@ import { parseNativeWeaponQuirkKey } from './weaponQuirkParsing';
  * editor has no field for these. Every other BattleMech contract key is written
  * or deliberately not carried (CustomUnitSerializer.stateCoverage.test.ts).
  */
-export const SOURCE_ONLY_FACTS = ['quirks', 'weaponQuirks', 'source'] as const;
+export const SOURCE_ONLY_FACTS = [
+  'quirks',
+  'weaponQuirks',
+  'source',
+  'riscHeatSinkOverrideKit',
+] as const;
 
 /** Weapon quirks are kept only where their weapon still sits (see below). */
 export function sourceOnlyFacts(state: UnitState): Record<string, unknown> {
@@ -27,6 +32,8 @@ export function sourceOnlyFacts(state: UnitState): Record<string, unknown> {
     SOURCE_ONLY_FACTS.flatMap((key): [string, unknown][] => {
       const value = source?.[key];
       if (value === undefined) return [];
+      // MegaMek 48fcb2f64 Mek.java:5326-5330 writes only an installed kit.
+      if (key === 'riscHeatSinkOverrideKit' && value !== true) return [];
       if (key !== 'weaponQuirks') return [[key, value]];
       const kept = currentWeaponQuirks(
         state,

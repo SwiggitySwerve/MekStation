@@ -183,6 +183,11 @@ export function deriveHeatSinkState(
   };
 }
 
+/**
+ * Derive editor armor state. `calculateArmorTonnage` restores explicit uniform
+ * `armor.paidTonnage` (including `0`) while deriving patchwork or omitted
+ * tonnage from active allocated points (`TestEntity.java:584-586,1017-1021`).
+ */
 function deriveArmorState(
   serialized: IRawSerializedUnit,
   techBase: TechBase,

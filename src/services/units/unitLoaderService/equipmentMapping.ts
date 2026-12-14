@@ -22,11 +22,29 @@ import {
   type ICriticalSlotEquipmentResult,
   type CriticalSlotSystemContext,
 } from './criticalSlotEquipment';
-import { resolveEquipmentId } from './equipmentResolution';
+import {
+  getMountedEquipmentSourceToken,
+  parseCriticalSlotToken,
+  resolveEquipmentId,
+} from './equipmentResolution';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import { createSourceMountIdAllocator } from './mountInstanceId';
 
 type UnitCriticalSlots = Readonly<Record<string, ReadonlyArray<string | null>>>;
+
+export interface IMapEquipmentOptions {
+  /**
+   * Skip unresolved summary-only entries (`slots === undefined` with a
+   * location) when mapping a native MTF document with critical slots
+   * (`MtfFile.java:803-810,1883-1885` skips the `Weapons:` summary section).
+   */
+  readonly ignoreUnresolvedSummary?: boolean;
+}
+
+export interface IMapEquipmentResult extends ICriticalSlotEquipmentResult {
+  /** Unresolved non-summary equipment IDs that fell back to placeholders. */
+  readonly unresolvedEquipmentIds?: readonly string[];
+}
 
 /**
  * Map equipment array to IMountedEquipmentInstance array
@@ -41,13 +59,17 @@ export function mapEquipmentWithDiagnostics(
   tonnage?: number,
   isOmni = false,
   systems?: CriticalSlotSystemContext,
-): ICriticalSlotEquipmentResult {
+  options?: IMapEquipmentOptions,
+): IMapEquipmentResult {
   const serialized = equipment ?? [];
 
   const nextMountId = createSourceMountIdAllocator();
-  const mapped = serialized.map((item) => {
+  const keptSerialized: ISerializedEquipmentInput[] = [];
+  const mapped: IMountedEquipmentInstance[] = [];
+  const unresolvedEquipmentIds: string[] = [];
+
+  for (const item of serialized) {
     const location = mapMechLocation(item.location);
-    const instanceId = nextMountId(location, item.id);
     const locationCriticalSlots = getCriticalSlotsForLocation(
       unitCriticalSlots,
       location,
@@ -64,27 +86,64 @@ export function mapEquipmentWithDiagnostics(
     );
 
     if (equipmentDef) {
+      const instanceId = nextMountId(location, item.id);
       // Log if we resolved through normalization/aliasing
       if (resolvedId !== item.id) {
         logger.debug(`Equipment ID resolved: "${item.id}" -> "${resolvedId}"`);
       }
 
-      return {
+      keptSerialized.push(item);
+      const mount = mountedDefinitionFields(equipmentDef);
+      // Some saves omit facing on an already placed mount. Only its own
+      // matching cells can recover it (MtfFile.java:1014-1021,1052 at
+      // 48fcb2f64). An unplaced summary gets its facing during placement.
+      const isRearMounted =
+        item.isRearMounted ??
+        (mount.category !== EquipmentCategory.AMMUNITION &&
+          mount.criticalSlots > 0 &&
+          item.slots?.some((slot) => {
+            const cell = locationCriticalSlots?.[slot];
+            return (
+              cell &&
+              parseCriticalSlotToken(cell).isRearMounted &&
+              getMountedEquipmentSourceToken(
+                mount,
+                cell,
+                unitTechBase,
+                unitTechBaseMode,
+              )
+            );
+          }) === true);
+      mapped.push({
         instanceId,
-        ...mountedDefinitionFields(equipmentDef),
+        ...mount,
         location,
         slots: item.slots ? [...item.slots] : undefined,
-        isRearMounted: item.isRearMounted ?? false,
+        isRearMounted,
         linkedAmmoId: item.linkedAmmo,
         isRemovable: item.isRemovable ?? true,
         isOmniPodMounted: item.isOmniPodMounted ?? false,
-      };
+      });
+    } else if (
+      options?.ignoreUnresolvedSummary &&
+      unitCriticalSlots !== undefined &&
+      item.slots === undefined &&
+      location !== undefined
+    ) {
+      // MtfFile.java:803-810,1883-1885 skips the Weapons: summary section;
+      // critical slots and nocrit: are the authoritative mount/failure sites.
+      logger.debug(
+        `Skipping unresolved MTF Weapons summary entry: ${item.id} (tried: ${resolvedId})`,
+      );
     } else {
+      const instanceId = nextMountId(location, item.id);
       // Not found - create placeholder with unknown equipment
       logger.warn(
         `Equipment not found in database: ${item.id} (tried: ${resolvedId})`,
       );
-      return {
+      keptSerialized.push(item);
+      unresolvedEquipmentIds.push(item.id);
+      mapped.push({
         instanceId,
         equipmentId: item.id,
         name: item.id, // Use ID as name fallback
@@ -99,21 +158,24 @@ export function mapEquipmentWithDiagnostics(
         linkedAmmoId: item.linkedAmmo,
         isRemovable: item.isRemovable ?? true,
         isOmniPodMounted: item.isOmniPodMounted ?? false,
-      };
+      });
     }
-  });
+  }
 
-  return restoreCriticalSlotEquipmentWithDiagnostics(
-    serialized,
+  const restored = restoreCriticalSlotEquipmentWithDiagnostics(
+    keptSerialized,
     mapped.map((item) => sizeRoboticControl(item, tonnage)),
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
     tonnage,
-    !summaryReliesOnCells(serialized),
+    !summaryReliesOnCells(keptSerialized),
     isOmni,
     systems,
   );
+  return unresolvedEquipmentIds.length > 0
+    ? { ...restored, unresolvedEquipmentIds }
+    : restored;
 }
 
 /**

@@ -1,6 +1,5 @@
 import {
   ArmorTypeEnum,
-  HeatSinkType,
   MechLocation,
   IArmorAllocation,
 } from '@/types/construction';
@@ -10,8 +9,8 @@ import {
   IHeatSinkConfiguration,
 } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { calculateArmorWeight } from '@/utils/construction/armorCalculations/weight';
-import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
+
+import { computeSerializedUnitWeight } from './UnitFactoryService.weight';
 
 const STRUCTURE_POINT_KEY_BY_LOCATION: Partial<
   Record<MechLocation, 'HEAD' | 'CT' | 'TORSO' | 'ARM' | 'LEG'>
@@ -160,39 +159,5 @@ export function calculateTotalWeight(
   heatSinks: IHeatSinkConfiguration,
   armorType: ArmorTypeEnum,
 ): number {
-  let weight = 0;
-
-  weight += data.tonnage * 0.1;
-
-  const engineWeight = calculateEngineWeight(engine.rating, engine.type);
-  weight += engineWeight;
-
-  weight += gyro.weight;
-
-  weight += 3;
-
-  weight +=
-    heatSinks.external * (heatSinks.type === HeatSinkType.SINGLE ? 1 : 1);
-
-  let totalArmor = 0;
-  for (const val of Object.values(data.armor.allocation)) {
-    if (typeof val === 'number') {
-      totalArmor += val;
-    } else if (
-      typeof val === 'object' &&
-      val !== null &&
-      'front' in val &&
-      'rear' in val
-    ) {
-      totalArmor += val.front + val.rear;
-    }
-  }
-  weight += calculateArmorWeight(totalArmor, armorType);
-
-  if (data.movement.jump > 0) {
-    const jjWeight = data.tonnage <= 55 ? 0.5 : data.tonnage <= 85 ? 1 : 2;
-    weight += data.movement.jump * jjWeight;
-  }
-
-  return Math.round(weight * 2) / 2;
+  return computeSerializedUnitWeight(data, engine, gyro, heatSinks, armorType);
 }

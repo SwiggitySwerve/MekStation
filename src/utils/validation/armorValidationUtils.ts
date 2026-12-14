@@ -7,6 +7,8 @@
  * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -14,7 +16,10 @@ import {
   IArmorLocationEntry,
 } from '@/types/validation/UnitValidationInterfaces';
 import { ARMOR_RATIOS } from '@/utils/armor/armorRatios';
-import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
+import {
+  getMaxArmorForLocation,
+  type IBattleMechArmorLimitOptions,
+} from '@/utils/construction/armorCalculations';
 
 /**
  * Armor allocation interface (per-location armor points)
@@ -52,8 +57,13 @@ function addLocation(
   locationKey: MechLocation | string,
   current: number,
   tonnage: number,
+  limitOptions?: IBattleMechArmorLimitOptions,
 ): void {
-  const max = getMaxArmorForLocation(tonnage, locationKey as string);
+  const max = getMaxArmorForLocation(
+    tonnage,
+    locationKey as string,
+    limitOptions,
+  );
   armorByLocation[key] = { current, max, displayName };
 }
 
@@ -68,8 +78,13 @@ function addFrontTorsoLocation(
   torsoLocationKey: string,
   current: number,
   tonnage: number,
+  limitOptions?: IBattleMechArmorLimitOptions,
 ): void {
-  const totalTorsoMax = getMaxArmorForLocation(tonnage, torsoLocationKey);
+  const totalTorsoMax = getMaxArmorForLocation(
+    tonnage,
+    torsoLocationKey,
+    limitOptions,
+  );
   const expectedFrontMax = Math.round(totalTorsoMax * FRONT_ARMOR_RATIO);
   armorByLocation[key] = { current, max: expectedFrontMax, displayName };
 }
@@ -85,8 +100,13 @@ function addRearTorsoLocation(
   torsoLocationKey: string,
   current: number,
   tonnage: number,
+  limitOptions?: IBattleMechArmorLimitOptions,
 ): void {
-  const totalTorsoMax = getMaxArmorForLocation(tonnage, torsoLocationKey);
+  const totalTorsoMax = getMaxArmorForLocation(
+    tonnage,
+    torsoLocationKey,
+    limitOptions,
+  );
   const expectedRearMax = Math.round(totalTorsoMax * REAR_ARMOR_RATIO);
   armorByLocation[key] = { current, max: expectedRearMax, displayName };
 }
@@ -228,6 +248,7 @@ function applyArmorSpec(
   allocation: IArmorAllocationInput,
   tonnage: number,
   spec: ArmorLocationSpec,
+  limitOptions?: IBattleMechArmorLimitOptions,
 ): void {
   const current = allocation[spec.allocationKey] || 0;
 
@@ -239,6 +260,7 @@ function applyArmorSpec(
       spec.locationKey,
       current,
       tonnage,
+      limitOptions,
     );
     return;
   }
@@ -251,6 +273,7 @@ function applyArmorSpec(
       spec.locationKey,
       current,
       tonnage,
+      limitOptions,
     );
     return;
   }
@@ -262,6 +285,7 @@ function applyArmorSpec(
     spec.locationKey,
     current,
     tonnage,
+    limitOptions,
   );
 }
 
@@ -272,20 +296,26 @@ function applyArmorSpec(
  * @param allocation - Current armor allocation from unit state
  * @param tonnage - Unit tonnage for calculating max armor
  * @param configuration - Mech configuration type
+ * @param frankenStructure - Optional FrankenMek donor tonnage metadata
  * @returns Per-location armor data for validation
  */
 export function buildArmorByLocation(
   allocation: IArmorAllocationInput,
   tonnage: number,
   configuration?: MechConfiguration,
+  frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>,
 ): IArmorByLocation {
   const armorByLocation: IArmorByLocation = {};
+  const limitOptions: IBattleMechArmorLimitOptions = {
+    configuration,
+    frankenStructure,
+  };
 
   for (const spec of [
     ...UNIVERSAL_ARMOR_SPECS,
     ...getLimbSpecs(configuration),
   ]) {
-    applyArmorSpec(armorByLocation, allocation, tonnage, spec);
+    applyArmorSpec(armorByLocation, allocation, tonnage, spec, limitOptions);
   }
 
   return armorByLocation;

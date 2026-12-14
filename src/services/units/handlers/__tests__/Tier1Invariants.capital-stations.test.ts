@@ -55,11 +55,13 @@ function assertBVInvariants(bv: number, label: string): void {
 }
 
 // ============================================================================
-// VehicleUnitHandler — invariants
+// SpaceStationUnitHandler — capital ship, MegaMek JumpShipBVCalculator (0.7)
 // ============================================================================
 //
-// Formula (calculateTypeSpecificBV):
-//   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
+// Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
+//   JumpShipBVCalculator.java:94-139
+//   defensiveBV = (armorPts * 25 + SI * 20) * 0.7
+//   offensiveSpeedFactorMP = 0 (speedFactor = 0.44)
 //
 
 describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
@@ -114,31 +116,27 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'SpaceStation');
   });
 
-  it('without bays, BV matches armor + SI + collars formula exactly', () => {
-    // Strip transporters so transportBays sum is 0.
-    // bv = armor*2 + SI*25 + collars*40
-    //    = 420*2 + 50*25 + 6*40
-    //    = 840 + 1250 + 240 = 2330
+  it('unarmed station BV matches MegaMek defensive formula ((armor*25 + SI*20) * 0.7)', () => {
+    // defensive = (420*25 + 50*20) * 0.7 = (10500 + 1000) * 0.7 = 8050
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };
     const result = handler.parse(docNoBays);
     expect(result.success).toBe(true);
-    expect(handler.calculateBV(result.data!.unit)).toBe(2330);
+    expect(handler.calculateBV(result.data!.unit)).toBe(8050);
   });
 
-  it('SI contributes exactly 25 BV per point', () => {
+  it('SI contributes 20 * 0.7 (14) defensive BV per point', () => {
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };
     const lowSI = handler.parse({ ...docNoBays, structuralIntegrity: 50 });
     const hiSI = handler.parse({ ...docNoBays, structuralIntegrity: 75 });
     const diff =
       handler.calculateBV(hiSI.data!.unit) -
       handler.calculateBV(lowSI.data!.unit);
-    expect(diff).toBe((75 - 50) * 25);
+    expect(diff).toBe((75 - 50) * 20 * 0.7);
   });
 
-  it('docking collars contribute exactly 40 BV each (lower than JumpShip 50)', () => {
-    // Capital BV per collar diverges between JumpShip (50) and Station (40).
-    // This invariant ensures we don't accidentally unify them in a refactor.
+  it('non-combat bays and docking collars do not change BV, while mounted weapons scale by MP=0 speed factor (0.44)', () => {
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };
+    const withBays = handler.parse(makeDoc());
     const c3 = handler.parse({
       ...docNoBays,
       rawTags: { ...docNoBays.rawTags, dockingcollars: '3' },
@@ -147,9 +145,21 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
       ...docNoBays,
       rawTags: { ...docNoBays.rawTags, dockingcollars: '6' },
     });
-    expect(
-      handler.calculateBV(c6.data!.unit) - handler.calculateBV(c3.data!.unit),
-    ).toBe((6 - 3) * 40);
+    expect(handler.calculateBV(withBays.data!.unit)).toBe(8050);
+    expect(handler.calculateBV(c6.data!.unit)).toBe(
+      handler.calculateBV(c3.data!.unit),
+    );
+
+    // ISLargeLaser BV = 123; SpaceStation offensive speed factor for MP=0 is 0.44
+    // total = round(8050 + 123 * 0.44) = round(8104.12) = 8104
+    const armed = handler.parse({
+      ...docNoBays,
+      equipmentByLocation: {
+        'Nose Equipment': ['ISLargeLaser'],
+      },
+    });
+    expect(armed.success).toBe(true);
+    expect(handler.calculateBV(armed.data!.unit)).toBe(8104);
   });
 
   it('weight equals declared tonnage (no internal weight calc)', () => {
@@ -173,12 +183,13 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
 });
 
 // ============================================================================
-// WarShipUnitHandler — capital ship, BV-load-bearing
+// WarShipUnitHandler — capital ship, MegaMek WarShipBVCalculator (0.8)
 // ============================================================================
 //
-// Formula (calculateWarShipBV):
-//   base = armor*5 + SI*50 + 500 + (LFBattery ? 200 : 0) + sum(bay.cap*10)
-//   bv = round(base * (1 + safeThrust*0.05))
+// Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
+//   WarShipBVCalculator.java:80-160
+//   defensiveBV = (armorPts * 25 + SI * 20) * 0.8
+//   offensiveBV = arc-weighted weapon BV * speedFactor(safeThrust)
 //
 
 describe('WarShipUnitHandler Tier 1 Invariants', () => {
@@ -230,18 +241,16 @@ describe('WarShipUnitHandler Tier 1 Invariants', () => {
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'WarShip');
   });
 
-  it('without bays, BV matches armor + SI + 500 + LFB + thrust formula exactly', () => {
-    // No transporters, lfbattery=true, thrust=2
-    // base = 3200*5 + 75*50 + 500 + 200 = 16000 + 3750 + 500 + 200 = 20450
-    // mod = 1 + 2*0.05 = 1.10
-    // bv = round(20450 * 1.10) = round(22495) = 22495
+  it('unarmed WarShip BV matches MegaMek defensive formula ((armor*25 + SI*20) * 0.8)', () => {
+    // defensive = (3200*25 + 75*20) * 0.8 = (80000 + 1500) * 0.8 = 65200
     const result = handler.parse({ ...makeDoc(), transporters: [] });
     expect(result.success).toBe(true);
-    expect(handler.calculateBV(result.data!.unit)).toBe(22495);
+    expect(handler.calculateBV(result.data!.unit)).toBe(65200);
   });
 
-  it('LF battery contributes exactly 200 BV before thrust modifier', () => {
+  it('LF battery and transport bays do not add combat BV on an unarmed hull', () => {
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };
+    const withBays = handler.parse(makeDoc());
     const noLF = handler.parse({
       ...docNoBays,
       rawTags: { ...docNoBays.rawTags, lfbattery: 'false' },
@@ -250,52 +259,75 @@ describe('WarShipUnitHandler Tier 1 Invariants', () => {
       ...docNoBays,
       rawTags: { ...docNoBays.rawTags, lfbattery: 'true' },
     });
-    // Diff = 200 * thrustMod (1.10 with safeThrust=2). Must round to 220.
-    expect(
-      handler.calculateBV(withLF.data!.unit) -
-        handler.calculateBV(noLF.data!.unit),
-    ).toBe(Math.round(200 * 1.1));
+    expect(handler.calculateBV(withBays.data!.unit)).toBe(65200);
+    expect(handler.calculateBV(withLF.data!.unit)).toBe(
+      handler.calculateBV(noLF.data!.unit),
+    );
   });
 
-  it('thrust modifier scales BV by 5% per safeThrust point', () => {
+  it('safeThrust scales offensive BV on armed WarShips and leaves unarmed defensive BV unchanged', () => {
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };
-    const t2 = handler.parse({ ...docNoBays, safeThrust: 2 });
-    const t4 = handler.parse({ ...docNoBays, safeThrust: 4 });
-    const bv2 = handler.calculateBV(t2.data!.unit);
-    const bv4 = handler.calculateBV(t4.data!.unit);
-    // base*(1.10) -> base*(1.20). Ratio = 1.20/1.10 ≈ 1.0909
-    expect(bv4).toBe(Math.round((bv2 / 1.1) * 1.2));
+    const unarmed2 = handler.parse({ ...docNoBays, safeThrust: 2 });
+    const unarmed4 = handler.parse({ ...docNoBays, safeThrust: 4 });
+    expect(handler.calculateBV(unarmed2.data!.unit)).toBe(65200);
+    expect(handler.calculateBV(unarmed4.data!.unit)).toBe(65200);
+
+    const armedBase: IBlkDocument = {
+      ...docNoBays,
+      equipmentByLocation: {
+        'Nose Equipment': ['Naval Laser 55'],
+      },
+    };
+    const armed2 = handler.parse({ ...armedBase, safeThrust: 2 });
+    const armed4 = handler.parse({ ...armedBase, safeThrust: 4 });
+    const bv2 = handler.calculateBV(armed2.data!.unit);
+    const bv4 = handler.calculateBV(armed4.data!.unit);
+    expect(bv2).toBeGreaterThan(65200);
+    expect(bv4).toBeGreaterThan(bv2);
   });
 
   it('weight equals declared tonnage', () => {
     const result = handler.parse(makeDoc());
     expect(handler.calculateWeight(result.data!.unit)).toBe(1400000);
   });
-
-  it('LF battery raises BV', () => {
-    const noLF = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, lfbattery: 'false' } }),
-    );
-    const withLF = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, lfbattery: 'true' } }),
-    );
-    expect(handler.calculateBV(withLF.data!.unit)).toBeGreaterThan(
-      handler.calculateBV(noLF.data!.unit),
-    );
-  });
 });
 
 // ============================================================================
-// Cross-handler invariant: BV scales with tier
+// Cross-handler invariant: MegaMek capital type modifiers
 // ============================================================================
 //
-// A WarShip's per-armor-point BV (5x) > Station's per-armor-point BV (2x).
-// A JumpShip's K-F drive contribution (kfRating*100) is huge relative to its
-// armor (135 * 2 = 270). This block locks the relative ordering between
-// capital ship classes so a hot-fix can't accidentally regress the hierarchy.
+// Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
+//   WarShip (0.80) > JumpShip (0.75) > SpaceStation (0.70)
 //
 
 describe('Capital ship BV class hierarchy', () => {
+  function makeWarShip(): IBlkDocument {
+    return {
+      blockVersion: 1,
+      version: 'MAM0',
+      unitType: 'WarShip',
+      mappedUnitType: UnitType.WARSHIP,
+      name: 'Test WarShip',
+      model: '',
+      year: 2700,
+      type: 'IS Level 2',
+      tonnage: 100000,
+      safeThrust: 2,
+      structuralIntegrity: 30,
+      fuel: 5000,
+      heatsinks: 50,
+      sinkType: 0,
+      engineType: 0,
+      armorType: 0,
+      armor: [20, 20, 20, 20, 20, 20], // 120 total
+      crew: 20,
+      equipmentByLocation: {},
+      rawTags: {
+        kfdrivetype: 'standard',
+      },
+    };
+  }
+
   function makeJumpShip(): IBlkDocument {
     return {
       blockVersion: 1,
@@ -354,18 +386,25 @@ describe('Capital ship BV class hierarchy', () => {
     };
   }
 
-  it('JumpShip BV > equivalent Station BV due to K-F drive contribution', () => {
-    // JumpShip: 120*2 + 30*30 + 10*100 + 2*50 = 240 + 900 + 1000 + 100 = 2240
-    // Station:  120*2 + 30*25 + 2*40              = 240 + 750 + 80         = 1070
+  it('orders WarShip (0.80) > JumpShip (0.75) > SpaceStation (0.70) on identical armor and SI', () => {
+    // Base defensive = 120*25 + 30*20 = 3600
+    // WarShip:      3600 * 0.80 = 2880
+    // JumpShip:     3600 * 0.75 = 2700
+    // SpaceStation: 3600 * 0.70 = 2520
+    const ws = createWarShipHandler().parse(makeWarShip());
     const js = createJumpShipHandler().parse(makeJumpShip());
     const ss = createSpaceStationHandler().parse(makeStation());
+    expect(ws.success).toBe(true);
     expect(js.success).toBe(true);
     expect(ss.success).toBe(true);
 
+    const wsBV = createWarShipHandler().calculateBV(ws.data!.unit);
     const jsBV = createJumpShipHandler().calculateBV(js.data!.unit);
     const ssBV = createSpaceStationHandler().calculateBV(ss.data!.unit);
-    expect(jsBV).toBe(2240);
-    expect(ssBV).toBe(1070);
+    expect(wsBV).toBe(2880);
+    expect(jsBV).toBe(2700);
+    expect(ssBV).toBe(2520);
+    expect(wsBV).toBeGreaterThan(jsBV);
     expect(jsBV).toBeGreaterThan(ssBV);
   });
 });

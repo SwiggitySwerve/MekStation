@@ -62,6 +62,8 @@ export interface IRawSerializedUnit {
   readonly structure?: ISerializedStructure;
   readonly armor?: {
     readonly type: string;
+    /** Optional editor paid armor tonnage (finite nonnegative tons, no default) on uniform saves. */
+    readonly paidTonnage?: ISerializedArmor['paidTonnage'];
     /** Source-only Patchwork identity, retained by the existing contract parser. */
     readonly typeByLocation?: ISerializedArmor['typeByLocation'];
     readonly techBaseByLocation?: ISerializedArmor['techBaseByLocation'];
@@ -92,6 +94,8 @@ export interface IRawSerializedUnit {
   /** Originating definition retained across draft and library round trips. */
   readonly sourceDefinition?: IUnitDefinitionReference;
   readonly clanName?: string;
+  /** MTF heat sink kit header, retained through edits and independent copies. */
+  readonly riscHeatSinkOverrideKit?: boolean;
   /** Mixed Tech per-component selections, keyed by TechBaseComponent. */
   readonly componentTechBases?: Readonly<
     Partial<Record<string, 'INNER_SPHERE' | 'CLAN'>>

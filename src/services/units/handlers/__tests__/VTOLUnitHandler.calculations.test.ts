@@ -39,12 +39,21 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('calculateWeight', () => {
-    it('rejects incomplete total weight without failing source parsing', () => {
+    it('rejects incomplete total weight without failing source parsing when equipment is unresolved', () => {
       const result = handler.parse(createMockBlkDocument());
       expect(result.success).toBe(true);
       expect(() => handler.calculateWeight(result.data!.unit)).toThrow(
         /weight is incomplete/,
       );
+    });
+
+    it('calculates exact complete weight for an empty-equipment VTOL', () => {
+      // 21 t VTOL, cruiseMP 10 -> Fusion 70 (3.0 t) + structure 2.5 + controls 1.5 + lift 2.5 + armor 3.0 (46 pts) = 12.5 t
+      const result = handler.parse(
+        createMockBlkDocument({ equipmentByLocation: {} }),
+      );
+      expect(result.success).toBe(true);
+      expect(handler.calculateWeight(result.data!.unit)).toBe(12.5);
     });
   });
 

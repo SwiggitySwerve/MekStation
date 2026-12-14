@@ -54,7 +54,9 @@ it('does not compare computed BA mass to an absent fixed Tonnage tag', () => {
   const parsed = handler.parse(document.data.document);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
   const unit = parsed.data.unit;
-  expect(unit.tonnage).toBe(0);
+  expect(document.data.document.tonnage).toBe(0);
+  // BLKBattleArmorFile.java:90 sets squad transport weight to squadSize (4 t).
+  expect(unit.tonnage).toBe(4);
   expect(
     handler.validate({ ...unit, totalWeight: handler.calculateWeight(unit) })
       .isValid,

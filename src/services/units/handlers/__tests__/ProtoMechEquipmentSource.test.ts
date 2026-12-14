@@ -148,7 +148,13 @@ describe('ProtoMek equipment source data flow', () => {
     expect(hydrated.getState().equipment).toEqual(unit.equipment);
     expect(localStorage.getItem(`megamek-protomech-${id}`)).toBe(saved);
     hydrated.getState().setJumpMP(2);
-    expect(hydrated.getState().equipment).toEqual(unit.equipment);
+    expect(hydrated.getState().equipment).toEqual([
+      ...unit.equipment,
+      expect.objectContaining({
+        equipmentId: 'ProtoMechJumpJet',
+        sourceRow: null,
+      }),
+    ]);
   });
 
   it('retains raw equipment on BLK reload while edited names remain authoritative', () => {

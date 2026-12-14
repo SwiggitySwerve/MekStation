@@ -33,6 +33,10 @@ const MECH_STATE_SAVE_COVERAGE: {
   unrecoveredCriticalSlots: {
     notSaved: 'Loader-owned loss notice, rebuilt from the cells on every load.',
   },
+  failedEquipment: {
+    notSaved:
+      'Loader-owned failed-equipment diagnostics, rebuilt from source cells/nocrit on every load.',
+  },
   armActuators: { savedAs: ['criticalSlots'] },
   id: { notSaved: 'Editor instance id; the save identity supplies the id.' },
   name: { notSaved: 'Display name derived from chassis and model.' },
@@ -48,6 +52,7 @@ const MECH_STATE_SAVE_COVERAGE: {
   fluff: { savedAs: ['fluff'] },
   crewSeats: { savedAs: ['crewSeats'] },
   year: { savedAs: ['year'] },
+  originalBuildYear: { savedAs: ['originalBuildYear'] },
   rulesLevel: { savedAs: ['rulesLevel'] },
   tonnage: { savedAs: ['tonnage'] },
   techBase: { notSaved: 'Derived on load from the saved tech base mode.' },
@@ -76,9 +81,7 @@ const MECH_STATE_SAVE_COVERAGE: {
   heatSinkType: { savedAs: ['heatSinks'] },
   heatSinkCount: { savedAs: ['heatSinks'] },
   armorType: { savedAs: ['armor'] },
-  armorTonnage: {
-    notSaved: 'Derived on load from the armor type and allocation.',
-  },
+  armorTonnage: { savedAs: ['armor'] },
   armorAllocation: { savedAs: ['armor'] },
   enhancement: { savedAs: ['movement'] },
   jumpMP: { savedAs: ['movement'] },
@@ -99,6 +102,7 @@ function fullState(): Required<UnitState> {
   });
   return {
     ...base,
+    originalBuildYear: 3051,
     bvContext: {
       source: {
         id: 'coverage-source',
@@ -117,6 +121,7 @@ function fullState(): Required<UnitState> {
       },
     },
     unrecoveredCriticalSlots: [],
+    failedEquipment: [],
     armActuators: {
       [MechLocation.LEFT_ARM]: { lowerArm: true, hand: false },
     },
@@ -246,6 +251,7 @@ const NOT_CARRIED_BY_MECH_WRITER: Readonly<Record<string, string>> = {
   fuel: 'Support vehicle tons or aerospace points.',
   fuelType: 'Support vehicle fuel type.',
   isTrailer: 'Vehicle trailer flag.',
+  hasNoControlSystems: 'Vehicle trailer no-control-systems flag.',
   clanEngine: 'Derived from the engine type the writer owns.',
   structuralTechRating: 'BLK rating derived from the written structure.',
   engineTechRating: 'BLK rating derived from the written engine.',

@@ -51,6 +51,8 @@ export interface IEditableMech {
 
   // Armor
   readonly armorType: ArmorTypeEnum | string;
+  /** Paid tons for uniform armor. Older callers may supply only the allocation. */
+  readonly armorTonnage?: number;
   readonly armorAllocation: IArmorAllocation;
 
   // Heat Sinks

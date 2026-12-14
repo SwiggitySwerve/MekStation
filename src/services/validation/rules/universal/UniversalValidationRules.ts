@@ -15,6 +15,7 @@ export { RulesLevelCompliance } from './RulesLevelCompliance';
 export { ArmorAllocationValidation } from './ArmorAllocationValidation';
 export { WeightOverflowValidation } from './WeightOverflowValidation';
 export { CriticalSlotOverflowValidation } from './CriticalSlotOverflowValidation';
+export { FailedEquipmentValidation } from './FailedEquipmentValidation';
 
 import { ArmorAllocationValidation } from './ArmorAllocationValidation';
 import { BattleValueNonNegative } from './BattleValueNonNegative';
@@ -23,6 +24,7 @@ import { CriticalSlotOverflowValidation } from './CriticalSlotOverflowValidation
 import { EntityIdRequired } from './EntityIdRequired';
 import { EntityNameRequired } from './EntityNameRequired';
 import { EraAvailability } from './EraAvailability';
+import { FailedEquipmentValidation } from './FailedEquipmentValidation';
 import { IntroductionYearValid } from './IntroductionYearValid';
 import { RulesLevelCompliance } from './RulesLevelCompliance';
 import { RulesLevelRequired } from './RulesLevelRequired';
@@ -49,6 +51,7 @@ export const UNIVERSAL_VALIDATION_RULES: readonly IUnitValidationRuleDefinition[
     ArmorAllocationValidation,
     WeightOverflowValidation,
     CriticalSlotOverflowValidation,
+    FailedEquipmentValidation,
   ];
 
 export const ArmorAllocationWarning = ArmorAllocationValidation;

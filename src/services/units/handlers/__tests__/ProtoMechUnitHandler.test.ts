@@ -277,13 +277,45 @@ describe('ProtoMechUnitHandler', () => {
   });
 
   describe('calculations', () => {
-    it('should calculate weight', () => {
-      const doc = createMockBlkDocument();
+    it('should calculate single-unit construction weight via computeProtoWeight, independent of pointSize', () => {
+      const doc = createMockBlkDocument({
+        equipmentByLocation: {
+          'Torso Equipment': ['CLERSmallLaser'],
+          'Main Gun Equipment': ['CLSRM2'],
+        },
+      });
       const result = handler.parse(doc);
       expect(result.success).toBe(true);
+      const unit = result.data!.unit;
 
-      const weight = handler.calculateWeight(result.data!.unit);
-      expect(weight).toBe(25); // 5 tons * 5 point size
+      // Single-unit mass (TestProtoMek.java:170-173), not 5 * pointSize (25 t) or bay cost (10 t / 50 t).
+      expect(handler.calculateWeight(unit)).toBe(4.4);
+      expect(handler.calculateWeight({ ...unit, pointSize: 1 })).toBe(4.4);
+      expect(handler.calculateWeight({ ...unit, pointSize: 3 })).toBe(4.4);
+      expect(handler.calculateWeight({ ...unit, pointSize: Number.NaN })).toBe(
+        4.4,
+      );
+    });
+
+    it('should fail closed when ProtoMech construction mass is unavailable', () => {
+      const doc = createMockBlkDocument({
+        equipmentByLocation: {
+          'Torso Equipment': ['BogusProtoLaser'],
+          'Main Gun Equipment': ['CLSRM2'],
+        },
+      });
+      const result = handler.parse(doc);
+      expect(result.success).toBe(true);
+      const unit = result.data!.unit;
+
+      expect(() => handler.calculateWeight(unit)).toThrow(
+        'Construction weight unavailable: BogusProtoLaser',
+      );
+      expect(() =>
+        handler.calculateWeight({ ...unit, engineRating: 501 }),
+      ).toThrow(
+        'Construction weight unavailable: Unsupported armor or engine mass',
+      );
     });
 
     it('should calculate BV', () => {
@@ -313,6 +345,7 @@ describe('native ProtoMech source weight verdicts', () => {
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const unit = parsed.data.unit;
     expect(computeProtoWeight(unit).total).toBe(reference.total);
+    expect(handler.calculateWeight(unit)).toBe(reference.total);
     const validity = handler.validate(unit);
     expect(
       !validity.errors.some((message) => message.startsWith('Weight:')),

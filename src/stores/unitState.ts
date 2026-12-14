@@ -149,6 +149,8 @@ export interface UnitState {
   readonly bvContext?: IMechBVContext;
   /** Loader-owned loss notice; excluded from design, replay and edit fingerprints. */
   readonly unrecoveredCriticalSlots?: readonly IUnrecoveredCriticalSlot[];
+  /** Loader-owned source equipment names that failed identity resolution (MtfFile.java:1193,1239; Entity.java:710). */
+  readonly failedEquipment?: readonly string[];
   /** Optional actuators omitted by the source design; absence keeps standard arms. */
   armActuators?: ArmActuatorConfig;
   // =========================================================================
@@ -189,6 +191,9 @@ export interface UnitState {
 
   /** Introduction year */
   year: number;
+
+  /** Positive original build year preserved from native source (`original era:`, MtfFile.java:335-341; Entity.java:351,17917-17926). */
+  readonly originalBuildYear?: number;
 
   /** Rules level for filtering available equipment */
   rulesLevel: RulesLevel;

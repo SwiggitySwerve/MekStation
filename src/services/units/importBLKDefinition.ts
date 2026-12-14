@@ -1,14 +1,28 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type {
+  IAerospace,
+  IConventionalFighter,
+  ISmallCraft,
+} from '@/types/unit/AerospaceInterfaces';
 import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
+import type {
+  IBattleArmor,
+  IInfantry,
+  IProtoMech,
+} from '@/types/unit/PersonnelInterfaces';
+import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
+import type {
+  ISupportVehicle,
+  IVehicle,
+  IVTOL,
+} from '@/types/unit/VehicleInterfaces';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
+import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import armorCodes from '@/types/formats/blk-armor-codes.json';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { resolveBlkAerospaceHeatSinkType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { battleArmorArmManipulators } from '@/utils/construction/battlearmor/manipulators';
 
 import type { importMTFDefinition } from './importMTFDefinition';
@@ -23,11 +37,77 @@ import { createSmallCraftHandler } from './handlers/SmallCraftUnitHandler';
 import { createSupportVehicleHandler } from './handlers/SupportVehicleUnitHandler';
 import { createVehicleHandler } from './handlers/VehicleUnitHandler';
 import { createVTOLHandler } from './handlers/VTOLUnitHandler';
+import { projectAerospaceBlkDefinition } from './importBLKDefinition.aerospace';
+import { BlkProjectionError } from './importBLKDefinition.helpers';
+import {
+  projectInfantryBlkDefinition,
+  projectProtoMechBlkDefinition,
+} from './importBLKDefinition.smallUnits';
+import { projectVehicleBlkDefinition } from './importBLKDefinition.vehicles';
 import { projectBattleArmorDefinition } from './unitLoaderService/battleArmorDefinitionProjection';
-import { UNIT_DEFINITION_FAMILIES } from './unitLoaderService/definitionTypes';
-import { projectInfantryDefinition } from './unitLoaderService/infantryDefinitionProjection';
 import { loadUnitDefinition } from './unitLoaderService/loadUnitDefinition';
-import { PROTO_ARMOR_CODES } from './unitLoaderService/smallUnitDefinitionMapper';
+
+type SupportedBlkUnit =
+  | IInfantry
+  | IBattleArmor
+  | IProtoMech
+  | IVehicle
+  | IVTOL
+  | ISupportVehicle
+  | IAerospace
+  | IConventionalFighter
+  | ISmallCraft;
+
+function projectSupportedBlkUnit(
+  document: IBlkDocument,
+  unit: SupportedBlkUnit,
+): {
+  readonly family: UnitFamily;
+  readonly fields: Record<string, unknown>;
+} {
+  switch (unit.unitType) {
+    case UnitType.BATTLE_ARMOR:
+      return {
+        family: 'battlearmor',
+        fields: {
+          ...projectBattleArmorDefinition({
+            ...unit,
+            weightClass: unit.baWeightClass,
+            groundMP: unit.movement.groundMP,
+            clanChassis: isClanSourceChassis(document.type ?? ''),
+            isExoskeleton: Boolean(unit.isExoskeleton),
+            clanExoWithoutHarJel: Boolean(unit.clanExoWithoutHarJel),
+          }),
+          // Internal names, as the catalog carries them; editor types are lossy.
+          manipulators: battleArmorArmManipulators(unit.equipment),
+        },
+      };
+    case UnitType.INFANTRY:
+      return {
+        family: 'infantry',
+        fields: projectInfantryBlkDefinition(document, unit),
+      };
+    case UnitType.PROTOMECH:
+      return {
+        family: 'protomechs',
+        fields: projectProtoMechBlkDefinition(document, unit),
+      };
+    case UnitType.AEROSPACE:
+    case UnitType.CONVENTIONAL_FIGHTER:
+    case UnitType.SMALL_CRAFT:
+      return {
+        family: 'aerospace',
+        fields: projectAerospaceBlkDefinition(document, unit),
+      };
+    case UnitType.VEHICLE:
+    case UnitType.VTOL:
+    case UnitType.SUPPORT_VEHICLE:
+      return {
+        family: 'vehicles',
+        fields: projectVehicleBlkDefinition(document, unit),
+      };
+  }
+}
 
 function parseWithDiagnostics<T extends IBaseUnit>(
   document: IBlkDocument,
@@ -111,135 +191,53 @@ export async function importBLKDefinition(
       [...parsed.data.warnings, ...result.error.warnings],
     );
   const { unit, diagnostics } = result.data;
-  const isInfantry = unit.unitType === UnitType.INFANTRY;
-  const isProtoMech = unit.unitType === UnitType.PROTOMECH;
-  const isAerospace = UNIT_DEFINITION_FAMILIES.aerospace.unitTypes.some(
-    (type) => type === unit.unitType,
-  );
-  const family = isInfantry
-    ? 'infantry'
-    : unit.unitType === UnitType.BATTLE_ARMOR
-      ? 'battlearmor'
-      : isProtoMech
-        ? 'protomechs'
-        : isAerospace
-          ? 'aerospace'
-          : 'vehicles';
   const warnings = [...parsed.data.warnings, ...result.data.warnings];
   // MegaMek loads negative armor; the unit contract needs 0 or more. Name the
   // line here, before the contract's location-only message (BlkParser.RULES.md).
-  if (!isInfantry && parsed.data.armorBelowZero)
+  if (unit.unitType !== UnitType.INFANTRY && parsed.data.armorBelowZero)
     return fail(parsed.data.armorBelowZero.join('\n'), [], warnings);
-  let battleArmorFields: Record<string, unknown> = {};
-  if (unit.unitType === UnitType.BATTLE_ARMOR) {
-    try {
-      battleArmorFields = {
-        ...projectBattleArmorDefinition({
-          ...unit,
-          weightClass: unit.baWeightClass,
-          groundMP: unit.movement.groundMP,
-        }),
-        // Internal names, as the catalog carries them; editor types are lossy.
-        manipulators: battleArmorArmManipulators(unit.equipment),
-      };
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
+
+  let family: UnitFamily;
+  let familyFields: Record<string, unknown>;
+  try {
+    const projected = projectSupportedBlkUnit(document, unit);
+    family = projected.family;
+    familyFields = projected.fields;
+  } catch (error) {
+    if (error instanceof BlkProjectionError || error instanceof TypeError) {
       return fail(
-        'Battle armor source loading failed',
+        `${document.unitType} source loading failed`,
         [error.message],
         warnings,
       );
     }
+    throw error;
   }
-  const infantryFields = isInfantry
-    ? {
-        ...projectInfantryDefinition({
-          ...unit,
-          platoonComposition: {
-            squads: unit.numberOfSquads,
-            troopersPerSquad: unit.squadSize,
-          },
-          motiveType: document.motionType ?? unit.motionType,
-          armorKit: document.armorKit ?? unit.armorKit,
-        }),
-        specializations: unit.bvOffense?.specializations,
-        augmentations: unit.bvOffense?.augmentations,
-        effectiveArmorFlags: unit.bvArmorFlags,
-      }
-    : {};
-  const armorType = isInfantry
-    ? undefined
-    : isProtoMech
-      ? Object.entries(PROTO_ARMOR_CODES).find(
-          ([, code]) => code === unit.armorType,
-        )?.[0]
-      : Object.entries(armorCodes).find(
-          ([code]) => Number(code) === unit.armorType,
-        )?.[1];
+
   const definition = {
-    ...unit,
+    id: unit.id,
     family,
+    unitType: unit.unitType,
     chassis: document.name,
     model: document.model,
     year: document.year,
-    mulId: document.mulId,
+    era: unit.era,
+    tonnage: unit.tonnage,
+    weightClass: unit.weightClass,
+    ...(document.mulId === undefined ? {} : { mulId: document.mulId }),
+    ...(document.role === undefined ? {} : { role: document.role }),
+    ...(document.source === undefined ? {} : { source: document.source }),
     techBase: Object.entries(TechBase).find(
       ([, value]) => value === unit.techBase,
     )?.[0],
     rulesLevel: RULES_LEVEL_TAGS[unit.rulesLevel],
-    ...('heatSinks' in unit
-      ? {
-          heatSinks: {
-            type: resolveBlkAerospaceHeatSinkType(unit.heatSinkType),
-            count: unit.heatSinks,
-          },
-        }
-      : {}),
-    armor: isInfantry
-      ? undefined
-      : {
-          type: armorType,
-          ...('armorByArc' in unit
-            ? { byArc: unit.armorByArc }
-            : 'armorByLocation' in unit
-              ? { byLocation: unit.armorByLocation }
-              : {}),
-          ...(armorType === 'BAR' && 'barRating' in unit
-            ? { barRating: unit.barRating }
-            : {}),
-        },
-    movement: isProtoMech
-      ? {
-          ...unit.movement,
-          cruiseMP: unit.cruiseMP,
-          jumpMP: unit.jumpMP,
-        }
-      : unit.movement,
-    equipment: isInfantry
-      ? Object.entries(document.rawTags).flatMap(([block, entries]) => {
-          const location =
-            block === 'Troopers Equipment'
-              ? 'TROOPERS'
-              : block === 'Field Guns Equipment'
-                ? 'FIELD_GUNS'
-                : undefined;
-          return location
-            ? (parseBlkLineList(entries) ?? []).map((name) => ({
-                id: name,
-                name,
-                location,
-              }))
-            : [];
-        })
-      : unit.equipment.map((mount) => ({
-          id: mount.equipmentId,
-          name: mount.name,
-          location: mount.location,
-        })),
-    ...battleArmorFields,
-    ...infantryFields,
-    quirks: document.quirks,
-    weaponQuirks: document.weaponQuirks,
+    isValid: unit.isValid,
+    validationErrors: unit.validationErrors,
+    ...familyFields,
+    ...(document.quirks === undefined ? {} : { quirks: document.quirks }),
+    ...(document.weaponQuirks === undefined
+      ? {}
+      : { weaponQuirks: document.weaponQuirks }),
     blkSource: {
       text: sourceText,
       document,

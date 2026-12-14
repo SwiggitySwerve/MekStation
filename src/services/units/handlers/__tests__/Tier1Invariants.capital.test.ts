@@ -114,21 +114,39 @@ describe('DropShipUnitHandler Tier 1 Invariants', () => {
     );
   });
 
-  it('BV monotonically increases with safe thrust', () => {
-    const slow = handler.parse(makeDoc({ safeThrust: 2 }));
-    const fast = handler.parse(makeDoc({ safeThrust: 5 }));
-    expect(handler.calculateBV(fast.data!.unit)).toBeGreaterThan(
-      handler.calculateBV(slow.data!.unit),
+  it('safe thrust scales armed offensive BV without changing unarmed defensive BV', () => {
+    // AeroBVCalculator.java:137-138: processDefensiveFactor is empty, so thrust scales offensive BV only.
+    const unarmedSlow = handler.parse(makeDoc({ safeThrust: 2 }));
+    const unarmedFast = handler.parse(makeDoc({ safeThrust: 5 }));
+    expect(handler.calculateBV(unarmedFast.data!.unit)).toBe(
+      handler.calculateBV(unarmedSlow.data!.unit),
+    );
+
+    const armedSlow = handler.parse(
+      makeDoc({
+        safeThrust: 2,
+        equipmentByLocation: { 'Nose Equipment': ['PPC', 'Large Laser'] },
+      }),
+    );
+    const armedFast = handler.parse(
+      makeDoc({
+        safeThrust: 5,
+        equipmentByLocation: { 'Nose Equipment': ['PPC', 'Large Laser'] },
+      }),
+    );
+    expect(handler.calculateBV(armedFast.data!.unit)).toBeGreaterThan(
+      handler.calculateBV(armedSlow.data!.unit),
     );
   });
 });
 
 // ============================================================================
-// JumpShipUnitHandler — capital ship, BV-load-bearing (#423)
+// JumpShipUnitHandler — capital ship, delegates to calculateLargeAerospaceBV
 // ============================================================================
 //
-// Formula (calculateJumpShipBV):
-//   bv = round(armor*2 + SI*30 + kfRating*100 + dockingCollars*50)
+// Pinned MegaMek 48fcb2f64 (JumpShipBVCalculator.java:124-139):
+//   Defensive: (armor*25 + SI*20 + defEquip) * 0.75
+//   Offensive: arc fire pool * speedFactor(MP=1 -> 0.54)
 //
 
 describe('JumpShipUnitHandler Tier 1 Invariants', () => {
@@ -172,13 +190,11 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
     };
   }
 
-  it('locks down BV golden value for canonical Invader-class JumpShip', () => {
-    // armor=135, SI=35, kfRating=15, collars=3
-    // bv = round(135*2 + 35*30 + 15*100 + 3*50)
-    //    = round(270 + 1050 + 1500 + 150) = 2970
+  it('locks down unarmed defensive BV for canonical Invader-class JumpShip', () => {
+    // armor=135, SI=35 -> (135*25 + 35*20) * 0.75 = (3375 + 700) * 0.75 = 3056.25 -> 3056
     const result = handler.parse(makeDoc());
     expect(result.success).toBe(true);
-    expect(handler.calculateBV(result.data!.unit)).toBe(2970);
+    expect(handler.calculateBV(result.data!.unit)).toBe(3056);
   });
 
   it('BV invariants hold for canonical fixture', () => {
@@ -186,30 +202,32 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'JumpShip');
   });
 
-  it('K-F drive rating dominates BV scaling (100x weight)', () => {
-    // Doubling kfRating should add (kfRating * 100) BV exactly.
-    const r15 = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, kfrating: '15' } }),
-    );
-    const r30 = handler.parse(
+  it('non-combat K-F drive rating and docking collars do not change BV', () => {
+    const base = handler.parse(makeDoc());
+    const highKF = handler.parse(
       makeDoc({ rawTags: { ...makeDoc().rawTags, kfrating: '30' } }),
     );
-    const bv15 = handler.calculateBV(r15.data!.unit);
-    const bv30 = handler.calculateBV(r30.data!.unit);
-    // Diff = (30-15) * 100 = 1500
-    expect(bv30 - bv15).toBe(1500);
+    const moreCollars = handler.parse(
+      makeDoc({ rawTags: { ...makeDoc().rawTags, dockingcollars: '6' } }),
+    );
+    const baseBV = handler.calculateBV(base.data!.unit);
+    expect(handler.calculateBV(highKF.data!.unit)).toBe(baseBV);
+    expect(handler.calculateBV(moreCollars.data!.unit)).toBe(baseBV);
   });
 
-  it('docking collars contribute exactly 50 BV each', () => {
-    const c3 = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, dockingcollars: '3' } }),
-    );
-    const c5 = handler.parse(
-      makeDoc({ rawTags: { ...makeDoc().rawTags, dockingcollars: '5' } }),
-    );
+  it('SI contributes 20 x 0.75 = 15 BV per point and weapons scale by fixed MP=1 speed factor (0.54)', () => {
+    const loSI = handler.parse(makeDoc({ structuralIntegrity: 35 }));
+    const hiSI = handler.parse(makeDoc({ structuralIntegrity: 45 }));
     expect(
-      handler.calculateBV(c5.data!.unit) - handler.calculateBV(c3.data!.unit),
-    ).toBe(100);
+      handler.calculateBV(hiSI.data!.unit) -
+        handler.calculateBV(loSI.data!.unit),
+    ).toBe((45 - 35) * 20 * 0.75);
+
+    // Adding a single Large Laser (BV 123) in Nose adds 123 * 0.54 = 66.42 -> 3056.25 + 66.42 = 3122.67 -> 3123
+    const armed = handler.parse(
+      makeDoc({ equipmentByLocation: { 'Nose Equipment': ['Large Laser'] } }),
+    );
+    expect(handler.calculateBV(armed.data!.unit)).toBe(3123);
   });
 
   it('weight equals declared tonnage (no internal weight calc for capital ships)', () => {
@@ -235,9 +253,5 @@ describe('JumpShipUnitHandler Tier 1 Invariants', () => {
 });
 
 // ============================================================================
-// SpaceStationUnitHandler — capital ship, BV-load-bearing (#423)
+// SpaceStationUnitHandler — capital ship, delegates to calculateLargeAerospaceBV
 // ============================================================================
-//
-// Formula (calculateSpaceStationBV):
-//   bv = round(armor*2 + SI*25 + dockingCollars*40 + sum(bay.cap*3))
-//
