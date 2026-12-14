@@ -18,7 +18,7 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { lockAttack, lockMovement } from '@/utils/gameplay/gameSessionCore';
 
-const actionSchema = z.discriminatedUnion('kind', [
+export const campaignActionSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema.extend({
     to: MoveIntentSchema.shape.to.strict(),
     movementType: z.enum(MovementType),
@@ -30,7 +30,7 @@ const actionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('Pass'), unitId: z.string().min(1) }),
 ]);
 
-export type CampaignAction = z.infer<typeof actionSchema>;
+export type CampaignAction = z.infer<typeof campaignActionSchema>;
 
 /** Proposal errors allow an automated Pass. Integrity and engine errors propagate. */
 export class CampaignActionRefused extends Error {}
@@ -51,7 +51,7 @@ export function parseCampaignAction(
   session: IGameSession,
   input: unknown,
 ): CampaignAction {
-  const parsed = actionSchema.safeParse(input);
+  const parsed = campaignActionSchema.safeParse(input);
   if (!parsed.success)
     throw new CampaignActionRefused(parsed.error.message, {
       cause: parsed.error,

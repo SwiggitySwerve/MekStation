@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 
+import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
@@ -15,7 +16,6 @@ import {
   createGuestCoopSession,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
 import type {
@@ -60,17 +60,13 @@ function commitResultFromPersistence(
 }
 
 function createRootForce(rootForceId: string, name: string): IForce {
-  return {
+  return createCampaignRootForce({
     id: rootForceId,
     name,
-    parentForceId: undefined,
-    subForceIds: [],
     unitIds: [],
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.REGIMENT,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 function initializeChildStores(campaignId: string, rootForce: IForce) {

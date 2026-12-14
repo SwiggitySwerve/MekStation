@@ -20,21 +20,25 @@ import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
-  projectReadinessAuthority,
-  selectUnitReadiness,
-} from '@/lib/campaign/readiness/selectUnitReadiness';
-import { getForceRepository } from '@/services/forces/ForceRepository';
+  hydrateEncounter,
+  type IEncounterWithForces,
+} from '@/services/encounter/encounterHydration';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { sameAssignedDesignIdentity } from '@/types/campaign/AssignedDesign';
-import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { GameSide } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
 
 import type { ICampaignBattleInput } from './campaignBattle';
+
+import {
+  selectSoloUnitReadiness,
+  soloDeploymentBlocker,
+} from './soloUnitReadiness';
 
 function assignedSlots(force: IForce) {
   const slots = force.assignments.filter((slot) => slot.unitId);
@@ -54,7 +58,12 @@ function assignedPilots(player: IForce, opponent: IForce): IPilot[] {
   return [...pilots.values()];
 }
 
-function playerRoster(source: ISoloSource, forceId: string, force: IForce) {
+function playerRoster(
+  source: ISoloSource,
+  forceId: string,
+  force: IForce,
+  selected?: readonly string[],
+) {
   const { record, journalState } = source;
   const { body, campaignId } = record;
   const roster = body.rosterProjection;
@@ -64,12 +73,13 @@ function playerRoster(source: ISoloSource, forceId: string, force: IForce) {
   const members = projection.forceUnits?.[forceId];
   const groups = body.forces.filter(([id]) => id === forceId);
   const slots = assignedSlots(force);
+  const requested = new Set(selected ?? members);
   if (
     groups.length !== 1 ||
     groups[0][1].id !== forceId ||
     !members ||
-    members.length !== slots.length ||
-    new Set(slots.map((slot) => slot.rosterUnitId)).size !== members.length ||
+    requested.size !== slots.length ||
+    new Set(slots.map((slot) => slot.rosterUnitId)).size !== requested.size ||
     (journalState &&
       hashState(members) !==
         hashState(journalState.forceUnits?.[forceId] ?? null))
@@ -86,6 +96,7 @@ function playerRoster(source: ISoloSource, forceId: string, force: IForce) {
       slot.campaignId !== campaignId ||
       !unitId ||
       !members.includes(unitId) ||
+      !requested.has(unitId) ||
       matches.length !== 1
     )
       throw new Error(
@@ -107,45 +118,16 @@ function playerRoster(source: ISoloSource, forceId: string, force: IForce) {
       (pilot) => pilot.pilotId === slot.pilotId,
     );
     const pilot = pilots[0];
-    if (
-      pilots.length !== 1 ||
-      unit.pilotId !== pilot.pilotId ||
-      pilot.assignedUnitId !== unitId ||
-      (pilot.unitRef !== undefined &&
-        !sameNormalizedUnitIdentity(pilot.unitRef, unit.unitRef))
-    )
+    if (pilots.length !== 1 || unit.pilotId !== pilot.pilotId)
       throw new Error('The assigned pilot does not match the campaign roster');
-    const state = body.unitCombatStates[unitId];
-    if (state !== undefined && state?.unitId !== unitId)
-      throw new Error('Invalid unit combat condition');
-    const readiness = selectUnitReadiness({
-      unit,
-      pilot,
-      campaign: body,
-      authority,
-    });
-    if (readiness.status === 'blocked')
-      throw new Error(
-        readiness.reasons.find((reason) => reason.severity === 'blocker')
-          ?.message ?? 'Unit cannot deploy',
-      );
-    if (state === undefined) {
-      if (readiness.readiness !== 'Ready')
-        throw new Error('Missing unit combat condition');
-      // The roster digest binds this absence, the pilot and the assigned
-      // design digest. Resolve full condition only from that prepared copy.
-      return { unit, pilot, state: null };
-    }
-    if (
-      deriveRosterReadiness(state, body.unitMaxStates?.[unitId]) ===
-        'Destroyed' ||
-      state.destroyedLocations.length ||
-      state.destroyedComponents.length
-    )
-      throw new Error(
-        'This unit has destroyed locations or components that cannot be deployed',
-      );
-    return { unit, pilot, state };
+    // The desk shows the same verdict, so it never offers a refused unit.
+    const blocker = soloDeploymentBlocker(
+      selectSoloUnitReadiness({ unit, pilot, campaign: body, authority }),
+    );
+    if (blocker) throw new Error(blocker);
+    // The roster digest binds an absent condition, the pilot and the assigned
+    // design digest. Resolve full condition only from that prepared copy.
+    return { unit, pilot, state: body.unitCombatStates[unitId] ?? null };
   });
 }
 
@@ -162,6 +144,12 @@ function firstDeployment(unitId: string, design: IAdaptedUnit | undefined) {
 
 interface ISoloDeploymentPlan {
   readonly rosterDigest: string;
+  readonly staging: {
+    readonly playerForceId: string;
+    readonly opponentForceId: string;
+    readonly opponentIds: string[];
+    readonly opponents: string[];
+  };
   readonly rosterIds: ReadonlySet<string>;
   readonly pilotIds: ReadonlySet<string>;
   prepare(): Promise<ICampaignBattleInput['deployment']>;
@@ -169,20 +157,16 @@ interface ISoloDeploymentPlan {
 
 export function readSoloDeployment(
   source: ISoloSource,
-  encounter: IEncounter,
+  input: IEncounter | IEncounterWithForces,
   forceId: string,
+  selected?: readonly string[],
 ): ISoloDeploymentPlan {
   const { campaignId } = source.record;
-  const repository = getForceRepository();
-  const playerForce =
-    encounter.playerForce &&
-    repository.getForceById(encounter.playerForce.forceId);
-  const opponentForce =
-    encounter.opponentForce &&
-    repository.getForceById(encounter.opponentForce.forceId);
+  const { playerForce, opponentForce } =
+    'encounter' in input ? input : hydrateEncounter(input);
   if (!playerForce || !opponentForce || playerForce.id === opponentForce.id)
     throw new Error('An encounter needs two distinct, persisted forces');
-  const roster = playerRoster(source, forceId, playerForce);
+  const roster = playerRoster(source, forceId, playerForce, selected);
   const pilots = assignedPilots(playerForce, opponentForce);
   const selectedUnits = roster.map((entry) => entry.unit);
   // New solo units must have a verified bound construction. No fallback to
@@ -217,8 +201,9 @@ export function readSoloDeployment(
   );
   for (const id of Object.keys(source.journalState?.pilots ?? {}))
     campaignPilots.add(id);
+  const opponentSlots = assignedSlots(opponentForce);
   const opponents = new Map(
-    assignedSlots(opponentForce).map((slot) => {
+    opponentSlots.map((slot) => {
       if (slot.campaignId || slot.rosterUnitId || !slot.unitId)
         throw new Error('An opponent cannot claim a campaign unit');
       if (slot.pilotId && campaignPilots.has(slot.pilotId))
@@ -242,6 +227,12 @@ export function readSoloDeployment(
   });
   return {
     rosterDigest,
+    staging: {
+      playerForceId: playerForce.id,
+      opponentForceId: opponentForce.id,
+      opponentIds: opponentSlots.map((slot) => slot.pilotId!),
+      opponents: opponentSlots.map((slot) => slot.unitId!),
+    },
     rosterIds: new Set(selectedUnits.map((unit) => unit.unitId)),
     pilotIds: new Set(pilots.map((pilot) => pilot.id)),
     async prepare(): Promise<ICampaignBattleInput['deployment']> {

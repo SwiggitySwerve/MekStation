@@ -10,9 +10,9 @@
  * - Preserves valid `0` BV and emits `undefined` (unavailable) for invalid or
  *   unresolved definitions, overwriting any stale index BV without mutating
  *   the raw index.
- * - Caches per `(family, id)` and per family until `clear()`, deduplicates
- *   concurrent cold async loads per family, and yields between chunks to avoid
- *   blocking the Node event loop.
+ * - Caches live results by unit and family until the equipment revision changes
+ *   or `clear()` runs. Concurrent requests share each family's pending work,
+ *   which yields between chunks to keep the Node event loop responsive.
  * - Preserves explicit custom `bvReportPath` callers while retiring automatic
  *   `scripts/data-migration/megamek-bv-cache.json` reads.
  *
@@ -25,6 +25,7 @@ import * as fs from 'fs';
 import type { UnitFamily, UnitLookupOptions } from '@/types/unit/UnitIndex';
 
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
 import type { IUnitIndexEntry } from '../common/types';
 import type { IFullUnit } from './CanonicalUnitService';
@@ -151,8 +152,11 @@ export class NodeCatalogBVEnricher {
   /** Explicit custom `bvReportPath` enriched family arrays. */
   private readonly reportIndexCache = new Map<string, CachedEnrichedFamily>();
 
-  /** Incremented on `clear()` so in-flight pre-clear work cannot pollute caches. */
+  /** Incremented on `clear()` or equipment revision changes so stale in-flight work cannot pollute caches. */
   private cacheGeneration = 0;
+
+  /** Last observed passive equipment dependency revision for live BV caches. */
+  private equipmentRevision: number = getEquipmentDependencyRevision();
 
   constructor(options: NodeCatalogBVEnricherOptions = {}) {
     this.chunkSize = normalizeChunkSize(options.chunkSize);
@@ -160,15 +164,38 @@ export class NodeCatalogBVEnricher {
     this.yieldChunk = options.yieldChunk ?? defaultYieldChunk;
   }
 
+  private syncEquipmentDependency(): number {
+    const currentRevision = getEquipmentDependencyRevision();
+    if (this.equipmentRevision !== currentRevision) {
+      this.cacheGeneration += 1;
+      this.liveBVCache.clear();
+      this.liveFamilyCache.clear();
+      this.inFlightLiveFamily.clear();
+      this.equipmentRevision = currentRevision;
+    }
+    return currentRevision;
+  }
+
+  private isCurrentLiveGeneration(
+    generation: number,
+    equipmentRevision: number,
+  ): boolean {
+    return (
+      this.cacheGeneration === generation &&
+      getEquipmentDependencyRevision() === equipmentRevision
+    );
+  }
+
   private resolveEntryLiveBV(
     family: UnitFamily,
     entry: IUnitIndexEntry,
     getByIdSync: UnitDefinitionLookup,
     generation: number,
+    equipmentRevision: number,
   ): { readonly bv: number | undefined; readonly computed: boolean } {
     const identity = resolveCatalogEntryIdentity(entry, family);
     if (
-      this.cacheGeneration === generation &&
+      this.isCurrentLiveGeneration(generation, equipmentRevision) &&
       this.liveBVCache.has(identity.key)
     ) {
       return { bv: this.liveBVCache.get(identity.key), computed: false };
@@ -184,7 +211,7 @@ export class NodeCatalogBVEnricher {
       bv = undefined;
     }
 
-    if (this.cacheGeneration === generation) {
+    if (this.isCurrentLiveGeneration(generation, equipmentRevision)) {
       this.liveBVCache.set(identity.key, bv);
     }
     return { bv, computed: true };
@@ -204,6 +231,7 @@ export class NodeCatalogBVEnricher {
     getByIdSync: UnitDefinitionLookup,
   ): readonly IUnitIndexEntry[] {
     if (raw.length === 0) return raw;
+    const equipmentRevision = this.syncEquipmentDependency();
     const cached = this.liveFamilyCache.get(family);
     if (cached && cached.raw === raw) return cached.enriched;
 
@@ -216,11 +244,12 @@ export class NodeCatalogBVEnricher {
         entry,
         getByIdSync,
         generation,
+        equipmentRevision,
       );
       enriched[i] = { ...entry, bv };
     }
 
-    if (this.cacheGeneration === generation) {
+    if (this.isCurrentLiveGeneration(generation, equipmentRevision)) {
       this.liveFamilyCache.set(family, { raw, enriched });
     }
     return enriched;
@@ -232,6 +261,7 @@ export class NodeCatalogBVEnricher {
     getByIdSync: UnitDefinitionLookup,
   ): Promise<readonly IUnitIndexEntry[]> {
     if (raw.length === 0) return Promise.resolve(raw);
+    const equipmentRevision = this.syncEquipmentDependency();
     const cached = this.liveFamilyCache.get(family);
     if (cached && cached.raw === raw) return Promise.resolve(cached.enriched);
 
@@ -254,6 +284,7 @@ export class NodeCatalogBVEnricher {
             entry,
             getByIdSync,
             generation,
+            equipmentRevision,
           );
           enriched[i] = { ...entry, bv };
           if (!computed) continue;
@@ -268,7 +299,7 @@ export class NodeCatalogBVEnricher {
           }
         }
 
-        if (this.cacheGeneration === generation) {
+        if (this.isCurrentLiveGeneration(generation, equipmentRevision)) {
           const existing = this.liveFamilyCache.get(family);
           if (existing && existing.raw === raw) {
             return existing.enriched;
@@ -320,6 +351,7 @@ export class NodeCatalogBVEnricher {
 
   clear(): void {
     this.cacheGeneration += 1;
+    this.equipmentRevision = getEquipmentDependencyRevision();
     this.liveBVCache.clear();
     this.liveFamilyCache.clear();
     this.inFlightLiveFamily.clear();

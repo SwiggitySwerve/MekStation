@@ -255,21 +255,12 @@ export async function adaptUnit(
   assertCombatFamily(reference.family);
   if (isCustomCombatReference(unitId)) {
     const read = readCustom ?? defaultReadCustom;
-    const definition = parseCustomCombatDefinition(
+    return adaptCustomCombatDesign(
+      unitId,
+      reference,
       await read(reference.id),
-      formatUnitReference(reference.id, reference.family),
+      options,
     );
-    if (!definition) {
-      throw new Error(
-        'Saved custom unit ' +
-          unitId +
-          ' is missing, invalid or unsupported for combat.',
-      );
-    }
-    return {
-      ...adaptUnitFromData(fullUnitFromCustomSnapshot(definition), options),
-      customUnitDefinition: definition,
-    };
   }
   const service = getCanonicalUnitService();
   const fullUnit = options.family
@@ -277,6 +268,38 @@ export async function adaptUnit(
     : await service.getById(unitId);
   if (!fullUnit) return null;
   return adaptUnitFromData(fullUnit, options);
+}
+
+/**
+ * The single owner of saved custom design validation and adaptation, shared by
+ * `adaptUnit` and pinned assigned constructions. Synchronous and client-safe:
+ * the caller supplies the design payload. Throws for an unsupported family,
+ * then for a design that is missing, invalid or unsupported for combat, naming
+ * `unitRef` as given. Results carry the validated snapshot last as
+ * `customUnitDefinition`.
+ */
+export function adaptCustomCombatDesign(
+  unitRef: string,
+  reference: ReturnType<typeof parseUnitReference>,
+  design: unknown,
+  options: IAdaptUnitOptions = {},
+): IAdaptedUnit {
+  assertCombatFamily(reference.family);
+  const definition = parseCustomCombatDefinition(
+    design,
+    formatUnitReference(reference.id, reference.family),
+  );
+  if (!definition) {
+    throw new Error(
+      'Saved custom unit ' +
+        unitRef +
+        ' is missing, invalid or unsupported for combat.',
+    );
+  }
+  return {
+    ...adaptUnitFromData(fullUnitFromCustomSnapshot(definition), options),
+    customUnitDefinition: definition,
+  };
 }
 
 function defaultReadCustom(id: string): Promise<unknown> {

@@ -3,7 +3,7 @@
  *
  * Tests for force management and assignment operations.
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import {
@@ -37,6 +37,7 @@ jest.mock('../../pilots/PilotRepository', () => ({
 // Mock force repository
 jest.mock('../ForceRepository', () => ({
   getForceRepository: () => ({
+    initialize: jest.fn(),
     createForce: jest.fn((request: { name: string; forceType: ForceType }) => {
       const id = `force-${++mockIdCounter}`;
       const slotCount = getDefaultSlotCount(request.forceType);
@@ -72,11 +73,33 @@ jest.mock('../ForceRepository', () => ({
       return { success: true, id };
     }),
     getForceById: (id: string) => mockForces.get(id) ?? null,
+    getForceByAssignmentId: (assignmentId: string) => {
+      for (const force of mockForces.values()) {
+        if (force.assignments.some((a: IAssignment) => a.id === assignmentId)) {
+          return force;
+        }
+      }
+      return null;
+    },
     getAllForces: () => Array.from(mockForces.values()),
     getRootForces: () =>
       Array.from(mockForces.values()).filter((f) => !f.parentId),
     getChildForces: (parentId: string) =>
       Array.from(mockForces.values()).filter((f) => f.parentId === parentId),
+    findDuplicatePilotSlot: (assignmentId: string, pilotId: string) => {
+      for (const force of mockForces.values()) {
+        if (force.assignments.some((a: IAssignment) => a.id === assignmentId)) {
+          const duplicate = [...force.assignments]
+            .filter(
+              (a: IAssignment) =>
+                a.pilotId === pilotId && a.id !== assignmentId,
+            )
+            .sort((a: IAssignment, b: IAssignment) => a.slot - b.slot)[0];
+          return duplicate ? duplicate.slot : null;
+        }
+      }
+      return null;
+    },
     updateForce: jest.fn((id: string, request: Partial<IForce>) => {
       const force = mockForces.get(id);
       if (!force) return { success: false, error: 'Force not found' };

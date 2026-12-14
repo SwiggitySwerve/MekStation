@@ -10,7 +10,7 @@
  * constructor argument is left undefined so it resolves against the actual
  * project root, where `public/data/units/battlemechs/` lives.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/tasks.md § "Phase 2 — Node-Side Catalog Loader"
+ * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';
@@ -474,5 +474,129 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
       service.getIndexSyncWithBV().find((entry) => entry.id === 'atlas-as7-d')
         ?.bv,
     ).toBeUndefined();
+  });
+});
+
+describe('NodeCanonicalUnitService - getIndexEntrySync', () => {
+  let tempDir: string | null = null;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (tempDir) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      tempDir = null;
+    }
+  });
+
+  it('resolves large-family tail hits and misses via entryIndex without scanning the raw array', () => {
+    const service = new NodeCanonicalUnitService(PROJECT_ROOT);
+    const rawIndex = service.getIndexSync({ family: 'battlemechs' });
+    const tail = rawIndex[rawIndex.length - 1];
+    const findSpy = jest.spyOn(rawIndex, 'find');
+
+    expect(
+      service.getIndexEntrySync(tail.id, {
+        family: 'battlemechs',
+        rawIndex,
+      }),
+    ).toBe(tail);
+    expect(
+      service.getIndexEntrySync('missing-entry-id-xyz', {
+        family: 'battlemechs',
+        rawIndex,
+      }),
+    ).toBeUndefined();
+    expect(findSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves duplicate first-win semantics, strict vs tolerant load errors, clearCache, and rawIndex stale-read guards', () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-entry-idx-'));
+    tempDir = baseDir;
+    const mechDir = path.join(
+      baseDir,
+      'public',
+      'data',
+      'units',
+      'battlemechs',
+    );
+    fs.mkdirSync(mechDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(mechDir, 'index.json'),
+      JSON.stringify({
+        version: 'dup-v1',
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        totalUnits: 2,
+        units: [
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 92,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 55,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+        ],
+      }),
+    );
+
+    const service = new NodeCanonicalUnitService(baseDir);
+    const firstWin = service.getIndexEntrySync('atlas-as7-d');
+    expect(firstWin?.tonnage).toBe(92);
+
+    // Passing a different rawIndex array falls back to scanning that array instead of returning stale entryIndex state.
+    const replaced = [{ ...firstWin!, tonnage: 66 }];
+    expect(
+      service.getIndexEntrySync('atlas-as7-d', {
+        family: 'battlemechs',
+        rawIndex: replaced,
+      })?.tonnage,
+    ).toBe(66);
+    expect(
+      service.getIndexEntrySync('atlas-as7-d', {
+        family: 'battlemechs',
+        rawIndex: [],
+      }),
+    ).toBeUndefined();
+
+    // Updating disk + clearCache() loads the fresh entry.
+    fs.writeFileSync(
+      path.join(mechDir, 'index.json'),
+      JSON.stringify({
+        version: 'dup-v2',
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        totalUnits: 1,
+        units: [
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 100,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+        ],
+      }),
+    );
+    service.clearCache();
+    expect(service.getIndexEntrySync('atlas-as7-d')?.tonnage).toBe(100);
+
+    // Corrupt index.json: tolerant returns undefined, strict throws.
+    fs.writeFileSync(path.join(mechDir, 'index.json'), '{corrupt json');
+    service.clearCache();
+    expect(service.getIndexEntrySync('atlas-as7-d')).toBeUndefined();
+    expect(() =>
+      service.getIndexEntrySync('atlas-as7-d', { strict: true }),
+    ).toThrow();
   });
 });

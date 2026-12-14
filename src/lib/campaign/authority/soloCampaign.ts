@@ -182,6 +182,7 @@ export function createSoloCampaign(
     baseVersion: MEKSTATION_V1.baseVersion,
     overrides: {},
   },
+  credential?: string,
 ): ISoloCampaignAccess {
   const db = soloDatabase();
   return db
@@ -212,7 +213,13 @@ export function createSoloCampaign(
         throw new Error('Cannot create solo campaign: ' + plan.kind);
       const { record } = plan;
       assertSoloSource(db, record);
-      const access = bindNewSoloOwner(db, campaignId, record.instanceId, mode);
+      const access = bindNewSoloOwner(
+        db,
+        campaignId,
+        record.instanceId,
+        mode,
+        credential,
+      );
       const binding = authenticateSoloOwner(db, access);
       const command = setHouseRulesSchema.parse({
         kind: 'SetHouseRules',
@@ -307,6 +314,7 @@ export function commitSoloHouseRules(
     source.record,
     source.record.version,
     source.record.instanceId,
+    source.ownerId,
   );
   if (plan.kind !== 'ok')
     throw new Error('Cannot save battle rules: ' + plan.kind);

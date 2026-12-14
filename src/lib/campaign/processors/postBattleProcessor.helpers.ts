@@ -16,6 +16,7 @@ import {
   PilotFinalStatus,
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
@@ -344,20 +345,9 @@ export function isLostOnField(
 // Contract Application
 // =============================================================================
 
-/**
- * Determine if the player won this outcome. Used by both contract
- * status flipping and kill-XP gating.
- *
- * Heuristic for Wave 2: derive winner from the `report` summary, which
- * carries a `winner: GameSide | 'draw'` field. Wave 5 will wire a
- * richer player-side check (multi-player teams, etc.).
- */
+/** Contract progression and kill XP both use the recorded player's result. */
 export function playerWon(outcome: ICombatOutcome): boolean {
-  // The composed report contains the original session winner.
-  // `IPostBattleReport.winner` is required + already typed as
-  // `GameSide | 'draw'` — the previous double-cast was a no-op
-  // defensive shim from before the report shape was tightened.
-  return outcome.report.winner === GameSide.Player;
+  return battleResultForSide(outcome.report.winner) === 'victory';
 }
 
 /**
@@ -370,6 +360,8 @@ export function applyContractDelta(
   campaign: ICampaign,
   missions: Map<string, IMission>,
   outcome: ICombatOutcome,
+  /** Stamps the settled contract's `updatedAt`; omitted, the wall clock does. */
+  nowIso?: string,
 ): {
   contract: IContract;
   previousStatus: MissionStatus;
@@ -422,7 +414,12 @@ export function applyContractDelta(
     nextStatus = MissionStatus.PARTIAL;
   }
 
-  const moved = transitionMissionStatus(mission, nextStatus, 'post-battle');
+  const moved = transitionMissionStatus(
+    mission,
+    nextStatus,
+    'post-battle',
+    nowIso,
+  );
   if (!moved.ok) {
     return { contract: mission, previousStatus, flippedToTerminal: false };
   }

@@ -580,3 +580,12 @@ mass lookups keep the separate mount identity. [Heat](weaponHeat.ts) retains
 the original spelling through a technology lookup and applies the one-shot
 adjustment once. See `ISSRM4OS.java:75`, `ISTSEMPOneShot.java:56` and
 `HeatTrackingBVCalculator.java:170–180` at the same pin.
+
+## Live score invalidation
+
+@spec openspec/specs/unit-services/spec.md
+@spec openspec/specs/force-management/spec.md
+
+[The catalog loader](catalogLoader.ts) owns the equipment dependency revision. A revision read loads no catalogs. Starting a bundled lazy load keeps the revision stable. Replacing, resetting or mutating live equipment, ammunition or aliases invalidates dependent scores. [Tracked maps](catalogTracking.ts) copy incoming entries and protect their read-only nested fields. Changes to name mappings also invalidate the derived lowercase lookup.
+
+[Live family enrichment](../../../services/units/nodeCatalogBV.ts) separates in-flight calculations and completed scores by generation. Old work cannot repopulate a new generation. Historical reports keep their own lookup. [Force scoring](../../../services/forces/ForceRepository.bvCache.server.ts) checks the design contents and relevant source identity as well as the equipment revision. A calculation spanning a revision change cannot populate the next cache.

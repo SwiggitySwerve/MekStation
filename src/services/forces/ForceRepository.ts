@@ -4,7 +4,7 @@
  * Data access layer for forces stored in SQLite.
  * Handles CRUD operations for forces and assignments.
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import type {
@@ -59,9 +59,11 @@ export interface IForceRepository {
   updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
   deleteForce(id: string): IForceOperationResult;
   getForceById(id: string): ForceEntity | null;
+  getForceByAssignmentId(assignmentId: string): ForceEntity | null;
   getAllForces(): readonly ForceEntity[];
   getRootForces(): readonly ForceEntity[];
   getChildForces(parentId: string): readonly ForceEntity[];
+  findDuplicatePilotSlot(assignmentId: string, pilotId: string): number | null;
   updateAssignment(
     assignmentId: string,
     request: IUpdateAssignmentRequest,
@@ -178,6 +180,25 @@ export class ForceRepository implements IForceRepository {
     return this.hydrate(row);
   };
 
+  /**
+   * Get the owning force for an assignment ID via primary-key lookup on
+   * `force_assignments`, hydrating only that single force.
+   */
+  getForceByAssignmentId = (assignmentId: string): ForceEntity | null => {
+    this.initialize();
+
+    const db = getSQLiteService().getDatabase();
+    const row = db
+      .prepare('SELECT force_id FROM force_assignments WHERE id = ?')
+      .get(assignmentId) as { force_id: string } | undefined;
+
+    if (!row) {
+      return null;
+    }
+
+    return this.getForceById(row.force_id);
+  };
+
   getAllForces = (): readonly ForceEntity[] => {
     this.initialize();
 
@@ -281,6 +302,34 @@ export class ForceRepository implements IForceRepository {
   // ===========================================================================
   // Assignment Operations
   // ===========================================================================
+
+  /**
+   * Find the lowest slot number in the same force where `pilotId` is already
+   * assigned to a different slot than `assignmentId`, without hydrating forces.
+   */
+  findDuplicatePilotSlot = (
+    assignmentId: string,
+    pilotId: string,
+  ): number | null => {
+    this.initialize();
+
+    const db = getSQLiteService().getDatabase();
+    const row = db
+      .prepare(
+        `SELECT other.slot AS slot
+         FROM force_assignments AS target
+         INNER JOIN force_assignments AS other
+           ON other.force_id = target.force_id
+         WHERE target.id = ?
+           AND other.pilot_id = ?
+           AND other.id != target.id
+         ORDER BY other.slot ASC
+         LIMIT 1`,
+      )
+      .get(assignmentId, pilotId) as { slot: number } | undefined;
+
+    return row ? row.slot : null;
+  };
 
   updateAssignment = (
     assignmentId: string,

@@ -30,7 +30,12 @@ import {
   digestCommandPostState,
 } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import {
@@ -262,11 +267,22 @@ export function resolveCampaignAction(
       reason ?? 'Physical attack was not declared',
     );
   }
+  // Once every choice is locked, an earlier result in this batch can
+  // invalidate a later one. That event belongs to the resolved turn.
+  // Dropping the batch would strand the match at the same phase forever.
+  const resolvedAttacks =
+    action.kind === 'AdvancePhase' &&
+    session.currentState.phase === GamePhase.WeaponAttack &&
+    decision.events.some(
+      (event) =>
+        event.type === GameEventType.PhaseChanged ||
+        event.type === GameEventType.GameEnded,
+    );
   let next = session;
   for (const raw of decision.events) {
     if (
       raw.type === GameEventType.MovementInvalid ||
-      raw.type === GameEventType.AttackInvalid
+      (raw.type === GameEventType.AttackInvalid && !resolvedAttacks)
     )
       throw new CampaignActionRefused(JSON.stringify(raw.payload));
     if (raw.sequence !== next.events.length || raw.gameId !== session.id)

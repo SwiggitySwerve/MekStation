@@ -30,12 +30,23 @@ function digest(credential: string) {
   return createHash('sha256').update(credential).digest();
 }
 
+export function newSoloCredential(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export function isSoloCredential(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
 export function bindNewSoloOwner(
   db: Database.Database,
   campaignId: string,
   instanceId: string,
   mode: SoloMode,
+  credential = newSoloCredential(),
 ): ISoloCampaignAccess {
+  if (!isSoloCredential(credential))
+    throw new Error('Verified solo owner required');
   if (!db.inTransaction)
     throw new Error('Solo creation requires the source transaction');
   db.exec(`
@@ -54,7 +65,6 @@ export function bindNewSoloOwner(
       UPDATE solo_campaign_owners SET credential_hash=NULL WHERE campaign_id=OLD.id;
     END;
   `);
-  const credential = randomBytes(32).toString('hex');
   db.prepare(
     'INSERT INTO solo_campaign_owners (campaign_id,instance_id,mode,owner_id,credential_hash) VALUES (?,?,?,?,?)',
   ).run(campaignId, instanceId, mode, randomUUID(), digest(credential));
@@ -88,8 +98,7 @@ export function authenticateSoloOwner(
 ): IBinding {
   const refused = () => new Error('Verified solo owner required');
   if (
-    typeof access?.credential !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(access.credential) ||
+    !isSoloCredential(access?.credential) ||
     typeof access.campaignId !== 'string' ||
     !hasSoloRegistry(db)
   )

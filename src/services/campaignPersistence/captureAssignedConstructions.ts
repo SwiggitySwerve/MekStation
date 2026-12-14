@@ -73,7 +73,9 @@ export function captureAssignedConstructions(
   const units = record.body.rosterProjection?.units;
   if (!units?.length) return;
   const { campaignId } = record;
-  const prior = priorAssignments(db, campaignId);
+  // Bound designs are checked against their own stored evidence. Only a
+  // missing copy needs the previous roster to distinguish a new assignment.
+  let prior: ReturnType<typeof priorAssignments> | undefined;
   for (const unit of units) {
     const { unitId, unitRef } = unit;
     const source = parseRosterUnitSource(unit.unitSource);
@@ -90,6 +92,7 @@ export function captureAssignedConstructions(
         );
       continue;
     }
+    if (prior === undefined) prior = priorAssignments(db, campaignId);
     if (!prior) {
       if (unitRef)
         throw new CampaignAssignmentError(

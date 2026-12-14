@@ -50,15 +50,27 @@ export function restart() {
   getSQLiteService({ path: join(temp, 'campaign.sqlite') }).initialize();
   installNodeCanonicalUnitStatsResolver();
 }
+function startDatabase() {
+  temp = mkdtempSync(join(tmpdir(), 'encounter-'));
+  restart();
+}
+function disposeDatabase() {
+  close();
+  rmSync(temp, { recursive: true, force: true });
+}
 export function withSoloDatabase() {
-  beforeEach(() => {
-    temp = mkdtempSync(join(tmpdir(), 'encounter-'));
-    restart();
-  });
-  afterEach(() => {
-    close();
-    rmSync(temp, { recursive: true, force: true });
-  });
+  beforeEach(startDatabase);
+  afterEach(disposeDatabase);
+}
+
+/** Run sequential cases with independent files and the same campaign ID. */
+export async function inSoloDatabase<T>(run: () => Promise<T>): Promise<T> {
+  startDatabase();
+  try {
+    return await run();
+  } finally {
+    disposeDatabase();
+  }
 }
 
 export const defaults = {

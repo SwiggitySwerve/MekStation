@@ -1,7 +1,10 @@
 import type { NextConfig } from 'next';
 import type { Configuration, WebpackPluginInstance } from 'webpack';
 
-import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+import {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+} from 'next/constants';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -108,6 +111,11 @@ function productionHarnessAliases(
 
 const nextConfig = (phase: string): NextConfig => ({
   ...(nextDistDir ? { distDir: nextDistDir } : {}),
+  // Keep the transient Next Dev Tools badge out of Playwright's page scans.
+  ...(phase === PHASE_DEVELOPMENT_SERVER &&
+  process.env.NEXT_PUBLIC_E2E_MODE === 'true'
+    ? { devIndicators: false }
+    : {}),
   // Enable React strict mode for better development experience
   reactStrictMode: true,
 

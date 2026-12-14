@@ -19,7 +19,9 @@ import {
   readSoloScenario,
 } from '@/services/campaignPersistence/SoloBattleStore';
 import { getEncounterService } from '@/services/encounter/EncounterService';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { isContract } from '@/types/campaign/Mission';
 import {
   soloScenarioSchema,
   type SoloEncounterSelection,
@@ -39,6 +41,8 @@ function activeMission(
     !mission.scenarioIds.includes(scenarioId)
   )
     throw new Error('Scenario is not part of an active campaign mission');
+  if (isContract(mission) && isContractInert(mission))
+    throw new Error('This mission requires unsupported contract rules');
   return mission;
 }
 
@@ -70,7 +74,7 @@ export function readSoloMission(
   db: Database.Database,
   record: SerializedCampaign,
   selection: SoloEncounterSelection,
-): IMission {
+): { mission: IMission; contractId: string | null } {
   const { missionId, scenarioId, encounterId } = selection;
   const mission = activeMission(record, missionId, scenarioId);
   const meta = readSoloScenario(db, encounterId);
@@ -85,7 +89,7 @@ export function readSoloMission(
     throw new Error(
       'Encounter is unbound or belongs to another campaign scenario',
     );
-  return mission;
+  return { mission, contractId: isContract(mission) ? missionId : null };
 }
 
 export function assertSoloDeploymentAvailable(

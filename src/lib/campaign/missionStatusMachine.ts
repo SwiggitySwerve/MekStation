@@ -80,13 +80,15 @@ export function reconcileMissionCopy<T extends IMission>(
 }
 
 /**
- * Move `mission` to `to` if the table allows it, stamping `updatedAt`.
- * The input is never mutated; on refusal it comes back unchanged.
+ * Move `mission` to `to` if the table allows it, stamping `updatedAt` with
+ * `nowIso` (the wall clock when omitted). The input is never mutated; on
+ * refusal it comes back unchanged.
  */
 export function transitionMissionStatus<T extends IMission>(
   mission: T,
   to: MissionStatus,
   cause: MissionTransitionCause,
+  nowIso?: string,
 ): MissionTransitionResult<T> {
   const from = mission.status;
   const reason = missionTransitionRefusal(from, to);
@@ -100,7 +102,11 @@ export function transitionMissionStatus<T extends IMission>(
 
   return {
     ok: true,
-    mission: { ...mission, status: to, updatedAt: new Date().toISOString() },
+    mission: {
+      ...mission,
+      status: to,
+      updatedAt: nowIso ?? new Date().toISOString(),
+    },
     changed: from !== to,
   };
 }

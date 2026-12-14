@@ -120,6 +120,46 @@ function addWingmate(setup: Setup, slot: 0 | 1) {
   return { unitId, pilotId };
 }
 
+it('deploys exactly the selected members of a larger force and rejects substitutions', async () => {
+  const setup = setupSolo('snapshot');
+  const wingmate = addWingmate(setup, 1);
+  const { access, selection, playerForceId, unitId } = setup;
+  const forces = getForceRepository();
+  const slot = forces.getForceById(playerForceId)!.assignments[1];
+  expect(forces.clearAssignment(slot.id).success).toBe(true);
+  expect(() => previewSoloEncounter(access, selection)).toThrow(/membership/);
+  for (const rosterUnitIds of [
+    [wingmate.unitId],
+    ['foreign'],
+    [unitId, unitId],
+    [],
+  ]) {
+    expect(() =>
+      previewSoloEncounter(access, { ...selection, rosterUnitIds }),
+    ).toThrow();
+  }
+  const preview = previewSoloEncounter(access, {
+    ...selection,
+    rosterUnitIds: [unitId],
+  });
+  expect(preview.request.selection.rosterUnitIds).toEqual([unitId]);
+  const launch = { ...preview.request, launchId: 'selected' };
+  await expect(
+    launchSoloEncounter(access, {
+      ...launch,
+      selection: { ...selection, rosterUnitIds: [wingmate.unitId] },
+    }),
+  ).rejects.toThrow();
+  const battle = await launchSoloEncounter(access, launch);
+  expect(Object.values(battle.deployment.unitManifest)).toEqual([
+    { rosterUnitId: unitId },
+  ]);
+  expect(rosterSource(setup).record.body.forces[0][1].unitIds).toEqual([
+    unitId,
+    wingmate.unitId,
+  ]);
+});
+
 it('blocks a second deployment of an opponent pilot even when all player pilots and units differ', async () => {
   const setup = setupSolo('snapshot');
   const { access, selection, newEncounter, opponentForceId } = setup;

@@ -126,10 +126,41 @@ export function createGameSession(
   };
 }
 
+/**
+ * A read-only display of a log with sealed events left out: sequences may
+ * gap, the served opening and config omit the seed, and the state is folded
+ * from the verified opening. Never a continuation: resumption still needs
+ * the full log, and the served opening cannot be verified again.
+ */
+export interface IGameSessionDisplay {
+  readonly display: true;
+  readonly continuation?: never;
+}
+
+function withoutSeed(payload: IGameCreatedPayload): IGameCreatedPayload {
+  if (!Object.hasOwn(payload.config, 'seed')) return payload;
+  const { seed: _seed, ...config } = payload.config;
+  return { ...payload, config };
+}
+
+function inSequence(
+  events: readonly IGameEvent[],
+  index: number,
+  display: boolean,
+): boolean {
+  const { sequence } = events[index];
+  if (!display || index === 0) return sequence === index;
+  return (
+    Number.isSafeInteger(sequence) && sequence > events[index - 1].sequence
+  );
+}
+
 export function hydrateGameSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
-  options?: IBattleContinuation,
+  options?:
+    | (IBattleContinuation & { readonly display?: never })
+    | IGameSessionDisplay,
 ): IGameSession {
   if (events.length === 0) {
     throw new Error('Match log not found');
@@ -149,33 +180,47 @@ export function hydrateGameSessionFromEvents(
     )
   )
     throw new Error('Duplicate battle opening');
-  if (battleRuleEnabled(payload, 'recordedHouseRules')) {
+  const development = battleRuleEnabled(payload, 'recordedHouseRules');
+  const display = options !== undefined && 'display' in options;
+  if (
+    display &&
+    (!development || options.display !== true || 'continuation' in options)
+  )
+    throw new Error('Invalid display mode for battle log');
+  if (development) {
     if (
       !matchId ||
       events.some(
-        (event, index) => event.gameId !== matchId || event.sequence !== index,
+        (event, index) =>
+          event.gameId !== matchId || !inSequence(events, index, display),
       )
     )
       throw new Error('Invalid development battle identity or sequence');
     orderedEvents[0] = { ...createdEvent, payload };
   }
   const lastEvent = orderedEvents[orderedEvents.length - 1];
+  const currentState = deriveFoldedState(
+    matchId,
+    orderedEvents,
+    options?.continuation
+      ? battleContinuationRules(payload, options.verifiedSource)
+      : undefined,
+  );
+  // The display gets its own array, so its state is never the stamped fold
+  // of the served log and an append cannot continue from it.
+  const served = display ? withoutSeed(payload) : payload;
 
   return {
     id: matchId,
     matchId,
     createdAt: createdEvent.timestamp,
     updatedAt: lastEvent.timestamp,
-    config: payload.config,
+    config: served.config,
     units: payload.units,
-    events: orderedEvents,
-    currentState: deriveFoldedState(
-      matchId,
-      orderedEvents,
-      options?.continuation
-        ? battleContinuationRules(payload, options.verifiedSource)
-        : undefined,
-    ),
+    events: display
+      ? [{ ...orderedEvents[0], payload: served }, ...orderedEvents.slice(1)]
+      : orderedEvents,
+    currentState,
   };
 }
 

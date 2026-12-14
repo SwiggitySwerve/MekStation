@@ -162,6 +162,24 @@ function serializeForceReference(forceId: string | null): string | null {
   } satisfies IForceReference);
 }
 
+/** Every encounter whose player or opponent slot stores this force id,
+ * player-slot matches first. */
+export function encounterIdsReferencingForce(
+  forceId: string,
+): readonly string[] {
+  return getSQLiteService()
+    .getDatabase()
+    .prepare(
+      `SELECT id FROM encounters
+       WHERE json_extract(player_force_json, '$.forceId') = @forceId
+          OR json_extract(opponent_force_json, '$.forceId') = @forceId
+       ORDER BY json_extract(player_force_json, '$.forceId') IS @forceId DESC,
+         rowid`,
+    )
+    .pluck()
+    .all({ forceId }) as string[];
+}
+
 export function clearEncounterForceReferenceRows(
   forceId: string,
   recalculateStatus: (id: string) => void,
@@ -169,28 +187,11 @@ export function clearEncounterForceReferenceRows(
   const db = getSQLiteService().getDatabase();
   const now = new Date().toISOString();
 
-  const playerSlotMatches = db
-    .prepare(
-      `SELECT id FROM encounters
-       WHERE json_extract(player_force_json, '$.forceId') = ?`,
-    )
-    .all(forceId) as { id: string }[];
-  const opponentSlotMatches = db
-    .prepare(
-      `SELECT id FROM encounters
-       WHERE json_extract(opponent_force_json, '$.forceId') = ?`,
-    )
-    .all(forceId) as { id: string }[];
-
-  const affectedSet = new Set<string>();
-  for (const row of playerSlotMatches) affectedSet.add(row.id);
-  for (const row of opponentSlotMatches) affectedSet.add(row.id);
-
-  if (affectedSet.size === 0) {
+  const affectedIds = encounterIdsReferencingForce(forceId);
+  if (affectedIds.length === 0) {
     return { affectedEncounterIds: [] };
   }
 
-  const affectedIds: readonly string[] = Array.from(affectedSet);
   const txn = db.transaction((fid: string) => {
     db.prepare(
       `UPDATE encounters

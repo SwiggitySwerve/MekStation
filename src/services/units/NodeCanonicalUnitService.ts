@@ -16,7 +16,8 @@
  *
  * Loader pattern lifted from `scripts/validate-bv.ts:4648-5193`.
  *
- * @see openspec/changes/add-encounter-swarm-harness/design.md D2
+ * @see openspec/changes/archive/2026-05-06-add-encounter-swarm-harness/design.md D2
+ * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';
@@ -77,6 +78,16 @@ export interface NodeCanonicalUnitServiceOptions {
 
 export interface GetIndexWithBVOptions extends UnitIndexOptions {
   readonly bvReportPath?: string;
+}
+
+export interface GetIndexEntryOptions extends UnitLookupOptions {
+  /**
+   * Optional raw family index array already read from `getIndexSync`.
+   * Uses `entryIndex` only when `rawIndex` is the exact cached array for that
+   * family; otherwise scans `rawIndex` so mocked or replaced arrays never read
+   * stale entries.
+   */
+  readonly rawIndex?: readonly IUnitIndexEntry[];
 }
 
 // =============================================================================
@@ -212,6 +223,15 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     }
   }
 
+  private lookupLoadedIndexEntry(
+    family: UnitFamily,
+    id: string,
+    strict?: boolean,
+  ): IUnitIndexEntry | undefined {
+    this.loadRawIndexForOptions(family, strict);
+    return this.entryIndex.get(family)?.get(id);
+  }
+
   private readonly lookupUnitForBV = (
     id: string,
     options: UnitLookupOptions,
@@ -228,6 +248,27 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       this.loadRawIndexForOptions(family, options.strict),
     );
     return indexes.length === 1 ? indexes[0] : indexes.flat();
+  };
+
+  getIndexEntrySync = (
+    referenceId: string,
+    options: GetIndexEntryOptions = {},
+  ): IUnitIndexEntry | undefined => {
+    const { id, family: referenceFamily } = parseUnitReference(
+      referenceId,
+      options.family,
+    );
+    const family = referenceFamily ?? 'battlemechs';
+    if (options.rawIndex !== undefined) {
+      if (options.rawIndex === this.indexCache.get(family)) {
+        return this.entryIndex.get(family)?.get(id);
+      }
+      if (options.rawIndex.length === 0) {
+        return undefined;
+      }
+      return options.rawIndex.find((entry) => entry.id === id);
+    }
+    return this.lookupLoadedIndexEntry(family, id, options.strict);
   };
 
   getIndexSyncWithBV = (
@@ -337,12 +378,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     }
 
     const family = referenceFamily ?? 'battlemechs';
-    try {
-      this.loadRawIndex(family);
-    } catch (error) {
-      if (options.strict) throw error;
-    }
-    const entry = this.entryIndex.get(family)?.get(id);
+    const entry = this.lookupLoadedIndexEntry(family, id, options.strict);
     if (!entry) {
       return null;
     }

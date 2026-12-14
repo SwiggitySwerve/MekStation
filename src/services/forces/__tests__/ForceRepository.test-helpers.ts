@@ -301,6 +301,92 @@ describe('ForceRepository', () => {
   });
 
   // ===========================================================================
+  // getForceByAssignmentId Tests
+  // ===========================================================================
+
+  describe('getForceByAssignmentId', () => {
+    it('should return the owning force via primary-key lookup without scanning all forces', () => {
+      repository.createForce({
+        name: 'Unrelated Force A',
+        forceType: ForceType.Lance,
+      });
+      const targetResult = repository.createForce({
+        name: 'Owning Force',
+        forceType: ForceType.Lance,
+      });
+      repository.createForce({
+        name: 'Unrelated Force B',
+        forceType: ForceType.Star,
+      });
+
+      const db = getSQLiteService().getDatabase();
+      const slotRows = db
+        .prepare(
+          'SELECT id FROM force_assignments WHERE force_id = ? ORDER BY slot',
+        )
+        .all(targetResult.id!) as Array<{ id: string }>;
+
+      const getAllForcesSpy = jest.spyOn(repository, 'getAllForces');
+      const getForceByIdSpy = jest.spyOn(repository, 'getForceById');
+
+      const force = repository.getForceByAssignmentId(slotRows[2].id);
+
+      expect(force).not.toBeNull();
+      expect(force?.id).toBe(targetResult.id);
+      expect(force?.name).toBe('Owning Force');
+      expect(force?.assignments[2].id).toBe(slotRows[2].id);
+      expect(getAllForcesSpy).not.toHaveBeenCalled();
+      expect(getForceByIdSpy).toHaveBeenCalledTimes(1);
+      expect(getForceByIdSpy).toHaveBeenCalledWith(targetResult.id);
+    });
+
+    it('should return null for an unknown assignment ID without querying forces', () => {
+      repository.createForce({
+        name: 'Existing Force',
+        forceType: ForceType.Lance,
+      });
+
+      const getAllForcesSpy = jest.spyOn(repository, 'getAllForces');
+      const getForceByIdSpy = jest.spyOn(repository, 'getForceById');
+
+      const force = repository.getForceByAssignmentId('assign-missing-id');
+
+      expect(force).toBeNull();
+      expect(getAllForcesSpy).not.toHaveBeenCalled();
+      expect(getForceByIdSpy).not.toHaveBeenCalled();
+    });
+
+    it('should reflect live canonical unit stats resolver updates on consecutive lookups', () => {
+      const targetResult = repository.createForce({
+        name: 'Fresh Resolver Force',
+        forceType: ForceType.Lance,
+      });
+      const created = repository.getForceById(targetResult.id!)!;
+      repository.updateAssignment(created.assignments[0].id, {
+        unitId: 'atlas-as7-d',
+      });
+
+      repository.setCanonicalUnitStatsResolver(() => ({
+        bv: 1897,
+        tonnage: 100,
+      }));
+      const first = repository.getForceByAssignmentId(
+        created.assignments[0].id,
+      );
+      expect(first?.stats.totalBV).toBe(1897);
+
+      repository.setCanonicalUnitStatsResolver(() => ({
+        bv: 2100,
+        tonnage: 100,
+      }));
+      const second = repository.getForceByAssignmentId(
+        created.assignments[0].id,
+      );
+      expect(second?.stats.totalBV).toBe(2100);
+    });
+  });
+
+  // ===========================================================================
   // getAllForces Tests
   // ===========================================================================
 

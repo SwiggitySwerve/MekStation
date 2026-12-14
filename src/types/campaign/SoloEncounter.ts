@@ -26,6 +26,12 @@ export const soloEncounterSelectionSchema = z.strictObject({
   ...missionScenario,
   encounterId: soloRequestIdSchema,
   forceId: soloRequestIdSchema,
+  /** Omit for the original whole-force deployment. */
+  rosterUnitIds: z
+    .array(soloRequestIdSchema)
+    .min(1)
+    .refine((ids) => new Set(ids).size === ids.length, 'Repeated roster unit')
+    .optional(),
 });
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 export const soloLaunchSchema = z.strictObject({

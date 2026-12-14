@@ -1,0 +1,343 @@
+/**
+ * Seating a reserve pilot between operations, after a settled battle and
+ * before the next deployment, across a real restart and refused proposals.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
+ */
+import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
+
+import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
+import {
+  readSoloSource,
+  soloDatabase,
+} from '@/lib/campaign/authority/soloAuthority';
+import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
+import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import {
+  createSoloPilot,
+  defaults,
+  restart,
+  withSoloDatabase,
+} from '@/lib/campaign/battle/__tests__/soloFixture';
+import {
+  freshAccess,
+  operationSettings,
+  twoUnitCompany,
+} from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
+import {
+  commitSoloAction,
+  loadSoloBattle,
+} from '@/lib/campaign/battle/soloEncounter';
+import {
+  launchSoloOperation,
+  prepareSoloOperation,
+  soloOperationDesk,
+} from '@/lib/campaign/battle/soloOperations';
+import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
+import { GameSide } from '@/types/gameplay';
+
+import { assignSoloPilot } from '../soloAssignment';
+
+withSoloDatabase();
+
+type Access = ReturnType<typeof freshAccess>;
+
+function enroll(mode: SoloMode, access: Access = freshAccess()) {
+  enrollSoloWorkspace(access, twoUnitCompany(), mode);
+  const desk = soloOperationDesk(access);
+  // Wizard order: p1 (bravo), p2 (alpha), reserve.
+  const [bravoPilot, alphaPilot, reserve] = desk.pilots.map((p) => p.pilotId);
+  return { access, desk, bravoPilot, alphaPilot, reserve };
+}
+
+function assign(access: Access, unitId: string, pilotId: string) {
+  const { head } = soloOperationDesk(access);
+  assignSoloPilot(access, {
+    kind: 'AssignPilot',
+    expected: head,
+    unitId,
+    pilotId,
+  });
+}
+
+async function fight(access: Access, commandId: string) {
+  const desk = soloOperationDesk(access);
+  const review = prepareSoloOperation(access, {
+    ...operationSettings,
+    commandId,
+    expected: desk.head,
+    offerId: desk.offers[0].id,
+    forceId: desk.forces[0].id,
+  });
+  const battle = await launchSoloOperation(access, review);
+  return { review, battle };
+}
+
+function concedeAndApply(access: Access, matchId: string, events: number) {
+  commitSoloAction(access, matchId, events, {
+    kind: 'Concede',
+    side: GameSide.Player,
+  });
+  return applySoloBattle(access, matchId);
+}
+
+it('accepts only the closed AssignPilot proposal', () => {
+  const head = { kind: 'snapshot', version: 1 } as const;
+  const valid = {
+    kind: 'AssignPilot',
+    expected: head,
+    unitId: 'a',
+    pilotId: 'b',
+  };
+  expect(soloAssignmentSchema.parse(valid)).toEqual(valid);
+  for (const bad of [
+    { ...valid, kind: 'Assign' },
+    { ...valid, pilotName: 'Ace' },
+    { ...valid, unitId: '../x' },
+    { ...valid, expected: undefined },
+  ])
+    expect(soloAssignmentSchema.safeParse(bad).success).toBe(false);
+});
+
+describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
+  it('seats a reserve after a settled battle, survives restart and deploys the new pilot next', async () => {
+    const { access, alphaPilot, reserve, bravoPilot } = enroll(mode);
+    const first = await fight(access, 'op-one');
+    const firstReceipt = concedeAndApply(
+      access,
+      first.battle.session.id,
+      first.battle.session.events.length,
+    );
+    const settled = soloOperationDesk(access);
+    const vault = getPilotRepository();
+    const careers = [alphaPilot, reserve, bravoPilot].map((id) =>
+      vault.getById(id),
+    );
+    const history = loadSoloBattle(access, first.battle.session.id).session;
+    const priorEntry = settled.pilots.find((p) => p.pilotId === alphaPilot)!;
+    expect(priorEntry).toMatchObject({
+      assignedUnitId: 'alpha',
+      campaignMissions: 1,
+    });
+
+    assign(access, 'alpha', reserve);
+    const seated = soloOperationDesk(access);
+    expect(seated.head).not.toEqual(settled.head);
+    const unit = (id: string) =>
+      seated.units.find((u) => u.unit.unitId === id)!;
+    expect(unit('alpha').unit.pilotId).toBe(reserve);
+    expect(unit('alpha').status).not.toBe('blocked');
+    expect(unit('bravo').unit.pilotId).toBe(bravoPilot);
+    const pilot = (id: string) => seated.pilots.find((p) => p.pilotId === id)!;
+    const { assignedUnitId: _released, ...unassigned } = priorEntry;
+    expect(pilot(alphaPilot)).toEqual(unassigned);
+    expect(pilot(reserve)).toEqual({
+      ...settled.pilots.find((p) => p.pilotId === reserve),
+      assignedUnitId: 'alpha',
+    });
+    expect(pilot(bravoPilot)).toEqual(
+      settled.pilots.find((p) => p.pilotId === bravoPilot),
+    );
+    expect(seated.pilots).toHaveLength(3);
+    expect(seated.missions).toEqual(settled.missions);
+    expect(seated.receipts).toEqual(settled.receipts);
+    expect(seated.transactions).toEqual(settled.transactions);
+    expect(
+      [alphaPilot, reserve, bravoPilot].map((id) => vault.getById(id)),
+    ).toEqual(careers);
+
+    restart();
+    expect(soloOperationDesk(access)).toEqual(seated);
+    // A retry after a lost reply is already satisfied and writes nothing.
+    assignSoloPilot(access, {
+      kind: 'AssignPilot',
+      expected: settled.head,
+      unitId: 'alpha',
+      pilotId: reserve,
+    });
+    expect(soloOperationDesk(access)).toEqual(seated);
+    // Past battles keep their pilots and receipts.
+    expect(applySoloBattle(access, first.battle.session.id)).toEqual(
+      firstReceipt,
+    );
+    expect(loadSoloBattle(access, first.battle.session.id).session).toEqual(
+      history,
+    );
+
+    const second = await fight(access, 'op-two');
+    const player = second.battle.session.units.find(
+      (u) => u.side === GameSide.Player,
+    )!;
+    expect(player.pilotRef).toBe(reserve);
+    expect(() => assign(access, 'alpha', alphaPilot)).toThrow(/pending/i);
+    concedeAndApply(
+      access,
+      second.battle.session.id,
+      second.battle.session.events.length,
+    );
+    restart();
+    const after = soloOperationDesk(access);
+    expect(
+      after.pilots.map((p) => [
+        p.pilotId,
+        p.campaignMissions,
+        p.assignedUnitId,
+      ]),
+    ).toEqual([
+      [bravoPilot, 0, 'bravo'],
+      [alphaPilot, 1, undefined],
+      [reserve, 1, 'alpha'],
+    ]);
+    // The released pilot can return as a reserve once nothing is pending.
+    assign(access, 'alpha', alphaPilot);
+    expect(
+      soloOperationDesk(access).pilots.map((p) => p.assignedUnitId),
+    ).toEqual(['bravo', 'alpha', undefined]);
+  });
+
+  it('refuses stale, pending, duplicate, foreign and undeployable proposals without a write', async () => {
+    const { access, desk, alphaPilot, reserve, bravoPilot } = enroll(mode);
+    const other = enroll(mode, freshAccess('other-company'));
+    const stranger = createSoloPilot('Stranger', 4);
+    const propose = (
+      fields: { unitId: string; pilotId: string },
+      head = soloOperationDesk(access).head,
+    ) =>
+      assignSoloPilot(access, {
+        kind: 'AssignPilot',
+        expected: head,
+        ...fields,
+      });
+    const unchanged = () => expect(soloOperationDesk(access)).toEqual(desk);
+
+    expect(() => propose({ unitId: 'alpha', pilotId: bravoPilot })).toThrow(
+      /reserve/i,
+    );
+    expect(() => propose({ unitId: 'alpha', pilotId: other.reserve })).toThrow(
+      /roster/i,
+    );
+    expect(() => propose({ unitId: 'alpha', pilotId: stranger })).toThrow(
+      /roster/i,
+    );
+    expect(() => propose({ unitId: 'charlie', pilotId: reserve })).toThrow(
+      /roster/i,
+    );
+    expect(() =>
+      assignSoloPilot(
+        { ...access, credential: other.access.credential },
+        {
+          kind: 'AssignPilot',
+          expected: desk.head,
+          unitId: 'alpha',
+          pilotId: reserve,
+        },
+      ),
+    ).toThrow();
+    expect(() =>
+      propose({ unitId: 'alpha', pilotId: reserve, seat: 1 } as never),
+    ).toThrow();
+    unchanged();
+    expect(soloOperationDesk(other.access).pilots).toEqual(other.desk.pilots);
+
+    const db = soloDatabase();
+    db.exec(
+      mode === 'snapshot'
+        ? "CREATE TEMP TRIGGER fail_assign BEFORE INSERT ON campaigns BEGIN SELECT RAISE(ABORT,'assignment interrupted'); END"
+        : "CREATE TEMP TRIGGER fail_assign BEFORE INSERT ON event_journal_events BEGIN SELECT RAISE(ABORT,'assignment interrupted'); END",
+    );
+    expect(() => propose({ unitId: 'alpha', pilotId: reserve })).toThrow(
+      /interrupted/,
+    );
+    db.exec('DROP TRIGGER fail_assign');
+    unchanged();
+
+    executeSoloCampaignCommand(access, {
+      kind: 'SetHouseRules',
+      expected: desk.head,
+      commandId: 'rules',
+      selection: defaults,
+    });
+    expect(() =>
+      propose({ unitId: 'alpha', pilotId: reserve }, desk.head),
+    ).toThrow(/changed/i);
+    const ruled = soloOperationDesk(access);
+    expect(ruled.pilots).toEqual(desk.pilots);
+
+    const review = prepareSoloOperation(access, {
+      ...operationSettings,
+      commandId: 'pending',
+      expected: ruled.head,
+      offerId: ruled.offers[0].id,
+      forceId: ruled.forces[0].id,
+    });
+    const staged = soloOperationDesk(access);
+    expect(() => propose({ unitId: 'bravo', pilotId: reserve })).toThrow(
+      /pending/i,
+    );
+    await launchSoloOperation(access, review);
+    expect(() => propose({ unitId: 'bravo', pilotId: reserve })).toThrow(
+      /pending/i,
+    );
+    expect(soloOperationDesk(access).pilots).toEqual(staged.pilots);
+    expect(soloOperationDesk(access).units.map((u) => u.unit.pilotId)).toEqual([
+      alphaPilot,
+      bravoPilot,
+    ]);
+  });
+
+  it('refuses a reserve whose vault career belongs to another campaign or is missing', () => {
+    const { access, desk, reserve } = enroll(mode);
+    const vault = getPilotRepository();
+    const record = {
+      matchId: 'elsewhere-match',
+      campaignId: 'elsewhere',
+      contractId: null,
+      scenarioId: null,
+      appliedOn: '3025-01-01',
+      kills: 0,
+      damageDealt: 0,
+      damageReceived: 0,
+      survived: true,
+      result: 'draw',
+    } as const;
+    expect(vault.update(reserve, { battleRecords: [record] }).success).toBe(
+      true,
+    );
+    expect(() => assign(access, 'alpha', reserve)).toThrow(/another campaign/i);
+    expect(vault.update(reserve, { battleRecords: [] }).success).toBe(true);
+    expect(vault.delete(reserve).success).toBe(true);
+    expect(() => assign(access, 'alpha', reserve)).toThrow(/missing/i);
+    expect(soloOperationDesk(access).pilots).toEqual(desk.pilots);
+    expect(soloOperationDesk(access).head).toEqual(desk.head);
+  });
+
+  it('refuses a reserve whose campaign status cannot deploy', () => {
+    const { access, reserve } = enroll(mode);
+    const db = soloDatabase();
+    // The owner's own progress write, as a settlement recording a loss would.
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        rosterProjection: {
+          ...roster,
+          pilots: roster.pilots.map((p) =>
+            p.pilotId === reserve
+              ? { ...p, status: CampaignPilotStatus.KIA }
+              : p,
+          ),
+        },
+      });
+    }).immediate();
+    restart();
+    const before = soloOperationDesk(access);
+    expect(() => assign(access, 'alpha', reserve)).toThrow(/cannot deploy/i);
+    expect(soloOperationDesk(access)).toEqual(before);
+    expect(readSoloSource(soloDatabase(), access).head).toEqual(before.head);
+  });
+});

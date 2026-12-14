@@ -34,6 +34,7 @@ import {
   resolveCampaignLaunchHead,
 } from './campaignLaunchHead';
 import { readSoloJournalState, soloJournalMarker } from './soloJournal';
+import { SoloOperationConflict } from './soloOperationConflict';
 
 export function soloDatabase(): Database.Database {
   assertDevelopmentBattleEnabled();
@@ -59,7 +60,7 @@ export function assertSoloSource(
     throw new Error('Shared campaigns do not support solo battle rules');
 }
 
-interface ISoloAuthority {
+export interface ISoloAuthority {
   readonly record: SerializedCampaign;
   readonly ownerId: string;
   readonly head: SoloHead;
@@ -92,7 +93,20 @@ export function readSoloAuthority(
   const marker = readCampaignMigrationMarker(campaignId, db);
   if (marker.kind === 'ok' && marker.marker?.campaignId !== campaignId)
     throw new Error('Invalid campaign authority marker');
-  const head = resolveCampaignLaunchHead(campaignLaunchHeadPorts(), campaignId);
+  // The launch resolver also checks that this campaign exists. Within this
+  // SQLite snapshot it can use the record we just authenticated. Branch and
+  // stream reads still go through the live launch ports on every check.
+  const ports = campaignLaunchHeadPorts();
+  const head = resolveCampaignLaunchHead(
+    db.inTransaction && db === getSQLiteService().getDatabase()
+      ? {
+          ...ports,
+          readCampaign: (id) =>
+            id === campaignId ? read : ports.readCampaign(id),
+        }
+      : ports,
+    campaignId,
+  );
   const authority = resolveCampaignAuthorityMode({
     marker: marker.kind === 'ok' ? marker.marker : null,
     markerUnreadable: marker.kind === 'corrupt',
@@ -144,12 +158,19 @@ export function readSoloAuthority(
   };
 }
 
-export function resolveSoloSource(authority: ISoloAuthority): ISoloSource {
-  const { journalState, record } = authority;
-  const selection = campaignHouseRulesSchema.parse(
+export function soloSelectionResult({
+  journalState,
+  record,
+}: ISoloAuthority): ReturnType<typeof campaignHouseRulesSchema.safeParse> {
+  return campaignHouseRulesSchema.safeParse(
     journalState ? journalState.houseRules : record.body.houseRules,
   );
-  return { ...authority, selection };
+}
+
+export function resolveSoloSource(authority: ISoloAuthority): ISoloSource {
+  const selection = soloSelectionResult(authority);
+  if (!selection.success) throw selection.error;
+  return { ...authority, selection: selection.data };
 }
 
 export function readSoloSource(
@@ -164,4 +185,12 @@ export function sameSoloHead(actual: SoloHead, expected: SoloHead): boolean {
     ? expected.kind === 'snapshot' && actual.version === expected.version
     : expected.kind === 'head' &&
         evaluateExpectedBranchHead(actual, expected, null).kind === 'current';
+}
+
+export function assertSoloOperationHead(
+  actual: SoloHead,
+  expected: SoloHead,
+): void {
+  if (!sameSoloHead(actual, expected))
+    throw new SoloOperationConflict('changed');
 }

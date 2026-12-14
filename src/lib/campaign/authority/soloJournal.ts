@@ -8,10 +8,11 @@ import type Database from 'better-sqlite3';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import {
+  CURRENT_EVENT_CANONICALIZER_VERSION,
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { scanSQLiteStreamPage } from '@/lib/events/journal/SQLiteEventJournalHydration';
 import {
   CAMPAIGN_BASELINE_SCHEMA_PACK,
   soloSnapshotPayloadSchema,
@@ -33,6 +34,10 @@ import {
   type ICampaignCutoverMarker,
 } from './campaignAuthorityMigration';
 import { campaignStreamRef } from './campaignLaunchHead';
+import {
+  getSoloSnapshotProofCache,
+  hashSoloJournalRowTuple,
+} from './soloJournalProofCache';
 
 const events = CAMPAIGN_BASELINE_SCHEMA_PACK.map((event) =>
   event.eventType !== 'CampaignSnapshotPublished'
@@ -59,11 +64,77 @@ const fingerprint = registry.fingerprintPipeline(
   })),
 );
 
+interface ISoloChainLinkCheck {
+  readonly streamType: string;
+  readonly streamId: string;
+  readonly branchId: string;
+  readonly streamRevision: number;
+  readonly previousStreamEventDigest: string | null;
+  readonly eventType: string;
+  readonly authorityType: string;
+  readonly authorityId: string;
+  readonly eventSequence: number;
+  readonly eventCampaignId: string;
+  readonly campaignEventType: string;
+}
+
 export function soloJournalMarker(campaignId: string): ICampaignCutoverMarker {
   return {
     ...createJournalNativeMarker(campaignId),
     schemaPipelineFingerprint: fingerprint,
   };
+}
+
+function materializeVerifiedSnapshotState(
+  payloadJson: string,
+): ICampaignAuthoritativeState {
+  const envelope = JSON.parse(payloadJson) as ICampaignJournalEnvelope;
+  const event = envelope.campaignEvent;
+  if (!isCampaignEvent(event) || event.type !== 'CampaignSnapshotPublished') {
+    throw new Error('Invalid solo campaign journal chain');
+  }
+  return event.payload.state;
+}
+
+function assertSoloChainLink(
+  link: ISoloChainLinkCheck,
+  stream: ReturnType<typeof campaignStreamRef>,
+  campaignId: string,
+  afterRevision: number,
+  previous: string | null,
+): void {
+  if (
+    link.streamType !== stream.streamType ||
+    link.streamId !== stream.streamId ||
+    link.branchId !== ROOT_EVENT_BRANCH_ID ||
+    link.streamRevision !== afterRevision + 1 ||
+    link.previousStreamEventDigest !== previous ||
+    link.eventSequence !== afterRevision ||
+    link.eventCampaignId !== campaignId ||
+    link.eventType !== link.campaignEventType ||
+    link.authorityType !== 'campaign-source' ||
+    link.authorityId !== campaignId ||
+    (afterRevision === 0 &&
+      link.campaignEventType !== 'CampaignSnapshotPublished')
+  ) {
+    throw new Error('Invalid solo campaign journal chain');
+  }
+}
+
+function assertSoloSnapshotProjection(
+  snapshotStateCampaignId: string,
+  snapshotRevision: number | undefined,
+  eventSequence: number,
+  expectedPostStateDigest: string | null,
+  campaignId: string,
+): void {
+  if (
+    snapshotStateCampaignId !== campaignId ||
+    snapshotRevision !== eventSequence ||
+    !expectedPostStateDigest
+  ) {
+    throw new Error('Campaign journal projection failed its digest');
+  }
 }
 
 /** Verify stored event bytes, the contiguous chain, the payload and the
@@ -77,52 +148,194 @@ export function readSoloJournalState(
   readonly journalState: ICampaignAuthoritativeState;
   readonly journalBase: ICampaignAuthoritativeState | undefined;
 } {
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(db);
-  let state = createEmptyCampaignState(campaignId);
+  const stream = campaignStreamRef(campaignId);
+  const proofCache = getSoloSnapshotProofCache(db);
+  let state: ICampaignAuthoritativeState | null = null;
+  let pendingSnapshotJson: string | null = null;
   // Hold the editor's original projection during this same verified fold.
   // A stale edit can explain a conflict without trusting client values.
-  let journalBase: typeof state | undefined;
+  let journalBase: ICampaignAuthoritativeState | undefined;
+  let baseSnapshotJson: string | null = null;
   let afterRevision = 0;
   let previous: string | null = null;
+
   for (;;) {
-    const page = journal.readStreamPage({
-      ...campaignStreamRef(campaignId),
-      branchId: ROOT_EVENT_BRANCH_ID,
-      afterRevision,
-      limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
-    });
-    for (const row of page) {
-      const { campaignEvent: event, expectedPostStateDigest } = row.payload;
-      if (
-        row.streamRevision !== afterRevision + 1 ||
-        row.previousStreamEventDigest !== previous ||
-        !isCampaignEvent(event) ||
-        event.sequence !== afterRevision ||
-        event.campaignId !== campaignId ||
-        row.eventType !== event.type ||
-        row.authorityType !== 'campaign-source' ||
-        row.authorityId !== campaignId ||
-        (afterRevision === 0 && event.type !== 'CampaignSnapshotPublished')
-      )
-        throw new Error('Invalid solo campaign journal chain');
-      registry.upcast(row.eventType, row.eventVersion, event.payload);
-      state = applyCampaignEvent(state, event);
-      if (
-        state.campaignId !== campaignId ||
-        (event.type === 'CampaignSnapshotPublished' &&
-          (event.payload.revision !== event.sequence ||
-            !expectedPostStateDigest)) ||
-        (expectedPostStateDigest !== null &&
-          expectedPostStateDigest !== computeCampaignStateDigest(state))
-      )
-        throw new Error('Campaign journal projection failed its digest');
-      previous = row.eventDigest;
-      afterRevision = row.streamRevision;
-      if (afterRevision === baseRevision) journalBase = state;
-    }
-    if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) break;
+    const pageCount = scanSQLiteStreamPage<ICampaignJournalEnvelope>(
+      db,
+      {
+        ...stream,
+        branchId: ROOT_EVENT_BRANCH_ID,
+        afterRevision,
+        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+      },
+      (rawRow, rawRelations, hydrate) => {
+        const rowFingerprint =
+          typeof rawRow.eventId === 'string' &&
+          typeof rawRow.payloadJson === 'string'
+            ? hashSoloJournalRowTuple(rawRow, rawRelations, fingerprint)
+            : null;
+        const cachedProof =
+          rowFingerprint !== null ? proofCache.get(rowFingerprint) : undefined;
+
+        if (
+          cachedProof !== undefined &&
+          typeof rawRow.payloadJson === 'string'
+        ) {
+          assertSoloChainLink(
+            {
+              ...cachedProof,
+              campaignEventType: cachedProof.eventType,
+            },
+            stream,
+            campaignId,
+            afterRevision,
+            previous,
+          );
+          if (
+            cachedProof.eventType !== 'CampaignSnapshotPublished' ||
+            cachedProof.eventVersion !== SOLO_CAMPAIGN_SNAPSHOT_VERSION ||
+            cachedProof.canonicalizerVersion !==
+              CURRENT_EVENT_CANONICALIZER_VERSION
+          ) {
+            throw new Error('Invalid solo campaign journal chain');
+          }
+          assertSoloSnapshotProjection(
+            cachedProof.snapshotStateCampaignId,
+            cachedProof.snapshotRevision,
+            cachedProof.eventSequence,
+            cachedProof.expectedPostStateDigest,
+            campaignId,
+          );
+          state = null;
+          pendingSnapshotJson = rawRow.payloadJson;
+          previous = cachedProof.eventDigest;
+          afterRevision = cachedProof.streamRevision;
+          if (afterRevision === baseRevision) {
+            journalBase = undefined;
+            baseSnapshotJson = rawRow.payloadJson;
+          }
+          return;
+        }
+
+        const row = hydrate();
+        const { campaignEvent: event, expectedPostStateDigest } = row.payload;
+        if (!isCampaignEvent(event)) {
+          throw new Error('Invalid solo campaign journal chain');
+        }
+        assertSoloChainLink(
+          {
+            streamType: row.streamType,
+            streamId: row.streamId,
+            branchId: row.branchId,
+            streamRevision: row.streamRevision,
+            previousStreamEventDigest: row.previousStreamEventDigest,
+            eventType: row.eventType,
+            authorityType: row.authorityType,
+            authorityId: row.authorityId,
+            eventSequence: event.sequence,
+            eventCampaignId: event.campaignId,
+            campaignEventType: event.type,
+          },
+          stream,
+          campaignId,
+          afterRevision,
+          previous,
+        );
+        registry.upcast(row.eventType, row.eventVersion, event.payload);
+        if (event.type === 'CampaignSnapshotPublished') {
+          state = applyCampaignEvent(
+            createEmptyCampaignState(campaignId),
+            event,
+          );
+          pendingSnapshotJson = null;
+          assertSoloSnapshotProjection(
+            state.campaignId,
+            event.payload.revision,
+            event.sequence,
+            expectedPostStateDigest,
+            campaignId,
+          );
+        } else {
+          if (state === null) {
+            state =
+              pendingSnapshotJson !== null
+                ? materializeVerifiedSnapshotState(pendingSnapshotJson)
+                : createEmptyCampaignState(campaignId);
+            pendingSnapshotJson = null;
+          }
+          state = applyCampaignEvent(state, event);
+          if (state.campaignId !== campaignId) {
+            throw new Error('Campaign journal projection failed its digest');
+          }
+        }
+        if (
+          expectedPostStateDigest !== null &&
+          expectedPostStateDigest !== computeCampaignStateDigest(state)
+        ) {
+          throw new Error('Campaign journal projection failed its digest');
+        }
+
+        if (
+          rowFingerprint !== null &&
+          event.type === 'CampaignSnapshotPublished' &&
+          expectedPostStateDigest !== null &&
+          event.payload.revision === event.sequence
+        ) {
+          proofCache.set(
+            rowFingerprint,
+            Object.freeze({
+              streamType: row.streamType,
+              streamId: row.streamId,
+              branchId: row.branchId,
+              streamRevision: row.streamRevision,
+              previousStreamEventDigest: row.previousStreamEventDigest,
+              eventDigest: row.eventDigest,
+              eventType: 'CampaignSnapshotPublished',
+              eventVersion: row.eventVersion,
+              canonicalizerVersion: row.canonicalizerVersion,
+              authorityType: row.authorityType,
+              authorityId: row.authorityId,
+              eventSequence: event.sequence,
+              eventCampaignId: event.campaignId,
+              snapshotRevision: event.payload.revision,
+              snapshotStateCampaignId: state.campaignId,
+              expectedPostStateDigest,
+            }),
+          );
+        }
+
+        previous = row.eventDigest;
+        afterRevision = row.streamRevision;
+        if (afterRevision === baseRevision) {
+          if (
+            event.type === 'CampaignSnapshotPublished' &&
+            typeof rawRow.payloadJson === 'string'
+          ) {
+            journalBase = undefined;
+            baseSnapshotJson = rawRow.payloadJson;
+          } else {
+            journalBase = state;
+            baseSnapshotJson = null;
+          }
+        }
+      },
+    );
+    if (pageCount < EVENT_JOURNAL_MAX_PAGE_SIZE) break;
   }
   if (afterRevision !== revision)
     throw new Error('Campaign journal head disagrees with the event log');
-  return { journalState: state, journalBase };
+  const journalState =
+    state ??
+    (pendingSnapshotJson !== null
+      ? materializeVerifiedSnapshotState(pendingSnapshotJson)
+      : createEmptyCampaignState(campaignId));
+  const resolvedBase =
+    baseSnapshotJson !== null
+      ? materializeVerifiedSnapshotState(baseSnapshotJson)
+      : journalBase !== undefined
+        ? (JSON.parse(
+            JSON.stringify(journalBase),
+          ) as ICampaignAuthoritativeState)
+        : undefined;
+  return { journalState, journalBase: resolvedBase };
 }

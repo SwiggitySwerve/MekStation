@@ -2,6 +2,7 @@
 import type * as Journal from './EventJournalContract';
 
 import * as Schemas from './EventJournalSchemas';
+import { scanSQLiteStreamPage } from './SQLiteEventJournalHydration';
 import {
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
   SQLiteEventJournalWriter,
@@ -23,17 +24,11 @@ export class SQLiteEventJournal<TPayload = unknown>
   public readStreamPage(
     input: Journal.IReadStreamQuery,
   ): readonly Journal.IStoredEvent<TPayload>[] {
-    const query = Schemas.ReadStreamQuerySchema.parse(input);
-    return this.readRows(
-      `WHERE stream_type = ? AND stream_id = ? AND branch_id = ? AND stream_revision > ? ORDER BY stream_revision LIMIT ?`,
-      [
-        query.streamType,
-        query.streamId,
-        query.branchId,
-        query.afterRevision,
-        query.limit,
-      ],
-    );
+    const events: Journal.IStoredEvent<TPayload>[] = [];
+    scanSQLiteStreamPage<TPayload>(this.db, input, (_raw, _rel, hydrate) => {
+      events.push(hydrate());
+    });
+    return events;
   }
 
   public async readEntityHistory(
@@ -91,9 +86,7 @@ export class SQLiteEventJournal<TPayload = unknown>
       [query.afterCommitPosition, query.throughCommitPosition, query.limit + 1],
     );
     const exhausted = rows.length <= query.limit;
-    const events = rows
-      .slice(0, query.limit)
-      .map((row) => this.hydrateEvent(row));
+    const events = this.hydrateEvents(rows.slice(0, query.limit));
     return {
       events,
       exhausted,
@@ -107,9 +100,7 @@ export class SQLiteEventJournal<TPayload = unknown>
     suffix: string,
     parameters: readonly unknown[],
   ): readonly Journal.IStoredEvent<TPayload>[] {
-    return this.selectRows(suffix, parameters).map((row) =>
-      this.hydrateEvent(row),
-    );
+    return this.hydrateEvents(this.selectRows(suffix, parameters));
   }
 
   private selectRows(

@@ -28,7 +28,8 @@
  * armor/structure data flows through the real engine, same as it does
  * live.
  *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/unit-entity-model/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -92,12 +93,16 @@ import {
   initializeInProcessApiDatabase,
 } from '../inProcessApiRouter';
 
-jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
-  adaptUnit: jest.fn(),
-  adaptUnitFromData: jest.fn(
-    jest.requireActual('@/engine/adapters/CompendiumAdapter').adaptUnitFromData,
-  ),
-}));
+jest.mock('@/engine/adapters/CompendiumAdapter', () => {
+  const real = jest.requireActual<
+    typeof import('@/engine/adapters/CompendiumAdapter')
+  >('@/engine/adapters/CompendiumAdapter');
+  return {
+    ...real,
+    adaptUnit: jest.fn(),
+    adaptUnitFromData: jest.fn(real.adaptUnitFromData),
+  };
+});
 
 const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
 
@@ -824,17 +829,6 @@ describe('runFastForwardBattle', () => {
       return assigned;
     }
 
-    function adaptCustomForReal(unitRef: string): void {
-      const real = jest.requireActual<
-        typeof import('@/engine/adapters/CompendiumAdapter')
-      >('@/engine/adapters/CompendiumAdapter');
-      adaptUnitMock.mockImplementation(async (id, options, reader) =>
-        id === unitRef
-          ? real.adaptUnit(id, options, reader)
-          : makeAdaptedUnit(id, options?.side ?? GameSide.Player),
-      );
-    }
-
     async function expectRefusedBeforeWrites(
       handoff: Parameters<typeof runFastForwardBattle>[0],
       message: RegExp,
@@ -876,7 +870,6 @@ describe('runFastForwardBattle', () => {
         } else {
           expect(getUnitRepository().delete(unitRef).success).toBe(true);
         }
-        adaptCustomForReal(unitRef);
 
         const detail = await runFastForwardBattle({
           scenarioId,
@@ -894,6 +887,10 @@ describe('runFastForwardBattle', () => {
           (unit) => unit.side === GameSide.Player,
         );
         expect(players).toHaveLength(slots.length);
+        // A bound instance never asks the live library for its design.
+        expect(adaptUnitMock.mock.calls.map(([id]) => id)).not.toContain(
+          unitRef,
+        );
         // Two instances of one design, each with its own copy.
         expect(players.length).toBeGreaterThan(1);
         const fought = players.map((player, index) => [
@@ -941,7 +938,6 @@ describe('runFastForwardBattle', () => {
         customCopy(unitRef, 2),
         row.digest,
       );
-      adaptCustomForReal(unitRef);
 
       await expectRefusedBeforeWrites(
         {
@@ -963,7 +959,6 @@ describe('runFastForwardBattle', () => {
           .getState()
           .units.map((unit) => ({ ...unit, sourceVersion: 2 })),
       });
-      adaptCustomForReal(unitRef);
 
       await expectRefusedBeforeWrites(
         {

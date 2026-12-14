@@ -43,6 +43,8 @@ scripts/**
 !scripts/equipment-catalog/
 !scripts/equipment-catalog/**
 !scripts/
+!scripts/phase4/
+!scripts/phase4/**
 !scripts/AGENTS.md
 !scripts/expand-unit-type-requirements.mjs
 !scripts/schema-local-definitions.mjs

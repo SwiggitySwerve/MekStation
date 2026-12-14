@@ -11,8 +11,14 @@ export const CURRENT_REPLAY_FIDELITY_VERSION = 2;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
 export const REPLAY_FIDELITY_READER_MAX_VERSION = 2;
 
+export function developmentBattleEnabled(): boolean {
+  return (
+    process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
+  );
+}
+
 export function assertDevelopmentBattleEnabled(): void {
-  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test')
+  if (!developmentBattleEnabled())
     throw new Error('Development battle creation is disabled');
 }
 

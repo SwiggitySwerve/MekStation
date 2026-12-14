@@ -1,3 +1,4 @@
+/** @spec openspec/specs/event-store/spec.md */
 import type Database from 'better-sqlite3';
 
 import type * as Journal from './EventJournalContract';
@@ -5,8 +6,6 @@ import type * as Journal from './EventJournalContract';
 import {
   canonicalizeEventDigestV1,
   canonicalizeJsonV1,
-  normalizeEntityRefsV1,
-  normalizeStringSetV1,
 } from './EventJournalCanonicalizer';
 import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
 import {
@@ -15,14 +14,22 @@ import {
 } from './EventJournalContract';
 import * as Schemas from './EventJournalSchemas';
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
+import {
+  EMPTY_SQLITE_EVENT_RELATIONS,
+  hydrateSQLiteEventRow,
+  hydrateSQLiteEventRows,
+  loadSQLiteEventRelationsBatch,
+  SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
+  type SQLiteEventRow,
+} from './SQLiteEventJournalHydration';
+
+export { SQLITE_EVENT_JOURNAL_EVENT_COLUMNS, type SQLiteEventRow };
 
 type DbRow = Readonly<Record<string, unknown>>;
 type ReceiptRow = DbRow & { readonly commandDigest: unknown };
-export type SQLiteEventRow = DbRow & { readonly payloadJson: unknown };
 type HeadRow = Readonly<{ streamRevision: number; eventDigest: string }>;
 
 const RECEIPT_COLUMNS = `command_id AS commandId, command_digest AS commandDigest, canonicalizer_version AS canonicalizerVersion, stream_type AS streamType, stream_id AS streamId, branch_id AS branchId, event_count AS eventCount, first_stream_revision AS firstStreamRevision, last_stream_revision AS lastStreamRevision, first_commit_position AS firstCommitPosition, last_commit_position AS lastCommitPosition, recorded_at AS recordedAt`;
-export const SQLITE_EVENT_JOURNAL_EVENT_COLUMNS = `event_id AS eventId, stream_type AS streamType, stream_id AS streamId, branch_id AS branchId, stream_revision AS streamRevision, commit_position AS commitPosition, command_id AS commandId, command_index AS commandIndex, event_type AS eventType, event_version AS eventVersion, correlation_id AS correlationId, actor_kind AS actorKind, actor_id AS actorId, authority_type AS authorityType, authority_id AS authorityId, occurred_at AS occurredAt, recorded_at AS recordedAt, canonicalizer_version AS canonicalizerVersion, previous_stream_event_digest AS previousStreamEventDigest, event_digest AS eventDigest, payload_json AS payloadJson`;
 
 function integrity(message: string): never {
   throw new Error(`SQLite event journal integrity error: ${message}`);
@@ -304,7 +311,7 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
         `SELECT ${SQLITE_EVENT_JOURNAL_EVENT_COLUMNS} FROM event_journal_events WHERE command_id = ? ORDER BY command_index`,
       )
       .all(receipt.commandId) as SQLiteEventRow[];
-    const events = rows.map((eventRow) => this.hydrateEvent(eventRow));
+    const events = this.hydrateEvents(rows);
     const valid =
       events.length === receipt.eventCount &&
       events.every(
@@ -333,42 +340,17 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
     ) {
       return integrity('Stored event identity or payload is invalid');
     }
-    let payload: unknown;
-    try {
-      payload = JSON.parse(row.payloadJson);
-    } catch {
-      return integrity(`Stored event ${row.eventId} has invalid payload JSON`);
-    }
-    const causationEventIds = normalizeStringSetV1(
-      (
-        this.db
-          .prepare(
-            `SELECT causation_event_id AS id FROM event_journal_causations WHERE event_id = ? ORDER BY causation_event_id`,
-          )
-          .all(row.eventId) as Array<{ readonly id: string }>
-      ).map(({ id }) => id),
-      'causationEventIds',
+    const relations = loadSQLiteEventRelationsBatch(this.db, [row]);
+    return hydrateSQLiteEventRow<TPayload>(
+      row,
+      relations.get(row.eventId) ?? EMPTY_SQLITE_EVENT_RELATIONS,
     );
-    const entityRefs = normalizeEntityRefsV1(
-      this.db
-        .prepare(
-          `SELECT entity_type AS entityType, entity_id AS entityId, role FROM event_journal_entity_refs WHERE event_id = ? ORDER BY entity_type, entity_id, role`,
-        )
-        .all(row.eventId) as Journal.IEntityEventRef[],
-    );
-    const { payloadJson: _payloadJson, ...stored } = row;
-    const parsed = Schemas.StoredEventSchema.safeParse({
-      ...stored,
-      payload,
-      causationEventIds,
-      entityRefs,
-    });
-    if (!parsed.success) integrity(`Stored event ${row.eventId} is invalid`);
-    const event = parsed.data as Journal.IStoredEvent<TPayload>;
-    if (canonicalizeEventDigestV1(event).digest !== event.eventDigest) {
-      integrity(`Stored event ${event.eventId} digest is invalid`);
-    }
-    return event;
+  }
+
+  protected hydrateEvents(
+    rows: readonly SQLiteEventRow[],
+  ): readonly Journal.IStoredEvent<TPayload>[] {
+    return hydrateSQLiteEventRows<TPayload>(this.db, rows);
   }
 
   private verifyHead(
