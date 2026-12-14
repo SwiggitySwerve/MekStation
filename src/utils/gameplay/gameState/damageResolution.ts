@@ -9,6 +9,7 @@ import {
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
+import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
@@ -84,6 +85,21 @@ export function applyDamageApplied(
   // The family resolver has already performed every roll and calculation.
   const aerospace =
     unit.combatState?.kind === 'aero' ? payload.aerospaceState : undefined;
+  const damageThisPhase = (unit.damageThisPhase ?? 0) + payload.damage;
+  // A fogged shooter receives the shot without the target's native snapshot.
+  // Keep the last visible hull. An arc label cannot index the armor or SI
+  // maps. Legacy and physical hits keep their original location semantics.
+  if (
+    unit.combatState?.kind === 'aero' &&
+    !aerospace &&
+    payload.sourceUnitId !== undefined &&
+    isAerospaceHitArc(payload.location)
+  ) {
+    return {
+      ...state,
+      units: { ...state.units, [payload.unitId]: { ...unit, damageThisPhase } },
+    };
+  }
   const newDestroyedLocations = [...unit.destroyedLocations];
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
@@ -131,8 +147,6 @@ export function applyDamageApplied(
     }
   }
 
-  const currentDamageThisPhase = unit.damageThisPhase ?? 0;
-
   const unitAfterDamage: IUnitGameState = {
     ...unit,
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
@@ -143,7 +157,7 @@ export function applyDamageApplied(
     destroyedEquipment: payload.criticals
       ? [...unit.destroyedEquipment, ...payload.criticals]
       : unit.destroyedEquipment,
-    damageThisPhase: currentDamageThisPhase + payload.damage,
+    damageThisPhase,
     combatState: aerospace
       ? { kind: 'aero', state: aerospace }
       : applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),

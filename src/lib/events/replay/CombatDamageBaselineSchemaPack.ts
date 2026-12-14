@@ -31,6 +31,12 @@ import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import {
+  aerospaceCombatStateSchema,
+  aerospaceDamageEventsSchema,
+  refineDamageAppliedAerospace,
+} from './CombatAerospaceDamageSchemas';
+
 /** The twelve damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
@@ -110,8 +116,11 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       criticals: z.array(z.string()).optional(),
       sourceUnitId: z.string().optional(),
       attackId: z.string().optional(),
+      aerospaceState: aerospaceCombatStateSchema.optional(),
+      aerospaceEvents: aerospaceDamageEventsSchema.optional(),
     })
-    .strict(),
+    .strict()
+    .superRefine(refineDamageAppliedAerospace),
   [GameEventType.HeatGenerated]: heatPayloadSchema,
   [GameEventType.HeatDissipated]: heatPayloadSchema,
   [GameEventType.HeatEffectApplied]: z
@@ -226,6 +235,19 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
     .strict(),
 } satisfies Record<CombatDamageEventType, z.ZodType>;
 
+/**
+ * `DamageApplied` was widened in place at v1 with the optional native
+ * aerospace outcome. Every earlier payload still parses; the revised id
+ * changes the pipeline fingerprint so checkpoints cut under the previous
+ * parser rebuild from events (event-store spec, "Upcast pipeline changes
+ * without a projector change").
+ */
+function combatDamageSchemaId(eventType: GameEventType): string {
+  return eventType === GameEventType.DamageApplied
+    ? `combat.${eventType}.v1.native-aerospace-1`
+    : `combat.${eventType}.v1`;
+}
+
 /** The twelve runtime discriminant values this pack registers. */
 export const COMBAT_DAMAGE_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(Object.keys(COMBAT_DAMAGE_PAYLOAD_SCHEMAS) as GameEventType[]);
@@ -248,7 +270,7 @@ export const COMBAT_DAMAGE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegi
         schemas: [
           {
             schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
+            schemaId: combatDamageSchemaId(eventType),
             parse: (payload: unknown) => schema.parse(payload),
           },
         ],

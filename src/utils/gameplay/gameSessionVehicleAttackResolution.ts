@@ -1,18 +1,15 @@
 import {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-import {
   GamePhase,
-  IGameSession,
   IUnitGameState,
-  IWeaponAttackData,
-  VehicleAttackDirection,
+  type IVehicleCombatState,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-import { type D6Roller, type DiceRoller } from './diceTypes';
+import type {
+  INativeAttackHit,
+  INativeHitEventWriter,
+} from './nativeAttackHitEvents';
+
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -22,44 +19,24 @@ import {
   createVehicleImmobilizedEvent,
   createVTOLCrashCheckEvent,
 } from './gameEvents';
-import { appendUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
-import { appendEvent } from './gameSessionCore';
 import { resolveVehicleCriticalIfTriggered } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
   vehicleHitLocationToArmorKey,
   vehicleResolveDamage,
 } from './vehicleDamage';
+import { hasAvailableTurret } from './vehicleFiringArc';
 import {
   determineVehicleHitLocationFromRoll,
   getHullDownVehicleFixedLocation,
   type IVehicleHitLocationOptions,
 } from './vehicleHitLocation';
 
-export interface IResolveVehicleAttackHitParams {
-  readonly session: IGameSession;
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly weaponId: string;
-  readonly weaponData: IWeaponAttackData;
-  readonly attackRollTotal: number;
-  readonly toHitNumber: number;
-  readonly attackDirection: VehicleAttackDirection;
-  readonly ammoBinId?: string | null;
-  readonly targetState: IUnitGameState;
-  readonly diceRoller: DiceRoller;
-  readonly d6Roller: D6Roller;
-}
-
-export function tryResolveVehicleAttackHit(
-  params: IResolveVehicleAttackHitParams,
-): IGameSession | null {
-  const targetCombatState = params.targetState.combatState;
-  if (targetCombatState?.kind !== 'vehicle') {
-    return null;
-  }
-
-  const vehicleState = targetCombatState.state;
+export function emitVehicleAttackHit(
+  params: INativeAttackHit,
+  vehicleState: IVehicleCombatState,
+  output: INativeHitEventWriter,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const hitOptions = buildVehicleHitLocationOptions(
     params.targetState,
     vehicleState.motionType,
@@ -79,12 +56,11 @@ export function tryResolveVehicleAttackHit(
   );
   const armorLocation = vehicleHitLocationToArmorKey(hitLocation.location);
 
-  let currentSession = appendEvent(
-    params.session,
+  output.emit(
     createAttackResolvedEvent(
-      params.session.id,
-      params.session.events.length,
-      params.session.currentState.turn,
+      output.gameId,
+      output.nextSequence,
+      output.turn,
       params.attackerId,
       params.targetId,
       params.weaponId,
@@ -107,28 +83,27 @@ export function tryResolveVehicleAttackHit(
   );
 
   for (const locationDamage of damageResult.locationDamages) {
-    currentSession = appendEvent(
-      currentSession,
-      createDamageAppliedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
-        params.targetId,
-        locationDamage.location,
-        locationDamage.damage,
-        locationDamage.armorRemaining,
-        locationDamage.structureRemaining,
-        locationDamage.destroyed,
-      ),
+    output.emit(
+      createDamageAppliedEvent({
+        gameId: output.gameId,
+        sequence: output.nextSequence,
+        turn: output.turn,
+        unitId: params.targetId,
+        sourceUnitId: params.attackerId,
+        location: locationDamage.location,
+        damage: locationDamage.damage,
+        armorRemaining: locationDamage.armorRemaining,
+        structureRemaining: locationDamage.structureRemaining,
+        locationDestroyed: locationDamage.destroyed,
+      }),
     );
 
     if (locationDamage.destroyed) {
-      currentSession = appendEvent(
-        currentSession,
+      output.emit(
         createLocationDestroyedEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
+          output.gameId,
+          output.nextSequence,
+          output.turn,
           params.targetId,
           locationDamage.location,
         ),
@@ -141,12 +116,11 @@ export function tryResolveVehicleAttackHit(
     const nextMP = computeEffectiveMP(damageResult.state.motive);
     const motiveRoll = damageResult.motiveRoll;
 
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createMotiveDamagedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         params.targetId,
         motiveRoll.severity,
@@ -159,12 +133,11 @@ export function tryResolveVehicleAttackHit(
       previousMP.cruiseMP !== nextMP.cruiseMP ||
       previousMP.flankMP !== nextMP.flankMP
     ) {
-      currentSession = appendEvent(
-        currentSession,
+      output.emit(
         createMotivePenaltyAppliedEvent(
-          currentSession.id,
-          currentSession.events.length,
-          currentSession.currentState.turn,
+          output.gameId,
+          output.nextSequence,
+          output.turn,
           GamePhase.WeaponAttack,
           params.targetId,
           previousMP.cruiseMP,
@@ -178,12 +151,11 @@ export function tryResolveVehicleAttackHit(
   const wasImmobilized = vehicleState.motive.immobilized;
   const nowImmobilized = damageResult.state.motive.immobilized;
   if (!wasImmobilized && nowImmobilized) {
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createVehicleImmobilizedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         params.targetId,
         damageResult.crashCheckTriggered
@@ -195,12 +167,11 @@ export function tryResolveVehicleAttackHit(
 
   if (damageResult.crashCheckTriggered) {
     const altitude = vehicleState.altitude ?? 0;
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createVTOLCrashCheckEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         params.targetId,
         altitude,
@@ -209,8 +180,11 @@ export function tryResolveVehicleAttackHit(
     );
   }
 
-  const critSession = resolveVehicleCriticalIfTriggered({
-    session: currentSession,
+  const critical = resolveVehicleCriticalIfTriggered({
+    output,
+    targetDefinition: params.roster?.find(
+      (unit) => unit.id === params.targetId,
+    ),
     targetId: params.targetId,
     location: armorLocation,
     hitLocation,
@@ -218,22 +192,13 @@ export function tryResolveVehicleAttackHit(
     targetState: params.targetState,
     d6Roller: params.d6Roller,
   });
-  currentSession = critSession.session;
 
-  const unitDestroyed = damageResult.unitDestroyed || critSession.unitDestroyed;
-  const destructionCause =
-    critSession.destructionCause ?? damageResult.destructionCause;
-
-  if (unitDestroyed) {
-    currentSession = appendUnitDestroyedEvent(currentSession, {
-      turn: currentSession.currentState.turn,
-      phase: GamePhase.WeaponAttack,
-      unitId: params.targetId,
-      cause: mapVehicleDestructionCause(destructionCause),
-    });
+  if (damageResult.unitDestroyed || critical.unitDestroyed) {
+    return mapVehicleDestructionCause(
+      critical.destructionCause ?? damageResult.destructionCause,
+    );
   }
-
-  return currentSession;
+  return undefined;
 }
 
 function buildVehicleHitLocationOptions(
@@ -248,36 +213,6 @@ function buildVehicleHitLocationOptions(
       hasTurret: hasAvailableTurret(targetState),
     },
   };
-}
-
-function hasAvailableTurret(targetState: IUnitGameState): boolean {
-  if (targetState.combatState?.kind !== 'vehicle') {
-    return false;
-  }
-
-  const vehicleState = targetState.combatState.state;
-  const turretType = vehicleState.turretType;
-  const representedTurret =
-    turretType === TurretType.SINGLE ||
-    turretType === TurretType.DUAL ||
-    turretType === TurretType.CHIN;
-  if (!representedTurret) {
-    return false;
-  }
-
-  const armor = vehicleState.armor as Record<string, number>;
-  const structure = vehicleState.structure as Record<string, number>;
-  const turretKey = motionTypeIsVTOL(vehicleState.motionType)
-    ? VTOLLocation.TURRET
-    : VehicleLocation.TURRET;
-  return (
-    !vehicleState.destroyedLocations.includes(turretKey) &&
-    (armor[turretKey] !== undefined || structure[turretKey] !== undefined)
-  );
-}
-
-function motionTypeIsVTOL(motionType: GroundMotionType): boolean {
-  return motionType === GroundMotionType.VTOL;
 }
 
 function motiveImmobilizationCause(

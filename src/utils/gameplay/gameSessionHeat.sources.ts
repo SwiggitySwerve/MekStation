@@ -1,10 +1,8 @@
 import { getEngineCriticalHeat } from '@/constants/heat';
 import {
-  GameEventType,
   GamePhase,
   IAttackDeclaredPayload,
   IGameEvent,
-  IMovementDeclaredPayload,
   IGameSession,
 } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
@@ -15,6 +13,7 @@ import type {
   HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
+import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import {
   createHeatDissipatedEvent,
@@ -26,6 +25,7 @@ import {
   workingHeatSinkCapacity,
   legHeatSinkCapacity,
 } from './heat';
+import { declaredMovementHeatForUnit } from './movement/declaredHeat';
 import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
@@ -46,19 +46,22 @@ interface HeatDissipationBreakdown {
   readonly totalDissipation: number;
 }
 
-function movementHeatForUnit(
-  turnEvents: readonly IGameEvent[],
-  unitId: string,
+function applyWeaponCoolingQuirks(
+  baseHeat: number,
+  weaponId: string,
+  weaponName: string | undefined,
+  unitState: HeatPhaseUnitState,
+  unit: HeatPhaseUnit,
 ): number {
-  const movementEvent = turnEvents.find(
-    (event) =>
-      event.type === GameEventType.MovementDeclared && event.actorId === unitId,
-  );
-  if (!movementEvent) {
-    return 0;
-  }
+  const weaponQuirks = unitState.weaponQuirks ?? unit.weaponQuirks;
+  const quirks = [
+    ...getWeaponQuirks(weaponQuirks, weaponId),
+    ...(weaponName !== undefined
+      ? getWeaponQuirks(weaponQuirks, weaponName)
+      : []),
+  ];
 
-  return (movementEvent.payload as IMovementDeclaredPayload).heatGenerated;
+  return Math.max(0, baseHeat + getWeaponCoolingHeatModifier(quirks, baseHeat));
 }
 
 function weaponAttackHeat(
@@ -66,46 +69,79 @@ function weaponAttackHeat(
   unitState: HeatPhaseUnitState,
   unit: HeatPhaseUnit,
 ): number {
-  const quirks = [
-    ...getWeaponQuirks(
-      unitState.weaponQuirks ?? unit.weaponQuirks,
-      weaponAttack.weaponId,
-    ),
-    ...getWeaponQuirks(
-      unitState.weaponQuirks ?? unit.weaponQuirks,
-      weaponAttack.weaponName,
-    ),
-  ];
-
-  return Math.max(
-    0,
-    weaponAttack.heat + getWeaponCoolingHeatModifier(quirks, weaponAttack.heat),
+  return applyWeaponCoolingQuirks(
+    weaponAttack.heat,
+    weaponAttack.weaponId,
+    weaponAttack.weaponName,
+    unitState,
+    unit,
   );
 }
 
 function firingHeatForUnit(
   turnEvents: readonly IGameEvent[],
-  context: Pick<HeatPhaseUnitContext, 'unitId' | 'unit' | 'unitState'>,
+  context: HeatPhaseUnitContext,
 ): number {
   let heatFromWeapons = 0;
-  const attackEvents = turnEvents.filter(
-    (event) =>
-      event.type === GameEventType.AttackDeclared &&
-      event.actorId === context.unitId,
+  const turnLifecycle =
+    context.turnLifecycle ??
+    analyzeTurnAttackLifecycle(turnEvents, context.turn);
+  const unitDeclarations = turnLifecycle.declarations.filter(
+    (entry) =>
+      (entry.attackerId || entry.declarationEvent.actorId) === context.unitId,
   );
 
-  for (const attackEvent of attackEvents) {
-    const payload = attackEvent.payload as IAttackDeclaredPayload;
+  for (const declared of unitDeclarations) {
+    const payload = declared.declarationEvent.payload as IAttackDeclaredPayload;
     if (!payload.weaponAttacks || payload.weaponAttacks.length === 0) {
-      if (payload.weapons.length > 0) {
+      if (declared.wholeAttackRejected) {
+        continue;
+      }
+
+      let unresolvedCompactSlots = 0;
+      for (const slot of declared.slots) {
+        if (slot.status === 'rejected') {
+          continue;
+        }
+        if (slot.status === 'resolved' && slot.resolvedHeat !== undefined) {
+          if (slot.resolvedHeat > 0) {
+            heatFromWeapons += applyWeaponCoolingQuirks(
+              slot.resolvedHeat,
+              slot.weaponId,
+              undefined,
+              context.unitState,
+              context.unit,
+            );
+          }
+          continue;
+        }
+        unresolvedCompactSlots += 1;
+      }
+
+      if (unresolvedCompactSlots > 0) {
         logger.warn(
-          `[gameSessionHeat] AttackDeclared event for unit "${context.unitId}" has ${payload.weapons.length} weapon(s) but empty weaponAttacks - firing heat for this event accumulated as 0. Source: malformed legacy event.`,
+          `[gameSessionHeat] AttackDeclared event for unit "${context.unitId}" has ${unresolvedCompactSlots} unresolved compact weapon slot(s) without weaponAttacks or resolved heat - firing heat for those slot(s) accumulated as 0. Source: malformed legacy event.`,
         );
       }
       continue;
     }
 
+    const seenOccurrences = new Map<string, number>();
     for (const weaponAttack of payload.weaponAttacks) {
+      const occurrenceIndex = seenOccurrences.get(weaponAttack.weaponId) ?? 0;
+      seenOccurrences.set(weaponAttack.weaponId, occurrenceIndex + 1);
+      const slot = declared.slots.find(
+        (candidate) =>
+          candidate.weaponId === weaponAttack.weaponId &&
+          candidate.occurrenceIndex === occurrenceIndex,
+      );
+      if (
+        slot?.status === 'rejected' ||
+        (slot === undefined && declared.wholeAttackRejected)
+      ) {
+        continue;
+      }
+
       heatFromWeapons += weaponAttackHeat(
         weaponAttack,
         context.unitState,
@@ -125,7 +161,8 @@ function collectHeatSourceTotals(
   const unitPosition = context.unitState.position;
 
   return {
-    heatFromMovement: movementHeatForUnit(turnEvents, context.unitId),
+    heatFromMovement:
+      declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0,
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: getEngineCriticalHeat(
       componentDamage?.engineHits ?? 0,

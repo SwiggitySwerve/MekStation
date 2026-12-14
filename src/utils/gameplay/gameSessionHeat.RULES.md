@@ -51,5 +51,68 @@ A double sink occupying two cells counts once. A destroyed, missing or
 breached cell disables that mount. Known zero capacity gives zero extra.
 Absent or actuator-only leg manifests retain the local +2 estimate.
 
+## Weapon firing heat and rejected shots
+
+`firingHeatForUnit` (`gameSessionHeat.sources.ts`) pairs each `AttackDeclared`
+weapon slot with turn-scoped resolution outcomes via `analyzeTurnAttackLifecycle`
+(`attackResolutionLifecycle.ts`), the same lifecycle owner used by
+`resolveAttack` (`gameSessionAttackResolution.ts`).
+
+- Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+  - `ComputeToHitIsImpossible.java:176-178` and `ComputeToHit.java:525-527`:
+    out-of-ammo (and other impossible attacks) produce `TargetRoll.IMPOSSIBLE`.
+  - `WeaponHandler.java:982-988, 1039-1041, 2075-2094`: impossible shots return
+    before `addHeat()` and `addHeat()` explicitly skips `TargetRoll.IMPOSSIBLE`,
+    so rejected shots generate no weapon firing heat. Shots that actually fire
+    and miss (including indirect-fire spotter-lost auto-misses, which still
+    emit `AttackResolved`) still generate firing heat.
+- Resolution-stage rejections (`OutOfAmmo` per weapon, resolution `SameHex`
+  with `weaponId === undefined`, and post-`AttackLocked` `WeaponDestroyed` /
+  `WeaponJammed`) exclude the rejected weapon slot from firing heat.
+- Unrelated declaration-time `AttackInvalid` commands (prior to declaration, or
+  declaration-only reasons such as `OutOfRange`, `OutOfArc`, `NoLineOfSight`,
+  `InvalidTarget`, `SameHex` with a weapon id, or pre-lock rejections) do not
+  cancel firing heat for a valid `AttackDeclared`.
+- Legacy compatibility: unresolved `AttackDeclared` slots (sessions that jump
+  from `declareAttack` to `resolveHeatPhase` without calling `resolveAllAttacks`)
+  retain firing heat unless paired with a resolution-stage rejection.
+- Compact `AttackDeclared` fallback (A9e): when `payload.weaponAttacks` is
+  omitted or empty (for example v1 compact `SimulationRunner` logs),
+  `firingHeatForUnit` reads `slot.resolvedHeat` paired from same-turn
+  `AttackResolved.payload.heat` by `analyzeTurnAttackLifecycle`.
+  - Positive `resolvedHeat` applies weapon cooling quirks keyed by `slot.weaponId`.
+  - Zero `resolvedHeat` (including Streak misses per MegaMek `48fcb2f64`
+    `StreakHandler.java:181-185,195-199`, where lock-on failures skip
+    `addHeat()` while still marking the mount used for physical gates)
+    contributes `0` heat without quirk inflation.
+  - Rejected slots (`OutOfAmmo`, resolution `SameHex`, post-lock
+    `WeaponDestroyed` / `WeaponJammed`) contribute `0` heat without warning.
+  - Genuinely unresolved compact slots (`resolvedHeat === undefined`) never
+    invent heat; they contribute `0` and emit a single warning per declaration.
+  - Enriched `payload.weaponAttacks` declarations never read `slot.resolvedHeat`,
+    preventing double charging when both `AttackDeclared` and `AttackResolved`
+    carry heat.
+
+## Turn weapon usage (Option C pure event-log owner)
+
+`attackResolutionLifecycle.ts` exports `deriveTurnWeaponUsage`,
+`deriveTurnWeaponUsageForAllUnits`, and `resolveEventsForState` so spotter
+eligibility, physical limb restrictions, and replay recovery share one pure
+owner without mutating `IGameState` or breaking v1/v2 replay digests:
+
+- Offensive usage (`offensiveWeaponIds`, `attackedThisTurn`,
+  `attackingUnitIds`) includes non-rejected same-turn `AttackDeclared` slots
+  (pending or resolved, including fired misses and Streak lock-on failures) and
+  excludes reactive defender `AMSInterception` events (MegaMek `48fcb2f64`
+  `Entity.java:11990-11998`, `ComputeToHit.java:1695-1699`,
+  `Compute.java:1159-1162`).
+- Effective physical weapon usage (`effectiveWeaponsFiredThisTurn`) is the
+  ordered, deduplicated union of `offensiveWeaponIds`, same-turn defender
+  `amsWeaponIds`, and residual `unitState.weaponsFiredThisTurn` entries
+  (MegaMek `48fcb2f64` `Entity.java:5508-5522`, `WeaponHandler.java:2068-2073`,
+  `StreakHandler.java:181-185`, `MissileWeaponHandler.java:592-608`).
+- State-only synthetic fixtures without events retain non-AMS entries in
+  `unitState.weaponsFiredThisTurn`.
+
 The UI ammo chip (`AttackIntentComposer.model.ts`) keeps its unreachable
 `Infinity` arm; that file has another owner.

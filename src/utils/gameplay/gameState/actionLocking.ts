@@ -58,7 +58,11 @@ export function applyMovementDeclared(
           ? false
           : payload.standUpAttempt === true && payload.standUpSucceeded === true
             ? false
-            : unit.hullDown;
+            : unit.hullDown &&
+                payload.movementType !== MovementType.Stationary &&
+                payload.standUpAttempt !== true
+              ? false
+              : unit.hullDown;
   const hullDownEnteredBackwards =
     payload.hullDownEntryAttempt === true
       ? pathContainsBackwardStep(payload.steps)

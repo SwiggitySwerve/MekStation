@@ -3,10 +3,15 @@
  * Fireable weapons filtering and energy weapon detection.
  */
 
+import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
+
 import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { isPlatoonSmallArm } from '../infantry/ranged';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
+import { effectiveWeaponLocation } from '../weaponMountArcProfile';
 import {
+  binsFeedingWeapon,
   findAvailableAmmoBin,
   getTotalAmmo,
   hasAmmoForWeapon,
@@ -46,6 +51,74 @@ export function isEnergyWeapon(weaponName: string): boolean {
     name.includes('flamer') ||
     name.includes('plasma')
   );
+}
+
+/**
+ * Map a runner-side `IWeapon` to a `weaponType` string consumable by
+ * `consumeAmmo`. Catalog weapon ids carry an `-{index}` suffix
+ * (for example, `lrm-20-2`), while ammo bins are typed by the base weapon
+ * family (`lrm-20`, `srm-6`, `ac-20`).
+ */
+export function weaponTypeFromMountId(weaponId: string): string {
+  const match = weaponId.match(/^(.+)-(\d+)$/);
+  return match ? match[1] : weaponId;
+}
+
+export function selectedAmmoWeaponType(
+  weapon: { readonly id: string; readonly ammoWeaponType?: string },
+  mode?: { readonly ammoWeaponType?: string },
+): string {
+  return (
+    mode?.ammoWeaponType ??
+    weapon.ammoWeaponType ??
+    weaponTypeFromMountId(weapon.id)
+  );
+}
+
+type SmallArmUnit = Pick<
+  IUnitGameState,
+  'ammoState' | 'combatState' | 'unitType'
+>;
+
+/**
+ * InfantryWeaponHandler.java:447-472 at 48fcb2f64a1b only draws linked
+ * ammunition for support vehicles. Preserve a matching bin carried by a
+ * MekStation save, including an empty bin. An unrelated bin has no effect.
+ */
+export function platoonAmmunition(
+  unit: SmallArmUnit,
+  weapon: {
+    readonly id: string;
+    readonly name: string;
+    readonly location?: string | null;
+  },
+):
+  | { readonly family: string; readonly remaining: number }
+  | 'personal'
+  | undefined {
+  if (!isPlatoonSmallArm(unit, weapon)) return undefined;
+  const bins = binsFeedingWeapon(unit.ammoState ?? {}, weapon);
+  if (!bins.length) return 'personal';
+  return {
+    family: bins[0].weaponType,
+    remaining: bins.reduce((sum, bin) => sum + bin.remainingRounds, 0),
+  };
+}
+
+/** Only an explicit bin limits an otherwise self-supplied platoon mount. */
+export function platoonAttackAmmoRemaining(
+  unit: IUnitGameState,
+  attack: Pick<IWeaponAttack, 'weaponId' | 'weaponName' | 'location'>,
+): number | undefined {
+  const supply = platoonAmmunition(unit, {
+    id: attack.weaponId,
+    name: attack.weaponName,
+    location: effectiveWeaponLocation(unit, {
+      id: attack.weaponId,
+      location: attack.location,
+    }),
+  });
+  return supply === 'personal' ? undefined : supply?.remaining;
 }
 
 interface IWeaponAmmoData {
@@ -105,9 +178,15 @@ export function ammoFromWeapons<
   ammoState: Record<string, IAmmoSlotState>,
   baseAmmoFamily: (weapon: TWeapon) => string = (weapon) =>
     weapon.ammoWeaponType ?? weapon.name,
+  unit?: SmallArmUnit,
 ): Record<string, number> {
   const ammo: Record<string, number> = {};
   for (const weapon of weapons) {
+    const personal = unit && platoonAmmunition(unit, weapon);
+    if (personal) {
+      if (personal !== 'personal') ammo[weapon.id] = personal.remaining;
+      continue;
+    }
     if (isAmmoDependent(weapon)) {
       const families = new Set(
         [

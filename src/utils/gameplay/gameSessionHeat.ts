@@ -5,6 +5,7 @@ import type {
   IResolveHeatPhaseOptions,
 } from './gameSessionHeat.types';
 
+import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import {
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
@@ -53,6 +54,7 @@ export function resolveHeatPhase(
   };
 
   const turnEvents = session.events.filter((event) => event.turn === turn);
+  const turnLifecycle = analyzeTurnAttackLifecycle(turnEvents, turn);
   const unitIds = Object.keys(session.currentState.units);
 
   for (const unitId of unitIds) {
@@ -69,6 +71,7 @@ export function resolveHeatPhase(
         unit,
         unitState,
         turn,
+        turnLifecycle,
         hotDogTargetNumberModifier: getHotDogHeatTargetNumberModifier(
           unitState.abilities ?? unit.abilities ?? [],
         ),

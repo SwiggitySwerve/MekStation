@@ -1,5 +1,10 @@
-import type { IToHitModifier, IWeaponAttack } from '@/types/gameplay';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
+
+import {
+  RangeBracket,
+  type IToHitModifier,
+  type IWeaponAttack,
+} from '@/types/gameplay';
 
 import type {
   IAttackParticipants,
@@ -8,43 +13,37 @@ import type {
   IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
+import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import {
+  buildSecondaryTargetState,
+  primaryTargetThisTurn,
+} from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
+import { buildC3TargetingOptions } from './combatProjection.conditions';
 import { getECMProtectedFlag } from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import {
   strictestApplicableMinimumRange,
-  type IWeaponRangeProfile,
+  getWeaponRangeBracket,
+  weaponRangeProfile,
 } from './range';
+import { recordedFiringFacts } from './recordedFiringFacts';
 import { isSemiGuidedLRM } from './specialWeaponMechanics';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
-  calculateToHit,
-  calculateToHitWithC3,
 } from './toHit';
+import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
+import { calculateVolleyToHit } from './toHit/c3';
+import { filterTargetTerrainModifierForTarget } from './toHit/environmentModifiers';
+import { sessionCombatState } from './unitRosterTypes';
 
 type EcmAwareAttackTargetUnit = IAttackParticipants['targetUnit'] & {
   readonly ecmProtected?: boolean;
 };
 
-function weaponRangeProfileFromAttack(
-  weapon: IWeaponAttack | undefined,
-): IWeaponRangeProfile | undefined {
-  if (!weapon) return undefined;
-
-  return {
-    short: weapon.shortRange,
-    medium: weapon.mediumRange,
-    long: weapon.longRange,
-    ...(weapon.extremeRange !== undefined
-      ? { extreme: weapon.extremeRange }
-      : {}),
-    ...(weapon.minRange !== undefined ? { minimum: weapon.minRange } : {}),
-  };
-}
-
-function normalizeIndirectFireResolution(
+export function normalizeIndirectFireResolution(
   input: IndirectFireResolutionInput,
 ): IIndirectFireResolution | undefined {
   if (!input) return undefined;
@@ -89,38 +88,67 @@ function buildBaseToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
   indirectFireResolution: IIndirectFireResolution | undefined,
-  weaponCategory: IWeaponAttack['category'],
 ) {
   const primaryWeapon = context.weapons[0];
-  const attackerToHitState = buildWeaponAttackAttackerToHitState(
+  const groundToAirAltitudeModifier = calculateGroundToAirAltitudeModifier(
+    participants.attackerUnit,
+    participants.targetUnit,
+  );
+  const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
     participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,
           name: primaryWeapon.weaponName,
-          category: weaponCategory,
+          category: primaryWeapon.category,
         }
       : undefined,
     context.targetId,
-    undefined,
+    buildSecondaryTargetState(
+      context.session.currentState,
+      context.attackerId,
+      context.targetId,
+      primaryTargetThisTurn(context.session, context.attackerId),
+    ),
     {
+      volley: context.weapons,
+      firingFacts:
+        participants.attackerUnit.combatState?.kind === 'vehicle' ||
+        participants.attacker.infantryInit
+          ? recordedFiringFacts(
+              context.session.currentState,
+              context.session.events,
+              [participants.attacker],
+            )?.[context.attackerId]
+          : undefined,
+      terrainFeatures: airborneTerrainFeaturesFromSession(
+        context.session,
+        participants.attackerUnit.position,
+      ),
       calledShot: context.weapons.some((weapon) => weapon.calledShot === true),
       teammateCalledShot: context.weapons.some(
         (weapon) => weapon.teammateCalledShot === true,
       ),
     },
   );
+  const attackerToHitState = groundToAirAltitudeModifier
+    ? {
+        ...baseAttackerToHitState,
+        damageModifiers: [
+          ...baseAttackerToHitState.damageModifiers,
+          groundToAirAltitudeModifier,
+        ],
+      }
+    : baseAttackerToHitState;
+  const targetTerrainFeatures = airborneTerrainFeaturesFromSession(
+    context.session,
+    context.targetHex ?? participants.targetUnit.position,
+  );
   const targetToHitState = buildWeaponAttackTargetToHitState(
     participants.targetUnit,
     context.targetPartialCover,
-    undefined,
-    {
-      terrainFeatures: airborneTerrainFeaturesFromSession(
-        context.session,
-        participants.targetUnit.position,
-      ),
-    },
+    targetTerrainFeatures,
   );
   const volleyMinimumRange = strictestApplicableMinimumRange(
     context.weapons.map((weapon) => weapon.minRange),
@@ -130,58 +158,56 @@ function buildBaseToHit(
       participants.targetUnit,
     ),
   );
-  const c3State = hydrateC3NetworkStateFromGameState(
-    context.session.currentState,
-  );
-  const c3WeaponRangeProfile = weaponRangeProfileFromAttack(primaryWeapon);
-  const semiGuidedTagContext = buildSemiGuidedTagContext(
-    context,
-    participants,
-    primaryWeapon,
-    indirectFireResolution,
-  );
-  const isDirectFire =
-    indirectFireResolution?.permitted !== true ||
-    indirectFireResolution.isIndirect !== true;
-
-  if (isDirectFire && c3State && c3WeaponRangeProfile && primaryWeapon) {
-    return calculateToHitWithC3(
-      attackerToHitState,
-      targetToHitState,
-      context.rangeBracket,
-      context.range,
-      {
-        attackerEntityId: context.attackerId,
-        targetPosition: participants.targetUnit.position,
-        weaponRangeProfile: c3WeaponRangeProfile,
-        c3State,
-      },
-      volleyMinimumRange,
-      primaryWeapon.weaponId,
-      semiGuidedTagContext,
-    );
-  }
-
-  return calculateToHit(
-    attackerToHitState,
-    targetToHitState,
-    context.rangeBracket,
-    context.range,
-    volleyMinimumRange,
-    primaryWeapon?.weaponId,
-    semiGuidedTagContext,
-  );
+  const targetPosition = context.targetHex ?? participants.targetUnit.position;
+  const c3State =
+    indirectFireResolution?.permitted && indirectFireResolution.isIndirect
+      ? undefined
+      : hydrateC3NetworkStateFromGameState(context.session.currentState);
+  return calculateVolleyToHit(
+    {
+      attacker: attackerToHitState,
+      target: targetToHitState,
+      rangeBracket: context.rangeBracket,
+      range: context.range,
+      minRange: volleyMinimumRange,
+      weaponId: primaryWeapon?.weaponId,
+      semiGuidedTagContext: buildSemiGuidedTagContext(
+        context,
+        participants,
+        primaryWeapon,
+        indirectFireResolution,
+      ),
+    },
+    {
+      attackerEntityId: context.attackerId,
+      targetPosition,
+      directProfiles: c3State
+        ? context.weapons
+            .filter((weapon) => weapon.mode !== 'Indirect')
+            .map((weapon) => weaponRangeProfile(weapon))
+        : [],
+      c3State,
+      targetingOptions:
+        c3State &&
+        buildC3TargetingOptions({
+          targetId: participants.targetUnit.id,
+          session: context.session,
+          grid: context.grid,
+          combatState: sessionCombatState(context.session),
+          optionalRules: context.session.config.optionalRules,
+          targetPosition,
+        }),
+    },
+  ).toHitCalc;
 }
 
 function addTerrainModifiers(
   modifiers: IToHitModifier[],
   context: IDeclareAttackContext,
-): number {
-  let total = 0;
-
+  targetUnit: IAttackParticipants['targetUnit'],
+): void {
   for (const terrainEffect of context.interveningTerrainEffects) {
     if (terrainEffect.modifier === 0) continue;
-    total += terrainEffect.modifier;
     modifiers.push({
       name: 'Intervening terrain',
       value: terrainEffect.modifier,
@@ -190,29 +216,30 @@ function addTerrainModifiers(
     });
   }
 
-  if (context.targetTerrainModifier) {
-    total += context.targetTerrainModifier.value;
+  const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
+    context.targetTerrainModifier,
+    targetUnit,
+  );
+  if (effectiveTargetTerrainModifier) {
     modifiers.push({
-      name: context.targetTerrainModifier.name,
-      value: context.targetTerrainModifier.value,
-      source: context.targetTerrainModifier.source,
-      description: context.targetTerrainModifier.description,
+      name: effectiveTargetTerrainModifier.name,
+      value: effectiveTargetTerrainModifier.value,
+      source: effectiveTargetTerrainModifier.source,
+      description: effectiveTargetTerrainModifier.description,
     });
   }
-
-  return total;
 }
 
 function addIndirectFireModifier(
   modifiers: IToHitModifier[],
   indirectFireResolution: IIndirectFireResolution | undefined,
-): number {
+): void {
   if (
     !indirectFireResolution?.permitted ||
     !indirectFireResolution.isIndirect ||
     indirectFireResolution.toHitPenalty <= 0
   ) {
-    return 0;
+    return;
   }
 
   modifiers.push({
@@ -220,13 +247,11 @@ function addIndirectFireModifier(
     value: indirectFireResolution.toHitPenalty,
     source: 'other',
   });
-  return indirectFireResolution.toHitPenalty;
 }
 
-function buildWeaponCategoryToHit(
+function buildAttackToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
-  weaponCategory: IWeaponAttack['category'],
 ): IDeclaredAttackToHit {
   const indirectFireResolution = normalizeIndirectFireResolution(
     context.indirectFireResolutionInput,
@@ -235,7 +260,6 @@ function buildWeaponCategoryToHit(
     context,
     participants,
     indirectFireResolution,
-    weaponCategory,
   );
   const modifiers: IToHitModifier[] = toHitCalc.modifiers.map((modifier) => ({
     name: modifier.name,
@@ -243,38 +267,62 @@ function buildWeaponCategoryToHit(
     source: modifier.source,
     description: modifier.description,
   }));
-  const finalToHit =
-    toHitCalc.finalToHit +
-    addTerrainModifiers(modifiers, context) +
-    addIndirectFireModifier(modifiers, indirectFireResolution);
+  addTerrainModifiers(modifiers, context, participants.targetUnit);
+  addIndirectFireModifier(modifiers, indirectFireResolution);
+  return {
+    finalToHit: rangedTargetNumber(modifiers),
+    indirectFireResolution,
+    modifiers,
+  };
+}
 
-  return { finalToHit, indirectFireResolution, modifiers };
+/**
+ * A mount's own bracket. An older raw weapon without a range profile, or one
+ * outside its own range, keeps the caller-supplied bracket.
+ */
+function mountRangeBracket(
+  context: IDeclareAttackContext,
+  weapon: IWeaponAttack,
+): RangeBracket {
+  if (!(weapon.longRange > 0)) return context.rangeBracket;
+  const bracket = getWeaponRangeBracket(
+    context.range,
+    weaponRangeProfile(weapon),
+  );
+  return bracket === RangeBracket.OutOfRange ? context.rangeBracket : bracket;
 }
 
 export function buildDeclaredAttackToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
 ): IDeclaredAttackToHit {
-  const primaryCategory = context.weapons[0]?.category;
-  const primary = buildWeaponCategoryToHit(
-    context,
-    participants,
-    primaryCategory,
+  const primary = buildAttackToHit(context, participants);
+  if (context.weapons.length < 2) return primary;
+  const mixedCategories = context.weapons.some(
+    (w) => w.category !== context.weapons[0].category,
   );
-  if (context.weapons.every((weapon) => weapon.category === primaryCategory)) {
-    return primary;
-  }
-
-  // Only category varies. Keep the existing volley-wide range, C3, ID/name,
-  // called-shot, semi-guided and terrain policies in the calculation owner.
-  const byCategory = new Map([[primaryCategory, primary]]);
+  // MegaMek 48fcb2f64a1b, ComputeToHit.java:79-87 and
+  // Compute.java:1311-1314,1480,1570,1670-1672. The volley summary stays
+  // compatible with old events. Each mount uses its own inputs for the roll.
   const weaponToHits = context.weapons.map((weapon) => {
-    let result = byCategory.get(weapon.category);
-    if (!result) {
-      result = buildWeaponCategoryToHit(context, participants, weapon.category);
-      byCategory.set(weapon.category, result);
-    }
+    const result = buildAttackToHit(
+      {
+        ...context,
+        weapons: [weapon],
+        rangeBracket: mountRangeBracket(context, weapon),
+      },
+      participants,
+    );
     return { toHitNumber: result.finalToHit, modifiers: result.modifiers };
   });
+  if (
+    !mixedCategories &&
+    weaponToHits.every(
+      (shot) =>
+        shot.toHitNumber === primary.finalToHit &&
+        modifiersEqual(shot.modifiers, primary.modifiers),
+    )
+  )
+    return primary;
   return { ...primary, weaponToHits };
 }

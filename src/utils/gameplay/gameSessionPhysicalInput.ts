@@ -17,6 +17,10 @@ import {
   terrainAtPosition,
   weaponsFiredFromArmForAttack,
 } from './gameSessionPhysicalSupport';
+import {
+  resolveRuntimePhysicalWeaponUsage,
+  type IRuntimePhysicalWeaponUsage,
+} from './gameSessionPhysicalWeaponUsage';
 import { hexDistance } from './hexMath';
 import {
   isPhysicalAirborneVtolOrWigeTarget,
@@ -57,6 +61,13 @@ export function buildPhysicalAttackInput(
   const targetObjectType =
     context.targetObjectType ??
     physicalTargetObjectTypeForUnitType(options.targetState?.unitType);
+  const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
+    unit: options.attackerState,
+    unitId: attackerId,
+    events: session.events,
+    turn: session.currentState.turn,
+    weaponLocationById: context.weaponLocationById,
+  });
 
   return {
     attackerId,
@@ -74,12 +85,12 @@ export function buildPhysicalAttackInput(
     hasTSM: context.hasTSM,
     targetObjectType,
     ...buildWaterFields(options),
-    ...buildAttackerStateFields(options, attackerUnit),
+    ...buildAttackerStateFields(options, attackerUnit, attackerWeaponUsage),
     ...buildTargetStateFields(options, targetUnit, targetObjectType),
     ...buildMovementFields(options),
     ...buildLimbStateFields(options),
     ...buildGrappleFields(options),
-    ...buildTacOpsFields(options),
+    ...buildTacOpsFields(options, attackerWeaponUsage),
     ...buildTargetGeometryFields(options),
     ...buildPilotEnvironmentFields(options),
     hitTableOverride: options.hitTableOverride,
@@ -118,6 +129,7 @@ function resolveAttackerWaterDepth(
 function buildAttackerStateFields(
   options: IBuildPhysicalAttackInputOptions,
   attackerUnit: IGameSession['units'][number] | undefined,
+  attackerWeaponUsage: IRuntimePhysicalWeaponUsage,
 ): Partial<IPhysicalAttackInput> {
   const { attackerState, attackType, context } = options;
   return {
@@ -125,6 +137,12 @@ function buildAttackerStateFields(
       attackerState,
       attackType,
       context,
+      {
+        limb: options.limb ?? context.limb,
+        twoHandedZweihander:
+          options.twoHandedZweihander ?? context.twoHandedZweihander,
+        usage: attackerWeaponUsage,
+      },
     ),
     attackerDestroyedLocations: attackerState.destroyedLocations,
     attackerUnitType:
@@ -319,6 +337,7 @@ function buildGrappleFields(
 
 function buildTacOpsFields(
   options: IBuildPhysicalAttackInputOptions,
+  attackerWeaponUsage: IRuntimePhysicalWeaponUsage,
 ): Partial<IPhysicalAttackInput> {
   const { attackerState, context, grid } = options;
   return {
@@ -346,11 +365,13 @@ function buildTacOpsFields(
       attackerState,
       context,
       'left',
+      attackerWeaponUsage,
     ),
     rightLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
       attackerState,
       context,
       'right',
+      attackerWeaponUsage,
     ),
   };
 }

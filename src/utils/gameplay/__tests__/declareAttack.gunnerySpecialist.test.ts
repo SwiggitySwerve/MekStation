@@ -193,27 +193,42 @@ describe('declared Gunnery Specialist modifiers belong to each weapon', () => {
     },
   );
 
-  it('recalculates before the impossible-shot clamp and then adds terrain', () => {
+  // MegaMek 48fcb2f64 TargetRoll.java:328-338 sums ordinary terms.
+  // openspec/specs/to-hit-resolution/spec.md:427-440 caps the final total at 13.
+  it('keeps both specialist adjustments and terrain in the sum before the impossible-shot cap', () => {
     const { payload } = declaration(
       setup('energy', 13),
       attacks.slice(0, 2),
       2,
     );
     expect(targets(payload)).toEqual({
-      [attacks[0].weaponId]: 15,
-      [attacks[1].weaponId]: 14,
+      [attacks[0].weaponId]: 13,
+      [attacks[1].weaponId]: 13,
+    });
+    expect(
+      payload.weaponAttacks?.map(({ modifiers }) =>
+        modifiers?.reduce((sum, modifier) => sum + modifier.value, 0),
+      ),
+    ).toEqual([16, 14]);
+    const reduced = declaration(setup('energy', 13), attacks.slice(0, 2), -2);
+    expect(targets(reduced.payload)).toEqual({
+      [attacks[0].weaponId]: 12,
+      [attacks[1].weaponId]: 10,
     });
   });
 
-  it('retains the strictest volley minimum range for every category', () => {
+  // MegaMek 48fcb2f64a1b, Compute.java:1669-1674 uses this weapon's minimum.
+  it('combines each category adjustment with only that mount’s minimum range', () => {
     const weapons = attacks
       .slice(0, 2)
       .map((weapon, index) => ({ ...weapon, minRange: index ? 0 : 6 }));
-    const { payload } = declaration(setup('energy'), weapons);
-    expect(targets(payload)).toEqual({
-      [weapons[0].weaponId]: 11,
-      [weapons[1].weaponId]: 9,
-    });
+    for (const volley of [weapons, [...weapons].reverse()]) {
+      const { payload } = declaration(setup('energy'), volley);
+      expect(targets(payload)).toEqual({
+        [weapons[0].weaponId]: 11,
+        [weapons[1].weaponId]: 3,
+      });
+    }
   });
 
   it('does not add override fields to single or same-category declarations', () => {

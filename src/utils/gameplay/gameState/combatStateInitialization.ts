@@ -24,6 +24,7 @@ const COMBAT_STATE_BUILDERS: Readonly<
   [UnitType.AEROSPACE]: buildAerospaceCombatState,
   [UnitType.BATTLE_ARMOR]: buildBattleArmorCombatState,
   [UnitType.CONVENTIONAL_FIGHTER]: buildAerospaceCombatState,
+  [UnitType.DROPSHIP]: buildAerospaceCombatState,
   [UnitType.INFANTRY]: buildInfantryCombatState,
   [UnitType.PROTOMECH]: buildProtoMechCombatState,
   [UnitType.SMALL_CRAFT]: buildAerospaceCombatState,
@@ -36,7 +37,11 @@ export function buildCombatStateForUnit(
   unit: IGameUnit,
 ): IUnitGameState['combatState'] {
   const unitType = unit.unitType;
-  if (unitType === undefined) {
+  // Historical sight-only DropShips have a footprint but no damage model.
+  if (
+    unitType === undefined ||
+    (unitType === UnitType.DROPSHIP && !unit.aerospaceInit)
+  ) {
     return undefined;
   }
 
