@@ -135,8 +135,12 @@ describe('the stored weight class follows the tonnage', () => {
   // (CustomUnitSerializer.smallUnits.ts), so a tonnage edit must not leave it stale.
   it.each([
     [3, ProtoWeightClass.LIGHT],
-    [6, ProtoWeightClass.MEDIUM],
-    [9, ProtoWeightClass.HEAVY],
+    [4, ProtoWeightClass.MEDIUM],
+    [5, ProtoWeightClass.MEDIUM],
+    [6, ProtoWeightClass.HEAVY],
+    [7, ProtoWeightClass.HEAVY],
+    [8, ProtoWeightClass.ASSAULT],
+    [9, ProtoWeightClass.ASSAULT],
     [10, ProtoWeightClass.ULTRAHEAVY],
     [13, ProtoWeightClass.ULTRAHEAVY],
   ])('setTonnage(%s) stores %s', (tonnage, weightClass) => {

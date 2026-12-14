@@ -4,6 +4,10 @@ import {
 } from '@/services/core/createSingleton';
 import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import {
+  evaluateMtfFailedEquipment,
+  extractMtfNoCritLines,
+} from '@/utils/validation/failedEquipment';
 
 import { parseStructure } from './MTFParser.components';
 import { mapConfiguration } from './MTFParser.mapping';
@@ -51,6 +55,7 @@ export interface IMTFSourceDiagnostic {
 }
 
 export interface IMTFParsedUnit extends ISerializedUnit {
+  readonly source?: string;
   readonly mtfSource: {
     readonly text: string;
     readonly configuration: string;
@@ -63,6 +68,15 @@ export interface IMTFParsedUnit extends ISerializedUnit {
     readonly heatSinks?: string;
     /** Present only when the loader had to default or stand in for a value. */
     readonly diagnostics?: readonly IMTFSourceDiagnostic[];
+    /** Raw `nocrit:` payloads preserved from the MTF source (MtfFile.java:1735-1737). Absent when none. */
+    readonly noCritLines?: readonly string[];
+    /** Exact post-strip source names that failed MTF loader identity resolution
+     * (MtfFile.java:1193,1239; Entity.java:710,5186-5188), prior to verifier ignore filtering.
+     * Absent when empty. */
+    readonly failedEquipment?: readonly string[];
+    /** Positive parsed `original era:` year (MtfFile.java:161,335-341,1690-1693).
+     * Absent when unset, blank, or non-positive. */
+    readonly originalBuildYear?: number;
   };
 }
 
@@ -225,7 +239,20 @@ export class MTFParserService {
         clanName: header.clanname,
       };
 
-      const extendedUnit = {
+      const noCritLines = extractMtfNoCritLines(mtfContent);
+      // Single owner (failedEquipmentMtf): inspect criticalSlots + nocrit: (MtfFile.java:544-552,803-810,1193,1239).
+      // Pass mtfSource.text without duplicating noCritLines so nocrit: entries are evaluated once.
+      const loaderFailedEquipment = evaluateMtfFailedEquipment({
+        criticalSlots,
+        techBase,
+        configuration: baseConfig,
+        mtfSource: {
+          text: mtfContent,
+          configuration: header.config,
+        },
+      }).loaderFailedEquipment;
+
+      const extendedUnit: IMTFParsedUnit = {
         ...unit,
         equipment: [
           ...appendSourceWeapons(unit, warnings),
@@ -240,6 +267,13 @@ export class MTFParserService {
           ...(cockpitName ? { cockpit: cockpitName } : {}),
           ...(heatSinkLine ? { heatSinks: heatSinkLine } : {}),
           ...(diagnostics.length ? { diagnostics } : {}),
+          ...(noCritLines.length ? { noCritLines } : {}),
+          ...(loaderFailedEquipment.length
+            ? { failedEquipment: loaderFailedEquipment }
+            : {}),
+          ...(header.originalBuildYear !== undefined
+            ? { originalBuildYear: header.originalBuildYear }
+            : {}),
         },
         mulId: header.mulId,
         role: header.role,

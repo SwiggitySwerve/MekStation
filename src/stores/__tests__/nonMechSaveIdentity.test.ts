@@ -54,30 +54,54 @@ import {
 
 type MountedFamily = 'vehicle' | 'aerospace' | 'battlearmor' | 'protomech';
 
-/**
- * A vehicle's crew is derived, not a design fact (3.2-vd 4a-1, F1 crew half): the
- * fingerprints leave it out (draft root `crewSize`, library `vehicleEditor.crewSize`),
- * so a captured legacy fingerprint is compared without that one key. The weight class
- * is derived too (3.2.7, A5), so library `vehicleEditor.weightClass` is left out alike.
- */
+/** Keep the captured bytes fixed. Apply only the identified writer changes
+ * to the expected library copy, plus the derived vehicle fields. */
 function capturedFingerprints(sample: {
   family: string;
   draftFingerprint: string;
   libraryFingerprint: string;
 }): { draft: string; library: string } {
+  const library = JSON.parse(sample.libraryFingerprint);
+  if (sample.family === 'battlearmor') {
+    // MegaMek 48fcb2f64, MiscType.java:11551–11557.
+    expect(library.manipulators).toEqual({
+      leftArm: 'Battle',
+      rightArm: 'Battle',
+    });
+    return {
+      draft: sample.draftFingerprint,
+      library: stringifyUnitSaveFingerprint({
+        ...library,
+        manipulators: { leftArm: 'BABattleClaw', rightArm: 'BABattleClaw' },
+      }),
+    };
+  }
+  if (sample.family === 'infantry') {
+    // MegaMek 48fcb2f64, EntityMovementMode.java:279–280 and
+    // BLKInfantryFile.java:183–190. An unequipped platoon has no kit ID.
+    expect(library).toMatchObject({ armorKit: 'None', motiveType: 'Foot' });
+    return {
+      draft: sample.draftFingerprint,
+      library: stringifyUnitSaveFingerprint({
+        ...library,
+        armorKit: undefined,
+        motiveType: 'Leg',
+      }),
+    };
+  }
   if (sample.family !== 'vehicle')
     return {
       draft: sample.draftFingerprint,
       library: sample.libraryFingerprint,
     };
   const draft = JSON.parse(sample.draftFingerprint) as Record<string, unknown>;
-  const library = JSON.parse(sample.libraryFingerprint) as {
-    vehicleEditor: Record<string, unknown>;
-  };
+  expect(library.vehicleEditor.hasNoControlSystems).toBe(false);
+  expect(library).not.toHaveProperty('hasNoControlSystems');
   return {
     draft: stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
     library: stringifyUnitSaveFingerprint({
       ...library,
+      hasNoControlSystems: false,
       vehicleEditor: {
         ...library.vehicleEditor,
         crewSize: undefined,
@@ -200,7 +224,7 @@ describe('non-mech technology identity compatibility', () => {
   afterEach(clearNonMechSaveCases);
 
   it.each(legacyIdentity.cases)(
-    '$family retains the captured legacy fingerprints',
+    '$family preserves legacy technology identity through the current writer',
     (sample) => {
       const envelope = JSON.parse(sample.rawDraft) as {
         state: UnitSaveEditor['state'];

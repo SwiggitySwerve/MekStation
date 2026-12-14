@@ -5,6 +5,7 @@ import {
   isOneShotEquipment,
   isWeaponCategory,
 } from '@/utils/equipment/ammunitionCompatibility';
+import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import type {
@@ -193,7 +194,8 @@ function matchesNumericFilters(
   filters: EquipmentFilters,
 ): boolean {
   return (
-    (filters.maxWeight === null || item.weight <= filters.maxWeight) &&
+    (filters.maxWeight === null ||
+      tonnageDifference(item.weight, filters.maxWeight) <= 0) &&
     (filters.maxCriticalSlots === null ||
       item.criticalSlots <= filters.maxCriticalSlots)
   );
@@ -208,7 +210,7 @@ const EQUIPMENT_SORT_VALUE_GETTERS: Readonly<
   name: (item) => item.name.toLowerCase(),
   category: (item) => item.category,
   techBase: (item) => item.techBase,
-  weight: (item) => item.weight,
+  weight: (item) => roundTonnage(item.weight),
   criticalSlots: (item) => item.criticalSlots,
   damage: (item) => item.name.toLowerCase(),
   heat: (item) => item.name.toLowerCase(),

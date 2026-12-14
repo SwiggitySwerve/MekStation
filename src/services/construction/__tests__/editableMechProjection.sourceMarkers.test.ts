@@ -11,12 +11,14 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import { serializePortableUnitDocument } from '@/utils/serialization/portableUnitDocument';
 
 import {
   buildEditableMechBVInput,
@@ -78,6 +80,35 @@ const TSM = 'Triple Strength Myomer';
 // mm-data 50f7efef0 XTRs/RISC/*.mtf, lines 38, 43, 42 and 39 respectively.
 // MegaMek 48fcb2f64 MekBVCalculator.java:456-497 and reference-full.jsonl.gz.
 describe('a source heat sink kit in a renamed library design', () => {
+  it('retains an explicit kit through a portable edit without relying on a unit name', () => {
+    const original = load(RYOKEN);
+    const regular = serializeCustomUnitState(original, {
+      id: 'unrelated-source',
+      chassis: 'New chassis',
+      variant: 'Plain',
+      era: Era.DARK_AGE,
+    });
+    expect(regular).not.toHaveProperty('riscHeatSinkOverrideKit');
+    const state = new UnitLoaderService().mapToUnitState(
+      parseUnit({ ...regular, riscHeatSinkOverrideKit: true }),
+      false,
+    );
+    expect(bvInput(state).riscHeatSinkOverrideKit).toBe(true);
+    const saved = serializeCustomUnitState(state, {
+      id: 'unique-copy',
+      chassis: 'Renamed',
+      variant: 'Kit',
+      era: Era.DARK_AGE,
+    });
+    expect(saved.riscHeatSinkOverrideKit).toBe(true);
+    const before = calculateUnitBV(regular, regular.id);
+    const after = calculateUnitBV(saved, saved.id);
+    expect(after.breakdown?.summaryModifier).toBeCloseTo(
+      (before.breakdown?.summaryModifier ?? 0) * 1.01,
+      8,
+    );
+  });
+
   it.each([
     ['BattleAxe BKX-RISC', 2415],
     ['Emperor EMP-6X', 3114],
@@ -98,25 +129,53 @@ describe('a source heat sink kit in a renamed library design', () => {
         era: Era.DARK_AGE,
       },
     );
-    const reopened = bvInput(
-      new UnitLoaderService().mapToUnitState(
-        parseUnit(JSON.parse(JSON.stringify(saved))),
-        false,
-      ),
-    );
-    expect(reopened.id).toBe('library-copy');
-    for (const design of [original, saved, reopened]) {
-      expect(calculateUnitBV(design, design.id).bv).toBe(expected);
-    }
     const custom = {
       ...saved,
       sourceDefinition: { source: 'custom' as const, id: original.id },
     };
     const unlinked = { ...saved, sourceDefinition: undefined };
-    expect(calculateUnitBV(custom, custom.id).bv).toEqual(
-      calculateUnitBV(unlinked, unlinked.id).bv,
+    const portable = JSON.parse(
+      serializePortableUnitDocument(unlinked, {
+        id: saved.id,
+        family: 'battlemechs',
+      }),
     );
-    expect(calculateUnitBV(unlinked, unlinked.id).bv).not.toBe(expected);
+    const loader = new UnitLoaderService();
+    const reopened = bvInput(loader.mapToUnitState(parseUnit(portable), false));
+    const duplicate = bvInput(
+      buildDuplicateUnitState(initial, 'Independent copy'),
+    );
+    expect(reopened.id).toBe('library-copy');
+    for (const design of [
+      original,
+      saved,
+      custom,
+      unlinked,
+      duplicate,
+      reopened,
+    ]) {
+      expect(design.riscHeatSinkOverrideKit).toBe(true);
+      expect(calculateUnitBV(design, design.id).bv).toBe(expected);
+    }
+    // Neither a matching id nor a link to an early library copy proves a kit.
+    const absent = { ...saved, riscHeatSinkOverrideKit: undefined };
+    const disabled = { ...saved, riscHeatSinkOverrideKit: false };
+    const control = calculateUnitBV(
+      { ...absent, sourceDefinition: undefined },
+      'plain',
+    ).bv;
+    expect(control).toBeLessThan(expected);
+    expect(calculateUnitBV(absent, original.id).bv).toBe(control);
+    expect(calculateUnitBV(disabled, original.id).bv).toBe(control);
+    const disabledState = loader.mapToUnitState(parseUnit(disabled), false);
+    expect(
+      serializeCustomUnitState(disabledState, {
+        id: saved.id,
+        chassis: saved.chassis,
+        variant: saved.model,
+        era: Era.DARK_AGE,
+      }),
+    ).not.toHaveProperty('riscHeatSinkOverrideKit');
   });
 });
 

@@ -17,6 +17,38 @@ function armorAllocationWithPoints(totalPoints: number): IArmorAllocation {
 }
 
 describe('UnitLoaderService armor calculations', () => {
+  it('rounds patchwork sections only after applying each native rate, with a positive-over control', () => {
+    const armor = createEmptyArmorAllocation();
+    const names = [
+      'HEAD',
+      'CENTER_TORSO',
+      'LEFT_TORSO',
+      'RIGHT_TORSO',
+      'LEFT_ARM',
+      'RIGHT_ARM',
+      'LEFT_LEG',
+      'RIGHT_LEG',
+    ] as const;
+    for (const [index, key] of names.entries()) {
+      armor[MechLocation[key]] = index === 7 ? 164 : index + 1;
+    }
+    const charge = () =>
+      calculateArmorTonnage(
+        armor,
+        ArmorTypeEnum.PATCHWORK,
+        MechConfiguration.BIPED,
+        {
+          type: 'PATCHWORK',
+          typeByLocation: Object.fromEntries(names.map((key) => [key, 1])),
+          techBaseByLocation: Object.fromEntries(
+            names.map((key) => [key, 'CLAN' as const]),
+          ),
+        },
+      );
+    expect(charge()).toBe(10);
+    armor[MechLocation.RIGHT_LEG]++;
+    expect(charge()).toBe(10.5);
+  });
   it.each([
     [MechConfiguration.BIPED, 25],
     [MechConfiguration.TRIPOD, 28.5],

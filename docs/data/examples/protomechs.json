@@ -164,7 +164,7 @@
     },
     "unitType": "ProtoMech",
     "tonnage": 7,
-    "weightClass": "Medium",
+    "weightClass": "Heavy",
     "chassisType": "Biped",
     "pointSize": 5,
     "engineRating": 45,

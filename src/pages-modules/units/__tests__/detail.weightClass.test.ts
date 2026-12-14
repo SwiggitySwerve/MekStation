@@ -28,6 +28,26 @@ function record(
   } as unknown as UnitData;
 }
 
+it.each([
+  ['BattleArmor', 4, { weightClass: 'HEAVY' }, WeightClass.HEAVY],
+  [
+    'Battle Armor',
+    4,
+    { weightClass: 'LIGHT', smallUnitEditor: { weightClass: 'Assault' } },
+    WeightClass.ASSAULT,
+  ],
+  ['Infantry', 0, {}, WeightClass.LIGHT],
+  ['ProtoMek', 8, { weightClass: 'LIGHT' }, WeightClass.ASSAULT],
+  ['ProtoMech', 15, {}, WeightClass.SUPERHEAVY],
+] as const)(
+  'shows the saved %s class at %s t (%j)',
+  (unitType, tonnage, parsed, expected) => {
+    expect(resolveWeightClass(record(unitType, tonnage, parsed))).toBe(
+      expected,
+    );
+  },
+);
+
 // ROADMAP 3.2.9: saved vehicles take the vehicle owner's class (pinned
 // EntityWeightClass), never the Mek bands (<=35 Light, Ultralight under 10 t).
 describe('resolveWeightClass for saved custom vehicles', () => {

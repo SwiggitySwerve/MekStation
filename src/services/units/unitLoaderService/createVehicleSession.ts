@@ -11,6 +11,12 @@ export function createVehicleSession(
   return {
     ...configuration,
     armorAllocation: { ...configuration.armorAllocation },
+    ...(configuration.sourceArmorLocations === undefined
+      ? {}
+      : { sourceArmorLocations: [...configuration.sourceArmorLocations] }),
+    ...(configuration.transporters === undefined
+      ? {}
+      : { transporters: [...configuration.transporters] }),
     turret: configuration.turret ? { ...configuration.turret } : null,
     secondaryTurret: configuration.secondaryTurret
       ? { ...configuration.secondaryTurret }

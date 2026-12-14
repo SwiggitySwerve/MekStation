@@ -429,7 +429,8 @@ describe('mapAerospaceDefinitionToState', () => {
       isOmni: false,
       engineType: EngineType.XL_IS,
       aerospaceEngineType: AerospaceEngineType.XL,
-      engineRating: 275,
+      // BLKAeroSpaceFighterFile.java:133: (SafeThrust - 2) * tonnage = (11 - 2) * 25 = 225
+      engineRating: 225,
       safeThrust: 11,
       maxThrust: 17,
       fuelPoints: 400,
@@ -467,6 +468,8 @@ describe('mapAerospaceDefinitionToState', () => {
       aerospaceSubType: AerospaceSubType.CONVENTIONAL_FIGHTER,
       isFixedWingSupport: false,
       aerospaceEngineType: AerospaceEngineType.ICE,
+      // BLKConvFighterFile.java:108: SafeThrust * tonnage = 9 * 20 = 180
+      engineRating: 180,
       rulesLevel: RulesLevel.INTRODUCTORY,
       safeThrust: 9,
       maxThrust: 14,
@@ -483,6 +486,8 @@ describe('mapAerospaceDefinitionToState', () => {
       unitType: UnitType.CONVENTIONAL_FIGHTER,
       aerospaceSubType: AerospaceSubType.CONVENTIONAL_FIGHTER,
       isFixedWingSupport: true,
+      // Engine.java:601-604: min(500, SafeThrust * tonnage) = min(500, 5 * 60) = 300
+      engineRating: 300,
       safeThrust: 5,
       // The fighter rule would give max(6, 5) = 6.
       structuralIntegrity: 5,
@@ -553,7 +558,12 @@ describe('aerospace store SI follows the shared owner', () => {
     // max(floor(9.5), 9) = 9; ceil would give 10.
     expect(store.getState().structuralIntegrity).toBe(9);
     store.getState().setEngineRating(95 * 4);
-    // safe thrust 4: max(9, 4) = 9
+    // Aero.java:1861-1874: ASF safe thrust = floor(380 / 95) + 2 = 6; SI = max(9, 6) = 9
+    expect(store.getState().safeThrust).toBe(6);
+    expect(store.getState().maxThrust).toBe(9);
+    expect(store.getState().structuralIntegrity).toBe(9);
+    store.getState().setEngineRating(95 * 2);
+    // Aero.java:1861-1874: ASF safe thrust = floor(190 / 95) + 2 = 4; SI = max(9, 4) = 9
     expect(store.getState().safeThrust).toBe(4);
     expect(store.getState().structuralIntegrity).toBe(9);
   });

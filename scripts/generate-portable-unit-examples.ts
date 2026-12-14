@@ -20,13 +20,13 @@ import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {
+  getEditorSaveEra,
   serializeCustomUnitState,
   serializeCustomVehicleState,
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
 import { serializePortableUnitDocument } from '@/utils/serialization/portableUnitDocument';
-import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 export const PORTABLE_EXAMPLE_SOURCES = {
   battlemechs: 'battlemechs/2-star-league/standard/Atlas AS7-D.json',
@@ -38,48 +38,52 @@ export const PORTABLE_EXAMPLE_SOURCES = {
   protomechs: 'protomechs/Basilisk.json',
 } as const satisfies Record<UnitFamily, string>;
 
+// Preserve separate rows for identical mounts without persisting random editor IDs.
+function withStableMountId<T extends { id: string }>(mount: T, index: number) {
+  return { ...mount, id: `mount-${index}` };
+}
+
 function savedDefinition(source: IUnitContract, family: UnitFamily) {
   if (!source.chassis || !source.year)
     throw new Error('Example requires catalog identity and year');
-  const era = getEraForYear(source.year);
-  if (!era) throw new Error('Example requires a known era');
-  const identity = {
-    id: source.id,
-    chassis: source.chassis,
+  const { id, chassis } = source;
+  const identityFor = (state: Parameters<typeof getEditorSaveEra>[0]) => ({
+    id,
+    chassis,
     variant: source.model ?? '',
-    era,
-  };
+    era: getEditorSaveEra(state),
+  });
   switch (family) {
-    case 'battlemechs':
-      return serializeCustomUnitState(
-        new UnitLoaderService().mapToUnitState(parseUnit(source), false),
-        identity,
+    case 'battlemechs': {
+      const state = new UnitLoaderService().mapToUnitState(
+        parseUnit(source),
+        false,
       );
-    case 'vehicles':
-      return serializeCustomVehicleState(mapToVehicleState(source), identity);
-    case 'aerospace':
+      return serializeCustomUnitState(state, identityFor(state));
+    }
+    case 'vehicles': {
+      const state = mapToVehicleState(source);
+      return serializeCustomVehicleState(state, identityFor(state));
+    }
+    case 'aerospace': {
       if (!isDefinitionForFamily('aerospace', source))
         throw new Error('Example family mismatch');
-      return serializeCustomAerospaceState(
-        mapAerospaceDefinitionToState(source),
-        identity,
-      );
-    case 'infantry':
-      return serializeCustomSmallUnitState(
-        { ...createDefaultInfantryState(), ...mapInfantryDefinition(source) },
-        identity,
-      );
+      const state = mapAerospaceDefinitionToState(source);
+      return serializeCustomAerospaceState(state, identityFor(state));
+    }
+    case 'infantry': {
+      const mapped = mapInfantryDefinition(source);
+      const state = { ...createDefaultInfantryState(mapped), ...mapped };
+      return serializeCustomSmallUnitState(state, identityFor(state));
+    }
     case 'protomechs': {
       const state = mapProtoMechDefinitionToState(source);
       return serializeCustomSmallUnitState(
         {
           ...state,
-          equipment: state.equipment.map((mount, i) => ({
-            ...mount,
-            id: `mount-${i}`,
-          })),
+          equipment: state.equipment.map(withStableMountId),
         },
-        identity,
+        identityFor(state),
       );
     }
     case 'battlearmor': {
@@ -87,12 +91,9 @@ function savedDefinition(source: IUnitContract, family: UnitFamily) {
       return serializeCustomSmallUnitState(
         {
           ...state,
-          equipment: state.equipment.map((mount, i) => ({
-            ...mount,
-            id: `mount-${i}`,
-          })),
+          equipment: state.equipment.map(withStableMountId),
         },
-        identity,
+        identityFor(state),
       );
     }
     // Capital has no editable store; preserve its validated construction directly.

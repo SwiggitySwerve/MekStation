@@ -122,6 +122,10 @@ export function duplicateInfantry(
     fieldGuns: sourceState.fieldGuns,
     groundMP: sourceState.groundMP,
     jumpMP: sourceState.jumpMP,
+    ...(sourceState.umuMP !== undefined ? { umuMP: sourceState.umuMP } : {}),
+    ...(sourceState.beastMount !== undefined
+      ? { beastMount: sourceState.beastMount }
+      : {}),
   };
 
   const store = createInfantryStore(mergedState);

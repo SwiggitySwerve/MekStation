@@ -26,6 +26,7 @@ import {
 } from '../unitState';
 import { mergeUnitDraftState } from './mergeUnitDraftState';
 import { wrapUnitEditActions } from './unitEditHistory';
+import { getEditableUnitSnapshot } from './unitEditSnapshot';
 import { createArmorSlice } from './useUnitArmorStore';
 import { createCrewSlice } from './useUnitCrewStore';
 import { createEquipmentSlice } from './useUnitEquipmentStore';
@@ -35,43 +36,18 @@ import { createTechBaseSlice } from './useUnitTechBaseStore';
 
 export type { UnitStore } from '../unitState';
 
-function pickPersistedUnitState(state: UnitStore) {
+function pickPersistedUnitState(state: UnitStore): UnitState {
   return {
+    ...getEditableUnitSnapshot(state),
     ...pickPersistedUnitIdentityWithClanName(state),
     sourceDefinition: state.sourceDefinition,
     bvContext: state.bvContext,
     unrecoveredCriticalSlots: state.unrecoveredCriticalSlots,
+    failedEquipment:
+      state.failedEquipment && state.failedEquipment.length > 0
+        ? state.failedEquipment
+        : undefined,
     librarySave: state.librarySave,
-    role: state.role,
-    fluff: state.fluff,
-    crewSeats: state.crewSeats,
-    tonnage: state.tonnage,
-    techBase: state.techBase,
-    unitType: state.unitType,
-    configuration: state.configuration,
-    lamMode: state.lamMode,
-    quadVeeMode: state.quadVeeMode,
-    isOmni: state.isOmni,
-    baseChassisHeatSinks: state.baseChassisHeatSinks,
-    techBaseMode: state.techBaseMode,
-    componentTechBases: state.componentTechBases,
-    selectionMemory: state.selectionMemory,
-    engineType: state.engineType,
-    engineRating: state.engineRating,
-    gyroType: state.gyroType,
-    internalStructureType: state.internalStructureType,
-    frankenStructure: state.frankenStructure,
-    cockpitType: state.cockpitType,
-    heatSinkType: state.heatSinkType,
-    heatSinkCount: state.heatSinkCount,
-    armorType: state.armorType,
-    armorTonnage: state.armorTonnage,
-    armorAllocation: state.armorAllocation,
-    armActuators: state.armActuators,
-    enhancement: state.enhancement,
-    jumpMP: state.jumpMP,
-    jumpJetType: state.jumpJetType,
-    equipment: state.equipment,
     isModified: state.isModified,
     createdAt: state.createdAt,
     lastModifiedAt: state.lastModifiedAt,
@@ -110,6 +86,9 @@ export function createUnitStore(initialState: UnitState): StoreApi<UnitStore> {
                 initialState.frankenStructure,
               ),
             }
+          : {}),
+        ...(initialState.failedEquipment !== undefined
+          ? { failedEquipment: [...initialState.failedEquipment] }
           : {}),
 
         // Compose action slices

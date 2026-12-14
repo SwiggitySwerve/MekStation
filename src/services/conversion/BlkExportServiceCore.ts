@@ -1,8 +1,10 @@
 /**
  * BLK Export Service
  *
- * Serializes unit state back to BLK (Building Block) format for round-trip validation
- * and file export. Supports vehicles, aerospace, battle armor, infantry, and protomechs.
+ * Serializes unit state and native parsed unit objects back to BLK (Building
+ * Block) format for round-trip validation and file export. Supports vehicles,
+ * VTOLs, support vehicles, aerospace fighters, conventional fighters,
+ * fixed-wing support, small craft, battle armor, infantry, and protomechs.
  *
  * @spec openspec/changes/add-unit-export-integration/tasks.md
  * @see BlkParserService for the corresponding import/parser
@@ -13,6 +15,21 @@ import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { InfantryState } from '@/stores/infantryState';
 import type { ProtoMechState } from '@/stores/protoMechState';
 import type { VehicleState } from '@/stores/vehicleState';
+import type {
+  IAerospace,
+  IConventionalFighter,
+  ISmallCraft,
+} from '@/types/unit/AerospaceInterfaces';
+import type {
+  IBattleArmor,
+  IInfantry,
+  IProtoMech,
+} from '@/types/unit/PersonnelInterfaces';
+import type {
+  ISupportVehicle,
+  IVehicle,
+  IVTOL,
+} from '@/types/unit/VehicleInterfaces';
 
 import {
   createSingleton,
@@ -21,7 +38,7 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type {
-  ExportableUnitState,
+  ExportableBlkUnit,
   IBlkExportResult,
 } from './BlkExportServiceCore.types';
 
@@ -36,6 +53,8 @@ import {
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
 export type {
+  ExportableBlkUnit,
+  ExportableNativeUnit,
   ExportableUnitState,
   IBlkExportResult,
 } from './BlkExportServiceCore.types';
@@ -45,9 +64,9 @@ export type {
  */
 export class BlkExportService {
   /**
-   * Export unit state to BLK format string
+   * Export unit state or native parsed unit object to BLK format string
    */
-  export(unit: ExportableUnitState): IBlkExportResult {
+  export(unit: ExportableBlkUnit): IBlkExportResult {
     const errors: string[] = [];
 
     try {
@@ -58,26 +77,35 @@ export class BlkExportService {
         unitType === UnitType.VTOL ||
         unitType === UnitType.SUPPORT_VEHICLE
       ) {
-        return exportVehicle(unit as VehicleState);
+        return exportVehicle(
+          unit as VehicleState | IVehicle | IVTOL | ISupportVehicle,
+        );
       }
 
       if (
         unitType === UnitType.AEROSPACE ||
-        unitType === UnitType.CONVENTIONAL_FIGHTER
+        unitType === UnitType.CONVENTIONAL_FIGHTER ||
+        unitType === UnitType.SMALL_CRAFT
       ) {
-        return exportAerospace(unit as AerospaceState);
+        return exportAerospace(
+          unit as
+            | AerospaceState
+            | IAerospace
+            | IConventionalFighter
+            | ISmallCraft,
+        );
       }
 
       if (unitType === UnitType.BATTLE_ARMOR) {
-        return exportBattleArmor(unit as BattleArmorState);
+        return exportBattleArmor(unit as BattleArmorState | IBattleArmor);
       }
 
       if (unitType === UnitType.INFANTRY) {
-        return exportInfantry(unit as InfantryState);
+        return exportInfantry(unit as InfantryState | IInfantry);
       }
 
       if (unitType === UnitType.PROTOMECH) {
-        return exportProtoMech(unit as ProtoMechState);
+        return exportProtoMech(unit as ProtoMechState | IProtoMech);
       }
 
       // Unsupported type
