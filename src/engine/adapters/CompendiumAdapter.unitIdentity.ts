@@ -1,4 +1,13 @@
 import {
+  isLamUnitType,
+  isMekFamilyUnitTypeKey,
+  isMekUnitType,
+  isQuadMekStandUpUnitType,
+  isQuadVeeUnitType,
+  isTripodMekUnitType,
+} from '@/utils/unit/mekUnitTypeTokens';
+
+import {
   booleanField,
   normalizedKey,
   normalizedStringFields,
@@ -6,6 +15,14 @@ import {
   recordField,
   stringField,
 } from './CompendiumAdapter.fields';
+
+export {
+  isLamUnitType,
+  isMekUnitType,
+  isQuadMekStandUpUnitType,
+  isQuadVeeUnitType,
+  isTripodMekUnitType,
+};
 
 const UNIT_TYPE_IDENTITY_FIELDS = [
   'unitType',
@@ -21,17 +38,6 @@ const UNIT_TYPE_IDENTITY_FIELDS = [
   'chassisType',
 ] as const;
 
-const MEK_UNIT_TYPES = new Set([
-  'battlemech',
-  'battlemek',
-  'mech',
-  'mek',
-  'omnimech',
-  'omnimek',
-  'industrialmech',
-  'industrialmek',
-]);
-
 export function normalizedUnitTypeKeys(
   unitData: Record<string, unknown>,
 ): readonly string[] {
@@ -44,50 +50,96 @@ export function normalizedUnitTypeKeys(
   );
 }
 
-export function isMekUnitType(unitType: string): boolean {
-  return MEK_UNIT_TYPES.has(unitType);
-}
-
-export function isLamUnitType(unitType: string): boolean {
+/** Legacy represented entities use enum keys or movement descriptors with
+ * an explicit allocation. Native contract discriminants take precedence. */
+export function isRepresentedUnitType(unitType: string): boolean {
+  const key = normalizedKey(unitType);
   return (
-    unitType === 'lam' ||
-    unitType === 'landairmek' ||
-    unitType === 'landairmech'
+    isMekFamilyUnitTypeKey(key) ||
+    isVtolUnitType(key) ||
+    isLargeTankUnitType(key) ||
+    isConventionalInfantryUnitType(key) ||
+    ['VEHICLE', 'BATTLE_ARMOR', 'PROTOMECH'].includes(unitType)
   );
 }
 
-export function isQuadVeeUnitType(unitType: string): boolean {
-  return unitType === 'quadvee';
+export function isLargeTankUnitType(key: string): boolean {
+  return key === 'superheavytank' || key === 'largesupporttank';
 }
 
-export function isQuadMekStandUpUnitType(unitType: string): boolean {
-  switch (unitType) {
-    case 'quad':
-    case 'quadmech':
-    case 'quadmek':
-    case 'quadomnimech':
-    case 'quadomnimek':
-      return true;
-    default:
-      return false;
-  }
+export type MekChassisIdentity =
+  | 'biped'
+  | 'quad'
+  | 'quadvee'
+  | 'tripod'
+  | 'lam';
+
+function primaryUnitTypeKey(unitData: Record<string, unknown>): string {
+  return normalizedKey(
+    stringField(
+      unitData,
+      'unitType',
+      'blkUnitType',
+      'rawUnitType',
+      'sourceUnitType',
+      'megamekUnitType',
+      'entityType',
+    ),
+  );
 }
 
 /**
- * Single owner for detecting Tripod BattleMech unit-type/configuration tokens
- * (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
+ * Single typed owner for definitive BattleMech chassis identity from unit
+ * definition data (pinned MegaMek `48fcb2f64`: `QuadMek.java:53,631`,
+ * `QuadVee.java:58,575-577`, `TripodMek.java:111-113`).
+ *
+ * Returns `undefined` for non-Mek families (Vehicle, Aerospace, BattleArmor
+ * including `chassisType: 'QUAD'`, Infantry, ProtoMech including `isQuad: true`)
+ * and for minimal synthetic records lacking both a Mek `unitType` and explicit
+ * Mek chassis tokens.
  */
-export function isTripodMekUnitType(unitType: string): boolean {
-  switch (unitType) {
-    case 'tripod':
-    case 'tripodmech':
-    case 'tripodmek':
-    case 'tripodomnimech':
-    case 'tripodomnimek':
-      return true;
-    default:
-      return false;
+export function mekChassisIdentityFromUnitData(
+  unitData: Record<string, unknown>,
+): MekChassisIdentity | undefined {
+  const primaryType = primaryUnitTypeKey(unitData);
+  if (primaryType.length > 0 && !isMekFamilyUnitTypeKey(primaryType)) {
+    return undefined;
   }
+
+  const keys = normalizedUnitTypeKeys(unitData);
+  if (booleanField(unitData, 'isQuadVee') || keys.some(isQuadVeeUnitType)) {
+    return 'quadvee';
+  }
+  if (
+    booleanField(unitData, 'isTripod', 'isTripodMek') ||
+    keys.some(isTripodMekUnitType)
+  ) {
+    return 'tripod';
+  }
+  if (keys.some(isLamUnitType)) {
+    return 'lam';
+  }
+  if (
+    booleanField(unitData, 'isQuad', 'isQuadMek') ||
+    keys.some(isQuadMekStandUpUnitType)
+  ) {
+    return 'quad';
+  }
+  return primaryType.length > 0 ? 'biped' : undefined;
+}
+
+/**
+ * True only for inherent non-converting QuadMeks (`QuadMek`, not `QuadVee`,
+ * not Quad ProtoMech, not Quad BattleArmor). QuadVees have a moving conversion
+ * state (`CONV_MODE_MEK` / `CONV_MODE_VEHICLE`) guarded via `unitHeightProfile`
+ * and runtime conversion state instead of an unguarded inherent `isQuad` flag.
+ */
+export function isQuadMekUnitData(unitData: Record<string, unknown>): boolean {
+  return mekChassisIdentityFromUnitData(unitData) === 'quad';
+}
+
+export function isQuadVeeUnitData(unitData: Record<string, unknown>): boolean {
+  return mekChassisIdentityFromUnitData(unitData) === 'quadvee';
 }
 
 /**
@@ -95,10 +147,7 @@ export function isTripodMekUnitType(unitType: string): boolean {
  * BattleMech (configuration/unit-type metadata or explicit `isTripod` flag).
  */
 export function isTripodUnitData(unitData: Record<string, unknown>): boolean {
-  return (
-    booleanField(unitData, 'isTripod', 'isTripodMek') ||
-    normalizedUnitTypeKeys(unitData).some(isTripodMekUnitType)
-  );
+  return mekChassisIdentityFromUnitData(unitData) === 'tripod';
 }
 
 export function isConventionalInfantryUnitType(unitType: string): boolean {

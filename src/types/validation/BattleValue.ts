@@ -47,7 +47,7 @@ export function calculateTMM(runMP: number, jumpMP: number = 0): number {
 
 /**
  * Armor type BV multipliers
- * Per MegaMek BVCalculator.java:1477-1498
+ * MegaMek 48fcb2f64 BVCalculator.java:1489-1497
  */
 export const ARMOR_BV_MULTIPLIERS: Record<string, number> = {
   hardened: 2.0,
@@ -148,12 +148,41 @@ export const PILOT_SKILL_MULTIPLIERS: number[][] = [
   [1.1, 0.99, 0.95, 0.9, 0.83, 0.75, 0.71, 0.68, 0.64], // gunnery 8
 ];
 
+const NATIVE_ARMOR_BV_KEYS: Readonly<Record<number, string>> = {
+  2: 'reactive',
+  3: 'reflective',
+  4: 'hardened',
+  10: 'commercial',
+  16: 'ferro-lamellor',
+  // T_ARMOR_STEALTH_VEHICLE (EquipmentType.java:107); BLK_ARMOR_CODES STEALTH.
+  22: 'stealth',
+  23: 'anti-penetrative',
+  24: 'heat-dissipating',
+  26: 'ballistic-reinforced',
+};
+
+/** Material, independent of its technology side. MegaMek 48fcb2f64
+ * ArmorType.java:843-849,909-915 and EquipmentType.java:87-88 assign
+ * the same armor code to both sides. Keep the original identity on the unit.
+ */
+export function getNativeArmorName(type: string | number): string {
+  if (typeof type === 'number') return NATIVE_ARMOR_BV_KEYS[type] ?? 'standard';
+  return type
+    .toLowerCase()
+    .replace(/_/g, '-')
+    .replace(/^(reactive|reflective)(?:-clan| ?\(clan\))$/, '$1')
+    .replace(/^anti-penetrative[ -]ablation$/, 'anti-penetrative');
+}
+
 /**
  * Get armor BV multiplier by type
  * Returns 1.0 (standard) if type not found
  */
-export function getArmorBVMultiplier(armorType: string): number {
-  return ARMOR_BV_MULTIPLIERS[armorType.toLowerCase()] ?? 1.0;
+export function getArmorBVMultiplier(armorType: string | number): number {
+  const name = getNativeArmorName(armorType);
+  return Object.hasOwn(ARMOR_BV_MULTIPLIERS, name)
+    ? ARMOR_BV_MULTIPLIERS[name]
+    : 1;
 }
 
 /**
