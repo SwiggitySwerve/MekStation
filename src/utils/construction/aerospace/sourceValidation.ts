@@ -1,5 +1,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
+import { formatTonnage } from '@/utils/physical/tonnage';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 import { isUnitOverweight } from '@/utils/validation/unitWeight';
 
@@ -109,7 +110,7 @@ export function assessAerospaceSource(s: Source): {
       isUnitOverweight(estimate, s.tonnage, { unitType: s.unitType })
     )
       errors.push(
-        `Weight: ${estimate.toFixed(1)} is greater than ${s.tonnage.toFixed(1)}`,
+        `Weight: ${formatTonnage(estimate, 1)} is greater than ${formatTonnage(s.tonnage, 1)}`,
       );
   }
   if (capital || (small && s.tonnage > 25)) {

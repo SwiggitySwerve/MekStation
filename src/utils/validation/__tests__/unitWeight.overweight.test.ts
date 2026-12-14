@@ -20,6 +20,7 @@
  *   TestAdvancedAerospace.java:661, TestSupportVehicle.java:1006
  */
 
+import type { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
 import type { IUnitValidationContext } from '@/types/validation/UnitValidationInterfaces';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -43,12 +44,19 @@ import {
   type Source,
 } from '@/utils/construction/aerospace/sourceWeight';
 import { checkWeightConsistency } from '@/utils/serialization/DataIntegrityValidator';
-import { TotalWeightRule } from '@/utils/validation/rules/StandardValidationRules.weight';
+import {
+  TotalWeightRule,
+  WeightRoundingRule,
+} from '@/utils/validation/rules/StandardValidationRules.weight';
 import { getCategoryForUnitType } from '@/utils/validation/UnitCategoryMapper';
 import {
   AERO_MAX_OVERWEIGHT_TONS,
   STRICT_MAX_OVERWEIGHT_TONS,
   getMaxOverweight,
+  assessUnitWeight,
+  assessWeightCap,
+  assessWeightWithAllowance,
+  isOverWeightCap,
   isUnitOverweight,
   unitOverweightErrors,
   type IUnitOverweightContext,
@@ -230,6 +238,35 @@ describe('getMaxOverweight — pinned MegaMek 48fcb2f64 / mm-data 50f7efef0 rule
 });
 
 describe('isUnitOverweight and unitOverweightErrors — thresholds and invalid inputs', () => {
+  it('rejects impossible inputs before a display boundary can obscure them', () => {
+    for (const [total, design] of [
+      [-0.001, 50],
+      [0, -0.001],
+      [-5, -5],
+    ]) {
+      expect(isUnitOverweight(total, design)).toBe(true);
+      expect(unitOverweightErrors(total, design)).toEqual([
+        expect.stringContaining('Invalid weight'),
+      ]);
+    }
+    for (const allowance of [-0.001, Number.NaN, Infinity]) {
+      expect(assessWeightWithAllowance(0, 50, allowance).overweight).toBe(true);
+    }
+  });
+  it('rejects non-positive chassis capacity in unitOverweightErrors while allowing 0 t installed on a positive chassis (F6c)', () => {
+    const aero: IUnitOverweightContext = { unitType: UnitType.AEROSPACE };
+    expect(unitOverweightErrors(0, 0)).toEqual([
+      expect.stringContaining('Invalid weight'),
+    ]);
+    expect(unitOverweightErrors(0, 0, aero)).toEqual([
+      expect.stringContaining('Invalid weight'),
+    ]);
+    expect(unitOverweightErrors(0.1, 0, aero)).toEqual([
+      expect.stringContaining('Invalid weight'),
+    ]);
+    expect(unitOverweightErrors(0, 50)).toEqual([]);
+    expect(unitOverweightErrors(0, 50, aero)).toEqual([]);
+  });
   it('enforces exact 0.25 t inclusive threshold for aeroOption families (TestEntity.java:1083)', () => {
     const ctx: IUnitOverweightContext = { unitType: UnitType.AEROSPACE };
     expect(isUnitOverweight(50, 50, ctx)).toBe(false);
@@ -238,7 +275,10 @@ describe('isUnitOverweight and unitOverweightErrors — thresholds and invalid i
     expect(isUnitOverweight(50.25, 50, ctx)).toBe(false);
     expect(unitOverweightErrors(50.25, 50, ctx)).toEqual([]);
 
-    expect(isUnitOverweight(50.250001, 50, ctx)).toBe(true);
+    expect(isUnitOverweight(50.250001, 50, ctx)).toBe(false);
+    expect(isUnitOverweight(50.25499, 50, ctx)).toBe(false);
+    expect(isUnitOverweight(50.255, 50, ctx)).toBe(true);
+    expect(isUnitOverweight(50.26, 50, ctx)).toBe(true);
     expect(isUnitOverweight(50.3, 50, ctx)).toBe(true);
     expect(unitOverweightErrors(50.3, 50, ctx)).toEqual([
       'Total weight (50.30t) exceeds tonnage (50t)',
@@ -266,7 +306,10 @@ describe('isUnitOverweight and unitOverweightErrors — thresholds and invalid i
       expect(isUnitOverweight(50, 50, ctx)).toBe(false);
       expect(unitOverweightErrors(50, 50, ctx)).toEqual([]);
 
-      expect(isUnitOverweight(50.001, 50, ctx)).toBe(true);
+      expect(isUnitOverweight(50.001, 50, ctx)).toBe(false);
+      expect(isUnitOverweight(50.00499, 50, ctx)).toBe(false);
+      expect(isUnitOverweight(50.005, 50, ctx)).toBe(true);
+      expect(isUnitOverweight(50.01, 50, ctx)).toBe(true);
       expect(isUnitOverweight(50.1, 50, ctx)).toBe(true);
       expect(isUnitOverweight(50.25, 50, ctx)).toBe(true);
       expect(unitOverweightErrors(50.1, 50, ctx)).toEqual([
@@ -289,13 +332,141 @@ describe('isUnitOverweight and unitOverweightErrors — thresholds and invalid i
       expect(unitOverweightErrors(weight, tonnage, aero)).toHaveLength(1);
     }
 
-    expect(isUnitOverweight(0.1, 0, aero)).toBe(true);
-    expect(unitOverweightErrors(0.1, 0, aero)).toEqual([
-      'Total weight (0.10t) exceeds tonnage (0t)',
+    // Whole-unit predicates and assessments reject nonpositive, nonfinite, overflow,
+    // and runtime-malformed design tonnage (both strict and with aero +0.25 t tolerance).
+    for (const badDesign of [
+      0,
+      -0,
+      -0.001,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_VALUE,
+      undefined as unknown as number,
+      null as unknown as number,
+      '50' as unknown as number,
+      {} as unknown as number,
+    ]) {
+      const strict = assessUnitWeight(0, badDesign);
+      expect(strict.design).toBeNaN();
+      expect(strict.limit).toBeNaN();
+      expect(strict.remaining).toBeNaN();
+      expect(strict.excess).toBeNaN();
+      expect(strict.overweight).toBe(true);
+      expect(isUnitOverweight(0, badDesign)).toBe(true);
+      expect(isUnitOverweight(0, badDesign, aero)).toBe(true);
+      expect(assessWeightWithAllowance(0, badDesign, 0.25).overweight).toBe(
+        true,
+      );
+      expect(assessWeightWithAllowance(0.1, badDesign, 0.25).limit).toBeNaN();
+      expect(unitOverweightErrors(0, badDesign, aero)).toEqual([
+        expect.stringContaining('Invalid weight'),
+      ]);
+    }
+
+    // Whole-unit predicates reject negative, nonfinite, overflow, and malformed used mass
+    // before 0.01 t rounding can hide sub-hundredth negatives like -0.001.
+    for (const badUsed of [
+      -0.001,
+      -5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_VALUE,
+      undefined as unknown as number,
+      null as unknown as number,
+      '10' as unknown as number,
+    ]) {
+      const assessment = assessUnitWeight(badUsed, 50, aero);
+      expect(assessment.allocated).toBeNaN();
+      expect(assessment.remaining).toBeNaN();
+      expect(assessment.excess).toBeNaN();
+      expect(assessment.overweight).toBe(true);
+      expect(isUnitOverweight(badUsed, 50, aero)).toBe(true);
+      expect(unitOverweightErrors(badUsed, 50, aero)).toEqual([
+        expect.stringContaining('Invalid weight'),
+      ]);
+    }
+
+    // Valid zero (including -0) used mass on positive chassis passes and normalizes -0 -> +0.
+    const negZeroUsed = assessUnitWeight(-0, 50);
+    expect(negZeroUsed.allocated).toBe(0);
+    expect(Object.is(negZeroUsed.allocated, -0)).toBe(false);
+    expect(negZeroUsed.remaining).toBe(50);
+    expect(negZeroUsed.overweight).toBe(false);
+
+    // Tiny positive authored design values (< 0.005 t) remain valid whole-unit tonnages
+    // and retain family allowance rather than failing as nonpositive.
+    for (const tinyDesign of [Number.MIN_VALUE, 0.001, 0.004]) {
+      const zeroUsed = assessUnitWeight(0, tinyDesign);
+      expect(zeroUsed).toEqual({
+        allocated: 0,
+        design: 0,
+        limit: 0,
+        remaining: 0,
+        excess: 0,
+        overweight: false,
+      });
+      expect(isUnitOverweight(tinyDesign, tinyDesign)).toBe(false);
+      expect(unitOverweightErrors(tinyDesign, tinyDesign)).toEqual([]);
+      expect(isUnitOverweight(0.005, tinyDesign)).toBe(true);
+
+      const withAero = assessUnitWeight(0.25, tinyDesign, aero);
+      expect(withAero.design).toBe(0);
+      expect(withAero.limit).toBe(0.25);
+      expect(withAero.excess).toBe(0);
+      expect(withAero.overweight).toBe(false);
+      expect(isUnitOverweight(0.26, tinyDesign, aero)).toBe(true);
+    }
+
+    // Overflow when adding allowance to a safe-hundredths design reports invalid, not overweight.
+    const maxSafeHundredths = Number.MAX_SAFE_INTEGER / 100;
+    expect(unitOverweightErrors(50, maxSafeHundredths, aero)).toEqual([
+      expect.stringContaining('Invalid weight'),
     ]);
-    expect(isUnitOverweight(0, 0, aero)).toBe(false);
-    expect(unitOverweightErrors(0, 0, aero)).toEqual([]);
-    expect(isUnitOverweight(-0.9, -1, aero)).toBe(true);
+  });
+
+  it('separates non-negative component capacity caps (assessWeightCap / isOverWeightCap) from whole-unit tonnage', () => {
+    // Legitimate 0 t and -0 t component caps allow 0 t load with strict 0 t tolerance.
+    for (const zeroCap of [0, -0]) {
+      const zeroLoad = assessWeightCap(0, zeroCap);
+      expect(zeroLoad).toEqual({
+        allocated: 0,
+        design: 0,
+        limit: 0,
+        remaining: 0,
+        excess: 0,
+        overweight: false,
+      });
+      expect(Object.is(zeroLoad.design, -0)).toBe(false);
+      expect(isOverWeightCap(0, zeroCap)).toBe(false);
+      expect(isOverWeightCap(0.004, zeroCap)).toBe(false);
+      expect(isOverWeightCap(0.005, zeroCap)).toBe(true);
+      expect(isOverWeightCap(0.1, zeroCap)).toBe(true);
+    }
+
+    // Positive caps enforce strict 0.01 t boundary without whole-unit aero allowance.
+    expect(isOverWeightCap(0.504, 0.5)).toBe(false);
+    expect(isOverWeightCap(0.505, 0.5)).toBe(true);
+
+    // Negative, nonfinite, overflow, or malformed cap/used fail closed before rounding.
+    for (const invalid of [
+      -0.001,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_VALUE,
+      undefined as unknown as number,
+      null as unknown as number,
+      '0' as unknown as number,
+    ]) {
+      expect(assessWeightCap(0, invalid).design).toBeNaN();
+      expect(isOverWeightCap(0, invalid)).toBe(true);
+      expect(assessWeightCap(invalid, 0).allocated).toBeNaN();
+      expect(isOverWeightCap(invalid, 0)).toBe(true);
+    }
   });
 });
 
@@ -402,7 +573,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
       );
       expect({ label, observed }).toEqual({ label, observed: 0.25 });
 
-      // Boundary epsilon test (+0.250001 must fail)
+      // The same displayed mass must produce the same verdict for every handler.
       const epsilonErrors = handler
         .validate({
           ...sample,
@@ -413,7 +584,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
         );
       expect({ label, epsilonErrors: epsilonErrors.length }).toEqual({
         label,
-        epsilonErrors: 1,
+        epsilonErrors: 0,
       });
     }
   });
@@ -479,7 +650,11 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
   });
 
   it('keeps Vehicle, VTOL, and SupportVehicle handlers strictly at 0 t', () => {
-    const strictCases = [
+    const strictCases: {
+      label: string;
+      handler: Pick<IUnitTypeHandler, 'parse' | 'validate'>;
+      doc: ReturnType<typeof parseBlk>;
+    }[] = [
       {
         label: 'vehicles/TestTank (Vehicle)',
         handler: createVehicleHandler(),
@@ -509,7 +684,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
           makeBlk(
             'SupportTank',
             30,
-            '<motion_type>\nWheeled\n</motion_type>\n<cruiseMP>\n4\n</cruiseMP>\n<engine_type>\n1\n</engine_type>\n<armor>\n10\n10\n10\n10\n</armor>',
+            '<motion_type>\nWheeled\n</motion_type>\n<cruiseMP>\n4\n</cruiseMP>\n<engine_type>\n1\n</engine_type>\n<barrating>\n6\n</barrating>\n<armor>\n10\n10\n10\n10\n</armor>',
           ),
         ),
       },
@@ -523,13 +698,18 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
       });
       if (!parsed.success) continue;
       const sample = parsed.data.unit;
+      expect(handler.validate(sample).errors).not.toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('Construction weight unavailable'),
+        ]),
+      );
       const observed = measureTolerance(
         (over) =>
           !handler
             .validate({
               ...sample,
               totalWeight: sample.tonnage + over,
-            } as never)
+            })
             .errors.some((msg) =>
               /^Total weight \(.*\) exceeds tonnage/.test(msg),
             ),
@@ -552,7 +732,7 @@ describe('validateAerospaceSource — shared 0.25 t rule without altering mass d
     rawTags: {},
   };
 
-  it('accepts aerospace fighter mass at tonnage + 0.25 and rejects tonnage + 0.251', () => {
+  it('applies the aerospace allowance at hundredths of a ton', () => {
     const mass = aerospaceSourceWeight(baseFighter);
     expect(mass).toBeDefined();
     // Exact +0.25 over tonnage is valid under aeroOption (TestAero.java:793 -> TestEntity.java:1083)
@@ -576,9 +756,10 @@ describe('validateAerospaceSource — shared 0.25 t rule without altering mass d
     ).toEqual([]);
     expect(
       validateAerospaceSource({ ...exactSource, tonnage: exactMass - 0.251 }),
-    ).toContain(
-      `Weight: ${exactMass.toFixed(1)} is greater than ${(exactMass - 0.251).toFixed(1)}`,
-    );
+    ).toEqual([]);
+    expect(
+      validateAerospaceSource({ ...exactSource, tonnage: exactMass - 0.26 }),
+    ).toContain('Weight: 13.0 is greater than 12.74');
     expect(
       validateAerospaceSource({ ...exactSource, tonnage: exactMass - 0.3 }),
     ).toContain(
@@ -669,7 +850,7 @@ describe('validateAerospaceSource — shared 0.25 t rule without altering mass d
         validateAerospaceSource(atLimit).filter((e) => e.startsWith('Weight:')),
       ).toEqual([]);
 
-      // +0.001 t past the 0.25 t tolerance (tonnage reduced by 0.001 t; mass unchanged)
+      // A sub-hundredth difference at the allowance cannot create an error.
       const justOver: Source = {
         ...atLimit,
         tonnage: source.tonnage - 0.001,
@@ -681,9 +862,12 @@ describe('validateAerospaceSource — shared 0.25 t rule without altering mass d
         validateAerospaceSource(justOver).filter((e) =>
           e.startsWith('Weight:'),
         ),
-      ).toEqual([
-        `Weight: ${justOverMass.toFixed(1)} is greater than ${justOver.tonnage.toFixed(1)}`,
-      ]);
+      ).toEqual([]);
+      const heavier = { ...atLimit, tonnage: source.tonnage - 0.01 };
+      expect(aerospaceSourceWeight(heavier)).toBe(targetMass);
+      expect(validateAerospaceSource(heavier)).toContain(
+        `Weight: ${targetMass.toFixed(1)} is greater than ${heavier.tonnage.toFixed(2)}`,
+      );
     }
   });
 
@@ -796,17 +980,93 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
     },
   );
 
-  it('reports the actual enforced limit on a zero-ton aerospace record', () => {
-    const data = { unitType: UnitType.AEROSPACE, tonnage: 0, totalWeight: 0.1 };
-    expect(checkWeightConsistency(data)[0]?.expected).toBe('<= 0');
+  it.each([
+    [UnitType.BATTLEMECH, 50, 0],
+    [UnitType.VEHICLE, 0.3, 0],
+    [UnitType.AEROSPACE, 50, 0.25],
+    [UnitType.WARSHIP, 250000, 0.25],
+    [UnitType.BATTLE_ARMOR, 3, 0.25],
+  ] as const)(
+    'uses one precision for %s across save, validation and warnings',
+    (unitType, tonnage, allowance) => {
+      for (const over of [0, 1e-10, 0.001, 0.004999, 0.005, 0.01]) {
+        const totalWeight = tonnage + allowance + over;
+        const unit = { unitType, tonnage, totalWeight };
+        const midpoint = unitType === UnitType.BATTLE_ARMOR ? 0.0005 : 0.005;
+        const errorCount = over >= midpoint ? 1 : 0;
+        expect(
+          unitOverweightErrors(totalWeight, tonnage, { unitType }),
+        ).toHaveLength(errorCount);
+        expect(checkWeightConsistency(unit)).toHaveLength(errorCount);
+        expect(TotalWeightRule.validate({ unit } as never).errors).toHaveLength(
+          errorCount,
+        );
+        expect(
+          WeightOverflowValidation.validate(
+            makeValidatableContext(unitType, tonnage, totalWeight),
+          ).errors,
+        ).toHaveLength(errorCount);
+      }
+    },
+  );
+
+  it('reports the visible hundredth for a real excess and never warns about an invisible remainder', () => {
+    const data = {
+      unitType: UnitType.BATTLEMECH,
+      tonnage: 50,
+      totalWeight: 50.005,
+    };
+    expect(checkWeightConsistency(data)[0]).toMatchObject({ actual: '50.01' });
     expect(
-      TotalWeightRule.validate({ unit: data } as never).errors[0]?.expected,
-    ).toBe('<= 0');
+      TotalWeightRule.validate({ unit: data } as never).errors[0],
+    ).toMatchObject({
+      actual: '50.01',
+      suggestion: 'Remove 0.01 tons of equipment',
+    });
+    expect(
+      WeightOverflowValidation.validate(
+        makeValidatableContext(data.unitType, 50, 50.005),
+      ).errors[0]?.message,
+    ).toContain('by 0.01 tons (50.01/50 tons)');
+    const almostFull = { unit: { ...data, totalWeight: 49.999 } } as never;
+    expect(TotalWeightRule.validate(almostFull).warnings).toHaveLength(0);
+    expect(
+      WeightRoundingRule.validate({ unit: { totalWeight: 49.996 } } as never)
+        .warnings,
+    ).toHaveLength(0);
+    expect(
+      WeightRoundingRule.validate({ unit: { totalWeight: 49.75 } } as never)
+        .warnings,
+    ).toHaveLength(0);
+    expect(
+      WeightRoundingRule.validate({ unit: { totalWeight: 49.99 } } as never)
+        .warnings,
+    ).toHaveLength(0);
+  });
+
+  it('rejects a zero-ton aerospace record as invalid capacity across all validators', () => {
+    const data = { unitType: UnitType.AEROSPACE, tonnage: 0, totalWeight: 0.1 };
+    expect(checkWeightConsistency(data)[0]).toMatchObject({
+      path: 'tonnage',
+      expected: '> 0',
+      actual: '0',
+    });
+    expect(
+      TotalWeightRule.validate({ unit: data } as never).errors[0],
+    ).toMatchObject({
+      path: 'tonnage',
+      expected: '> 0',
+      actual: '0',
+    });
     expect(
       WeightOverflowValidation.validate(
         makeValidatableContext(UnitType.AEROSPACE, 0, 0.1, {}),
-      ).errors[0]?.expected,
-    ).toBe('<= 0 tons');
+      ).errors[0],
+    ).toMatchObject({
+      field: 'maxWeight',
+      expected: '> 0 tons',
+      actual: '0 tons',
+    });
   });
 
   it('keeps WeightOverflowValidation strict (0 t) when unitType is omitted (probeMechOverweightTolerance compatibility)', () => {
