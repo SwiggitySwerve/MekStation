@@ -2,12 +2,14 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
 import {
   getBattleValueReadout,
   getHeatReadout,
+  getWeightStatus,
 } from '../shared/unitStatStatus';
 
 interface SectionHeaderProps {
@@ -54,7 +56,8 @@ interface StatsSummaryProps {
 }
 
 export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
-  const weightOverage = stats.weightUsed > stats.weightMax;
+  const weightOverage =
+    getWeightStatus(stats.weightUsed, stats.weightMax) === 'error';
   const slotsOverage = stats.slotsUsed > stats.slotsMax;
   const heat = getHeatReadout(
     stats.heatGenerated,
@@ -79,7 +82,7 @@ export function StatsSummary({ stats }: StatsSummaryProps): React.ReactElement {
         <div
           className={`text-sm font-bold ${weightOverage ? 'text-red-400' : 'text-text-theme-primary'}`}
         >
-          {stats.weightUsed.toFixed(1)}
+          {formatTonnage(stats.weightUsed, 1)}
           <span className="text-text-theme-muted font-normal">
             {' / '}
             {formatTons(stats.weightMax)}

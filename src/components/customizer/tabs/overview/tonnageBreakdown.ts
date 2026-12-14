@@ -4,10 +4,12 @@
  * Arranges the component weights already computed by `useUnitCalculations`
  * and the payload weight from `useEquipmentCalculations` into labelled bar
  * segments. It only regroups those numbers; the weights themselves come from
- * their owners, so the segments always add up to the banner's weight total.
+ * their owners, with the overall total measured independently of segment formatting.
  */
 
 import type { UnitCalculations } from '@/hooks/useUnitCalculations';
+
+import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
 export type TonnageSegmentId =
   | 'structure'
@@ -105,18 +107,19 @@ export function getTonnageBreakdown(
     ['equipment', 'Equipment', equipmentWeight],
   ];
   const segments = entries
-    .filter(([, , tons]) => tons > 0)
     .map(([id, label, tons]) => ({
       id,
       label,
-      tons,
+      tons: roundTonnage(tons),
       colorClass: TONNAGE_SEGMENT_COLORS[id],
-    }));
+    }))
+    .filter(({ tons }) => tons > 0);
+  const remaining = tonnageDifference(weight.max, weight.used);
   return {
     segments,
-    used: weight.used,
-    max: weight.max,
-    free: Math.max(0, weight.remaining),
-    over: Math.max(0, -weight.remaining),
+    used: roundTonnage(weight.used),
+    max: roundTonnage(weight.max),
+    free: Math.max(remaining, 0),
+    over: Math.max(-remaining, 0),
   };
 }

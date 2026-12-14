@@ -167,7 +167,7 @@ describe('saveUnitToLibrary', () => {
       () => {
         tabState.unitType = UnitType.DROPSHIP;
       },
-      'Library save is not available for DropShip units yet. Your browser draft remains open.',
+      'Library save is not available for DropShip units. This view is read-only.',
     ],
     [
       'a missing store',

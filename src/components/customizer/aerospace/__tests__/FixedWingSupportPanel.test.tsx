@@ -60,10 +60,10 @@ describe.each([390, 1440])('FixedWingSupport panel at %ipx', (width) => {
     );
     expect(
       screen.getByRole('combobox', { name: 'Structural Tech Rating' }),
-    ).toHaveValue('');
+    ).toHaveValue('3');
     expect(
       screen.getByRole('combobox', { name: 'Engine Tech Rating' }),
-    ).toHaveValue('');
+    ).toHaveValue('3');
     expect(screen.getByRole('combobox', { name: 'BAR' })).toHaveValue('2');
     for (const tonnage of [0.001, 4.999, 150, 200]) {
       const state = store.getState();

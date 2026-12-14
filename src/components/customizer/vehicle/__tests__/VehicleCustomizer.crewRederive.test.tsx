@@ -56,13 +56,21 @@ it('derives a restored draft’s unknown crew once the catalog is ready, and sta
     techBase: envelope.state.techBase,
   });
   expect(store.getState().crewSize).toBeNull();
+  const saveState = () =>
+    getEditorSaveState({ store: 'vehicle', state: store.getState() });
+  // This receipt predates portable source IDs and the controls field.
+  // Loading the catalog must leave its classification and bytes alone.
+  const before = saveState();
+  expect(before).toMatchObject({
+    modification: 'clean',
+    library: { state: 'saved-older-writer' },
+  });
 
   render(<VehicleCustomizer store={store} />);
 
   await waitFor(() => expect(getEquipmentRegistry().isReady()).toBe(true));
   await waitFor(() => expect(store.getState().crewSize).toBe(7));
   expect(store.getState().isModified).toBe(false);
-  expect(
-    getEditorSaveState({ store: 'vehicle', state: store.getState() }),
-  ).toMatchObject({ modification: 'clean', library: { state: 'matched' } });
+  expect(saveState()).toEqual(before);
+  expect(store.getState().librarySave).toEqual(envelope.state.librarySave);
 });

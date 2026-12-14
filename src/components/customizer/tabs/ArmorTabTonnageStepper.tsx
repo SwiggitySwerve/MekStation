@@ -7,10 +7,12 @@
  * @spec openspec/specs/armor-diagram/spec.md
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
+import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
 
 interface ArmorTabTonnageStepperProps {
@@ -28,14 +30,16 @@ export function ArmorTabTonnageStepper({
   disabled,
   onChange,
 }: ArmorTabTonnageStepperProps): React.ReactElement {
-  const [draft, setDraft] = useState<string | null>(null);
+  const input = useArmorTonnageInput(value, onChange);
+  const measured = roundTonnage(value);
+  const unavailable = !Number.isFinite(measured) || !Number.isFinite(max);
 
   return (
     <div className="flex w-full items-center">
       <button
         type="button"
-        onClick={() => onChange(value - STEP)}
-        disabled={disabled || value <= 0}
+        onClick={() => onChange(Math.max(0, tonnageDifference(measured, STEP)))}
+        disabled={disabled || unavailable || measured <= 0}
         className={cs.button.stepperLeft}
         aria-label="Decrease armor tonnage"
       >
@@ -47,13 +51,7 @@ export function ArmorTabTonnageStepper({
         <input
           type="number"
           aria-label="Armor Tonnage"
-          value={draft ?? value.toFixed(1)}
-          onFocus={() => setDraft(value.toFixed(1))}
-          onBlur={() => setDraft(null)}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            onChange(parseFloat(e.target.value) || 0);
-          }}
+          {...input}
           disabled={disabled}
           min={0}
           max={max}
@@ -66,8 +64,12 @@ export function ArmorTabTonnageStepper({
       </label>
       <button
         type="button"
-        onClick={() => onChange(value + STEP)}
-        disabled={disabled || value >= max}
+        onClick={() =>
+          onChange(Math.min(max, tonnageDifference(measured, -STEP)))
+        }
+        disabled={
+          disabled || unavailable || tonnageDifference(max, measured) <= 0
+        }
         className={cs.button.stepperRight}
         aria-label="Increase armor tonnage"
       >

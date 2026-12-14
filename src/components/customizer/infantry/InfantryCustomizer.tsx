@@ -17,12 +17,16 @@ import { INFANTRY_TABS } from '@/components/customizer/shared/tabRegistry';
 import { toCustomizerTabConfigs } from '@/components/customizer/shared/TabSpec';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
-import { calculatePlatoonStrength } from '@/stores/infantryState';
+import {
+  calculatePlatoonStrength,
+  computeInfantryStateCarryingWeight,
+} from '@/stores/infantryState';
 import {
   InfantryStoreContext,
   InfantryStore,
   useInfantryStore,
 } from '@/stores/useInfantryStore';
+import { formatTons } from '@/utils/formatting';
 
 import { StatusItem } from '../tabs/StatusItem';
 
@@ -86,11 +90,22 @@ function InfantryCustomizerInner({
   const activeSpec =
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
+  const carryingWeight = computeInfantryStateCarryingWeight(state);
 
   return (
     <div data-testid="infantry-customizer" className="flex h-full flex-col">
       <div className="bg-surface-base border-border-theme-subtle flex flex-wrap justify-between border-b">
         <StatusItem label="Troopers" value={calculatePlatoonStrength(state)} />
+        <StatusItem
+          label="Transport Wt"
+          value={
+            carryingWeight.available
+              ? formatTons(carryingWeight.carryingTons, 1)
+              : 'Unavailable'
+          }
+          status={carryingWeight.available ? 'normal' : 'warning'}
+          title={carryingWeight.available ? undefined : carryingWeight.reason}
+        />
         <StatusItem label="Protection" value={state.damageDivisor} />
         <StatusItem
           label="Movement"

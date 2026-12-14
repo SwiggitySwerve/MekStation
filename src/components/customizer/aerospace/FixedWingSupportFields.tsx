@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import { TECH_RATING_VALUES } from '@/types/validation/TechRating';
 import {
   getFixedWingSupportLimits,
   getFixedWingSupportFireControl,
 } from '@/utils/construction/aerospace/fixedWingSupport';
+import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import { customizerStyles as cs } from '../styles';
+import {
+  FWS_TECH_RATING_OPTIONS,
+  getFwsArmorIdentitySummary,
+  getPreservedNumberOptions,
+} from './fwsArmorTabPresentation';
 
 /** Fixed-wing support source facts, inside the existing chassis section. */
 export function FixedWingSupportFields({
@@ -15,39 +21,72 @@ export function FixedWingSupportFields({
 }: {
   readOnly: boolean;
 }): React.ReactElement {
+  const idPrefix = useId();
   const tonnage = useAerospaceStore((s) => s.tonnage);
+  const armorType = useAerospaceStore((s) => s.armorType);
+  const usesBarArmor = useAerospaceStore((s) => s.usesBarArmor);
   const barRating = useAerospaceStore((s) => s.barRating);
+  const barMaterialRating = useAerospaceStore((s) => s.barMaterialRating);
+  const armorTypeByArc = useAerospaceStore((s) => s.armorTypeByArc);
   const structuralTechRating = useAerospaceStore((s) => s.structuralTechRating);
   const engineTechRating = useAerospaceStore((s) => s.engineTechRating);
+  const armorTechRating = useAerospaceStore((s) => s.armorTechRating);
   const equipment = useAerospaceStore((s) => s.equipment);
   const setTonnage = useAerospaceStore((s) => s.setTonnage);
   const setSupportRating = useAerospaceStore((s) => s.setSupportRating);
   const limits = getFixedWingSupportLimits(tonnage);
-  const ratings = Object.entries(TECH_RATING_VALUES).map(([label, value]) => ({
-    label,
-    value,
-  }));
+  const identity = getFwsArmorIdentitySummary({
+    armorType,
+    usesBarArmor,
+    barRating,
+    barMaterialRating,
+    armorTypeByArc,
+  });
+  const barOptions = getPreservedNumberOptions(
+    limits.barRatings.map((value) => ({
+      label: String(value),
+      value,
+    })),
+    barRating,
+  );
+  const armorTechOptions = getPreservedNumberOptions(
+    FWS_TECH_RATING_OPTIONS,
+    armorTechRating,
+  );
   const fields = [
     {
       label: 'BAR',
       field: 'barRating',
       value: barRating,
-      options: limits.barRatings.map((value) => ({
-        label: String(value),
-        value,
-      })),
+      options: barOptions,
+      disabled: !identity.isBarArmor,
+      note: identity.barNote,
     },
     {
       label: 'Structural Tech Rating',
       field: 'structuralTechRating',
       value: structuralTechRating,
-      options: ratings,
+      options: FWS_TECH_RATING_OPTIONS,
+      disabled: false,
+      note: undefined,
     },
     {
       label: 'Engine Tech Rating',
       field: 'engineTechRating',
       value: engineTechRating,
-      options: ratings,
+      options: FWS_TECH_RATING_OPTIONS,
+      disabled: false,
+      note: undefined,
+    },
+    {
+      label: 'Armor Tech Rating',
+      field: 'armorTechRating',
+      value: armorTechRating,
+      options: armorTechOptions,
+      disabled: !identity.isBarArmor,
+      note: identity.isBarArmor
+        ? undefined
+        : 'Applies to uniform BAR armor only.',
     },
   ] as const;
   return (
@@ -70,31 +109,44 @@ export function FixedWingSupportFields({
         />
       </label>
       <p className="text-text-theme-secondary text-xs">
-        Greater than {limits.minTonnageExclusive} to {limits.maxTonnage} t;
-        large above {limits.largeThreshold} t.
+        Greater than {formatTonnage(limits.minTonnageExclusive)} to{' '}
+        {formatTons(limits.maxTonnage, 0)}; large above{' '}
+        {formatTons(limits.largeThreshold, 0)}.
       </p>
-      {fields.map(({ label, field, value, options }) => (
-        <label key={field} className={`${cs.text.label} block`}>
-          {label}
-          <select
-            value={value ?? ''}
-            onChange={(e) =>
-              setSupportRating(
-                field,
-                e.target.value === '' ? undefined : Number(e.target.value),
-              )
-            }
-            className={`${cs.select.full} mt-1 min-h-11`}
-          >
-            <option value="">Unknown</option>
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      {fields.map(({ label, field, value, options, disabled, note }) => {
+        const noteId = note ? `${idPrefix}-${field}-note` : undefined;
+        return (
+          <div key={field} className="space-y-1">
+            <label className={`${cs.text.label} block`}>
+              {label}
+              <select
+                value={value ?? ''}
+                disabled={readOnly || disabled}
+                aria-describedby={noteId}
+                onChange={(e) =>
+                  setSupportRating(
+                    field,
+                    e.target.value === '' ? undefined : Number(e.target.value),
+                  )
+                }
+                className={`${cs.select.full} mt-1 min-h-11`}
+              >
+                <option value="">Unknown</option>
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {note && (
+              <p id={noteId} className="text-text-theme-secondary text-xs">
+                {note}
+              </p>
+            )}
+          </div>
+        );
+      })}
       <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         <div>
           <dt className={cs.text.label}>Fire-Control Type</dt>

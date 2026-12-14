@@ -197,5 +197,32 @@ describe('MobileLoadoutHeader', () => {
       render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);
       expect(screen.getByText('0 items')).toBeInTheDocument();
     });
+
+    it('agrees on 0.01 t weight status and display without -0.0', () => {
+      const { rerender } = render(
+        <MobileLoadoutHeader
+          {...defaultProps}
+          stats={createStats({ weightUsed: 75.004, weightMax: 75 })}
+        />,
+      );
+      expect(screen.getByText('75.0')).not.toHaveClass('text-red-400');
+
+      rerender(
+        <MobileLoadoutHeader
+          {...defaultProps}
+          stats={createStats({ weightUsed: 75.01, weightMax: 75 })}
+        />,
+      );
+      expect(screen.getByText('75.01')).toHaveClass('text-red-400');
+
+      rerender(
+        <MobileLoadoutHeader
+          {...defaultProps}
+          stats={createStats({ weightUsed: -0.001, weightMax: 75 })}
+        />,
+      );
+      expect(screen.getByText('0.0')).toBeInTheDocument();
+      expect(screen.queryByText('-0.0')).not.toBeInTheDocument();
+    });
   });
 });

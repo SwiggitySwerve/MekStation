@@ -30,6 +30,7 @@ jest.mock('@/stores/unitStoreRegistry', () => ({
 jest.mock('../MultiUnitTabsUnitState', () => ({
   getLibrarySaveDisabledReason: () => null,
   isLibrarySaveSupported: () => true,
+  getLibrarySaveStore: () => undefined,
   getTabDisplayState: (tab: unknown) => tab,
   isTabModified: () => false,
   subscribeToTabDisplayState: () => () => undefined,

@@ -19,10 +19,7 @@ import { createAerospaceFromFullState } from '@/stores/aerospaceStoreRegistry';
 import { createBattleArmorFromFullState } from '@/stores/battleArmorStoreRegistry';
 import { createInfantryFromFullState } from '@/stores/infantryStoreRegistry';
 import { createProtoMechFromFullState } from '@/stores/protoMechStoreRegistry';
-import {
-  createUnitFromFullState,
-  getUnitStore,
-} from '@/stores/unitStoreRegistry';
+import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
 import {
   useTabManagerStore,
   type TabManagerState,
@@ -34,7 +31,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
-import { isLibrarySaveSupported } from './MultiUnitTabsUnitState';
+import { getLibrarySaveStore } from './MultiUnitTabsUnitState';
 
 type ShowToast = ReturnType<typeof useToast>['showToast'];
 
@@ -110,9 +107,7 @@ function loadFailureMessage(
         result.error ?? 'This configuration is not supported by the editor.'
       );
     case 'invalid-definition':
-      return source === 'custom' && !isLibrarySaveSupported(unit.unitType)
-        ? `Saved ${unit.unitType} designs cannot be reopened yet. Only BattleMech designs reopen from the library.`
-        : 'This library entry contains invalid unit data. Choose another entry or correct the saved definition.';
+      return 'This library entry contains invalid unit data. Choose another entry or correct the saved definition.';
     case 'unsupported-store-family':
       return 'This unit family cannot be opened in the editor yet.';
     case 'unknown-family':
@@ -196,7 +191,11 @@ export function buildActiveUnitExportData(
     return null;
   }
 
-  const unitStore = getUnitStore(activeTabId);
+  const tab = useTabManagerStore
+    .getState()
+    .tabs.find((entry) => entry.id === activeTabId);
+  if (!tab) return null;
+  const unitStore = getLibrarySaveStore(activeTabId, tab.unitType);
   if (!unitStore) {
     return null;
   }

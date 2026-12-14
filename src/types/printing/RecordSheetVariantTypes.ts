@@ -54,6 +54,8 @@ export interface IVehicleRecordSheetData {
   readonly motionType: RecordSheetVehicleMotionType;
   /** Owner-supplied chassis class; legacy payloads default to standard. */
   readonly isSuperheavy?: boolean;
+  /** Owner-supplied support-vehicle classification; never inferred from tonnage or BAR. */
+  readonly isSupportVehicle?: boolean;
   /** Turret layout determines whether weapons render in turret or hull groups. */
   readonly turretConfig: RecordSheetVehicleTurretConfig;
   readonly cruiseMP: number;
@@ -102,6 +104,8 @@ export interface IAerospaceRecordSheetData {
    * selection (`fighter_conventional` vs `fighter_aerospace`).
    */
   readonly isConventional?: boolean;
+  /** Owner-supplied Fixed-Wing Support classification; never inferred from tonnage or BAR. */
+  readonly isFixedWingSupport?: boolean;
   /** Present only for small craft; selects the pinned hull-specific sheet. */
   readonly smallCraftMotionType?: AerospaceMotionType;
   /** Structural Integrity — the aerospace equivalent of internal structure. */

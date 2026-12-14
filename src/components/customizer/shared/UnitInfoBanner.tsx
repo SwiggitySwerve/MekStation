@@ -20,6 +20,7 @@ import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { ValidationStatus } from '@/utils/colors/statusColors';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { TechBaseBadge } from './TechBaseBadge';
@@ -143,7 +144,7 @@ export function UnitInfoBanner({
             label="Weight"
             current={stats.weightUsed}
             max={stats.tonnage}
-            format={(value) => value.toFixed(1)}
+            format={(value) => formatTonnage(value, 1)}
             formatMax={formatTons}
             status={getWeightStatus(stats.weightUsed, stats.tonnage)}
           />

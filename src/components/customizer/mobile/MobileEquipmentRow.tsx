@@ -14,6 +14,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
 import { getLocationShorthand } from '@/utils/locationUtils';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import { GlobalLoadoutTrayPlacementStatus } from '../equipment/GlobalLoadoutTrayPlacementStatus';
 import { MobileLocationMenu } from './MobileLocationMenu';
@@ -408,7 +409,7 @@ export function MobileEquipmentRow({
       <RangeCell ranges={item.ranges} />
       <HeatCell heat={item.heat} />
       <NumberCell value={item.criticalSlots} widthClass="w-[20px]" />
-      <NumberCell value={item.weight.toFixed(1)} widthClass="w-[28px]" />
+      <NumberCell value={formatTonnage(item.weight, 1)} widthClass="w-[28px]" />
       <AssignmentAction
         canShowActions={canShowActions && (!isFixedOnOmni || !item.isAllocated)}
         item={item}

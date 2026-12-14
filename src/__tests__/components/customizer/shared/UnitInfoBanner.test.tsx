@@ -452,4 +452,50 @@ describe('UnitInfoBanner', () => {
       '(8)',
     );
   });
+
+  it('agrees on weight color and 0.01 t display without -0.0', () => {
+    const { rerender } = render(
+      <UnitInfoBanner
+        stats={createStats({
+          tonnage: 100,
+          weightUsed: 100.004,
+          weightRemaining: -0.004,
+        })}
+      />,
+    );
+    const weight = screen.getByTestId('unit-info-stat-weight');
+    expect(weight).toHaveAttribute('data-status', 'normal');
+    expect(weight).toHaveTextContent('100.0 / 100.0 t');
+
+    rerender(
+      <UnitInfoBanner
+        stats={createStats({
+          tonnage: 100,
+          weightUsed: 100.005,
+          weightRemaining: -0.005,
+        })}
+      />,
+    );
+    expect(screen.getByTestId('unit-info-stat-weight')).toHaveAttribute(
+      'data-status',
+      'error',
+    );
+    expect(screen.getByTestId('unit-info-stat-weight')).toHaveTextContent(
+      '100.01 / 100.0 t',
+    );
+
+    rerender(
+      <UnitInfoBanner
+        stats={createStats({
+          tonnage: 100,
+          weightUsed: -0.001,
+          weightRemaining: 100.001,
+        })}
+      />,
+    );
+    expect(screen.getByTestId('unit-info-stat-weight')).toHaveTextContent(
+      '0.0 / 100.0 t',
+    );
+    expect(screen.queryByText(/-0\.0/)).not.toBeInTheDocument();
+  });
 });

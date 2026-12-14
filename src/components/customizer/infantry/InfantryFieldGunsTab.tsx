@@ -6,16 +6,15 @@
  * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
-import {
-  FIELD_GUN_CATALOG,
-  buildFieldGun,
-} from '@/utils/construction/infantry/fieldGuns';
-import { FIELD_GUN_ALLOWED_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 
 import { customizerStyles as cs } from '../styles';
+import {
+  getFieldGunAssignmentRowKey,
+  useInfantryFieldGunControls,
+} from './infantryFieldGuns.helpers';
 
 export interface InfantryFieldGunsTabProps {
   readOnly?: boolean;
@@ -27,36 +26,23 @@ export function InfantryFieldGunsTab({
   className = '',
 }: InfantryFieldGunsTabProps): React.ReactElement {
   const infantryMotive = useInfantryStore((s) => s.infantryMotive);
-  const fieldGuns = useInfantryStore((s) => s.fieldGuns);
-  const addFieldGun = useInfantryStore((s) => s.addFieldGun);
-  const removeFieldGun = useInfantryStore((s) => s.removeFieldGun);
-  const setFieldGunAmmo = useInfantryStore((s) => s.setFieldGunAmmo);
+  const {
+    canUseFieldGuns,
+    fieldGuns,
+    addedFieldGunIds,
+    catalog,
+    handleAddFieldGun,
+    handleRemoveFieldGun,
+    handleFieldGunAmmo,
+  } = useInfantryFieldGunControls(readOnly, infantryMotive);
 
-  const canUseFieldGuns = FIELD_GUN_ALLOWED_MOTIVES.has(infantryMotive);
-  const addedFieldGunIds = useMemo(
-    () => new Set(fieldGuns.map((gun) => gun.equipmentId)),
-    [fieldGuns],
-  );
-
-  const handleAddFieldGun = useCallback(
+  const handleSelectFieldGun = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
       if (readOnly || !canUseFieldGuns || !event.target.value) return;
-      const entry = FIELD_GUN_CATALOG.find(
-        (gun) => gun.id === event.target.value,
-      );
-      if (!entry || addedFieldGunIds.has(entry.id)) return;
-      addFieldGun(buildFieldGun(entry));
+      handleAddFieldGun(event.target.value);
       event.target.value = '';
     },
-    [addFieldGun, addedFieldGunIds, canUseFieldGuns, readOnly],
-  );
-
-  const handleAmmoChange = useCallback(
-    (index: number, event: React.ChangeEvent<HTMLInputElement>) => {
-      if (readOnly) return;
-      setFieldGunAmmo(index, Number(event.target.value));
-    },
-    [readOnly, setFieldGunAmmo],
+    [canUseFieldGuns, handleAddFieldGun, readOnly],
   );
 
   return (
@@ -77,7 +63,8 @@ export function InfantryFieldGunsTab({
           <div className="space-y-2">
             {fieldGuns.map((gun, index) => (
               <div
-                key={gun.equipmentId}
+                key={getFieldGunAssignmentRowKey(gun, index)}
+                data-assignment-id={gun.assignmentId}
                 className="bg-surface-raised border-border-theme flex flex-wrap items-center gap-3 rounded border px-3 py-2"
               >
                 <div className="min-w-48 flex-1">
@@ -96,7 +83,7 @@ export function InfantryFieldGunsTab({
                     value={gun.ammoRounds}
                     min={0}
                     disabled={readOnly}
-                    onChange={(event) => handleAmmoChange(index, event)}
+                    onChange={(event) => handleFieldGunAmmo(index, event)}
                     className="bg-surface-base border-border-theme text-text-theme-primary w-20 rounded border px-2 py-1 text-sm"
                   />
                 </label>
@@ -104,7 +91,7 @@ export function InfantryFieldGunsTab({
                 {!readOnly && (
                   <button
                     type="button"
-                    onClick={() => removeFieldGun(gun.equipmentId)}
+                    onClick={() => handleRemoveFieldGun(gun)}
                     className="text-xs text-red-400 hover:text-red-300"
                   >
                     Remove
@@ -126,10 +113,10 @@ export function InfantryFieldGunsTab({
               className={cs.select.full}
               defaultValue=""
               disabled={!canUseFieldGuns}
-              onChange={handleAddFieldGun}
+              onChange={handleSelectFieldGun}
             >
               <option value="">Select field gun to add...</option>
-              {FIELD_GUN_CATALOG.map((gun) => (
+              {catalog.map((gun) => (
                 <option
                   key={gun.id}
                   value={gun.id}

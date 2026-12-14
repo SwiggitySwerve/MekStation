@@ -202,6 +202,7 @@ export const VehicleRecordSheetDataSchema = z.object({
   header: RecordSheetHeaderSchema,
   motionType: z.enum(RECORD_SHEET_VEHICLE_MOTION_TYPES),
   isSuperheavy: z.boolean().optional(),
+  isSupportVehicle: z.boolean().optional(),
   turretConfig: z.enum(['None', 'Single', 'Dual', 'Front', 'Rear', 'Sponson']),
   cruiseMP: z.number(),
   flankMP: z.number(),
@@ -223,6 +224,7 @@ export const AerospaceArcArmorSchema = z.object({
 export const AerospaceRecordSheetDataSchema = z.object({
   unitType: z.literal('aerospace'),
   isConventional: z.boolean().optional(),
+  isFixedWingSupport: z.boolean().optional(),
   smallCraftMotionType: z.enum(AerospaceMotionType).optional(),
   header: RecordSheetHeaderSchema,
   structuralIntegrity: z.number(),

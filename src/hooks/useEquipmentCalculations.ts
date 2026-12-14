@@ -19,6 +19,7 @@ import {
 } from '@/types/equipment/MountedEquipment';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
+import { tonnageDifference } from '@/utils/physical/tonnage';
 
 // =============================================================================
 // Types
@@ -196,7 +197,7 @@ export function useRemainingCapacity(
   tonnage: number,
   usedStructuralWeight: number,
   equipment: readonly IMountedEquipmentInstance[],
-): { remainingWeight: number; remainingSlots: number } {
+): { remainingWeight: number | undefined; remainingSlots: number } {
   return useMemo(() => {
     const equipmentWeight = getEquipmentPayloadWeight(equipment);
     const equipmentSlots = getTotalEquipmentSlots(equipment);
@@ -207,11 +208,14 @@ export function useRemainingCapacity(
     const systemSlots = 16; // Approximate for actuators
     const availableEquipmentSlots = totalAvailableSlots - systemSlots;
 
+    // Local contract: apply 0.01 t precision after summing raw contributions.
+    const totalUsedWeight = usedStructuralWeight + equipmentWeight;
+    const remainingWeight = tonnageDifference(tonnage, totalUsedWeight);
+
     return {
-      remainingWeight: Math.max(
-        0,
-        tonnage - usedStructuralWeight - equipmentWeight,
-      ),
+      remainingWeight: Number.isFinite(remainingWeight)
+        ? Math.max(0, remainingWeight)
+        : undefined,
       remainingSlots: Math.max(0, availableEquipmentSlots - equipmentSlots),
     };
   }, [tonnage, usedStructuralWeight, equipment]);

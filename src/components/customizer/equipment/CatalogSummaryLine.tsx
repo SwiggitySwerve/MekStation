@@ -24,6 +24,8 @@ export function CatalogSummaryLine({
   capacity?: ICatalogCapacityNotice;
   limitNoteId?: string;
 }): React.ReactElement {
+  const weightError =
+    capacity?.state === 'over' || capacity?.state === 'unavailable';
   return (
     <div className={workbenchStyles.catalogSummary}>
       {/* A full unit is legal, but every add overweights it: a plain
@@ -58,12 +60,12 @@ export function CatalogSummaryLine({
             data-testid="equipment-catalog-capacity"
             data-capacity-state={capacity.state}
             className={
-              capacity.state === 'over'
+              weightError
                 ? `${workbenchStyles.catalogCapacityWarning} ${BUILD_STATUS_KIND_TEXT_CLASS.error} ${BUILD_STATE_TINT_CLASS.error}`
                 : undefined
             }
           >
-            {capacity.state === 'over' && <SeverityIcon kind="error" />}
+            {weightError && <SeverityIcon kind="error" />}
             <span>
               <span>
                 {capacity.compactWeightText === capacity.weightText ? (

@@ -2,10 +2,13 @@ import {
   expect,
   request as playwrightRequest,
   test,
+  type APIRequestContext,
   type Page,
+  type TestInfo,
 } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
+import warhammer from '../public/data/units/battlemechs/1-age-of-war/standard/Warhammer WHM-6R.json';
 import { persistCampaignThroughDashboard } from './fixtures/campaign';
 import {
   ATLAS_AS7_D_E2E_UNIT_ID,
@@ -17,6 +20,100 @@ import { captureCamp01AttestedPng } from './helpers/uxWalkthrough';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 const persistedCampaignIds = new Set<string>();
+const persistedDesignIds = new Set<string>();
+
+interface ServerSavedDesign {
+  readonly id: string;
+  readonly name: string;
+  readonly revision: number;
+}
+
+/**
+ * Saves a disposable Warhammer through the custom-unit API and saves it once
+ * more, so the revision a campaign pins (2) cannot pass as a default of 1.
+ * The name carries the run, worker and retry so parallel runs never collide.
+ */
+async function createServerSavedDesign(
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  label: string,
+): Promise<ServerSavedDesign> {
+  const variant = `WHM-6R-Custom ${label} ${Date.now()}-${testInfo.workerIndex}-${testInfo.retry}`;
+  const created = await request.post('/api/units/custom', {
+    data: { chassis: 'Warhammer', variant, data: { ...warhammer, variant } },
+  });
+  expect(created.status()).toBe(201);
+  const createdBody = (await created.json()) as {
+    success: boolean;
+    data: { id: string; version: number };
+  };
+  expect(createdBody.success).toBe(true);
+  const id = createdBody.data.id;
+  expect(id).toMatch(/^custom-/);
+  persistedDesignIds.add(id);
+  const armor = {
+    ...warhammer.armor,
+    allocation: {
+      ...warhammer.armor.allocation,
+      LEFT_ARM: warhammer.armor.allocation.LEFT_ARM - 2,
+    },
+  };
+  const path = `/api/units/custom/${encodeURIComponent(id)}`;
+  const updated = await request.put(path, {
+    data: { data: { ...warhammer, variant, armor } },
+  });
+  expect(updated.status()).toBe(200);
+  const record = await request.get(path);
+  expect(record.ok()).toBe(true);
+  const { currentVersion } = (await record.json()) as {
+    currentVersion: unknown;
+  };
+  expect(currentVersion).toBe(2);
+  return { id, name: `Warhammer ${variant}`, revision: 2 };
+}
+
+/** A browser-only design: the library cannot prove which revision it is. */
+async function putLocalOnlyDesign(
+  page: Page,
+  unit: {
+    id: string;
+    chassis: string;
+    variant: string;
+    tonnage: number;
+    techBase: string;
+    era: string;
+    unitType: string;
+  },
+): Promise<void> {
+  await page.evaluate((row) => {
+    return new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('mekstation');
+      request.onerror = () => reject(request.error ?? new Error('idb'));
+      request.onsuccess = () => {
+        const tx = request.result.transaction('custom-units', 'readwrite');
+        tx.oncomplete = () => {
+          request.result.close();
+          resolve();
+        };
+        tx.objectStore('custom-units').put(row, row.id);
+      };
+    });
+  }, unit);
+}
+
+async function readPersistedRosterUnit(
+  request: APIRequestContext,
+  campaignId: string,
+): Promise<Record<string, unknown> | undefined> {
+  const response = await request.get(
+    `/api/campaigns/${encodeURIComponent(campaignId)}`,
+  );
+  expect(response.ok()).toBe(true);
+  const record = (await response.json()) as {
+    body: { rosterProjection?: { units?: Record<string, unknown>[] } };
+  };
+  return record.body.rosterProjection?.units?.[0];
+}
 
 async function waitForCampaignStores(page: Page): Promise<void> {
   await page.waitForFunction(() => {
@@ -53,7 +150,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
   // prior test persisted. Cleaning up per-test would delete that state
   // mid-file; afterAll still clears the shared DB before the next spec file.
   test.afterAll(async ({}, testInfo) => {
-    if (persistedCampaignIds.size === 0) {
+    if (persistedCampaignIds.size === 0 && persistedDesignIds.size === 0) {
       return;
     }
     // page/context fixtures are per-test and unavailable in afterAll
@@ -68,6 +165,14 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       }
     }
     persistedCampaignIds.clear();
+    for (const designId of Array.from(persistedDesignIds)) {
+      try {
+        await ctx.delete(`/api/units/custom/${encodeURIComponent(designId)}`);
+      } catch {
+        // Cleanup is best-effort; the Mech Bay test deletes its own design.
+      }
+    }
+    persistedDesignIds.clear();
     await ctx.dispose();
   });
 
@@ -297,48 +402,57 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
   test('selects a saved custom unit at desktop and 390x844 without collapsing identities', async ({
     page,
-  }) => {
-    const savedId = 'custom-whm-6r-saved';
-    const savedName = 'Warhammer WHM-6R-Custom';
+    request,
+  }, testInfo) => {
+    const saved = await createServerSavedDesign(request, testInfo, 'E');
+    const localOnly = {
+      id: `custom-local-only-${Date.now()}-${testInfo.workerIndex}-${testInfo.retry}`,
+      chassis: 'Warhammer',
+      variant: `WHM-6R-Local ${Date.now()}-${testInfo.workerIndex}-${testInfo.retry}`,
+      tonnage: 70,
+      techBase: 'INNER_SPHERE',
+      era: 'LATE_SUCCESSION_WARS',
+      unitType: 'BattleMech',
+    };
+    const localOnlyName = `${localOnly.chassis} ${localOnly.variant}`;
     await page.goto('/gameplay/campaigns');
     await waitForCampaignStores(page);
-    await page.evaluate(
-      (unit) => {
-        return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation');
-          request.onerror = () => reject(request.error ?? new Error('idb'));
-          request.onsuccess = () => {
-            const tx = request.result.transaction('custom-units', 'readwrite');
-            tx.oncomplete = () => {
-              request.result.close();
-              resolve();
-            };
-            tx.objectStore('custom-units').put(unit, unit.id);
-          };
-        });
-      },
-      {
-        id: savedId,
-        chassis: 'Warhammer',
-        variant: 'WHM-6R-Custom',
-        tonnage: 70,
-        techBase: 'INNER_SPHERE',
-        era: 'LATE_SUCCESSION_WARS',
-        unitType: 'BattleMech',
-      },
-    );
+    await putLocalOnlyDesign(page, localOnly);
     await page.goto('/gameplay/campaigns/create');
     await page.getByTestId('campaign-name-input').fill('CAMP-01E Saved Picker');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await expect(page.getByText('Stock Templates')).toBeVisible();
-    await page
-      .getByRole('button', { name: `Add saved design ${savedName}` })
-      .click();
     const selected = page.locator('[data-unit-source="custom"]');
-    await expect(selected).toHaveAttribute('data-unit-ref', savedId);
-    expect(await selected.getAttribute('data-testid')).not.toContain(savedId);
+    const refusal = page
+      .getByRole('alert')
+      .filter({ hasText: 'has no valid saved version' });
+
+    // Negative control: a browser-only design has no provable revision.
+    await page
+      .getByRole('button', {
+        name: `Add saved design ${localOnlyName}`,
+        exact: true,
+      })
+      .click();
+    await expect(refusal).toContainText(localOnlyName);
+    await expect(selected).toHaveCount(0);
+
+    await page
+      .getByRole('button', {
+        name: `Add saved design ${saved.name}`,
+        exact: true,
+      })
+      .click();
+    await expect(refusal).toHaveCount(0);
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toHaveAttribute('data-unit-ref', saved.id);
+    await expect(selected).toHaveAttribute(
+      'data-source-version',
+      String(saved.revision),
+    );
+    expect(await selected.getAttribute('data-testid')).not.toContain(saved.id);
     if (process.env.CAMP01_INVOCATION_ID === 'camp-01e-picker-browser') {
       await page.evaluate(() =>
         (document.activeElement as HTMLElement | null)?.blur(),
@@ -353,10 +467,12 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
   test('creates a saved custom unit campaign through accepted server persistence', async ({
     page,
+    request,
   }, testInfo) => {
-    const savedId = 'custom-whm-6r-saved';
+    const saved = await createServerSavedDesign(request, testInfo, 'F');
+    const savedId = saved.id;
     // prettier-ignore
-    type Put = { campaignId: string; baseVersion: number; unitId?: string; unitRef?: string; unitSource?: string; constructionAbsent: boolean; rootContainsInstance: boolean };
+    type Put = { campaignId: string; baseVersion: number; unitId?: string; unitRef?: string; unitSource?: string; sourceVersion?: number; constructionAbsent: boolean; rootContainsInstance: boolean };
     const puts: Put[] = [];
     let phase: 'fail' | 'conflict' | 'pass' = 'fail';
     await page.route('**/api/campaigns/**', async (route) => {
@@ -380,6 +496,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
         unitId: unit?.unitId,
         unitRef: unit?.unitRef,
         unitSource: unit?.unitSource,
+        sourceVersion: unit?.sourceVersion,
         constructionAbsent: !body.unitConfigurations,
         rootContainsInstance: Boolean(
           unit?.unitId && root?.unitIds.includes(unit.unitId),
@@ -402,41 +519,21 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
         ),
       });
     });
-    await page.goto('/gameplay/campaigns');
-    await waitForCampaignStores(page);
-    await page.evaluate(
-      (unit) => {
-        return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation');
-          request.onerror = () => reject(request.error ?? new Error('idb'));
-          request.onsuccess = () => {
-            const tx = request.result.transaction('custom-units', 'readwrite');
-            tx.oncomplete = () => {
-              request.result.close();
-              resolve();
-            };
-            tx.objectStore('custom-units').put(unit, unit.id);
-          };
-        });
-      },
-      {
-        id: savedId,
-        chassis: 'Warhammer',
-        variant: 'WHM-6R-Custom',
-        tonnage: 70,
-        techBase: 'INNER_SPHERE',
-        era: 'LATE_SUCCESSION_WARS',
-        unitType: 'BattleMech',
-      },
-    );
     await page.goto('/gameplay/campaigns/create');
     await page.getByTestId('campaign-name-input').fill('CAMP-01F Persist Co.');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page
-      .getByRole('button', { name: 'Add saved design Warhammer WHM-6R-Custom' })
+      .getByRole('button', {
+        name: `Add saved design ${saved.name}`,
+        exact: true,
+      })
       .click();
+    await expect(page.locator('[data-unit-source="custom"]')).toHaveAttribute(
+      'data-source-version',
+      String(saved.revision),
+    );
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await expect(
@@ -451,15 +548,25 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await page.getByTestId('wizard-submit-btn').click();
     await page.waitForURL(/\/gameplay\/campaigns\/(?!create).+/);
     const campaignId = puts[0]?.campaignId ?? '';
+    expect(campaignId).toBeTruthy();
+    persistedCampaignIds.add(campaignId);
     const accepted = puts[2];
     expect(puts.every((entry) => entry.campaignId === campaignId)).toBe(true);
     expect(puts[1]?.baseVersion).toBe(0);
     expect(accepted?.unitRef).toBe(savedId);
     expect(accepted?.unitSource).toBe('custom');
+    expect(accepted?.sourceVersion).toBe(saved.revision);
     expect(accepted?.constructionAbsent).toBe(true);
     expect(accepted?.rootContainsInstance).toBe(true);
     expect(accepted?.unitId).toBeTruthy();
     expect(accepted?.unitId).not.toBe(savedId);
+    const persisted = await readPersistedRosterUnit(request, campaignId);
+    expect(persisted).toMatchObject({
+      unitId: accepted?.unitId,
+      unitRef: savedId,
+      unitSource: 'custom',
+      sourceVersion: saved.revision,
+    });
     // prettier-ignore
     if (process.env.CAMP01_INVOCATION_ID === 'camp-01f-persistence-browser') {
       const digest = (kind: string, raw: string) => `sha256:${createHash('sha256').update(`camp01-entity/v1\0${kind}\0${raw}`).digest('hex')}`;
@@ -472,48 +579,34 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
   test('cold reloads a saved custom unit into Mech Bay without source substitution', async ({
     page,
+    request,
   }, testInfo) => {
-    const savedId = 'custom-whm-6r-saved';
-    const savedName = 'Warhammer WHM-6R-Custom';
-    await page.goto('/gameplay/campaigns');
-    await waitForCampaignStores(page);
-    await page.evaluate(
-      (unit) => {
-        return new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open('mekstation');
-          request.onerror = () => reject(request.error ?? new Error('idb'));
-          request.onsuccess = () => {
-            const tx = request.result.transaction('custom-units', 'readwrite');
-            tx.oncomplete = () => {
-              request.result.close();
-              resolve();
-            };
-            tx.objectStore('custom-units').put(unit, unit.id);
-          };
-        });
-      },
-      {
-        id: savedId,
-        chassis: 'Warhammer',
-        variant: 'WHM-6R-Custom',
-        tonnage: 70,
-        techBase: 'INNER_SPHERE',
-        era: 'LATE_SUCCESSION_WARS',
-        unitType: 'BattleMech',
-      },
-    );
+    const saved = await createServerSavedDesign(request, testInfo, 'G');
+    const savedId = saved.id;
+    const savedName = saved.name;
     await page.goto('/gameplay/campaigns/create');
     await page.getByTestId('campaign-name-input').fill('CAMP-01G Mech Bay Co.');
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-next-btn').click();
     await page
-      .getByRole('button', { name: `Add saved design ${savedName}` })
+      .getByRole('button', {
+        name: `Add saved design ${savedName}`,
+        exact: true,
+      })
       .click();
     await page.getByTestId('wizard-next-btn').click();
     await page.getByTestId('wizard-submit-btn').click();
     await page.waitForURL(/\/gameplay\/campaigns\/(?!create).+/);
     const campaignPath = new URL(page.url()).pathname;
+    const campaignId = decodeURIComponent(campaignPath.split('/').pop() ?? '');
+    expect(campaignId).toBeTruthy();
+    persistedCampaignIds.add(campaignId);
+    expect(await readPersistedRosterUnit(request, campaignId)).toMatchObject({
+      unitRef: savedId,
+      unitSource: 'custom',
+      sourceVersion: saved.revision,
+    });
     await page.goto(`${campaignPath}/mech-bay`);
     await page.reload();
     const row = page.locator('[data-testid^="mech-bay-row-"]').first();
@@ -533,20 +626,17 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(
       page.getByTestId(`mech-bay-unresolved-${instanceId}`),
     ).toHaveCount(0);
-    await page.evaluate((id) => {
-      return new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('mekstation');
-        request.onerror = () => reject(request.error ?? new Error('idb'));
-        request.onsuccess = () => {
-          const tx = request.result.transaction('custom-units', 'readwrite');
-          tx.oncomplete = () => {
-            request.result.close();
-            resolve();
-          };
-          tx.objectStore('custom-units').delete(id);
-        };
-      });
-    }, savedId);
+    // Remove the saved design itself; the roster must keep its source.
+    const removed = await request.delete(
+      `/api/units/custom/${encodeURIComponent(savedId)}`,
+    );
+    expect(removed.ok()).toBe(true);
+    persistedDesignIds.delete(savedId);
+    expect(
+      (
+        await request.get(`/api/units/custom/${encodeURIComponent(savedId)}`)
+      ).status(),
+    ).toBe(404);
     await page.reload();
     await expect(
       page.getByTestId(`mech-bay-unresolved-${instanceId}`),

@@ -52,9 +52,13 @@ export interface VehicleUnitObjectInput extends RecordSheetUnitIdentityWithTonna
   hasFlotationHull?: boolean;
   cruiseMP: number;
   flankMP: number;
+  jumpMP?: number;
   armorType: ArmorTypeEnum;
+  armorTypeByLocation?: Readonly<Record<string, string | number>>;
+  barRatingByLocation?: Readonly<Record<string, number>>;
   armorAllocation: IVehicleArmorAllocation | IVTOLArmorAllocation;
   usesBarArmor?: boolean;
+  barMaterialRating?: number;
   barRating: number | null;
   equipment: readonly IVehicleMountedEquipment[];
   turret: ITurretConfiguration | null;
@@ -152,6 +156,37 @@ function toArmorAllocation(
 }
 
 /**
+ * Resolve the record-sheet BAR rating printed by `PrintEntity.drawArmor`
+ * (MegaMekLab `62bf19360382` `PrintEntity.java:618-629`,
+ * `SVGMassPrinter.java:2321-2333`).
+ *
+ * On ground vehicles, only support vehicles with `F_SUPPORT_VEE_BAR_ARMOR`
+ * (`usesBarArmor === true`, excluding patchwork) return `true` from
+ * `hasBARArmor(0)` (MegaMek `48fcb2f64a1b` `SupportTank.java:58-86`,
+ * `SupportVTOL.java:55-83`, `LargeSupportTank.java:59`, `Entity.java:15450-15460`,
+ * `BLKFile.java:484-532`). They print `"BAR: " + getBARRating(0)` — the
+ * protection rating (`0` when absent, never `barMaterialRating`). Non-BAR armor
+ * (e.g. Commercial + BAR 8, Hardened + BAR 7), combat vehicles, and patchwork
+ * omit `barRating` on the sheet so the armor type name prints, while
+ * `battleValue` still uses `input.barRating`.
+ */
+function resolveSheetBarRating(
+  input: Pick<
+    VehicleUnitObjectInput,
+    'unitType' | 'armorType' | 'usesBarArmor' | 'barRating'
+  >,
+): number | undefined {
+  if (
+    input.unitType !== UnitType.SUPPORT_VEHICLE ||
+    input.usesBarArmor !== true ||
+    input.armorType === ArmorTypeEnum.PATCHWORK
+  ) {
+    return undefined;
+  }
+  return input.barRating ?? 0;
+}
+
+/**
  * Build the discriminated vehicle unit object for the record-sheet service.
  *
  * The `unitType` field is the dispatch hint: it carries the store's exact
@@ -176,6 +211,7 @@ export function buildVehicleUnitObject(
     unitType: input.unitType,
     motionType: toMotionLabel(input.motionType),
     isSuperheavy: input.isSuperheavy ?? false,
+    isSupportVehicle: input.unitType === UnitType.SUPPORT_VEHICLE,
     turretConfig: TURRET_LABEL[turretType],
     cruiseMP: input.cruiseMP,
     flankMP: input.flankMP,
@@ -189,9 +225,7 @@ export function buildVehicleUnitObject(
       isChinTurret: turretType === TurretType.CHIN,
       motionType: input.motionType,
     }),
-    // The store keeps `barRating` after the armor changes away from BAR (and a
-    // new support vehicle starts at 7), so only `usesBarArmor` says it applies.
-    barRating: input.usesBarArmor ? (input.barRating ?? undefined) : undefined,
+    barRating: resolveSheetBarRating(input),
     equipment: input.equipment.map((eq) => ({
       id: eq.id,
       equipmentId: eq.equipmentId,

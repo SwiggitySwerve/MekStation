@@ -36,6 +36,7 @@ import {
   getMaxVehicleArmorForLocation,
   getVehicleArmorEditorLayout,
   getVehicleArmorEditorFigures,
+  selectVehicleBarMaterialRating,
   type VehicleArmorLocation,
 } from '@/utils/construction/vehicle/editorArmor';
 
@@ -82,6 +83,7 @@ export function VehicleArmorDiagram({
   const armorType = useVehicleStore((s) => s.armorType);
   const usesBarArmor = useVehicleStore((s) => s.usesBarArmor);
   const barRating = useVehicleStore((s) => s.barRating);
+  const barMaterialRating = useVehicleStore(selectVehicleBarMaterialRating);
   const armorTechRating = useVehicleStore((s) => s.armorTechRating);
   const setLocationArmor = useVehicleStore((s) => s.setLocationArmor);
 
@@ -114,6 +116,7 @@ export function VehicleArmorDiagram({
     armorType,
     armorTonnage,
     barRating,
+    barMaterialRating,
     armorTechRating,
     armorAllocation,
     profile: armorProfile,
@@ -135,6 +138,7 @@ export function VehicleArmorDiagram({
       armorType: state.armorType,
       armorTonnage: state.armorTonnage,
       barRating: state.barRating,
+      barMaterialRating: selectVehicleBarMaterialRating(state),
       armorTechRating: state.armorTechRating,
       usesBarArmor: state.usesBarArmor,
       isSuperheavy: state.isSuperheavy,
@@ -158,6 +162,8 @@ export function VehicleArmorDiagram({
           current.armorType === requested.armorType &&
           current.armorTonnage === requested.armorTonnage &&
           current.barRating === requested.barRating &&
+          selectVehicleBarMaterialRating(current) ===
+            requested.barMaterialRating &&
           current.armorTechRating === requested.armorTechRating &&
           current.usesBarArmor === requested.usesBarArmor &&
           current.isSuperheavy === requested.isSuperheavy &&
@@ -181,7 +187,11 @@ export function VehicleArmorDiagram({
         <h4 className="text-sm font-semibold text-white">Armor Diagram</h4>
         <button
           onClick={handleAutoAllocate}
-          disabled={availablePoints === 0 || !layout.canAutoAllocate}
+          disabled={
+            !Number.isFinite(availablePoints) ||
+            availablePoints === 0 ||
+            !layout.canAutoAllocate
+          }
           className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="vehicle-armor-auto-allocate"
         >

@@ -127,18 +127,20 @@ describe('AerospaceArmorDiagram — subType propagation', () => {
     );
   }
 
-  it('applies the ASF wing factor when the store subType is AEROSPACE_FIGHTER', () => {
-    mockUseAerospaceStore.mockImplementation((selector) =>
-      selector(
-        makeState({
-          aerospaceSubType: AerospaceSubType.AEROSPACE_FIGHTER,
-        }) as unknown as AerospaceStore,
-      ),
-    );
-    render(<AerospaceArmorDiagram />);
-    // 50t × 0.20 wing factor = 10
-    expect(lwInput()).toHaveAttribute('max', '10');
-  });
+  it.each([
+    AerospaceSubType.AEROSPACE_FIGHTER,
+    AerospaceSubType.CONVENTIONAL_FIGHTER,
+  ])(
+    'keeps %s Wing inputs free of an independent location cap (MML UnitUtil.getMaxArmor:900-916)',
+    (aerospaceSubType) => {
+      mockUseAerospaceStore.mockImplementation((selector) =>
+        selector(makeState({ aerospaceSubType }) as unknown as AerospaceStore),
+      );
+      render(<AerospaceArmorDiagram />);
+      expect(screen.getByText('Left Wing')).toBeInTheDocument();
+      expect(lwInput()).not.toHaveAttribute('max');
+    },
+  );
 
   it('keeps small-craft Side inputs free of an independent location cap', () => {
     mockUseAerospaceStore.mockImplementation((selector) =>

@@ -6,6 +6,7 @@ import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { computeVehicleWeightFigures } from '@/utils/construction/vehicle/weightComposition';
+import { formatTons } from '@/utils/formatting';
 
 import { EQUIPMENT_DATA_UNAVAILABLE_TEXT } from '../shared/unitStatStatus';
 import { customizerStyles as cs } from '../styles';
@@ -40,11 +41,13 @@ export function TurretFigurePanel({
   const isLoading = !isReady && !isUnavailable;
   const pending =
     isLoading && equipment === null && summary.issues.length === 0;
+  const formattedAllowance =
+    summary.allowance === null ? '—' : formatTons(summary.allowance, 0);
   const allowanceText = !isOmni
     ? 'Not applicable'
-    : summary.allowance === null
+    : formattedAllowance === '—'
       ? 'Unknown'
-      : `${summary.allowance} t`;
+      : formattedAllowance;
   const figures = [
     [
       'Mounted Equipment',

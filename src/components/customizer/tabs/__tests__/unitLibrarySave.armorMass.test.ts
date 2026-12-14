@@ -90,9 +90,11 @@ it.each([
   async (id, expected) => {
     const tab = await openCanonical(id);
     const state = getUnitStore(tab.id)!.getState();
+    // Exercise allocation-only callers independently of the editor's paid budget.
     // Force both controls overweight so validation exposes its computed mass.
     const mech = {
       ...projectEditableMech(buildEditableMechProjectionInput(state), 4),
+      armorTonnage: undefined,
       tonnage: 10,
     };
     const empty = {
@@ -116,6 +118,39 @@ it.each([
     );
   },
 );
+
+// MegaMek 48fcb2f64 TestEntity.java:584-586,1017-1021. The lab charges
+// the uniform budget while the sheet shows only the points actually placed.
+it('uses the unsaved armor budget in the editor, construction service and weight validation', async () => {
+  const tab = await openCanonical('atlas-as7-d');
+  const store = getUnitStore(tab.id)!;
+  const calc = new CalculationService();
+  const validator = new ValidationService();
+  const current = () => ({
+    ...projectEditableMech(
+      buildEditableMechProjectionInput(store.getState()),
+      3,
+    ),
+    // Keep the chassis overweight so validation exposes the computed total.
+    tonnage: 10,
+  });
+  const original = calc.calculateTotals(current());
+  expect(observe(tab.id).weight).toBe(19);
+  store.getState().clearAllArmor();
+  for (const paid of [19, 15.5, 0]) {
+    store.getState().setArmorTonnage(paid);
+    const mech = current();
+    const expected = original.totalWeight - 19 + paid;
+    expect(observe(tab.id).weight).toBe(paid);
+    expect(calc.calculateTotals(mech)).toMatchObject({
+      totalWeight: expected,
+      totalArmorPoints: 0,
+    });
+    expect(validator.validateWeight(mech)[0]?.details?.totalWeight).toBe(
+      expected,
+    );
+  }
+});
 
 // MtfFile.java:483–525 and ArmorType.java:388,417,426,450 at 48fcb2f64.
 // Code 1 can be either IS (17.92 points/t) or Clan (19.2 points/t).

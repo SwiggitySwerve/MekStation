@@ -29,6 +29,7 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import type {
   StructureConfigurationOption,
@@ -392,7 +393,7 @@ export function StructureTab({
             {/* "66.0 / 100.0 t", the ratio format of the header stat strip. */}
             <span className="tabular-nums">
               <span className="text-text-theme-primary text-lg font-bold">
-                {calculations.totalStructuralWeight.toFixed(1)}
+                {formatTonnage(calculations.totalStructuralWeight, 1)}
               </span>
               <span className={`text-sm ${cs.text.label}`}>
                 {' / '}

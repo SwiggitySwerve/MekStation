@@ -2,6 +2,9 @@ import React from 'react';
 
 import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import type { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import type { InfantrySourceConstructionResult } from '@/utils/construction/infantry';
+
+import { formatTons } from '@/utils/formatting';
 
 interface InfantryStatusBarProps {
   platoonStrength: number;
@@ -9,6 +12,7 @@ interface InfantryStatusBarProps {
   jumpMP: number;
   fieldGuns: readonly IInfantryFieldGun[];
   armorKit: InfantryArmorKit;
+  carryingWeight?: InfantrySourceConstructionResult;
 }
 
 export function InfantryStatusBar({
@@ -17,6 +21,7 @@ export function InfantryStatusBar({
   jumpMP,
   fieldGuns,
   armorKit,
+  carryingWeight,
 }: InfantryStatusBarProps): React.ReactElement {
   return (
     <div className="border-border-theme bg-surface-base rounded border px-4 py-2">
@@ -27,6 +32,24 @@ export function InfantryStatusBar({
           </span>{' '}
           troopers
         </span>
+        {carryingWeight && (
+          <span
+            title={carryingWeight.available ? undefined : carryingWeight.reason}
+          >
+            Transport Wt:{' '}
+            <span
+              className={
+                carryingWeight.available
+                  ? 'text-text-theme-primary font-medium'
+                  : 'text-warning font-medium'
+              }
+            >
+              {carryingWeight.available
+                ? formatTons(carryingWeight.carryingTons, 1)
+                : 'Unavailable'}
+            </span>
+          </span>
+        )}
         <span>
           Ground MP:{' '}
           <span className="text-text-theme-primary font-medium">

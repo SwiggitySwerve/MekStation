@@ -57,12 +57,17 @@ import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 import {
+  getEditorSaveEra,
   serializeCustomVehicleState,
   serializeCustomAerospaceState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { isLibrarySaveSupported } from '../MultiUnitTabsUnitState';
-import { getLibrarySaveDisabledReason } from '../MultiUnitTabsUnitState';
+import {
+  getLibrarySaveDisabledReason,
+  getTabDisplayState,
+  isTabModified,
+} from '../MultiUnitTabsUnitState';
 import { loadUnitIntoTab } from '../useMultiUnitTabsController.helpers';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
@@ -404,6 +409,17 @@ it('opens a capital ship into a read-only tab without creating a store', async (
   expect(getAerospaceStore(tab.id)).toBeUndefined();
   expect(createUnitFromFullState).not.toHaveBeenCalled();
   expect(getLibrarySaveDisabledReason(tab)).toMatch(/not available/);
+  expect(getTabDisplayState({ ...tab, name: 'Stale cached name' }).name).toBe(
+    getCapitalShipView(tab.id)?.name,
+  );
+  expect(isTabModified(tab.id, tab.unitType)).toBe(false);
+  const another = await open(unit);
+  const secondId = another.navigateToTab.mock.calls[0][0];
+  useTabManagerStore.getState().closeTab(tab.id);
+  expect(getCapitalShipView(tab.id)).toBeUndefined();
+  expect(getCapitalShipView(secondId)?.sourceId).toBe(unit.id);
+  useTabManagerStore.getState().closeTab(secondId);
+  expect(getCapitalShipView(secondId)).toBeUndefined();
 });
 
 it('fetches a catalog file whose name contains # with each path segment encoded', async () => {
@@ -592,7 +608,7 @@ describe('vehicle save and reopen', () => {
                 id: row.id,
                 chassis: state.chassis,
                 variant: state.model,
-                era: Era.DARK_AGE,
+                era: getEditorSaveEra(state),
               }),
             ),
           );
@@ -648,7 +664,7 @@ describe('vehicle save and reopen', () => {
         id: state.id,
         chassis: state.chassis,
         variant: state.model,
-        era: Era.DARK_AGE,
+        era: getEditorSaveEra(edited),
       });
       const repository = new UnitRepository();
       const created = repository.create({

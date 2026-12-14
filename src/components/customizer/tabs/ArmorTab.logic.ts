@@ -14,6 +14,7 @@ import {
 } from '@/types/construction/MechConfigurationSystem';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 import { formatTons } from '@/utils/formatting';
+import { tonnageDifference } from '@/utils/physical/tonnage';
 
 function getRearValue(
   armorAllocation: IArmorAllocation,
@@ -118,10 +119,11 @@ export function describeMaximizeGain({
   /** Points `maxUsefulTonnage` buys of the current armor type. */
   readonly pointsAtMaxUsefulTonnage: number;
 }): string | null {
-  if (armorTonnage >= maxUsefulTonnage) return null;
+  const neededTonnage = tonnageDifference(maxUsefulTonnage, armorTonnage);
+  if (!(neededTonnage > 0)) return null;
   const usable = (points: number) => Math.min(points, maxTotalArmor);
   const gained = usable(pointsAtMaxUsefulTonnage) - usable(availablePoints);
-  return `+${formatTons(maxUsefulTonnage - armorTonnage)}, +${gained} pts`;
+  return `+${formatTons(neededTonnage)}, +${gained} pts`;
 }
 
 export function calculatePointsDelta(
@@ -161,6 +163,7 @@ export function describeArmorPoints({
   const unassigned = availablePoints - allocatedPoints;
   const room = maxTotalArmor - allocatedPoints;
 
+  const neededTonnage = tonnageDifference(maxUsefulTonnage, armorTonnage);
   if (allocatedPoints > maxTotalArmor) {
     parts.push(`${allocatedPoints - maxTotalArmor} over the max`);
   } else if (
@@ -172,10 +175,8 @@ export function describeArmorPoints({
     parts.push(`${-unassigned} more than the tonnage buys`);
   } else if (unassigned > 0) {
     parts.push(`${unassigned} left to place`);
-  } else if (room > 0 && armorTonnage < maxUsefulTonnage) {
-    parts.push(
-      `${room} more need +${formatTons(maxUsefulTonnage - armorTonnage)}`,
-    );
+  } else if (room > 0 && neededTonnage > 0) {
+    parts.push(`${room} more need +${formatTons(neededTonnage)}`);
   }
   return parts.join(' · ');
 }

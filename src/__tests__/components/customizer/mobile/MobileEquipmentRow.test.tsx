@@ -443,4 +443,13 @@ describe('Mobile equipment keyboard and ownership', () => {
     await user.keyboard('{Enter}');
     expect(onQuickAssign).toHaveBeenCalledWith('Left Arm');
   });
+
+  it.each([
+    [0.01, '0.01'],
+    [-0.001, '0.0'],
+  ])('formats item weight %s as %s', (weight, expected) => {
+    render(<MobileEquipmentRow item={{ ...item, weight, criticalSlots: 2 }} />);
+    expect(screen.getByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText('-0.0')).not.toBeInTheDocument();
+  });
 });

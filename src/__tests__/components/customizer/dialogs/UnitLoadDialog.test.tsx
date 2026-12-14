@@ -483,4 +483,74 @@ describe('UnitLoadDialog', () => {
     expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
     expect(screen.getByText('New Catalog Atlas')).toBeVisible();
   });
+
+  it('formats 4.999 t small support vehicles and fixed-wing support in kilograms while keeping 5 t+ in tons', async () => {
+    (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue([
+      mockCanonicalUnit,
+      {
+        id: 'hoodling-sensor-hoverjeep',
+        family: 'vehicles',
+        chassis: 'Hoodling Sensor HoverJeep',
+        variant: '',
+        tonnage: 4.999,
+        techBase: TechBase.INNER_SPHERE,
+        era: 'CLAN_INVASION',
+        weightClass: WeightClass.SMALL_SUPPORT,
+        unitType: 'Support Vehicle',
+        name: 'Hoodling Sensor HoverJeep',
+        filePath: '/data/units/vehicles/Hoodling Sensor HoverJeep.json',
+      },
+      {
+        id: 'boomerang-spotter-plane',
+        family: 'aerospace',
+        chassis: 'Boomerang Spotter Plane',
+        variant: '',
+        tonnage: 4.999,
+        techBase: TechBase.INNER_SPHERE,
+        era: 'SUCCESSION_WARS',
+        weightClass: WeightClass.SMALL_SUPPORT,
+        unitType: 'Conventional Fighter',
+        name: 'Boomerang Spotter Plane',
+        filePath: '/data/units/aerospace/Boomerang Spotter Plane.json',
+      },
+      {
+        id: 'medium-support-5t',
+        family: 'vehicles',
+        chassis: 'Medium Support Carrier',
+        variant: '5T',
+        tonnage: 5,
+        techBase: TechBase.INNER_SPHERE,
+        era: 'SUCCESSION_WARS',
+        weightClass: WeightClass.MEDIUM_SUPPORT,
+        unitType: 'Support Vehicle',
+        name: 'Medium Support Carrier 5T',
+        filePath: '/data/units/vehicles/Medium Support Carrier.json',
+      },
+    ]);
+    render(<UnitLoadDialog {...defaultProps} />);
+
+    const hoverJeepRow = await screen.findByRole('row', {
+      name: /Hoodling Sensor HoverJeep/,
+    });
+    expect(within(hoverJeepRow).getAllByRole('cell')[3]).toHaveTextContent(
+      '4,999 kg',
+    );
+    expect(hoverJeepRow.textContent).not.toContain('5.0 t');
+
+    const boomerangRow = screen.getByRole('row', {
+      name: /Boomerang Spotter Plane/,
+    });
+    expect(within(boomerangRow).getAllByRole('cell')[3]).toHaveTextContent(
+      '4,999 kg',
+    );
+    expect(boomerangRow.textContent).not.toContain('5.0 t');
+
+    const mediumSupportRow = screen.getByRole('row', {
+      name: /Medium Support Carrier/,
+    });
+    expect(within(mediumSupportRow).getAllByRole('cell')[3]).toHaveTextContent(
+      '5 t',
+    );
+    expect(mediumSupportRow.textContent).not.toContain('5,000 kg');
+  });
 });

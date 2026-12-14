@@ -22,6 +22,7 @@ import type { RecordSheetVehicleArmorLocation } from '@/types/printing/RecordShe
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
+import { formatRecordSheetTonnageText } from '../recordSheetMassText';
 import { VEHICLE_TEMPLATE_IDS } from '../templateElementIds';
 
 /**
@@ -162,7 +163,10 @@ export function bindVehicle(data: IVehicleRecordSheetData): VehicleBindings {
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
     [VEHICLE_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
-    [VEHICLE_TEMPLATE_IDS.tonnage]: String(header.tonnage),
+    [VEHICLE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText({
+      tonnage: header.tonnage,
+      isSupportVehicle: data.isSupportVehicle,
+    }),
     [VEHICLE_TEMPLATE_IDS.techBase]: header.techBase,
     [VEHICLE_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [VEHICLE_TEMPLATE_IDS.role]: header.role ?? '',

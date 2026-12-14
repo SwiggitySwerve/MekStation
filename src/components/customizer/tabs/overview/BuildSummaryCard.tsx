@@ -12,11 +12,13 @@ import {
 } from '@/components/customizer/shared/unitStatStatus';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import type { OverviewBuildSummaryData } from './useOverviewBuildSummary';
 
 import { customizerStyles as cs } from '../../styles';
 import { BuildReadinessList } from './BuildReadinessList';
+import { InstalledMassDetails } from './InstalledMassDetails';
 import { getTonnageBreakdown } from './tonnageBreakdown';
 import { TonnageBreakdownBar } from './TonnageBreakdownBar';
 import { useBuildReadiness } from './useBuildReadiness';
@@ -122,7 +124,7 @@ export function BuildSummaryCard({
           <span
             className={`${STAT_STATUS_TEXT_CLASS[weightStatus]} font-semibold`}
           >
-            {stats.weightUsed.toFixed(1)}
+            {formatTonnage(stats.weightUsed, 1)}
           </span>{' '}
           / {formatTons(stats.tonnage)} used
         </p>
@@ -130,6 +132,7 @@ export function BuildSummaryCard({
 
       <div className="space-y-4">
         <TonnageBreakdownBar breakdown={breakdown} />
+        <InstalledMassDetails installedMass={calculations.installedMass} />
 
         <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
           {/* Numbers only: the Heat readiness row says what running hot means. */}

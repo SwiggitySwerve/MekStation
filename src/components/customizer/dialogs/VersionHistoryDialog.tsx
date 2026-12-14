@@ -11,8 +11,13 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
-import { formatTons } from '@/utils/formatting';
 
+import {
+  formatNativeUnitMass,
+  getNativeMassLabel,
+  smallSupportMassContextFromRecord,
+  usesSmallSupportKilogramReadout,
+} from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import {
   DialogCloseButton,
@@ -50,16 +55,20 @@ function getPreviewSummary(previewData: IVersionWithData) {
   const rulesLevel = 'rulesLevel' in unitData ? unitData.rulesLevel : undefined;
   const equipment = 'equipment' in unitData ? unitData.equipment : undefined;
   const equipmentArr = Array.isArray(equipment) ? equipment : undefined;
+  const kilogramStandard = usesSmallSupportKilogramReadout(
+    smallSupportMassContextFromRecord(unitData),
+  );
 
   return {
     era: String(unitData.era ?? 'N/A'),
     equipmentCount: equipmentArr?.length ?? 0,
     hasEquipment: Boolean(equipmentArr),
+    massLabel: getNativeMassLabel(kilogramStandard),
     rulesLevel: String(rulesLevel ?? 'N/A'),
     techBase: String(unitData.techBase ?? 'N/A'),
     tonnage:
-      typeof unitData.tonnage === 'number'
-        ? formatTons(unitData.tonnage)
+      typeof unitData.tonnage === 'number' && Number.isFinite(unitData.tonnage)
+        ? formatNativeUnitMass(unitData.tonnage, { kilogramStandard })
         : 'N/A',
   };
 }
@@ -257,7 +266,7 @@ function PreviewDetails({ previewData }: { previewData: IVersionWithData }) {
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <PreviewSummaryItem label="Tonnage" value={summary.tonnage} />
+        <PreviewSummaryItem label={summary.massLabel} value={summary.tonnage} />
         <PreviewSummaryItem label="Tech Base" value={summary.techBase} />
         <PreviewSummaryItem label="Era" value={summary.era} />
         <PreviewSummaryItem label="Rules Level" value={summary.rulesLevel} />

@@ -62,7 +62,7 @@ it('shows mounted count as plain text and marks an overweight item in the Tons c
   ).toHaveTextContent('Energy Weapon · ×3 mounted');
   // Desktop Tons cell and phone stats line each carry the warning and a
   // description; no per-row "t over" chip remains.
-  expect(screen.getAllByText(/exceeds free weight by 0\.3 t/)).toHaveLength(2);
+  expect(screen.getAllByText(/exceeds free weight by 0\.25 t/)).toHaveLength(2);
   expect(screen.queryByText(/t over/)).not.toBeInTheDocument();
   const add = screen.getByRole('button', { name: 'Add Small Laser' });
   expect(add).toHaveClass('border', 'bg-surface-raised', 'catalogAddHit');
@@ -335,7 +335,10 @@ it.each([
   [6, '6.0'],
   [7.5, '7.5'],
   [12, '12.0'],
-])('shows catalog tonnage %s with one decimal', (weight, expected) => {
+  [0.01, '0.01'],
+  [12.25, '12.25'],
+  [-0.001, '0.0'],
+])('shows catalog tonnage %s accurately without -0.0', (weight, expected) => {
   setup({ equipment: { ...laser, weight: Number(weight) } });
   const row = screen.getByTestId('equipment-catalog-row');
   expect(row.querySelector('[data-catalog-column="weight"]')).toHaveTextContent(

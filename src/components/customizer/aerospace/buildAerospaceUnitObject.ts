@@ -91,6 +91,9 @@ export function buildAerospaceUnitObject(
     ...buildRecordSheetUnitIdentity(input),
     battleValue: bv.breakdown.final,
     isConventional: input.unitType === UnitType.CONVENTIONAL_FIGHTER,
+    isFixedWingSupport:
+      input.unitType !== UnitType.SMALL_CRAFT &&
+      input.isFixedWingSupport === true,
     smallCraftMotionType:
       input.unitType === UnitType.SMALL_CRAFT
         ? (input.motionType ?? AerospaceMotionType.AERODYNE)

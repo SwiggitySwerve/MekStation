@@ -3,8 +3,12 @@
  * reasons (3.2-vd 4a-1, STEP-4-ACCEPTANCE required outcomes; mutants M05-M10, M13,
  * M14, M17). Each unit is opened by the real mapper, weighed by the bar's weight
  * owner and validated by the bar's own validation input. Java verdicts: the accepted
- * pinned reference (MegaMek 48fcb2f64). Hi-Scout Drone PathTrak, the 24th, is an
- * accepted interim false VALID (support fuel) until 4a-2.
+ * pinned reference (MegaMek 48fcb2f64). TestSupportVehicle.java:756-775,798-834,
+ * 1020-1025 and Tank.java:3068-3088 govern support fuel and transport controls.
+ * TestSupportVehicle.java:1055-1075,1291-1297,1618-1641 and Tank.java:2650-2662
+ * govern armor and slots.
+ * TestSupportVehicle.java:630-639 and TestEntity.java:1106-1135 derive the
+ * available points from the per-point mass rounded to the nearest kilogram.
  * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 import fs from 'node:fs';
@@ -40,7 +44,18 @@ const REQUIRED: ReadonlyArray<
   [
     'Air Car.json',
     [
-      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Support vehicles with ICE engine must allocate some weight for fuel.',
+      ],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Armor allocated (32) exceeds the 31 points its armor tonnage provides',
+      ],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Advanced armor requires the Armored Chassis Mod.',
+      ],
       ['VAL-VEHICLE-WEIGHT', 'Total weight (42.00t) exceeds tonnage (40t)'],
     ],
   ],
@@ -53,7 +68,7 @@ const REQUIRED: ReadonlyArray<
     [
       [
         'VAL-VEHICLE-SOURCE',
-        'Not enough item slots available! Using 1 slot(s) too many.',
+        'Not enough item slots available! Using 2 slot(s) too many.',
       ],
     ],
   ],
@@ -76,16 +91,26 @@ const REQUIRED: ReadonlyArray<
     [
       [
         'VAL-VEHICLE-SOURCE',
-        'Not enough item slots available! Using 3 slot(s) too many.',
+        'Not enough item slots available! Using 4 slot(s) too many.',
       ],
-      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Armor allocated (152) exceeds the 150 points its armor tonnage provides',
+      ],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Advanced armor requires the Armored Chassis Mod.',
+      ],
     ],
   ],
   [
     'Buffalo BFFL Drone Bomb.json',
     [
-      ['VAL-VEHICLE-SOURCE', 'Booby Trap has intro date of 3080'],
-      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Advanced armor requires the Armored Chassis Mod.',
+      ],
+      ['VAL-VEHICLE-WEIGHT', 'Total weight (102.50t) exceeds tonnage (100t)'],
     ],
   ],
   [
@@ -93,17 +118,18 @@ const REQUIRED: ReadonlyArray<
     [
       [
         'VAL-VEHICLE-SOURCE',
-        'Not enough item slots available! Using 9 slot(s) too many.',
+        'Not enough item slots available! Using 10 slot(s) too many.',
       ],
+      ['VAL-VEHICLE-WEIGHT', 'Total weight (80.50t) exceeds tonnage (80t)'],
     ],
   ],
   [
     'Estevez MBT.json',
-    [['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10']],
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (80.50t) exceeds tonnage (80t)']],
   ],
   [
     'Estevez MBT (Anti-Aircraft).json',
-    [['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10']],
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (80.50t) exceeds tonnage (80t)']],
   ],
   [
     'Fury Command Tank CX-17.json',
@@ -123,18 +149,29 @@ const REQUIRED: ReadonlyArray<
     ],
   ],
   [
+    // 3,075 kg including 65 kg fuel and 75 kg controls. Small support
+    // designs retain whole kilograms through the validation message.
+    'Hi-Scout Drone (PathTrak).json',
+    [
+      [
+        'VAL-VEHICLE-WEIGHT',
+        'Total weight (3,075 kg) exceeds tonnage (3,000 kg)',
+      ],
+    ],
+  ],
+  [
     'HMRV (Hazardous Materials Recovery Vehicle) Salvage Bed.json',
     [
-      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
+      [
+        'VAL-VEHICLE-SOURCE',
+        'Advanced armor requires the Armored Chassis Mod.',
+      ],
       ['VAL-VEHICLE-WEIGHT', 'Total weight (154.50t) exceeds tonnage (150t)'],
     ],
   ],
   [
     'J-37 Ordnance Transport.json',
-    [
-      ['VAL-VEHICLE-SOURCE', 'BAR rating must be between 1 and 10'],
-      ['VAL-VEHICLE-WEIGHT', 'Total weight (50.50t) exceeds tonnage (50t)'],
-    ],
+    [['VAL-VEHICLE-WEIGHT', 'Total weight (50.50t) exceeds tonnage (50t)']],
   ],
   ['Jeep.json', [['VAL-VEHICLE-SOURCE', '15 ICE has intro date of 2100']]],
   [
@@ -173,6 +210,7 @@ const REQUIRED: ReadonlyArray<
         'VAL-VEHICLE-SOURCE',
         'Armor allocated (64) exceeds the 0 points its armor tonnage provides',
       ],
+      ['VAL-VEHICLE-SOURCE', 'BAR 10 exceeds maximum for armor tech rating C.'],
     ],
   ],
 ];
@@ -193,28 +231,4 @@ it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
   expect(result.isComplete).toBe(true);
   expect(result.isValid).toBe(false);
   expect(result.errors.map((e) => [e.ruleId, e.message])).toEqual(reasons);
-});
-
-// Pinned interim: Java rejects PathTrak (support fuel), but the bar reads it VALID
-// until 4a-2 carries support fuel mass. 4a-2 flips this to INVALID with Java's reason.
-it('Hi-Scout Drone (PathTrak).json is the accepted interim false VALID until 4a-2', () => {
-  const state = mapToVehicleState(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(
-          process.cwd(),
-          'public/data/units/vehicles',
-          'Hi-Scout Drone (PathTrak).json',
-        ),
-        'utf8',
-      ),
-    ),
-  );
-  const result = validateStatusBarState(
-    state,
-    calculateWeightBreakdown(state, true),
-  );
-  expect(result.isComplete).toBe(true);
-  expect(result.isValid).toBe(true);
-  expect(result.errors).toEqual([]);
 });

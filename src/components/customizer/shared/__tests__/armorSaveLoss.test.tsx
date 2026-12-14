@@ -342,12 +342,14 @@ it('keeps Patchwork source identity and per-location types through save/reopen',
   expect(reopened.bvContext?.source.armor?.typeByLocation).toEqual(
     zeus.armor.typeByLocation,
   );
-  // The whole real round trip still moves BV: the reopened editor shows
-  // Standard armor and loses source cells. Root's isolated/data-splice evidence
-  // is cited by the owner.
-  expect(calculateUnitBV(saved, zeus.id).bv).not.toBe(
-    calculateUnitBV(zeus, zeus.id).bv,
-  );
+  // mm-data 50f7efef, Zeus X ZEU-X.mtf:44–55. MegaMek 48fcb2f64,
+  // BVCalculator.java:359–420,461–463,1489–1496. The editor's Standard
+  // fallback must not replace the Reactive limb values in the saved design.
+  for (const design of [zeus, saved]) {
+    const result = calculateUnitBV(design, zeus.id);
+    expect(result.breakdown?.armorBV).toBe(767.5);
+    expect(result.bv).toBe(2119);
+  }
 });
 
 it('updates the warning when the user selects a different supported armor type', async () => {
