@@ -201,6 +201,7 @@ export {
   type IIntentCommandTranslation,
   type IIntentRejection,
   type IIntentTranslation,
+  type IIntentTranslationAuthorityContext,
   type IStandIntentPayload,
   type IWithdrawIntentPayload,
   type IntentTranslationCommand,

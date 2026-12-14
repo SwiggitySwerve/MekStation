@@ -47,6 +47,7 @@ export interface IDeclareMovementPayload {
   readonly to: { readonly q: number; readonly r: number };
   readonly facing: number;
   readonly movementType: string;
+  readonly hullDownEntryAttempt?: boolean;
 }
 
 /**
@@ -264,12 +265,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function toMoveIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { unitId, to, facing, movementType } = payload;
+  const { unitId, to, facing, movementType, hullDownEntryAttempt } = payload;
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
   if (!isRecord(to)) return null;
   if (typeof to.q !== 'number' || typeof to.r !== 'number') return null;
   if (typeof facing !== 'number') return null;
   if (typeof movementType !== 'string' || movementType.length === 0) {
+    return null;
+  }
+  if (
+    hullDownEntryAttempt !== undefined &&
+    typeof hullDownEntryAttempt !== 'boolean'
+  ) {
     return null;
   }
   return {
@@ -280,6 +287,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     // range so a wrapped value (e.g. 6) still sends a valid envelope.
     facing: ((Math.trunc(facing) % 6) + 6) % 6,
     movementType,
+    ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   };
 }
 

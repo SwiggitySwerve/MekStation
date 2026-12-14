@@ -6,6 +6,7 @@ import type {
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 import type { RollCapture } from './RollCapture';
@@ -233,7 +234,11 @@ async function publishEvent(
 
   const state =
     meta !== null
-      ? withVisibilityAssignments(ctx.session.getSession().currentState, meta)
+      ? withVisibilityAssignments(
+          ctx.session.getSession().currentState,
+          meta,
+          ctx.session,
+        )
       : null;
   const audienceContext =
     state === null
@@ -400,15 +405,24 @@ async function resolveViewerForBroadcast(
   }
 }
 
-/** Copies match side assignments onto engine state for fog filtering. */
-function withVisibilityAssignments(
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
+export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,
+  session?: Pick<InteractiveSession, 'getGrid' | 'getSession'>,
 ): IGameState {
-  return {
-    ...state,
+  const grid =
+    typeof session?.getGrid === 'function' ? session.getGrid() : undefined;
+  const sessionOptionalRules =
+    typeof session?.getSession === 'function'
+      ? session.getSession()?.config?.optionalRules
+      : undefined;
+  const optionalRules = meta.config?.optionalRules ?? sessionOptionalRules;
+  return buildVisibilityState(state, {
     sideAssignments: meta.sideAssignments,
-  } as IGameState;
+    ...(grid !== undefined ? { grid } : {}),
+    ...(optionalRules !== undefined ? { optionalRules } : {}),
+  });
 }
 
 /**

@@ -170,6 +170,7 @@ export const MoveIntentSchema = z.object({
   to: z.object({ q: z.number().int(), r: z.number().int() }),
   facing: z.number().int().min(0).max(5),
   movementType: z.string().min(1),
+  hullDownEntryAttempt: z.boolean().optional(),
 });
 export type IMoveIntent = z.infer<typeof MoveIntentSchema>;
 

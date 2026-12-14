@@ -16,9 +16,18 @@ import {
   type IGameIntent,
   type IGameSession,
   type IGameUnit,
+  type IUnitStuckPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
+import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
+import {
+  advancePhase,
+  appendEvent,
+  createGameSession,
+  rollInitiative,
+  startGame,
+} from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import {
@@ -111,6 +120,9 @@ function fixtureSession(): IGameSession {
  * tests without spinning up the full advance-phase machinery.
  */
 function withPhase(session: IGameSession, phase: GamePhase): IGameSession {
+  if (phase === GamePhase.Movement) {
+    return advancePhase(rollInitiative(session, GameSide.Player, () => 6));
+  }
   return {
     ...session,
     currentState: {
@@ -199,20 +211,20 @@ function withStuckGuest(
   session: IGameSession,
   canUnstickByJumping: boolean,
 ): IGameSession {
-  return {
-    ...session,
-    currentState: {
-      ...session.currentState,
-      units: {
-        ...session.currentState.units,
-        'guest-0': {
-          ...session.currentState.units['guest-0'],
-          isStuck: true,
-          ...(canUnstickByJumping ? { canUnstickByJumping: true } : {}),
-        },
-      },
-    },
+  const baseEvent = createUnitStuckEvent(
+    session.id,
+    session.events.length,
+    session.currentState.turn,
+    session.currentState.phase,
+    'guest-0',
+    'Bogged down in swamp',
+    PSRTrigger.SwampBogDown,
+  );
+  const payload: IUnitStuckPayload = {
+    ...(baseEvent.payload as IUnitStuckPayload),
+    ...(canUnstickByJumping ? { canUnstickByJumping: true } : {}),
   };
+  return appendEvent(session, { ...baseEvent, payload });
 }
 
 function jumpAuthority(): IIntentTranslationAuthorityContext {
@@ -555,7 +567,13 @@ it('rejects an attack declared from outside the WeaponAttack phase', () => {
 });
 
 it('translates a guest-owned declareAttack in the WeaponAttack phase', () => {
-  const session = withPhase(fixtureSession(), GamePhase.WeaponAttack);
+  const base = withPhase(fixtureSession(), GamePhase.WeaponAttack);
+  const guestPos = base.currentState.units['guest-0'].position;
+  // Place host-0 3 hexes South of guest-0 (inside Medium Laser range 9, Front arc).
+  const session = withUnitState(base, 'host-0', {
+    ...base.currentState.units['host-0'],
+    position: { q: guestPos.q, r: guestPos.r + 3 },
+  });
   const intent = buildDeclareAttackIntent(GUEST_PEER, {
     attackerId: 'guest-0',
     targetId: 'host-0',

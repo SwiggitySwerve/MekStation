@@ -27,6 +27,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 import type { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
@@ -572,7 +573,7 @@ async function getReplayEventsForPlayer(
     }
     // A fresh wrapper per event, as before: the visibility cache keys on
     // state identity, so its hits stay exactly what they were.
-    const state = withVisibilityAssignments(derived, meta);
+    const state = withVisibilityAssignments(derived, meta, ctx.session);
     const filtered = spectator
       ? filterEventForSpectator(event, state, {
           config: meta.config,
@@ -595,7 +596,11 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     return createMatchWireSealedChoiceAudienceContext(
       ctx.session.getSession().events,
-      withVisibilityAssignments(ctx.session.getSession().currentState, meta),
+      withVisibilityAssignments(
+        ctx.session.getSession().currentState,
+        meta,
+        ctx.session,
+      ),
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
     );
@@ -604,12 +609,21 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
-function withVisibilityAssignments(
+export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,
+  session?: Pick<InteractiveSession, 'getGrid' | 'getSession'>,
 ): IGameState {
-  return {
-    ...state,
+  const grid =
+    typeof session?.getGrid === 'function' ? session.getGrid() : undefined;
+  const sessionOptionalRules =
+    typeof session?.getSession === 'function'
+      ? session.getSession()?.config?.optionalRules
+      : undefined;
+  const optionalRules = meta.config?.optionalRules ?? sessionOptionalRules;
+  return buildVisibilityState(state, {
     sideAssignments: meta.sideAssignments,
-  } as IGameState;
+    ...(grid !== undefined ? { grid } : {}),
+    ...(optionalRules !== undefined ? { optionalRules } : {}),
+  });
 }

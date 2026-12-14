@@ -8,26 +8,27 @@ import { createMocks } from 'node-mocks-http';
 import type { IUnitMetadata } from '@/types/unit/BattleMechInterfaces';
 
 import handler from '@/pages/api/catalog';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 interface ApiResponse {
   success: boolean;
-  data?: IUnitMetadata[];
+  data?: Array<IUnitMetadata & { bv?: number }>;
   error?: string;
   count?: number;
 }
 
-// Mock the canonical unit service
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const _mock_canonicalUnitService = {
-    getIndex: jest.fn(),
+// Mock the server Node canonical unit service
+jest.mock('@/services/units/NodeCanonicalUnitService', () => {
+  const _mock_nodeCanonicalUnitService = {
+    getIndexWithBV: jest.fn(),
   };
   return {
-    getCanonicalUnitService: () => _mock_canonicalUnitService,
+    getNodeCanonicalUnitService: () => _mock_nodeCanonicalUnitService,
   };
 });
 
-const mockGetIndex = getCanonicalUnitService().getIndex as jest.Mock;
+const mockGetIndexWithBV = getNodeCanonicalUnitService()
+  .getIndexWithBV as jest.Mock;
 
 describe('/api/catalog', () => {
   beforeEach(() => {
@@ -65,15 +66,22 @@ describe('/api/catalog', () => {
   describe('GET full catalog', () => {
     it('should return full unit index', async () => {
       const mockIndex = [
-        { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
+        {
+          id: '1',
+          name: 'Atlas AS7-D',
+          chassis: 'Atlas',
+          variant: 'AS7-D',
+          bv: 1897,
+        },
         {
           id: '2',
           name: 'Locust LCT-1V',
           chassis: 'Locust',
           variant: 'LCT-1V',
+          bv: 0,
         },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -83,6 +91,9 @@ describe('/api/catalog', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndexWithBV).toHaveBeenCalledWith({
+        family: 'battlemechs',
+      });
       const data = JSON.parse(res._getData() as string) as {
         success: boolean;
         data: unknown[];
@@ -91,6 +102,34 @@ describe('/api/catalog', () => {
       expect(data.success).toBe(true);
       expect(data.data).toEqual(mockIndex);
       expect(data.count).toBe(2);
+    });
+
+    it('should return BV-enriched index for non-mech families', async () => {
+      const mockIndex = [
+        {
+          id: 'ac-2-carrier',
+          family: 'vehicles',
+          name: 'AC/2 Carrier ',
+          chassis: 'AC/2 Carrier',
+          variant: '',
+          bv: 416,
+        },
+      ];
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { family: 'vehicles' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndexWithBV).toHaveBeenCalledWith({ family: 'vehicles' });
+      const data = JSON.parse(res._getData() as string) as ApiResponse;
+      expect(data.success).toBe(true);
+      expect(data.data).toEqual(mockIndex);
+      expect(data.count).toBe(1);
     });
   });
 
@@ -111,7 +150,7 @@ describe('/api/catalog', () => {
           variant: 'MAD-3R',
         },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -130,7 +169,7 @@ describe('/api/catalog', () => {
       const mockIndex = [
         { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -154,7 +193,7 @@ describe('/api/catalog', () => {
           variant: 'MAD-3R',
         },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -177,7 +216,7 @@ describe('/api/catalog', () => {
           variant: 'MAD-3R',
         },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -195,7 +234,7 @@ describe('/api/catalog', () => {
       const mockIndex = [
         { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
       ];
-      mockGetIndex.mockResolvedValue(mockIndex);
+      mockGetIndexWithBV.mockResolvedValue(mockIndex);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -212,7 +251,7 @@ describe('/api/catalog', () => {
 
   describe('Error handling', () => {
     it('should return 500 on service error', async () => {
-      mockGetIndex.mockRejectedValue(new Error('Service unavailable'));
+      mockGetIndexWithBV.mockRejectedValue(new Error('Service unavailable'));
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -228,7 +267,7 @@ describe('/api/catalog', () => {
     });
 
     it('should handle non-Error exceptions', async () => {
-      mockGetIndex.mockRejectedValue('Unknown error');
+      mockGetIndexWithBV.mockRejectedValue('Unknown error');
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',

@@ -4,6 +4,7 @@
  * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/multiplayer-server/spec.md
  * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
+import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,11 +17,17 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
+import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import {
+  getNodeCanonicalUnitService,
+  resetNodeCanonicalUnitService,
+} from '@/services/units/NodeCanonicalUnitService';
 import { SeededD6Roller } from '@/simulation/core';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -45,7 +52,10 @@ import {
 } from '../matchUnitBootstrap';
 import { RollCapture } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import { rebuildHostFromActivatedBranch } from '../ServerMatchHostRewindRebuild';
+import {
+  rebuildHostFromActivatedBranch,
+  tryFoldActivatedRewindBranch,
+} from '../ServerMatchHostRewindRebuild';
 
 const ID = 'recovery2-live-rewind',
   AT = '2026-10-18T00:00:00.000Z';
@@ -77,6 +87,7 @@ afterEach(async () => {
   jest.restoreAllMocks();
   global.fetch = realFetch;
   resetCanonicalUnitService();
+  resetNodeCanonicalUnitService();
   _setCombatJournalAuthorityModeForTests(null);
   store.close();
   resetSQLiteService();
@@ -376,4 +387,125 @@ it('captures crypto dice after live rewind across intents and replays durable ro
       expect.objectContaining({ id, type, payload }),
     );
   expect(crypto.mock.calls.length).toBe(calls);
+});
+
+describe('rewind rebuild of a co-op bound built-in', () => {
+  const UNIT = 'player-1-atlas-as7-d',
+    CAMPAIGN = 'rewind-campaign';
+
+  /** Assign the Atlas, record it on the match, then drop it from the catalog. */
+  async function boundFixture(tamperCopy: boolean) {
+    const fixture = await committedFixture();
+    const db = getSQLiteService().getDatabase();
+    const catalog = getNodeCanonicalUnitService();
+    const atlas = catalog.getByIdSync('atlas-as7-d');
+    if (!atlas) throw new Error('Atlas missing from the catalog');
+    const assign = (data: unknown) =>
+      writeCampaignUnitConstruction(db, {
+        campaignId: CAMPAIGN,
+        unitId: UNIT,
+        unitRef: 'atlas-as7-d',
+        unitSource: 'canonical',
+        data: JSON.stringify(data),
+      });
+    const unit = {
+      unitId: UNIT,
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical' as const,
+    };
+    assign(atlas);
+    const bound = readAssignedDesign(CAMPAIGN, unit);
+    if (bound.kind !== 'bound') throw new Error('Assignment not bound');
+    if (tamperCopy) {
+      for (const table of [
+        'campaign_unit_construction',
+        'campaign_unit_assignment',
+      ])
+        db.prepare(`DELETE FROM ${table} WHERE campaign_id = ?`).run(CAMPAIGN);
+      assign({ ...atlas, tonnage: 95 });
+    }
+    const matches = new Database(path.join(dir, 'matches.db'));
+    try {
+      const row = matches
+        .prepare('SELECT meta_json FROM mp_matches WHERE match_id = ?')
+        .get(ID) as { meta_json: string };
+      const coopMission: IMatchMeta['coopMission'] = {
+        campaignId: CAMPAIGN,
+        sessionId: 'rewind-session',
+        missionId: 'rewind-mission',
+        acceptedHead: { branchId: 'main', revision: 1, effectiveGeneration: 1 },
+        requestFingerprint: 'rewind-fixture',
+        assignedCatalogUnits: [
+          { sessionUnitId: UNIT, unit, digest: bound.digest },
+        ],
+      };
+      matches
+        .prepare('UPDATE mp_matches SET meta_json = ? WHERE match_id = ?')
+        .run(JSON.stringify({ ...JSON.parse(row.meta_json), coopMission }), ID);
+    } finally {
+      matches.close();
+    }
+    const read = catalog.getByIdSync;
+    jest
+      .spyOn(catalog, 'getByIdSync')
+      .mockImplementation((id, options) =>
+        id === 'atlas-as7-d' ? null : read(id, options),
+      );
+    return fixture;
+  }
+
+  function rebuildHost(replaced: InteractiveSession[]): IRewindRebuildHost {
+    return {
+      d6: () => 1,
+      matchId: ID,
+      store,
+      journalRandomSeed: 4242,
+      journalDiceSeed: 7,
+      nowIso: () => AT,
+      replaceSession: (session) => {
+        replaced.push(session);
+      },
+      setServedBranchId: () => {},
+      reseedDice: () => {},
+      resetIntentWindow: () => {},
+      resetBroadcastCursor: () => {},
+      setRewindReplayCeiling: () => {},
+      discardViewerDeliveries: () => {},
+      markViewersForResync: () => {},
+      replayToAttachedViewers: async () => {},
+    };
+  }
+
+  it('keeps the store tail when a restart cannot verify the assigned copy', async () => {
+    await boundFixture(true);
+    const before = await store.getEvents(ID);
+    await expect(tryFoldActivatedRewindBranch(store, ID)).rejects.toThrow(
+      /missing or changed/,
+    );
+    expect(await store.getEvents(ID)).toEqual(before);
+  });
+
+  it.each([false, true])(
+    'rebuilds from the assigned copy after the catalog drops it, refusing a changed copy (changed=%s)',
+    async (tamperCopy) => {
+      const { targetRevision, result } = await boundFixture(tamperCopy);
+      const before = await store.getEvents(ID);
+      const replaced: InteractiveSession[] = [];
+      const rebuild = rebuildHostFromActivatedBranch(rebuildHost(replaced), {
+        branchId: result.activatedBranchId,
+        effectiveRevision: targetRevision,
+        effectiveGeneration: result.effectiveGeneration,
+      });
+      if (tamperCopy) {
+        await expect(rebuild).rejects.toThrow(/missing or changed/);
+        expect(replaced).toHaveLength(0);
+        expect(await store.getEvents(ID)).toEqual(before);
+        return;
+      }
+      await rebuild;
+      expect(replaced).toHaveLength(1);
+      expect(replaced[0].getMovementCapability(UNIT)).not.toBeNull();
+      expect(replaced[0].getUnitWeapons(UNIT).length).toBeGreaterThan(0);
+    },
+  );
 });
