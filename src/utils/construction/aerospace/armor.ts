@@ -9,13 +9,18 @@
  */
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
-import armorCodes from '@/types/formats/blk-armor-codes.json';
+import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
-  ceilToHalfTon,
   floorToHalfTon,
   ceilComponentTons,
+  isValidWeight,
 } from '@/utils/physical/weightUtils';
+
+import {
+  resolveSmallCraftArmor,
+  resolveSmallCraftArmorTag,
+} from './aerospaceArmorIdentity';
 
 export type AdvancedAerospaceKind = 'warship' | 'spaceStation' | 'jumpShip';
 
@@ -246,13 +251,13 @@ export function aerospaceArmorTonnageForPoints(
   profile: IAerospaceArmorProfile,
   points: number,
 ): number {
+  if (!isValidWeight(points)) return Number.NaN;
   const raw =
     profile.primitiveFactor === 1
       ? points
       : Math.ceil(points / profile.primitiveFactor);
-  return roundArmorNextHalfTon(
-    Math.max(0, raw - profile.bonusPoints) / profile.pointsPerTon,
-  );
+  const net = Math.max(0, raw - profile.bonusPoints);
+  return net === 0 ? 0 : roundArmorNextHalfTon(net / profile.pointsPerTon);
 }
 
 export interface IAerospacePatchworkLocation {
@@ -262,8 +267,10 @@ export interface IAerospacePatchworkLocation {
 }
 
 /**
- * TestEntity.getWeightAllocatedArmor (L605-615) for patchwork AeroSpaceFighter.
- * Sums unrounded location tonnages then applies ceilMaxHalf (HALF_TON).
+ * Entity.getArmorWeight (L13145-13152) and TestEntity.getWeightAllocatedArmor
+ * (L605-615) for patchwork AeroSpaceFighter. Sums unrounded location tonnages
+ * then applies RoundWeight.NEXT_HALF_TON (RoundWeight.java:56,119-121) so
+ * sub-gram binary64 sum noise does not add a phantom +0.5 t.
  */
 export function aerospacePatchworkArmorWeight(
   locations: readonly IAerospacePatchworkLocation[],
@@ -275,7 +282,10 @@ export function aerospacePatchworkArmorWeight(
     if (mult === undefined) return undefined;
     total += loc.points / (BASE_FIGHTER_POINTS_PER_TON * mult);
   }
-  return ceilToHalfTon(total);
+  if (!Number.isFinite(total)) return undefined;
+  if (total === 0) return 0;
+  const rounded = roundArmorNextHalfTon(total);
+  return Number.isFinite(rounded) ? rounded : undefined;
 }
 
 export interface IAerospaceArmorResult {
@@ -311,39 +321,30 @@ export interface ISmallCraftArmorFacts {
   readonly techBase: TechBase;
   readonly armorType: ArmorTypeEnum;
   readonly smallCraftArmorType?: string;
+  readonly smallCraftArmorTechBase?: TechBase;
 }
 
 function smallCraftProfile(
   facts: ISmallCraftArmorFacts,
 ): IAerospaceArmorProfile {
-  const aliases: Partial<Record<ArmorTypeEnum, number>> = {
-    [ArmorTypeEnum.STANDARD]: 0,
-    [ArmorTypeEnum.FERRO_FIBROUS_IS]: 19,
-    [ArmorTypeEnum.FERRO_FIBROUS_CLAN]: 19,
-    [ArmorTypeEnum.LIGHT_FERRO]: 21,
-    [ArmorTypeEnum.HEAVY_FERRO]: 20,
-  };
   const native = facts.smallCraftArmorType;
-  const nativeCode = native
-    ? Number(Object.entries(armorCodes).find(([, tag]) => tag === native)?.[0])
-    : undefined;
-  // Older saved small craft use the shared fighter armor tags.
-  const legacy =
-    native === undefined ||
-    [1, 5, 6].includes(nativeCode ?? -1) ||
-    native === 'FERRO_FIBROUS_CLAN' ||
-    native === 'FERRO_FIBROUS_IS';
-  const armorCode = legacy ? aliases[facts.armorType] : nativeCode;
-  // Component armor technology is absent from current catalog/editor facts (O3/F4).
+  // A named but unsupported material must stay unavailable.
+  const projection = native
+    ? resolveSmallCraftArmorTag(
+        native,
+        facts.armorType,
+        facts.smallCraftArmorTechBase,
+      )
+    : resolveSmallCraftArmor(facts.armorType, undefined);
   const clan =
-    !legacy || facts.armorType === ArmorTypeEnum.STANDARD
+    projection?.techLevel === undefined
       ? facts.techBase === TechBase.CLAN
-      : facts.armorType === ArmorTypeEnum.FERRO_FIBROUS_CLAN;
+      : isClanTechLevel(projection.techLevel);
   const profile =
-    armorCode === undefined
+    projection === undefined
       ? undefined
       : aerospaceArmorProfile({
-          armorCode,
+          armorCode: projection.code,
           clan,
           tonnage: facts.tonnage,
           structuralIntegrity: facts.structuralIntegrity,

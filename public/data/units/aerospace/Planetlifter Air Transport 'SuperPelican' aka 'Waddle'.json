@@ -4,6 +4,7 @@
   "model": "'SuperPelican' aka 'Waddle'",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "STANDARD",
   "era": "STAR_LEAGUE",

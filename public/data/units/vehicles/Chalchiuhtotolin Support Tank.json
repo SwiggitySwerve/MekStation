@@ -3,6 +3,9 @@
   "chassis": "Chalchiuhtotolin Support Tank",
   "model": "",
   "unitType": "Vehicle",
+  "componentTechBases": {
+    "armor": "INNER_SPHERE"
+  },
   "techBase": "CLAN",
   "rulesLevel": "STANDARD",
   "era": "DARK_AGE",

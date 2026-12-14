@@ -1,13 +1,3 @@
-/**
- * The `armor` section of mtf-component-vocabulary.json is the one owner of armor
- * identity (tag, enum member, export family, MTF names). This file proves every
- * other place that names an armor type either derives from it or equals it, so
- * a change to one without the other fails here. The Python half is
- * scripts/__tests__/test_armor_identity_owner.py. Both read only repository
- * files, so both run in CI.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
- */
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
 import { ARMOR_EXPORT_FAMILIES } from '@/services/conversion/MTFArmorClassification';
 import { getMTFArmorIdentities } from '@/services/conversion/MTFVocabulary';
@@ -29,6 +19,17 @@ import {
 import { BATTLEMECH_ARMOR_TYPES } from '@/types/contracts/CustomCombatSnapshot';
 import { TechBase } from '@/types/enums/TechBase';
 import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
+/**
+ * The `armor` section of mtf-component-vocabulary.json is the one owner of armor
+ * identity (tag, enum member, export family, MTF names). This file proves every
+ * other place that names an armor type either derives from it or equals it, so
+ * a change to one without the other fails here. The Python half is
+ * scripts/__tests__/test_armor_identity_owner.py. Both read only repository
+ * files, so both run in CI.
+ *
+ * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
+ */
+import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';
 
 import schema from '../../../../public/data/equipment/_schema/unit-schema.json';
@@ -298,6 +299,26 @@ describe('the BV armor mapper agrees with pinned Java on every mech armor tag', 
     ANTI_PENETRATIVE_ABLATION: 1.2,
     HEAT_DISSIPATING: 1.1,
   };
+
+  it('prices the saved tag, editor enum and emitted MTF name without a pre-normalization step', () => {
+    const differences = mechRows.flatMap((row) => {
+      const expected = JAVA_BV_MULTIPLIER[row.tag] ?? 1.0;
+      const editor = row.enum
+        ? ArmorTypeEnum[row.enum as keyof typeof ArmorTypeEnum]
+        : undefined;
+      return [row.tag, editor, row.mtf?.write].flatMap((spelling) => {
+        if (!spelling) return [];
+        const value = getArmorBVMultiplier(spelling);
+        const native = getNativeArmorBVMultiplier(spelling);
+        return value === expected && native === expected
+          ? []
+          : [{ spelling, value, native, expected }];
+      });
+    });
+    expect(differences).toEqual([]);
+    expect(getArmorBVMultiplier('Unidentified Reflective (Clan)')).toBe(1);
+    expect(getArmorBVMultiplier('not-reactive')).toBe(1);
+  });
 
   it('gives each MTF:mech tag the Java multiplier (1.0 for every type Java does not list)', () => {
     const wrong = mechRows

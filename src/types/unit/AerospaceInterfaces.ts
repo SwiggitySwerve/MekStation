@@ -213,6 +213,9 @@ export interface IConventionalFighter extends IAerospaceUnit {
   /** Fixed-Wing Support source (uses support vehicle weight class and SI rules). */
   readonly isFixedWingSupport?: boolean;
 
+  /** Support BV dispatch for large fixed-wing support craft. Use isFixedWingSupport for construction. */
+  readonly isSupportVehicle?: boolean;
+
   /** Cockpit type */
   readonly cockpitType: AerospaceCockpitType;
 
@@ -282,6 +285,14 @@ export interface ISmallCraft extends IAerospaceUnit {
 
   /** Life boats */
   readonly lifeBoats: number;
+
+  /**
+   * Optional explicit paid armor mass in tons (`BLKSmallCraftFile.java:200-204`,
+   * `BLKFile.java:1371-1373`, `Entity.java:17131-17137`). Present when parsed
+   * from a native BLK with an explicit `<armorWeight>` tag or set explicitly on
+   * an edited/constructed `ISmallCraft` (including `0`); omitted otherwise.
+   */
+  readonly armorTonnage?: number;
 }
 
 // ============================================================================
@@ -304,11 +315,16 @@ export function isConventionalFighter(unit: {
   return unit.unitType === UnitType.CONVENTIONAL_FIGHTER;
 }
 
-/**
- * Check if unit is a small craft
- */
+/** Exact combat and construction identity. A DropShip is a separate unit type. */
+export function hasSmallCraftUnitType(unit: {
+  readonly unitType?: string;
+}): boolean {
+  return unit.unitType === UnitType.SMALL_CRAFT;
+}
+
+/** Narrow a typed construction record to a Small Craft. */
 export function isSmallCraft(unit: {
   unitType: UnitType;
 }): unit is ISmallCraft {
-  return unit.unitType === UnitType.SMALL_CRAFT;
+  return hasSmallCraftUnitType(unit);
 }

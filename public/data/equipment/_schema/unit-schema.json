@@ -224,7 +224,13 @@
           "type": "integer",
           "minimum": 2,
           "maximum": 10,
-          "description": "Support vehicle BAR rating when armor type is BAR"
+          "description": "Explicit uniform support vehicle protection rating, independent of the armor material"
+        },
+        "barMaterialRating": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10,
+          "description": "Installed BAR material when its rating differs from the explicit protection or protection is absent. Legacy BAR armor uses barRating for both."
         },
         "allocation": {
           "type": "object",
@@ -305,9 +311,66 @@
           "type": "integer",
           "minimum": 0,
           "description": "Battle armor points per trooper"
+        },
+        "paidTonnage": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional editor paid armor tonnage (finite nonnegative tons, no default) for portable uniform BattleMech, fighter, and Small Craft saves (MegaMek 48fcb2f64 TestEntity.java:584-586,1020; TestAero.java:1108; TestSmallCraft.java:844; BLKFile.java:1371-1373; BLKSmallCraftFile.java:200-204). Distinct from allocated armor points; absent when omitted and invalid on patchwork or out-of-scope families."
         }
       },
       "allOf": [
+        {
+          "title": "armor.paidTonnage is not valid on patchwork armor",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": { "not": { "const": "PATCHWORK" } },
+                "typeByLocation": false,
+                "typeByArc": false,
+                "techBaseByLocation": false
+              }
+            },
+            {
+              "type": "object",
+              "properties": { "paidTonnage": false }
+            }
+          ]
+        },
+        {
+          "title": "armor.paidTonnage is only valid on uniform BattleMech allocation or fighter/Small Craft byArc armor",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": { "not": { "const": "BAR" } },
+                "byLocation": false,
+                "perTrooper": false,
+                "barRating": false,
+                "barMaterialRating": false,
+                "barRatingByLocation": false
+              }
+            },
+            {
+              "type": "object",
+              "properties": { "paidTonnage": false }
+            }
+          ]
+        },
+        {
+          "title": "armor.barMaterialRating is only valid when armor.type is BAR",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["type"],
+              "properties": { "type": { "const": "BAR" } }
+            },
+            {
+              "type": "object",
+              "properties": { "barMaterialRating": false }
+            }
+          ]
+        },
         {
           "title": "armor.techBaseByLocation is only valid when armor.type is PATCHWORK",
           "anyOf": [
@@ -886,6 +949,10 @@
       },
       "additionalProperties": false
     },
+    "riscHeatSinkOverrideKit": {
+      "type": "boolean",
+      "description": "BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64 MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625). Optional top-level flag emitted only when true; absence means no kit and is never defaulted to false."
+    },
     "movement": {
       "type": "object",
       "required": [],
@@ -1094,6 +1161,7 @@
     },
     "fuelType": { "type": "string", "minLength": 1 },
     "isTrailer": { "type": "boolean" },
+    "hasNoControlSystems": { "type": "boolean" },
     "clanEngine": { "type": "boolean" },
     "structuralTechRating": { "type": "integer", "minimum": 0, "maximum": 5 },
     "engineTechRating": { "type": "integer", "minimum": 0, "maximum": 5 },
@@ -1188,7 +1256,8 @@
           "properties": {
             "type": { "$ref": "#/$defs/standardArmorType" },
             "perTrooper": false,
-            "sourceTechLevel": false
+            "sourceTechLevel": false,
+            "paidTonnage": false
           }
         },
         "equipment": {
@@ -1214,7 +1283,11 @@
         "unitType": { "$ref": "#/$defs/capitalUnitType" },
         "armor": {
           "type": "object",
-          "properties": { "perTrooper": false, "sourceTechLevel": false }
+          "properties": {
+            "perTrooper": false,
+            "sourceTechLevel": false,
+            "paidTonnage": false
+          }
         },
         "equipment": {
           "type": "array",
@@ -1249,6 +1322,10 @@
       "required": ["unitType"],
       "properties": {
         "unitType": { "$ref": "#/$defs/battleArmorUnitType" },
+        "armor": {
+          "type": "object",
+          "properties": { "paidTonnage": false }
+        },
         "tonnage": { "type": "number", "maximum": 250 },
         "weightClass": { "type": "string" },
         "chassisType": { "type": "string", "enum": ["BIPED", "QUAD"] },
@@ -1291,7 +1368,8 @@
           "properties": {
             "type": { "$ref": "#/$defs/standardArmorType" },
             "perTrooper": false,
-            "sourceTechLevel": false
+            "sourceTechLevel": false,
+            "paidTonnage": false
           }
         },
         "equipment": {
@@ -1385,7 +1463,8 @@
           "type": "object",
           "properties": {
             "type": { "$ref": "#/$defs/standardArmorType" },
-            "perTrooper": false
+            "perTrooper": false,
+            "paidTonnage": false
           }
         },
         "equipment": {

@@ -4,6 +4,7 @@
   "model": "Kaiseradler (Imperial Eagle)",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "INTRODUCTORY",
   "era": "SUCCESSION_WARS",

@@ -133,6 +133,51 @@ const unionBranches2 = once(() => [z.string(), z.null()]);
 const schemaClauses1 = once((): [z.ZodType, string][] => [
   [
     z.union([
+      z.object({
+        type: z
+          .any()
+          .refine(
+            (value) => !safeParseIssues(z.literal('PATCHWORK'), value).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+        typeByLocation: z.never().optional(),
+        typeByArc: z.never().optional(),
+        techBaseByLocation: z.never().optional(),
+      }),
+      z.object({ paidTonnage: z.never().optional() }),
+    ]),
+    'armor.paidTonnage is not valid on patchwork armor',
+  ],
+  [
+    z.union([
+      z.object({
+        type: z
+          .any()
+          .refine(
+            (value) => !safeParseIssues(z.literal('BAR'), value).success,
+            'Invalid input: Should NOT be valid against schema',
+          )
+          .optional(),
+        byLocation: z.never().optional(),
+        perTrooper: z.never().optional(),
+        barRating: z.never().optional(),
+        barMaterialRating: z.never().optional(),
+        barRatingByLocation: z.never().optional(),
+      }),
+      z.object({ paidTonnage: z.never().optional() }),
+    ]),
+    'armor.paidTonnage is only valid on uniform BattleMech allocation or fighter/Small Craft byArc armor',
+  ],
+  [
+    z.union([
+      z.object({ type: z.literal('BAR') }),
+      z.object({ barMaterialRating: z.never().optional() }),
+    ]),
+    'armor.barMaterialRating is only valid when armor.type is BAR',
+  ],
+  [
+    z.union([
       z.object({ type: z.literal('PATCHWORK') }),
       z.object({ techBaseByLocation: z.never().optional() }),
     ]),
@@ -539,7 +584,18 @@ export const UnitContract = z
               .int()
               .gte(2)
               .lte(10)
-              .describe('Support vehicle BAR rating when armor type is BAR')
+              .describe(
+                'Explicit uniform support vehicle protection rating, independent of the armor material',
+              )
+              .optional(),
+            barMaterialRating: z
+              .number()
+              .int()
+              .gte(2)
+              .lte(10)
+              .describe(
+                'Installed BAR material when its rating differs from the explicit protection or protection is absent. Legacy BAR armor uses barRating for both.',
+              )
               .optional(),
             allocation: z
               .record(
@@ -618,6 +674,13 @@ export const UnitContract = z
               )
               .optional(),
             perTrooper: z.never().optional(),
+            paidTonnage: z
+              .number()
+              .gte(0)
+              .describe(
+                'Optional editor paid armor tonnage (finite nonnegative tons, no default) for portable uniform BattleMech, fighter, and Small Craft saves (MegaMek 48fcb2f64 TestEntity.java:584-586,1020; TestAero.java:1108; TestSmallCraft.java:844; BLKFile.java:1371-1373; BLKSmallCraftFile.java:200-204). Distinct from allocated armor points; absent when omitted and invalid on patchwork or out-of-scope families.',
+              )
+              .optional(),
           })
           .strict()
           .and(
@@ -692,6 +755,12 @@ export const UnitContract = z
               .describe('Total number of heat sinks'),
           })
           .strict(),
+        riscHeatSinkOverrideKit: z
+          .boolean()
+          .describe(
+            'BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64 MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625). Optional top-level flag emitted only when true; absence means no kit and is never defaulted to false.',
+          )
+          .optional(),
         movement: z
           .object({
             walk: z.number().int().gte(0).describe('Walking MP'),
@@ -884,6 +953,7 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
         engineTechRating: z.number().int().gte(0).lte(5).optional(),
@@ -1096,7 +1166,18 @@ export const UnitContract = z
               .int()
               .gte(2)
               .lte(10)
-              .describe('Support vehicle BAR rating when armor type is BAR')
+              .describe(
+                'Explicit uniform support vehicle protection rating, independent of the armor material',
+              )
+              .optional(),
+            barMaterialRating: z
+              .number()
+              .int()
+              .gte(2)
+              .lte(10)
+              .describe(
+                'Installed BAR material when its rating differs from the explicit protection or protection is absent. Legacy BAR armor uses barRating for both.',
+              )
               .optional(),
             allocation: z
               .record(
@@ -1180,6 +1261,13 @@ export const UnitContract = z
               .gte(0)
               .describe('Battle armor points per trooper')
               .optional(),
+            paidTonnage: z
+              .number()
+              .gte(0)
+              .describe(
+                'Optional editor paid armor tonnage (finite nonnegative tons, no default) for portable uniform BattleMech, fighter, and Small Craft saves (MegaMek 48fcb2f64 TestEntity.java:584-586,1020; TestAero.java:1108; TestSmallCraft.java:844; BLKFile.java:1371-1373; BLKSmallCraftFile.java:200-204). Distinct from allocated armor points; absent when omitted and invalid on patchwork or out-of-scope families.',
+              )
+              .optional(),
           })
           .strict()
           .and(
@@ -1255,6 +1343,12 @@ export const UnitContract = z
               .describe('Total number of heat sinks'),
           })
           .strict()
+          .optional(),
+        riscHeatSinkOverrideKit: z
+          .boolean()
+          .describe(
+            'BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64 MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625). Optional top-level flag emitted only when true; absence means no kit and is never defaulted to false.',
+          )
           .optional(),
         movement: z
           .object({
@@ -1451,6 +1545,7 @@ export const UnitContract = z
           .optional(),
         fuelType: z.string().min(1).optional(),
         isTrailer: z.boolean().optional(),
+        hasNoControlSystems: z.boolean().optional(),
         clanEngine: z.boolean().optional(),
         structuralTechRating: z.number().int().gte(0).lte(5).optional(),
         engineTechRating: z.number().int().gte(0).lte(5).optional(),
@@ -1548,6 +1643,7 @@ export const UnitContract = z
                 type: SchemaDef_standardArmorType.optional(),
                 perTrooper: z.never().optional(),
                 sourceTechLevel: z.never().optional(),
+                paidTonnage: z.never().optional(),
               })
               .optional(),
             equipment: z
@@ -1570,6 +1666,7 @@ export const UnitContract = z
               .object({
                 perTrooper: z.never().optional(),
                 sourceTechLevel: z.never().optional(),
+                paidTonnage: z.never().optional(),
               })
               .optional(),
             equipment: z
@@ -1597,6 +1694,7 @@ export const UnitContract = z
           }),
           z.object({
             unitType: SchemaDef_battleArmorUnitType,
+            armor: z.object({ paidTonnage: z.never().optional() }).optional(),
             tonnage: z.number().lte(250).optional(),
             weightClass: z.string().optional(),
             chassisType: z.enum(['BIPED', 'QUAD']).optional(),
@@ -1634,6 +1732,7 @@ export const UnitContract = z
                 type: SchemaDef_standardArmorType.optional(),
                 perTrooper: z.never().optional(),
                 sourceTechLevel: z.never().optional(),
+                paidTonnage: z.never().optional(),
               })
               .optional(),
             equipment: z
@@ -1696,6 +1795,7 @@ export const UnitContract = z
               .object({
                 type: SchemaDef_standardArmorType.optional(),
                 perTrooper: z.never().optional(),
+                paidTonnage: z.never().optional(),
               })
               .optional(),
             equipment: z

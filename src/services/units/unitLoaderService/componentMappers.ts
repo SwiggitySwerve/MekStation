@@ -8,6 +8,7 @@
 
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 
 import {
   IArmorAllocation,
@@ -31,12 +32,14 @@ import {
 } from '@/types/construction/InternalStructureType';
 import {
   TechBaseMode,
+  type IUnitTechBaseIdentity,
   resolveUnitChassisTechBase,
   pickUnitTechBaseIdentity,
 } from '@/types/construction/TechBaseConfiguration';
-import { RulesLevel } from '@/types/enums/RulesLevel';
+import { RULES_LEVEL_TAGS, RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
+import { getEraForYear } from '@/types/temporal/Era';
 
 type RawArmorValue = number | { front: number; rear: number };
 type RearArmorField = 'centerTorsoRear' | 'leftTorsoRear' | 'rightTorsoRear';
@@ -298,11 +301,39 @@ export function resolveDefinitionComponentTechBase(
     : mapTechBase(techBase);
 }
 
-/** An armor tag whose Inner Sphere and Clan resolutions differ: its side changes the weight. */
+/**
+ * BLKFile.java:501-525,1950-1958 and ArmorType.java:96-101,834-849,895-915
+ * (MegaMek 48fcb2f64). Uniform BLK codes 2 and 3 carry their side in the
+ * level. Explicit editor tags keep their side even on an opposite chassis.
+ * MTF source spellings continue to use their own vocabulary.
+ */
+export function resolveBlkArmorIdentity(
+  tag: string,
+  armorTechBase: TechBase,
+): ArmorTypeEnum | undefined {
+  switch (tag.trim().toUpperCase()) {
+    case 'REACTIVE':
+      return armorTechBase === TechBase.CLAN
+        ? ArmorTypeEnum.REACTIVE_CLAN
+        : ArmorTypeEnum.REACTIVE;
+    case 'REACTIVE_CLAN':
+      return ArmorTypeEnum.REACTIVE_CLAN;
+    case 'REFLECTIVE':
+      return armorTechBase === TechBase.CLAN
+        ? ArmorTypeEnum.REFLECTIVE_CLAN
+        : ArmorTypeEnum.REFLECTIVE;
+    case 'REFLECTIVE_CLAN':
+      return ArmorTypeEnum.REFLECTIVE_CLAN;
+    default:
+      return resolveArmorType(tag, armorTechBase);
+  }
+}
+
+/** A BLK armor tag whose material depends on the selected tech side. */
 export function isSideDependentArmorTag(tag: string): boolean {
   return (
-    resolveArmorType(tag, TechBase.INNER_SPHERE) !==
-    resolveArmorType(tag, TechBase.CLAN)
+    resolveBlkArmorIdentity(tag, TechBase.INNER_SPHERE) !==
+    resolveBlkArmorIdentity(tag, TechBase.CLAN)
   );
 }
 
@@ -321,10 +352,10 @@ export function sidedArmorTechBase(
       isSideDependentArmorTag(row.tag),
     ).flatMap((row) => [
       [
-        resolveArmorType(row.tag, TechBase.INNER_SPHERE)!,
+        resolveBlkArmorIdentity(row.tag, TechBase.INNER_SPHERE)!,
         TechBase.INNER_SPHERE,
       ],
-      [resolveArmorType(row.tag, TechBase.CLAN)!, TechBase.CLAN],
+      [resolveBlkArmorIdentity(row.tag, TechBase.CLAN)!, TechBase.CLAN],
     ]),
   );
   return sidedArmorTypes.get(armorType);
@@ -363,7 +394,7 @@ export function resolveMechEngineTechBase(
 export function mapUnitTechBaseIdentity(
   family: UnitFamily,
   definition: IUnitContract,
-) {
+): IUnitTechBaseIdentity & { readonly techBase?: TechBase } {
   if (
     mapTechBaseMode(definition.techBase ?? 'INNER_SPHERE') !==
     TechBaseMode.MIXED
@@ -397,6 +428,37 @@ export function mapRulesLevel(levelStr: string): RulesLevel {
   // ERA is mapped to ADVANCED for now
 
   return RulesLevel.STANDARD;
+}
+
+export function mapUnitPublication(
+  definition: Pick<IUnitContract, 'year' | 'rulesLevel' | 'era'>,
+  defaultYear: number,
+): IUnitPublicationSource & {
+  readonly year: number;
+  readonly rulesLevel: RulesLevel;
+} {
+  const year = definition.year ?? defaultYear;
+  const rulesLevel = mapRulesLevel(definition.rulesLevel ?? 'STANDARD');
+  const era = definition.era;
+  const rulesTag = definition.rulesLevel;
+  const hasEra =
+    typeof era === 'string' &&
+    era.trim() &&
+    definition.year !== undefined &&
+    era !== getEraForYear(year);
+  const hasRulesTag =
+    typeof rulesTag === 'string' &&
+    rulesTag.trim() &&
+    rulesTag !== RULES_LEVEL_TAGS[rulesLevel];
+  if (!hasEra && !hasRulesTag) return { year, rulesLevel };
+  return {
+    year,
+    rulesLevel,
+    sourcePublication: {
+      ...(hasEra ? { year, era } : {}),
+      ...(hasRulesTag ? { rulesLevel, rulesTag } : {}),
+    },
+  };
 }
 
 /**

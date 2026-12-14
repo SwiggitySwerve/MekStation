@@ -4,6 +4,7 @@
   "model": "",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "ADVANCED",
   "era": "DARK_AGE",

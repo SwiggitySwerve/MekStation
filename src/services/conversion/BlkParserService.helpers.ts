@@ -225,7 +225,17 @@ export function parseJavaInt(token: string): number | undefined {
   let magnitude = 0;
   for (const digit of match[2]) magnitude = magnitude * 10 + digitValue(digit);
   const value = match[1] === '-' ? 0 - magnitude : magnitude;
-  return value >= -2147483648 && value <= 2147483647 ? value : undefined;
+  return isJavaInt(value) ? value : undefined;
+}
+
+/** Shared range for native integer fields and typed editor values. */
+export function isJavaInt(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= -2147483648 &&
+    value <= 2147483647
+  );
 }
 
 /** Unicode lays out each Nd run as 0-9 in order, runs back to back. */

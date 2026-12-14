@@ -7,6 +7,8 @@
  * Clan ArmorType when `TechConstants.isClan` (TechConstants.java:394-399)
  * holds for the location's armor technology level.
  */
+import { TechBase } from '@/types/enums/TechBase';
+
 import vocabulary from './mtf-component-vocabulary.json';
 
 const CLAN_TECH_LEVELS: ReadonlySet<number> = new Set(
@@ -15,4 +17,9 @@ const CLAN_TECH_LEVELS: ReadonlySet<number> = new Set(
 
 export function isClanTechLevel(level: number): boolean {
   return CLAN_TECH_LEVELS.has(level);
+}
+
+/** Total Warfare levels, MegaMek 48fcb2f64 TechConstants.java:55-75. */
+export function standardArmorTechLevel(side: TechBase): number {
+  return side === TechBase.CLAN ? 2 : 1;
 }

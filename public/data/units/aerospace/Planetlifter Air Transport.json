@@ -4,6 +4,7 @@
   "model": "",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "INTRODUCTORY",
   "era": "STAR_LEAGUE",

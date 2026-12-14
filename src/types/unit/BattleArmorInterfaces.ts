@@ -89,7 +89,10 @@ export const BA_EXTRA_MP_MASS_KG: Readonly<Record<BAWeightClass, number>> = {
 
 /**
  * Weight-class limit table.
- * Values from Total Warfare / Tactical Operations construction rules.
+ * Mass ranges and armor caps follow pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+ * - `EntityWeightClass.java:77` (`BAWeightLimits = { 0.4, 0.75, 1, 1.5, 2 }` t)
+ * - `BattleArmor.java:1592-1600` (`getMaximumArmorPoints`: 2 / 6 / 10 / 14 / 18)
+ * - `TestBattleArmor.java:576-588` (`correctArmor`)
  */
 export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   Record<BAWeightClass, BAWeightClassLimits>
@@ -106,7 +109,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   [BAWeightClass.LIGHT]: {
     minMassKg: 401,
     maxMassKg: 750,
-    maxArmorPoints: 5,
+    maxArmorPoints: 6,
     maxGroundMP: 3,
     maxJumpMP: 3,
     vtolAllowed: true,
@@ -115,7 +118,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   [BAWeightClass.MEDIUM]: {
     minMassKg: 751,
     maxMassKg: 1000,
-    maxArmorPoints: 8,
+    maxArmorPoints: 10,
     maxGroundMP: 2,
     maxJumpMP: 3,
     vtolAllowed: true,
@@ -124,7 +127,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   [BAWeightClass.HEAVY]: {
     minMassKg: 1001,
     maxMassKg: 1500,
-    maxArmorPoints: 10,
+    maxArmorPoints: 14,
     maxGroundMP: 2,
     maxJumpMP: 2,
     vtolAllowed: false,
@@ -133,7 +136,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   [BAWeightClass.ASSAULT]: {
     minMassKg: 1501,
     maxMassKg: 2000,
-    maxArmorPoints: 14,
+    maxArmorPoints: 18,
     maxGroundMP: 1,
     maxJumpMP: 0,
     vtolAllowed: false,

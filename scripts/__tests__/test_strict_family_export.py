@@ -15,6 +15,13 @@ class StrictFamilyExportTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         inputs = converter_inputs(root)
         shared = [
+            'src/utils/construction/infantry/armorKitDefinitions.json',
+            'src/services/conversion/BlkExportAerospaceMetadata.ts',
+            'src/services/conversion/smallCraftArmorWeight.ts',
+            'src/utils/construction/aerospace/sourceArmorWeight.ts',
+            'src/utils/construction/aerospace/aerospacePaidArmorIdentity.ts',
+            'src/utils/construction/aerospace/armor.ts',
+            'src/utils/physical/tonnage.ts',
             'src/types/equipment/sourceWeaponMountProfiles.json',
             'src/types/equipment/physicalWeaponFormulas.json',
             'public/data/equipment/name-mappings.json',

@@ -45,6 +45,30 @@ export function readBlkInteger(
   return { present: true, value: parseJavaInt(String(typed)) };
 }
 
+/**
+ * MegaMek 48fcb2f64 BLKFile.java:1950-1958. An explicit armor_tech_level
+ * takes precedence even when malformed. Callers can distinguish that case
+ * from a genuinely absent field and choose their own chassis fallback.
+ */
+export function readBlkArmorTechLevel(
+  tags: BlkTags | undefined,
+  armorTech?: number,
+): ReturnType<typeof readBlkInteger> {
+  const level = readSupportArmorTechLevel(tags);
+  return level.present ? level : readBlkInteger(tags, 'armor_tech', armorTech);
+}
+
+/**
+ * MegaMek 48fcb2f64 BLKFile.java:484-525. Uniform support armor only
+ * consumes armor_tech_level. The parser's armorTech mirrors armor_tech,
+ * which the ordinary loader accepts but loadSVArmor ignores.
+ */
+export function readSupportArmorTechLevel(
+  tags: BlkTags | undefined,
+): ReturnType<typeof readBlkInteger> {
+  return readBlkInteger(tags, 'armor_tech_level');
+}
+
 // MegaMek 48fcb2f64, EntityMovementMode.java:50–74,256–305.
 // Custom infantry mounts require an exact enum token. BLK motion_type also
 // accepts lower case and the older aliases below.

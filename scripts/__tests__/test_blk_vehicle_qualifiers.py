@@ -28,13 +28,50 @@ class VehicleSourceQualifiersTest(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), fixture['sha256'])
                 unit = convert_vehicle_blk(source, logging.getLogger('vehicle-qualifiers'))
                 self.assertIsNotNone(unit)
-                for key, expected in fixture['qualifiers'].items():
+                expected_qualifiers = dict(fixture['qualifiers'])
+                expected_unit = dict(fixture['unit'])
+                if '<hasNoControlSystems>' in fixture['blk']:
+                    expected_qualifiers['hasNoControlSystems'] = True
+                    expected_unit['hasNoControlSystems'] = True
+                for key, expected in expected_qualifiers.items():
                     self.assertIn(key, unit, f'{key} was dropped')
                     self.assertEqual(unit[key], expected)
-                self.assertEqual(unit, fixture['unit'])
+                self.assertEqual(unit, expected_unit)
                 destination = Path(temp) / 'unit.json'
                 write_unit_json(destination, unit)
                 self.assertEqual(json.loads(destination.read_text(encoding='utf-8')), unit)
+
+    def test_has_no_control_systems_presence_absence_and_loader_scope(self):
+        # BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
+        # BLKSupportVTOLFile.java:189-191 use case-insensitive tag presence;
+        # BLKVTOLFile and BLKSupportTankFile never read hasNoControlSystems.
+        for tag, payload in (
+            ('hasNoControlSystems', '1'),
+            ('hasNoControlSystems', '0'),
+            ('hasNoControlSystems', 'false'),
+            ('hasNoControlSystems', ''),
+            ('hasnocontrolsystems', '1'),
+        ):
+            with self.subTest(tag=tag, payload=payload):
+                self.assertEqual(parse_vehicle_qualifiers({tag: payload}), {'hasNoControlSystems': True})
+
+        # Absent stays absent — never guessed from <trailer>.
+        self.assertEqual(parse_vehicle_qualifiers({'trailer': '1'}), {'isTrailer': True})
+        self.assertNotIn('hasNoControlSystems', parse_vehicle_qualifiers({'trailer': '1'}))
+
+        for unit_type in ('Tank', 'Naval', 'Surface', 'Hydrofoil', 'LargeSupportTank', 'SupportVTOL'):
+            with self.subTest(reading_loader=unit_type):
+                self.assertEqual(
+                    parse_vehicle_qualifiers({'UnitType': unit_type, 'hasNoControlSystems': '1'}),
+                    {'hasNoControlSystems': True},
+                )
+
+        for unit_type in ('VTOL', 'SupportTank'):
+            with self.subTest(ignoring_loader=unit_type):
+                self.assertNotIn(
+                    'hasNoControlSystems',
+                    parse_vehicle_qualifiers({'UnitType': unit_type, 'hasNoControlSystems': '1'}),
+                )
 
 
 

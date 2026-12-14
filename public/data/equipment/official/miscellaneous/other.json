@@ -3091,7 +3091,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 3080,
+      "introductionYear": 1950,
       "special": ["Variable weight"]
     },
     {

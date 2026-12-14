@@ -14,6 +14,7 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
+import type { IUnitTechnologyIdentity } from '../../utils/construction/unitTechnology';
 import type { IBlkDocument } from '../formats/BlkFormat';
 import type { IAerospaceBVBreakdown } from './BVBreakdownTypes';
 
@@ -79,6 +80,23 @@ export interface IBaseUnit
   readonly nativeAerospaceConstruction?: IBlkDocument;
   /** Native BLK squad or platoon inputs, independent of the editor's defaults. */
   readonly nativePersonnelConstruction?: IBlkDocument;
+  /** Equipment names that failed to load from source (`Entity.java:710`). */
+  readonly failedEquipment?: readonly string[];
+  /** Loader result at parse time. Only retained for a repairable native source. */
+  readonly parsedFailedEquipment?: readonly string[];
+  /**
+   * Exact native BLK technology identity (`BLKFile.java:654-742`) when it
+   * differs from the binary `(techBase, rulesLevel)` fields or is supplied
+   * explicitly; absent on legacy/editor records and pure units whose binary
+   * fields match.
+   */
+  readonly sourceTechnology?: IUnitTechnologyIdentity;
+  /**
+   * Diagnostic captured when a native BLK header (`<UnitType>` present) had
+   * a malformed `<type>` or `<year>` on a family without a retained native
+   * document; absent on all valid native units and sparse mocks.
+   */
+  readonly sourceTechnologyError?: string;
 }
 
 /**

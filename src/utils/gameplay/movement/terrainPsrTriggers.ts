@@ -18,6 +18,7 @@ import {
   createSkiddingPSR,
   createSwampBogDownPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { movementModeForPath } from './mode';
 import {
@@ -430,17 +431,7 @@ export function canFall(unit: ITerrainPsrMover | undefined): boolean {
   return isBattleMechLikeUnitType(unit?.unitType) && unit?.prone !== true;
 }
 
-export function isBattleMechLikeUnitType(
-  unitType: string | undefined,
-): boolean {
-  if (unitType === undefined) return true;
-  const canonical = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return (
-    canonical === 'battlemech' ||
-    canonical === 'omnimech' ||
-    canonical === 'industrialmech'
-  );
-}
+export { isBattleMechLikeUnitType };
 
 function isSkidTerrain(terrainFeatures: readonly ITerrainFeature[]): boolean {
   return (
