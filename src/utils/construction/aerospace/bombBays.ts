@@ -27,6 +27,8 @@
  * Requirement: Equipment Mounting per Arc
  */
 
+import { isPositiveTonnage } from '@/utils/validation/unitTonnage';
+
 import type { AerospaceValidationError } from './validationRules.types';
 
 import { AerospaceSubType } from '../../../types/unit/AerospaceInterfaces';
@@ -84,6 +86,7 @@ export function maxBombBayTons(
   subType: AerospaceSubType,
 ): number {
   if (subType !== AerospaceSubType.SMALL_CRAFT) return 0;
+  if (!isPositiveTonnage(tonnage)) return Number.NaN;
   return Math.floor(tonnage * BOMB_BAY_TONNAGE_FRACTION);
 }
 
@@ -124,9 +127,28 @@ export function validateBombBays(
     }
   }
 
-  // Aggregate tonnage cap.
-  const totalTons = totalBombBayTons(bays);
+  // Aggregate tonnage cap — fail closed on non-positive or non-finite tonnage.
   const cap = maxBombBayTons(tonnage, subType);
+  if (!isPositiveTonnage(tonnage) || !Number.isFinite(cap)) {
+    errors.push({
+      ruleId: 'VAL-AERO-BOMB-BAY',
+      message: Number.isFinite(tonnage)
+        ? `Bomb bay cap requires positive tonnage for ${subType}; got ${tonnage}t`
+        : `Bomb bay cap is unavailable for ${subType} tonnage`,
+    });
+    return errors;
+  }
+
+  const totalTons = totalBombBayTons(bays);
+  if (!Number.isFinite(totalTons)) {
+    if (errors.length === 0) {
+      errors.push({
+        ruleId: 'VAL-AERO-BOMB-BAY',
+        message: `Bomb bay tonnage is unavailable for ${tonnage}t ${subType}`,
+      });
+    }
+    return errors;
+  }
   if (totalTons > cap) {
     errors.push({
       ruleId: 'VAL-AERO-BOMB-BAY',

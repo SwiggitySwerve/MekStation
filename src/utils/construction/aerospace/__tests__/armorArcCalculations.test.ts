@@ -1,8 +1,11 @@
 /**
  * Aerospace per-arc armor allocation invariants.
  *
- * Existing fighter factors stay stable. Small-craft locations have no
- * independent maximum; their SI-based total is owned by armor.ts.
+ * Pinned MegaMek 48fcb2f64 (`TestAero.java:187-197,604-627`; `TestEntity.java:1206-1210`)
+ * and MegaMekLab 62bf1936 (`UnitUtil.java:789-793,900-916`):
+ * neither fighters nor small craft have independent per-location armor caps;
+ * fighter totals are floor(tonnage * 8) for ASF and floor(tonnage * 1) for CF
+ * via `aerospaceFighterMaxArmorPoints` in `armor.ts`.
  */
 
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
@@ -49,26 +52,32 @@ describe('getArcsForSubType', () => {
 });
 
 describe('maxArcArmorPoints — ASF/CF', () => {
-  const subType = AerospaceSubType.AEROSPACE_FIGHTER;
+  it.each([
+    AerospaceSubType.AEROSPACE_FIGHTER,
+    AerospaceSubType.CONVENTIONAL_FIGHTER,
+  ])(
+    'has no independent per-arc cap on valid %s arcs (MML UnitUtil.getMaxArmor:900-916)',
+    (subType) => {
+      expect(maxArcArmorPoints(AerospaceArc.NOSE, 50, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.NOSE, 100, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, 50, subType)).toBeNull();
+      expect(
+        maxArcArmorPoints(AerospaceArc.RIGHT_WING, 75, subType),
+      ).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.AFT, 50, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.AFT, 100, subType)).toBeNull();
+    },
+  );
 
-  it('Nose = floor(tonnage × 0.28)', () => {
-    expect(maxArcArmorPoints(AerospaceArc.NOSE, 50, subType)).toBe(14); // 14.0
-    expect(maxArcArmorPoints(AerospaceArc.NOSE, 100, subType)).toBe(28);
-  });
-
-  it('Wings = floor(tonnage × 0.20)', () => {
-    expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, 50, subType)).toBe(10);
-    expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, 75, subType)).toBe(15);
-  });
-
-  it('Aft = floor(tonnage × 0.12)', () => {
-    expect(maxArcArmorPoints(AerospaceArc.AFT, 50, subType)).toBe(6); // 6.0
-    expect(maxArcArmorPoints(AerospaceArc.AFT, 100, subType)).toBe(12);
-  });
-
-  it('returns 0 for sides on ASF (sides are small-craft only)', () => {
-    expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, 50, subType)).toBe(0);
-    expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, 50, subType)).toBe(0);
+  it('returns 0 for sides and fuselage on ASF/CF (inapplicable locations)', () => {
+    for (const subType of [
+      AerospaceSubType.AEROSPACE_FIGHTER,
+      AerospaceSubType.CONVENTIONAL_FIGHTER,
+    ]) {
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, 50, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, 50, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, 50, subType)).toBe(0);
+    }
   });
 });
 
@@ -87,26 +96,38 @@ describe('maxArcArmorPoints — small craft', () => {
 });
 
 describe('maxTotalArmorPoints', () => {
-  it('sums all arcs for ASF (Nose + LWing + RWing + Aft)', () => {
-    // 100 t ASF: 28 + 20 + 20 + 12 = 80
+  it('uses TestAero.maxArmorPoints (floor(tonnage * 8)) for ASF', () => {
+    expect(maxTotalArmorPoints(50, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
+      400,
+    );
     expect(maxTotalArmorPoints(100, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
-      80,
+      800,
+    );
+  });
+
+  it('uses TestAero.maxArmorPoints (floor(tonnage * 1)) for Conventional Fighter', () => {
+    expect(maxTotalArmorPoints(50, AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(
+      50,
+    );
+    expect(maxTotalArmorPoints(20, AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(
+      20,
     );
   });
 
   it('requires more than tonnage to determine a small-craft total', () => {
-    // 200 t SC: 56 + 40 + 40 + 24 = 160
     expect(maxTotalArmorPoints(200, AerospaceSubType.SMALL_CRAFT)).toBeNull();
   });
 });
 
 describe('arcMaxMap', () => {
-  it('returns a per-arc map matching maxArcArmorPoints', () => {
-    const map = arcMaxMap(50, AerospaceSubType.AEROSPACE_FIGHTER);
-    expect(map[AerospaceArc.NOSE]).toBe(14);
-    expect(map[AerospaceArc.LEFT_WING]).toBe(10);
-    expect(map[AerospaceArc.RIGHT_WING]).toBe(10);
-    expect(map[AerospaceArc.AFT]).toBe(6);
+  it('exposes no independent ASF/CF arc limits', () => {
+    for (const subType of [
+      AerospaceSubType.AEROSPACE_FIGHTER,
+      AerospaceSubType.CONVENTIONAL_FIGHTER,
+    ]) {
+      const map = arcMaxMap(50, subType);
+      for (const arc of ASF_CF_ARCS) expect(map[arc]).toBeNull();
+    }
   });
 
   it('exposes no independent small-craft arc limits', () => {
@@ -139,73 +160,24 @@ describe('mapAerospaceLocationToArc', () => {
   });
 });
 
-describe('maxArcArmorPointsForLocation — caps drop from 10× misleading display', () => {
-  // Audit findings (docs/audits/2026-05-13-customizer-armor-megameklab-parity.md):
-  // The diagram previously displayed `tonnage * 8 * arcShare` caps — 10× the
-  // construction-spec values. Post-PR2 the diagram uses these utility values.
-  it('50t ASF nose max = 14 (was 140 in old diagram)', () => {
-    expect(
-      maxArcArmorPointsForLocation(
+describe('maxArcArmorPointsForLocation — pinned MML no-location-cap behavior', () => {
+  it('returns null for valid ASF and CF armor locations and 0 for Fuselage', () => {
+    for (const subType of [
+      AerospaceSubType.AEROSPACE_FIGHTER,
+      AerospaceSubType.CONVENTIONAL_FIGHTER,
+    ]) {
+      for (const location of [
         AerospaceLocation.NOSE,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(14);
-  });
-
-  it('50t ASF wing maxes = 10 each (was 100 in old diagram)', () => {
-    expect(
-      maxArcArmorPointsForLocation(
         AerospaceLocation.LEFT_WING,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(10);
-    expect(
-      maxArcArmorPointsForLocation(
         AerospaceLocation.RIGHT_WING,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(10);
-  });
-
-  it('50t ASF aft max = 6 (was 60 in old diagram)', () => {
-    expect(
-      maxArcArmorPointsForLocation(
         AerospaceLocation.AFT,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(6);
-  });
-
-  it('100t ASF totals match maxTotalArmorPoints (28+20+20+12=80)', () => {
-    const nose = maxArcArmorPointsForLocation(
-      AerospaceLocation.NOSE,
-      100,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    const lw = maxArcArmorPointsForLocation(
-      AerospaceLocation.LEFT_WING,
-      100,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    const rw = maxArcArmorPointsForLocation(
-      AerospaceLocation.RIGHT_WING,
-      100,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    const aft = maxArcArmorPointsForLocation(
-      AerospaceLocation.AFT,
-      100,
-      AerospaceSubType.AEROSPACE_FIGHTER,
-    );
-    const maxima = [nose, lw, rw, aft];
-    expect(maxima).not.toContain(null);
-    expect(maxima.reduce<number>((sum, max) => sum + (max ?? 0), 0)).toBe(
-      maxTotalArmorPoints(100, AerospaceSubType.AEROSPACE_FIGHTER),
-    );
+      ]) {
+        expect(maxArcArmorPointsForLocation(location, 50, subType)).toBeNull();
+      }
+      expect(
+        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, 50, subType),
+      ).toBe(0);
+    }
   });
 
   it('maps stored Wing keys to Side arcs without imposing a location cap', () => {

@@ -46,7 +46,9 @@ export function AerospaceStructureTab({
   // Sub-type and validation inputs — pulled here because the orchestrator
   // owns the small-craft-only branches and the cross-section validation call.
   const tonnage = useAerospaceStore((s) => s.tonnage);
-  const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
+  const supportState = useAerospaceStore((s) =>
+    s.isFixedWingSupport ? s : undefined,
+  );
   const aerospaceSubType = useAerospaceStore((s) => s.aerospaceSubType);
   const aerospaceEngineType = useAerospaceStore((s) => s.aerospaceEngineType);
   const safeThrust = useAerospaceStore((s) => s.safeThrust);
@@ -55,8 +57,12 @@ export function AerospaceStructureTab({
   const crew = useAerospaceStore((s) => s.crew);
   const armorAllocation = useAerospaceStore((s) => s.armorAllocation);
   const armorType = useAerospaceStore((s) => s.armorType);
+  const armorTypeByArc = useAerospaceStore((s) => s.armorTypeByArc);
   const armorTonnage = useAerospaceStore((s) => s.armorTonnage);
   const smallCraftArmorType = useAerospaceStore((s) => s.smallCraftArmorType);
+  const smallCraftArmorTechBase = useAerospaceStore(
+    (s) => s.smallCraftArmorTechBase,
+  );
   const motionType = useAerospaceStore((s) => s.motionType);
   const techBase = useAerospaceStore((s) => s.techBase);
   const setCrew = useAerospaceStore((s) => s.setCrew);
@@ -88,7 +94,8 @@ export function AerospaceStructureTab({
     () =>
       validateAerospaceUnit({
         tonnage,
-        isFixedWingSupport,
+        isFixedWingSupport: supportState !== undefined,
+        fixedWingSupport: supportState ? { state: supportState } : undefined,
         subType: aerospaceSubType,
         engineType: aerospaceEngineType,
         safeThrust,
@@ -104,14 +111,23 @@ export function AerospaceStructureTab({
               armorType,
               armorTonnage,
               smallCraftArmorType,
+              smallCraftArmorTechBase,
               motionType,
               techBase,
             }
           : undefined,
+        fighterArmor:
+          !isSmallCraft && supportState === undefined
+            ? {
+                armorType,
+                armorTonnage,
+                armorTypeByArc,
+              }
+            : undefined,
       }),
     [
       tonnage,
-      isFixedWingSupport,
+      supportState,
       aerospaceSubType,
       aerospaceEngineType,
       safeThrust,
@@ -122,8 +138,10 @@ export function AerospaceStructureTab({
       crewCount,
       isSmallCraft,
       armorType,
+      armorTypeByArc,
       armorTonnage,
       smallCraftArmorType,
+      smallCraftArmorTechBase,
       motionType,
       techBase,
     ],

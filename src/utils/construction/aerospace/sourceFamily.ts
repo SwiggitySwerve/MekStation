@@ -66,6 +66,12 @@ export function getAerospaceVerifierFamily(
   return 'TestAdvancedAerospace';
 }
 
+export function isFighterAerospaceFamily(
+  family: AerospaceChassisFamily,
+): family is AerospaceFighterChassisFamily {
+  return getAerospaceVerifierFamily(family) === 'TestAero';
+}
+
 export function isCapitalAerospaceFamily(
   family: AerospaceChassisFamily,
 ): family is AerospaceCapitalChassisFamily {

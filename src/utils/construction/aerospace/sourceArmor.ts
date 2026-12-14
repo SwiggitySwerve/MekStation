@@ -11,6 +11,7 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import {
+  findBlkField,
   readBlkFieldLines,
   readBlkInteger,
 } from '@/services/conversion/blkConstructionFields';
@@ -28,6 +29,7 @@ import {
   fighterArmorMultiplier,
   type IAerospacePatchworkLocation,
 } from './armor';
+import { parseStrictArmorWeightLines } from './sourceArmorWeight';
 import {
   isFixedWingSupportSource,
   resolveAerospaceChassisFamily,
@@ -64,7 +66,10 @@ export interface IAerospaceSourceArmorResult {
   readonly supported: true;
   readonly verifier: AerospaceArmorVerifier;
   readonly termKey: AerospaceArmorTermKey;
+  /** Charged armor term (`getWeightArmor` = paid lab tonnage when present, else installed; `getWeightAllocatedArmor` for patchwork). */
   readonly weight: number;
+  /** Installed/allocated armor tonnage required by `allocatedPoints` (`Entity.getArmorWeight` / `TestEntity.getWeightAllocatedArmor`), independent of paid `armorWeight`. */
+  readonly allocatedWeight: number;
   readonly allocatedPoints: number;
   readonly isPatchwork: boolean;
   readonly isPrimitiveLargeCraft: boolean;
@@ -105,6 +110,20 @@ function readTagString(
 
 function parseTagInt(raw: string | undefined): number | undefined {
   return raw === undefined ? undefined : parseJavaInt(raw);
+}
+
+function parseExplicitArmorWeight(
+  rawTags: Record<string, string | string[]>,
+):
+  | { readonly ok: true; readonly weight: number | undefined }
+  | { readonly ok: false; readonly reason: string } {
+  const parsed = parseStrictArmorWeightLines(
+    findBlkField(rawTags, 'armorWeight'),
+  );
+  if (!parsed.ok) {
+    return { ok: false, reason: `Invalid armorWeight tag: ${parsed.raw}` };
+  }
+  return { ok: true, weight: parsed.value };
 }
 
 function resolveUniformArmorClan(
@@ -189,6 +208,7 @@ function resolvePatchworkFighterArmor(
     verifier: 'TestAero',
     termKey: 'getWeightAllocatedArmor',
     weight,
+    allocatedWeight: weight,
     allocatedPoints,
     isPatchwork: true,
     isPrimitiveLargeCraft: false,
@@ -255,6 +275,10 @@ export function resolveAerospaceSourceArmor(
   if (!clanResult.ok) return fail(clanResult.reason);
 
   if (verifier === 'TestAero') {
+    const explicitWeightResult = parseExplicitArmorWeight(source.rawTags);
+    if (!explicitWeightResult.ok) {
+      return fail(explicitWeightResult.reason);
+    }
     const profile = aerospaceArmorProfile({
       armorCode: rawArmorType,
       clan: clanResult.clan,
@@ -267,7 +291,13 @@ export function resolveAerospaceSourceArmor(
     if (!profile) {
       return fail(`Unsupported TestAero armor_type ${rawArmorType}`);
     }
-    const weight = aerospaceArmorTonnageForPoints(profile, allocatedPoints);
+    // TestAero.java:1108 / TestEntity.java:584-586: uniform getWeightArmor()
+    // returns paid labArmorTonnage when present, else installed allocatedWeight.
+    const allocatedWeight = aerospaceArmorTonnageForPoints(
+      profile,
+      allocatedPoints,
+    );
+    const weight = explicitWeightResult.weight ?? allocatedWeight;
     const maximumPoints = aerospaceFighterMaxArmorPoints(
       source.tonnage,
       conventional,
@@ -277,6 +307,7 @@ export function resolveAerospaceSourceArmor(
       verifier: 'TestAero',
       termKey: 'getWeightArmor',
       weight,
+      allocatedWeight,
       allocatedPoints,
       isPatchwork: false,
       isPrimitiveLargeCraft: false,
@@ -297,15 +328,11 @@ export function resolveAerospaceSourceArmor(
     return fail(`Missing or invalid structural_integrity for ${verifier}`);
   }
 
-  const rawOverride = readTagString(source.rawTags, 'armorWeight');
-  let explicitWeight: number | undefined;
-  if (rawOverride !== undefined) {
-    const parsed = Number(rawOverride);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      return fail(`Invalid armorWeight tag: ${rawOverride}`);
-    }
-    explicitWeight = parsed;
+  const explicitWeightResult = parseExplicitArmorWeight(source.rawTags);
+  if (!explicitWeightResult.ok) {
+    return fail(explicitWeightResult.reason);
   }
+  const explicitWeight = explicitWeightResult.weight;
 
   const armorCode = rawArmorType === 0 ? 41 : rawArmorType;
   if (family === 'warShip') {
@@ -336,8 +363,11 @@ export function resolveAerospaceSourceArmor(
     return fail(`Unsupported ${verifier} armor_type ${rawArmorType}`);
   }
 
-  const weight =
-    explicitWeight ?? aerospaceArmorTonnageForPoints(profile, allocatedPoints);
+  const allocatedWeight = aerospaceArmorTonnageForPoints(
+    profile,
+    allocatedPoints,
+  );
+  const weight = explicitWeight ?? allocatedWeight;
   const maximumPoints = aerospaceArmorPointsForTonnage(
     profile,
     profile.maximumTonnage,
@@ -347,6 +377,7 @@ export function resolveAerospaceSourceArmor(
     verifier,
     termKey: 'getWeightArmor',
     weight,
+    allocatedWeight,
     allocatedPoints,
     isPatchwork: false,
     isPrimitiveLargeCraft,

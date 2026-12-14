@@ -22,7 +22,10 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { roundStandardConstructionMass } from '../roundedMass';
+import {
+  constructionAllocation,
+  roundStandardConstructionMass,
+} from '../roundedMass';
 import {
   computeAerospacePayload,
   type AerospacePayloadResult,
@@ -61,6 +64,8 @@ export interface AerospaceSourceMassAvailable {
   readonly exact: number;
   /** Final rounded design mass (`TestEntity.calculateWeight`, kg-round then half-ton ceil). */
   readonly rounded: number;
+  /** Local charge from the completed sum, independent of the reference result. */
+  readonly charged: number;
 }
 
 export interface AerospaceSourceMassUnavailable {
@@ -455,5 +460,6 @@ export function computeAerospaceSourceMass(
     terms,
     exact,
     rounded,
+    charged: constructionAllocation(exact),
   };
 }

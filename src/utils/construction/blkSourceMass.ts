@@ -102,6 +102,7 @@ export function measureBlkSourceMass(
       ...base,
       weightExact: result.exact,
       weightRounded: result.rounded,
+      weightCharged: result.charged,
     };
   }
   return {

@@ -678,10 +678,25 @@ describe('computeFixedWingSupportWeight (TestSupportVehicle / FixedWingSupport)'
         expect(unresolved.terms?.getWeightEngine).toBe(10);
       }
 
-      const mismatchBar = computeFixedWingSupportWeight(
+      // BLKFile.java:501-513, Entity.java:13153-13156: installed material (51 = BAR 10)
+      // is weighed independently of protection barrating (6): 40 * 0.063 = 2.52 -> 3.0 t.
+      const separateBarMaterial = computeFixedWingSupportWeight(
         parseBlk({ ...baseValid, barrating: '6', armor_type: '51' }),
       );
-      expect(mismatchBar.available).toBe(false);
+      expect(separateBarMaterial.available).toBe(true);
+      if (separateBarMaterial.available) {
+        expect(separateBarMaterial.terms.getWeightArmor).toBe(3);
+      }
+
+      const outOfRangeBar = computeFixedWingSupportWeight(
+        parseBlk({ ...baseValid, barrating: '11', armor_type: '51' }),
+      );
+      expect(outOfRangeBar.available).toBe(false);
+
+      const unsupportedArmor = computeFixedWingSupportWeight(
+        parseBlk({ ...baseValid, armor_type: '99' }),
+      );
+      expect(unsupportedArmor.available).toBe(false);
 
       const invalidBarTech = computeFixedWingSupportWeight(
         parseBlk({

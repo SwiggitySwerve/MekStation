@@ -4,7 +4,10 @@ import {
   cockpitTons,
   heatSinkExtraTons,
   aerospaceEngineTons,
+  aerospaceSourceWeight,
+  measureAerospaceSourceWeight,
   type AerospaceEngineTonsInput,
+  type Source,
 } from '../sourceWeight';
 
 describe('source mass helpers', () => {
@@ -266,4 +269,63 @@ describe('aerospaceEngineTons (MegaMek 48fcb2f64)', () => {
       ).toBeUndefined();
     },
   );
+});
+
+describe('measureAerospaceSourceWeight and aerospaceSourceWeight parity separation', () => {
+  const warshipBase: Source = {
+    unitType: 'Warship',
+    tonnage: 1000,
+    safeThrust: 0,
+    structuralIntegrity: 1,
+    year: 3050,
+    type: 'IS Level 2',
+    armorType: 41,
+    heatsinks: 0,
+    fuel: 0,
+    armor: [0, 0, 0, 0, 0, 0],
+    rawTags: { kf_core: '0', sail: '0' },
+    crew: 6,
+    officers: 1,
+    transporters: ['crewquarters:42:0:1'],
+  };
+
+  it('preserves raw exact, native half-ton rounded, and local 0.01 t charged on fractional sums', () => {
+    const base = measureAerospaceSourceWeight(warshipBase);
+    expect(base).toBeDefined();
+    const withQuarter = {
+      ...warshipBase,
+      transporters: [...(warshipBase.transporters ?? []), 'cargobay:0.25:1:1'],
+    };
+    const measured = measureAerospaceSourceWeight(withQuarter);
+    expect(measured).toEqual({
+      exact: base!.exact + 0.25,
+      rounded: base!.exact + 0.5,
+      charged: base!.exact + 0.25,
+    });
+    expect(aerospaceSourceWeight(withQuarter)).toBe(base!.exact + 0.5);
+  });
+
+  it('keeps malformed Warship tags and non-finite build years unresolved', () => {
+    expect(
+      measureAerospaceSourceWeight({ ...warshipBase, year: Number.NaN }),
+    ).toBeUndefined();
+    expect(
+      measureAerospaceSourceWeight({
+        ...warshipBase,
+        rawTags: { ...warshipBase.rawTags, kf_core: 'bad' },
+      }),
+    ).toBeUndefined();
+    expect(
+      measureAerospaceSourceWeight({
+        ...warshipBase,
+        rawTags: { ...warshipBase.rawTags, grav_decks: '100 bad' },
+      }),
+    ).toBeUndefined();
+    expect(
+      aerospaceSourceWeight({
+        ...warshipBase,
+        transporters: ['crewquarters:42:0:1', 'unknownbay:10:1:1'],
+      }),
+    ).toBeUndefined();
+  });
 });

@@ -25,24 +25,35 @@ import {
   modificationPatch,
   modifiedPatch,
 } from '@/stores/unitStoreIdentityActions';
-import { getArmorDefinition } from '@/types/construction/ArmorType';
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
-import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
+import {
+  normalizeAerospaceEngineRating,
+  resolveAerospaceEngineRatingFamily,
+} from '@/utils/construction/aerospace/engineRating';
+import {
+  fwsFuelPointsForMassEdit,
+  reconcileFwsEditorFuel,
+} from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
+import { isFwsFuelPointCount } from '@/utils/construction/aerospace/fixedWingSupportInputs';
 import { calculateFuelPoints } from '@/utils/construction/aerospace/fuelCalculations';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
+import { createAerospaceArmorActions } from './aerospaceArmorActions';
 import {
   AerospaceState,
   AerospaceActions,
   AerospaceStore,
+  type AerospaceStoreSet,
   CreateAerospaceOptions,
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
+  aerospaceSafeThrustForRating,
   createDefaultAerospaceState,
   createAerospaceMountedEquipment,
-  createEmptyAerospaceArmorAllocation,
+  engineTypeForAerospaceEngine,
   unitTypeForAerospaceSubType,
 } from './aerospaceState';
 import {
@@ -57,100 +68,195 @@ export type { AerospaceStore } from './aerospaceState';
 // Helper Functions
 // =============================================================================
 
-function allocateAerospaceArmorPoints(totalPoints: number) {
-  const noseShare = 0.35;
-  const wingShare = 0.25;
-  const aftShare = 0.15;
+const CLEARED_CONVENTIONAL_FIELDS = {
+  usesBarArmor: undefined,
+  barRating: undefined,
+  barMaterialRating: undefined,
+  structuralTechRating: undefined,
+  engineTechRating: undefined,
+  armorTechRating: undefined,
+  baseChassisFireConWeight: undefined,
+  vstol: undefined,
+} as const;
 
-  return {
-    [AerospaceLocation.NOSE]: Math.floor(totalPoints * noseShare),
-    [AerospaceLocation.LEFT_WING]: Math.floor(totalPoints * wingShare),
-    [AerospaceLocation.RIGHT_WING]: Math.floor(totalPoints * wingShare),
-    [AerospaceLocation.AFT]: Math.floor(totalPoints * aftShare),
-  };
+const CLEARED_SMALL_CRAFT_FIELDS = {
+  smallCraftArmorType: undefined,
+  smallCraftArmorTechBase: undefined,
+  lifeBoats: undefined,
+  escapePods: undefined,
+  designType: undefined,
+  originalBuildYear: undefined,
+} as const;
+
+function stripQuartersTransporters(
+  transporters: readonly string[] | undefined,
+): readonly string[] | undefined {
+  if (transporters === undefined) return undefined;
+  const remaining = transporters.filter(
+    (line) => !line.split(':')[0].toLowerCase().includes('quarters'),
+  );
+  return remaining.length > 0 ? remaining : undefined;
 }
 
-function createAutoAllocatedAerospaceArmorPatch(
-  state: AerospaceStore,
-): Partial<AerospaceStore> {
-  const armorDef = getArmorDefinition(state.armorType);
-  const pointsPerTon = armorDef?.pointsPerTon ?? 16;
-  const totalPoints =
-    state.aerospaceSubType === AerospaceSubType.SMALL_CRAFT
-      ? smallCraftArmor(state).availablePoints
-      : Math.floor(state.armorTonnage * pointsPerTon);
-
-  return modifiedPatch({
-    armorAllocation: allocateAerospaceArmorPoints(totalPoints),
-  });
-}
-
-function aerospaceArmorTypePatch(type: AerospaceStore['armorType']) {
-  return modifiedPatch({
-    armorType: type,
-    armorTypeByArc: undefined,
-    smallCraftArmorType: undefined,
-  });
-}
-
-function aerospaceArmorTonnagePatch(tonnage: number) {
-  return modifiedPatch({ armorTonnage: Math.max(0, tonnage) });
-}
-
-type AerospaceStoreSet = (
-  partial:
-    | Partial<AerospaceStore>
-    | ((state: AerospaceStore) => Partial<AerospaceStore>),
-) => void;
 type AerospaceStoreGet = () => AerospaceStore;
 
-function createAerospaceArmorActions(
+function createAerospaceDomainActions(
   set: AerospaceStoreSet,
-): Pick<
+  get: AerospaceStoreGet,
+): Omit<
   AerospaceActions,
-  | 'setArmorType'
-  | 'setArmorTonnage'
-  | 'setArcArmor'
-  | 'autoAllocateArmor'
-  | 'clearAllArmor'
+  | keyof ReturnType<typeof createUnitIdentityActions<AerospaceStore>>
+  | 'addEquipment'
+  | 'removeEquipment'
+  | 'updateEquipmentArc'
+  | 'linkAmmo'
+  | 'clearAllEquipment'
+  | 'markModified'
 > {
   return {
-    setArmorType: (type) => set(aerospaceArmorTypePatch(type)),
-    setArmorTonnage: (tonnage) => set(aerospaceArmorTonnagePatch(tonnage)),
-    setArcArmor: (arc, points) =>
-      set((state) =>
-        modifiedPatch({
-          armorAllocation: {
-            ...state.armorAllocation,
-            [arc]: Math.max(0, points),
-          },
-        }),
-      ),
-    autoAllocateArmor: () =>
-      set((state) => createAutoAllocatedAerospaceArmorPatch(state)),
-    clearAllArmor: () =>
+    setTonnage: (tonnage) =>
+      set((state) => {
+        const next = { ...state, tonnage };
+        return modifiedPatch({
+          tonnage,
+          weightClass: getAerospaceWeightClass(tonnage, {
+            unitType: state.unitType,
+            subType: state.aerospaceSubType,
+            isFixedWingSupport: state.isFixedWingSupport,
+          }),
+          engineRating: aerospaceEngineRatingForDesign(next),
+          structuralIntegrity: aerospaceStructuralIntegrity(next),
+        });
+      }),
+    ...createAerospaceArmorActions(set),
+    setBaseChassisFireConWeight: (weight) =>
       set(
         modifiedPatch({
-          armorAllocation: createEmptyAerospaceArmorAllocation(),
+          baseChassisFireConWeight:
+            weight === undefined ? undefined : Math.max(0, weight),
         }),
       ),
-  };
-}
+    setIsOmni: (isOmni) =>
+      set(
+        modifiedPatch({
+          isOmni,
+          ...(!isOmni
+            ? {
+                baseChassisFireConWeight: undefined,
+                omniPodHeatSinks: undefined,
+              }
+            : {}),
+        }),
+      ),
+    // MegaMekLab rebuilds the entity when the fighter type changes
+    // (ASStructureTab.fighterTypeChanged), so the unit type follows the Sub-Type.
+    setAerospaceSubType: (aerospaceSubType) =>
+      set((state) => {
+        const unitType = unitTypeForAerospaceSubType(aerospaceSubType);
+        const keepConventional =
+          aerospaceSubType === AerospaceSubType.CONVENTIONAL_FIGHTER;
+        const keepSmallCraft =
+          aerospaceSubType === AerospaceSubType.SMALL_CRAFT;
+        const isFixedWingSupport = keepConventional
+          ? state.isFixedWingSupport
+          : undefined;
+        const next = {
+          ...state,
+          aerospaceSubType,
+          unitType,
+          isFixedWingSupport,
+        };
+        return modifiedPatch({
+          aerospaceSubType,
+          unitType,
+          isFixedWingSupport,
+          weightClass: getAerospaceWeightClass(state.tonnage, {
+            unitType,
+            subType: aerospaceSubType,
+            isFixedWingSupport,
+          }),
+          engineRating: aerospaceEngineRatingForDesign(next),
+          structuralIntegrity: aerospaceStructuralIntegrity(next),
+          ...(keepConventional ? {} : CLEARED_CONVENTIONAL_FIELDS),
+          ...(keepSmallCraft ? {} : CLEARED_SMALL_CRAFT_FIELDS),
+        });
+      }),
 
-function createAerospaceStructureActions(
-  set: AerospaceStoreSet,
-): Pick<
-  AerospaceActions,
-  | 'setStructuralIntegrity'
-  | 'setCockpitType'
-  | 'setHeatSinks'
-  | 'setDoubleHeatSinks'
-  | 'setCrew'
-> {
-  return {
+    setEngineType: (engineType) =>
+      set(() => {
+        const aerospaceEngineType = aerospaceEngineTypeForEngine(engineType);
+        return modifiedPatch({
+          engineType,
+          aerospaceEngineType,
+        });
+      }),
+    setAerospaceEngineType: (aerospaceEngineType) =>
+      set((state) =>
+        modifiedPatch({
+          aerospaceEngineType,
+          engineType: engineTypeForAerospaceEngine(aerospaceEngineType, state),
+        }),
+      ),
+    setEngineRating: (engineRating) =>
+      set((state) => {
+        const family = resolveAerospaceEngineRatingFamily(state);
+        if (family === 'smallCraft') {
+          return modifiedPatch({ engineRating: 0 });
+        }
+        const normalizedRating = normalizeAerospaceEngineRating(
+          family,
+          engineRating,
+        );
+        const safeThrust = aerospaceSafeThrustForRating({
+          ...state,
+          engineRating: normalizedRating,
+        });
+        return modifiedPatch({
+          engineRating: normalizedRating,
+          safeThrust,
+          maxThrust: calculateMaxThrust(safeThrust),
+          structuralIntegrity: aerospaceStructuralIntegrity({
+            ...state,
+            safeThrust,
+          }),
+        });
+      }),
+    setSafeThrust: (safeThrust) =>
+      set((state) => {
+        const next = { ...state, safeThrust };
+        return modifiedPatch({
+          safeThrust,
+          maxThrust: calculateMaxThrust(safeThrust),
+          engineRating: aerospaceEngineRatingForDesign(next),
+          structuralIntegrity: aerospaceStructuralIntegrity(next),
+        });
+      }),
+    setFuelTons: (tons) =>
+      set((state) => {
+        if (!state.isFixedWingSupport)
+          return modifiedPatch({ fuelTons: Math.max(0, tons) });
+        const fuelPoints = fwsFuelPointsForMassEdit(state, tons);
+        return fuelPoints === undefined ? state : modifiedPatch({ fuelPoints });
+      }),
+    setFuelPoints: (fuelPoints) =>
+      set((state) =>
+        state.isFixedWingSupport && isFwsFuelPointCount(fuelPoints)
+          ? modifiedPatch({ fuelPoints })
+          : state,
+      ),
+
     setStructuralIntegrity: (si) =>
       set(modifiedPatch({ structuralIntegrity: Math.max(1, si) })),
-    setCockpitType: (cockpitType) => set(modifiedPatch({ cockpitType })),
+    setCockpitType: (cockpitType) =>
+      set((state) =>
+        modifiedPatch({
+          cockpitType,
+          engineRating: aerospaceEngineRatingForDesign({
+            ...state,
+            cockpitType,
+          }),
+        }),
+      ),
     setHeatSinks: (count) =>
       set((state) => {
         const heatSinks = Math.max(0, count);
@@ -166,26 +272,22 @@ function createAerospaceStructureActions(
           heatSinkPool: aerospaceHeatSinkPool(state.heatSinks, doubleHeatSinks),
         }),
       ),
-    setCrew: (crew) => set(modifiedPatch({ crew })),
-  };
-}
+    setCrew: (crew) =>
+      set((state) =>
+        modifiedPatch({
+          crew,
+          // Editing crew invalidates source-only quarters lines while preserving bay transporters.
+          ...(state.transporters !== undefined
+            ? { transporters: stripQuartersTransporters(state.transporters) }
+            : {}),
+        }),
+      ),
 
-function createAerospaceSpecialFeatureActions(
-  set: AerospaceStoreSet,
-  get: AerospaceStoreGet,
-): Pick<
-  AerospaceActions,
-  | 'setHasBombBay'
-  | 'setBombCapacity'
-  | 'setReinforcedCockpit'
-  | 'setEjectionSeat'
-> {
-  return {
-    setHasBombBay: (value) =>
+    setHasBombBay: (hasBombBay) =>
       set(
         modifiedPatch({
-          hasBombBay: value,
-          bombCapacity: value ? get().bombCapacity : 0,
+          hasBombBay,
+          bombCapacity: hasBombBay ? get().bombCapacity : 0,
         }),
       ),
     setBombCapacity: (capacity) =>
@@ -197,107 +299,6 @@ function createAerospaceSpecialFeatureActions(
   };
 }
 
-const createAerospaceChassisActions = (
-  set: AerospaceStoreSet,
-): Pick<
-  AerospaceActions,
-  'setTonnage' | 'setIsOmni' | 'setAerospaceSubType' | 'setSupportRating'
-> => ({
-  setTonnage: (tonnage) =>
-    set((state) =>
-      modifiedPatch({
-        tonnage,
-        weightClass: getAerospaceWeightClass(tonnage, {
-          unitType: state.unitType,
-          subType: state.aerospaceSubType,
-          isFixedWingSupport: state.isFixedWingSupport,
-        }),
-        engineRating: Math.max(10, Math.min(400, tonnage * state.safeThrust)),
-        structuralIntegrity: aerospaceStructuralIntegrity({
-          ...state,
-          tonnage,
-        }),
-      }),
-    ),
-  setSupportRating: (field, value) => set(modifiedPatch({ [field]: value })),
-  setIsOmni: (isOmni) => set(modifiedPatch({ isOmni })),
-  // MegaMekLab rebuilds the entity when the fighter type changes
-  // (ASStructureTab.fighterTypeChanged), so the unit type follows the Sub-Type.
-  setAerospaceSubType: (aerospaceSubType) =>
-    set((state) => {
-      const unitType = unitTypeForAerospaceSubType(aerospaceSubType);
-      return modifiedPatch({
-        aerospaceSubType,
-        unitType,
-        weightClass: getAerospaceWeightClass(state.tonnage, {
-          unitType,
-          subType: aerospaceSubType,
-          isFixedWingSupport: state.isFixedWingSupport,
-        }),
-        smallCraftArmorType:
-          aerospaceSubType === AerospaceSubType.SMALL_CRAFT
-            ? state.smallCraftArmorType
-            : undefined,
-      });
-    }),
-});
-
-const createAerospaceEngineActions = (
-  set: AerospaceStoreSet,
-): Pick<
-  AerospaceActions,
-  'setEngineType' | 'setEngineRating' | 'setSafeThrust'
-> => ({
-  setEngineType: (engineType) => set(modifiedPatch({ engineType })),
-  setEngineRating: (engineRating) =>
-    set((state) => {
-      const safeThrust = Math.floor(engineRating / state.tonnage);
-      return modifiedPatch({
-        engineRating,
-        safeThrust,
-        maxThrust: calculateMaxThrust(safeThrust),
-        structuralIntegrity: aerospaceStructuralIntegrity({
-          ...state,
-          safeThrust,
-        }),
-      });
-    }),
-  setSafeThrust: (safeThrust) =>
-    set((state) =>
-      modifiedPatch({
-        safeThrust,
-        maxThrust: calculateMaxThrust(safeThrust),
-        engineRating: state.tonnage * safeThrust,
-        structuralIntegrity: aerospaceStructuralIntegrity({
-          ...state,
-          safeThrust,
-        }),
-      }),
-    ),
-});
-
-const createAerospaceFuelActions = (
-  set: AerospaceStoreSet,
-): Pick<AerospaceActions, 'setAerospaceEngineType' | 'setFuelTons'> => ({
-  setAerospaceEngineType: (aerospaceEngineType) =>
-    set((state) =>
-      modifiedPatch({
-        aerospaceEngineType,
-        fuelPoints: calculateFuelPoints(state.fuelTons, aerospaceEngineType),
-      }),
-    ),
-  setFuelTons: (tons) =>
-    set((state) =>
-      modifiedPatch({
-        fuelTons: Math.max(0, tons),
-        fuelPoints: calculateFuelPoints(
-          Math.max(0, tons),
-          state.aerospaceEngineType,
-        ),
-      }),
-    ),
-});
-
 function aerospacePersistOptions(initialState: AerospaceState) {
   return createUnitStorePersistOptions(
     `megamek-aerospace-${initialState.id}`,
@@ -307,11 +308,41 @@ function aerospacePersistOptions(initialState: AerospaceState) {
   );
 }
 
+/** All pricing edits, including mounting or removing a propeller, use the same
+ * reconciliation as draft hydration and duplication. */
+function deriveAerospaceFuel(state: AerospaceState) {
+  if (state.isFixedWingSupport) return reconcileFwsEditorFuel(state);
+  const fuelTons = state.fuelTons ?? 0;
+  return {
+    fuelTons,
+    fuelPoints: calculateFuelPoints(fuelTons, state.aerospaceEngineType),
+  };
+}
+
 function createAerospaceStoreState(
   initialState: AerospaceState,
-  set: AerospaceStoreSet,
+  update: AerospaceStoreSet,
   get: AerospaceStoreGet,
 ): AerospaceStore {
+  const set: AerospaceStoreSet = (partial) =>
+    update((state) => {
+      const patch = typeof partial === 'function' ? partial(state) : partial;
+      if (patch === state) return state;
+      const repricesFuel =
+        'fuelTons' in patch ||
+        'fuelPoints' in patch ||
+        'aerospaceEngineType' in patch ||
+        'engineType' in patch ||
+        'isFixedWingSupport' in patch ||
+        (state.isFixedWingSupport &&
+          ('engineTechRating' in patch ||
+            'tonnage' in patch ||
+            'motionType' in patch ||
+            'equipment' in patch));
+      return repricesFuel
+        ? { ...patch, ...deriveAerospaceFuel({ ...state, ...patch }) }
+        : patch;
+    });
   return {
     ...initialState,
     // Registry duplication and reopened drafts supply safe thrust/tonnage; maxThrust and weightClass are derived.
@@ -321,23 +352,14 @@ function createAerospaceStoreState(
       subType: initialState.aerospaceSubType,
       isFixedWingSupport: initialState.isFixedWingSupport,
     }),
-    // Drafts and duplicates carry sinks and fuel tons but not these, and older
-    // saves can carry a stale pool: derive them from what they come from.
+    // Rebuild computed fields from the authored draft values.
     heatSinkPool: aerospaceHeatSinkPool(
       initialState.heatSinks,
       initialState.doubleHeatSinks,
     ),
-    fuelPoints: calculateFuelPoints(
-      initialState.fuelTons,
-      initialState.aerospaceEngineType,
-    ),
+    ...deriveAerospaceFuel(initialState),
     ...createUnitIdentityActions<AerospaceStore>(set),
-    ...createAerospaceChassisActions(set),
-    ...createAerospaceEngineActions(set),
-    ...createAerospaceFuelActions(set),
-    ...createAerospaceStructureActions(set),
-    ...createAerospaceArmorActions(set),
-    ...createAerospaceSpecialFeatureActions(set, get),
+    ...createAerospaceDomainActions(set, get),
 
     addEquipment: (item: IEquipmentItem, arc?) =>
       addGeneratedMountedEquipment(set, (instanceId) =>
@@ -353,10 +375,7 @@ function createAerospaceStoreState(
           state,
           instanceId,
           (e) => e.id,
-          (e) => ({
-            ...e,
-            location: arc,
-          }),
+          (e) => ({ ...e, location: arc }),
         ),
       ),
 
@@ -381,14 +400,11 @@ export function createAerospaceStore(
   );
 }
 
-/**
- * Create a new aerospace store from options
- */
+/** Create a new aerospace store from options */
 export function createNewAerospaceStore(
   options: CreateAerospaceOptions,
 ): StoreApi<AerospaceStore> {
-  const initialState = createDefaultAerospaceState(options);
-  return createAerospaceStore(initialState);
+  return createAerospaceStore(createDefaultAerospaceState(options));
 }
 
 // =============================================================================
@@ -408,32 +424,19 @@ export const AerospaceStoreContext =
  * const safeThrust = useAerospaceStore((s) => s.safeThrust);
  * const setSafeThrust = useAerospaceStore((s) => s.setSafeThrust);
  */
-export function useAerospaceStore<T>(
-  selector: (state: AerospaceStore) => T,
-): T {
+function useRequiredAerospaceStore(hookName: string): StoreApi<AerospaceStore> {
   const store = useContext(AerospaceStoreContext);
-
   if (!store) {
     throw new Error(
-      'useAerospaceStore must be used within an AerospaceStoreProvider. ' +
-        'Wrap your component tree with <AerospaceStoreProvider>.',
+      `${hookName} must be used within an AerospaceStoreProvider.`,
     );
   }
-
-  return useStore(store, selector);
-}
-
-/**
- * Hook to get the entire aerospace store API
- */
-export function useAerospaceStoreApi(): StoreApi<AerospaceStore> {
-  const store = useContext(AerospaceStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useAerospaceStoreApi must be used within an AerospaceStoreProvider.',
-    );
-  }
-
   return store;
 }
+
+export const useAerospaceStore = <T>(
+  selector: (state: AerospaceStore) => T,
+): T => useStore(useRequiredAerospaceStore('useAerospaceStore'), selector);
+
+export const useAerospaceStoreApi = (): StoreApi<AerospaceStore> =>
+  useRequiredAerospaceStore('useAerospaceStoreApi');

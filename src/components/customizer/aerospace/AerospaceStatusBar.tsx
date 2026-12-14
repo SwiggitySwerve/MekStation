@@ -9,19 +9,28 @@
 
 import React, { useMemo } from 'react';
 
-import { getTotalAerospaceArmor } from '@/stores/aerospaceState';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import { getArmorDefinition } from '@/types/construction/ArmorType';
-import { getEngineDefinition } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
-import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
-import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
-import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { computeAerospaceBVFromState } from '@/utils/construction/aerospace/aerospaceStateBVProjection';
+import {
+  computeAerospaceEditorMass,
+  describeAerospaceMassUnavailableHint,
+} from '@/utils/construction/aerospace/editorMass';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
+import { ceilSupportWeight } from '@/utils/construction/vehicle/supportRounding';
 import { formatTons } from '@/utils/formatting';
+import { isValidWeight } from '@/utils/physical/weightUtils';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
-import { StatusItem } from '../tabs/StatusItem';
+import {
+  formatKilograms,
+  formatNativeUnitMass,
+  getNativeMassLabel,
+  usesSmallSupportKilogramReadout,
+} from '../shared/unitMassFormatting';
+import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
+import { useAerospaceArmorBudget } from './useAerospaceArmorBudget';
+import { useStableAerospaceBVInput } from './useAerospaceRecordSheetUnit';
 
 // =============================================================================
 // Types
@@ -40,101 +49,29 @@ export function AerospaceStatusBar({
   className = '',
   compact = false,
 }: AerospaceStatusBarProps): React.ReactElement {
-  // Get state from store
-  const tonnage = useAerospaceStore((s) => s.tonnage);
-  const safeThrust = useAerospaceStore((s) => s.safeThrust);
-  const maxThrust = useAerospaceStore((s) => s.maxThrust);
-  // Hard-cutover policy (PR2 cluster K): the legacy `fuel` field was
-  // removed in favor of computed `fuelPoints` (fuelTons × points/ton).
-  const fuel = useAerospaceStore((s) => s.fuelPoints);
-  const structuralIntegrity = useAerospaceStore((s) => s.structuralIntegrity);
-  const armorType = useAerospaceStore((s) => s.armorType);
-  const armorTypeByArc = useAerospaceStore((s) => s.armorTypeByArc);
-  const aerospaceSubType = useAerospaceStore((s) => s.aerospaceSubType);
-  const smallCraftArmorType = useAerospaceStore((s) => s.smallCraftArmorType);
-  const motionType = useAerospaceStore((s) => s.motionType);
-  const armorTonnage = useAerospaceStore((s) => s.armorTonnage);
-  const armorAllocation = useAerospaceStore((s) => s.armorAllocation);
-  const heatSinks = useAerospaceStore((s) => s.heatSinks);
-  const doubleHeatSinks = useAerospaceStore((s) => s.doubleHeatSinks);
-  const equipment = useAerospaceStore((s) => s.equipment);
-  const engineType = useAerospaceStore((s) => s.engineType);
-  const engineRating = useAerospaceStore((s) => s.engineRating);
-  const unitType = useAerospaceStore((s) => s.unitType);
-  const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
-  const barRating = useAerospaceStore((s) => s.barRating);
-  const techBase = useAerospaceStore((s) => s.techBase);
-  const year = useAerospaceStore((s) => s.year);
-
-  const weightClass = useAerospaceStore((s) => s.weightClass);
-
-  // Calculate weight breakdown
-  const weightBreakdown = useMemo(() => {
-    const engineDef = getEngineDefinition(engineType);
-    const engineWeight = engineDef
-      ? Math.ceil(engineRating / 25) * 0.5 * engineDef.weightMultiplier
-      : 0;
-
-    // Simplified equipment weight
-    const equipmentWeight = equipment.length * 1;
-
-    // Cockpit weight (~3 tons for standard)
-    const cockpitWeight = 3;
-
-    // Structure weight (roughly 10% of tonnage)
-    const structureWeight = tonnage * 0.1;
-
-    const totalUsed =
-      engineWeight +
-      armorTonnage +
-      equipmentWeight +
-      cockpitWeight +
-      structureWeight;
-    const remaining = tonnage - totalUsed;
-
-    return {
-      engine: engineWeight,
-      armor: armorTonnage,
-      equipment: equipmentWeight,
-      total: totalUsed,
-      remaining,
-    };
-  }, [tonnage, engineType, engineRating, armorTonnage, equipment.length]);
-
-  // Calculate armor stats
-  const armorStats = useMemo(() => {
-    const allocated = getTotalAerospaceArmor(armorAllocation);
-    const armorDef = getArmorDefinition(armorType);
-    const pointsPerTon = armorDef?.pointsPerTon ?? 16;
-    const available =
-      aerospaceSubType === AerospaceSubType.SMALL_CRAFT
-        ? smallCraftArmor({
-            tonnage,
-            structuralIntegrity,
-            motionType,
-            techBase,
-            armorType,
-            smallCraftArmorType,
-            armorTonnage,
-          }).availablePoints
-        : Math.floor(armorTonnage * pointsPerTon);
-
-    return {
-      allocated,
-      available,
-      unallocated: available - allocated,
-    };
-  }, [
-    armorAllocation,
-    armorType,
-    armorTonnage,
-    aerospaceSubType,
-    smallCraftArmorType,
-    motionType,
+  // Subscribe to the live store snapshot so computeAerospaceEditorMass always
+  // receives every typed source fact without a drift-prone manual selector list.
+  const state = useAerospaceStore((s) => s);
+  const {
     tonnage,
+    safeThrust,
+    maxThrust,
+    // Hard-cutover policy (PR2 cluster K): the legacy `fuel` field was
+    // removed in favor of computed `fuelPoints` (fuelTons × points/ton).
+    fuelPoints: fuel,
     structuralIntegrity,
-    techBase,
-  ]);
+    heatSinks,
+    doubleHeatSinks,
+    equipment,
+    isFixedWingSupport,
+    weightClass,
+  } = state;
+
+  // Live construction mass via single pinned-Java owner (aerospace/sourceMass.ts)
+  const massResult = useMemo(() => computeAerospaceEditorMass(state), [state]);
+
+  // Live armor budget via single family-aware owner hook (smallCraft / FWS / fighter)
+  const armorBudget = useAerospaceArmorBudget(state);
 
   // Heat dissipation
   const heatDissipation = calculateHeatDissipation(
@@ -142,46 +79,9 @@ export function AerospaceStatusBar({
     heatSinks,
   );
 
-  // Live BV breakdown (TechManual BV 2.0 aerospace path)
-  const bv = useMemo(() => {
-    const bvInput = aerospaceBVUnitFromState({
-      unitType,
-      isFixedWingSupport,
-      barRating,
-      techBase,
-      year,
-      tonnage,
-      structuralIntegrity,
-      safeThrust,
-      maxThrust,
-      heatSinks,
-      doubleHeatSinks,
-      armorType,
-      armorAllocation,
-      armorTypeByArc,
-      equipment,
-    });
-    const result = calculateBattleValueForUnit(bvInput);
-    if (!result || result.kind !== 'aerospace')
-      throw new TypeError('Expected aerospace BV');
-    return result.breakdown;
-  }, [
-    unitType,
-    isFixedWingSupport,
-    barRating,
-    techBase,
-    year,
-    tonnage,
-    structuralIntegrity,
-    safeThrust,
-    maxThrust,
-    heatSinks,
-    doubleHeatSinks,
-    armorType,
-    armorAllocation,
-    armorTypeByArc,
-    equipment,
-  ]);
+  // Live BV breakdown via single shared aerospace BV projection owner
+  const bvInput = useStableAerospaceBVInput(state);
+  const bv = useMemo(() => computeAerospaceBVFromState(bvInput), [bvInput]);
 
   // Locate the highest-contribution arc for status-bar display
   const primaryArcLabel = useMemo(() => {
@@ -197,19 +97,105 @@ export function AerospaceStatusBar({
     return labels[bv.primaryArc] ?? bv.primaryArc;
   }, [bv.primaryArc]);
 
-  // Status indicators
-  const weightStatus =
-    weightBreakdown.remaining < 0
+  // Small FWS (< 5 t) measures finished capacity in whole kilograms with pinned
+  // kg charge ceiling before comparing (`EntityWeightClass.java:76`,
+  // `RoundWeight.java:84-88`, `TestSupportVehicle.java:756-765`,
+  // `FixedWingSupport.java:57,131-133` at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`);
+  // >= 5 t FWS and non-FWS aerospace keep local 0.01 t (with 0.25 t non-FWS
+  // allowance per `TestEntity.java:147-156,1083`, `TestXMLOption.java:54-55`).
+  const kilogramStandard = usesSmallSupportKilogramReadout({
+    tonnage,
+    isFixedWingSupport,
+    sourceUnitType: massResult.document?.unitType,
+  });
+  const assessedUsed =
+    massResult.available && kilogramStandard && isValidWeight(massResult.used)
+      ? ceilSupportWeight(massResult.used, tonnage)
+      : massResult.available
+        ? massResult.used
+        : Number.NaN;
+  const weightAssessment = massResult.available
+    ? assessUnitWeight(assessedUsed, tonnage, {
+        sourceUnitType: massResult.document.unitType,
+        isFixedWingSupport,
+      })
+    : null;
+  const massKnown =
+    weightAssessment !== null &&
+    Number.isFinite(weightAssessment.remaining) &&
+    Number.isFinite(weightAssessment.allocated) &&
+    Number.isFinite(weightAssessment.design);
+  const allowedExcess =
+    massKnown && !weightAssessment.overweight && weightAssessment.remaining < 0;
+  const weightStatus: StatusLevel = !massKnown
+    ? 'warning'
+    : weightAssessment.overweight
       ? 'error'
-      : weightBreakdown.remaining === 0
-        ? 'success'
-        : 'normal';
-  const armorStatus =
-    armorStats.unallocated < 0
-      ? 'error'
-      : armorStats.unallocated > 0
+      : allowedExcess
         ? 'warning'
-        : 'success';
+        : weightAssessment.remaining === 0
+          ? 'success'
+          : 'normal';
+  const designMassLabel = getNativeMassLabel(kilogramStandard);
+  const designMassText = formatNativeUnitMass(tonnage, { kilogramStandard });
+  const formatBalanceMass = (tons: number): string =>
+    kilogramStandard ? formatKilograms(tons) : formatTons(tons);
+  const weightValue = massKnown
+    ? formatBalanceMass(weightAssessment.remaining)
+    : !massResult.available && massResult.status === 'incomplete'
+      ? 'Incomplete'
+      : 'Unavailable';
+  const weightSubValue = massKnown
+    ? `${formatBalanceMass(weightAssessment.allocated)} used`
+    : !massResult.available
+      ? describeAerospaceMassUnavailableHint(massResult)
+      : 'Mass unavailable';
+  const weightTitle = massKnown
+    ? allowedExcess
+      ? `${formatBalanceMass(weightAssessment.allocated)} of ${formatBalanceMass(weightAssessment.design)} used (within ${formatBalanceMass(weightAssessment.limit)} limit; ${massResult.verifier})`
+      : `${formatBalanceMass(weightAssessment.allocated)} of ${formatBalanceMass(weightAssessment.design)} used (${massResult.verifier})`
+    : !massResult.available
+      ? massResult.reason
+      : 'Mass unavailable';
+  const compactWeightText = massKnown
+    ? `${formatBalanceMass(weightAssessment.remaining)} free`
+    : !massResult.available && massResult.status === 'incomplete'
+      ? 'Mass incomplete'
+      : 'Mass unavailable';
+  const compactWeightClass =
+    weightStatus === 'error'
+      ? 'text-red-400'
+      : weightStatus === 'warning'
+        ? 'text-warning'
+        : 'text-text-theme-secondary';
+  const armorStatus: StatusLevel =
+    armorBudget.overCapPoints > 0
+      ? 'error'
+      : armorBudget.unallocatedPoints === undefined
+        ? 'warning'
+        : armorBudget.unallocatedPoints < 0
+          ? 'error'
+          : armorBudget.unallocatedPoints > 0
+            ? 'warning'
+            : 'success';
+  const armorSubValue =
+    armorBudget.unallocatedPoints !== undefined
+      ? armorBudget.unallocatedPoints !== 0
+        ? `${armorBudget.unallocatedPoints > 0 ? '+' : ''}${armorBudget.unallocatedPoints}`
+        : 'allocated'
+      : armorBudget.overCapPoints > 0
+        ? 'over max'
+        : '—';
+  const armorTitle =
+    armorBudget.unallocatedPoints !== undefined
+      ? armorBudget.maximumPoints !== undefined
+        ? `${armorBudget.allocatedPoints} of ${armorBudget.availablePoints} available (${armorBudget.maximumPoints} max)`
+        : `${armorBudget.allocatedPoints} of ${armorBudget.availablePoints} available`
+      : armorBudget.overCapPoints > 0 && armorBudget.maximumPoints !== undefined
+        ? `${armorBudget.allocatedPoints} of ${armorBudget.maximumPoints} max armor points (over max by ${armorBudget.overCapPoints}); ${armorBudget.unavailableReason ?? 'Armor budget unavailable'}`
+        : armorBudget.maximumPoints !== undefined
+          ? `${armorBudget.allocatedPoints} of ${armorBudget.maximumPoints} max armor points; ${armorBudget.unavailableReason ?? 'Armor budget unavailable'}`
+          : (armorBudget.unavailableReason ?? 'Armor budget unavailable');
 
   if (compact) {
     return (
@@ -217,7 +203,7 @@ export function AerospaceStatusBar({
         className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
       >
         <span className="text-text-theme-primary font-medium">
-          {formatTons(tonnage)} · {weightClass}
+          {designMassText} · {weightClass}
         </span>
         <span className="text-text-theme-secondary">
           {safeThrust}/{maxThrust} Thrust
@@ -227,19 +213,16 @@ export function AerospaceStatusBar({
           className={
             armorStatus === 'error'
               ? 'text-red-400'
-              : 'text-text-theme-secondary'
+              : armorStatus === 'warning'
+                ? 'text-warning'
+                : 'text-text-theme-secondary'
           }
+          title={armorTitle}
         >
-          {armorStats.allocated} armor
+          {armorBudget.allocatedPoints} armor
         </span>
-        <span
-          className={
-            weightStatus === 'error'
-              ? 'text-red-400'
-              : 'text-text-theme-secondary'
-          }
-        >
-          {formatTons(weightBreakdown.remaining)} free
+        <span className={compactWeightClass} title={weightTitle}>
+          {compactWeightText}
         </span>
         <span className="text-text-theme-primary font-medium">
           BV {bv.final}
@@ -252,19 +235,20 @@ export function AerospaceStatusBar({
     <div
       className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
     >
-      {/* Tonnage & Weight Class */}
+      {/* Design Mass & Weight Class */}
       <StatusItem
-        label="Tonnage"
-        value={formatTons(tonnage)}
+        label={designMassLabel}
+        value={designMassText}
         subValue={weightClass}
       />
 
       {/* Weight Available */}
       <StatusItem
         label="Weight Free"
-        value={formatTons(weightBreakdown.remaining)}
-        subValue={`${((weightBreakdown.remaining / tonnage) * 100).toFixed(0)}%`}
+        value={weightValue}
+        subValue={weightSubValue}
         status={weightStatus}
+        title={weightTitle}
       />
 
       {/* Thrust */}
@@ -283,13 +267,10 @@ export function AerospaceStatusBar({
       {/* Armor */}
       <StatusItem
         label="Armor"
-        value={armorStats.allocated}
-        subValue={
-          armorStats.unallocated !== 0
-            ? `${armorStats.unallocated > 0 ? '+' : ''}${armorStats.unallocated}`
-            : 'allocated'
-        }
+        value={armorBudget.allocatedPoints}
+        subValue={armorSubValue}
         status={armorStatus}
+        title={armorTitle}
       />
 
       {/* Heat */}

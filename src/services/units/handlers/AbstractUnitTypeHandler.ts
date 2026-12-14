@@ -443,7 +443,7 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     // Tonnage validation
     const aerospace =
       unit.nativeAerospaceConstruction &&
-      assessAerospaceSource(unit.nativeAerospaceConstruction);
+      assessAerospaceSource(unit.nativeAerospaceConstruction, validationYear);
     if (aerospace) errors.push(...aerospace.errors);
     if (unit.nativePersonnelConstruction) {
       const source = unit.nativePersonnelConstruction;

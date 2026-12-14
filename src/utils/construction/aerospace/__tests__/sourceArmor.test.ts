@@ -6,6 +6,7 @@ import {
   resolveAerospaceSourceArmor,
   type AerospaceArmorSource,
 } from '../sourceArmor';
+import { measureAerospaceSourceWeight } from '../sourceWeight';
 
 const makeSource = (
   overrides: Partial<AerospaceArmorSource> = {},
@@ -153,6 +154,7 @@ describe('resolveAerospaceSourceArmor — TestAero (MegaMek 48fcb2f64)', () => {
         verifier: 'TestAero',
         termKey: 'getWeightArmor',
         weight,
+        allocatedWeight: weight,
         allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
         isPatchwork: false,
         isPrimitiveLargeCraft: false,
@@ -191,6 +193,7 @@ describe('resolveAerospaceSourceArmor — TestAero (MegaMek 48fcb2f64)', () => {
       verifier: 'TestAero',
       termKey: 'getWeightAllocatedArmor',
       weight: 5.5,
+      allocatedWeight: 5.5,
       allocatedPoints: 86,
       isPatchwork: true,
       isPrimitiveLargeCraft: false,
@@ -347,6 +350,7 @@ describe('resolveAerospaceSourceArmor — TestSmallCraft (MegaMek 48fcb2f64)', (
         verifier: 'TestSmallCraft',
         termKey: 'getWeightArmor',
         weight,
+        allocatedWeight: weight,
         allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
         isPatchwork: false,
         isPrimitiveLargeCraft,
@@ -510,6 +514,7 @@ describe('resolveAerospaceSourceArmor — TestAdvancedAerospace (MegaMek 48fcb2f
         verifier: 'TestAdvancedAerospace',
         termKey: 'getWeightArmor',
         weight,
+        allocatedWeight: weight,
         allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
         isPatchwork: false,
         isPrimitiveLargeCraft,
@@ -660,4 +665,253 @@ describe('resolveAerospaceSourceArmor — explicit unsupported reasons', () => {
       }
     },
   );
+});
+
+describe('resolveAerospaceSourceArmor — strict <armorWeight> parsing & cross-family semantics (MegaMek 48fcb2f64)', () => {
+  const familySources: readonly {
+    readonly label: string;
+    readonly source: AerospaceArmorSource;
+    readonly expectedVerifier:
+      | 'TestAero'
+      | 'TestSmallCraft'
+      | 'TestAdvancedAerospace';
+    readonly expectedAllocatedWeight: number;
+  }[] = [
+    {
+      label: 'SmallCraft (BLKSmallCraftFile.java:200-204)',
+      source: makeSource({
+        unitType: 'SmallCraft',
+        tonnage: 200,
+        structuralIntegrity: 8,
+        motionType: 'Aerodyne',
+        type: 'IS Level 2',
+        armorType: 41,
+        armor: [100, 100, 100, 100],
+      }),
+      expectedVerifier: 'TestSmallCraft',
+      expectedAllocatedWeight: 23, // (400 - 32) / 16 = 23.0
+    },
+    {
+      label: 'Dropship (BLKDropshipFile.java:220-224)',
+      source: makeSource({
+        unitType: 'Dropship',
+        tonnage: 1900,
+        structuralIntegrity: 10,
+        motionType: 'Spheroid',
+        type: 'IS Level 2',
+        armorType: 41,
+        armor: [180, 160, 160, 116],
+      }),
+      expectedVerifier: 'TestSmallCraft',
+      expectedAllocatedWeight: 36, // (616 - 40) / 16 = 36.0
+    },
+    {
+      label: 'Jumpship (BLKJumpshipFile.java:260-264)',
+      source: makeSource({
+        unitType: 'Jumpship',
+        tonnage: 250000,
+        structuralIntegrity: 1,
+        type: 'Clan Level 2',
+        armorType: 13,
+        armor: [15, 14, 14, 13, 14, 14],
+        rawTags: { armor_tech_level: '2' },
+      }),
+      expectedVerifier: 'TestAdvancedAerospace',
+      expectedAllocatedWeight: 120,
+    },
+    {
+      label: 'Warship (BLKWarshipFile.java:294-298)',
+      source: makeSource({
+        unitType: 'Warship',
+        tonnage: 750000,
+        structuralIntegrity: 75,
+        type: 'Clan Level 3',
+        armorType: 11,
+        armor: [91, 101, 101, 91, 101, 101],
+        rawTags: { armor_tech_level: '6', kf_core: '1' },
+      }),
+      expectedVerifier: 'TestAdvancedAerospace',
+      expectedAllocatedWeight: 598,
+    },
+    {
+      label: 'SpaceStation (BLKSpaceStationFile.java:251-255)',
+      source: makeSource({
+        unitType: 'SpaceStation',
+        tonnage: 50000,
+        structuralIntegrity: 1,
+        type: 'IS Level 3',
+        armorType: 40,
+        armor: [5, 5, 5, 5, 5, 5],
+        rawTags: { armor_tech_level: '1' },
+      }),
+      expectedVerifier: 'TestAdvancedAerospace',
+      expectedAllocatedWeight: 37.5,
+    },
+    {
+      label:
+        'Uniform AeroSpaceFighter (TestAero.java:1108 / editor paid budget)',
+      source: makeSource({
+        unitType: 'AeroSpaceFighter',
+        tonnage: 50,
+        type: 'IS Level 2',
+        armorType: 0,
+        armor: [20, 15, 15, 10],
+      }),
+      expectedVerifier: 'TestAero',
+      expectedAllocatedWeight: 4, // 60 / 16 = 3.75 -> 4.0
+    },
+    {
+      label: 'Uniform ConvFighter (TestAero.java:1108 / editor paid budget)',
+      source: makeSource({
+        unitType: 'ConvFighter',
+        tonnage: 25,
+        type: 'IS Level 2',
+        armorType: 0,
+        armor: [8, 6, 6, 4],
+      }),
+      expectedVerifier: 'TestAero',
+      expectedAllocatedWeight: 1.5, // 24 / 16 = 1.5
+    },
+  ];
+
+  it.each(familySources)(
+    'rejects non-decimal, multi-line, Unicode-whitespace, overflow, empty, and negative <armorWeight> fail-closed on $label',
+    ({ source }) => {
+      const malformed: readonly (string | string[])[] = [
+        '',
+        '   ',
+        [],
+        '0x10',
+        '0b10',
+        '0o10',
+        '1_000',
+        '\u00a018.5',
+        '18.5 20',
+        '18.5\n20',
+        ['18.5', '20'],
+        '18.5d',
+        '1e999',
+        '-0.5',
+        '-3',
+        'NaN',
+        'Infinity',
+        '-Infinity',
+        'abc',
+      ];
+      for (const bad of malformed) {
+        const res = resolveAerospaceSourceArmor({
+          ...source,
+          rawTags: { ...source.rawTags, armorWeight: bad },
+        });
+        expect(res.supported).toBe(false);
+        if (!res.supported) {
+          expect(res.reason).toMatch(/armorWeight/i);
+        }
+      }
+    },
+  );
+
+  it.each(familySources)(
+    'accepts strict decimal/scientific <armorWeight> (normalizing -0/0.0 to +0, case-insensitive tag) while keeping allocatedWeight independent on $label',
+    ({ source, expectedVerifier, expectedAllocatedWeight }) => {
+      const validCases: readonly {
+        readonly tag: string;
+        readonly raw: string | string[];
+        readonly expected: number;
+      }[] = [
+        { tag: 'armorWeight', raw: '0', expected: 0 },
+        { tag: 'armorWeight', raw: '0.0', expected: 0 },
+        { tag: 'armorWeight', raw: '-0', expected: 0 },
+        { tag: 'ARMORWEIGHT', raw: '+18.5', expected: 18.5 },
+        { tag: 'ArmorWeight', raw: '  1.5e1  ', expected: 15 },
+        { tag: 'armorWeight', raw: '\n.5\n', expected: 0.5 },
+        { tag: 'armorWeight', raw: [' 12. ', ''], expected: 12 },
+      ];
+      for (const { tag, raw, expected } of validCases) {
+        const res = resolveAerospaceSourceArmor({
+          ...source,
+          rawTags: { ...source.rawTags, [tag]: raw },
+        });
+        expect(res.supported).toBe(true);
+        if (res.supported) {
+          expect(res.verifier).toBe(expectedVerifier);
+          expect(Object.is(res.weight, expected)).toBe(true);
+          expect(res.allocatedWeight).toBe(expectedAllocatedWeight);
+        }
+      }
+    },
+  );
+
+  it('preserves patchwork ASF getWeightAllocatedArmor ignoring even malformed <armorWeight> (TestAero.java:1105-1107)', () => {
+    for (const ignored of ['0x10', '18.5\n20', '-5', '']) {
+      const res = resolveAerospaceSourceArmor(
+        makeSource({
+          tonnage: 50,
+          type: 'Mixed (IS Chassis) Experimental',
+          armorType: 7,
+          armor: [16, 16, 0, 0],
+          rawTags: {
+            armorWeight: ignored,
+            Nose_armor_type: '0',
+            'Right Wing_armor_type': '0',
+            'Left Wing_armor_type': '0',
+            Aft_armor_type: '0',
+          },
+        }),
+      );
+      expect(res).toMatchObject({
+        supported: true,
+        verifier: 'TestAero',
+        termKey: 'getWeightAllocatedArmor',
+        weight: 2,
+        allocatedWeight: 2,
+        isPatchwork: true,
+      });
+    }
+  });
+
+  it('preserves FixedWingSupport delegation to TestSupportVehicle regardless of <armorWeight> (BLKFixedWingSupportFile.java:168)', () => {
+    const res = resolveAerospaceSourceArmor(
+      makeSource({
+        unitType: 'FixedWingSupport',
+        armorType: 47,
+        rawTags: { armorWeight: '0x10' },
+      }),
+    );
+    expect(res.supported).toBe(false);
+    if (!res.supported) {
+      expect(res.reason).toMatch(/FixedWingSupport|TestSupportVehicle/i);
+    }
+  });
+
+  it('keeps independent sourceWeight.ts read-only calculation unaffected by <armorWeight>', () => {
+    const baseSmallCraft = {
+      unitType: 'SmallCraft',
+      tonnage: 200,
+      safeThrust: 4,
+      structuralIntegrity: 8,
+      year: 3050,
+      type: 'IS Level 2',
+      motionType: 'Aerodyne',
+      armorType: 41,
+      heatsinks: 0,
+      fuel: 0,
+      armor: [100, 100, 100, 100],
+      rawTags: {},
+      crew: 6,
+      transporters: ['crewquarters:42:0:1'],
+    };
+    const withoutTag = measureAerospaceSourceWeight(baseSmallCraft);
+    const withPaidTag = measureAerospaceSourceWeight({
+      ...baseSmallCraft,
+      rawTags: { armorWeight: '50' },
+    });
+    const withMalformedTag = measureAerospaceSourceWeight({
+      ...baseSmallCraft,
+      rawTags: { armorWeight: '0x10' },
+    });
+    expect(withoutTag).toBeDefined();
+    expect(withPaidTag).toEqual(withoutTag);
+    expect(withMalformedTag).toEqual(withoutTag);
+  });
 });
