@@ -532,6 +532,14 @@ export default async function handler(
       }
       try {
         const result = deleteCampaign(id);
+        if (result.kind === 'blocked') {
+          res.status(409).json({
+            ...result,
+            error:
+              'Finish the active campaign battle before deleting this campaign.',
+          });
+          return;
+        }
         if (result.kind === 'refused') {
           res.status(403).json({
             error: 'replica instance cannot accept local mutation',

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import { v4 as uuidv4 } from 'uuid';
 
 import type {
@@ -5,11 +6,17 @@ import type {
   IEncounter,
   IUpdateEncounterInput,
 } from '@/types/encounter';
+import type { IGameEvent } from '@/types/gameplay';
 
 import { EncounterStatus } from '@/types/encounter';
 
 import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
 
+import {
+  hasSoloBattle,
+  legacyEncounterLaunchError,
+  soloEncounterEvidenceError,
+} from '../campaignPersistence/SoloBattleStore';
 import {
   createSingleton,
   type SingletonFactory,
@@ -212,10 +219,24 @@ export class EncounterRepository implements IEncounterRepository {
     return this.transitionStatus(id, status);
   };
 
+  legacyLaunchError = (
+    encounter: IEncounter,
+    campaignId?: string | null,
+  ): string | undefined =>
+    legacyEncounterLaunchError(
+      getSQLiteService().getDatabase(),
+      encounter,
+      campaignId,
+    );
+
+  hasSoloBattle = (encounterId: string, matchId?: string): boolean =>
+    hasSoloBattle(getSQLiteService().getDatabase(), encounterId, matchId);
+
   linkGameSession = (
     encounterId: string,
     gameSessionId: string,
     options: IEncounterSessionLinkOptions = {},
+    events?: readonly IGameEvent[],
   ): IEncounterOperationResult => {
     if (!gameSessionId.trim())
       return this.invalidStatus('Game session ID is required');
@@ -225,12 +246,14 @@ export class EncounterRepository implements IEncounterRepository {
       gameSessionId,
       false,
       options.restart === true,
+      events,
     );
   };
 
   completeEncounter = (
     encounterId: string,
     gameSessionId: string,
+    events?: readonly IGameEvent[],
   ): IEncounterOperationResult => {
     if (!gameSessionId.trim())
       return this.invalidStatus('Game session ID is required');
@@ -238,6 +261,9 @@ export class EncounterRepository implements IEncounterRepository {
       encounterId,
       EncounterStatus.Completed,
       gameSessionId,
+      false,
+      false,
+      events,
     );
   };
 
@@ -247,6 +273,7 @@ export class EncounterRepository implements IEncounterRepository {
     gameSessionId?: string,
     forceDeletion = false,
     restart = false,
+    events?: readonly IGameEvent[],
   ): IEncounterOperationResult {
     this.initialize();
     const db = getSQLiteService().getDatabase();
@@ -255,6 +282,19 @@ export class EncounterRepository implements IEncounterRepository {
         const existing = this.getEncounterById(id);
         if (!existing) return this.notFound();
         const nextSessionId = gameSessionId ?? existing.gameSessionId;
+        if (
+          status === EncounterStatus.Launched ||
+          status === EncounterStatus.Completed
+        ) {
+          const refusal = soloEncounterEvidenceError(
+            db,
+            existing,
+            status,
+            nextSessionId,
+            events,
+          );
+          if (refusal) return this.invalidStatus(refusal);
+        }
         const error = encounterTransitionError(
           existing,
           status,
@@ -327,6 +367,10 @@ export class EncounterRepository implements IEncounterRepository {
       id,
       (encounterId) => this.getEncounterById(encounterId),
       (encounterId, status) => {
+        // The original force records can disappear after launch. A stored
+        // match owns its own deployment and keeps its completion link.
+        if (status === EncounterStatus.Draft && this.hasSoloBattle(encounterId))
+          return;
         const result = this.transitionStatus(
           encounterId,
           status,

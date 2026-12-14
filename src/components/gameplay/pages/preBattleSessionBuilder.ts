@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { CustomUnitDefinitionReader, IAdaptedUnit } from '@/engine/types';
 import type {
   AssignedDesignUnit,
@@ -43,6 +44,8 @@ type CampaignDefinitionReader = (
 ) => CustomUnitDefinitionReader;
 
 interface IBuildPreparedBattleDataInput {
+  /** A server can resolve unbound opponents from its local catalog. */
+  adaptUnbound?: typeof adaptUnit;
   readCampaignDesign?: CampaignDesignReader;
   /** Node launches supply the construction admitted before encounter creation. */
   campaignDefinitionReader?: CampaignDefinitionReader;
@@ -201,6 +204,7 @@ async function adaptAssignments(
   assignments: readonly AssignedForceUnit[],
   side: GameSide,
   pilots: readonly IPilot[],
+  adaptUnbound: typeof adaptUnit,
   campaignRoster?: readonly CampaignRosterBinding[] | null,
   campaignDefinitionReader?: CampaignDefinitionReader,
   readCampaignDesign?: CampaignDesignReader,
@@ -234,7 +238,7 @@ async function adaptAssignments(
     const adapted =
       saved?.kind === 'bound'
         ? await adaptAssignedDesign(resolvedRef, saved, options)
-        : await adaptUnit(
+        : await adaptUnbound(
             resolvedRef,
             options,
             legacyReader(unit, campaignDefinitionReader),
@@ -351,6 +355,7 @@ export function getAssignedUnitIds(force: IForce | undefined): string[] {
 }
 
 export async function buildPreparedBattleData({
+  adaptUnbound = adaptUnit,
   readCampaignDesign,
   playerForce,
   opponentForce,
@@ -369,6 +374,7 @@ export async function buildPreparedBattleData({
     playerAssignments,
     GameSide.Player,
     pilots,
+    adaptUnbound,
     campaignRoster,
     campaignDefinitionReader,
     readCampaignDesign,
@@ -379,6 +385,7 @@ export async function buildPreparedBattleData({
     opponentAssignments,
     GameSide.Opponent,
     pilots,
+    adaptUnbound,
   );
   const playerSessionAdapted = withSessionScopedAdaptedUnitIds(
     playerAssignments,

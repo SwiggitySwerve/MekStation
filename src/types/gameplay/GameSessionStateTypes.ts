@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Derived game session state types
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
@@ -22,6 +23,7 @@ import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
 import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
+import type { RangedRules } from './HouseRules';
 import type { IVehicleCombatState } from './VehicleCombatInterfaces';
 
 import {
@@ -780,6 +782,8 @@ export interface IRepresentedMinefieldState {
  * Overall game state derived from events.
  */
 export interface IGameState {
+  /** Immutable projection of the opening choices, never an editable encounter option. */
+  readonly rangedRules?: RangedRules;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

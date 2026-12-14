@@ -27,6 +27,7 @@ import { type IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOut
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
+import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import {
   GameEventType,
   GameSide,
@@ -50,7 +51,9 @@ import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
+import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -144,47 +147,8 @@ type InteractiveSessionConstructorArgs = [
   // those sessions persist no seed, unchanged behavior.
   seed?: number,
   environmentalConditions?: IGameConfig['environmentalConditions'],
+  recoveredSession?: IGameSession,
 ];
-
-function copyRecoveredStringList(
-  values: readonly string[] | undefined,
-): readonly string[] {
-  return Array.isArray(values)
-    ? values.filter((entry): entry is string => typeof entry === 'string')
-    : [];
-}
-
-function cloneRecoveredGameConfig(config: IGameConfig): IGameConfig {
-  return {
-    mapRadius: config.mapRadius,
-    turnLimit: config.turnLimit,
-    victoryConditions: copyRecoveredStringList(config.victoryConditions),
-    optionalRules: copyRecoveredStringList(config.optionalRules),
-    ...(config.neuralInterfaceMode !== undefined
-      ? { neuralInterfaceMode: config.neuralInterfaceMode }
-      : {}),
-    ...(config.fogOfWar !== undefined ? { fogOfWar: config.fogOfWar } : {}),
-    ...(config.environmentalConditions !== undefined
-      ? { environmentalConditions: { ...config.environmentalConditions } }
-      : {}),
-    ...(config.encounterId !== undefined
-      ? { encounterId: config.encounterId }
-      : {}),
-    ...(config.campaignId !== undefined
-      ? { campaignId: config.campaignId }
-      : {}),
-    ...(config.contractId !== undefined
-      ? { contractId: config.contractId }
-      : {}),
-    ...(config.scenarioId !== undefined
-      ? { scenarioId: config.scenarioId }
-      : {}),
-    ...(config.forcedWithdrawal !== undefined
-      ? { forcedWithdrawal: config.forcedWithdrawal }
-      : {}),
-    ...(config.seed !== undefined ? { seed: config.seed } : {}),
-  };
-}
 
 function recoveredLinkageFromSession(
   session: IGameSession,
@@ -236,9 +200,9 @@ export class InteractiveSession
    * interactive-session factory now always injects a roller too, so
    * resolvers reading `context.d6Roller` get full stream uniformity
    * on that SP path. Per design D4, `fromSessionAsync` re-derives this
-   * same roller (re-seeded from `session.config.seed`, position zero —
-   * NOT a stream continuation) for recovered SP sessions that carry a
-   * persisted seed. The `?? defaultD6Roller` (`Math.random`) fallback
+   * same roller at position zero for published SP sessions that carry a
+   * persisted seed. Development battles resume the recorded draws.
+   * The `?? defaultD6Roller` (`Math.random`) fallback
    * in the resolvers remains reachable ONLY for roller-less
    * constructions — MP-recovered sessions (which never carry a seed)
    * and direct test constructions that omit this arg.
@@ -270,6 +234,7 @@ export class InteractiveSession
       victoryConditions = ['elimination'],
       seed,
       environmentalConditions,
+      recoveredSession,
     ] = args;
     this.random = random;
     this.grid = grid;
@@ -289,6 +254,15 @@ export class InteractiveSession
     this.gunneryByUnit = maps.gunneryByUnit;
     this.pilotingByUnit = maps.pilotingByUnit;
     this.tonnageByUnit = maps.tonnageByUnit;
+    if (recoveredSession) {
+      assertBattleOpeningMatches(recoveredSession);
+      this.session = recoveredSession;
+      this.gameConfig = cloneRecoveredGameConfig(recoveredSession.config);
+      this.linkage = recoveredLinkageFromSession(recoveredSession);
+      this.startedAt = recoveredSession.createdAt;
+      this.runtimeContext = this.createRuntimeContext();
+      return;
+    }
 
     this.gameConfig = buildInteractiveSessionGameConfig(
       mapRadius,
@@ -425,19 +399,37 @@ export class InteractiveSession
    * outcomes (`concede` / `abortMatch`), replay streaming, and host
    * migration all operate on the adopted state directly.
    *
-   * The constructor would normally `createGameSession` + `startGame`
-   * from scratch; here we skip that and splice the already-derived
-   * session in over the freshly-created one so `currentState` reflects
-   * the full replayed history rather than a fresh Setup-phase board.
+   * Adopt the verified opening directly. Recreating a temporary match
+   * under today's production writer loses development-only launch facts.
    */
   private static adoptRecoveredSession(
-    instance: InteractiveSession,
     session: IGameSession,
-  ): void {
-    instance.session = session;
-    instance.gameConfig = cloneRecoveredGameConfig(session.config);
-    instance.linkage = recoveredLinkageFromSession(session);
-    instance.runtimeContext = instance.createRuntimeContext();
+    random: SeededRandom,
+    d6Roller?: D6Roller,
+    playerUnits: readonly IAdaptedUnit[] = [],
+    opponentUnits: readonly IAdaptedUnit[] = [],
+  ): InteractiveSession {
+    const roller =
+      d6Roller ??
+      (session.config.houseRules
+        ? new SeededD6Roller(recoverBattleDice(session)).asD6Roller()
+        : undefined);
+    return new InteractiveSession(
+      session.config.mapRadius,
+      session.config.turnLimit,
+      random,
+      createRecoveredGridFromSession(session),
+      playerUnits,
+      opponentUnits,
+      session.units,
+      {},
+      roller,
+      session.config.optionalRules,
+      session.config.victoryConditions,
+      session.config.seed ?? undefined,
+      session.config.environmentalConditions,
+      session,
+    );
   }
 
   static fromSession(
@@ -451,22 +443,11 @@ export class InteractiveSession
         'InteractiveSession.fromSession needs a dice roller: pass a seeded one, or the mirror roller for a guest',
       );
     }
-    const instance = new InteractiveSession(
-      session.config.mapRadius,
-      session.config.turnLimit,
+    const instance = InteractiveSession.adoptRecoveredSession(
+      session,
       new SeededRandom(0xc0ffee),
-      createRecoveredGridFromSession(session),
-      [],
-      [],
-      session.units,
-      {},
       d6Roller,
-      session.config.optionalRules,
-      session.config.victoryConditions,
     );
-    // Replace the fresh Setup-phase session with the replayed one so
-    // `currentState`, `gameConfig`, `linkage`, and `runtimeContext` match history.
-    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomeJournal.adopt(session);
     return instance;
   }
@@ -475,8 +456,7 @@ export class InteractiveSession
    * Adopt a session rebuilt from an event log, injecting RNG and dice
    * rather than re-seeding from `config.seed`. The combat decision
    * seam uses this so a command can be decided on a scratch projection.
-   * The constructor's throwaway create+start log is replaced with
-   * `session` so currentState matches history.
+   * The constructor adopts the recorded opening and folded state directly.
    */
   static fromHydratedSession(
     session: IGameSession,
@@ -496,20 +476,13 @@ export class InteractiveSession
       readonly suppressOutcomePublication?: boolean;
     },
   ): InteractiveSession {
-    const instance = new InteractiveSession(
-      session.config.mapRadius,
-      session.config.turnLimit,
+    const instance = InteractiveSession.adoptRecoveredSession(
+      session,
       options.random,
-      createRecoveredGridFromSession(session),
-      options.playerUnits ?? [],
-      options.opponentUnits ?? [],
-      session.units,
-      {},
       options.d6Roller,
-      session.config.optionalRules,
-      session.config.victoryConditions,
+      options.playerUnits,
+      options.opponentUnits,
     );
-    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomeJournal.adopt(session);
     instance.suppressOutcomePublication =
       options.suppressOutcomePublication === true;
@@ -555,7 +528,7 @@ export class InteractiveSession
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
 
-    // Per `add-sp-combat-determinism` design D4: recovery re-seeds from
+    // For published producers, `add-sp-combat-determinism` D4 re-seeds from
     // position zero, not mid-stream continuation. When the persisted
     // config carries a finite seed (SP sessions created after this
     // change), rebuild both the AI random stream and the dice stream
@@ -573,26 +546,20 @@ export class InteractiveSession
     // No persisted seed: an explicitly named legacy unseeded roller that
     // rolls as `main` did for these saves (OPEN D-8, resume design (b)).
     // Never a fixed seed: that would give every old save the same dice.
-    const recoveredD6Roller = hasRecoverySeed
-      ? new SeededD6Roller(recoverySeed).asD6Roller()
-      : createLegacyUnseededRecoveryD6Roller();
+    // A development match resumes its recorded draws in adoptRecoveredSession.
+    const recoveredD6Roller = session.config.houseRules
+      ? undefined
+      : hasRecoverySeed
+        ? new SeededD6Roller(recoverySeed).asD6Roller()
+        : createLegacyUnseededRecoveryD6Roller();
 
-    const instance = new InteractiveSession(
-      session.config.mapRadius,
-      session.config.turnLimit,
+    const instance = InteractiveSession.adoptRecoveredSession(
+      session,
       recoveredRandom,
-      createRecoveredGridFromSession(session),
+      recoveredD6Roller,
       playerAdapted,
       opponentAdapted,
-      session.units,
-      {},
-      recoveredD6Roller,
-      session.config.optionalRules,
-      session.config.victoryConditions,
     );
-    // Replace the fresh Setup-phase session with the replayed one so
-    // `currentState`, `gameConfig`, `linkage`, and `runtimeContext` match history.
-    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomePublicationStorage = publicationStorage ?? matchLogStorage;
     instance.outcomeJournal.adopt(
       session,

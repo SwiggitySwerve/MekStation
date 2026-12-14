@@ -1,16 +1,20 @@
-# Target Cover and Hull-Down Defense Modifiers
+# Target cover and hull-down defense
 
-`src/utils/gameplay/toHit/targetCoverDefense.ts` is the single owner for resolving MekStation v1 `Partial Cover` and `Hull-Down` to-hit defense modifiers across `calculateToHit` and map combat projections (`deriveTargetCoverState`).
+@spec openspec/specs/to-hit-resolution/spec.md
+@spec openspec/specs/hull-down-position/spec.md
 
-Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
-`48fcb2f64a1b3f2d575707ce5653dad64927b587`.
+[The cover resolver](targetCoverDefense.ts) supplies the modifier rows for ranged attacks and map projections. [BattleMech eligibility](../terrainCover.ts) excludes explicit non-BattleMech types, prone targets and targets marked ineligible. Missing legacy classification fields retain the BattleMech defaults.
 
-- **Eligibility owner:**
-  Delegates unit-family classification to `isMekCoverUnitType` in `../terrainCover.ts` (`PartialCover.java:62-64`, `ComputeTerrainMods.java:283-291`). Any explicit non-Mech `targetUnitType`, `targetProne === true`, or `targetEligible === false` suppresses both `Partial Cover` (`+1`) and BattleMech `Hull-Down` (`+2`), returning zero applied modifiers. Omitted `targetUnitType`, `targetProne`, and `targetEligible` preserve legacy BattleMech defaults.
-- **Deliberate MekStation v1 house-rule default (`CAMPAIGN-HOUSE-RULES.md:22,26`, `docs/audits/2026-12-12-mekstation-direction.md:312-314`, `openspec/specs/hull-down-position/spec.md:32-48`):**
-  - Hull-down without real LOS/terrain partial cover adds `0` (matches `ComputeTerrainMods.java:287-291`).
-  - Hull-down with real partial cover applies `Hull-Down` (`+2`) in place of ordinary `Partial Cover` (`+1`) for `+2` total (whereas pinned MegaMek stacks `+1` from `LosEffects.java:1142-1157` + `ComputeTerrainMods.java:155` with `+2` from `ComputeTerrainMods.java:290` for `+3`).
-  - When hull-down replaces partial cover for an eligible standing BattleMech, `applyTargetCoverDefenseToCoverInfo` keeps raw `partialCover: true` intact for LOS/hit-location consumers while zeroing `targetCover.modifier` and stripping any trailing ` (+1)` suffix from `targetCover.reason`.
-  - When a target is ineligible (non-Mech, prone, or `targetEligible === false`), `applyTargetCoverDefenseToCoverInfo` clears `partialCover` to `false`, `modifier` to `0`, and `reason` to `undefined`.
-- **Vehicle hull-down boundary (`ComputeTerrainMods.java:294-308`):**
-  Tank / QuadVee-vehicle-mode hull-down uses fortified-hex and directional-arc rules rather than BattleMech partial cover and is not granted by this BattleMech cover-defense owner.
+| Eligible BattleMech target               | `replace` (MekStation v1 default) | `stack`                           |
+| ---------------------------------------- | --------------------------------- | --------------------------------- |
+| No qualifying cover, including hull-down | 0                                 | 0                                 |
+| Ordinary partial cover                   | +1                                | +1                                |
+| Hull-down with partial cover             | +2 hull-down                      | +1 partial cover and +2 hull-down |
+
+Both choices preserve actual cover for hit location. When hull-down replaces ordinary cover, the map retains `partialCover: true`, sets the ordinary cover modifier to zero and removes its trailing ` (+1)` label. An ineligible target has no BattleMech cover, modifier or reason. Vehicles and a QuadVee in vehicle mode have their own posture and arc rules.
+
+At [pinned MegaMek](../../../../config/reference-policy/derivation.json) `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `PartialCover.java:62–64` and `ComputeTerrainMods.java:283–291` give the eligibility and cover requirements. `LosEffects.java:1142–1157` and `ComputeTerrainMods.java:155,287–291` add both terms. The [MekStation v1 default](../../../../openspec/planning/CAMPAIGN-HOUSE-RULES.md#first-two-settings) deliberately replaces the ordinary term. See `ComputeTerrainMods.java:294–308` for vehicles.
+
+Only the [verified historical reader](../battleOpening.ts) selects the original interactive behavior at `d5b4184e848829c6f087996691178522d7d90f72`. That build applied +2 for posture alone (`toHit/calculate.ts:185–193`) and left leg hits unchanged (`gameSessionAttackResolution.hit.ts:116–137`). The historical value is unavailable as a campaign setting.
+
+See the [modifier checks](__tests__/campaignRules.test.ts) and [hit-location checks](../__tests__/gameSessionAttackResolution.coverAndHullDown.test.ts).

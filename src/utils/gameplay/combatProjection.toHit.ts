@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   IEnvironmentalConditions,
   IGameState,
@@ -43,6 +44,7 @@ import {
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
+  combineAttackModifiers,
 } from './toHit/stateHydration';
 
 interface IToHitProjectionInput {
@@ -178,7 +180,10 @@ function buildProjectionAttackerState(
   );
   return {
     ...hydrated,
-    damageModifiers: [...hydrated.damageModifiers, ...contextModifiers],
+    damageModifiers: combineAttackModifiers(
+      hydrated.damageModifiers,
+      contextModifiers,
+    ),
   };
 }
 
@@ -276,6 +281,7 @@ function calculateProjectionToHit(
   const c3State = indirectFire?.available ? undefined : combatState.c3State;
   return calculateVolleyToHit(
     {
+      rules: combatState.rangedRules,
       attacker: attackerState,
       target: targetState,
       rangeBracket,

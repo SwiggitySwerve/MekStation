@@ -1,9 +1,11 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Game session configuration and unit binding types
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
@@ -18,6 +20,7 @@ import type { IAmmoConstructionInit } from './AmmoTypes';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { GameSide } from './GameSessionCoreTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
+import type { RecordedHouseRules } from './HouseRules';
 
 // Game Configuration
 // =============================================================================
@@ -26,6 +29,8 @@ import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
  * Game configuration.
  */
 export interface IGameConfig {
+  /** Required only for development producer 3. Historical logs have no block. */
+  readonly houseRules?: RecordedHouseRules;
   /** Map size (radius) */
   readonly mapRadius: number;
   /** Turn limit (0 = no limit) */
@@ -143,6 +148,8 @@ export interface IInitiativeEquipmentProfile {
  * Unit participating in a game.
  */
 export interface IGameUnit {
+  /** Development opening only. Construction values below remain full maxima. */
+  readonly campaignCondition?: CampaignCondition;
   /** Unit ID */
   readonly id: string;
   /** Unit name */

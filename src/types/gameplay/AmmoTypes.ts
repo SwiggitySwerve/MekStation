@@ -46,3 +46,26 @@ export interface IAmmoConstructionData {
  *   consumers migrate.
  */
 export type IAmmoConstructionInit = IAmmoConstructionData;
+
+/**
+ * Only physical bins have capacity. Mount totals can count the same rounds
+ * more than once when launchers share a supply.
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+export function ammoCapacityByBin(
+  bins: readonly IAmmoConstructionData[] = [],
+): Record<string, number> | null {
+  const capacity: Record<string, number> = {};
+  for (const { binId, maxRounds } of bins) {
+    if (
+      !binId ||
+      binId === '__proto__' ||
+      Object.hasOwn(capacity, binId) ||
+      !Number.isSafeInteger(maxRounds) ||
+      maxRounds < 0
+    )
+      return null;
+    capacity[binId] = maxRounds;
+  }
+  return capacity;
+}

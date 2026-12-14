@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   IActuatorDamage,
   IIndirectFire,
@@ -5,6 +6,7 @@ import {
   IToHitModifierDetail,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { getSharpshooterBonus } from '../spaModifiers';
@@ -81,8 +83,9 @@ export function calculateImmobileModifier(
 
 export function calculatePilotWoundModifier(
   pilotWounds: number,
+  penalty = DEFAULT_HOUSE_RULES.rangedPenaltyPerWound,
 ): IToHitModifierDetail | null {
-  if (pilotWounds <= 0) {
+  if (pilotWounds <= 0 || penalty === 0) {
     return null;
   }
 

@@ -21,6 +21,8 @@ import { z } from 'zod';
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 
+import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
+
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
 const campaignRosterUnit = z
@@ -114,6 +116,15 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
     })
     .strict(),
 } satisfies Record<CampaignEventType, z.ZodType>;
+
+/** Explicit development reader. Published v1 schemas and registration stay fixed. */
+export const soloSnapshotPayloadSchema =
+  CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS.CampaignSnapshotPublished.extend({
+    state: campaignAuthoritativeState.extend({
+      houseRules: campaignHouseRulesSchema,
+    }),
+    revision: z.int().nonnegative(),
+  });
 
 /** The eight canonical campaign discriminants this pack registers. */
 export const CAMPAIGN_BASELINE_EVENT_TYPES: readonly CampaignEventType[] =

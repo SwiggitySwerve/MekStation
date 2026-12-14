@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * Phase 2 — Attack resolution lifecycle, spotter binding, multi-weapon indirect
  * volley events, and rejected-shot firing heat exclusion (A6a-A6d).
  *
@@ -68,6 +69,7 @@ import {
   startGame,
 } from '../gameSession';
 import { appendEvent } from '../gameSessionCore';
+import { advanceToNextTurnWeaponAttack } from './advanceToNextTurnWeaponAttack';
 
 function makeConfig(): IGameConfig {
   return {
@@ -261,17 +263,6 @@ function setupWeaponAttackSession(options?: {
 
   session = advancePhase(session); // WeaponAttack
   return session;
-}
-
-function advanceToNextTurnWeaponAttack(session: IGameSession): IGameSession {
-  let next = advancePhase(session); // PhysicalAttack
-  next = advancePhase(next); // Heat
-  next = advancePhase(next); // End
-  next = advancePhase(next); // Next turn Initiative
-  next = rollInitiative(next, GameSide.Player, () => 3);
-  next = advancePhase(next); // Movement
-  next = advancePhase(next); // WeaponAttack
-  return next;
 }
 
 function makeFixedRoller(

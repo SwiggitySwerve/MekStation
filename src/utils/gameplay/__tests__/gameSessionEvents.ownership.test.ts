@@ -1,6 +1,8 @@
 import type { IGameSession } from '@/types/gameplay';
 
 import { isAllowListedTestFile } from '@/__tests__/helpers/unownedAppendGuard';
+import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
+import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 import {
   appendEvent,
   createGameSession,
@@ -98,6 +100,32 @@ describe('event-log ownership (isOwnedGameSession)', () => {
       deriveState('match-1', events.slice(0, 13)),
     );
     expect(isOwnedGameSession(next)).toBe(true);
+  });
+
+  /** @spec openspec/specs/replay-library/spec.md */
+  it('retains verified historical rules across a refold but drops a JSON lookalike', () => {
+    const session = createGameSession(hydrated.config, []);
+    const first = session.events[0];
+    const prior = hydrateGameSessionFromEvents(session.id, [first], {
+      continuation: true,
+      verifiedSource: HISTORICAL_BATTLE_SOURCE,
+    });
+    const copied = { ...prior, events: [...prior.events] };
+    const appended = { ...events[1], gameId: session.id, sequence: 1 };
+    const reported: boolean[] = [];
+    withReporter(
+      (_s, refoldMatches) => reported.push(refoldMatches()),
+      () => {
+        expect(appendEvent(copied, appended).currentState.rangedRules).toBe(
+          HISTORICAL_RANGED_RULES,
+        );
+        expect(
+          appendEvent(JSON.parse(JSON.stringify(prior)), appended).currentState
+            .rangedRules,
+        ).toBeUndefined();
+      },
+    );
+    expect(reported).toEqual([true, false]);
   });
 
   it('tells the collector when an unowned state still equals its fold', () => {

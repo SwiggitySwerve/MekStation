@@ -31,21 +31,21 @@ The system SHALL allow a BattleMech to enter hull-down as a deliberate movement-
 
 ### Requirement: Hull-Down To-Hit Modifier
 
-A hull-down BattleMech SHALL receive +2 when the attacker's line of sight gives it cover. Count this once in place of the ordinary partial-cover bonus. A QuadVee in vehicle mode follows the vehicle rule.
+An eligible hull-down BattleMech with qualifying cover SHALL receive +2. The battle's cover choice determines whether this replaces the ordinary +1 (MekStation v1 default) or stacks with it. Both choices preserve actual cover for hit location. A QuadVee in vehicle mode follows the vehicle rule.
 
-MegaMek `48fcb2f64`, `ComputeTerrainMods.java:283–307`, defines the cover and unit conditions.
+MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` adds the two terms in `LosEffects.java:1142–1157` and `ComputeTerrainMods.java:155,283–291`.
 
-#### Scenario: Covered hull-down target gets MegaMek modifier
+#### Scenario: Covered hull-down target
 
-- **GIVEN** a hull-down target with partial cover from LOS or target terrain
-- **WHEN** an attacker previews or declares a weapon attack
-- **THEN** the to-hit SHALL include a `Hull Down` terrain modifier of `+2`
-- **AND** the cover state SHALL remain available for hit location without adding another +1
+- **GIVEN** an eligible hull-down BattleMech with partial cover from line of sight or target terrain
+- **WHEN** an attacker previews or declares a ranged attack
+- **THEN** the Hull-Down modifier SHALL be +2
+- **AND** the Partial Cover modifier SHALL be absent by default and +1 under stacking
 
-#### Scenario: Hull-down without cover does not add target modifier
+#### Scenario: Hull-down without cover
 
-- **GIVEN** a hull-down target with no LOS or terrain cover
-- **THEN** the to-hit SHALL NOT add the `Hull Down` modifier
+- **GIVEN** a hull-down BattleMech with no qualifying cover
+- **THEN** neither choice SHALL add a cover or hull-down modifier
 
 ### Requirement: Hull-Down Hit Location Modification
 

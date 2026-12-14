@@ -33,6 +33,7 @@
  * the ones that can never succeed.
  *
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D10)
+ * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
@@ -46,6 +47,10 @@ import type {
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
+import type {
+  ISoloCampaignAccess,
+  RuleReceipt,
+} from '@/types/campaign/SoloCampaign';
 
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
@@ -65,7 +70,6 @@ import { replayCampaignEvents } from '../sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '../sync/campaignEventScope';
 import {
   appendCampaignCommandBatch,
-  computeCampaignStateDigest,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
@@ -76,11 +80,29 @@ import {
 } from './campaignAcceptContractCommand';
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
 import { diffCampaignFields } from './campaignCommandFieldSet';
+import {
+  checkCampaignCommandProjection,
+  prepareCampaignCommand,
+} from './campaignCommandProjection';
 import { decideCampaignConflict } from './campaignConflictDecision';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
 import { appendDurableHireOffer } from './campaignHireOfferCommand';
 import { campaignStreamRef } from './campaignLaunchHead';
 import { rewriteCampaignRecordAfterCommand } from './campaignRecordJournalState';
+import { soloDatabase } from './soloAuthority';
+import { commitSoloHouseRules } from './soloCampaign';
+
+/** The source owns this synchronous transaction, including its local
+ * receipt. A solo command never enters the shared seat approval queue. */
+export function executeSoloCampaignCommand(
+  access: ISoloCampaignAccess,
+  input: unknown,
+): RuleReceipt {
+  const db = soloDatabase();
+  return db
+    .transaction(() => commitSoloHouseRules(db, access, input))
+    .immediate();
+}
 
 /**
  * Why a command did not commit against the head.
@@ -389,11 +411,7 @@ async function acknowledgeCommit(
 
   const committedEvents = await store.getEvents(campaignId, 0);
   const projected = replayCampaignEvents(campaignId, committedEvents);
-  const actualDigest = computeCampaignStateDigest(projected);
-  if (actualDigest !== expectedDigest) {
-    return { kind: 'divergent', expectedDigest, actualDigest };
-  }
-  return { kind: 'committed', events, state: projected };
+  return checkCampaignCommandProjection(projected, events, expectedDigest);
 }
 
 /**
@@ -565,22 +583,13 @@ export async function executeCampaignCommand(
 
   // Derived on a scratch projection so the digest describes the state
   // this batch SHOULD produce, computed before anything is written.
-  const expectedState = replayCampaignEvents(request.campaignId, [
-    ...priorEvents,
-    ...sequenced,
-  ]);
-  const expectedDigest = computeCampaignStateDigest(expectedState);
+  const batch = prepareCampaignCommand(priorState, request, sequenced);
 
   // The saved record follows the command in the append's transaction, so a
   // whole-envelope save built before it is refused instead of erasing it.
   const appended = await appendCampaignCommandBatch(
     deps.journal,
-    {
-      campaignId: request.campaignId,
-      commandId: request.commandId,
-      events: sequenced,
-      expectedPostStateDigest: expectedDigest,
-    },
+    batch,
     rewriteCampaignRecordAfterCommand,
   );
   if (appended.kind === 'sequence-conflict') {
@@ -601,6 +610,6 @@ export async function executeCampaignCommand(
     request.campaignId,
     request.commandId,
     sequenced,
-    expectedDigest,
+    batch.expectedPostStateDigest,
   );
 }

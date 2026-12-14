@@ -1,7 +1,9 @@
+/** @spec openspec/specs/event-store/spec.md */
 import { sha256 } from 'js-sha256';
 
 import type * as Journal from './EventJournalContract';
 
+import { deepFreeze } from '../replay/eventValues';
 import {
   canonicalizeJsonV1,
   normalizeEntityRefsV1,
@@ -12,14 +14,6 @@ export interface ICanonicalCommandIdentity<TPayload = unknown> {
   readonly command: Journal.IAppendEventBatch<TPayload>;
   readonly bytes: Uint8Array;
   readonly digest: string;
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 export function canonicalizeCommandIdentityV1<TPayload>(

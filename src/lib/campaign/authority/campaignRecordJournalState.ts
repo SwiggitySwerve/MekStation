@@ -229,12 +229,26 @@ const STATUS_READINESS = {
  * projection gains none. Every other field, faction standing included (no
  * command or outcome event changes it), is kept as stored.
  */
+/** Journal checkpoints and command materialization use the same authority. */
+export function withJournalHouseRules(
+  record: SerializedCampaign,
+  state: Pick<ICampaignAuthoritativeState, 'houseRules'>,
+): SerializedCampaign {
+  if (state.houseRules === undefined && record.body.houseRules === undefined)
+    return record;
+  const { houseRules: _cached, ...body } = record.body;
+  return {
+    ...record,
+    body: state.houseRules ? { ...body, houseRules: state.houseRules } : body,
+  };
+}
+
 function recordAtJournalState(
   stored: SerializedCampaign,
   version: number,
   state: ICampaignAuthoritativeState,
 ): SerializedCampaign {
-  const body = stored.body;
+  const body = withJournalHouseRules(stored, state).body;
   const start = body.campaignStartDate;
   const currentDate =
     start !== undefined && dayBetween(start, body.currentDate) !== state.day

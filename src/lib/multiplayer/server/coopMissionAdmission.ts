@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { createHash } from 'node:crypto';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
@@ -21,7 +22,9 @@ import {
   activeCampaignSessionMembership,
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
@@ -96,6 +99,14 @@ export function admitCoopMission(
     !campaign.record.body.missions.some(([id]) => id === mission.missionId)
   ) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_UNKNOWN');
+  }
+  if (
+    battlePatchError(body.config) ||
+    campaign.record.body.houseRules !== undefined ||
+    hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId) ||
+    entry.host.getState().houseRules !== undefined
+  ) {
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED');
   }
   const records = entry.getParticipationRecords(mission.missionId);
   const claims = listCampaignSessionForceClaims(

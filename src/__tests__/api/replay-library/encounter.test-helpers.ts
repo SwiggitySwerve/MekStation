@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import type { NextApiRequest, NextApiResponse } from 'next';
 /**
  * Replay Library encounter-game persist API route — handler tests.
@@ -55,6 +56,7 @@ const mockGetEncounter = jest.fn();
 jest.mock('@/services/encounter/EncounterService', () => ({
   getEncounterService: () => ({
     getEncounter: mockGetEncounter,
+    isSoloBattle: () => false,
     completeEncounter: mockCompleteEncounter,
   }),
 }));
@@ -242,6 +244,23 @@ describe('POST /api/replay-library/encounter', () => {
     cwdSpy = null;
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
+
+  it.each([
+    { replayFidelityVersion: 3 },
+    { replayFidelityVersion: 4 },
+    { units: [{ campaignCondition: {} }] },
+  ])(
+    'keeps private or future opening data out of the published store (%j)',
+    async (patch) => {
+      const body = validBody();
+      Object.assign(body.events[0].payload, patch);
+      const res = createMockResponse();
+      await handler(createMockRequest({ body }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(mockedPersistEncounterGame).not.toHaveBeenCalled();
+      expect(mockCompleteEncounter).not.toHaveBeenCalled();
+    },
+  );
 
   it('calls persistEncounterGame once with parsed body and forwards the result', async () => {
     const result = makeWriteSuccess('encounter-happy-1');

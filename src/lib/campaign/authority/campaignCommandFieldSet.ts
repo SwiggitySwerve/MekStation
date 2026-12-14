@@ -35,11 +35,12 @@ import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicaliz
  * `identity` is the campaign id: not a field that can move, and a
  * difference in it means two unrelated states are being compared.
  */
-export type CampaignStateFieldKind = 'identity' | 'scalar' | 'keyed';
+export type CampaignStateFieldKind = 'identity' | 'scalar' | 'keyed' | 'value';
 
 /** Every key of the ledger projection, classified. Compile-pinned. */
 export const CAMPAIGN_STATE_FIELD_KINDS = {
   campaignId: 'identity',
+  houseRules: 'value',
   day: 'scalar',
   balance: 'scalar',
   salvagePool: 'scalar',
@@ -98,6 +99,10 @@ export function diffCampaignFields(
     if (kind === 'identity') continue;
     const beforeValue = Reflect.get(before, key) as unknown;
     const afterValue = Reflect.get(after, key) as unknown;
+    if (kind === 'value') {
+      if (memberBytes(beforeValue) !== memberBytes(afterValue)) paths.push(key);
+      continue;
+    }
     if (kind === 'scalar') {
       if (beforeValue !== afterValue) paths.push(key);
       continue;

@@ -10,7 +10,7 @@
  * - `AttackResolved.ammoBinId` carries the bin for ammo weapons, null for
  *   energy weapons
  *
- * @spec openspec/changes/wire-ammo-consumption/tasks.md § 8
+ * @spec openspec/specs/ammo-tracking/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -24,12 +24,14 @@ import {
   IAmmoConsumedPayload,
   IGameConfig,
   IGameEvent,
+  IGameSession,
   IGameUnit,
   MovementType,
   RangeBracket,
   WeaponCategory,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';
+import { advanceToNextTurnWeaponAttack } from '@/utils/gameplay/__tests__/advanceToNextTurnWeaponAttack';
 import {
   advancePhase,
   createGameSession,
@@ -152,6 +154,25 @@ function setupAttackPhase(attacker: IGameUnit) {
   session = lockMovement(session, 'marauder');
   session = advancePhase(session);
   return session;
+}
+
+/** Fire one mount once per turn. A fixed miss keeps the target available
+ * for the full series and must still spend a round. */
+function fireAC10(session: IGameSession, turn: number) {
+  if (turn > 1) session = advanceToNextTurnWeaponAttack(session);
+  expect(session.currentState.turn).toBe(turn);
+  session = declareAttack(
+    session,
+    'hbk',
+    'marauder',
+    [ac10],
+    4,
+    RangeBracket.Short,
+  );
+  return resolveAllAttacks(
+    session,
+    mockDiceRoller([{ dice: [1, 1], total: 2 }]),
+  );
 }
 
 describe('wire-ammo-consumption — smoke test', () => {
@@ -345,36 +366,9 @@ describe('wire-ammo-consumption — smoke test', () => {
     expect(resolved).toHaveLength(0);
   });
 
-  // Per tasks.md § 8.3: precisely 10 `AmmoConsumed` events with
-  // `roundsRemaining` walking 9..0. We drive `resolveAttack` directly
-  // against a single synthetic AttackDeclared event per iteration so
-  // each resolve consumes exactly one round (the looser variant above
-  // relied on `resolveAllAttacks` re-processing every declared event
-  // per call, which made the per-shot sequence non-observable).
   it('fires AC10 10 times — exactly 10 AmmoConsumed events with remainingRounds 9..0', () => {
     let session = setupAttackPhase(hunchbackWithBins(10));
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 }, // hit
-      { dice: [3, 4], total: 7 }, // location
-    ]);
-
-    for (let shot = 0; shot < 10; shot++) {
-      session = declareAttack(
-        session,
-        'hbk',
-        'marauder',
-        [ac10],
-        4,
-        RangeBracket.Short,
-      );
-      // Find the newest AttackDeclared and resolve only it.
-      const decls = session.events.filter(
-        (e: IGameEvent) => e.type === GameEventType.AttackDeclared,
-      );
-      const latest = decls[decls.length - 1];
-      session = resolveAttack(session, latest, roller);
-    }
-
+    for (let turn = 1; turn <= 10; turn++) session = fireAC10(session, turn);
     const consumed = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
     );
@@ -387,24 +381,11 @@ describe('wire-ammo-consumption — smoke test', () => {
     const bin = session.currentState.units['hbk'].ammoState!['bin-ac10-1'];
     expect(bin.remainingRounds).toBe(0);
 
-    // § 8.4/8.5: 11th firing emits AttackInvalid { OutOfAmmo } and no
-    // AttackResolved / no AmmoConsumed for this attempt.
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [ac10],
-      4,
-      RangeBracket.Short,
-    );
-    const decls2 = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AttackDeclared,
-    );
-    const eleventh = decls2[decls2.length - 1];
     const beforeResolved = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.AttackResolved,
     ).length;
-    session = resolveAttack(session, eleventh, roller);
+    expect(beforeResolved).toBe(10);
+    session = fireAC10(session, 11);
     const afterConsumed = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
     );
@@ -504,27 +485,7 @@ describe('wire-ammo-consumption — smoke test', () => {
   // retried; its reducer effect is zero on ammo state).
   it('replay fidelity — every prefix of the event stream reconstructs identical bin state', () => {
     let session = setupAttackPhase(hunchbackWithBins(3));
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [3, 4], total: 7 },
-    ]);
-
-    // Fire 4 times: 3 consume, 4th invalidates (OutOfAmmo).
-    for (let shot = 0; shot < 4; shot++) {
-      session = declareAttack(
-        session,
-        'hbk',
-        'marauder',
-        [ac10],
-        4,
-        RangeBracket.Short,
-      );
-      const decls = session.events.filter(
-        (e: IGameEvent) => e.type === GameEventType.AttackDeclared,
-      );
-      session = resolveAttack(session, decls[decls.length - 1], roller);
-    }
-
+    for (let turn = 1; turn <= 4; turn++) session = fireAC10(session, turn);
     // Walk every sequence number and confirm the replayed state's bin
     // matches what the live session would have held at that prefix.
     // We compare against a running expected value: the bin starts at 3,

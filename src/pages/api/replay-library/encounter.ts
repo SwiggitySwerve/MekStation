@@ -32,6 +32,7 @@
  * when called from this handler under `next dev` or production.
  *
  * @spec openspec/changes/link-encounters-to-replays/specs/replay-library/spec.md
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -59,6 +60,7 @@ import { getEncounterService } from '@/services/encounter/EncounterService';
 import { EncounterStatus } from '@/types/encounter';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -328,7 +330,8 @@ export default async function handler(
   }
   if (!initializeApiDatabase(res)) return;
   try {
-    const encounter = getEncounterService().getEncounter(input.encounterId);
+    const service = getEncounterService();
+    const encounter = service.getEncounter(input.encounterId);
     const error = encounter
       ? encounterTransitionError(
           encounter,
@@ -338,6 +341,16 @@ export default async function handler(
       : 'Encounter not found';
     if (error) {
       res.status(409).json({ error, code: 'INVALID_ENCOUNTER_SESSION' });
+      return;
+    }
+    if (
+      service.isSoloBattle(input.encounterId, input.gameId) ||
+      !isPublishedBattleHistory(input.gameId, input.events)
+    ) {
+      res.status(409).json({
+        error: 'The published replay library cannot store this battle',
+        code: 'INVALID_ENCOUNTER_SESSION',
+      });
       return;
     }
   } catch (error) {

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
@@ -174,6 +175,7 @@ function makePersistedFullSession(): IGameSession {
   });
   const started = startGame(created, GameSide.Player);
   const serialized = JSON.parse(JSON.stringify(started.events)) as IGameEvent[];
+  serialized[0] = { ...serialized[0], timestamp: '2026-12-10T01:02:03.000Z' };
   return hydrateGameSessionFromEvents(started.id, serialized);
 }
 
@@ -209,6 +211,12 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
 
     for (const recovered of [viaSync, viaHydrated, viaAsync]) {
       const inspected = inspectSession(recovered);
+      expect(recovered.getSession().events[0].payload).toMatchObject({
+        replayFidelityVersion: 2,
+      });
+      expect(inspected.runtimeContext.startedAt).toBe(
+        '2026-12-10T01:02:03.000Z',
+      );
       expect(inspected.gameConfig).toEqual(expectedConfig);
       expect(inspected.runtimeContext.gameConfig).toEqual(expectedConfig);
       expect(inspected.runtimeContext.linkage).toEqual({

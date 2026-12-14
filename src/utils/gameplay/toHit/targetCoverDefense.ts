@@ -1,5 +1,12 @@
 import type { IToHitModifierDetail } from '@/types/gameplay';
 
+/** @spec openspec/specs/to-hit-resolution/spec.md */
+import {
+  DEFAULT_HOUSE_RULES,
+  HISTORICAL_RANGED_RULES,
+  type RangedRules,
+} from '@/types/gameplay/HouseRules';
+
 import { isMekCoverUnitType } from '../terrainCover';
 import {
   calculateHullDownModifier,
@@ -7,6 +14,7 @@ import {
 } from './environmentModifiers';
 
 export interface ITargetCoverDefenseEligibility {
+  readonly rules?: RangedRules;
   readonly targetUnitType?: string;
   readonly targetProne?: boolean;
   readonly targetEligible?: boolean;
@@ -112,6 +120,7 @@ export function applyTargetCoverDefenseToCoverInfo<
 }
 
 export function resolveTargetCoverDefenseModifiers({
+  rules = DEFAULT_HOUSE_RULES,
   partialCover,
   hullDown,
   targetUnitType,
@@ -124,13 +133,19 @@ export function resolveTargetCoverDefenseModifiers({
     targetEligible,
   });
   const effectivePartialCover = eligible && partialCover;
-  const effectiveHullDown = eligible && hullDown;
+  // d5b4184e8 toHit/calculate.ts:185-193 used the recorded posture
+  // without the later height and terrain requirements.
+  const effectiveHullDown =
+    (eligible || rules === HISTORICAL_RANGED_RULES) && hullDown;
   const hullDownModifier = calculateHullDownModifier(
     effectiveHullDown,
     effectivePartialCover,
+    rules.hullDownCover,
   );
   const hullDownReplacedPartialCover =
-    hullDownModifier !== null && effectivePartialCover;
+    hullDownModifier !== null &&
+    effectivePartialCover &&
+    rules.hullDownCover !== 'stack';
   const partialCoverModifier = hullDownReplacedPartialCover
     ? null
     : calculatePartialCoverModifier(effectivePartialCover);

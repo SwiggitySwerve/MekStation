@@ -1,3 +1,4 @@
+/** @spec openspec/specs/event-store/spec.md */
 import type * as Journal from './EventJournalContract';
 
 import * as Schemas from './EventJournalSchemas';
@@ -15,6 +16,13 @@ export class SQLiteEventJournal<TPayload = unknown>
   public async readStream(
     input: Journal.IReadStreamQuery,
   ): Promise<readonly Journal.IStoredEvent<TPayload>[]> {
+    return this.readStreamPage(input);
+  }
+
+  /** Same validation and digest checks inside a synchronous SQLite transaction. */
+  public readStreamPage(
+    input: Journal.IReadStreamQuery,
+  ): readonly Journal.IStoredEvent<TPayload>[] {
     const query = Schemas.ReadStreamQuerySchema.parse(input);
     return this.readRows(
       `WHERE stream_type = ? AND stream_id = ? AND branch_id = ? AND stream_revision > ? ORDER BY stream_revision LIMIT ?`,

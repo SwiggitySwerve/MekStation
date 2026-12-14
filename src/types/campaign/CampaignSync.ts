@@ -25,6 +25,7 @@
  */
 
 import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 // =============================================================================
 // Authoritative campaign state — the ledger projection
@@ -83,6 +84,8 @@ export interface ICampaignAcceptedContract {
  * of the campaign content stays in `useCampaignStore` / the vault.
  */
 export interface ICampaignAuthoritativeState {
+  /** Solo SetHouseRules snapshots only. Historical baselines omit the key. */
+  readonly houseRules?: CampaignHouseRules;
   /** Campaign id this state belongs to. */
   readonly campaignId: string;
   /** In-game day counter; advanced by `CampaignDayAdvanced`. */
@@ -287,6 +290,9 @@ export interface ICampaignSnapshotPublishedPayload {
    */
   readonly savedThrough?: number;
 }
+
+/** Only development snapshots that carry a solo selection use this schema. */
+export const SOLO_CAMPAIGN_SNAPSHOT_VERSION = 2;
 
 /**
  * Discriminated map from `CampaignEventType` to its payload shape. Used

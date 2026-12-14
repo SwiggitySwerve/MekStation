@@ -89,6 +89,17 @@ export function buildWeaponAttackActuatorDamage(
     : undefined;
 }
 
+/** Keep crew injuries before any modifiers calculated for this particular
+ * shot. Forecasts and decisions must retain both, in recorded order.
+ * @spec openspec/specs/to-hit-resolution/spec.md
+ */
+export function combineAttackModifiers(
+  base: IAttackerState['damageModifiers'],
+  context: IAttackerState['damageModifiers'],
+): IAttackerState['damageModifiers'] {
+  return context.length === 0 ? base : [...base, ...context];
+}
+
 export function buildWeaponAttackAttackerToHitState(
   unit: IUnitGameState,
   gunnery: number,

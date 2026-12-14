@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
 import {
@@ -33,6 +34,7 @@ import { isSemiGuidedLRM } from './specialWeaponMechanics';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
+  combineAttackModifiers,
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
@@ -135,10 +137,10 @@ function buildBaseToHit(
   const attackerToHitState = groundToAirAltitudeModifier
     ? {
         ...baseAttackerToHitState,
-        damageModifiers: [
-          ...baseAttackerToHitState.damageModifiers,
-          groundToAirAltitudeModifier,
-        ],
+        damageModifiers: combineAttackModifiers(
+          baseAttackerToHitState.damageModifiers,
+          [groundToAirAltitudeModifier],
+        ),
       }
     : baseAttackerToHitState;
   const targetTerrainFeatures = airborneTerrainFeaturesFromSession(
@@ -165,6 +167,7 @@ function buildBaseToHit(
       : hydrateC3NetworkStateFromGameState(context.session.currentState);
   return calculateVolleyToHit(
     {
+      rules: context.session.currentState.rangedRules,
       attacker: attackerToHitState,
       target: targetToHitState,
       rangeBracket: context.rangeBracket,

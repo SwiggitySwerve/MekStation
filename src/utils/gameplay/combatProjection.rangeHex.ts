@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   ICombatRangeHex,
   IHexCoordinate,
@@ -199,6 +200,7 @@ function buildCombatRangeHex(
       : !targetState.visibleTargetToken ||
         isGroundToGroundTokenAttack(attacker, targetState.visibleTargetToken);
   const targetCoverState = deriveTargetCoverState({
+    rules: combatState?.rangedRules,
     directLosResult: los.engineResult,
     grid,
     attackerPosition: attacker.position,

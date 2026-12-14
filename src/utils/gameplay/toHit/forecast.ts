@@ -93,6 +93,7 @@ export function weaponToForecastInput(weapon: IWeapon): IForecastInput {
 }
 
 export interface IToHitForecastOptions {
+  readonly rules?: import('@/types/gameplay/HouseRules').RangedRules;
   readonly c3Targeting?: (profile: IWeaponRangeProfile) => IC3TargetingResult;
   readonly attackerForWeapon?: (weapon: IForecastInput) => IAttackerState;
   readonly semiGuidedTagContext?:
@@ -182,6 +183,7 @@ export function buildToHitForecast(
       };
     }
     const input = {
+      rules: options.rules,
       attacker: shooter,
       target,
       rangeBracket: direct,

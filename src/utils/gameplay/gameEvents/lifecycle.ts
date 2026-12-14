@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
@@ -16,8 +17,13 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  assertDevelopmentBattleEnabled,
+  DEVELOPMENT_REPLAY_RELEASE,
+  CURRENT_REPLAY_FIDELITY_VERSION,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
+import { readBattleOpening } from '../battleOpening';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -33,6 +39,7 @@ type GameCreatedEventArgs = [
 ];
 
 export interface ICreateGameCreatedEventInput {
+  readonly developmentBattle?: boolean;
   readonly gameId: string;
   readonly config: IGameConfig;
   readonly units: readonly IGameUnit[];
@@ -74,8 +81,11 @@ export function createGameCreatedEvent(
   ...args: [ICreateGameCreatedEventInput] | GameCreatedEventArgs
 ): IGameEvent {
   const input = normalizeGameCreatedEventInput(args);
+  if (input.developmentBattle) assertDevelopmentBattleEnabled();
   const payload: IGameCreatedPayload = {
-    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+    replayFidelityVersion: input.developmentBattle
+      ? DEVELOPMENT_REPLAY_RELEASE.writer
+      : CURRENT_REPLAY_FIDELITY_VERSION,
     config: input.config,
     units: input.units,
     ...(input.encounterMeta !== undefined
@@ -108,7 +118,7 @@ export function createGameCreatedEvent(
       0,
       GamePhase.Initiative,
     ),
-    payload,
+    payload: readBattleOpening(payload),
   };
 }
 

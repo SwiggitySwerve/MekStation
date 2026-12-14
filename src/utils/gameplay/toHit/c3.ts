@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
 import {
   IAttackerState,
@@ -194,6 +195,7 @@ function buildBaseToHitInput(
   return {
     attacker: input.attacker,
     target: input.target,
+    rules: input.rules,
     rangeBracket: effectiveBracket,
     range: input.range,
     minRange: input.minRange,

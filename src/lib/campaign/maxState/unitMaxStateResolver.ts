@@ -32,6 +32,7 @@ import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignR
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { logger } from '@/utils/logger';
 
@@ -103,17 +104,19 @@ export function matchesAssignedMaxima(
  * `adaptUnit` / `adaptAssignedDesign` are called without `initialDamage`,
  * so these are the construction values, not a post-damage snapshot.
  */
-function limitsOf(
+export function unitMaxStateFromAdapted(
   unitId: string,
   adapted: IAdaptedUnit,
-  provenance: Pick<IUnitMaxState, 'designRevision' | 'assignedCopy'>,
+  provenance: Pick<IUnitMaxState, 'designRevision' | 'assignedCopy'> = {},
 ): IUnitMaxState {
+  const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
+  if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
   return {
     unitId,
     ...provenance,
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
-    maxAmmoPerBin: { ...adapted.ammo },
+    maxAmmoPerBin,
   };
 }
 
@@ -144,7 +147,7 @@ export async function resolveUnitMaxState(
     }
     const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
-    return limitsOf(
+    return unitMaxStateFromAdapted(
       unit.unitId,
       adapted,
       pinned ? { designRevision: { unitRef, version } } : {},
@@ -206,7 +209,7 @@ async function limitsFromAssignedCopy(
   try {
     const adapted = await adaptAssignedDesign(identity.unitRef, copy);
     if (!adapted) return null;
-    return limitsOf(unit.unitId, adapted, {
+    return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
     });
   } catch (error) {
