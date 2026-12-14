@@ -13,7 +13,10 @@ import {
 } from '@/services/conversion/blkConstructionFields';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+import {
+  ceilToHalfTon,
+  ceilVerifierHalfTon,
+} from '@/utils/physical/weightUtils';
 
 import {
   isVariableCatalogWeight,
@@ -44,7 +47,10 @@ export interface IInfantrySourceConstructionAvailable {
   readonly available: true;
   readonly weightExact: number;
   readonly weightRounded: number;
+  /** Native TestInfantry.getWeight for direct reference comparisons. */
   readonly weightDesign: number;
+  /** Transport cost after suppressing binary64 noise at a half-ton boundary. */
+  readonly carryingTons: number;
   readonly armorPoints: typeof INFANTRY_ORIGINAL_ARMOR_POINTS;
   readonly terms: Readonly<Record<string, number>>;
 }
@@ -128,12 +134,14 @@ function finalizeInfantryResult(
   // TestEntity.calculateWeight: round to KILO then ceil to HALF_TON.
   const weightRounded = roundStandardConstructionMass(weightExact);
   // TestInfantry.getWeight: ceil to HALF_TON without intermediate KILO rounding.
-  const weightDesign = ceilToHalfTon(weightExact);
+  const weightDesign = ceilVerifierHalfTon(weightExact);
+  const carryingTons = ceilToHalfTon(weightExact);
   return {
     available: true,
     weightExact,
     weightRounded,
     weightDesign,
+    carryingTons,
     armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
     terms,
   };

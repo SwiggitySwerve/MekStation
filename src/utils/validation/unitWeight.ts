@@ -31,13 +31,24 @@
  *   `TestSmallCraft.java:560`, `TestAdvancedAerospace.java:661`, `TestSupportVehicle.java:1006`.
  */
 
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { IUnitOverweightContext } from '@/utils/physical/unitMassStandard';
+
 import { resolveAerospaceChassisFamily } from '@/utils/construction/aerospace/sourceFamily';
 import {
   formatTonnage,
+  type MassPrecision,
   roundTonnage,
   tonnageDifference,
 } from '@/utils/physical/tonnage';
+import { formatKilograms } from '@/utils/physical/unitMassFormatting';
+import {
+  isBattleArmorType,
+  isSupportMassContext,
+  usesKilogramStandard,
+} from '@/utils/physical/unitMassStandard';
+import { isValidWeight } from '@/utils/physical/weightUtils';
+
+import { isPositiveTonnage } from './unitTonnage';
 
 /** TestXMLOption.java:54-55, EntityVerifier.java:88-93. Both aero and
  * battle armor retain the default. TestBattleArmor.java:1038,1050-1052
@@ -48,40 +59,11 @@ export const AERO_MAX_OVERWEIGHT_TONS = DEFAULT_MAX_OVERWEIGHT_TONS;
 /** Strict `0` t tolerance for `<mek>`, `<protomek>`, `<tank>` (including support vehicles & FWS) and fallback. */
 export const STRICT_MAX_OVERWEIGHT_TONS = 0;
 
-/**
- * Unit classification facts needed to resolve `getMaxOverweight` under
- * `TestEntity.getEntityVerifier` (`TestEntity.java:137-163`).
- */
-export interface IUnitOverweightContext {
-  readonly unitType?: string;
-  readonly sourceUnitType?: string;
-  readonly subType?: string;
-  readonly isFixedWingSupport?: boolean;
-  readonly isSupportVehicle?: boolean;
-}
-
-/** Extract unit overweight classification fields from an arbitrary unit record. */
-export function unitOverweightContextFromRecord(
-  unit: unknown,
-): IUnitOverweightContext {
-  if (!unit || typeof unit !== 'object') return {};
-  const record = unit as Record<string, unknown>;
-  const nativeSource =
-    record.nativeAerospaceConstruction &&
-    typeof record.nativeAerospaceConstruction === 'object'
-      ? (record.nativeAerospaceConstruction as Record<string, unknown>)
-      : undefined;
-  return {
-    unitType: typeof record.unitType === 'string' ? record.unitType : undefined,
-    sourceUnitType:
-      typeof nativeSource?.unitType === 'string'
-        ? nativeSource.unitType
-        : undefined,
-    subType: typeof record.subType === 'string' ? record.subType : undefined,
-    isFixedWingSupport: record.isFixedWingSupport === true,
-    isSupportVehicle: record.isSupportVehicle === true,
-  };
-}
+export {
+  type IUnitOverweightContext,
+  unitOverweightContextFromRecord,
+  usesKilogramStandard,
+} from '@/utils/physical/unitMassStandard';
 
 /**
  * Return the pinned MegaMek `getMaxOverweight()` tolerance in tons for a unit context.
@@ -91,8 +73,7 @@ export function unitOverweightContextFromRecord(
  */
 export function getMaxOverweight(context?: IUnitOverweightContext): number {
   if (!context) return STRICT_MAX_OVERWEIGHT_TONS;
-  if (context.isFixedWingSupport === true || context.isSupportVehicle === true)
-    return STRICT_MAX_OVERWEIGHT_TONS;
+  if (isSupportMassContext(context)) return STRICT_MAX_OVERWEIGHT_TONS;
 
   const candidates = [
     context.sourceUnitType,
@@ -103,10 +84,9 @@ export function getMaxOverweight(context?: IUnitOverweightContext): number {
   for (const name of candidates) {
     if (name === undefined) continue;
     if (typeof name !== 'string') return STRICT_MAX_OVERWEIGHT_TONS;
-    const candidate =
-      name === UnitType.BATTLE_ARMOR || name === 'BattleArmor'
-        ? 'battleArmor'
-        : resolveAerospaceChassisFamily(name);
+    const candidate = isBattleArmorType(name)
+      ? 'battleArmor'
+      : resolveAerospaceChassisFamily(name);
     if (!candidate || (family && candidate !== family))
       return STRICT_MAX_OVERWEIGHT_TONS;
     family = candidate;
@@ -125,22 +105,26 @@ export interface IUnitWeightAssessment {
   readonly overweight: boolean;
 }
 
-/**
- * The allowances are the pinned TestEntity.java:1083 rule. MekStation
- * compares the finished design and its limit in whole hundredths of a ton.
- * Never let an unavailable measurement pass as an empty design.
- */
-export function assessUnitWeight(
+function assessWeightCore(
   totalWeight: number,
-  tonnage: number,
-  context?: IUnitOverweightContext,
+  capacity: number,
+  allowance: number,
+  requirePositiveCapacity: boolean,
+  precision: MassPrecision,
 ): IUnitWeightAssessment {
-  const allocated = roundTonnage(totalWeight);
-  const design = roundTonnage(tonnage);
+  const allocated = isValidWeight(totalWeight)
+    ? roundTonnage(totalWeight, precision)
+    : NaN;
+  const capacityValid = requirePositiveCapacity
+    ? isPositiveTonnage(capacity)
+    : isValidWeight(capacity);
+  const design = capacityValid ? roundTonnage(capacity, precision) : NaN;
   const limit =
-    design > 0 ? roundTonnage(design + getMaxOverweight(context)) : design;
-  const remaining = tonnageDifference(design, allocated);
-  const excess = tonnageDifference(allocated, limit);
+    Number.isFinite(design) && isValidWeight(allowance)
+      ? roundTonnage(design + allowance, precision)
+      : NaN;
+  const remaining = tonnageDifference(design, allocated, precision);
+  const excess = tonnageDifference(allocated, limit, precision);
   return {
     allocated,
     design,
@@ -151,6 +135,41 @@ export function assessUnitWeight(
   };
 }
 
+/**
+ * The allowances are the pinned TestEntity.java:1083 rule. MekStation
+ * compares the finished design and its limit in whole kg for kg-standard
+ * construction and whole hundredths of a ton otherwise.
+ * Whole-unit assessments fail closed on nonpositive, nonfinite, or malformed
+ * design tonnage and negative/nonfinite used mass before rounding.
+ */
+export function assessUnitWeight(
+  totalWeight: number,
+  tonnage: number,
+  context?: IUnitOverweightContext,
+): IUnitWeightAssessment {
+  return assessWeightWithAllowance(
+    totalWeight,
+    tonnage,
+    getMaxOverweight(context),
+    context,
+  );
+}
+
+/** Compare a completed whole-unit allocation with a positive design tonnage
+ * and its measured allowance. The numeric audit holds the allowance constant
+ * to isolate rounding effects. */
+export function assessWeightWithAllowance(
+  totalWeight: number,
+  tonnage: number,
+  allowance: number,
+  context?: IUnitOverweightContext,
+): IUnitWeightAssessment {
+  const precision = usesKilogramStandard(tonnage, context)
+    ? 'kilogram'
+    : 'ton-hundredths';
+  return assessWeightCore(totalWeight, tonnage, allowance, true, precision);
+}
+
 export function isUnitOverweight(
   totalWeight: number,
   tonnage: number,
@@ -159,25 +178,184 @@ export function isUnitOverweight(
   return assessUnitWeight(totalWeight, tonnage, context).overweight;
 }
 
+/**
+ * Compare a component load against a non-negative component capacity cap
+ * (`>= 0`, strict `0` t allowance) at the component's specified precision.
+ *
+ * Use for sub-component caps that legitimately reach `0` t (e.g. Quad ProtoMech
+ * arm caps, 5-9 t fighter wing heavy-weapon caps, 0 t OmniVehicle turret
+ * allowances). Whole-unit chassis checks use `assessUnitWeight` instead.
+ */
+export function assessWeightCap(
+  usedWeight: number,
+  capacity: number,
+  precision: MassPrecision = 'ton-hundredths',
+): IUnitWeightAssessment {
+  return assessWeightCore(
+    usedWeight,
+    capacity,
+    STRICT_MAX_OVERWEIGHT_TONS,
+    false,
+    precision,
+  );
+}
+
+/** True when a component load exceeds its non-negative cap or either input is invalid. */
+export function isOverWeightCap(
+  usedWeight: number,
+  capacity: number,
+  precision: MassPrecision = 'ton-hundredths',
+): boolean {
+  return assessWeightCap(usedWeight, capacity, precision).overweight;
+}
+
 /** Total-mass rule used by AbstractUnitTypeHandler.validate and shared consumers. */
 export function unitOverweightErrors(
   totalWeight: number,
   tonnage: number,
   context?: IUnitOverweightContext,
 ): string[] {
-  const { allocated, design, overweight } = assessUnitWeight(
+  const { allocated, design, limit, excess, overweight } = assessUnitWeight(
     totalWeight,
     tonnage,
     context,
   );
-  if (!Number.isFinite(allocated) || !Number.isFinite(design)) {
+  if (
+    !Number.isFinite(allocated) ||
+    !Number.isFinite(design) ||
+    !Number.isFinite(limit) ||
+    !Number.isFinite(excess)
+  ) {
     return [
-      `Invalid weight comparison: total weight (${totalWeight}) and tonnage (${tonnage}) must be finite numbers`,
+      `Invalid weight comparison: total weight (${totalWeight}) must be a finite nonnegative number and tonnage (${tonnage}) must be a positive finite number`,
     ];
   }
-  return overweight
-    ? [
-        `Total weight (${formatTonnage(allocated, 2)}t) exceeds tonnage (${formatTonnage(design)}t)`,
-      ]
-    : [];
+  if (!overweight) return [];
+  const kg = usesKilogramStandard(tonnage, context);
+  const used = kg
+    ? formatKilograms(allocated)
+    : `${formatTonnage(allocated, 2)}t`;
+  const budget = kg ? formatKilograms(design) : `${formatTonnage(design)}t`;
+  return [`Total weight (${used}) exceeds tonnage (${budget})`];
+}
+
+export type WeightInputIssueReason =
+  | 'unavailable'
+  | 'negative'
+  | 'non-positive';
+
+export interface IWeightInputIssue {
+  readonly reason: WeightInputIssueReason;
+  readonly actual: string;
+}
+
+export type UnitWeightEvaluation =
+  | { readonly kind: 'skipped' }
+  | {
+      readonly kind: 'invalid';
+      readonly capacityIssue?: IWeightInputIssue;
+      readonly usedIssue?: IWeightInputIssue;
+      readonly assessment: IUnitWeightAssessment;
+    }
+  | {
+      readonly kind: 'overweight';
+      readonly assessment: IUnitWeightAssessment;
+    }
+  | {
+      readonly kind: 'valid';
+      readonly assessment: IUnitWeightAssessment;
+    };
+
+/** Validate a present installed/used weight input while preserving raw negative values. */
+export function inspectUsedWeightInput(
+  rawUsed: unknown,
+): IWeightInputIssue | undefined {
+  if (typeof rawUsed !== 'number' || !Number.isFinite(rawUsed)) {
+    return { reason: 'unavailable', actual: 'unavailable' };
+  }
+  if (!isValidWeight(rawUsed)) {
+    return { reason: 'negative', actual: String(rawUsed) };
+  }
+  if (!Number.isFinite(roundTonnage(rawUsed))) {
+    return { reason: 'unavailable', actual: 'unavailable' };
+  }
+  return undefined;
+}
+
+/** Validate a present chassis capacity/tonnage input while preserving raw non-positive values. */
+export function inspectCapacityInput(
+  rawCapacity: unknown,
+): IWeightInputIssue | undefined {
+  if (typeof rawCapacity !== 'number' || !Number.isFinite(rawCapacity)) {
+    return { reason: 'unavailable', actual: 'unavailable' };
+  }
+  if (!isPositiveTonnage(rawCapacity)) {
+    return { reason: 'non-positive', actual: String(rawCapacity) };
+  }
+  if (!Number.isFinite(roundTonnage(rawCapacity))) {
+    return { reason: 'unavailable', actual: 'unavailable' };
+  }
+  return undefined;
+}
+
+/** Whether a record has weight fields that general weight validators should check. */
+export function hasCheckableUnitWeight(
+  rawUsed: unknown,
+  rawCapacity: unknown,
+): boolean {
+  return (
+    (rawUsed !== undefined && rawCapacity !== undefined) ||
+    (rawUsed !== undefined && inspectUsedWeightInput(rawUsed) !== undefined) ||
+    (rawCapacity !== undefined &&
+      inspectCapacityInput(rawCapacity) !== undefined)
+  );
+}
+
+/** Shared owner for TotalWeightRule, WeightOverflowValidation, and checkWeightConsistency. */
+export function evaluateUnitWeightInputs(
+  rawUsed: unknown,
+  rawCapacity: unknown,
+  context?: IUnitOverweightContext,
+): UnitWeightEvaluation {
+  const capacityIssue =
+    rawCapacity !== undefined ? inspectCapacityInput(rawCapacity) : undefined;
+  const usedIssue =
+    rawUsed !== undefined ? inspectUsedWeightInput(rawUsed) : undefined;
+
+  if (
+    !capacityIssue &&
+    !usedIssue &&
+    (rawCapacity === undefined || rawUsed === undefined)
+  ) {
+    return { kind: 'skipped' };
+  }
+
+  const capacity = typeof rawCapacity === 'number' ? rawCapacity : Number.NaN;
+  const used = typeof rawUsed === 'number' ? rawUsed : Number.NaN;
+  const assessment = assessUnitWeight(used, capacity, context);
+
+  if (
+    capacityIssue ||
+    usedIssue ||
+    !Number.isFinite(assessment.allocated) ||
+    !Number.isFinite(assessment.design) ||
+    !Number.isFinite(assessment.excess)
+  ) {
+    const fallbackUsedIssue =
+      !capacityIssue && !usedIssue
+        ? { reason: 'unavailable' as const, actual: 'unavailable' }
+        : usedIssue;
+    return {
+      kind: 'invalid',
+      capacityIssue,
+      usedIssue: fallbackUsedIssue,
+      assessment,
+    };
+  }
+
+  if (assessment.overweight) {
+    return { kind: 'overweight', assessment };
+  }
+
+  return { kind: 'valid', assessment };
 }
