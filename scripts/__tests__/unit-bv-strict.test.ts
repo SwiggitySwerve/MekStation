@@ -1255,7 +1255,20 @@ describe('opt-in verifier quantities ride along without moving anything else', (
     expect(status('showOverweightedEntity')).toBe('matched');
     expect(status('getWeightCeilingControls')).toBe('matched');
     expect(status('getIntroYearMargin')).toBe('matched');
-    expect(status('skip')).toBe('missing-local');
+    for (const [key, ours] of [
+      ['skip', false],
+      ['showUnderweightEntity', false],
+      ['showFailedEquip', true],
+    ] as const) {
+      expect(cell.results.find((result) => result.key === key)).toMatchObject({
+        status: 'matched',
+        ours,
+        owner: expect.stringMatching(/VehicleUnitHandler|Vehicle|Tank/),
+      });
+    }
+    // TestTank.java:319-433 at 48fcb2f64 never reads either option.
+    expect(status('showCorrectArmor')).toBe('inapplicable-candidate');
+    expect(status('showCorrectCritical')).toBe('inapplicable-candidate');
     expect(status('getWeightCeilingEngine')).toBe('inapplicable-candidate');
     expect(report.ok).toBe(false);
   });

@@ -68,6 +68,23 @@ real validator input hook beside it, and the summary counts any unit where they 
 unit-level notice equality, weight owners, lost non-system cells by bucket, and mounts lost, changed and added.
 `reopen-differences.ndjson` lists every unit whose reopen BV is not its load BV.
 
+## BV term drift (diagnostic, not gated)
+
+Equal totals can hide lost meaning: an MG array's term is 0.67 times its linked guns (MegaMek `48fcb2f64`
+`BVCalculator.java:807-816`), so re-linking the same guns 3+3 as 4+2 keeps the sum and the BV total.
+`term-drift.mjs` compares `before.terms` with `after.terms` per mount. A mount is `weapon.<n>.<LOC>`. The id after it is only a
+label, because reopen relabels catalog ids (`er-medium-laser` to `clan-er-medium-laser`, `light-machine-gun-array` to `lmga`).
+A changed id with an equal value is **relabelled**, which is counted (`relabelPairs`) but is not drift. A changed value is
+**changed**, whatever the ids. Mounts present at one end only are **lost** or **added**. Two keys naming one mount are
+**ambiguous** and count as drift. Every other term (`armorBV`, `defEquipBV`, `ammo.*`, ...) is compared by key in `otherTerms`.
+Values use `closeEnough` and `diffTerms` from `scripts/lib/runtime-parity/compare.mjs`, so the 1e-9 relative tolerance applies
+here too. `summary.termDrift` holds the counts. It is not in `summary.gates` and not in the headline. Each drifted unit is a
+`measure: 'bv-term-drift'` entry in `reopen-differences.ndjson`.
+
+The same analysis runs read-only over any reopen rows file, including historical ones:
+`node scripts/runtime-roundtrip/term-drift.mjs --rows <rows.ndjson> [--all]` prints `{summary, units}` and exits 1 when a unit
+drifted. `--all` also lists each unit's relabels.
+
 The third number, **saves with no loss confirmation**, is `summary.noLossConfirmation.before` (and the headline's
 `no loss confirmation (before save) n/units`): rows whose loaded store would not make the save dialog ask, i.e. settled, loss tracking known,
 no `unrecoveredCriticalSlots` entries and no `armorSaveLoss`. Each row's `saveLoss` carries those inputs as the dialog gets them
@@ -105,8 +122,9 @@ never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is
 ## Files
 
 `run.mjs` (spec), `capture.jest.js` (the Jest/jsdom capture, selected only by `config/jest/runtime-roundtrip.config.js`, not
-named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `compare.mjs`. Tests: `node --test
-scripts/runtime-roundtrip/run.test.mjs scripts/runtime-roundtrip/compare.test.mjs` (name the files; a directory is not accepted).
+named `*.test.*`), `round-trip-diff.js`, `report.mjs` (rows and counts), `compare.mjs`, `term-drift.mjs`. Tests: `node --test
+scripts/runtime-roundtrip/run.test.mjs scripts/runtime-roundtrip/compare.test.mjs scripts/runtime-roundtrip/term-drift.test.mjs`
+(name the files; a directory is not accepted).
 
 ## Other families
 
@@ -127,6 +145,12 @@ catalog BV with the original, editor serialization, stored document and
 reopened serialization. It also compares the editor library fingerprint
 excluding the copy's name and variant. Fetch is routed to the real API
 handlers with an in-memory SQLite database. Store and repository instances
-are cleared before reopening. Capital designs must refuse the save with no
-write. That proves the refusal only. These rows do not measure component
-mass, legality or the loss of source fields outside the fingerprint.
+are cleared before reopening. The export action must select the same live
+editor. This checks state selection before signing or transport.
+
+Capital designs open as frozen read-only views. The check records the displayed
+BV and construction errors, verifies the source identity, requires refusal of
+editor export and library save with no writes, then closes the tab and checks
+that the view was released. Compare those diagnostics separately with validity
+rows joined through the catalog path and source hash. These checks cannot prove
+that every component mass or source field outside the fingerprint survived.

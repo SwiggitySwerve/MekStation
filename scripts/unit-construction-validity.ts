@@ -68,6 +68,7 @@ export function renderMechCalculations(
 export function captureMechValidity(
   unit: unknown,
   label: string,
+  validationYear?: number,
 ): Exclude<ValidityFact, { failure: string }> {
   let stage = 'mtf-converted-unit';
   try {
@@ -94,7 +95,7 @@ export function captureMechValidity(
     });
     stage = 'mtf-validator';
     initializeUnitValidationRules();
-    const result = validateUnit(input);
+    const result = validateUnit(input, { validationYear });
     return {
       isValid: result.isValid,
       errors: result.results.flatMap((rule) => messages(rule.errors)),

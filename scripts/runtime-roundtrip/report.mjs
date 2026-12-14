@@ -7,6 +7,7 @@ import {
   noSaveLossConfirmationAfter,
   saveLossConfirms,
 } from '../lib/runtime-parity/rows.mjs';
+import { summarizeTermDrift } from './term-drift.mjs';
 
 const endOf = ({ observed, terms }) => ({
   ...observed,
@@ -234,6 +235,11 @@ export function summarize({ rows, referenceByPath, scope, deterministic }) {
         { lostCells: value.lostCells, units: value.units.size },
       ]),
   );
+  // Per-mount BV term drift (term-drift.mjs): diagnostic only, not gated and not in the headline.
+  // Equal totals can hide a re-partition; each drifted unit is listed under `bv-term-drift`.
+  const termDrift = summarizeTermDrift(rows);
+  for (const unit of termDrift.units)
+    differences.push({ measure: 'bv-term-drift', ...unit });
   const units = rows.length;
   const ok = rows.filter((row) => row.status === 'ok').length;
   return {
@@ -253,6 +259,7 @@ export function summarize({ rows, referenceByPath, scope, deterministic }) {
       noticeResidual: notice,
       cells,
       mounts,
+      termDrift: termDrift.summary,
       noLossConfirmation,
       saveLossDetail,
       gates: GATES,

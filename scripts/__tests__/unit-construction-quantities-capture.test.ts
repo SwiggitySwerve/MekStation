@@ -11,9 +11,18 @@ import {
 import aeroCapital from '../../src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
 import protos from '../../src/services/units/handlers/__tests__/fixtures/native-protomek.json';
 import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import supports from '../../src/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
-import { resetHandlerInitialization } from '../../src/services/units/handlers/initializeHandlers';
-import { resetUnitTypeRegistry } from '../../src/services/units/UnitTypeRegistry';
+import {
+  initializeUnitTypeHandlers,
+  resetHandlerInitialization,
+} from '../../src/services/units/handlers/initializeHandlers';
+import {
+  getUnitTypeRegistry,
+  resetUnitTypeRegistry,
+} from '../../src/services/units/UnitTypeRegistry';
+import { UnitType } from '../../src/types/unit/BattleMechInterfaces';
+import supportPayload from '../../src/utils/construction/vehicle/__tests__/supportPayload.pinned.json';
 import {
   captureConstructionQuantities,
   QUANTITY_KEYS,
@@ -21,7 +30,9 @@ import {
 } from '../unit-construction-quantities';
 import {
   defaultLocalSetting,
+  OVERWEIGHT_GRID,
   type ISettingContext,
+  toleranceFromProbe,
 } from '../unit-construction-settings';
 
 // The equipment catalog reads public/ from disk; jsdom would otherwise fetch.
@@ -102,6 +113,22 @@ describe('BattleMech: the editor state and the same total the validator sums', (
   test('probes the real overweight rule: zero tolerance', () => {
     expect(fact(mech(blackHawk)).probes?.overweightTolerance).toBe(0);
   });
+  test('reads the native mixed chassis and rules level independently of converted state', () => {
+    const result = fact(
+      captureConstructionQuantities(
+        { path: 'meks/probe.mtf', unit: blackHawk },
+        Buffer.from('TechBase:Mixed (Clan Chassis)\nRules Level:4\n'),
+      ),
+    );
+    expect(result.probes).toMatchObject({
+      ammoTechLevel: 8,
+      overweightTolerance: 0,
+    });
+    const missing = fact(mech(blackHawk));
+    expect(missing.probes?.ammoTechLevelGap).toContain('techbase');
+    expect(missing.probes?.ammoTechLevel).toBeUndefined();
+    expect(missing.values.weightRounded).toBe(50);
+  });
   test('an absent converted unit is an explicit staged failure', () => {
     expect(mech(null)).toEqual({
       failure: expect.stringContaining('mtf-converted-unit'),
@@ -123,6 +150,21 @@ describe('Tank: handler fields and the native weight total', () => {
     expect(result.values.weightRounded).toBe(95);
     expect(result.gaps).not.toHaveProperty('weightRounded');
     expect(result.probes?.overweightTolerance).toBe(0);
+  });
+  test('uses the original BLK technology even when the source mass fails independently', () => {
+    expect(fact(blk(puma)).probes?.ammoTechLevel).toBe(0);
+    const edited = puma.content.replace('IS Level 1', 'Clan Level 5');
+    expect(fact(blk({ ...puma, content: edited })).probes?.ammoTechLevel).toBe(
+      10,
+    );
+    expect(
+      captureConstructionQuantities(puma, Buffer.from(edited), {
+        failure: 'unresolved mass',
+      }),
+    ).toMatchObject({
+      failure: expect.stringContaining('unresolved mass'),
+      probes: { ammoTechLevel: 10 },
+    });
   });
   test('uses the weights fact it is given, so one owner feeds both comparators', () => {
     const result = fact(
@@ -155,6 +197,7 @@ describe('Tank: handler fields and the native weight total', () => {
     );
     expect(result).toEqual({
       failure: expect.stringContaining('blk-weights: boom'),
+      probes: { ammoTechLevel: 0 },
     });
   });
   test('unparseable source bytes are a staged failure', () => {
@@ -164,6 +207,99 @@ describe('Tank: handler fields and the native weight total', () => {
         Buffer.from('not a blk'),
       ),
     ).toEqual({ failure: expect.stringContaining('blk-') });
+  });
+});
+
+describe('overweight probe isolation', () => {
+  // TestTank.java:322, TestEntity.java:1083,1995-2003 at 48fcb2f64.
+  // Existing overloaded designs must keep their real stock mass. Separate
+  // copies exercise installed cargo with the reported total held constant.
+  test.each([
+    ['Puma Assault Tank PAT-001.blk', UnitType.VEHICLE, 95],
+    ['Donar Assault Helicopter (Close Support).blk', UnitType.VTOL, 21],
+  ] as const)(
+    'varies actual installed mass on an overloaded %s',
+    (name, type, design) => {
+      const row = fixture(vehicles.rows, name);
+      const content = row.content.replace(
+        '<tonnage>',
+        '<transporters>\ncargobay:5:0:1\n</transporters>\n<tonnage>',
+      );
+      initializeUnitTypeHandlers();
+      const handler = getUnitTypeRegistry().getHandler(type);
+      if (!handler) throw new Error('Missing combat vehicle handler');
+      const observed = jest.spyOn(handler, 'validate');
+      try {
+        const measured = fact(blk({ ...row, content }));
+        expect(measured.values).toMatchObject({
+          weightDesign: design,
+          weightExact: design + 5,
+          weightRounded: design + 5,
+        });
+        expect(measured.probes?.overweightTolerance).toBe(0);
+        const copies = observed.mock.calls.slice(-OVERWEIGHT_GRID.length);
+        expect(copies).toHaveLength(OVERWEIGHT_GRID.length);
+        copies.forEach(([copy], index) => {
+          expect(copy.totalWeight).toBe(design);
+          expect(handler.calculateWeight(copy)).toBeCloseTo(
+            design + OVERWEIGHT_GRID[index],
+            9,
+          );
+        });
+      } finally {
+        observed.mockRestore();
+      }
+    },
+  );
+  test('isolates the load even when removing all cargo would leave an overweight vehicle', () => {
+    const row = fixture(vehicles.rows, 'Puma Assault Tank PAT-001.blk');
+    const content = row.content.replace(
+      '<Front Equipment>',
+      '<Front Equipment>\nPPC',
+    );
+    const measured = fact(blk({ ...row, content }));
+    expect(measured.values.weightDesign).toBe(95);
+    expect(measured.values.weightExact).toBeGreaterThan(95);
+    expect(measured.probes?.overweightTolerance).toBe(0);
+  });
+
+  // mm-data 50f7efef, vehicles/3025 IS Land/Air Car.blk. TestSupportVehicle.java:756-775
+  // at 48fcb2f64 includes fuel and the full measured load even if totalWeight is edited.
+  test('observes the actual support allowance on an already overloaded hull', () => {
+    const airCar = fixture(supports.rows, 'Air Car.blk');
+    const measured = fact(blk(airCar));
+    expect(measured.values).toMatchObject({
+      weightDesign: 40,
+      weightExact: 42,
+      weightRounded: 42,
+    });
+    expect(measured.probes?.overweightTolerance).toBe(0);
+  });
+  test.each([
+    ['Salvage Bed.blk', 150, 154.5],
+    ['Hi-Scout Drone (PathTrak).blk', 3, 3.075],
+  ] as const)(
+    'keeps the measured cargo and controls of %s',
+    (name, design, rounded) => {
+      const measured = fact(blk(fixture(supportPayload, name)));
+      expect(measured.values).toMatchObject({
+        weightDesign: design,
+        weightRounded: rounded,
+      });
+      expect(measured.probes?.overweightTolerance).toBe(0);
+    },
+  );
+
+  test.each([0.01, 0.24, 0.26])(
+    'distinguishes %s t from its adjacent supported allowance',
+    (limit) => {
+      expect(toleranceFromProbe((delta) => delta <= limit)).toBe(limit);
+    },
+  );
+  test('a later acceptance after a rejection is not a measured allowance', () => {
+    expect(() => toleranceFromProbe((delta) => delta !== 0.1)).toThrow(
+      /non-monotonic/,
+    );
   });
 });
 
@@ -304,6 +440,25 @@ describe('personnel native construction measurements', () => {
     },
   );
 
+  test('probes Battle Armor squad weight without treating an infantry transport mass as a cap', () => {
+    const observed = fact(blk(squad)).probes;
+    expect(observed?.overweightTolerance).toBe(0.25);
+    const ctx = {
+      family: 'battlearmor',
+      verifierClass: 'TestBattleArmor',
+      javaOptions: {},
+      probes: [observed],
+    };
+    expect(defaultLocalSetting('getMaxOverweight', ctx)).toMatchObject({
+      value: 0.25,
+      owner: expect.stringContaining('nativeConstructionMass.ts'),
+    });
+    expect(defaultLocalSetting('showOverweightedEntity', ctx)).toMatchObject({
+      value: true,
+    });
+    expect(fact(blk(platoon)).probes?.overweightTolerance).toBeUndefined();
+  });
+
   test('a bad squad mount cannot hide known suit capacity, armor or design weight', () => {
     const result = fact(
       blk({
@@ -319,6 +474,7 @@ describe('personnel native construction measurements', () => {
       armorPoints: 24,
       criticalSlots: 28,
     });
+    expect(result.probes?.overweightTolerance).toBeUndefined();
     expect(result.gaps.weightExact).toContain('UnresolvedEquipment:RA');
     expect(result.gaps.weightRounded).toEqual(result.gaps.weightExact);
   });
@@ -369,6 +525,9 @@ describe('default local settings: sentinel probes of the existing owners', () =>
   });
   test.each([
     ['getWeightCeilingStructure', 'TestMek', 'battlemechs'],
+    ['getWeightCeilingStructure', 'TestTank', 'vehicles'],
+    ['getWeightCeilingArmor', 'TestAero', 'aerospace'],
+    ['getWeightCeilingPowerAmp', 'TestMek', 'battlemechs'],
     ['getWeightCeilingArmor', 'TestMek', 'battlemechs'],
     ['getWeightCeilingArmor', 'TestTank', 'vehicles'],
     ['getWeightCeilingControls', 'TestTank', 'vehicles'],
@@ -386,36 +545,75 @@ describe('default local settings: sentinel probes of the existing owners', () =>
         'getWeightCeilingGyro',
         ctx('TestMek', 'battlemechs'),
       ),
-    ).toMatchObject({ gap: expect.stringContaining('not observable') });
+    ).toMatchObject({
+      gap: expect.stringMatching(/not observable|unobservable/),
+    });
   });
-  test('owners that do not exist are gaps, not guesses', () => {
+  test('an unsupported specialty or unknown verifier stays unproved', () => {
     expect(
       defaultLocalSetting(
         'getWeightCeilingPowerAmp',
-        ctx('TestMek', 'battlemechs'),
-      ),
-    ).toHaveProperty('gap');
-    expect(
-      defaultLocalSetting(
-        'getWeightCeilingStructure',
-        ctx('TestTank', 'vehicles'),
+        ctx('Unknown', 'unknown'),
       ),
     ).toHaveProperty('gap');
   });
-  test('the intro-year margin is the named constant where a local check uses it', () => {
-    for (const [cls, family] of [
-      ['TestTank', 'vehicles'],
-      ['TestSupportVehicle', 'vehicles'],
-      ['TestAero', 'aerospace'],
-    ])
+  test.each([
+    ['TestMek', 'battlemechs'],
+    ['TestProtoMek', 'protomeks'],
+    ['TestTank', 'vehicles'],
+    ['TestSupportVehicle', 'vehicles'],
+    ['TestSupportVehicle', 'aerospace'],
+    ['TestAero', 'aerospace'],
+    ['TestBattleArmor', 'battlearmor'],
+  ])(
+    '%s in %s measures real year boundaries and ignores supplied reference values',
+    (cls, family) => {
+      const context = {
+        ...ctx(cls, family),
+        javaOptions: {
+          showIncorrectIntroYear: false,
+          getIntroYearMargin: 100,
+          gameYear: 3177,
+        },
+      };
+      for (const [key, value] of Object.entries({
+        showIncorrectIntroYear: true,
+        getIntroYearMargin: 5,
+        gameYear: -1,
+      })) {
+        expect(defaultLocalSetting(key, context)).toEqual({
+          value,
+          owner: expect.stringMatching(/(?:.ts|Handler|validate)/),
+        });
+      }
+    },
+  );
+  test('a missing catalog cannot prove a year rule through a copied constant', () => {
+    resetEquipmentLookupService();
+    resetEquipmentRegistry();
+    resetEquipmentLoader();
+    for (const key of [
+      'showIncorrectIntroYear',
+      'getIntroYearMargin',
+      'gameYear',
+    ]) {
       expect(
-        defaultLocalSetting('getIntroYearMargin', ctx(cls, family)),
-      ).toMatchObject({ value: 5 });
-    expect(
-      defaultLocalSetting('getIntroYearMargin', ctx('TestMek', 'battlemechs')),
-    ).toHaveProperty('gap');
+        defaultLocalSetting(key, ctx('TestAero', 'aerospace')),
+      ).toMatchObject({
+        gap: expect.stringMatching(/catalog|lookup|registry/i),
+      });
+    }
   });
   test('the overweight tolerance comes from the probes of the rows in the cell', () => {
+    expect(
+      defaultLocalSetting(
+        'getMaxOverweight',
+        ctx('TestSupportVehicle', 'vehicles', [
+          { overweightTolerance: 0 },
+          { ammoTechLevel: 0 },
+        ]),
+      ),
+    ).toMatchObject({ gap: expect.stringContaining('missing') });
     expect(
       defaultLocalSetting('getMaxOverweight', ctx('TestAero', 'aerospace')),
     ).toMatchObject({ value: 0 });

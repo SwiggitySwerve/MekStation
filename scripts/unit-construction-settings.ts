@@ -1,4 +1,3 @@
-import type { CompoundTechLevel } from '../src/utils/construction/unitTechnology';
 import type { IReferenceIdentity } from './unit-bv-provenance';
 
 import { WeightOverflowValidation } from '../src/services/validation/rules/universal/WeightOverflowValidation';
@@ -12,21 +11,40 @@ import { WeightOverflowValidation } from '../src/services/validation/rules/unive
  * See unit-bv-parity.md "Opt-in verifier quantities and settings".
  */
 import { ArmorTypeEnum } from '../src/types/construction/ArmorType';
-import { GyroType } from '../src/types/construction/GyroType';
 import { InternalStructureType } from '../src/types/construction/InternalStructureType';
 import { TechBase } from '../src/types/enums/TechBase';
 import { GroundMotionType } from '../src/types/unit/BaseUnitInterfaces';
 import { TurretType } from '../src/types/unit/VehicleInterfaces';
 import { calculateArmorWeight } from '../src/utils/construction/armorCalculations/weight';
-import { INTRO_YEAR_MARGIN } from '../src/utils/construction/equipmentIntroduction';
-import { calculateGyroWeight } from '../src/utils/construction/gyroCalculations';
 import { calculateStructureWeight } from '../src/utils/construction/structureCalculations';
+import {
+  isCompoundTechLevel,
+  type CompoundTechLevel,
+} from '../src/utils/construction/unitTechnology';
 import { computeVehicleArmorWeight } from '../src/utils/construction/vehicle/armor';
 import { computeVehicleControlsLiftWeights } from '../src/utils/construction/vehicle/controlsLift';
 import { computePowerAmplifierWeight } from '../src/utils/construction/vehicle/powerAmplifier';
 import { computeTurretWeight } from '../src/utils/construction/vehicle/turret';
 import { calculateTargetingComputerWeight } from '../src/utils/equipment/targetingComputerUtils';
-import acceptance from './unit-construction-settings-acceptance.json';
+import { advancedYearBehaviorLocalSetting } from './unit-construction-advanced-year-behavior';
+import { armorBehaviorLocalSetting } from './unit-construction-armor-behavior';
+import { behaviorLocalSetting } from './unit-construction-behavior';
+import {
+  ceilingBehaviorLocalSetting,
+  classifyJavaCeil as observeCeiling,
+} from './unit-construction-ceiling-behavior';
+import { criticalBehaviorLocalSetting } from './unit-construction-critical-behavior';
+import { failedEquipmentBehaviorLocalSetting } from './unit-construction-failed-equipment-behavior';
+import {
+  D3_ACCEPTANCE,
+  d3CellKey,
+} from './unit-construction-settings-acceptance';
+import {
+  TECH_LEVEL_YEAR_SITES,
+  YEAR_RULE_PINS,
+  yearBehaviorLocalSetting,
+  type YearSettingKey,
+} from './unit-construction-year-behavior';
 
 /** Per-row evidence a quantity capture leaves for the cell-level settings checks. */
 export interface IProbes {
@@ -92,14 +110,14 @@ const WEIGHT_VERDICT: Partial<Record<VerifierClass, string>> = {
   TestAdvancedAerospace: 'TestAdvancedAerospace.java:661',
   TestBattleArmor: 'TestBattleArmor.java:1072',
 };
-const INTRO_YEAR: Partial<Record<VerifierClass, string>> = {
-  TestMek: 'TestMek.java:769',
-  TestProtoMek: 'TestProtoMek.java:271',
-  TestTank: 'TestTank.java:426',
-  TestSupportVehicle: 'TestSupportVehicle.java:1221',
-  TestAero: 'TestAero.java:828',
-  TestBattleArmor: 'TestBattleArmor.java:1090',
-};
+function introSites(
+  key: YearSettingKey,
+): Partial<Record<VerifierClass, string>> {
+  return Object.fromEntries(
+    Object.entries(YEAR_RULE_PINS[key]).map(([cls, pin]) => [cls, pin.site]),
+  );
+}
+
 const SKIP: Partial<Record<VerifierClass, string>> = {
   TestMek: 'TestMek.java:738',
   TestProtoMek: 'TestProtoMek.java:249',
@@ -256,18 +274,13 @@ export const SETTING_SPECS: readonly ISettingSpec[] = [
   {
     key: 'showIncorrectIntroYear',
     effect: 'verdict',
-    consumers: INTRO_YEAR,
+    consumers: introSites('showIncorrectIntroYear'),
     note: 'TestEntity.java:286-287; read in correctEntity of Mek, ProtoMek, Tank, SupportVehicle, Aero and BattleArmor only (TestInfantry.java:~182 declines to test equipment intro years)',
   },
   {
     key: 'getIntroYearMargin',
     effect: 'verdict',
-    consumers: Object.fromEntries(
-      Object.entries(INTRO_YEAR).map(([cls, site]) => [
-        cls,
-        `TestEntity.java:1473 via hasIncorrectIntroYear, reached from ${site}`,
-      ]),
-    ),
+    consumers: introSites('getIntroYearMargin'),
     note: 'TestEntity.java:1473 is inside hasIncorrectIntroYear, which only the showIncorrectIntroYear gate reaches',
   },
   {
@@ -299,8 +312,8 @@ export const SETTING_SPECS: readonly ISettingSpec[] = [
   {
     key: 'gameYear',
     effect: 'verdict',
-    consumers: INTRO_YEAR,
-    note: 'TestEntity.java:90 defaults to -1 ("use entity year", :310); read at :1613 inside the intro-year check, which only the showIncorrectIntroYear gate reaches',
+    consumers: { ...introSites('gameYear'), ...TECH_LEVEL_YEAR_SITES },
+    note: 'TestEntity.java:90,310,1612–1622 uses the unit year unless a positive validation year is supplied. The tech-level check at :1251 also reads this value without the intro-year margin.',
   },
 ];
 
@@ -331,19 +344,10 @@ export const settingSpec = (key: string): ISettingSpec | undefined =>
 
 // --- Local owners ------------------------------------------------------------
 
-const STEPS: Record<string, (raw: number) => number> = {
-  HALF_TON: (raw) => Math.ceil(Math.round(raw * 1e9) / 5e8) / 2,
-  TON: (raw) => Math.ceil(Math.round(raw * 1e9) / 1e9),
-  KILO: (raw) => Math.ceil(Math.round(raw * 1e6) / 1e3) / 1e3,
-};
-/** Which Java Ceil the owner's output shows for a discriminating raw input. */
-export function observeCeiling(raw: number, ours: number): string | undefined {
-  const hits = Object.entries(STEPS)
-    .filter(([, step]) => Math.abs(step(raw) - ours) < 1e-9)
-    .map(([name]) => name);
-  return hits.length === 1 ? hits[0] : undefined;
-}
+export { observeCeiling };
 
+// Each probe targets a value where the five Java increments produce
+// five different answers. A later collision must stay unclassified.
 interface ICeilingProbe {
   owner: string;
   raw: number;
@@ -356,23 +360,24 @@ const CEILING_PROBES: Record<
   getWeightCeilingStructure: {
     TestMek: {
       owner:
-        'src/utils/construction/structureCalculations.ts:18 calculateStructureWeight(23 t, Standard)',
-      raw: 2.3,
-      call: () => calculateStructureWeight(23, InternalStructureType.STANDARD),
+        'src/utils/construction/structureCalculations.ts:18 calculateStructureWeight(21.5 t, Standard)',
+      raw: 2.15,
+      call: () =>
+        calculateStructureWeight(21.5, InternalStructureType.STANDARD),
     },
   },
   getWeightCeilingArmor: {
     TestMek: {
       owner:
-        'src/utils/construction/armorCalculations/weight.ts:14,16 calculateArmorWeight(5 points, Standard)',
-      raw: 5 / 16,
-      call: () => calculateArmorWeight(5, ArmorTypeEnum.STANDARD),
+        'src/utils/construction/armorCalculations/weight.ts:14,16 calculateArmorWeight(3 points, Standard)',
+      raw: 3 / 16,
+      call: () => calculateArmorWeight(3, ArmorTypeEnum.STANDARD),
     },
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/armor.ts:180 computeVehicleArmorWeight(5 points, Standard)',
-      raw: 5 / 16,
-      call: () => computeVehicleArmorWeight(5, ArmorTypeEnum.STANDARD),
+        'src/utils/construction/vehicle/armor.ts:180 computeVehicleArmorWeight(3 points, Standard)',
+      raw: 3 / 16,
+      call: () => computeVehicleArmorWeight(3, ArmorTypeEnum.STANDARD),
     },
   },
   getWeightCeilingControls: {
@@ -390,11 +395,11 @@ const CEILING_PROBES: Record<
   getWeightCeilingLifting: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/controlsLift.ts:31 computeVehicleControlsLiftWeights(23 t, Hover)',
-      raw: 23 / 10,
+        'src/utils/construction/vehicle/controlsLift.ts:31 computeVehicleControlsLiftWeights(21.5 t, Hover)',
+      raw: 2.15,
       call: () =>
         computeVehicleControlsLiftWeights({
-          tonnage: 23,
+          tonnage: 21.5,
           motionType: GroundMotionType.HOVER,
         }).lift,
     },
@@ -402,62 +407,52 @@ const CEILING_PROBES: Record<
   getWeightCeilingTurret: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/turret.ts:50 computeTurretWeight(single, 3 t)',
-      raw: 0.3,
-      call: () => computeTurretWeight(TurretType.SINGLE, 3),
+        'src/utils/construction/vehicle/turret.ts:50 computeTurretWeight(single, 1.5 t)',
+      raw: 0.15,
+      call: () => computeTurretWeight(TurretType.SINGLE, 1.5),
     },
   },
   getWeightCeilingPowerAmp: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/powerAmplifier.ts:41 computePowerAmplifierWeight(23 t)',
-      raw: 2.3,
-      call: () => computePowerAmplifierWeight(23),
+        'src/utils/construction/vehicle/powerAmplifier.ts:41 computePowerAmplifierWeight(21.5 t)',
+      raw: 2.15,
+      call: () => computePowerAmplifierWeight(21.5),
     },
   },
   getWeightCeilingTargComp: {
     TestMek: {
       owner:
-        'src/utils/equipment/targetingComputerUtils.ts:26 calculateTargetingComputerWeight(5 t, Inner Sphere)',
-      raw: 5 / 4,
-      call: () => calculateTargetingComputerWeight(5, TechBase.INNER_SPHERE),
+        'src/utils/equipment/targetingComputerUtils.ts:26 calculateTargetingComputerWeight(4.5 t, Inner Sphere)',
+      raw: 4.5 / 4,
+      call: () => calculateTargetingComputerWeight(4.5, TechBase.INNER_SPHERE),
     },
   },
 };
 
 const GAP_NO_OWNER = 'no local owner located for this family';
 const GAPS: Record<string, string> = {
-  getWeightCeilingStructure: `${GAP_NO_OWNER}; the Tank structure mass has no scalar ceiling owner`,
-  getWeightCeilingArmor: `${GAP_NO_OWNER}; no local patchwork-armor owner`,
-  getWeightCeilingPowerAmp: `${GAP_NO_OWNER}; no BattleMech power-amplifier owner`,
   getWeightCeilingTargComp: 'targeting-computer owner unavailable',
   getTargetingComputerCrits: `${GAP_NO_OWNER}`,
-  showCorrectArmor: `${GAP_NO_OWNER}; handler maxArmorPoints checks exist for vehicles but no probe shows them unconditional`,
-  showCorrectCritical: `${GAP_NO_OWNER}; critical-slot allocation validators not probed`,
-  showFailedEquip: `${GAP_NO_OWNER}; unresolved-equipment handling not probed`,
-  showIncorrectIntroYear: `${GAP_NO_OWNER}; an intro-year check may exist (vehicle/introYear.ts:62, aerospace/sourceValidation.ts:31) but no probe shows it unconditional`,
-  gameYear:
-    'no local owner of a validation-year override; Java -1 means "use the unit year"',
-  showUnderweightEntity: 'no local owner; absence cannot be cited',
-  skip: 'no local owner; absence cannot be cited',
 };
 
 /** Largest tested overweight the rule accepts, 'no-check' if it never complains. */
-export const OVERWEIGHT_GRID = [0, 0.1, 0.25, 0.3] as const;
+// Sample adjacent local hundredths on both sides of the configured limits.
+// MegaMek 48fcb2f64, TestXMLOption.java:54-55, TestEntity.java:1083.
+export const OVERWEIGHT_GRID = [0, 0.01, 0.1, 0.24, 0.25, 0.26, 0.3] as const;
 export function toleranceFromProbe(
   accepts: (overweight: number) => boolean,
 ): number | 'no-check' {
-  if (!accepts(0))
+  const observations = OVERWEIGHT_GRID.map((delta) => accepts(delta));
+  if (!observations[0])
     throw new Error(
       'overweight probe: the rule rejects a design at its tonnage',
     );
-  if (OVERWEIGHT_GRID.every(accepts)) return 'no-check';
-  let tolerance = 0;
-  for (const overweight of OVERWEIGHT_GRID) {
-    if (!accepts(overweight)) break;
-    tolerance = overweight;
-  }
-  return tolerance;
+  const rejected = observations.indexOf(false);
+  if (rejected < 0) return 'no-check';
+  if (observations.includes(true, rejected))
+    throw new Error('overweight probe: non-monotonic acceptance');
+  return OVERWEIGHT_GRID[rejected - 1];
 }
 /** VAL-UNIV-014, the BattleMech editor's overweight rule, run on a probe design. */
 export function probeMechOverweightTolerance(): number | 'no-check' {
@@ -474,44 +469,24 @@ function overweightOwner(verifierClass: string): string {
     return 'src/services/validation/rules/universal/WeightOverflowValidation.ts (VAL-UNIV-014) via src/utils/validation/unitWeight.ts';
   if (verifierClass === 'TestProtoMek')
     return 'src/utils/construction/protomech/validation.ts getProtoOverweightError';
+  if (verifierClass === 'TestBattleArmor')
+    return 'src/utils/validation/nativeConstructionMass.ts constructionWeightErrors (squad total) via src/utils/validation/unitWeight.ts';
+  if (verifierClass === 'TestSupportVehicle')
+    return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts (ground support remeasures fuel in supportRegistryMass.ts)';
   return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts';
-}
-const INTRO_YEAR_OWNER: Record<string, string> = {
-  TestTank:
-    'src/utils/construction/vehicle/introYear.ts:62,92 via equipmentIntroduction.ts:5 INTRO_YEAR_MARGIN',
-  TestSupportVehicle:
-    'src/utils/construction/vehicle/introYear.ts:62,92 via equipmentIntroduction.ts:5 INTRO_YEAR_MARGIN',
-  TestAero:
-    'src/utils/construction/aerospace/sourceValidation.ts:31 via equipmentIntroduction.ts:5 INTRO_YEAR_MARGIN',
-};
-
-function gyroStepIsObservable(): boolean {
-  const outputs = [
-    GyroType.STANDARD,
-    GyroType.XL,
-    GyroType.COMPACT,
-    GyroType.HEAVY_DUTY,
-    GyroType.SUPERHEAVY,
-  ].flatMap((type) =>
-    [100, 230, 355, 400].map((rating) => calculateGyroWeight(rating, type)),
-  );
-  return outputs.some(
-    (weight) => Math.abs(weight * 2 - Math.round(weight * 2)) > 1e-9,
-  );
 }
 
 export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
   const cls = ctx.verifierClass;
+  if (key === 'skip' || key === 'showUnderweightEntity')
+    return behaviorLocalSetting(key, ctx);
+  if (key === 'showCorrectArmor') return armorBehaviorLocalSetting(ctx);
+  if (key === 'showCorrectCritical') return criticalBehaviorLocalSetting(ctx);
+  if (key === 'showFailedEquip')
+    return failedEquipmentBehaviorLocalSetting(ctx);
+  const specialized = ceilingBehaviorLocalSetting(key, ctx);
+  if (specialized) return specialized;
   const probe = CEILING_PROBES[key]?.[cls as VerifierClass];
-  if (key === 'getWeightCeilingGyro') {
-    return gyroStepIsObservable()
-      ? {
-          gap: 'gyro owner emits sub-half-ton values; step classification not implemented',
-        }
-      : {
-          gap: 'gyro step not observable: calculateGyroWeight (gyroCalculations.ts:37) emits only multiples of 0.5 t for every gyro type, so HALF_TON and KILO look alike',
-        };
-  }
   if (probe) {
     try {
       const ours = probe.call();
@@ -519,7 +494,7 @@ export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
       return step
         ? { value: step, owner: probe.owner }
         : {
-            gap: `${probe.owner} returned ${ours} for raw ${probe.raw}, which matches no Java Ceil`,
+            gap: `${probe.owner} returned ${ours} for raw ${probe.raw}, which does not identify a unique Java increment`,
           };
     } catch (error) {
       return { gap: `${GAPS[key] ?? 'owner unavailable'}: ${String(error)}` };
@@ -531,6 +506,10 @@ export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
       .filter((value): value is number | 'no-check' => value !== undefined);
     if (!seen.length)
       return { gap: 'no overweight probe captured for this cell' };
+    if (seen.length !== ctx.probes.length)
+      return {
+        gap: `missing overweight probes for ${ctx.probes.length - seen.length} of ${ctx.probes.length} rows`,
+      };
     if (new Set(seen).size > 1)
       return { gap: 'overweight probes differ between rows of this cell' };
     if (seen[0] === 'no-check')
@@ -541,11 +520,15 @@ export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
       ? { value: seen[0], owner: overweightOwner(cls) }
       : { value: true, owner: overweightOwner(cls) };
   }
-  if (key === 'getIntroYearMargin') {
-    return INTRO_YEAR_OWNER[cls]
-      ? { value: INTRO_YEAR_MARGIN, owner: INTRO_YEAR_OWNER[cls] }
-      : { gap: `no local intro-year check uses INTRO_YEAR_MARGIN for ${cls}` };
-  }
+  if (
+    key === 'showIncorrectIntroYear' ||
+    key === 'getIntroYearMargin' ||
+    key === 'gameYear'
+  )
+    return (
+      advancedYearBehaviorLocalSetting(key, ctx) ??
+      yearBehaviorLocalSetting(key, ctx)
+    );
   return { gap: GAPS[key] ?? GAP_NO_OWNER };
 };
 
@@ -598,7 +581,16 @@ export interface ISettingsReport {
   perRow: {
     ammoTechLevel: {
       rows: number;
+      matched: number;
+      different: number;
       missingLocal: number;
+      findings: {
+        path: string;
+        status: 'missing-local' | 'different';
+        java: unknown;
+        ours: CompoundTechLevel | null;
+        reason: string | null;
+      }[];
       reason: string;
       values: Record<string, number>;
     };
@@ -609,11 +601,6 @@ export interface ISettingsReport {
 
 const typeName = (value: unknown) => (value === null ? 'null' : typeof value);
 const canon = (value: unknown) => JSON.stringify(value);
-const acceptedCells = new Set(
-  acceptance.cells.map(({ family, verifierClass, key }) =>
-    JSON.stringify([family, verifierClass, key]),
-  ),
-);
 
 export function compareSettings(
   rows: readonly ISettingsRow[],
@@ -622,14 +609,24 @@ export function compareSettings(
 ): ISettingsReport {
   const drift: string[] = [];
   const identityMatches =
-    referenceIdentity?.megamekCommit === acceptance.reference.megamekCommit &&
+    referenceIdentity?.megamekCommit ===
+      D3_ACCEPTANCE.reference.megamekCommit &&
     referenceIdentity?.verifierConfigSha256 ===
-      acceptance.reference.verifierConfigSha256;
+      D3_ACCEPTANCE.reference.verifierConfigSha256;
   const cellRows = new Map<string, ISettingsRow[]>();
-  const perRowValues: Record<string, Record<string, number>> = {
-    ammoTechLevel: {},
+  // ConstructionReference.java:117 and TestEntity.java:120-122 at MegaMek
+  // 48fcb2f64. This input is exported even by non-consuming TestInfantry.
+  // Compare the value for every joined path, independently of rule enforcement.
+  const ammoTechLevel: ISettingsReport['perRow']['ammoTechLevel'] = {
+    rows: 0,
+    matched: 0,
+    missingLocal: 0,
+    different: 0,
+    findings: [],
+    values: {},
+    reason:
+      'entity.getTechLevel() compared with the native MTF or BLK compound level from src/utils/construction/unitTechnology.ts',
   };
-  let ammoRows = 0;
   for (const row of [...rows].sort((a, b) => a.path.localeCompare(b.path))) {
     const present = Object.keys(row.settings);
     for (const name of SETTING_KEYS.filter((k) => !present.includes(k)))
@@ -643,10 +640,32 @@ export function compareSettings(
         );
     }
     if ('ammoTechLevel' in row.settings) {
-      ammoRows++;
-      const value = canon(row.settings.ammoTechLevel);
-      perRowValues.ammoTechLevel[value] =
-        (perRowValues.ammoTechLevel[value] ?? 0) + 1;
+      ammoTechLevel.rows++;
+      const java = row.settings.ammoTechLevel;
+      const value = canon(java);
+      ammoTechLevel.values[value] = (ammoTechLevel.values[value] ?? 0) + 1;
+      const ours = row.probe?.ammoTechLevel;
+      if (!isCompoundTechLevel(ours)) {
+        ammoTechLevel.missingLocal++;
+        ammoTechLevel.findings.push({
+          path: row.path,
+          java,
+          ours: null,
+          status: 'missing-local',
+          reason:
+            row.probe?.ammoTechLevelGap ??
+            'No native unit technology was captured',
+        });
+      } else if (ours !== java) {
+        ammoTechLevel.different++;
+        ammoTechLevel.findings.push({
+          path: row.path,
+          java,
+          ours,
+          status: 'different',
+          reason: null,
+        });
+      } else ammoTechLevel.matched++;
     }
     const id = `${row.family}/${row.verifierClass}`;
     cellRows.set(id, [...(cellRows.get(id) ?? []), row]);
@@ -691,14 +710,17 @@ export function compareSettings(
             status: 'missing-local',
             reason: 'verifier class is not in the pinned classification',
           };
+        const triple = d3CellKey({ family, verifierClass, key: name });
         const site = spec.consumers[verifierClass];
-        const listed = acceptedCells.has(
-          JSON.stringify([family, verifierClass, name]),
-        );
+        const listed = D3_ACCEPTANCE.effectiveAcceptedCells.has(triple);
+        const amendedMandatory =
+          D3_ACCEPTANCE.amendedMandatoryCells.has(triple);
         const candidate =
           !site || spec.gatedOff?.when(javaOptions[spec.gatedOff.by]);
         if (listed && !candidate)
           drift.push(`accepted-inapplicable-consumer-drift: ${id} ${name}`);
+        if (amendedMandatory && candidate)
+          drift.push(`amended-mandatory-inapplicable-drift: ${id} ${name}`);
         const candidateStatus: SettingStatus =
           listed && identityMatches
             ? 'accepted-inapplicable'
@@ -784,21 +806,21 @@ export function compareSettings(
           `settings-${item.status}: ${cell.family}/${cell.verifierClass} ${item.key}`,
       ),
   );
-  if (ammoRows)
-    errors.push(`settings-missing-local: ammoTechLevel on ${ammoRows} rows`);
+  if (ammoTechLevel.missingLocal)
+    errors.push(
+      `settings-missing-local: ammoTechLevel on ${ammoTechLevel.missingLocal} rows`,
+    );
+  if (ammoTechLevel.different)
+    errors.push(
+      `settings-different: ammoTechLevel on ${ammoTechLevel.different} rows`,
+    );
   return {
     drift,
     cells,
     counts,
     inapplicableCandidates,
     perRow: {
-      ammoTechLevel: {
-        rows: ammoRows,
-        missingLocal: ammoRows,
-        reason:
-          'ammoTechLevel is entity.getTechLevel() fed to hasIllegalTechLevels (TestEntity.java:1238-1292); no local owner exports the Java compound tech-level integer (VAL-BM-012 compares rulesLevel enums), and W3 adds no mapping',
-        values: perRowValues.ammoTechLevel,
-      },
+      ammoTechLevel,
       gameYear: { findings: [...new Set(gameYearFindings)].sort() },
     },
     errors,
