@@ -167,6 +167,21 @@ export interface IMatchJournalAuthorityStarted {
   readonly committedAt: string;
 }
 
+/** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */
+export function hydrateJournalAuthoritySession(
+  matchId: string,
+  events: readonly IGameEvent[],
+  deps: IDecideCommandBatchDeps,
+): InteractiveSession {
+  const hydrated = hydrateGameSessionFromEvents(matchId, [...events]);
+  return InteractiveSession.fromHydratedSession(hydrated, {
+    random: new SeededRandom(deps.randomSeed),
+    d6Roller: deps.d6Roller,
+    playerUnits: deps.playerUnits,
+    opponentUnits: deps.opponentUnits,
+  });
+}
+
 /** Fold the committed envelope. Does not re-dispatch the intent (L1). */
 export function foldCommittedEvents(
   live: InteractiveSession,
@@ -174,16 +189,11 @@ export function foldCommittedEvents(
   deps: IDecideCommandBatchDeps,
 ): InteractiveSession {
   const current = live.getSession();
-  const hydrated = hydrateGameSessionFromEvents(current.id, [
-    ...current.events,
-    ...committed,
-  ]);
-  return InteractiveSession.fromHydratedSession(hydrated, {
-    random: new SeededRandom(deps.randomSeed),
-    d6Roller: deps.d6Roller,
-    playerUnits: deps.playerUnits,
-    opponentUnits: deps.opponentUnits,
-  });
+  return hydrateJournalAuthoritySession(
+    current.id,
+    [...current.events, ...committed],
+    deps,
+  );
 }
 
 type ApplyCommitted = typeof foldCommittedEvents;

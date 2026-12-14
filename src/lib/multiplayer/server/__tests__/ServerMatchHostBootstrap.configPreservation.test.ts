@@ -1,0 +1,218 @@
+import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
+import type {
+  IGameCreatedPayload,
+  IGameUnit,
+} from '@/types/gameplay/GameSessionInterfaces';
+
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import {
+  GameEventType,
+  GameSide,
+} from '@/types/gameplay/GameSessionInterfaces';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+
+import type { IMatchMeta } from '../IMatchStore';
+
+import {
+  buildMatchHostBootstrapFromMeta,
+  recoverStoredMatchSession,
+} from '../matchUnitBootstrap';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
+
+interface IInspectableInteractiveSession {
+  readonly runtimeContext: IInteractiveSessionRuntimeContext;
+}
+
+function makeMatchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
+  const now = '2026-12-12T00:00:00.000Z';
+  return {
+    matchId: 'mp-config-r4a',
+    hostPlayerId: 'pid_host',
+    playerIds: ['pid_host', 'pid_guest'],
+    sideAssignments: [
+      { playerId: 'pid_host', side: 'player' },
+      { playerId: 'pid_guest', side: 'opponent' },
+    ],
+    status: 'active',
+    createdAt: now,
+    updatedAt: now,
+    config: {
+      mapRadius: 6,
+      turnLimit: 12,
+      fogOfWar: false,
+      optionalRules: ['tacops_los1', 'tacops_leg_damage'],
+      contractId: 'contract-42',
+      scenarioId: 'scenario-9',
+      encounterId: 'encounter-7',
+    },
+    unitBootstrap: [],
+    ...overrides,
+  };
+}
+
+function runtimeContextOf(session: unknown): IInteractiveSessionRuntimeContext {
+  return (session as IInspectableInteractiveSession).runtimeContext;
+}
+
+describe('R4a server host bootstrap config preservation and trust boundary', () => {
+  it('preserves authorized optionalRules and linkage from meta through bootstrap and GameCreated', async () => {
+    const meta = makeMatchMeta({
+      coopMission: {
+        campaignId: 'campaign-coop-1',
+        sessionId: 'session-1',
+        missionId: 'mission-1',
+        acceptedHead: {
+          branchId: 'main',
+          revision: 3,
+          effectiveGeneration: 1,
+        },
+        requestFingerprint: 'fp-1',
+      },
+    });
+
+    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+      diceSeed: 4242,
+    });
+    const { session } = buildHostSession(bootstrap);
+    const live = session.getSession();
+    const created = live.events.find(
+      (event) => event.type === GameEventType.GameCreated,
+    );
+    const createdConfig = (created?.payload as IGameCreatedPayload).config;
+
+    expect(live.config.optionalRules).toEqual([
+      'tacops_los1',
+      'tacops_leg_damage',
+    ]);
+    expect(createdConfig.optionalRules).toEqual([
+      'tacops_los1',
+      'tacops_leg_damage',
+    ]);
+    expect(live.config.campaignId).toBe('campaign-coop-1');
+    expect(live.config.contractId).toBe('contract-42');
+    expect(live.config.scenarioId).toBe('scenario-9');
+    expect(live.config.encounterId).toBe('encounter-7');
+    expect(createdConfig.campaignId).toBe('campaign-coop-1');
+    expect(createdConfig.contractId).toBe('contract-42');
+    expect(createdConfig.scenarioId).toBe('scenario-9');
+    expect(createdConfig.encounterId).toBe('encounter-7');
+    // Trust boundary: debug diceSeed never leaks into persisted GameCreated config.seed.
+    expect(live.config.seed).toBeUndefined();
+    expect(createdConfig.seed).toBeUndefined();
+  });
+
+  it('drops smuggled unauthorized fields on meta.config and isolates caller array mutation', async () => {
+    const mutableRules = ['tacops_los1'];
+    const smuggledConfig = {
+      mapRadius: 5,
+      turnLimit: 8,
+      optionalRules: mutableRules,
+      contractId: 'contract-1',
+      scenarioId: 'scenario-1',
+      encounterId: 'encounter-1',
+      // Unauthorized/smuggled runtime keys not accepted on IMatchConfig:
+      seed: 999999,
+      campaignId: 'spoofed-campaign',
+      forcedWithdrawal: true,
+      victoryConditions: ['smuggled_win'],
+      injectedAuthorityField: 'nope',
+    } as unknown as IMatchMeta['config'];
+
+    const meta = makeMatchMeta({
+      config: smuggledConfig,
+      coopCampaign: {
+        campaignId: 'authorized-campaign',
+        state: {} as never,
+      },
+    });
+
+    const bootstrap = await buildMatchHostBootstrapFromMeta(meta);
+    mutableRules.push('mutated-after-bootstrap');
+    const { session } = buildHostSession(bootstrap);
+    const liveConfig = session.getSession().config as unknown as Record<
+      string,
+      unknown
+    >;
+
+    expect(liveConfig.optionalRules).toEqual(['tacops_los1']);
+    expect(liveConfig.campaignId).toBe('authorized-campaign');
+    expect(liveConfig.seed).toBeUndefined();
+    expect(liveConfig.forcedWithdrawal).toBeUndefined();
+    expect(liveConfig.victoryConditions).toEqual(['elimination']);
+    expect(liveConfig.injectedAuthorityField).toBeUndefined();
+  });
+
+  it('preserves authorized config and outcome linkage across server restart hydration and resume', async () => {
+    const meta = makeMatchMeta({
+      coopMission: {
+        campaignId: 'campaign-resume-1',
+        sessionId: 'session-resume-1',
+        missionId: 'mission-resume-1',
+        acceptedHead: {
+          branchId: 'main',
+          revision: 5,
+          effectiveGeneration: 1,
+        },
+        requestFingerprint: 'fp-resume-1',
+      },
+    });
+    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+      diceSeed: 1337,
+    });
+    const { session: initial } = buildHostSession(bootstrap);
+
+    // Round-trip through JSON serialization as DurableMatchStore does.
+    const persistedEvents = JSON.parse(
+      JSON.stringify(initial.getSession().events),
+    );
+    const hydrated = hydrateGameSessionFromEvents(
+      meta.matchId,
+      persistedEvents,
+    );
+    const recovered = await recoverStoredMatchSession(hydrated, meta);
+    const ctx = runtimeContextOf(recovered);
+
+    expect(recovered.getSession().config.optionalRules).toEqual([
+      'tacops_los1',
+      'tacops_leg_damage',
+    ]);
+    expect(ctx.gameConfig.optionalRules).toEqual([
+      'tacops_los1',
+      'tacops_leg_damage',
+    ]);
+    expect(ctx.gameConfig.campaignId).toBe('campaign-resume-1');
+    expect(ctx.gameConfig.contractId).toBe('contract-42');
+    expect(ctx.gameConfig.scenarioId).toBe('scenario-9');
+    expect(ctx.gameConfig.encounterId).toBe('encounter-7');
+
+    recovered.concede(GameSide.Player);
+    const outcome = recovered.getOutcome({
+      capturedAt: '2026-12-12T12:00:00.000Z',
+    });
+    expect(outcome.contractId).toBe('contract-42');
+    expect(outcome.scenarioId).toBe('scenario-9');
+  });
+
+  it('keeps legacy defaults when direct buildHostSession omits optional config fields', () => {
+    const units: readonly IGameUnit[] = [];
+    const { session } = buildHostSession({
+      mapRadius: 4,
+      turnLimit: 6,
+      random: new SeededRandom(7),
+      grid: createMinimalGrid(4),
+      playerUnits: [],
+      opponentUnits: [],
+      gameUnits: units,
+      diceSeed: 7,
+    });
+    const config = session.getSession().config;
+    expect(config.optionalRules).toEqual([]);
+    expect(config.victoryConditions).toEqual(['elimination']);
+    expect(config.campaignId).toBeNull();
+    expect(config.contractId).toBeNull();
+    expect(config.scenarioId).toBeNull();
+    expect(config.encounterId).toBeNull();
+    expect(config.seed).toBeUndefined();
+  });
+});

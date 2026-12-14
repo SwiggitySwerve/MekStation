@@ -35,10 +35,21 @@ import { createSupportVehicleHandler } from '@/services/units/handlers/SupportVe
 import { createVehicleHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { createVTOLHandler } from '@/services/units/handlers/VTOLUnitHandler';
 import vehicleFixtures from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
+import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
+import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import {
+  AerospaceLocation,
+  ProtoMechLocation,
+  SuperHeavyVehicleLocation,
+  VehicleLocation,
+  VTOLLocation,
+} from '@/types/construction/UnitLocation';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
+import { readSavedProtoChassis } from '@/utils/construction/protomech';
 
 import fixtures from '../../../../scripts/__tests__/fixtures/protomechs.pinned.json';
 import { parseImportResponse } from '../../helpers';
@@ -128,6 +139,40 @@ it.each(['IS', 'Clan'])(
   },
 );
 
+const PROTO_CONTRACT_LOCATIONS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.entries(ProtoMechLocation).map(([key, value]) => [value, key]),
+  );
+
+const VEHICLE_CONTRACT_LOCATIONS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.entries({
+      ...VehicleLocation,
+      ...SuperHeavyVehicleLocation,
+      ...VTOLLocation,
+    }).map(([key, value]) => [value, key]),
+  );
+
+const AERO_CONTRACT_LOCATIONS: Readonly<Record<string, string>> = {
+  nose: 'NOSE',
+  'left wing': 'LEFT_WING',
+  'right wing': 'RIGHT_WING',
+  aft: 'AFT',
+  fuselage: 'FUSELAGE',
+  body: 'FUSELAGE',
+  wings: 'WINGS',
+};
+
+const SMALL_CRAFT_CONTRACT_LOCATIONS: Readonly<Record<string, string>> = {
+  nose: 'NOSE',
+  'left side': 'LEFT_SIDE',
+  'right side': 'RIGHT_SIDE',
+  aft: 'AFT',
+  hull: 'HULL',
+  fuselage: 'FUSELAGE',
+  body: 'FUSELAGE',
+};
+
 it.each(fixtures)(
   'imports and reloads pinned $path without dropping source or handler facts',
   async (source) => {
@@ -140,20 +185,73 @@ it.each(fixtures)(
       parsed.data.document,
       createProtoMechHandler(),
     );
-    await expectSavedImport(
+    const { unit } = expected;
+    const expectedArmorByLocation: Record<string, number> = {
+      HEAD: unit.armorByLocation[ProtoMechLocation.HEAD],
+      TORSO: unit.armorByLocation[ProtoMechLocation.TORSO],
+      RIGHT_ARM: unit.armorByLocation[ProtoMechLocation.RIGHT_ARM],
+      LEFT_ARM: unit.armorByLocation[ProtoMechLocation.LEFT_ARM],
+      LEGS: unit.armorByLocation[ProtoMechLocation.LEGS],
+      ...(unit.hasMainGun
+        ? { MAIN_GUN: unit.armorByLocation[ProtoMechLocation.MAIN_GUN] }
+        : {}),
+    };
+    const expectedEquipment = unit.equipment.map((mount) => ({
+      id: mount.equipmentId,
+      name: mount.name,
+      location:
+        mount.blkSource?.blockKey?.trim().toLowerCase() === 'body'
+          ? 'BODY'
+          : PROTO_CONTRACT_LOCATIONS[mount.location],
+    }));
+    const loaded = await expectSavedImport(
       'protomechs',
       source.blk,
       parsed.data.document,
       expected,
       {
-        armor: { byLocation: expected.unit.armorByLocation },
+        hasMainGun: unit.hasMainGun,
+        engine: { type: 'FUSION', rating: unit.engineRating },
+        armor: { byLocation: expectedArmorByLocation },
         movement: {
-          cruiseMP: expected.unit.cruiseMP,
-          jumpMP: expected.unit.jumpMP,
+          cruiseMP: unit.cruiseMP,
+          jumpMP: unit.jumpMP,
         },
+        equipment: expectedEquipment,
       },
       false,
       parsed.data.warnings,
+    );
+    expect(loaded.definition.armor?.byLocation).toEqual(
+      expectedArmorByLocation,
+    );
+    const reopened = mapProtoMechDefinitionToState(loaded.definition);
+    expect(reopened).toMatchObject({
+      chassisType: readSavedProtoChassis(unit.chassisType),
+      tonnage: unit.tonnage,
+      hasMainGun: unit.hasMainGun,
+      cruiseMP: unit.cruiseMP,
+      jumpMP: unit.jumpMP,
+      engineRating: unit.engineRating,
+      armorByLocation: {
+        [ProtoMechLocation.HEAD]: unit.armorByLocation[ProtoMechLocation.HEAD],
+        [ProtoMechLocation.TORSO]:
+          unit.armorByLocation[ProtoMechLocation.TORSO],
+        [ProtoMechLocation.RIGHT_ARM]:
+          unit.armorByLocation[ProtoMechLocation.RIGHT_ARM],
+        [ProtoMechLocation.LEFT_ARM]:
+          unit.armorByLocation[ProtoMechLocation.LEFT_ARM],
+        [ProtoMechLocation.LEGS]: unit.armorByLocation[ProtoMechLocation.LEGS],
+        ...(unit.hasMainGun
+          ? {
+              [ProtoMechLocation.MAIN_GUN]:
+                unit.armorByLocation[ProtoMechLocation.MAIN_GUN],
+            }
+          : {}),
+      },
+    });
+    expect(reopened.equipment.map((m) => m.name)).toEqual(
+      unit.equipment.map((m) => m.name),
     );
   },
 );
@@ -236,8 +334,8 @@ type ImportProofUnit = IBaseUnit & {
   })[];
 };
 
-async function expectSavedImport(
-  family: UnitFamily,
+async function expectSavedImport<F extends UnitFamily>(
+  family: F,
   text: string,
   document: IBlkDocument,
   expected: IUnitParseData<ImportProofUnit> & {
@@ -309,7 +407,28 @@ async function expectVehicleImport(
       : unitType === UnitType.SUPPORT_VEHICLE
         ? parseExpected(parsed.data.document, createSupportVehicleHandler())
         : parseExpected(parsed.data.document, createVehicleHandler());
-  await expectSavedImport(
+  const { unit } = expected;
+  const armorPoints = new Map<string, number>();
+  for (const [loc, value] of Object.entries(unit.armorByLocation)) {
+    if (typeof value === 'number') armorPoints.set(loc, value);
+  }
+  const installedLocations = unit.structureLocations?.length
+    ? unit.structureLocations
+    : [...armorPoints.keys()];
+  const expectedArmorByLocation = Object.fromEntries(
+    installedLocations.map((loc) => [
+      VEHICLE_CONTRACT_LOCATIONS[loc],
+      armorPoints.get(loc) ?? 0,
+    ]),
+  );
+  const expectedEquipment = unit.equipment.map((mount) => ({
+    id: mount.equipmentId,
+    name: mount.name,
+    location: VEHICLE_CONTRACT_LOCATIONS[mount.location],
+    ...(mount.isRearMounted ? { isRearMounted: true } : {}),
+    ...(mount.isOmniPodMounted ? { isOmniPodMounted: true } : {}),
+  }));
+  const loaded = await expectSavedImport(
     'vehicles',
     text,
     parsed.data.document,
@@ -317,12 +436,34 @@ async function expectVehicleImport(
     {
       unitType,
       motionType,
-      armor: { byLocation: expected.unit.armorByLocation },
-      movement: expected.unit.movement,
+      engine: { type: expect.any(String), rating: unit.engineRating },
+      armor: { byLocation: expectedArmorByLocation },
+      movement: unit.movement,
+      equipment: expectedEquipment,
     },
     invalid,
     parsed.data.warnings,
   );
+  expect(loaded.definition.armor?.byLocation).toEqual(expectedArmorByLocation);
+  const reopened = mapToVehicleState(loaded.definition);
+  expect(reopened).toMatchObject({
+    motionType,
+    cruiseMP: unit.movement.cruiseMP,
+    engineRating: unit.engineRating,
+  });
+  for (const loc of installedLocations) {
+    expect(reopened.armorAllocation[loc]).toBe(armorPoints.get(loc) ?? 0);
+  }
+  expect(reopened.turret !== null).toBe(
+    expectedArmorByLocation.TURRET !== undefined ||
+      expectedEquipment.some(
+        (m) => m.location === 'TURRET' || m.location === 'TURRET_2',
+      ),
+  );
+  expect(reopened.secondaryTurret !== null).toBe(
+    expectedArmorByLocation.TURRET_2 !== undefined,
+  );
+  expect(reopened.equipment).toHaveLength(expectedEquipment.length);
 }
 
 it.each(vehicleSources)(
@@ -504,22 +645,102 @@ it.each(aerospaceSources)(
                 createConventionalFighterHandler(),
               );
     const { unit } = expected;
-    await expectSavedImport(
+    const isSmallCraft = kind === 'smallcraft';
+    const expectedSubType =
+      kind === 'fighter'
+        ? 'AerospaceFighter'
+        : kind === 'smallcraft'
+          ? 'SmallCraft'
+          : kind === 'fixed-wing'
+            ? 'FixedWingSupport'
+            : 'ConventionalFighter';
+    const expectedByArc =
+      'leftSide' in unit.armorByArc
+        ? {
+            NOSE: unit.armorByArc.nose,
+            RIGHT_SIDE: unit.armorByArc.rightSide,
+            LEFT_SIDE: unit.armorByArc.leftSide,
+            AFT: unit.armorByArc.aft,
+          }
+        : {
+            NOSE: unit.armorByArc.nose,
+            RIGHT_WING: unit.armorByArc.rightWing,
+            LEFT_WING: unit.armorByArc.leftWing,
+            AFT: unit.armorByArc.aft,
+          };
+    const locationMap = isSmallCraft
+      ? SMALL_CRAFT_CONTRACT_LOCATIONS
+      : AERO_CONTRACT_LOCATIONS;
+    const expectedEquipment = Object.entries(
+      parsed.data.document.equipmentByLocation,
+    ).flatMap(([block, items]) => {
+      const location =
+        locationMap[
+          block
+            .replace(/ equipment$/i, '')
+            .trim()
+            .toLowerCase()
+        ];
+      return items
+        .map((raw) => raw.trim())
+        .filter(Boolean)
+        .map((trimmed) => {
+          const isRearMounted = trimmed.startsWith('(R) ');
+          const token = isRearMounted ? trimmed.slice(4).trim() : trimmed;
+          const isOmniPodMounted = /:omni\b/i.test(token);
+          return {
+            id: token,
+            name: token,
+            location,
+            ...(isRearMounted ? { isRearMounted: true } : {}),
+            ...(isOmniPodMounted ? { isOmniPodMounted: true } : {}),
+          };
+        });
+    });
+    const loaded = await expectSavedImport(
       'aerospace',
       text,
       parsed.data.document,
       expected,
       {
-        armor: { byArc: unit.armorByArc },
+        subType: expectedSubType,
+        motionType: unit.motionType.toUpperCase(),
+        armor: { byArc: expectedByArc },
         movement: unit.movement,
         fuel: unit.fuel,
         structuralIntegrity: unit.structuralIntegrity,
         heatSinks,
+        equipment: expectedEquipment,
         ...(kind === 'fixed-wing' ? { isFixedWingSupport: true } : {}),
       },
       invalid,
       parsed.data.warnings,
     );
+    expect(loaded.definition.armor?.byArc).toEqual(expectedByArc);
+    const reopened = mapAerospaceDefinitionToState(loaded.definition);
+    expect(reopened).toMatchObject({
+      isFixedWingSupport: kind === 'fixed-wing',
+      motionType: unit.motionType,
+      safeThrust: unit.movement.safeThrust,
+      maxThrust: unit.movement.maxThrust,
+      fuelPoints: unit.fuel,
+      structuralIntegrity: unit.structuralIntegrity,
+      heatSinks: heatSinks.count,
+      doubleHeatSinks: heatSinks.type.startsWith('DOUBLE'),
+      armorAllocation: {
+        [AerospaceLocation.NOSE]: unit.armorByArc.nose,
+        [AerospaceLocation.RIGHT_WING]:
+          'rightSide' in unit.armorByArc
+            ? unit.armorByArc.rightSide
+            : unit.armorByArc.rightWing,
+        [AerospaceLocation.LEFT_WING]:
+          'leftSide' in unit.armorByArc
+            ? unit.armorByArc.leftSide
+            : unit.armorByArc.leftWing,
+        [AerospaceLocation.AFT]: unit.armorByArc.aft,
+      },
+    });
+    expect(reopened.equipment).toHaveLength(expectedEquipment.length);
   },
 );
 
@@ -885,6 +1106,8 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 2048,
       augmentations: [],
+      // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
+      effectiveArmorFlags: ['spacesuit'],
       troopersEquipment: ['Environment Suit, Marine'],
       fieldEquipment: [],
       equipment: [
@@ -993,6 +1216,8 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 4096,
       augmentations: [],
+      // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
+      effectiveArmorFlags: ['spacesuit'],
       troopersEquipment: ['Environment Suit, Marine'],
       fieldEquipment: [],
       equipment: [
@@ -1186,6 +1411,8 @@ const infantrySources = [
       secondaryCount: 0,
       specializations: 0,
       augmentations: [],
+      // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
+      effectiveArmorFlags: ['spacesuit'],
       troopersEquipment: ['Environment Suit, Marine'],
       fieldEquipment: [],
       equipment: [
@@ -1219,6 +1446,7 @@ const infantrySources = [
         'gas_effuser_pheromone',
         'gas_effuser_toxin',
       ],
+      effectiveArmorFlags: ['sneakcamo', 'sneakir', 'sneakecm'],
       troopersEquipment: ['Sneak Suit (Camo/IR/ECM)'],
       fieldEquipment: [],
       equipment: [
@@ -1257,7 +1485,12 @@ it.each(infantrySources)(
           squadCount: facts.squadCount,
           totalTroopers: facts.totalTroopers,
         },
-        motionType: unit.motionType.toUpperCase(),
+        // EntityMovementMode.java:256-305 (48fcb2f64). The editor groups
+        // Submarine with UMU but the portable declaration distinguishes it.
+        motionType:
+          facts.motion === 'Submarine'
+            ? 'SUBMARINE'
+            : unit.motionType.toUpperCase(),
         motiveType: facts.motion,
         primaryWeapon: { id: facts.primary, name: facts.primary },
         ...(facts.secondary
@@ -1272,7 +1505,8 @@ it.each(infantrySources)(
         damageDivisor: unit.damageDivisor,
         specializations: unit.bvOffense?.specializations,
         augmentations: facts.augmentations,
-        effectiveArmorFlags: unit.bvArmorFlags,
+        effectiveArmorFlags:
+          'effectiveArmorFlags' in facts ? facts.effectiveArmorFlags : [],
         equipment: facts.equipment,
       },
       source.invalid,

@@ -16,7 +16,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => {
   return { getCanonicalUnitService: () => service };
 });
 jest.mock('@/services/units/NodeCanonicalUnitService', () => {
-  const service = { getIndexSyncWithBV: jest.fn() };
+  const service = { getIndexWithBV: jest.fn() };
   return { getNodeCanonicalUnitService: () => service };
 });
 
@@ -47,9 +47,9 @@ beforeEach(() => {
 it.each([undefined, 'aerospace'] as const)(
   'catalog and units pass family %s to the service',
   async (family) => {
-    (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue([
-      family ? fighter : mech,
-    ]);
+    (
+      getNodeCanonicalUnitService().getIndexWithBV as jest.Mock
+    ).mockResolvedValue([family ? fighter : mech]);
     (getCanonicalUnitService().getById as jest.Mock).mockResolvedValue(
       family ? fighter : mech,
     );
@@ -60,7 +60,7 @@ it.each([undefined, 'aerospace'] as const)(
     });
     await catalogHandler(catalog.req, catalog.res);
     expect(catalog.res._getStatusCode()).toBe(200);
-    expect(getCanonicalUnitService().getIndex).toHaveBeenCalledWith({
+    expect(getNodeCanonicalUnitService().getIndexWithBV).toHaveBeenCalledWith({
       family: family ?? 'battlemechs',
     });
     const unit = createMocks<NextApiRequest, NextApiResponse>({
@@ -88,13 +88,16 @@ it.each(['catalog', 'units'])('rejects invalid family on %s', async (api) => {
 });
 
 it('filters BV-enriched results by family without borrowing mech BV for aerospace', async () => {
-  (
-    getNodeCanonicalUnitService().getIndexSyncWithBV as jest.Mock
-  ).mockReturnValue([mech, fighter]);
+  (getNodeCanonicalUnitService().getIndexWithBV as jest.Mock).mockResolvedValue(
+    [mech, fighter],
+  );
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: 'GET',
     query: { family: 'aerospace', includeBV: 'true' },
   });
   await unitsHandler(req, res);
+  expect(getNodeCanonicalUnitService().getIndexWithBV).toHaveBeenCalledWith({
+    family: 'aerospace',
+  });
   expect(res._getJSONData().data).toEqual([fighter]);
 });

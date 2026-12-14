@@ -30,6 +30,8 @@ import {
   requireCoopMissionMember,
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
+import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
+import { samePinnedCustomVersions } from './coopMissionCustomRevision';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -304,11 +306,17 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          ...(admitted.assignedCatalogUnits === undefined
+            ? {}
+            : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
         },
       };
       let bootstrap: IMatchHostBootstrap;
       try {
-        bootstrap = await buildMatchHostBootstrapFromMeta(proposed);
+        bootstrap = await buildMatchHostBootstrapFromMeta(proposed, {
+          pinnedCustomVersions: admitted.pinnedCustomVersions,
+          assignedDesigns: admitted.assignedDesigns,
+        });
       } catch (error) {
         if (error instanceof MatchUnitReferenceError) {
           throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF');
@@ -317,12 +325,20 @@ async function runCoopMissionCreate(
       }
       const { session } = buildHostSession(bootstrap);
       const opening = session.getSession().events;
-      // Re-admit after catalog IO; each write commits synchronously after it.
+      // Re-admit after catalog IO, rechecking each assigned copy's digest;
+      // each write commits synchronously after it.
       meta = await write(store, proposed, opening, () => {
+        const readmitted = admitCoopMission(body, entry, actorId);
         if (
-          fingerprintFor(
-            admitCoopMission(body, entry, actorId).unitBootstrap,
-          ) !== fingerprint
+          fingerprintFor(readmitted.unitBootstrap) !== fingerprint ||
+          !samePinnedCustomVersions(
+            readmitted.pinnedCustomVersions,
+            admitted.pinnedCustomVersions,
+          ) ||
+          !sameCoopBoundDesigns(
+            readmitted.assignedDesigns,
+            admitted.assignedDesigns,
+          )
         ) {
           throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
         }

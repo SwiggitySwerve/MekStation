@@ -117,6 +117,104 @@ describe('toServerIntent — declareMovement', () => {
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
+  it('maps optional hullDownEntryAttempt booleans while preserving omission semantics', () => {
+    const enterHullDown = declareMovementIntent(PEER, {
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: true,
+    });
+    const wireTrue = toServerIntent(enterHullDown);
+    expect(wireTrue).toEqual({
+      kind: 'Move',
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: true,
+    });
+    expect(IntentPayloadSchema.safeParse(wireTrue).success).toBe(true);
+
+    const explicitFalse = declareMovementIntent(PEER, {
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: false,
+    });
+    const wireFalse = toServerIntent(explicitFalse);
+    expect(wireFalse).toEqual({
+      kind: 'Move',
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: false,
+    });
+    expect(IntentPayloadSchema.safeParse(wireFalse).success).toBe(true);
+
+    const explicitUndefined = declareMovementIntent(PEER, {
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: undefined,
+    });
+    const wireOmitted = toServerIntent(explicitUndefined);
+    expect(wireOmitted).toEqual({
+      kind: 'Move',
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+    });
+    expect(wireOmitted !== null && 'hullDownEntryAttempt' in wireOmitted).toBe(
+      false,
+    );
+  });
+
+  it('drops forged state fields and rejects non-boolean hullDownEntryAttempt', () => {
+    const withForgedFields = toServerIntent({
+      type: 'declareMovement',
+      authorPeerId: PEER,
+      payload: {
+        unitId: 'player-1',
+        to: { q: 2, r: 0 },
+        facing: 4,
+        movementType: 'walk',
+        hullDown: true,
+        mpCost: 0,
+      },
+    });
+    expect(withForgedFields).toEqual({
+      kind: 'Move',
+      unitId: 'player-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+    });
+    expect(
+      withForgedFields !== null && 'hullDownEntryAttempt' in withForgedFields,
+    ).toBe(false);
+
+    for (const badFlag of ['true', 'false', 1, 0, null, {}, []]) {
+      expect(
+        toServerIntent({
+          type: 'declareMovement',
+          authorPeerId: PEER,
+          payload: {
+            unitId: 'player-1',
+            to: { q: 2, r: 0 },
+            facing: 4,
+            movementType: 'walk',
+            hullDownEntryAttempt: badFlag,
+          },
+        }),
+      ).toBeNull();
+    }
+  });
+
   it('returns null for a movement intent missing the unit id', () => {
     const intent = declareMovementIntent(PEER, {
       unitId: '',

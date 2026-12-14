@@ -5,7 +5,6 @@ import {
   type GameEventPayload,
   type GameEventVisibility,
   type IAttackResolvedPayload,
-  type IDamageAppliedPayload,
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameState,
@@ -13,12 +12,23 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
-import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
+import {
+  canPlayerSeeUnit,
+  optionalRulesEqual,
+  resolveVisibilityStateWithOptionalRules,
+} from '@/utils/gameplay/visibility';
+
+import {
+  filterDamageAppliedForViewer,
+  filterUnitDestroyedForViewer,
+  withoutEventActor,
+} from './fogOfWarCreditRedaction';
 
 export type FogEventVisibility = GameEventVisibility;
 
 export interface IFogOfWarConfig {
   readonly fogOfWar?: boolean;
+  readonly optionalRules?: readonly string[];
 }
 
 export interface IFogOfWarFilterOptions {
@@ -46,6 +56,7 @@ interface ICacheEntry {
   readonly state: IGameState;
   readonly stateTurn: number;
   readonly statePhase: GamePhase;
+  readonly optionalRules?: readonly string[];
   readonly value: boolean;
 }
 
@@ -56,6 +67,7 @@ export class FogOfWarVisibilityCache {
     playerId: string,
     unitId: string,
     state: IGameState,
+    optionalRules?: readonly string[],
   ): boolean | undefined {
     const entry = this.entries.get(cacheKey(playerId, unitId));
 
@@ -63,7 +75,8 @@ export class FogOfWarVisibilityCache {
       entry &&
       entry.state === state &&
       entry.stateTurn === state.turn &&
-      entry.statePhase === state.phase
+      entry.statePhase === state.phase &&
+      optionalRulesEqual(entry.optionalRules, optionalRules)
     ) {
       return entry.value;
     }
@@ -76,11 +89,13 @@ export class FogOfWarVisibilityCache {
     unitId: string,
     state: IGameState,
     value: boolean,
+    optionalRules?: readonly string[],
   ): void {
     this.entries.set(cacheKey(playerId, unitId), {
       state,
       stateTurn: state.turn,
       statePhase: state.phase,
+      optionalRules,
       value,
     });
   }
@@ -122,29 +137,19 @@ export function filterEventForPlayer(
 
   if (event.type === GameEventType.GameCreated) {
     const payload = event.payload as IGameCreatedPayload;
-    // Construction secrets: the saved design and its per-slot critical
-    // layout (component names, weapon/ammo ids) are owner-only. The server
-    // resolves crits; a fogged client replays without the enemy manifest.
-    if (
-      payload.units.some(
-        (unit) =>
-          unit.customUnitDefinition !== undefined ||
-          unit.criticalSlotManifest !== undefined,
-      )
-    ) {
+    // Construction secrets: saved design, per-slot critical layout, mounted
+    // weapon locations, and private ammo bin layout are owner-only. The server
+    // resolves crits, arm/leg legality, and ammo; fogged clients omit them.
+    if (payload.units.some(hasOwnerOnlyUnitConstruction)) {
       return {
         ...event,
         payload: {
           ...payload,
-          units: payload.units.map((unit) => {
-            if (isUnitOwnedByPlayer(playerId, unit.id, state)) return unit;
-            const {
-              customUnitDefinition: _snapshot,
-              criticalSlotManifest: _manifest,
-              ...publicUnit
-            } = unit;
-            return publicUnit;
-          }),
+          units: payload.units.map((unit) =>
+            isUnitOwnedByPlayer(playerId, unit.id, state)
+              ? unit
+              : redactNonOwnerGameCreatedUnit(unit),
+          ),
         },
       };
     }
@@ -153,9 +158,17 @@ export function filterEventForPlayer(
   const cache = options.cache ?? getStateCache(state);
   invalidateCacheForEvent(event, cache);
 
+  const { visibilityState, optionalRules } =
+    resolveVisibilityStateWithOptionalRules(
+      state,
+      options.config?.optionalRules,
+    );
+
   const context: IFilterContext = {
     playerId,
     state,
+    visibilityState,
+    optionalRules,
     cache,
     canSeeUnit: options.canSeeUnit ?? canPlayerSeeUnit,
   };
@@ -175,6 +188,8 @@ export function filterEventForPlayer(
 interface IFilterContext {
   readonly playerId: string;
   readonly state: IGameState;
+  readonly visibilityState: IGameState;
+  readonly optionalRules?: readonly string[];
   readonly cache: FogOfWarVisibilityCache;
   readonly canSeeUnit: (
     playerId: string,
@@ -183,29 +198,42 @@ interface IFilterContext {
   ) => boolean;
 }
 
+type GameCreatedUnit = IGameCreatedPayload['units'][number];
+
+function hasOwnerOnlyUnitConstruction(unit: GameCreatedUnit): boolean {
+  return (
+    unit.customUnitDefinition !== undefined ||
+    unit.criticalSlotManifest !== undefined ||
+    unit.weaponLocationById !== undefined ||
+    unit.ammoConstruction !== undefined
+  );
+}
+
+function redactNonOwnerGameCreatedUnit(unit: GameCreatedUnit): GameCreatedUnit {
+  const {
+    customUnitDefinition: _snapshot,
+    criticalSlotManifest: _manifest,
+    weaponLocationById: _weaponLocations,
+    ammoConstruction: _ammoConstruction,
+    ...publicUnit
+  } = unit;
+  return publicUnit;
+}
+
 function filterObserverVisibleEvent(
   event: IGameEvent,
   context: IFilterContext,
 ): IGameEvent | null {
+  if (event.type === GameEventType.UnitDestroyed) {
+    return filterUnitDestroyedForViewer(event, (id) =>
+      isUnitKnown(context, id),
+    );
+  }
+
   const unitId = getPrimaryUnitId(event);
 
   if (!unitId) {
     return event;
-  }
-
-  if (event.type === GameEventType.UnitDestroyed) {
-    if (isUnitOwnedByPlayer(context.playerId, unitId, context.state)) {
-      return event;
-    }
-
-    if (canSeeUnitCached(context, unitId)) {
-      return event;
-    }
-
-    return {
-      ...event,
-      payload: { unitId },
-    };
   }
 
   return canSeeUnitCached(context, unitId) ? event : null;
@@ -220,7 +248,9 @@ function filterTargetVisibleEvent(
   }
 
   if (event.type === GameEventType.DamageApplied) {
-    return filterDamageAppliedEvent(event, context);
+    return filterDamageAppliedForViewer(event, (id) =>
+      isUnitKnown(context, id),
+    );
   }
 
   const unitId = getPrimaryUnitId(event);
@@ -237,55 +267,25 @@ function filterAttackResolvedEvent(
   context: IFilterContext,
 ): IGameEvent | null {
   const payload = event.payload as IAttackResolvedPayload;
-  const targetOwnerCanReceive = isUnitOwnedByPlayer(
-    context.playerId,
-    payload.targetId,
-    context.state,
-  );
-
-  if (
-    isUnitOwnedByPlayer(context.playerId, payload.attackerId, context.state)
-  ) {
+  if (isUnitKnown(context, payload.attackerId)) {
     return event;
   }
 
-  const attackerVisible = canSeeUnitCached(context, payload.attackerId);
-  const targetVisible = canSeeUnitCached(context, payload.targetId);
-
-  if (targetOwnerCanReceive && !attackerVisible) {
-    return {
-      ...event,
-      actorId: undefined,
-      payload: redactAttackResolvedPayload(payload),
-    };
+  if (!isUnitKnown(context, payload.targetId)) {
+    return null;
   }
 
-  if (attackerVisible || targetVisible) {
-    return event;
-  }
-
-  return null;
+  return {
+    ...withoutEventActor(event),
+    payload: redactAttackResolvedPayload(payload),
+  };
 }
 
-function filterDamageAppliedEvent(
-  event: IGameEvent,
-  context: IFilterContext,
-): IGameEvent | null {
-  const payload = event.payload as IDamageAppliedPayload;
-
-  if (isUnitOwnedByPlayer(context.playerId, payload.unitId, context.state)) {
-    return event;
-  }
-
-  if (canSeeUnitCached(context, payload.unitId)) {
-    return event;
-  }
-
-  if (payload.sourceUnitId && canSeeUnitCached(context, payload.sourceUnitId)) {
-    return event;
-  }
-
-  return null;
+function isUnitKnown(context: IFilterContext, unitId: string): boolean {
+  return (
+    isUnitOwnedByPlayer(context.playerId, unitId, context.state) ||
+    canSeeUnitCached(context, unitId)
+  );
 }
 
 function redactAttackResolvedPayload(
@@ -318,14 +318,29 @@ function invalidateCacheForEvent(
 }
 
 function canSeeUnitCached(context: IFilterContext, unitId: string): boolean {
-  const cached = context.cache.get(context.playerId, unitId, context.state);
+  const cached = context.cache.get(
+    context.playerId,
+    unitId,
+    context.state,
+    context.optionalRules,
+  );
 
   if (cached !== undefined) {
     return cached;
   }
 
-  const value = context.canSeeUnit(context.playerId, unitId, context.state);
-  context.cache.set(context.playerId, unitId, context.state, value);
+  const value = context.canSeeUnit(
+    context.playerId,
+    unitId,
+    context.visibilityState,
+  );
+  context.cache.set(
+    context.playerId,
+    unitId,
+    context.state,
+    value,
+    context.optionalRules,
+  );
 
   return value;
 }
@@ -376,26 +391,19 @@ function isUnitOwnedByPlayer(
   unitId: string,
   state: IGameState,
 ): boolean {
+  if (playerId === SPECTATOR_FOG_AUDIENCE) return false;
   const unit = state.units[unitId];
-
-  if (!unit) {
-    return false;
-  }
-
-  return ownerIdForUnit(unit, state as FogState) === playerId;
+  return (
+    unit !== undefined && ownerIdForUnit(unit, state as FogState) === playerId
+  );
 }
 
 function ownerIdForUnit(unit: IUnitGameState, state: FogState): string {
   const ownerFromSideMap = state.sideOwners?.[unit.side];
-
-  if (ownerFromSideMap !== undefined) {
-    return ownerFromSideMap;
-  }
-
-  const assignment = state.sideAssignments?.find((candidate) => {
-    return candidate.side === unit.side;
-  });
-
+  if (ownerFromSideMap !== undefined) return ownerFromSideMap;
+  const assignment = state.sideAssignments?.find(
+    (candidate) => candidate.side === unit.side,
+  );
   return assignment?.playerId ?? unit.side;
 }
 
@@ -405,11 +413,7 @@ function isFogEnabled(options: IFogOfWarFilterOptions): boolean {
 
 function getStateCache(state: IGameState): FogOfWarVisibilityCache {
   const existing = stateCaches.get(state);
-
-  if (existing) {
-    return existing;
-  }
-
+  if (existing) return existing;
   const cache = new FogOfWarVisibilityCache();
   stateCaches.set(state, cache);
   return cache;

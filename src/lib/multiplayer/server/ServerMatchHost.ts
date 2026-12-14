@@ -132,6 +132,7 @@ import {
 import {
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,
+  resolveRecoveredRandomSeed,
 } from './matchUnitBootstrap';
 import { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
 import { publishDurableCombatOutcome } from './publishDurableCombatOutcome';
@@ -545,17 +546,24 @@ export class ServerMatchHost {
     );
     const mission = (await store.getMatchMeta(matchId)).coopMission;
     const state = session.getSession();
-    const units = await deriveServerAdaptedUnits(state);
+    // A co-op mission's bound built-ins rebuild from their assigned copies.
+    const units = await deriveServerAdaptedUnits(
+      state,
+      readServerCustomCombatDefinition,
+      mission,
+    );
     // Hydration does not roll dice. The callback starts after host construction
     // and reads its current capture, including each per-intent buffer swap.
     const recovered = await recoverServerInteractiveSession(
       state,
       readServerCustomCombatDefinition,
       () => host.capture.d6(),
+      mission,
     );
     const host = new ServerMatchHost(matchId, store, recovered, undefined, {
       recovered: true,
       rollbackReader,
+      randomSeed: resolveRecoveredRandomSeed(state.config.seed),
       playerUnits: units.filter((unit) => unit.side === GameSide.Player),
       opponentUnits: units.filter((unit) => unit.side === GameSide.Opponent),
     });

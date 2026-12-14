@@ -6,14 +6,11 @@
 
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type {
@@ -309,12 +306,12 @@ export async function commitJournalAuthorityCommand(
     journal.markDivergence();
     const journalEvents = await ctx.store.getEvents(ctx.matchId);
     journal.replaceSession(
-      InteractiveSession.fromHydratedSession(
-        hydrateGameSessionFromEvents(ctx.matchId, [...journalEvents]),
+      matchJournalAuthority.hydrateJournalAuthoritySession(
+        ctx.matchId,
+        journalEvents,
         {
-          random: new SeededRandom(journal.decideDeps.randomSeed),
-          playerUnits: journal.decideDeps.playerUnits,
-          opponentUnits: journal.decideDeps.opponentUnits,
+          ...journal.decideDeps,
+          d6Roller: journal.decideDeps.d6Roller ?? journal.d6,
         },
       ),
     );

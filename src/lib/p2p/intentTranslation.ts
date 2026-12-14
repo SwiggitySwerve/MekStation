@@ -23,9 +23,13 @@
  */
 
 import type {
+  Facing,
+  IHexCoordinate,
   IHexGrid,
   IMovementCapability,
+  MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
+import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import { type IWeapon } from '@/simulation/ai/types';
 import {
@@ -152,6 +156,14 @@ export type IntentTranslationCommand =
       readonly kind: 'activateMovementEnhancement';
       readonly unitId: string;
       readonly enhancement: 'MASC' | 'Supercharger';
+    }
+  | {
+      readonly kind: 'applyMovement';
+      readonly unitId: string;
+      readonly to: IHexCoordinate;
+      readonly facing: Facing;
+      readonly movementType: MovementType;
+      readonly path?: readonly IHexCoordinate[];
     };
 
 export interface IIntentCommandTranslation {
@@ -166,9 +178,19 @@ export type IntentTranslationResult =
   | IIntentRejection;
 
 export interface IIntentTranslationAuthorityContext {
+  /** Authoritative battle map grid used for movement, LOS, range, cover, and fog checks. */
+  readonly grid?: IHexGrid;
+  /** Legacy alias for `grid`; honored when `grid` is omitted. */
   readonly movementGrid?: IHexGrid;
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
+  /**
+   * Optional authoritative dice roller used when movement translation needs to
+   * resolve a prone stand-up PSR inline. When omitted, prone moves that require
+   * a PSR roll route through the host-owned `applyMovement` command instead of
+   * rolling uncontrolled randomness.
+   */
+  readonly diceRoller?: DiceRoller;
 }
 
 // =============================================================================

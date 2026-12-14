@@ -50,6 +50,32 @@ function snapshotIds(value: unknown): string[] {
   ];
 }
 
+function unitFieldKeys(
+  value: unknown,
+  field: 'weaponLocationById' | 'ammoConstruction' | 'criticalSlotManifest',
+): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => unitFieldKeys(item, field));
+  }
+  if (!value || typeof value !== 'object') return [];
+  const record = value as Record<string, unknown>;
+  const unitId = typeof record.id === 'string' ? record.id : undefined;
+  const present =
+    unitId !== undefined && record[field] !== undefined ? [unitId] : [];
+  return [
+    ...present,
+    ...Object.entries(record)
+      .filter(
+        ([key]) =>
+          key !== 'customUnitDefinition' &&
+          key !== 'weaponLocationById' &&
+          key !== 'ammoConstruction' &&
+          key !== 'criticalSlotManifest',
+      )
+      .flatMap(([, child]) => unitFieldKeys(child, field)),
+  ];
+}
+
 it('keeps custom construction private through live, replay, and reconnect publication', async () => {
   const matchId = 'custom-transport';
   const store = new InMemoryMatchStore({ quiet: true });
@@ -115,6 +141,18 @@ it('keeps custom construction private through live, replay, and reconnect public
   );
   expect(created).toBeDefined();
   expect(snapshotIds(created)).toEqual(references);
+  expect(unitFieldKeys(created, 'weaponLocationById')).toEqual([
+    'instance-0',
+    'instance-1',
+  ]);
+  expect(unitFieldKeys(created, 'ammoConstruction')).toEqual([
+    'instance-0',
+    'instance-1',
+  ]);
+  expect(unitFieldKeys(created, 'criticalSlotManifest')).toEqual([
+    'instance-0',
+    'instance-1',
+  ]);
   const sockets = new Map<string, ReturnType<typeof makeSocket>>();
   for (const viewer of ['owner', 'opponent', 'watcher']) {
     const socket = makeSocket();
@@ -131,14 +169,36 @@ it('keeps custom construction private through live, replay, and reconnect public
   });
   for (const [viewer, socket] of Array.from(sockets.entries())) {
     const expected = viewer === 'watcher' ? [] : [`custom-${viewer}`];
+    const expectedUnits =
+      viewer === 'watcher'
+        ? []
+        : [viewer === 'owner' ? 'instance-0' : 'instance-1'];
     expect(socket.sent.some((message) => message.kind === 'Event')).toBe(true);
     expect(snapshotIds(socket.sent)).toEqual(expected);
+    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
+      expectedUnits,
+    );
     socket.sent.length = 0;
     await host.sendReplay(socket, 0, viewer);
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );
     expect(snapshotIds(socket.sent)).toEqual(expected);
+    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
+      expectedUnits,
+    );
     socket.sent.length = 0;
     await host.handleSessionJoin(
       socket,
@@ -152,6 +212,21 @@ it('keeps custom construction private through live, replay, and reconnect public
       true,
     );
     expect(snapshotIds(socket.sent)).toEqual(expected);
+    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
+      expectedUnits,
+    );
+    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
+      expectedUnits,
+    );
   }
   expect(snapshotIds((await store.getEvents(matchId))[0])).toEqual(references);
+  expect(
+    unitFieldKeys((await store.getEvents(matchId))[0], 'weaponLocationById'),
+  ).toEqual(['instance-0', 'instance-1']);
+  expect(
+    unitFieldKeys((await store.getEvents(matchId))[0], 'ammoConstruction'),
+  ).toEqual(['instance-0', 'instance-1']);
 });
