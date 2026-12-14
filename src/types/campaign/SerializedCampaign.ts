@@ -11,6 +11,7 @@
  * @spec openspec/changes/add-campaign-persistence/design.md (D2, D5, D7)
  */
 
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import type {
@@ -174,6 +175,8 @@ export interface SerializedCampaignRosterState {
  * on drift.
  */
 export interface SerializedCampaignBody {
+  /** Server-owned. Whole-envelope writes cannot supply a selection. */
+  readonly houseRules?: CampaignHouseRules;
   readonly id: string;
   readonly name: string;
   /** `ICampaign.currentDate` as an ISO 8601 string. */

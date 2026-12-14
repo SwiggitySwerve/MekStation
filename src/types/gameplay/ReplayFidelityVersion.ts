@@ -2,7 +2,7 @@
  * Immutable producer-rules metadata, independent of schema/projector versions.
  * R11a writes 2 without adding rules or promising exact replay.
  * Absent/1 retains historical semantics; exactness requires separate evidence.
- * Published numbers never acquire new rules. C-1c 2b introduces its rule at 3.
+ * Published numbers never acquire new rules. Producer 3 is development-only.
  * @spec openspec/changes/activate-replay-fidelity-writer/specs/game-state-management/spec.md
  */
 import { GameEventType } from './GameSessionCoreTypes';
@@ -10,7 +10,32 @@ import { GameEventType } from './GameSessionCoreTypes';
 export const CURRENT_REPLAY_FIDELITY_VERSION = 2;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
 export const REPLAY_FIDELITY_READER_MAX_VERSION = 2;
-export type ReplayFidelityVersion = 1 | 2;
+
+export function assertDevelopmentBattleEnabled(): void {
+  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test')
+    throw new Error('Development battle creation is disabled');
+}
+
+/** Explicit development callers only. Public transports continue to advertise reader 2. */
+export const DEVELOPMENT_REPLAY_RELEASE = Object.freeze({
+  writer: 3,
+  rules: Object.freeze({
+    recordedHouseRules: Object.freeze({
+      introducedIn: 3,
+      definition:
+        'Require a complete, pinned houseRules block and seed in GameCreated. Resolve using the recorded values.',
+    }),
+    campaignDeployment: Object.freeze({
+      introducedIn: 3,
+      definition:
+        'Use recorded campaign condition and place off-board starting units on the nearest free hex in their deployment half.',
+    }),
+  }),
+} as const);
+export type ReplayFidelityVersion =
+  | 1
+  | 2
+  | typeof DEVELOPMENT_REPLAY_RELEASE.writer;
 
 export const REPLAY_FIDELITY_RELOAD_REASON =
   'reload-required: Reload this tab to open this match.';

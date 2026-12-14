@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   IAttackInvalidPayload,
   IGameState,
@@ -346,6 +347,7 @@ export function availableWeaponStateFor(
 }
 
 export function deriveTargetCoverState({
+  rules,
   directLosResult,
   grid,
   attackerPosition,
@@ -356,6 +358,7 @@ export function deriveTargetCoverState({
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
+  readonly rules?: IGameState['rangedRules'];
   readonly directLosResult?: import('./lineOfSight').ILOSResult;
   readonly visibleTargetToken?: IUnitToken;
   readonly projectedTargetUnit?: IGameState['units'][string];
@@ -377,6 +380,7 @@ export function deriveTargetCoverState({
     rawCover,
     targetHullDown,
     {
+      rules,
       targetUnitType: projectedTargetUnit?.unitType,
       targetProne: projectedTargetUnit?.prone ?? visibleTargetToken?.isProne,
       targetEligible: coverOptions.eligible,

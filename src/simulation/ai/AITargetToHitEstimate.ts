@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * Single owner for AI ranged target to-hit estimation, shared by
  * `AttackAITargetScoring.scoreTarget` and `AIFireCoordinator.expectedDamage`.
  *
@@ -190,6 +191,7 @@ function evaluateShot(
       ? ctx.attacker.c3BracketsByTarget?.get(ctx.target.unitId)?.get(weapon.id)
       : undefined;
   const calc = calculateToHit({
+    rules: ctx.attacker.rangedRules,
     attacker: buildAttackerToHitState(
       ctx.attacker,
       ctx.target.unitId,

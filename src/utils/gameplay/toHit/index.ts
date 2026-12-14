@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 export {
   ATTACKER_MOVEMENT_MODIFIERS,
   HEAT_THRESHOLDS,
@@ -54,6 +55,7 @@ export {
 } from './semiGuidedTagModifiers';
 export {
   buildWeaponAttackActuatorDamage,
+  combineAttackModifiers,
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from './stateHydration';

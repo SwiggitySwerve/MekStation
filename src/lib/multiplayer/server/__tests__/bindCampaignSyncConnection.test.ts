@@ -4503,3 +4503,152 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
     expect(entry.arbiter.getPendingProposals()).toEqual([pending]);
   });
 });
+
+/**
+ * Phase 3 keeps SetHouseRules off every co-op socket path: host intents,
+ * guest proposals in either arbitration mode, and GM approval.
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ */
+describe('bindCampaignSyncConnection — SetHouseRules stays off shared paths', () => {
+  const RULES_INTENT = {
+    kind: 'SetHouseRules',
+    campaignId: 'campaign-sync',
+    intentId: 'rules-intent',
+    payload: {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      revision: 1,
+      overrides: { rangedPenaltyPerWound: 0 },
+    },
+  };
+
+  async function joined(
+    registry: CampaignHostRegistry,
+    playerId: 'pid_host' | 'pid_guest',
+  ): Promise<MockWireSocket> {
+    const socket = new MockWireSocket();
+    await bindCampaignSyncConnection({
+      socket,
+      registry,
+      matchId: 'match-campaign',
+      verifiedPlayerId: playerId,
+      logger: quietLogger,
+      replicaStore: null,
+    });
+    socket.inbound({
+      kind: 'CampaignJoin',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId,
+      role: playerId === 'pid_host' ? 'host' : 'guest',
+      roomCode: 'ABC234',
+    });
+    await flushAsyncHandlers();
+    socket.sent.length = 0;
+    return socket;
+  }
+
+  async function committedEventCount(
+    registry: CampaignHostRegistry,
+  ): Promise<number> {
+    const entry = registry.get('match-campaign');
+    assert.ok(entry);
+    return (await entry.host.getEventLog().getCampaignEvents(0)).length;
+  }
+
+  function published(socket: MockWireSocket): boolean {
+    return socket.sent.some(
+      (message) =>
+        message.kind === 'CampaignEvent' || message.kind === 'CampaignSnapshot',
+    );
+  }
+
+  it('refuses a GM host intent carrying SetHouseRules', async () => {
+    const registry = await makeRegistry();
+    const host = await joined(registry, 'pid_host');
+    const guest = await joined(registry, 'pid_guest');
+    const before = await committedEventCount(registry);
+    try {
+      host.inbound({
+        kind: 'CampaignHostIntent',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId: 'pid_host',
+        intent: RULES_INTENT,
+      } as Record<string, unknown>);
+      await flushAsyncHandlers();
+
+      expect(sawError(host, 'BAD_ENVELOPE')).toBe(true);
+      expect(
+        registry.get('match-campaign')?.host.getState(),
+      ).not.toHaveProperty('houseRules');
+      expect(await committedEventCount(registry)).toBe(before);
+      expect(published(guest)).toBe(false);
+    } finally {
+      host.close();
+      guest.close();
+      registry._reset();
+    }
+  });
+
+  it.each(['auto-approve', 'host-review'] as const)(
+    'refuses a guest SetHouseRules proposal under %s and leaves nothing to approve',
+    async (mode) => {
+      const registry = await makeRegistry(mode);
+      const host = await joined(registry, 'pid_host');
+      const guest = await joined(registry, 'pid_guest');
+      const before = await committedEventCount(registry);
+      try {
+        guest.inbound({
+          kind: 'CampaignProposal',
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          playerId: 'pid_guest',
+          proposal: {
+            proposalId: 'rules-proposal',
+            campaignId: 'campaign-sync',
+            proposingPlayerId: 'pid_guest',
+            ts: nowIso(),
+            intent: RULES_INTENT,
+          },
+        });
+        await flushAsyncHandlers();
+        expect(guest.sent).toContainEqual(
+          expect.objectContaining({
+            kind: 'CampaignDecision',
+            result: expect.objectContaining({
+              status: 'mechanically-rejected',
+              reason: 'malformed-intent',
+            }),
+          }),
+        );
+        expect(
+          registry.get('match-campaign')?.arbiter.getPendingProposals(),
+        ).toEqual([]);
+
+        // The GM cannot approve it into the campaign afterwards.
+        host.sent.length = 0;
+        host.inbound({
+          kind: 'CampaignDecision',
+          matchId: 'match-campaign',
+          ts: nowIso(),
+          playerId: 'pid_host',
+          proposalId: 'rules-proposal',
+          decision: 'approve',
+        });
+        await flushAsyncHandlers();
+
+        expect(sawError(host, 'BAD_ENVELOPE', 'unknown-proposal')).toBe(true);
+        expect(
+          registry.get('match-campaign')?.host.getState(),
+        ).not.toHaveProperty('houseRules');
+        expect(await committedEventCount(registry)).toBe(before);
+        expect(published(guest) || published(host)).toBe(false);
+      } finally {
+        host.close();
+        guest.close();
+        registry._reset();
+      }
+    },
+  );
+});

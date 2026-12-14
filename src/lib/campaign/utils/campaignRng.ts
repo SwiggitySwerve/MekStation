@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  * Campaign Daily RNG — seeded random streams for day processors
  *
  * Per audit finding D-10 (2026-06-09 audit, remediation W3.4): daily
@@ -28,8 +29,8 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 /** Random function shape every campaign roll consumer accepts: [0, 1). */
 export type RandomFn = () => number;
 
-/** Widened campaign view carrying the persisted RNG seed. */
-type ISeededCampaign = ICampaign & { readonly rngSeed?: number };
+/** The same two inputs are available on the stored campaign body. */
+type SeededCampaign = Pick<ICampaign, 'id'> & { readonly rngSeed?: number };
 
 /**
  * FNV-1a 32-bit hash — stable string → uint32 derivation used for the
@@ -50,10 +51,9 @@ function fnv1a(text: string): number {
  * (stamped at creation since the D-10 fix); legacy campaigns fall back
  * to a deterministic hash of the campaign id so replays still work.
  */
-export function resolveCampaignSeed(campaign: ICampaign): number {
-  const seeded = campaign as ISeededCampaign;
-  return seeded.rngSeed !== undefined
-    ? seeded.rngSeed >>> 0
+export function resolveCampaignSeed(campaign: SeededCampaign): number {
+  return campaign.rngSeed !== undefined
+    ? campaign.rngSeed >>> 0
     : fnv1a(campaign.id);
 }
 

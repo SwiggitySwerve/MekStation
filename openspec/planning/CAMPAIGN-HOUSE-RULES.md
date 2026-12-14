@@ -4,7 +4,7 @@
 
 **Older campaigns.** For future battles, automatically pin an older campaign to v1 only when its prior behavior is demonstrably equivalent. If any rule differs or the evidence is incomplete, ask the GM to review the differences and choose before the next launch. Existing battles retain their original behavior in either case.
 
-**Status.** This plan covers [engine integration](#phase-3--engine-and-authority), [player controls](#phase-4--gm-and-player-experience) and [cutover](#phase-5--compatibility-and-cutover). Phase 2 fixed the two MekStation v1 defaults in the shared calculations. The option names, alternatives, permissions and storage choices below remain proposals. Campaign configuration starts in Phase 3.
+**Status · 14 December 2026 UTC.** Phase 2 fixed the two MekStation v1 defaults. Phase 3 implemented [engine integration and solo authority](#phase-3--engine-and-authority) in development. The [verification record](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md) covers both storage modes, the four combinations, recovery and historical limits. [Player controls](#phase-4--gm-and-player-experience) and [production cutover](#phase-5--compatibility-and-cutover) remain planned.
 
 ## What a group can do
 
@@ -16,7 +16,7 @@ Keep battle rules separate from the [Casual, Standard, Full and Custom campaign 
 
 **MekStation v1 defaults were frozen on 14 December 2026 UTC.** The [Phase 2 checks](../../docs/audits/2026-12-12-mekstation-direction.md#cross-engine-attack-checks) verify both defaults for BattleMech ranged attacks. These are local choices. Published editions and errata have not been independently verified.
 
-| Proposed key | MekStation v1 | Allowed alternative | Scope |
+| Recorded key | MekStation v1 | Allowed alternative | Scope |
 | --- | --- | --- | --- |
 | `rangedPenaltyPerWound` | +1 per effective wound | 0 | Use the attacking BattleMech pilot's effective wounds. Preserve base gunnery, piloting rolls, consciousness and physical attacks. |
 | `hullDownCover` | `replace` gives +2 total in place of the ordinary +1 | `stack` gives +2 and the ordinary +1 | Use the target BattleMech's posture and actual partial cover. Hull-down without cover gives 0 in both modes. Cover alone stays +1. |
@@ -36,11 +36,11 @@ The [pinned reference](../../config/reference-policy/derivation.json) at MegaMek
 
 ### Example records
 
-These proposed records show the same choice at different points in its life. The GM saves a single override. The battle records both values so it can stand on its own. Revision 12 identifies the saved selection. A later reset creates a new revision with empty overrides.
+The [campaign selection](../../src/types/gameplay/HouseRules.ts) lives in `body.houseRules`. The owner saves a single override. The battle records both values so it can stand on its own. Revision 12 identifies the saved selection. A later reset creates a new revision with empty overrides.
 
 ```json
 {
-  "campaignSelection": {
+  "houseRules": {
     "baseId": "mekstation",
     "baseVersion": 1,
     "revision": 12,
@@ -82,7 +82,7 @@ The selection's revision identifies the last rules change. Keep it for provenanc
 
 ### New and historical battle records
 
-Implement the [strict creation schema](../../src/lib/events/replay/CombatLifecycleSharedSchemas.ts), reader and compatibility checks in Phase 3. Register the semantics under the next available [replay producer release](../../src/types/gameplay/ReplayFidelityVersion.RULES.md). Leave published releases 1 and 2 intact. Exercise the new writer on the development path through Phases 3 and 4. Activate production writers together in Phase 5.
+The [development opening schema](../../src/lib/events/replay/CombatLifecycleBaselineSchemaPack.ts) requires the complete selection. [Producer 3](../../src/types/gameplay/ReplayFidelityVersion.RULES.md) freezes the recorded settings and campaign deployment behavior for development. Public writers and reader negotiation stay at 2. Phase 5 must retain these semantics for 3 or use a later version for changed behavior.
 
 | Record | Calculation and display |
 | --- | --- |
@@ -90,11 +90,11 @@ Implement the [strict creation schema](../../src/lib/events/replay/CombatLifecyc
 | Supported producer requiring a block | Use its validated, complete values. A missing or malformed block is an error, including on default games. |
 | Unsupported version or unresolved historical behavior | Preserve the original. Allow review of recorded facts where supported. Refuse continuation that would require guessing and explain the recovery or upgrade needed. |
 
-Use `d5b4184e8` as a historical test case. At that commit [the hull-down calculation](../../src/utils/gameplay/toHit/environmentModifiers.ts) gave +2 without cover and [wounds](../../src/utils/gameplay/toHit/damageModifiers.ts) added +1 each. MekStation v1 gives 0 without cover. Test the same next shot after resume in both cases. Verify which producers the historical case represents before applying it to other logs.
+The table describes the [explicit development reader](../../src/utils/gameplay/battleOpening.ts). Both `d5b4184e8` and later builds stamped 2. At that revision the interactive calculation gave +2 for uncovered hull-down, +1 per wound and no leg-hit redirection or absorption. MekStation v1 gives 0 without cover. The [historical comparison](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md#historical-continuation) supports that specific BattleMech case with verified external provenance. Legacy production recovery still uses today's defaults when choices are missing. It cannot distinguish those builds.
 
 ### Solo integration map
 
-Source inspection on the worktree based on `d5b4184e8` found the following paths. Recheck them before implementation.
+The development [solo service](../../src/lib/campaign/battle/soloEncounter.ts) uses the [owner binding](../../src/lib/campaign/authority/soloAuthority.RULES.md), [scenario binding](../../src/lib/campaign/battle/soloScenario.ts) and [campaign action path](../../src/lib/campaign/battle/RULES.md). The table retains the original integration map for connecting the remaining callers. The player-facing launch and shared editing paths are still pending.
 
 | Boundary | Implementation work and first regression check |
 | --- | --- |
@@ -137,4 +137,4 @@ Keep campaign revision, preset version, schema version and replay producer versi
 | Launch and recovery | Extend [campaign launch](../../src/lib/campaign/encounter/__tests__/launchCampaignEncounter.test.ts), [host bootstrap](../../src/lib/multiplayer/server/__tests__/MatchHostRegistry.unitBootstrap.test.ts), [co-op creation](../../src/lib/multiplayer/server/__tests__/coopMissionCreate.test.ts), [seeded recovery](../../src/engine/__tests__/interactiveSessionRecoveryDeterminism.test.ts) and [rewind](../../src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindRebuild.test.ts). Race a save against launch, retry, disconnect, restart and compare the next rolls, events, state and outcome. |
 | Player journey and history | Extend [encounter continuity](../../e2e/encounter-combat-continuity.spec.ts), [replay writer coverage](../../src/lib/events/replay/__tests__/ReplayLaunchPaths.writer.contract.test.ts) and [reader compatibility](../../src/lib/multiplayer/server/__tests__/replayFidelityReaderCompatibility.test.ts). Play the two-battle example with a GM and two players. Reopen both after deleting the template and changing defaults. Verify old recordings and their checks unchanged. |
 
-At implementation time open a scoped OpenSpec change covering [campaign presets](../specs/campaign-presets/spec.md), [authority](../specs/campaign-authority/spec.md), [co-op](../specs/coop-campaign-sync/spec.md), [encounters](../specs/encounter-system/spec.md), [game sessions](../specs/game-session-management/spec.md), [to-hit](../specs/to-hit-resolution/spec.md) and [replay](../specs/replay-library/spec.md). Reconcile overlapping active changes first. Record a failing example before each correction, verify refactors separately and show that dropping one setting breaks the end-to-end check. Retain old recordings and attribute any changed digest before a decision.
+The [Phase 3 change](../changes/run-authoritative-campaign-encounters/tasks.md) covers the development service and its nine capability specifications. For later changes, reconcile overlapping work first. Record a failing example before each correction, verify refactors separately and show that dropping one setting breaks the end-to-end check. Retain old recordings and attribute any changed digest before a decision.

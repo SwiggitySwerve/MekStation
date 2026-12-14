@@ -29,7 +29,10 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { createJournalNativeMarker } from './campaignAuthorityMigration';
-import { readCampaignJournalState } from './campaignRecordJournalState';
+import {
+  readCampaignJournalState,
+  withJournalHouseRules,
+} from './campaignRecordJournalState';
 import { campaignSnapshotCommand } from './campaignSourceGenesis';
 
 export type CampaignRecordJournalSaveResult =
@@ -100,19 +103,21 @@ export async function saveCampaignRecordThroughJournal(
       // keeps the pilots, contracts and salvage pool the journal holds,
       // which the record does not represent. A genesis can only commit on
       // an empty stream, so it carries nothing.
+      const journalState = readCampaignJournalState(db, campaignId);
+      const record = withJournalHouseRules(plan.record, journalState);
       const snapshot = campaignSnapshotCommand({
-        envelope: plan.record,
+        envelope: record,
         purpose: input.purpose,
         sequence: genesis ? 0 : campaignRootRevision(db, campaignId),
         occurredAt: input.occurredAt,
-        journalState: readCampaignJournalState(db, campaignId),
+        journalState,
       });
       if (snapshot.kind !== 'ready') {
         return { kind: 'refused', result: snapshot };
       }
       return {
         kind: 'ready',
-        context: plan.record,
+        context: record,
         raw: toJournalBatch(snapshot),
       };
     },

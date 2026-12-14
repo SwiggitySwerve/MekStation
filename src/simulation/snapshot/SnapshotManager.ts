@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/replay-library/spec.md
  * SnapshotManager
  * Manages persistence and loading of failed simulation scenarios.
  */
@@ -15,8 +16,17 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  DEVELOPMENT_REPLAY_RELEASE,
+  isReplayFidelityRuleEnabled,
+  readReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import {
+  cloneRecoveredGameConfig,
+  copyStringList,
+} from '@/utils/gameplay/recoveredGameConfig';
 
 import { ISimulationConfig } from '../core/types';
 import { IViolation } from '../invariants/types';
@@ -28,16 +38,6 @@ export interface ISnapshot {
   readonly events: readonly IGameEvent[];
   readonly violations: readonly IViolation[];
   readonly timestamp: string;
-}
-
-function copyStringList(
-  values: readonly string[] | undefined,
-  fallback: readonly string[],
-): readonly string[] {
-  if (!Array.isArray(values)) {
-    return [...fallback];
-  }
-  return values.filter((entry): entry is string => typeof entry === 'string');
 }
 
 function finiteSeedOrUndefined(value: unknown): number | undefined {
@@ -74,44 +74,11 @@ function resolveSnapshotGameConfig(snapshot: ISnapshot): IGameConfig {
   const createdConfig = extractCreatedGameConfig(snapshot.events);
 
   if (createdConfig !== null) {
-    const environmentalConditions =
-      createdConfig.environmentalConditions ??
-      snapshot.config.environmentalConditions;
-    const seed =
-      createdConfig.seed !== undefined ? createdConfig.seed : fallbackSeed;
-    return {
-      mapRadius: createdConfig.mapRadius,
-      turnLimit: createdConfig.turnLimit,
-      victoryConditions: copyStringList(createdConfig.victoryConditions, [
-        'destruction',
-      ]),
-      optionalRules: copyStringList(createdConfig.optionalRules, []),
-      ...(createdConfig.neuralInterfaceMode !== undefined
-        ? { neuralInterfaceMode: createdConfig.neuralInterfaceMode }
-        : {}),
-      ...(createdConfig.fogOfWar !== undefined
-        ? { fogOfWar: createdConfig.fogOfWar }
-        : {}),
-      ...(environmentalConditions !== undefined
-        ? { environmentalConditions: { ...environmentalConditions } }
-        : {}),
-      ...(createdConfig.encounterId !== undefined
-        ? { encounterId: createdConfig.encounterId }
-        : {}),
-      ...(createdConfig.campaignId !== undefined
-        ? { campaignId: createdConfig.campaignId }
-        : {}),
-      ...(createdConfig.contractId !== undefined
-        ? { contractId: createdConfig.contractId }
-        : {}),
-      ...(createdConfig.scenarioId !== undefined
-        ? { scenarioId: createdConfig.scenarioId }
-        : {}),
-      ...(createdConfig.forcedWithdrawal !== undefined
-        ? { forcedWithdrawal: createdConfig.forcedWithdrawal }
-        : {}),
-      ...(seed !== undefined ? { seed } : {}),
-    };
+    return cloneRecoveredGameConfig(createdConfig, {
+      seed: fallbackSeed,
+      environmentalConditions: snapshot.config.environmentalConditions,
+      victoryConditions: ['destruction'],
+    });
   }
 
   const objectiveType = snapshot.config.objectiveType;
@@ -217,6 +184,29 @@ export class SnapshotManager {
   loadSnapshot(filepath: string): IGameSession {
     const content = fs.readFileSync(filepath, 'utf-8');
     const snapshot = JSON.parse(content) as ISnapshot;
+
+    // A new producer must never fall back to an empty review snapshot
+    // when its recorded configuration or units are malformed.
+    const created =
+      Array.isArray(snapshot.events) &&
+      snapshot.events.find(
+        (event) => event?.type === GameEventType.GameCreated,
+      );
+    if (
+      created &&
+      (isReplayFidelityRuleEnabled(
+        readReplayFidelityVersion(
+          created.payload,
+          DEVELOPMENT_REPLAY_RELEASE.writer,
+        ),
+        DEVELOPMENT_REPLAY_RELEASE.rules.recordedHouseRules,
+      ) ||
+        (created.payload as IGameCreatedPayload).config?.houseRules !==
+          undefined)
+    )
+      return hydrateGameSessionFromEvents(created.gameId, snapshot.events, {
+        continuation: true,
+      });
 
     const gameConfig = resolveSnapshotGameConfig(snapshot);
 

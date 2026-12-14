@@ -1,4 +1,5 @@
 /** Build one shot's participants and terrain from the activation's public facts.
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * Family movement, weather, crew injuries and cover belong to the gameplay rules.
  */
 import type {
@@ -19,6 +20,7 @@ import {
 import {
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifierFromHex,
+  combineAttackModifiers,
 } from '@/utils/gameplay/toHit';
 import { deriveVehicleToHitContext } from '@/utils/gameplay/vehicleToHitContext';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
@@ -104,10 +106,10 @@ export function buildAttackerToHitState(
         )
       : (attacker.isAirborne ?? base?.isAirborne),
     heat: attacker.heat,
-    damageModifiers:
-      terrainModifiers.length > 0
-        ? [...baseDamageModifiers, ...terrainModifiers]
-        : baseDamageModifiers,
+    damageModifiers: combineAttackModifiers(
+      baseDamageModifiers,
+      terrainModifiers,
+    ),
     prone: attacker.prone ?? false,
     abilities: attacker.abilities ?? base?.abilities,
     weaponType: weapon ? weapon.name || weapon.id : base?.weaponType,

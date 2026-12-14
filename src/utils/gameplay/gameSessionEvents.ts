@@ -3,7 +3,7 @@ import type { IGameEvent, IGameSession, IGameState } from '@/types/gameplay';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { logger } from '@/utils/logger';
 
-import { applyEvent, deriveFoldedState, deriveState } from './gameState';
+import { applyEvent, deriveFoldedState } from './gameState';
 import {
   describeEventLog,
   describeFoldRevision,
@@ -77,8 +77,13 @@ function reportUnownedAppend(session: IGameSession): void {
     hook(
       session,
       () =>
-        toCanonicalJson(deriveState(session.id, session.events)) ===
-        toCanonicalJson(session.currentState),
+        toCanonicalJson(
+          deriveFoldedState(
+            session.id,
+            session.events,
+            session.currentState.rangedRules,
+          ),
+        ) === toCanonicalJson(session.currentState),
     );
     return;
   }
@@ -136,7 +141,11 @@ export function appendEvent(
     stampFoldRevision(currentState, events);
   } else {
     reportUnownedAppend(session);
-    currentState = deriveFoldedState(session.id, events);
+    currentState = deriveFoldedState(
+      session.id,
+      events,
+      session.currentState.rangedRules,
+    );
   }
 
   return {

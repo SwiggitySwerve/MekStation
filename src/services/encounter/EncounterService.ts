@@ -25,6 +25,7 @@ import {
   ScenarioTemplateType,
 } from '@/types/encounter';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
+import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
 import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
@@ -119,6 +120,8 @@ export class EncounterService {
   createEncounter = (
     input: ICreateEncounterInput,
   ): IEncounterOperationResult => {
+    const error = battlePatchError(input);
+    if (error) return { success: false, error };
     // Validate input
     if (!input.name || input.name.trim().length === 0) {
       return {
@@ -160,6 +163,8 @@ export class EncounterService {
     id: string,
     input: IUpdateEncounterInput,
   ): IEncounterOperationResult => {
+    const error = battlePatchError(input);
+    if (error) return { success: false, error };
     return this.repository.updateEncounter(id, input);
   };
 
@@ -296,7 +301,14 @@ export class EncounterService {
       };
     }
 
-    const linkageError = validateContractLaunchLinkage(options);
+    const linkageError =
+      battlePatchError(options) ??
+      battlePatchError(encounter) ??
+      validateContractLaunchLinkage(options) ??
+      this.repository.legacyLaunchError(
+        encounter,
+        normalizeLaunchId(options.campaignId),
+      );
     if (linkageError) {
       return {
         success: false,
@@ -380,7 +392,7 @@ export class EncounterService {
     }
 
     const session = createGameSession(config, recordedUnits, { encounterMeta });
-    return this.repository.linkGameSession(id, session.id);
+    return this.repository.linkGameSession(id, session.id, {}, session.events);
   };
 
   linkGameSession = (
@@ -397,8 +409,13 @@ export class EncounterService {
     );
     return error
       ? { success: false, error }
-      : this.repository.linkGameSession(id, gameSessionId, options);
+      : this.repository.linkGameSession(id, gameSessionId, options, events);
   };
+
+  /** The published replay library cannot accept a development match,
+   * even if a client replaces its opening with a published one. */
+  isSoloBattle = (encounterId: string, matchId: string): boolean =>
+    this.repository.hasSoloBattle(encounterId, matchId);
 
   completeEncounter = (
     id: string,
@@ -413,7 +430,7 @@ export class EncounterService {
     );
     return error
       ? { success: false, error }
-      : this.repository.completeEncounter(id, gameSessionId);
+      : this.repository.completeEncounter(id, gameSessionId, events);
   };
 
   // ===========================================================================

@@ -52,6 +52,8 @@ import {
   captureAssignedConstructions,
   validateAssignmentClaims,
 } from './captureAssignedConstructions';
+import { activeSoloBattles } from './SoloBattleStore';
+import { hasSoloBinding } from './SoloCampaignStore';
 
 export type CampaignSaveResult =
   | { readonly kind: 'ok'; readonly record: SerializedCampaign }
@@ -77,6 +79,7 @@ export type CampaignReadResult =
 
 export type CampaignDeleteResult =
   | { readonly kind: 'ok' }
+  | { readonly kind: 'blocked'; readonly reason: 'active-solo-battle' }
   | {
       readonly kind: 'refused';
       readonly reason: typeof REPLICA_NOT_SOURCE_REFUSAL_REASON;
@@ -172,6 +175,7 @@ export const campaignRecordRow = {
     const currentVersion = row ? row.version : 0;
 
     const prepared = prepareCampaignWrite({
+      db,
       envelope,
       hostInstanceId,
       row,
@@ -220,7 +224,7 @@ export const campaignRecordRow = {
     return { kind: 'ok', record: stored };
   },
 
-  /** INSERT OR REPLACE the planned record's row. */
+  /** Update in place. REPLACE fires deletion triggers and revokes ownership. */
   write(
     db: Database.Database,
     stored: SerializedCampaign,
@@ -228,10 +232,16 @@ export const campaignRecordRow = {
   ): void {
     if (origin === 'save') captureAssignedConstructions(db, stored);
     db.prepare(
-      `INSERT OR REPLACE INTO campaigns
+      `INSERT INTO campaigns
          (id, version, schema_version, name, faction_id, campaign_date,
           balance, saved_at, origin_device_id, payload)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         version=excluded.version, schema_version=excluded.schema_version,
+         name=excluded.name, faction_id=excluded.faction_id,
+         campaign_date=excluded.campaign_date, balance=excluded.balance,
+         saved_at=excluded.saved_at, origin_device_id=excluded.origin_device_id,
+         payload=excluded.payload`,
     ).run(
       stored.campaignId,
       stored.version,
@@ -331,9 +341,12 @@ export function storeRedeemedReplica(
  */
 export function deleteCampaign(id: string): CampaignDeleteResult {
   const db = getSQLiteService().getDatabase();
-  const remove = db.transaction(() => {
+  const remove = db.transaction((): CampaignDeleteResult => {
+    if (activeSoloBattles(db, id).length)
+      return { kind: 'blocked', reason: 'active-solo-battle' };
     deleteCampaignUnitConstructions(db, id);
     db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+    return { kind: 'ok' };
   });
   const row = db
     .prepare('SELECT payload FROM campaigns WHERE id = ?')
@@ -345,8 +358,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
   try {
     parsedJson = JSON.parse(row.payload);
   } catch {
-    remove();
-    return { kind: 'ok' };
+    return remove.immediate();
   }
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const hydrated = hydrateCampaignRecord(parsedJson, hostInstanceId);
@@ -357,8 +369,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
   if (gate.kind !== 'ok') {
     return gate;
   }
-  remove();
-  return { kind: 'ok' };
+  return remove.immediate();
 }
 
 /**
@@ -445,11 +456,18 @@ type PreparedWrite =
  * writer rather than mixing identity rules with SQL.
  */
 function prepareCampaignWrite(args: {
+  readonly db: Database.Database;
   readonly envelope: SerializedCampaign;
   readonly hostInstanceId: string;
   readonly row: { version: number; payload: string } | undefined;
 }): PreparedWrite {
-  const incoming = hydrateCampaignRecord(args.envelope, args.hostInstanceId);
+  // Campaign choices are changed only by SetHouseRules. This is shared by
+  // legacy adoption, initial PUT, snapshot writes and journal checkpoints.
+  const { houseRules: _untrusted, ...body } = args.envelope.body;
+  const incoming = hydrateCampaignRecord(
+    { ...args.envelope, body },
+    args.hostInstanceId,
+  );
   if (incoming.kind === 'failed') {
     return incoming;
   }
@@ -473,6 +491,10 @@ function prepareCampaignWrite(args: {
   try {
     storedJson = JSON.parse(args.row.payload);
   } catch {
+    // An ordinary PUT can repair a legacy row, but it cannot reconstruct
+    // the server-owned selection or authority of an unreadable solo row.
+    if (hasSoloBinding(args.db, args.envelope.campaignId))
+      return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
     return {
       kind: 'ok',
       record: {
@@ -495,6 +517,13 @@ function prepareCampaignWrite(args: {
     kind: 'ok',
     record: {
       ...incoming.record,
+      body:
+        stored.record.body.houseRules === undefined
+          ? incoming.record.body
+          : {
+              ...incoming.record.body,
+              houseRules: stored.record.body.houseRules,
+            },
       instanceId: stored.record.instanceId,
       authority: stored.record.authority,
     },

@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Event-log ownership, checked by the type checker (A6, PARITY-PLAN §197).
  *
  * Only the event-log owner may build an IGameSession that sets `events` or
@@ -122,7 +123,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       reason:
         'rewrites the declaration and refolds with deriveFoldedState (owned); F2 follow-up: build the declaration complete before append',
       shapes: [
-        '{...session,events,currentState:deriveFoldedState(session.id,events),}',
+        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,),}',
       ],
     },
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack': {

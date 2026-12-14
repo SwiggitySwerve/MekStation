@@ -1,6 +1,6 @@
 # MekStation rework
 
-**Phases 0–2 are complete in the worktree. Phases 3–6 are waiting.** The first playable milestone is a full campaign battle. A player takes their force into an encounter, plays to an outcome, closes the app and comes back to the correct roster, damage, pilots and accounts.
+**Phases 0–3 are complete in the worktree. Phases 4–6 are waiting.** The first playable milestone is a full campaign battle. A player takes their force into an encounter, plays to an outcome, closes the app and comes back to the correct roster, damage, pilots and accounts.
 
 ## Decisions · 12 December 2026
 
@@ -42,11 +42,13 @@
 
 ## 3 · Run a campaign encounter through one engine
 
-**3.1** Feed the same campaign snapshot and commands through one validation and event path. Player, AI and simulation choose actions. The engine resolves them. In parallel, test turn changes, movement, damage and seeded recovery.
+**3.1 · Complete in development.** The [solo service](../../src/lib/campaign/battle/RULES.md) binds a reviewed campaign snapshot to a match. Player, AI and simulation actions use the same command validation, combat dice and ordered events. A refused action consumes no dice. A planner can submit a validated Pass after a refusal.
 
-**3.2** Run the encounter without the UI through victory or defeat. Reconstruct state at each event and continue from a mid-battle save. Produce the outcome with the original campaign, unit and pilot identities.
+**3.2 · Complete in development.** [Headless play and recovery](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md#play-and-recovery) reproduced a victory and a defeat with original campaign, force, unit and pilot identities. The victory ran under both storage modes. Restarts before and after damage retained the same remaining actions, rolls, events and outcome. Every event prefix reconstructed the expected state. Consequence application remains in Phase 4.
 
-**House rules.** [Verify solo ownership, save settings and record effective rules](CAMPAIGN-HOUSE-RULES.md#phase-3--engine-and-authority). Test both snapshot and journal campaigns against the AI. Prove a nondefault setting reaches the playable match and survives recovery after the campaign changes. Exercise new records on the development path only.
+**House rules.** [The solo owner](../../src/lib/campaign/authority/soloAuthority.RULES.md) can set or reset the two [MekStation v1 rules](CAMPAIGN-HOUSE-RULES.md#first-two-settings). A battle launched with the wound penalty off kept it after a campaign reset. On the same roll of 6 the resumed battle hit and the next battle missed. Development producer 3 records both choices. Published writers and reader negotiation remain at 2.
+
+**Phase 3 review.** The [December 14 audit](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md) on `64b9041f7` plus working changes records 4,889 passing tests in 313 selected suites. Review found and corrected deployment, pilot identity, condition, rejection and replay gaps. All 64 historical shot comparisons matched after restoring the original interactive leg-hit behavior for verified `d5b4184e8` BattleMech sessions. Producer 2 alone remains ambiguous. No production path was retired.
 
 **Done when** equal inputs and dice give equal actions, events, state and next turn. Stop and attribute any changed historical replay, digest or committed fixture before proceeding.
 

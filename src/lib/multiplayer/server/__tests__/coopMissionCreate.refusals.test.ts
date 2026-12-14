@@ -9,6 +9,8 @@ import {
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { bindNewSoloOwner } from '@/services/campaignPersistence/SoloCampaignStore';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
@@ -50,6 +52,91 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     archiveRouteFixture(fixture.root);
     await fixture.close();
     jest.restoreAllMocks();
+  });
+
+  /** @spec openspec/specs/coop-campaign-sync/spec.md */
+  it('refuses a typed flag or stored solo selection before shared combat can silently lose it', async () => {
+    const before = fixture.census();
+    const request = fixture.request;
+    const forged = await post(
+      {
+        ...request,
+        config: {
+          ...request.config,
+          optionalRules: ['ranged_penalty_per_wound:0'],
+        },
+      },
+      fixture.host,
+    );
+    expect(forged).toMatchObject({
+      status: 409,
+      body: { code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED' },
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+    const db = getSQLiteService().getDatabase();
+    const selection = {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      revision: 2,
+      overrides: { rangedPenaltyPerWound: 0 },
+    };
+    db.prepare(
+      "UPDATE campaigns SET payload=json_set(payload,'$.body.houseRules',json(?)) WHERE id=?",
+    ).run(JSON.stringify(selection), fixture.entry.campaignId);
+    const result = await post(request, fixture.host);
+    expect(result.status).toBe(409);
+    expect(result.body).toMatchObject({
+      code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED',
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  /** @spec openspec/specs/coop-campaign-sync/spec.md */
+  it('refuses a solo-bound campaign whose record carries no selection', async () => {
+    const db = getSQLiteService().getDatabase();
+    db.transaction(() =>
+      bindNewSoloOwner(
+        db,
+        fixture.entry.campaignId,
+        'solo-instance',
+        'journal',
+      ),
+    )();
+    const before = fixture.census();
+    const response = await post(fixture.request, fixture.host);
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED',
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  /** @spec openspec/specs/coop-campaign-sync/spec.md */
+  it('refuses when only the live host state carries a selection', async () => {
+    const host = fixture.entry.host;
+    const real = host.getState;
+    jest.spyOn(host, 'getState').mockImplementation(() => ({
+      ...real(),
+      houseRules: {
+        baseId: 'mekstation',
+        baseVersion: 1,
+        revision: 2,
+        overrides: { rangedPenaltyPerWound: 0 },
+      },
+    }));
+    const announcement = jest.spyOn(host, 'announceMissionLaunched');
+    const before = fixture.census();
+    const response = await post(fixture.request, fixture.host);
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED',
+    });
+    expect(announcement).not.toHaveBeenCalled();
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
   });
 
   it('refuses guest mission creation and retries before any durable write', async () => {

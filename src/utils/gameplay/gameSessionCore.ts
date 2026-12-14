@@ -1,4 +1,5 @@
-﻿import { v4 as uuidv4 } from 'uuid';
+﻿/** @spec openspec/specs/game-session-management/spec.md */
+import { v4 as uuidv4 } from 'uuid';
 
 import { stampReplayBvTotal } from '@/replay-library/eventMetadata';
 import {
@@ -16,6 +17,12 @@ import {
   LockState,
 } from '@/types/gameplay';
 
+import {
+  readBattleOpening,
+  battleContinuationRules,
+  battleRuleEnabled,
+  type IBattleContinuation,
+} from './battleOpening';
 import { type IC3NetworkState } from './c3Network';
 import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
@@ -54,6 +61,7 @@ export {
 } from './gameSessionCore.movement';
 
 export interface ICreateGameSessionOptions {
+  readonly developmentBattle?: boolean;
   readonly id?: string;
   readonly createdAt?: string;
   readonly hostPeerId?: string | null;
@@ -83,20 +91,23 @@ export function createGameSession(
   const id = options.id ?? uuidv4();
   const now = options.createdAt ?? new Date().toISOString();
 
-  const createdEvent = stampReplayBvTotal(
-    createGameCreatedEvent(
-      id,
+  const stamped = stampReplayBvTotal(
+    createGameCreatedEvent({
+      gameId: id,
       config,
       units,
-      options.encounterMeta,
-      undefined,
-      options.hexTerrain,
-      options.c3Network,
-      options.groundObjects,
-      options.minefields,
-    ),
+      developmentBattle: options.developmentBattle,
+      encounterMeta: options.encounterMeta,
+      hexTerrain: options.hexTerrain,
+      c3Network: options.c3Network,
+      groundObjects: options.groundObjects,
+      minefields: options.minefields,
+    }),
     options.quickMeta?.bvTotal,
   );
+  const payload = readBattleOpening(stamped.payload as IGameCreatedPayload);
+  const createdEvent =
+    payload === stamped.payload ? stamped : { ...stamped, payload };
   const events: IGameEvent[] = [createdEvent];
   const currentState = deriveFoldedState(id, events);
 
@@ -105,8 +116,8 @@ export function createGameSession(
     matchId: id,
     createdAt: now,
     updatedAt: now,
-    config,
-    units,
+    config: payload.config,
+    units: payload.units,
     events,
     currentState,
     hostPeerId: options.hostPeerId,
@@ -118,6 +129,7 @@ export function createGameSession(
 export function hydrateGameSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
+  options?: IBattleContinuation,
 ): IGameSession {
   if (events.length === 0) {
     throw new Error('Match log not found');
@@ -129,7 +141,24 @@ export function hydrateGameSessionFromEvents(
     throw new Error('Match log not found');
   }
 
-  const payload = createdEvent.payload as IGameCreatedPayload;
+  const original = createdEvent.payload as IGameCreatedPayload;
+  const payload = readBattleOpening(original);
+  if (
+    orderedEvents.some(
+      (event, index) => index > 0 && event.type === GameEventType.GameCreated,
+    )
+  )
+    throw new Error('Duplicate battle opening');
+  if (battleRuleEnabled(payload, 'recordedHouseRules')) {
+    if (
+      !matchId ||
+      events.some(
+        (event, index) => event.gameId !== matchId || event.sequence !== index,
+      )
+    )
+      throw new Error('Invalid development battle identity or sequence');
+    orderedEvents[0] = { ...createdEvent, payload };
+  }
   const lastEvent = orderedEvents[orderedEvents.length - 1];
 
   return {
@@ -140,7 +169,13 @@ export function hydrateGameSessionFromEvents(
     config: payload.config,
     units: payload.units,
     events: orderedEvents,
-    currentState: deriveFoldedState(matchId, orderedEvents),
+    currentState: deriveFoldedState(
+      matchId,
+      orderedEvents,
+      options?.continuation
+        ? battleContinuationRules(payload, options.verifiedSource)
+        : undefined,
+    ),
   };
 }
 

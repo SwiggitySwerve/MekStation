@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
@@ -6,6 +7,8 @@ import type {
   IToHitModifier,
   IWeaponAttackData,
 } from '@/types/gameplay';
+
+import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
 
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { type calculateFiringArc } from './firingArc';
@@ -99,11 +102,16 @@ function hasRecordedTargetPartialCover(
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,
 ): IBattleMechHitLocationOutcome {
-  const mekCoverEligible = isEligibleForMekCoverHitLocation(
-    input.session,
-    input.targetId,
-    input.targetState,
-  );
+  // d5b4184e848829c6f087996691178522d7d90f72
+  // gameSessionAttackResolution.hit.ts:116-137 neither redirected the
+  // session's front leg roll nor absorbed a leg hit behind cover.
+  const mekCoverEligible =
+    input.session.currentState.rangedRules !== HISTORICAL_RANGED_RULES &&
+    isEligibleForMekCoverHitLocation(
+      input.session,
+      input.targetId,
+      input.targetState,
+    );
   const effectiveHullDown =
     mekCoverEligible && input.targetState.hullDown === true;
   const recordedModifiers =

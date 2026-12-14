@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-engine-orchestration/spec.md */
 import { describe, expect, it, jest } from '@jest/globals';
 
 import type { BotPlayer } from '@/simulation/ai/BotPlayer';
@@ -186,9 +187,12 @@ describe('runInteractiveSessionAITurn unit scoping', () => {
 
     runInteractiveSessionAITurn(context, 'opponent-1');
 
-    expect(playAttackPhase).toHaveBeenCalledWith(expect.anything(), [
-      expect.objectContaining({ unitId: 'player-1' }),
-    ]);
+    expect(playAttackPhase).toHaveBeenCalledWith(
+      expect.objectContaining({ unitId: 'opponent-1' }),
+      [expect.objectContaining({ unitId: 'player-1' })],
+      undefined,
+      context.grid,
+    );
   });
   it.each(['ordinary', 'withdrawing', 'inactive queue head'] as const)(
     'completes a no-action physical activation (%s)',

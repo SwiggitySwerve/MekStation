@@ -20,6 +20,7 @@
 import { sha256 } from 'js-sha256';
 
 import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
+import { deepFreeze } from './eventValues';
 
 export type LegacySourceBinding = 'byte-backed' | 'object-backed';
 
@@ -153,14 +154,6 @@ function resolveFormat(
       `${formatId} is ${format.binding}; a ${expectedBinding} bind cannot attribute it`,
     );
   return format;
-}
-
-function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 
 /**

@@ -250,6 +250,7 @@ function updateMockEncounter(
 const mockCompleteEncounter = jest.fn();
 jest.mock('../EncounterRepository', () => ({
   getEncounterRepository: () => ({
+    legacyLaunchError: jest.fn(),
     completeEncounter: mockCompleteEncounter,
     createEncounter: jest.fn(createMockEncounter),
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
@@ -1311,7 +1312,11 @@ describe('EncounterService', () => {
       expect(
         service.completeEncounter(id, 'game-a', history(id, true)).success,
       ).toBe(true);
-      expect(mockCompleteEncounter).toHaveBeenCalledWith(id, 'game-a');
+      expect(mockCompleteEncounter).toHaveBeenCalledWith(
+        id,
+        'game-a',
+        history(id, true),
+      );
     });
     it('clones completed encounters without terminal status or linkage and rejects template edits', () => {
       const id = service.createEncounter({

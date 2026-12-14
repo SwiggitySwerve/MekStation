@@ -6,6 +6,11 @@ import {
   IToHitCalculation,
   IToHitModifierDetail,
 } from '@/types/gameplay';
+/** @spec openspec/specs/to-hit-resolution/spec.md */
+import {
+  DEFAULT_HOUSE_RULES,
+  type RangedRules,
+} from '@/types/gameplay/HouseRules';
 import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
 import { infantryKind } from '../infantry/identity';
@@ -59,6 +64,7 @@ import { resolveTargetCoverDefenseModifiers } from './targetCoverDefense';
 import { calculateChinTurretPivotModifier } from './vehicleModifiers';
 
 export interface ICalculateToHitInput {
+  readonly rules?: RangedRules;
   readonly attacker: IAttackerState;
   readonly target: ITargetState;
   readonly rangeBracket: RangeBracket;
@@ -215,6 +221,7 @@ function collectMovementModifiers({
 }
 
 function collectHeatAndTargetDefenseModifiers({
+  rules,
   attacker,
   target,
   range,
@@ -255,6 +262,7 @@ function collectHeatAndTargetDefenseModifiers({
   }
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
+    rules,
     partialCover: target.partialCover,
     hullDown: target.hullDown ?? false,
     targetUnitType: target.unitType,
@@ -266,6 +274,7 @@ function collectHeatAndTargetDefenseModifiers({
 
 function getPilotWoundModifier(
   attacker: IAttackerState,
+  rules: RangedRules = DEFAULT_HOUSE_RULES,
 ): IToHitModifierDetail | null {
   if (!attacker.pilotWounds) return null;
 
@@ -273,16 +282,20 @@ function getPilotWoundModifier(
     attacker.abilities ?? [],
     attacker.pilotWounds,
   );
-  return calculatePilotWoundModifier(effectiveWounds);
+  return calculatePilotWoundModifier(
+    effectiveWounds,
+    rules.rangedPenaltyPerWound,
+  );
 }
 
 function collectAttackerConditionModifiers({
+  rules,
   attacker,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers = [...attacker.damageModifiers];
   const sensorHits = effectiveSensorHits(attacker);
 
-  appendModifier(modifiers, getPilotWoundModifier(attacker));
+  appendModifier(modifiers, getPilotWoundModifier(attacker, rules));
   appendModifier(
     modifiers,
     sensorHits ? calculateSensorDamageModifier(sensorHits) : null,

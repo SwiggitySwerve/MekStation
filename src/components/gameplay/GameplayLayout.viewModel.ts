@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type {
   IGameCreatedPayload,
   IGameSession,
@@ -13,7 +14,7 @@ import {
   type IUnitStateToTokenFlags,
 } from '@/lib/gameplay/unitStateToToken';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
@@ -186,8 +187,10 @@ function deployObservationsFor(
     (event) => event.type === GameEventType.GameCreated,
   );
   if (!created) return new Map();
-  const { units } = created.payload as IGameCreatedPayload;
-  const placements = deployPlacementsFor(units);
+  const {
+    payload: { units },
+    placements,
+  } = readBattleDeployment(created.payload as IGameCreatedPayload);
   return new Map(units.map((unit, index) => [unit.id, placements[index]]));
 }
 

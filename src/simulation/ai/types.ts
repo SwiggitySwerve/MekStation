@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   IAttackerState,
   IEnvironmentalConditions,
@@ -147,6 +148,7 @@ export interface IMove {
  * This is used when the AI needs to evaluate attack options.
  */
 export interface IAIUnitState {
+  readonly rangedRules?: import('@/types/gameplay/HouseRules').RangedRules;
   /** Unit ID */
   readonly unitId: string;
 

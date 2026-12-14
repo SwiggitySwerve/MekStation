@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/campaign-authority/spec.md
  * The field vocabulary a conflict decision is made in (umbrella 8.4).
  *
  * Disjointness is only as trustworthy as the paths it compares. Pins:
@@ -30,6 +31,12 @@ const CAMPAIGN_ID = 'campaign-fields';
 function baseState(): ICampaignAuthoritativeState {
   return {
     ...createEmptyCampaignState(CAMPAIGN_ID),
+    houseRules: {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      revision: 1,
+      overrides: {},
+    },
     day: 3,
     balance: 100_000,
     salvagePool: 2_000,
@@ -63,7 +70,7 @@ describe('CAMPAIGN_STATE_FIELD_KINDS', () => {
     // The compile-time `satisfies` pin is primary; this names a gap if a
     // partial table is ever constructed at runtime.
     expect(Object.keys(CAMPAIGN_STATE_FIELD_KINDS).sort()).toEqual(
-      Object.keys(createEmptyCampaignState(CAMPAIGN_ID)).sort(),
+      Object.keys(baseState()).sort(),
     );
   });
 });

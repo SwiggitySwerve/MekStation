@@ -22,6 +22,7 @@ import {
   type ILaunchEncounterOptions,
 } from '@/services/encounter/EncounterService';
 import { IEncounter } from '@/types/encounter';
+import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 const ENCOUNTERS_ID_LAUNCH_TS_FAILED_TO_LAUNCH_ENCOUNTER_1 =
   'Failed to launch encounter';
@@ -74,6 +75,9 @@ export default async function handler(
 
   const id = readLaunchEncounterId(req, res, 'id', LAUNCH_ENCOUNTER_ID_ERROR);
   if (!id) return;
+
+  const error = battlePatchError(req.body);
+  if (error) return res.status(400).json({ error });
 
   const encounterService = getEncounterService();
 

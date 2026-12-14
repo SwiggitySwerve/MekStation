@@ -1,4 +1,6 @@
 /**
+ * @spec openspec/specs/replay-library/spec.md
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * Finding 5 parity suite: interactive (`resolveAttack` / `InteractiveSession`)
  * vs simulated (`SimulationRunner` `resolveWeaponHit`) hit-location handling
  * for covered and hull-down BattleMechs.
@@ -56,6 +58,7 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { HISTORICAL_BATTLE_SOURCE } from '../battleOpening';
 import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { createAttackDeclaredEvent, createPilotHitEvent } from '../gameEvents';
 import {
@@ -337,6 +340,60 @@ function buildWeaponAttackSession(options: {
 
   return session;
 }
+
+// d5b4184e8 gameSessionAttackResolution.hit.ts:116-137 used the ordinary
+// hit table for the interactive session even when the target had cover.
+it.each([
+  ['front', [2, 3], 'right_leg', true, false, 6],
+  ['rear', [2, 3], 'right_leg', true, false, 6],
+  ['left', [1, 2], 'left_leg', true, true, 6],
+  ['front', [2, 3], 'right_leg', false, true, 5],
+] as const)(
+  'resumes a historical %s shot at %j on the original leg (%s, hull-down %s, cover %s)',
+  (arc, locationDice, leg, targetHullDown, targetPartialCover, toHitNumber) => {
+    const original = buildWeaponAttackSession({ arc, targetHullDown });
+    const bytes = JSON.stringify(original.events);
+    const session = hydrateGameSessionFromEvents(
+      original.id,
+      JSON.parse(bytes),
+      {
+        continuation: true,
+        verifiedSource: HISTORICAL_BATTLE_SOURCE,
+      },
+    );
+    const before = session.currentState.units.target.armor[leg];
+    const shot = resolveInteractiveDeclaredAttack({
+      session,
+      targetPartialCover,
+      attackDice: [4, 4],
+      locationDice,
+    });
+    expect(shot.declaredPayload.toHitNumber).toBe(toHitNumber);
+    expect(shot.declaredPayload.modifiers).toContainEqual(
+      expect.objectContaining(
+        targetHullDown
+          ? { name: 'Hull-Down', value: 2 }
+          : { name: 'Partial Cover', value: 1 },
+      ),
+    );
+    expect(shot.resolved).toMatchObject({
+      hit: true,
+      location: leg,
+      damage: 5,
+      attackerArc: arc,
+    });
+    expect(shot.damageApplied).toHaveLength(1);
+    expect(shot.resolvedSession.currentState.units.target.armor[leg]).toBe(
+      before - 5,
+    );
+    expect(shot.diceCalls).toBe(2);
+    expect(
+      JSON.stringify(
+        shot.resolvedSession.events.slice(0, session.events.length),
+      ),
+    ).toBe(bytes);
+  },
+);
 
 function runSimulatedHit(options: {
   readonly arc: 'front' | 'left' | 'right' | 'rear';

@@ -7,6 +7,8 @@
 
 import { z } from 'zod';
 
+import { battleTurnLimitSchema } from './BattleLimits';
+
 export const LOBBY_MODE_1V1 = '1v1' as const;
 export const LOBBY_SIDES = ['host', 'guest'] as const;
 
@@ -58,7 +60,7 @@ export const MapConfigSchema = z
   .object({
     radius: z.number().int().min(4).max(30),
     terrainPreset: z.string().min(1),
-    turnLimit: z.number().int().min(0).max(200),
+    turnLimit: battleTurnLimitSchema(0),
   })
   .strict();
 

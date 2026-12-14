@@ -1,8 +1,8 @@
-import type { IWeapon } from '@/simulation/ai/types';
+import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { BotPlayer, type IAttackEvent } from '@/simulation/ai/BotPlayer';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
@@ -163,6 +163,43 @@ function runInteractiveSessionMovementAI(
   }
 }
 
+type AttackChoiceContext = Pick<
+  IInteractiveSessionAIContext,
+  | 'side'
+  | 'getSession'
+  | 'weaponsByUnit'
+  | 'gunneryByUnit'
+  | 'botPlayer'
+  | 'grid'
+>;
+
+/** An AI proposal only. The caller still owns validation and commitment. */
+export function chooseInteractiveWeaponAttack(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+): IAttackEvent | null {
+  const session = context.getSession();
+  const aiUnit = toAIUnitState(
+    unit,
+    context.weaponsByUnit.get(unit.id) ?? [],
+    context.gunneryByUnit.get(unit.id) ?? 4,
+  );
+  const enemies = buildEnemyAIUnits(context, context.side);
+  const shooter = withAttackSight(aiUnit, enemies, context.grid, {
+    currentState: session.currentState,
+    events: session.events,
+    rosterUnits: session.units,
+    environmentalConditions: session.config.environmentalConditions,
+    optionalRules: session.config.optionalRules,
+  });
+  return context.botPlayer.playAttackPhase(
+    shooter,
+    enemies,
+    undefined,
+    context.grid,
+  );
+}
+
 function runInteractiveSessionWeaponAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
@@ -191,21 +228,7 @@ function runInteractiveSessionWeaponAI(
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
       continue;
     }
-    const aiUnit = toAIUnitState(refreshedUnit, weapons, gunnery);
-    const enemies = buildEnemyAIUnits(context, context.side);
-    const shooter = withAttackSight(aiUnit, enemies, context.grid, {
-      currentState: session.currentState,
-      events: session.events,
-      rosterUnits: session.units,
-      environmentalConditions: session.config.environmentalConditions,
-      optionalRules: session.config.optionalRules,
-    });
-    const atkEvt = context.botPlayer.playAttackPhase(
-      shooter,
-      enemies,
-      undefined,
-      context.grid,
-    );
+    const atkEvt = chooseInteractiveWeaponAttack(context, refreshedUnit);
     if (atkEvt) {
       setSession(
         declareAuthoritativeAIAttack({
@@ -351,10 +374,13 @@ function emitUnitRetreatedIfNeeded(
   );
 }
 
-function buildEnemyAIUnits(
-  context: IInteractiveSessionAIContext,
+export function buildEnemyAIUnits(
+  context: Pick<
+    AttackChoiceContext,
+    'getSession' | 'weaponsByUnit' | 'gunneryByUnit'
+  >,
   side: GameSide,
-) {
+): IAIUnitState[] {
   const session = context.getSession();
   const gameUnitSides = indexGameUnitSides(session);
   return Object.keys(session.currentState.units)

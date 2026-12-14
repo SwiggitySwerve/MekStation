@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { IHex, IUnitGameState } from '@/types/gameplay';
 
 import { IToHitModifierDetail } from '@/types/gameplay';
@@ -67,9 +68,10 @@ export function calculatePartialCoverModifier(
 export function calculateHullDownModifier(
   hullDown: boolean,
   partialCover: boolean,
+  behavior?: import('@/types/gameplay/HouseRules').RangedRules['hullDownCover'],
 ): IToHitModifierDetail | null {
   // MegaMek 48fcb2f64, ComputeTerrainMods.java:287-291.
-  if (!hullDown || !partialCover) {
+  if (!hullDown || (!partialCover && behavior !== 'legacy-open')) {
     return null;
   }
 

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   IAttackPlan,
   IPlannedMovement,
@@ -36,6 +37,7 @@ import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
+  combineAttackModifiers,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
 
@@ -243,6 +245,7 @@ export function forecastOptionsForAttackPlan({
     : (targetUnit as EcmAwareTargetState).ecmProtected;
 
   return {
+    ...(viewState.rangedRules && { rules: viewState.rangedRules }),
     ...(network && {
       c3Targeting: c3TargetingForAttack(selected.id, network, {
         grid,
@@ -253,20 +256,28 @@ export function forecastOptionsForAttackPlan({
         targetId: targetUnitId,
       }),
     }),
-    attackerForWeapon: (weapon) => ({
-      ...buildWeaponAttackAttackerToHitState(
+    attackerForWeapon: (weapon) => {
+      const descriptor = { id: weapon.weaponId, name: weapon.weaponName };
+      const hydrated = buildWeaponAttackAttackerToHitState(
         selected.state,
         selected.unit.gunnery,
-        { id: weapon.weaponId, name: weapon.weaponName },
+        descriptor,
         targetUnitId,
-      ),
-      damageModifiers: buildEnvironmentalAttackModifiers({
+      );
+      const environmental = buildEnvironmentalAttackModifiers({
         environmentalConditions: session.config.environmentalConditions,
-        weapon: { id: weapon.weaponId, name: weapon.weaponName },
+        weapon: descriptor,
         attackerUnit: selected.state,
         targetUnit,
-      }),
-    }),
+      });
+      return {
+        ...hydrated,
+        damageModifiers: combineAttackModifiers(
+          hydrated.damageModifiers,
+          environmental,
+        ),
+      };
+    },
     semiGuidedTagContext: (weapon) => ({
       isSemiGuided:
         isSemiGuidedLRM(weapon.weaponId) || isSemiGuidedLRM(weapon.weaponName),

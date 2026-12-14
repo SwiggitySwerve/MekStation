@@ -39,7 +39,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';
@@ -200,7 +200,9 @@ function applyGameCreatedEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
-  const payload = event.payload as IGameCreatedPayload;
+  const { payload, placements } = readBattleDeployment(
+    event.payload as IGameCreatedPayload,
+  );
   context.mapRadius = payload.config.mapRadius;
   context.accumulators.clear();
   context.terrainByHex.clear();
@@ -208,7 +210,6 @@ function applyGameCreatedEvent(
   for (const terrain of payload.hexTerrain ?? []) {
     context.terrainByHex.set(coordToKey(terrain.coordinate), terrain);
   }
-  const placements = deployPlacementsFor(payload.units);
   payload.units.forEach((unit, index) => {
     const acc = seedAccumulator(unit);
     acc.position = placements[index].position;

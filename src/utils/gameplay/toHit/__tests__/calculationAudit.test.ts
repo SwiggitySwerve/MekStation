@@ -34,6 +34,7 @@ import type {
   IHexGrid,
 } from '@/types/gameplay';
 
+import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import { runAttackPhase } from '@/engine/GameEngine.phases';
 import { applyInteractiveSessionAttack } from '@/engine/InteractiveSession.actions';
 import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
@@ -41,6 +42,8 @@ import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
 } from '@/engine/InteractiveSession.ai';
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -51,7 +54,12 @@ import {
   RangeBracket,
   TerrainType,
 } from '@/types/gameplay';
+import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  HISTORICAL_BATTLE_SOURCE,
+  reviewBattleRules,
+} from '@/utils/gameplay/battleOpening';
 import { createPilotHitEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
@@ -181,6 +189,7 @@ const BASE_UNITS: readonly IGameUnit[] = [
 ];
 
 function buildWeaponAttackSession(options: {
+  readonly houseRules?: IGameSession['config']['houseRules'];
   readonly placements: readonly IUnitPlacement[];
   readonly mapRadius?: number;
 }): IGameSession {
@@ -190,8 +199,10 @@ function buildWeaponAttackSession(options: {
       turnLimit: 30,
       victoryConditions: ['elimination'],
       optionalRules: [],
+      ...(options.houseRules && { houseRules: options.houseRules, seed: 91 }),
     },
     BASE_UNITS,
+    { developmentBattle: !!options.houseRules },
   );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session, GameSide.Player, () => 6);
@@ -356,6 +367,219 @@ function assertStageContract(
 }
 
 describe('ranged attack calculation audit', () => {
+  /** @spec openspec/specs/replay-library/spec.md */
+  it('continues the verified d5b4184e8 uncovered shot without rewriting the historical opening', () => {
+    const placements = [
+      {
+        id: 'opponent-1',
+        position: { q: 0, r: 0 },
+        facing: Facing.Northeast,
+        pilotWounds: 2,
+      },
+      {
+        id: 'player-1',
+        position: { q: 2, r: 0 },
+        facing: Facing.Southwest,
+        hullDown: true,
+      },
+    ];
+    const historical = buildWeaponAttackSession({ placements });
+    const current = buildWeaponAttackSession({
+      placements,
+      houseRules: {
+        baseId: 'mekstation',
+        baseVersion: 1,
+        sourceRevision: 1,
+        values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
+      },
+    });
+    const bytes = JSON.stringify(historical.events);
+    const events = JSON.parse(bytes);
+    const attackerId = 'opponent-1',
+      targetId = 'player-1';
+    const weaponsByUnit = new Map([[attackerId, [makeMediumLaser('ml-1')]]]);
+    const grid = makeGrid(8);
+    for (const [original, toHitNumber, hit] of [
+      [historical, 8, false],
+      [current, 6, true],
+    ] as const) {
+      const session = hydrateGameSessionFromEvents(
+        original.id,
+        original === historical
+          ? events
+          : JSON.parse(JSON.stringify(original.events)),
+        {
+          continuation: true,
+          verifiedSource:
+            original === historical ? HISTORICAL_BATTLE_SOURCE : undefined,
+        },
+      );
+      const declared = applyInteractiveSessionAttack({
+        session,
+        attackerId,
+        targetId,
+        weaponIds: ['ml-1'],
+        weaponsByUnit,
+        grid,
+        targetHex: { q: 2, r: 0 },
+      });
+      const result = resolveAllAttacks(declared, fixedRoll(3, 4));
+      const attack = extractRangedAttackEvents({
+        events: result.events,
+        fromIndex: session.events.length,
+        attackerId,
+        targetId,
+      });
+      expect(attack.declared).toMatchObject({ toHitNumber });
+      expect(attack.resolved).toEqual([
+        expect.objectContaining({ roll: 7, toHitNumber, hit }),
+      ]);
+      if (original === historical) {
+        expect(JSON.stringify(result.events.slice(0, events.length))).toBe(
+          bytes,
+        );
+        expect(declared.currentState.rangedRules).toBe(HISTORICAL_RANGED_RULES);
+        expect(result.currentState.rangedRules).toBe(HISTORICAL_RANGED_RULES);
+        expect(
+          deriveProjectionForSession(result, grid, weaponsByUnit, ['ml-1'], {
+            q: 2,
+            r: 0,
+          }),
+        ).toMatchObject({
+          toHitNumber: 8,
+          targetHullDownModifier: 2,
+        });
+      }
+    }
+    expect(reviewBattleRules(events[0].payload)).toBe('Rules not recorded');
+    expect(() =>
+      hydrateGameSessionFromEvents(historical.id, events, {
+        continuation: true,
+      }),
+    ).toThrow(/original build/);
+    expect(() =>
+      hydrateGameSessionFromEvents(historical.id, events, {
+        continuation: true,
+        verifiedSource: 'unverified',
+      }),
+    ).toThrow();
+    expect(JSON.stringify(events)).toBe(bytes);
+  });
+
+  // @spec openspec/specs/to-hit-resolution/spec.md
+  it.each<[0 | 1, 'replace' | 'stack', number, boolean]>([
+    [1, 'replace', 8, false],
+    [0, 'stack', 7, true],
+  ])(
+    'keeps %i and %s through a real player shot, AI estimate, declaration and resolution after recovery',
+    (rangedPenaltyPerWound, hullDownCover, toHitNumber, hit) => {
+      const grid = makeGrid(6, [{ coord: { q: 1, r: 0 }, elevation: 1 }]);
+      const original = buildWeaponAttackSession({
+        mapRadius: 6,
+        houseRules: {
+          baseId: 'mekstation',
+          baseVersion: 1,
+          sourceRevision: 12,
+          values: { rangedPenaltyPerWound, hullDownCover },
+        },
+        placements: [
+          {
+            id: 'opponent-1',
+            position: { q: 0, r: 0 },
+            facing: Facing.Northeast,
+            pilotWounds: 2,
+          },
+          {
+            id: 'player-1',
+            position: { q: 2, r: 0 },
+            facing: Facing.Southwest,
+            hullDown: true,
+          },
+        ],
+      });
+      const session = hydrateGameSessionFromEvents(
+        original.id,
+        JSON.parse(JSON.stringify(original.events)),
+      );
+      const attackerId = 'opponent-1',
+        targetId = 'player-1',
+        weaponIds = ['ml-1'];
+      const weapon = makeMediumLaser('ml-1');
+      const weaponsByUnit = new Map([[attackerId, [weapon]]]);
+      const targetHex = { q: 2, r: 0 };
+      const projection = deriveProjectionForSession(
+        session,
+        grid,
+        weaponsByUnit,
+        weaponIds,
+        targetHex,
+      );
+      expect(projection).toMatchObject({
+        toHitNumber,
+        targetPartialCover: true,
+        targetHullDownModifier: 2,
+        targetCoverModifier: hullDownCover === 'stack' ? 1 : 0,
+      });
+      const attacker = toAIUnitState(
+        session.currentState.units[attackerId],
+        [weapon],
+        4,
+      );
+      const target = toAIUnitState(session.currentState.units[targetId], [], 4);
+      const shooter = withAttackSight(attacker, [target], grid, session);
+      expect(
+        estimateAIAttackToHit(shooter, target, { grid, weapon }),
+      ).toMatchObject({ finalToHit: toHitNumber, impossible: false });
+      for (const declared of [
+        // Check the raw result before projection enrichment can mask a lost rule.
+        declareAttack(
+          session,
+          attackerId,
+          targetId,
+          buildWeaponAttacks(weaponIds, [weapon], attackerId),
+          2,
+          RangeBracket.Short,
+          undefined,
+          targetHex,
+          true,
+          [],
+          undefined,
+          undefined,
+          undefined,
+          [weapon],
+          grid,
+        ),
+        applyInteractiveSessionAttack({
+          session,
+          weaponsByUnit,
+          attackerId,
+          targetId,
+          weaponIds,
+          grid,
+          targetHex,
+        }),
+        runLiveAI(session, {
+          unitId: attackerId,
+          grid,
+          weaponsByUnit,
+          botPlayer: new BotPlayer(new SeededRandom(23)),
+        }),
+      ]) {
+        const resolved = resolveAllAttacks(declared, fixedRoll(3, 4));
+        const attack = extractRangedAttackEvents({
+          events: resolved.events,
+          fromIndex: session.events.length,
+          attackerId,
+          targetId,
+        });
+        expect(attack.declared).toMatchObject({ toHitNumber });
+        expect(attack.resolved).toEqual([
+          expect.objectContaining({ toHitNumber, hit, roll: 7 }),
+        ]);
+      }
+    },
+  );
+
   it('traces calculator -> projection -> player/live-AI/compact-AI declaration -> resolution for default covered hull-down + 2 pilot wounds (TN 8) and uncovered hull-down (TN 6)', () => {
     const coverGrid = makeGrid(6, [{ coord: { q: 1, r: 0 }, elevation: 1 }]);
     const clearGrid = makeGrid(6);

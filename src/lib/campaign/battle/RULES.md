@@ -1,0 +1,19 @@
+# Solo campaign battle
+
+@spec openspec/specs/encounter-system/spec.md
+@spec openspec/specs/game-engine-orchestration/spec.md
+@spec openspec/specs/game-session-management/spec.md
+
+The [source service](soloEncounter.ts) accepts an owner credential and identifiers. Preview verifies the active mission, scenario, selected force, pilot assignments, readiness and assigned construction copies. It returns the pinned settings, differences and existing scenario flags. The campaign head, effective settings, roster and scenario have independent checks. Preparation can take time, so the service reads them again inside the launch transaction. The transaction records the actual opening and links the encounter. An exact retry rechecks access and the request fingerprint first.
+
+The [scenario service](soloScenario.ts) binds a new encounter to the campaign, active mission and scenario when the owner creates it. An encounter ID in a saved mission list cannot establish that binding. A scenario, roster unit or pilot on either side of a live match cannot deploy twice in that campaign. The opponent cannot claim any of the campaign's units or pilots, including reserves. Completion releases the deployment. Deleting a campaign with an active battle is refused.
+
+The current path takes two persisted forces, a south deployment against a north deployment, a supported terrain preset and elimination or a turn limit. Only a recorded turn limit can produce a turn-limit outcome. An open-ended simulation can checkpoint an active match. Fighting the same scenario again requires a new encounter. The [scenario seed](../fastForward/deriveBattleSeed.ts) stays fixed for that campaign seed and scenario ID. Repeating the same choices can repeat the dice.
+
+[The deployment reader](soloDeployment.ts) binds campaign units to session IDs once. A Ready unit with no combat history starts at its assigned construction limits, with full bins, zero heat and the roster pilot's current wounds. A damaged unit needs its saved condition. The opening records remaining armor, internal structure, end heat, pilot wounds and ammunition by mounted bin. Vehicle and aerospace damage models use the same current points. The construction limits remain available separately. Missing locations, conflicting limits, destroyed locations and destroyed components that this path cannot represent prevent launch.
+
+[Player actions](campaignAction.ts) and [automated choices](campaignAutomation.ts) pass through [one decision path](campaignBattle.ts). The engine resolves each accepted command on a scratch session. Rejections consume no combat dice. Choices use a deterministic stream per accepted command. The opening records the combat seed. Each batch records its dice on its first event. Match identity, sequence and a logical clock make the recorded events reproducible.
+
+An event prefix is sufficient for review. Resumable points are the start and the end of each accepted command. The private save retains combat profiles and the unit manifest. Recovery verifies the record, reconstructs the dice cursor and checks unknown histories by replaying the accepted batches through the same engine. Rewind returns a separate branch with the original opening. Play compares the previous save digest inside the write transaction. A stale action requires a reload. The terminal save and encounter completion commit together. Completed history survives removal of its encounter row. The outcome derives from the completed log and the original roster manifest. Applying those consequences belongs to Phase 4.
+
+See [event and command checks](__tests__/campaignBattle.test.ts), [deployment races](__tests__/soloEncounterAuthority.test.ts), [pilot identity](__tests__/soloPilotIdentity.test.ts), [starting condition](../../../utils/gameplay/__tests__/campaignCondition.test.ts) and [play through a restart](__tests__/soloEncounter.test.ts).

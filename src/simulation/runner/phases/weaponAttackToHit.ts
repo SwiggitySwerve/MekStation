@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
 import {
@@ -15,6 +16,7 @@ import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import {
   calculateToHit,
   calculateToHitWithC3,
+  combineAttackModifiers,
   type ISemiGuidedTagToHitContext,
 } from '@/utils/gameplay/toHit';
 
@@ -72,24 +74,23 @@ export function calculateWeaponAttackToHit(options: {
   const effectiveAttackerState = groundToAirAltitudeModifier
     ? {
         ...attackerState,
-        damageModifiers: [
-          ...attackerState.damageModifiers,
+        damageModifiers: combineAttackModifiers(attackerState.damageModifiers, [
           groundToAirAltitudeModifier,
-        ],
+        ]),
       }
     : attackerState;
 
-  if (c3State === undefined || isIndirectFire) {
-    return calculateToHit(
-      effectiveAttackerState,
-      targetState,
-      rangeBracket,
-      distance,
-      effectiveMinRange,
-      weapon.id,
-      semiGuidedTagContext,
-    );
-  }
+  const input = {
+    attacker: effectiveAttackerState,
+    target: targetState,
+    rangeBracket,
+    range: distance,
+    minRange: effectiveMinRange,
+    weaponId: weapon.id,
+    semiGuidedTagContext,
+    rules: currentState.rangedRules,
+  };
+  if (c3State === undefined || isIndirectFire) return calculateToHit(input);
 
   const c3TargetingOptions = buildC3TargetingOptions({
     targetId: targetUnit?.id,
@@ -98,20 +99,14 @@ export function calculateWeaponAttackToHit(options: {
     optionalRules,
     targetPosition,
   });
-  return calculateToHitWithC3(
-    effectiveAttackerState,
-    targetState,
-    rangeBracket,
-    distance,
-    {
+  return calculateToHitWithC3({
+    ...input,
+    c3Input: {
       attackerEntityId: attackerId,
       targetPosition,
       weaponRangeProfile: weaponRangeProfile(weapon, effectiveMinRange),
       c3State,
       ...(c3TargetingOptions ? { targetingOptions: c3TargetingOptions } : {}),
     },
-    effectiveMinRange,
-    weapon.id,
-    semiGuidedTagContext,
-  );
+  });
 }

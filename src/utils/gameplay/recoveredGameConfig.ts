@@ -1,0 +1,57 @@
+/* @spec openspec/specs/game-session-management/spec.md */
+import type { IGameConfig } from '@/types/gameplay/GameSessionInterfaces';
+
+export function copyStringList(
+  values: readonly string[] | undefined,
+  fallback: readonly string[],
+): readonly string[] {
+  if (!Array.isArray(values)) {
+    return [...fallback];
+  }
+  return values.filter((entry): entry is string => typeof entry === 'string');
+}
+
+export function cloneRecoveredGameConfig(
+  config: IGameConfig,
+  fallback?: Pick<
+    IGameConfig,
+    'seed' | 'environmentalConditions' | 'victoryConditions'
+  >,
+): IGameConfig {
+  const seed = config.seed === undefined ? fallback?.seed : config.seed;
+  const environmentalConditions =
+    config.environmentalConditions ?? fallback?.environmentalConditions;
+  return {
+    ...(config.houseRules ? { houseRules: config.houseRules } : {}),
+    mapRadius: config.mapRadius,
+    turnLimit: config.turnLimit,
+    victoryConditions: copyStringList(
+      config.victoryConditions,
+      fallback?.victoryConditions ?? [],
+    ),
+    optionalRules: copyStringList(config.optionalRules, []),
+    ...(config.neuralInterfaceMode !== undefined
+      ? { neuralInterfaceMode: config.neuralInterfaceMode }
+      : {}),
+    ...(config.fogOfWar !== undefined ? { fogOfWar: config.fogOfWar } : {}),
+    ...(environmentalConditions !== undefined
+      ? { environmentalConditions: { ...environmentalConditions } }
+      : {}),
+    ...(config.encounterId !== undefined
+      ? { encounterId: config.encounterId }
+      : {}),
+    ...(config.campaignId !== undefined
+      ? { campaignId: config.campaignId }
+      : {}),
+    ...(config.contractId !== undefined
+      ? { contractId: config.contractId }
+      : {}),
+    ...(config.scenarioId !== undefined
+      ? { scenarioId: config.scenarioId }
+      : {}),
+    ...(config.forcedWithdrawal !== undefined
+      ? { forcedWithdrawal: config.forcedWithdrawal }
+      : {}),
+    ...(seed !== undefined ? { seed } : {}),
+  };
+}

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import {
   GamePhase,
   GameStatus,
@@ -9,7 +10,7 @@ import {
 } from '@/types/gameplay';
 
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
-import { deployPlacementsFor } from '../deployPlacement';
+import { readBattleDeployment } from '../deployPlacement';
 import { createInitialUnitState } from './initialization';
 
 /**
@@ -19,10 +20,11 @@ import { createInitialUnitState } from './initialization';
  */
 export function applyGameCreated(
   state: IGameState,
-  payload: IGameCreatedPayload,
+  input: IGameCreatedPayload,
 ): IGameState {
   const units: Record<string, IUnitGameState> = {};
-  const placements = deployPlacementsFor(payload.units);
+  const { payload, placements, campaignDeployment } =
+    readBattleDeployment(input);
 
   payload.units.forEach((unit, index) => {
     const { position, facing } = placements[index];
@@ -30,7 +32,8 @@ export function applyGameCreated(
       unit,
       position,
       facing,
-      payload.config.neuralInterfaceMode,
+      payload.config?.neuralInterfaceMode,
+      campaignDeployment ? unit.campaignCondition : undefined,
     );
   });
 
@@ -38,6 +41,9 @@ export function applyGameCreated(
 
   return {
     ...state,
+    ...(payload.config?.houseRules
+      ? { rangedRules: payload.config.houseRules.values }
+      : {}),
     status: GameStatus.Setup,
     units,
     // Per `add-scenario-objective-engine`: seed the objective map from
