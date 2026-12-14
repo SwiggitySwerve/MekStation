@@ -16,8 +16,8 @@ import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 import type { RetainedEquipmentWeightInput } from './retainedEquipmentWeight';
 
 import { getEquipmentEntry } from './equipmentBVResolver';
-import { getRetainedCombatWeight } from './retainedCombatWeight';
-import { getRetainedIndustrialWeight } from './retainedIndustrialWeight';
+import { getRetainedCombatWeightBreakdown } from './retainedCombatWeight';
+import { getRetainedIndustrialWeightBreakdown } from './retainedIndustrialWeight';
 import { getSlotParts } from './slotOperations/parts';
 import {
   computePowerAmplifierWeight,
@@ -54,18 +54,21 @@ function amplifierWeight({
 // TestMek.java:816–833 and MiscType.java:544–562. Armor is per cell
 // except for the cockpit. A turret charges each carried mount once, at
 // its current weight. Markers belonging to removed mounts disappear.
-function markerWeight({
+function markerWeightBreakdown({
   criticalSlots,
   equipment,
   originalEquipment = [],
-}: RetainedEquipmentWeightInput): number {
+}: RetainedEquipmentWeightInput): {
+  readonly armoredComponents: number;
+  readonly turretMiscEquipment: number;
+} {
   if (
     !criticalSlots ||
     !Object.values(criticalSlots).some((row) =>
       row.some((text) => text && /\((?:ARMORED|T)\)/i.test(text)),
     )
   )
-    return 0;
+    return { armoredComponents: 0, turretMiscEquipment: 0 };
   const matched = matchSourceMounts(originalEquipment, equipment, getSlotParts);
   const owners = new Map<string, IMountedEquipmentInstance | undefined>();
   originalEquipment.forEach((original, index) => {
@@ -87,7 +90,8 @@ function markerWeight({
     }
   }
   let cockpit = 0,
-    weight = 0;
+    armored = 0,
+    turretMiscEquipment = 0;
   for (const [key, cells] of Object.entries(criticalSlots)) {
     const location = mapMechLocation(key);
     if (!location) continue;
@@ -101,7 +105,7 @@ function markerWeight({
       if (marker.isArmored) {
         if (getMTFCriticalSlotSystemIdentity(marker.lookupToken) === 'cockpit')
           cockpit = 1;
-        else weight += 0.5;
+        else armored += 0.5;
       }
       if (
         turrets.has(location) &&
@@ -115,20 +119,45 @@ function markerWeight({
         carried.add(mount);
       }
     }
-    weight += ceilToHalfTon(
+    turretMiscEquipment += ceilToHalfTon(
       [...carried].reduce((sum, item) => sum + item.weight, 0) / 10,
     );
   }
-  return weight + cockpit;
+  return {
+    armoredComponents: armored + cockpit,
+    turretMiscEquipment,
+  };
+}
+
+export interface RetainedSystemWeightBreakdown {
+  readonly miscEquipment: number;
+  readonly ammo: number;
+  readonly powerAmplifiers: number;
+  readonly armoredComponents: number;
+}
+
+export function getRetainedSystemWeightBreakdown(
+  input: RetainedEquipmentWeightInput,
+): RetainedSystemWeightBreakdown {
+  const markers = markerWeightBreakdown(input);
+  const powerAmplifiers = amplifierWeight(input);
+  const industrial = getRetainedIndustrialWeightBreakdown(input);
+  const combat = getRetainedCombatWeightBreakdown(input);
+  return {
+    miscEquipment:
+      markers.turretMiscEquipment +
+      industrial.miscEquipment +
+      combat.miscEquipment,
+    ammo: industrial.ammo + combat.ammo,
+    powerAmplifiers,
+    armoredComponents: markers.armoredComponents,
+  };
 }
 
 export function getRetainedSystemWeight(
   input: RetainedEquipmentWeightInput,
 ): number {
-  return (
-    markerWeight(input) +
-    amplifierWeight(input) +
-    getRetainedIndustrialWeight(input) +
-    getRetainedCombatWeight(input)
-  );
+  const { miscEquipment, ammo, powerAmplifiers, armoredComponents } =
+    getRetainedSystemWeightBreakdown(input);
+  return miscEquipment + ammo + powerAmplifiers + armoredComponents;
 }

@@ -1,5 +1,15 @@
 # Equipment category and lookup rules
 
+Before the official loader is ready, `equipmentAggregation.getAllWeapons`
+uses the same catalog records and converter as the loaded lookup for the two
+Long Tom identities. The catalog reserves `long-tom` for the cannon and
+`islongtom-registry` for the field piece. The legacy artillery table uses the
+first ID for the field piece, so using that row in the fallback adds ten tons
+to a serialized Victor VTR-9K2 (St. James). The infantry crew calculation
+still consults the legacy table by native field-piece name.
+See MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
+`LongTomCannon.java:60–73` and `LongTom.java:57–74`.
+
 `scripts/equipment-catalog/` adds pinned Java registry identities with the
 lowercase kebab-case internal name plus `-registry`. It rejects ID collisions and
 preserves every existing catalog item. Java lookup results

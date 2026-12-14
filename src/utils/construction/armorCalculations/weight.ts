@@ -3,28 +3,36 @@ import {
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 
-import { ceilToHalfTon } from '../../physical/weightUtils';
+import { ceilComponentTons, isValidWeight } from '../../physical/weightUtils';
 
+/**
+ * Compute uniform armor tonnage using `RoundWeight.standard` (`Entity.java:13160-13162`,
+ * `RoundWeight.java:56,62-68,119-121` at MegaMek `48fcb2f64`).
+ */
 export function calculateArmorWeight(
   armorPoints: number,
   armorType: ArmorTypeEnum,
+  increment: 'kilogram' | 'half-ton' = 'half-ton',
 ): number {
-  const definition = getArmorDefinition(armorType);
-  if (!definition) {
-    return ceilToHalfTon(armorPoints / 16);
+  if (!isValidWeight(armorPoints)) {
+    return Number.NaN;
   }
-  return ceilToHalfTon(armorPoints / definition.pointsPerTon);
+  if (armorPoints === 0) {
+    return 0;
+  }
+  const pointsPerTon = getArmorDefinition(armorType)?.pointsPerTon ?? 16;
+  return ceilComponentTons(armorPoints / pointsPerTon, increment);
 }
 
 export function calculateArmorPoints(
   tonnage: number,
   armorType: ArmorTypeEnum,
 ): number {
-  const definition = getArmorDefinition(armorType);
-  if (!definition) {
-    return Math.floor(tonnage * 16);
+  if (!isValidWeight(tonnage)) {
+    return Number.NaN;
   }
-  return Math.floor(tonnage * definition.pointsPerTon);
+  const pointsPerTon = getArmorDefinition(armorType)?.pointsPerTon ?? 16;
+  return Math.floor(tonnage * pointsPerTon);
 }
 
 export function getArmorCriticalSlots(armorType: ArmorTypeEnum): number {

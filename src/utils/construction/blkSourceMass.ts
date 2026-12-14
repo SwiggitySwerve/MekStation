@@ -25,6 +25,8 @@ export interface IBlkSourceMass {
   readonly quantityGaps?: Partial<Record<BattleArmorSourceQuantityKey, string>>;
   readonly weightExact?: number;
   readonly weightRounded?: number;
+  /** Local override on families with a final half-ton ceiling. */
+  readonly weightCharged?: number;
   readonly weightDesign?: number;
   readonly armorPoints?: number;
   readonly troopers?: readonly BattleArmorTrooperMassTerms[];
@@ -42,22 +44,37 @@ export function hasNativeBlkHeader(
   return findBlkField(source.rawTags, 'UnitType') !== undefined;
 }
 
+function measureInfantryBlkSourceMass(document: IBlkDocument): IBlkSourceMass {
+  const result = computeInfantrySourceConstruction(document);
+  return result.available
+    ? {
+        family: 'infantry',
+        terms: result.terms,
+        weightExact: result.weightExact,
+        weightRounded: result.weightRounded,
+        // MegaMek 48fcb2f64 ConvInfantry.java:2153-2155, TestInfantry.java:550-553:
+        // local Infantry carrying uses sourceWeight.ts carryingTons, keeping raw
+        // Java weightDesign and weightRounded untouched for parity/census tools.
+        weightCharged: result.carryingTons,
+        weightDesign: result.weightDesign,
+        armorPoints: result.armorPoints,
+      }
+    : {
+        family: 'infantry',
+        terms: {},
+        // Protection is a damage divisor independent of payload mass.
+        armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
+        quantityGaps: { weightDesign: result.reason },
+        unresolved: result.unresolved,
+        unavailable: result.reason,
+      };
+}
+
 export function measureBlkSourceMass(
   document: IBlkDocument,
 ): IBlkSourceMass | undefined {
   if (document.unitType === 'Infantry') {
-    const result = computeInfantrySourceConstruction(document);
-    return result.available
-      ? { family: 'infantry', ...result }
-      : {
-          family: 'infantry',
-          terms: {},
-          // Protection is a damage divisor independent of payload mass.
-          armorPoints: INFANTRY_ORIGINAL_ARMOR_POINTS,
-          quantityGaps: { weightDesign: result.reason },
-          unresolved: result.unresolved,
-          unavailable: result.reason,
-        };
+    return measureInfantryBlkSourceMass(document);
   }
   if (document.unitType === 'BattleArmor') {
     const result = deriveBattleArmorSourceMass(document);
@@ -96,10 +113,26 @@ export function measureBlkSourceMass(
   };
 }
 
+/** Only local capacity and validation consult this value. */
+export function constructionCharge(mass: IBlkSourceMass): number | undefined {
+  if (mass.family === 'infantry') {
+    return mass.weightCharged !== undefined &&
+      Number.isFinite(mass.weightCharged)
+      ? mass.weightCharged
+      : undefined;
+  }
+  return mass.weightCharged ?? mass.weightRounded;
+}
+
 export function incompleteSourceMassReason(
   mass: IBlkSourceMass,
 ): string | undefined {
-  if (mass.weightRounded !== undefined && mass.weightDesign !== undefined)
+  if (
+    mass.weightRounded !== undefined &&
+    mass.weightDesign !== undefined &&
+    (mass.family !== 'infantry' ||
+      (mass.weightCharged !== undefined && Number.isFinite(mass.weightCharged)))
+  )
     return undefined;
   return (
     [

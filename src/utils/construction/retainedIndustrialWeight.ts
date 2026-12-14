@@ -34,19 +34,26 @@ const SIZED = new Map([
   ['communications equipment', 'communications-equipment'],
 ]);
 
-/** Only unrepresented source cells reach this calculation. Each physical
- * installation contributes once. See retainedIndustrialWeight.RULES.md. */
-export function getRetainedIndustrialWeight(
+export interface RetainedIndustrialWeightBreakdown {
+  readonly miscEquipment: number;
+  readonly ammo: number;
+}
+
+/** Only unrepresented source cells reach this calculation, split into
+ * TestEntity misc equipment vs ammunition (MegaMek 48fcb2f64:
+ * AmmoType.java:169,173,2986,3350,6138-6143; MiscType.java). */
+export function getRetainedIndustrialWeightBreakdown(
   input: RetainedEquipmentWeightInput,
-): number {
+): RetainedIndustrialWeightBreakdown {
   const { sourceOnlySlots, tonnage, configuration, engineWeight } = input;
-  if (sourceOnlySlots.length === 0) return 0;
+  if (sourceOnlySlots.length === 0) return { miscEquipment: 0, ammo: 0 };
   const context = { tonnage, engineWeight, isSupportVehicle: false };
   const cargo: IVehicleDumperMount<MechLocation>[] = [];
   const grouped = new RetainedMountCounts(tonnage);
   const enhancedLimbs = new Set<MechLocation>();
   const spread = new Set<string>();
-  let weight = 0;
+  let miscEquipment = 0;
+  let ammo = 0;
 
   // A live mount can replace just one of the original cells. Its payload
   // covers the whole installation, except for zero-mass catalog placeholders.
@@ -89,7 +96,8 @@ export function getRetainedIndustrialWeight(
       const sourceId = name + ':SIZE:' + size.value;
       if (!grouped.complete(location, sourceId, Math.ceil(size.value)))
         continue;
-      weight += resolveVehicleVariableMass({ id }, sourceId, context) ?? 0;
+      miscEquipment +=
+        resolveVehicleVariableMass({ id }, sourceId, context) ?? 0;
       if (id === 'cargo') cargo.push({ id, location, sourceId, weight: 0 });
       continue;
     }
@@ -101,7 +109,7 @@ export function getRetainedIndustrialWeight(
       const slots =
         fixedId === 'cargo-container-10-tons' ? 1 : item?.criticalSlots;
       if (slots && grouped.complete(location, fixedId, slots))
-        weight += item?.weight ?? 0;
+        miscEquipment += item?.weight ?? 0;
       continue;
     }
     switch (name) {
@@ -110,7 +118,7 @@ export function getRetainedIndustrialWeight(
         // Both are spreadable. One unit-wide installation spans locations.
         if (!spread.has(name)) {
           spread.add(name);
-          weight +=
+          miscEquipment +=
             name === 'ram plate'
               ? Math.ceil(tonnage / 10)
               : ceilToHalfTon(tonnage / 10);
@@ -121,7 +129,7 @@ export function getRetainedIndustrialWeight(
         // MiscType.java:690–695. AES is installed once per enhanced limb.
         if (!enhancedLimbs.has(location)) {
           enhancedLimbs.add(location);
-          weight += ceilToHalfTon(
+          miscEquipment += ceilToHalfTon(
             tonnage /
               (configurationRegistry.isQuadConfiguration(configuration)
                 ? 50
@@ -132,23 +140,39 @@ export function getRetainedIndustrialWeight(
       case 'extended fuel tank': {
         const tank = ceilToHalfTon(engineWeight / 10);
         if (tank > 0 && grouped.complete(location, name, Math.ceil(tank)))
-          weight += tank;
+          miscEquipment += tank;
         break;
       }
       case 'isdroneoperatingsystem':
       case 'isboobytrap':
-        weight +=
+        miscEquipment +=
           resolveVehicleVariableMass({ id: name.slice(2) }, name, context) ?? 0;
         break;
       case 'isfluidgun ammo':
       case 'clfluidgun ammo':
       case 'is ammo nail/rivet - full':
       case 'cl ammo nail/rivet - full':
+        ammo += 1;
+        break;
       case 'lam fuel tank':
-        weight += 1;
+        miscEquipment += 1;
         break;
     }
   }
   applyVehicleDumperWeights(cargo, context);
-  return weight + cargo.reduce((sum, mount) => sum + (mount.weight ?? 0), 0);
+  return {
+    miscEquipment:
+      miscEquipment +
+      cargo.reduce((sum, mount) => sum + (mount.weight ?? 0), 0),
+    ammo,
+  };
+}
+
+/** Only unrepresented source cells reach this calculation. Each physical
+ * installation contributes once. See retainedIndustrialWeight.RULES.md. */
+export function getRetainedIndustrialWeight(
+  input: RetainedEquipmentWeightInput,
+): number {
+  const { miscEquipment, ammo } = getRetainedIndustrialWeightBreakdown(input);
+  return miscEquipment + ammo;
 }
