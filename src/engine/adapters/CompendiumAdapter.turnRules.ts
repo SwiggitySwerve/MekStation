@@ -38,16 +38,34 @@ function carriesFieldArtillery(equipment: unknown): boolean {
 }
 
 /**
+ * The catalog entries of every concrete `ArtilleryWeapon` and
+ * `ArtilleryCannonWeapon` class at the pin (48fcb2f64), keyed by exact entry
+ * id. Mech mortars (`MekMortarWeapon extends AmmoWeapon`) and artillery ammo
+ * are not artillery weapons. `BombArrowIV` has no catalog entry.
+ */
+const FIELD_ARTILLERY_ENTRY_IDS: ReadonlySet<string> = new Set([
+  'arrow-iv-launcher', // ISArrowIV
+  'clan-arrow-iv-launcher', // CLArrowIV
+  'prototypearrowiv-registry', // PrototypeArrowIV
+  'issniper-registry', // Sniper
+  'isthumper-registry', // Thumper
+  'islongtom-registry', // LongTom
+  'isprimitivelongtom-registry', // ISLongTomPrimitive
+  'cruisemissile50', // ISCruiseMissile50
+  'cruisemissile70', // ISCruiseMissile70
+  'cruisemissile90', // ISCruiseMissile90
+  'cruisemissile120', // ISCruiseMissile120
+  'isbatubeartillery-registry', // ISBATubeArtillery
+  'sniper-cannon', // SniperCannon (ArtilleryCannonWeapon)
+  'thumper-cannon', // ThumperCannon (ArtilleryCannonWeapon)
+  'long-tom', // LongTomCannon (ArtilleryCannonWeapon)
+]);
+
+/**
  * MegaMek `TestInfantry.isFieldArtilleryType` (`TestInfantry.java:313-315`):
- * an `ArtilleryWeapon` or `ArtilleryCannonWeapon`. The equipment catalog marks
- * the registry's `weapons/artillery` entries (Thumper, Sniper, Long Tom) with
- * category `Artillery`, and the official Arrow IV and artillery cannons with
- * the `artillery` special.
+ * an `ArtilleryWeapon` or `ArtilleryCannonWeapon`, by exact catalog identity.
  */
 function isArtilleryEquipment(equipmentId: string): boolean {
   const entry = getEquipmentEntry(equipmentId);
-  return (
-    entry?.category === 'Artillery' ||
-    entry?.special?.includes('artillery') === true
-  );
+  return entry !== undefined && FIELD_ARTILLERY_ENTRY_IDS.has(entry.id);
 }

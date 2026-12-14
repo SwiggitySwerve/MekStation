@@ -241,6 +241,23 @@ export function selectLedgerTotalMpForMode(
 }
 
 /**
+ * The composition the next waypoint is appended to. Appending resets the final
+ * facing to the new path end and drops its turning MP
+ * (`appendWaypointReducer`), so routing and the hover preview price a new leg
+ * against the ledger without the picked facing's turn.
+ */
+export function withoutFinalFacingTurn(
+  state: IMovementIntentState,
+): IMovementIntentState {
+  return {
+    ...state,
+    items: state.items.map((item) =>
+      item.kind === 'locomotion' ? { ...item, finalFacingMpCost: 0 } : item,
+    ),
+  };
+}
+
+/**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
  * are the intent-first budgets; Jump is only offered when the unit has jump MP.
  */

@@ -527,3 +527,137 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
     expect(click).toMatchObject({ kind: 'append', leg: { mpCost: 2 } });
   });
 });
+
+describe('a picked final facing never blocks one more hex (row 2.5.35)', () => {
+  // Walk 3 / Run 5 Mek facing North at the origin; N(n) is n hexes North.
+  const mek: IMovementCapability = {
+    walkMP: 3,
+    runMP: 5,
+    jumpMP: 0,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+  };
+  const mekContext: IBudgetProjectionContext = {
+    capability: mek,
+    currentHeat: 0,
+    movementHeatProfile: 'mek',
+  };
+  const wideGrid = createHexGrid({ radius: 6 });
+  const N = (n: number) => ({ q: 0, r: -n });
+
+  function click(
+    intent: IMovementIntentState,
+    to: { readonly q: number; readonly r: number },
+  ) {
+    return resolveWaypointClick({
+      intent,
+      unit,
+      unitId: 'unit-a',
+      capability: mek,
+      grid: wideGrid,
+      budgetContext: mekContext,
+      clickedHex: to,
+      routeCache: new Map(),
+    });
+  }
+
+  /** Click N4 (a 4 MP Run), then pick `finalFacing` through the picker's pricing. */
+  function runFourThenFace(finalFacing: Facing): IMovementIntentState {
+    const first = click(EMPTY, N(4));
+    if (first.kind !== 'append') throw new Error(`click ${first.kind}`);
+    const routed = appendWaypointReducer(EMPTY, first.leg, first.finalFacing);
+    return setFinalFacingReducer(
+      routed,
+      finalFacing,
+      finalFacingTurningMpCost(routed, unit, mek, finalFacing),
+    );
+  }
+
+  function lockIn(intent: IMovementIntentState, mode: MovementType) {
+    const declaration = intentToMovementDeclaration(
+      intent,
+      mode,
+      unit.position,
+      unit.facing,
+    );
+    if (!declaration) throw new Error('no declaration');
+    return validateCommittedMovement({
+      grid: wideGrid,
+      unit,
+      to: declaration.destination,
+      facing: declaration.facing,
+      movementType: declaration.movementType,
+      capability: mek,
+      path: declaration.path,
+    });
+  }
+
+  it('appends N5 after a 1 MP final facing on a 4-hex Run, and Lock In takes the Run at 5', () => {
+    const intent = runFourThenFace(Facing.Northeast);
+    expect(selectLedgerTotalMp(intent)).toBe(5);
+
+    const next = click(intent, N(5));
+    if (next.kind !== 'append') throw new Error(`click ${next.kind}`);
+    expect(next.leg.mpCost).toBe(1);
+
+    // Appending resets the facing to the new path end, so its turn is gone.
+    const appended = appendWaypointReducer(intent, next.leg, next.finalFacing);
+    expect(selectLedgerTotalMp(appended)).toBe(5);
+    expect(
+      selectBudgetOptions(appended, mekContext).map((budget) => [
+        budget.mode,
+        budget.ledgerMp,
+        budget.affordable,
+      ]),
+    ).toEqual([
+      [MovementType.Walk, 5, false],
+      [MovementType.Run, 5, true],
+    ]);
+    expect(lockIn(appended, MovementType.Run)).toMatchObject({
+      valid: true,
+      mpCost: 5,
+    });
+  });
+
+  it('appends N5 even when the picked facing alone leaves no budget affordable', () => {
+    // N4 (4 MP) + South (3 hexsides): ledger 7 is over Run 5.
+    const intent = runFourThenFace(Facing.South);
+    expect(selectLedgerTotalMp(intent)).toBe(7);
+    expect(
+      selectBudgetOptions(intent, mekContext).some(
+        (budget) => budget.affordable,
+      ),
+    ).toBe(false);
+
+    const next = click(intent, N(5));
+    if (next.kind !== 'append') throw new Error(`click ${next.kind}`);
+    const appended = appendWaypointReducer(intent, next.leg, next.finalFacing);
+    expect(selectLedgerTotalMp(appended)).toBe(5);
+    expect(lockIn(appended, MovementType.Run)).toMatchObject({
+      valid: true,
+      mpCost: 5,
+    });
+  });
+
+  it('still ignores a hex the path cannot reach without the facing turn', () => {
+    expect(click(runFourThenFace(Facing.Northeast), N(6))).toEqual({
+      kind: 'ignore',
+    });
+  });
+
+  it('previews the running total the append will charge', () => {
+    const intent = runFourThenFace(Facing.Northeast);
+    const preview = resolveIntentHoverPreview({
+      intent,
+      unit,
+      capability: mek,
+      grid: wideGrid,
+      budgetContext: mekContext,
+      hoveredHex: N(5),
+      routeCache: new Map(),
+      unitId: 'unit-a',
+    });
+
+    expect(preview).toMatchObject({ unreachable: false, cumulativeMpCost: 5 });
+  });
+});

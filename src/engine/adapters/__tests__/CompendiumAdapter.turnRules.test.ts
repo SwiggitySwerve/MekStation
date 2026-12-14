@@ -11,6 +11,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { toMovementCapability } from '../../GameEngine.helpers';
 import { adaptUnitFromData } from '../CompendiumAdapter';
+import { turnsAreFreeFromUnitData } from '../CompendiumAdapter.turnRules';
 
 const UNITS = path.resolve('public/data/units');
 
@@ -61,5 +62,75 @@ describe('adapted turnsAreFree', () => {
     );
     expect(paying).not.toContain('clan-foot-point-anti-mech-rifle.json');
     expect(files.length - paying.length).toBeGreaterThan(1500);
+  });
+
+  it('every catalog BattleArmor unit turns free', () => {
+    const files = readdirSync(path.join(UNITS, 'battlearmor')).filter(
+      (file) => file !== 'index.json',
+    );
+    const paying: string[] = [];
+    let typedUpperCase = 0;
+    for (const file of files) {
+      const unit = JSON.parse(
+        readFileSync(path.join(UNITS, 'battlearmor', file), 'utf8'),
+      ) as Record<string, unknown>;
+      if (unit.unitType === 'BATTLEARMOR') typedUpperCase++;
+      if (turnsAreFreeFromUnitData(unit) !== true) paying.push(file);
+    }
+
+    expect(files).toHaveLength(1191);
+    expect(typedUpperCase).toBe(3);
+    expect(paying).toEqual([]);
+  });
+});
+
+/**
+ * Field artillery is exactly MegaMek `TestInfantry.isFieldArtilleryType`
+ * (`TestInfantry.java:313-315` at 48fcb2f64): an `ArtilleryWeapon` or
+ * `ArtilleryCannonWeapon`. Each id below is a pin internal or lookup name.
+ */
+describe('field artillery is the pin artillery weapon classes', () => {
+  function infantryWithFieldGun(id: string): Record<string, unknown> {
+    return {
+      unitType: 'Infantry',
+      equipment: [{ id, location: 'FIELD_GUNS' }],
+    };
+  }
+
+  it.each([
+    ['ISArrowIV'],
+    ['CLArrowIV'],
+    ['ProtoTypeArrowIV'],
+    ['ISSniperArtillery'],
+    ['ISThumperArtillery'],
+    ['ISLongTom'],
+    ['ISPrimitiveLongTom'],
+    ['ISCruiseMissile50'],
+    ['ISCruiseMissile70'],
+    ['ISCruiseMissile90'],
+    ['ISCruiseMissile120'],
+    ['ISBATubeArtillery'],
+    ['ISSniperCannon'],
+    ['ISThumperCannon'],
+    ['ISLongTomCannon'],
+  ])('%s at the field guns pays to turn', (id) => {
+    expect(turnsAreFreeFromUnitData(infantryWithFieldGun(id))).toBe(false);
+  });
+
+  it.each([
+    // MekMortarWeapon extends AmmoWeapon, not ArtilleryWeapon.
+    ['mech-mortar-1'],
+    ['mech-mortar-2'],
+    ['mech-mortar-4'],
+    ['mech-mortar-8'],
+    ['clan-mech-mortar-1'],
+    ['clan-mech-mortar-8'],
+    ['ISMekMortar1'],
+    // Artillery ammo is no WeaponType (`ConvInfantry.isFieldWeapon`, :2066-2068).
+    ['isthumperammo'],
+    ['isarrowivammo'],
+    ['autocannon-2'],
+  ])('%s at the field guns turns free', (id) => {
+    expect(turnsAreFreeFromUnitData(infantryWithFieldGun(id))).toBe(true);
   });
 });
