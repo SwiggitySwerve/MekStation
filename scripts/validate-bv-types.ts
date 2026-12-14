@@ -11,10 +11,17 @@ interface Equipment {
   location: string;
   /** Mounted identity supplied by the editor; legacy source rows omit it. */
   category?: EquipmentCategory;
+  /** The exact mixed-tech mount placed for the source list's generic id. */
+  mountedId?: string;
+  /** A rear mount may use a plain location and unmarked display cells. */
+  isRearMounted?: boolean;
+  /** True when a saved bin shares a catalog id with a weapon. */
+  isAmmo?: boolean;
 }
 export interface UnitData {
   id: string;
   sourceDefinition?: ISerializedUnit['sourceDefinition'];
+  riscHeatSinkOverrideKit?: ISerializedUnit['riscHeatSinkOverrideKit'];
   chassis: string;
   model: string;
   unitType: string;

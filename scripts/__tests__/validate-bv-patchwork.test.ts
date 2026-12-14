@@ -82,3 +82,28 @@ it('uses the local type for a HarJel bonus', () => {
       .breakdown?.harjelBonus,
   ).toBeCloseTo(17.5, 8);
 });
+
+// MegaMek 48fcb2f64 MekBVCalculator.java:71-77 and BVCalculator.java:359-420.
+// Each physical section is counted once even when the writer uses a display
+// name for its points and an enum or short code for the source facts.
+it.each(['Center Torso', 'CT', 'CENTER_TORSO'])(
+  'joins %s to its native armor and criticals once',
+  (torso) => {
+    const input = {
+      ...unit,
+      cockpit: 'TORSO_MOUNTED',
+      armor: {
+        ...unit.armor,
+        allocation: { Head: 9, [torso]: { front: 30, rear: 5 }, LL: 10 },
+        typeByLocation: { HEAD: 0, CENTER_TORSO: 4, 'Left Leg': 2 },
+      },
+      criticalSlots: {
+        CENTER_TORSO: ['HarJel II'],
+        LEFT_LEG: ['Modular Armor'],
+      },
+    };
+    const result = calculateUnitBV(input);
+    expect(result.breakdown?.armorBV).toBe(447.5);
+    expect(result.breakdown?.harjelBonus).toBeCloseTo(17.5, 8);
+  },
+);

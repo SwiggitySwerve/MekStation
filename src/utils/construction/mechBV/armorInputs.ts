@@ -2,7 +2,7 @@ import type { UnitData } from '../../../../scripts/validate-bv-types';
 import type { DefensiveBVConfig } from '../battleValueDefensive';
 
 import { scanCrits } from '../../../../scripts/validate-bv-crit-scan';
-import { toMechLoc } from '../../../../scripts/validate-bv-normalizers';
+import { mechBVLocationCode } from '../../../../scripts/validate-bv-normalizers';
 import {
   calcTotalArmor,
   getArmorBAR,
@@ -13,6 +13,19 @@ import {
   getNativeArmorName,
 } from '../battleValueDefensive';
 
+export function patchworkArmorTypes(
+  armor: UnitData['armor'],
+): ((location: string) => number) | undefined {
+  if (armor.type.toUpperCase() !== 'PATCHWORK' || !armor.typeByLocation)
+    return undefined;
+  const types = new Map(
+    Object.entries(armor.typeByLocation).map(
+      ([location, type]) => [mechBVLocationCode(location), type] as const,
+    ),
+  );
+  return (location: string) => types.get(mechBVLocationCode(location)) ?? 0;
+}
+
 /** Project MTF patchwork source facts; BVCalculator.java:359-420 at 48fcb2f64.
  * The defensive owner applies the one armor formula. Existing setup/scanning
  * retain cockpit and modular points; rear armor uses the torso's native type.
@@ -20,6 +33,7 @@ import {
 export function deriveMechArmorSections(
   unit: UnitData,
   setupArmorPoints: number,
+  typeAt: (location: string) => number,
 ): NonNullable<DefensiveBVConfig['armorSections']> {
   const torsoCockpitArmor =
     setupArmorPoints - calcTotalArmor(unit.armor.allocation);
@@ -31,7 +45,7 @@ export function deriveMechArmorSections(
     const points = calcTotalArmor({
       [location]: unit.armor.allocation[location] ?? 0,
     });
-    const type = unit.armor.typeByLocation?.[location] ?? 0;
+    const type = typeAt(location);
     const localScan = scanCrits({
       ...unit,
       criticalSlots: { [location]: unit.criticalSlots?.[location] ?? [] },
@@ -40,7 +54,12 @@ export function deriveMechArmorSections(
       points:
         points +
         getModularArmorBVPoints(localScan.modularArmorSlots) +
-        (toMechLoc(location) === 'CT' ? torsoCockpitArmor : 0),
+        // A differently spelled critical-grid key can refer to the same
+        // section. Apply the cockpit credit only to the allocation row.
+        (Object.hasOwn(unit.armor.allocation, location) &&
+        mechBVLocationCode(location) === 'CT'
+          ? torsoCockpitArmor
+          : 0),
       multiplier: getNativeArmorBVMultiplier(type),
       bar: getArmorBAR(getNativeArmorName(type)),
     };

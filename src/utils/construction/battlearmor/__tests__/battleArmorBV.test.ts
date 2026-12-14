@@ -31,6 +31,7 @@ import {
   getBAMoveClassMultiplier,
 } from '../battleArmorBV';
 import { buildBattleArmorBVInputFromUnit } from '../battleArmorBVAdapter';
+import { deriveBattleArmorSuitMassFromBlkSource } from '../suitMass';
 import { baseInput } from './battleArmorBV.test.helpers';
 
 describe('getBAArmorBVMultiplier', () => {
@@ -235,19 +236,33 @@ it('matches the pinned Achileus defensive aggregate, independent of weapons', ()
   expect(result.breakdown.offensive).toBe(0);
 });
 
+// MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, TestBattleArmor.java:
+// 72-82,188,465-505,1293-1314. Walk 1 is free for both chassis. The suit
+// carries three jump MP plus six points at 60 kg (ArmorType.java:1661-1681).
+// BattleArmor.java:1200-1206 and EntityWeightClass.java:77 give its separate cap.
 it.each([
-  [0, 400],
-  [1, 750],
-  [2, 1000],
-  [3, 1500],
-  [4, 2000],
+  [0, 400, 515],
+  [1, 750, 535],
+  [2, 1000, 685],
+  [3, 1500, 1035],
+  [4, 2000, 1660],
 ])(
-  'derives tonnageless class %s trooper weight from the Java class limit',
-  (code, kg) => {
+  'keeps the class %s cap of %s kg separate from the %s kg actual suit',
+  (code, limit, kg) => {
     const source = achileus.replace(
       '<weightclass>\n1',
       `<weightclass>\n${code}`,
     );
+    const parsed = new BlkParserService().parse(source);
+    if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+    expect(
+      deriveBattleArmorSuitMassFromBlkSource(parsed.data.document),
+    ).toMatchObject({
+      available: true,
+      classBudgetPerSuitKg: limit,
+      perSuitMassKg: kg,
+      squadTransportTons: 4,
+    });
     expect(load(source).weightPerTrooper).toBe(kg);
     expect(load(source.replace('biped', 'quad')).weightPerTrooper).toBe(kg);
   },

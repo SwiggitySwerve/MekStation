@@ -132,9 +132,14 @@ test('mech adapter names the calculator ammo pools like the Java trace', () => {
   });
 });
 
-test('mech summary retains the existing RISC modifier before final rounding', () => {
-  expect(calculateUnitBV(unit, 'battleaxe-bkx-risc').breakdown).toMatchObject({
+// MegaMek 48fcb2f64, MekBVCalculator.java:476–499.
+test('the installed RISC kit determines the summary modifier before rounding', () => {
+  const equipped = { ...unit, riscHeatSinkOverrideKit: true };
+  expect(calculateUnitBV(equipped, unit.id).breakdown).toMatchObject({
     summaryModifier: 1.01,
+  });
+  expect(calculateUnitBV(unit, 'battleaxe-bkx-risc').breakdown).toMatchObject({
+    summaryModifier: 1,
   });
 });
 

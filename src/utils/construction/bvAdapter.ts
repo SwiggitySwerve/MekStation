@@ -1,6 +1,6 @@
 import {
   isDefinitionForFamily,
-  UNIT_DEFINITION_FAMILIES,
+  getFamilyForUnitType,
 } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   mapBattleArmorDefinitionToState,
@@ -56,6 +56,14 @@ export function calculateUnitBV(source: unknown): number {
   ) {
     const result = calculateBattleValueForUnit(projectNonMechSource(source));
     if (!result) throw new Error(`Unsupported BV unitType: ${source.unitType}`);
+    if (
+      (result.kind === 'dropship' || result.kind === 'capital-ship') &&
+      result.breakdown.calculationScope === 'defensive-only'
+    ) {
+      throw new Error(
+        `Incomplete ${source.unitType} BV: ${result.breakdown.incompleteReasons.join('; ')}`,
+      );
+    }
     return requirePositiveBV(result.breakdown.final, source.unitType);
   }
   // Legacy JSON is checked here before entering the shared mech owner.
@@ -78,8 +86,12 @@ export function calculateUnitBV(source: unknown): number {
     'movement.jump': unitData.movement.jump ?? 0,
     'heatSinks.count': unitData.heatSinks.count,
   })) {
-    if (!Number.isFinite(value))
-      throw new Error(`Invalid required BV fact: ${field}`);
+    if (
+      field === 'tonnage'
+        ? !Number.isFinite(value) || value <= 0
+        : !Number.isSafeInteger(value) || value < 0
+    )
+      throw new Error(`Invalid BattleMech BV input: ${field}`);
   }
   for (const [field, value] of Object.entries({
     'engine.type': unitData.engine.type,
@@ -94,6 +106,7 @@ export function calculateUnitBV(source: unknown): number {
   }
   if (!unitData.armor.allocation)
     throw new Error('Missing required BV fact: armor.allocation');
+  assertMechArmorAllocation(unitData.armor.allocation);
   const input: MechBVInput = {
     ...unitData,
     id: unitData.id ?? 'bv-adapter-unit',
@@ -112,6 +125,29 @@ export function calculateUnitBV(source: unknown): number {
   };
   const bv = calculateMechBV(input, input.id).bv;
   return requirePositiveBV(bv, 'BattleMech', input.id);
+}
+
+/** Reject corrupt location values before the armor sum can ignore them. */
+function assertMechArmorAllocation(allocation: UnitJsonArmorAllocation) {
+  const invalid = 'Invalid BattleMech BV input: armor.allocation';
+  if (
+    typeof allocation !== 'object' ||
+    Array.isArray(allocation) ||
+    !Object.keys(allocation).length
+  )
+    throw new Error(invalid);
+  const validPoints = (points: number) =>
+    Number.isSafeInteger(points) && points >= 0;
+  for (const [location, value] of Object.entries(allocation)) {
+    const valid =
+      typeof value === 'number'
+        ? validPoints(value)
+        : value &&
+          typeof value === 'object' &&
+          validPoints(value.front) &&
+          validPoints(value.rear);
+    if (!valid) throw new Error(`${invalid}.${location}`);
+  }
 }
 
 function hasUnitType(source: unknown): source is { readonly unitType: string } {
@@ -133,16 +169,25 @@ function requirePositiveBV(bv: unknown, unitType: string, id?: string): number {
  * Serialized construction facts must reach their existing family projection.
  */
 function projectNonMechSource(source: { readonly unitType: string }) {
-  const supported = Object.values(UNIT_DEFINITION_FAMILIES).some(
-    ({ unitTypes }) => unitTypes.some((type) => type === source.unitType),
-  );
+  const family = getFamilyForUnitType(source.unitType);
+  // A projected domain unit carries its armor total. A damaged serialized
+  // definition missing the whole armor object must not take that path.
+  const armoredFamily =
+    family === 'vehicles' || family === 'aerospace' || family === 'capital';
+  if (
+    armoredFamily &&
+    (!('armor' in source) || source.armor == null) &&
+    ('schemaVersion' in source || !('totalArmorPoints' in source))
+  ) {
+    throw new Error('Missing required BV fact: armor');
+  }
   const serialized =
     'platoon' in source ||
     ('armor' in source &&
       source.armor !== null &&
       typeof source.armor === 'object' &&
       !Array.isArray(source.armor));
-  if (!supported || !serialized) return source;
+  if (family === undefined || !serialized) return source;
   const unit = UnitContract.parse(source);
   if (isDefinitionForFamily('battlearmor', unit))
     return {
@@ -166,6 +211,19 @@ function projectNonMechSource(source: { readonly unitType: string }) {
     throw new Error('Missing required BV fact: tonnage');
   if (!movement) throw new Error('Missing required BV fact: movement');
   if (!armor) throw new Error('Missing required BV fact: armor');
+  if (family === 'capital' || family === 'aerospace') {
+    if (!armor.byArc || !Object.keys(armor.byArc).length)
+      throw new Error('Missing required BV fact: armor.byArc');
+    if (family === 'capital') {
+      if (!Number.isFinite(tonnage) || tonnage <= 0)
+        throw new Error('Invalid capital BV input: tonnage');
+      if (
+        unit.structuralIntegrity === undefined ||
+        unit.structuralIntegrity < 1
+      )
+        throw new Error('Invalid capital BV input: structuralIntegrity');
+    }
+  }
   return contractUnitToBVUnit({
     ...unit,
     tonnage,

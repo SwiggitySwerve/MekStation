@@ -17,6 +17,7 @@ import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
 import {
   isAmmunitionEquipmentId,
   loadAmmunitionCatalog,
+  savedMiscAmmoId,
 } from '@/utils/construction/equipmentBV/catalogLoader';
 import { normalizeNativeEquipmentName as normalizeCatalogEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBV/resolution';
@@ -542,6 +543,9 @@ export function resolveEquipmentId(
         );
   const routed = resolveTechRoutedEquipment(id, unitTechBase, mode, slots);
   if (routed) return routed;
+  const savedId = savedMiscAmmoId(id);
+  const saved = savedId && getEquipmentLookupService().getById(savedId);
+  if (saved) return { equipmentDef: saved, resolvedId: saved.id };
   const ammo = slots === undefined ? resolveSlotlessAmmo(id) : null;
   if (ammo) return ammo;
   const previous = resolveLegacyEquipmentId(

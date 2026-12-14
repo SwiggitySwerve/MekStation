@@ -76,9 +76,31 @@ validate-bv-magshot.test.ts includes the Morpheus MASS prerequisite.
 
 # Marked weapon identity
 
-The critical-mount owner resolves rear/turret markers to the same catalog
-weapon family consumed by Mech weapon inputs. Match a complete identity;
-medium and ER-medium lasers are distinct. Tech-specific critical counts remain
-on each marked source mount, including one-slot Clan ER large lasers. Explicit
-rear mounts consume their marker before front copies. Pinned MegaMek
-48fcb2f64: MtfFile.java:1015-1023,1062; BVCalculator.java:744-765.
+The [critical-mount resolver](../../../scripts/validate-bv-crit-weapon-mounts.ts)
+matches rear and turret markers by location, weapon family and, on mixed
+designs, the resolved tech base. Each run of marked cells uses that variant's
+slot count. The [loader's catalog routes](../../services/units/unitLoaderService/criticalSlotEquipment.RULES.md#mixed-tech-identity)
+keep `ISImprovedNarc` and `inarc` together while distinguishing an Inner
+Sphere ER medium laser from its Clan counterpart in the same location.
+An explicit registry entry takes precedence over a neighbouring Clan cell.
+The shared prototype launchers `CLRocketLauncher10Prototype` and
+`CLRocketLauncher15Prototype` have one identity each across both tech bases.
+
+The [editor projection](../../services/construction/editableMechProjection.ts)
+retains the source label for reporting and passes the placed mixed-tech
+mount's ID separately to the [BV input builder](mechBV/weaponInputs.ts).
+That ID determines which variant to price and which marker to consume.
+Reserve explicitly rear-facing copies before assigning any remaining markers.
+A rear flag works even with a plain cell name. Some older saves assigned
+cells but defaulted the flag to false. Keep those cells' rear markers until
+the user edits the facing. A saved front choice on an unplaced summary
+clears a rear marker inferred during placement.
+
+MegaMek `48fcb2f64` reads each marked slot in
+`MtfFile.java:1014–1021,1052,1132–1134,1210–1212`. See
+`ISImprovedNarc.java:56–70`, `PrototypeRL10.java:55–56,65,73` and
+`PrototypeRL15.java:55–57,66,74` for the identities and slot counts.
+`MekBVCalculator.java:385–398` and `BVCalculator.java:690–699` exclude arm
+and turret mounts when deciding which side counts at full value.
+The [import and reopen cases](../../services/units/unitLoaderService/__tests__/mechBV.rearMarkerReopen.test.ts)
+check the individual contributions as well as the unit total.

@@ -154,7 +154,9 @@ a zero, so a one-sided zero is an aggregate mismatch, not an invalid row. Their
 relative tolerance is `1e-9 * max(1, |a|, |b|)`
 to accommodate order-dependent Java floating-point sums. Capital defense-only
 results compare defense alone and always count as incomplete. `within1Pct`
-includes exact totals; both signed 1% boundaries are inclusive. `farther` excludes
+includes exact totals and differences strictly below 1%. A difference of exactly
+1% in either direction counts as `farther`. Auxiliary runtime and handler counts
+require the same path and source hash. `farther` excludes
 invalid, unsupported, unjoined and incomplete results, which have separate counts.
 
 Exit zero requires every expected family, complete hash joins, valid figures,
@@ -336,13 +338,15 @@ failing keeps the CLI exit nonzero. It is measurement only: a disagreement or a
 missing local term is a finding for a later PR, never fixed here. Verifier
 quantities and settings are the separate W3 comparison.
 
-Rule per Java term (the reference's key set is the requirement list):
-`exact` when the difference is within the Java exporter's own tolerance
-(1e-9 t absolute, 1e-12 relative); `within1Pct` when it is strictly less than
-1% of the Java term; otherwise `different`. A zero Java term needs a zero local
-value. A term MekStation cannot produce is `missing-local`; a nonfinite local
-value is `nonfinite-local`; a captured local exception is `failed-local`. All
-of these fail the row, so a gap is never a pass. A local-only term is listed
+The Java keys define the required terms. Compare each finished term, group
+and total in integer hundredths of a ton. Sum a group's raw members first.
+Decimal ties round away from zero. Both original numbers remain on the row for
+audit, while `delta` and `relPct` compare the values at decision precision.
+Equal hundredths count as `exact`. A difference strictly below 1% of the
+reference counts as `within1Pct`. All other differences count as `different`,
+including any nonzero result against zero at this precision. An unavailable
+term is `missing-local`, an invalid reading is `nonfinite-local` and a local
+exception is `failed-local`. Each of these fails the row. A local-only term is listed
 under `localOnly` and is informational. `getWeightAllocatedArmor` (patchwork)
 is compared against the local armor term.
 
@@ -350,19 +354,22 @@ Local terms come only from construction owners that already exist and are never
 fabricated; whatever a family cannot produce is absent, with the reason kept on
 the row (`unavailable`):
 
-- BattleMech (MTF): the editor projection (`useUnitCalculations`, shared with
-  validity). Engine, structure, controls (cockpit + gyro), heat sinks, armor
-  and LAM/QuadVee conversion (`getWeightMisc`) map one-to-one. Jump jets are
-  MiscType in Java, so they join the equipment lump below.
-- Tank and SuperHeavyTank (BLK, `VehicleUnitHandler`): the native
-  `computeNativeTankWeight` breakdown. Engine, structure, controls, heat sinks,
-  armor, power amplifiers and carrying space map one-to-one; `getWeightMisc` is
-  turret + secondary turret + lift; total is tonnage minus remaining.
+- BattleMech MTF capture reads the editor projection from `useUnitCalculations`.
+  Engine, structure, controls, heat sinks, armor and LAM or QuadVee conversion
+  are separate from the six installed equipment terms. Jump jets contribute
+  to miscellaneous equipment. The editor also supplies the mounted subtotal,
+  exact sum and verifier-rounded result. See
+  [installed mass](../src/utils/construction/retainedEquipmentWeight.RULES.md#installed-mass-in-the-editor).
+- Combat vehicles use `computeNativeTankWeight` or `computeNativeVTOLWeight`.
+  The adapter combines the two turrets and lift as `getWeightMisc`. It reads
+  the individual equipment terms and the separate `exact` and
+  `verifierRounded` totals from the breakdown. The remaining design budget
+  is a separate local measurement.
 - ProtoMech (BLK) uses `computeProtoWeightBreakdown` once per unit. Engine,
-  structure, controls, armor and cooling map directly. The remaining Java
-  terms, including `getWeightMisc`, form the group compared with the mount sum.
-  An incomplete breakdown reports the unresolved inputs and omits the group
-  and both totals. The known minimum never stands in for a complete mass.
+  structure, controls, armor and cooling map directly. The individual mount
+  terms, including `getWeightMisc`, are compared separately. The complete
+  mount sum provides a subtotal check. An incomplete breakdown reports the
+  unresolved inputs and omits the unavailable subtotal and totals.
 - Battle armor uses deriveBattleArmorSourceMass. Compare the separate
   structure, armor, turret, equipment, weapon, ammunition and rounding
   terms of each trooper. Missing mounts leave the dependent totals unknown.
@@ -378,11 +385,12 @@ the row (`unavailable`):
   TestAdvancedAerospace.java:982-1006 and FixedWingSupport.java:157-200 at
   MegaMek 48fcb2f64.
 
-Where the local code has only one figure for what Java splits, the report
-compares a declared group against the sum of the Java members present in that
-row (`mountedEquipment`: MiscEquip + Weapon + Ammo + the family's remaining
-members), marks the members `grouped:mountedEquipment`, and the group carries the
-verdict. No catalog-category classifier decides the split.
+For a declared group, the comparator sums the reference members and reports
+one group verdict. A subtotal is a separate check on individually measured
+members and never contributes twice. The December 13 stock run compared
+all 128,665 additive terms individually. No term required a group verdict.
+The slot-capacity comparison and the additional raw BattleMech structure
+ceiling probe still have audit-only provenance.
 
 Infantry's Java map is `unsupported`, so those rows fail as
 `reference-unsupported` and are listed under `pendingInputs`. The mode accepts
@@ -418,10 +426,13 @@ only: a disagreement or a missing local value is a finding for a later PR.
 
 `weightExact` (`calculateWeightExact`, t), `weightRounded` (`calculateWeight`, t),
 `weightDesign` (`getWeight`, t), `armorPoints` (`getTotalOArmor`, points) and
-`criticalSlots` (`totalCritSlotCount`, slots). The rule is W1's: exact within
-1e-9 absolute or 1e-12 relative, `within1Pct` only when strictly less than 1% of
-the Java quantity, otherwise `different`; a zero Java quantity needs a zero local
-one. A quantity MekStation cannot produce is `missing-local` with its reason, a
+`criticalSlots` (`totalCritSlotCount`, slots). Apply the W1 hundredth-ton rule
+to the three mass quantities. Points and slots retain the exporter's numeric
+tolerance of 1e-9 absolute or 1e-12 relative. The same raw tolerance checks
+agreement between the two pinned inputs, including mass, before any local
+comparison. For each quantity, a difference must be strictly below 1% of the
+reference to count as `within1Pct`. A zero reference requires a zero result.
+A quantity MekStation cannot produce is `missing-local` with its reason, a
 nonfinite one `nonfinite-local`, a captured exception `failed-local`; all fail
 the row. A Java quantity that is absent, has the wrong unit, is nonfinite or
 carries an exporter `status` is `reference-invalid`, never a zero.
@@ -456,39 +467,22 @@ Local sources, all existing owners:
 
 ### Settings (per cell)
 
-The 22 `TestEntityOption` getters (plus `gameYear`) are constants of the
-verifier class, not facts of a unit, so they are compared once per
-(family, verifierClass) cell, not per row. `ammoTechLevel` varies per unit and
-stays per row: it is `missing-local` on every row because no local owner exports
-the Java compound tech-level integer (VAL-BM-012 compares `rulesLevel` enums).
-`gameYear` is a cell constant until a row differs; then each row of the cell is
-a finding.
+The verifier options and game year are compared once per family and verifier
+class. A change inside a cell is a finding. The ammunition technology level
+is compared per design. All 9,815 values matched in the December 13 run.
+The [integrated comparison](../docs/audits/2026-12-12-mekstation-direction.md#integrated-phase-2-verification)
+records 97 matched settings, 154 accepted as inapplicable and two unresolved.
+An unreviewed candidate or unavailable setting still fails the report.
 
-Each cell result is `matched`, `different`, `missing-local` (with the reason) or
-`inapplicable-candidate`. A candidate is an option no Java call site reads for
-that verifier class, or one gated off by another pinned option; its Java file:line
-evidence is on the result. **Nothing is excluded**: candidates still fail the
-report until the owner accepts them (design D3), and they are listed under
-`settings.inapplicableCandidates` for that decision.
-
-Local values come from existing owners and are never invented:
-
-- Weight ceilings: a sentinel probe of the owner (the real rounding function is
-  called with a discriminating input such as 0.3 t and the observed step is
-  compared with the Java `Ceil`). An owner whose output cannot show the step
-  (the gyro) or that does not exist is `missing-local`.
-- `getIntroYearMargin`: `INTRO_YEAR_MARGIN`, only for the families whose
-  intro-year check uses it (vehicle, aerospace).
-- `getMaxOverweight` and `showOverweightedEntity`: each row's capture runs the
-  real overweight rule (VAL-UNIV-014 for BattleMechs, the handler's common
-  validation for BLK families) at 0, 0.1, 0.25 and 0.3 t over, and the cell uses
-  the observed tolerance. Local tolerance is 0 where a check exists; Java is 0.25
-  for aerospace, capital, BattleArmor and infantry, which is a measured
-  `different` gap, not a validator change. The result carries a count of corpus
-  rows lying in the (0, max] t band (Java exact and rounded weight over design
-  weight); on the pinned corpus that count is 0 for every class.
-- `showUnderweightEntity` and `skip` are `missing-local` with "no local owner;
-  absence cannot be cited": a rule that is absent has no file:line to cite.
+The comparison probes real rounding and validation behavior. At the pinned
+MegaMek revision `48fcb2f64a1b`, the gyro inputs always fall on half-ton
+boundaries (`TestMek.java:249–263`). The fixed-wing support loader cannot
+represent the distinguishing patchwork armor case (`BLKFile.java:484–499`).
+Neither setting counts as a match. The family-specific overweight comparison
+now agrees across the measured cells. Fighters and fixed-wing support use
+different verifier allowances (`TestEntity.java:137–163,1063–1094`,
+`FixedWingSupport.java:131–133` and mm-data `50f7efef0`,
+`UnitVerifierOptions.xml:34–36,84–86,135–137`).
 
 A drift guard fails the report when the reference's settings key set is not the
 pinned 24, a value changes type, an option differs between rows of one cell, a
@@ -542,10 +536,9 @@ If a listed cell becomes consumed (including an enabled formerly suppressed
 gate), `accepted-inapplicable-consumer-drift` fails the report even if its local
 value matches. An unlisted triple remains outside the acceptance.
 
-The census settings counts become 24 matched / 4 different / 68 missing-local /
-0 inapplicable-candidate / 157 accepted-inapplicable. The four differences,
-68 missing-local settings, per-row settings and all missing quantities remain
-findings. This acceptance does not close row 3.4 or change BV, validity, weight,
+The original November census recorded 24 matched / 4 different / 68 missing-local /
+0 inapplicable-candidate / 157 accepted-inapplicable. The December amendment revoked three game-year exclusions once their
+consumers were demonstrated. The original receipt remains historical evidence. This acceptance does not close row 3.4 or change BV, validity, weight,
 source loading, catalog data or persistence.
 
 ## Support-vehicle weight capture (G1)
@@ -567,10 +560,11 @@ owner's `unresolved` inputs verbatim in `local.unresolved`.
 ## Combat VTOL weight capture (G1b)
 
 Combat VTOL sources use `computeNativeVTOLWeight` and the same typed component
-projection and declared equipment group as Tanks. The existing turret, secondary
+projection and mounted subtotal as tanks. The existing turret, secondary
 turret and lift projection is reused without new arithmetic. Only a complete
 breakdown permits capture of the handler's published `unit.totalWeight`.
-The legacy number-only `calculateWeight` API intentionally remains unavailable.
+The public handler returns the measured installed weight for complete designs.
+Unavailable inputs do not establish a computed mass.
 
 An unavailable breakdown retains the owner's canonical incomplete-weight reason
 and captures no total. A handler-rejected VTOL retains its parse diagnostics as

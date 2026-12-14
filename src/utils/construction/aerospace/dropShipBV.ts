@@ -3,6 +3,7 @@ import type { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { calculateAerospaceDefensiveBV } from './aerospaceBVCalculator';
+import { assertLargeAerospaceDefenseInputs } from './aerospaceBVInputGuards';
 import { resolveAerospaceArmorTypeKey } from './aerospaceBVUnitAdapter';
 
 /** Minimal domain shape; both contract locations and capital arc mounts fit. */
@@ -38,12 +39,7 @@ export type IDropShipDefensiveBVBreakdown = ReturnType<
 export function calculateDropShipDefensiveBV(
   unit: IDropShipBVUnit,
 ): IDropShipDefensiveBVBreakdown {
-  if (
-    !Number.isFinite(unit.structuralIntegrity) ||
-    !Number.isFinite(unit.totalArmorPoints)
-  ) {
-    throw new Error('DropShip BV requires finite SI and total armor');
-  }
+  assertLargeAerospaceDefenseInputs('DropShip', unit);
   const defensive = calculateAerospaceDefensiveBV({
     subType: UnitType.DROPSHIP,
     structuralIntegrity: unit.structuralIntegrity,

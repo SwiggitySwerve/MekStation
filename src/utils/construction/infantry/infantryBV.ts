@@ -37,6 +37,7 @@ import {
   infantryDefensiveFactor,
   infantrySpecializationModifier,
 } from './infantryBVFactors';
+import { assertValidInfantryCalculatorBVInputs } from './infantryBVInputGuard';
 import { getInfantryBVWeapon } from './weaponTable';
 
 // =============================================================================
@@ -442,6 +443,8 @@ function infantrySourceWeaponStage(
 export function calculateInfantryBV(
   input: InfantryBVInput,
 ): IInfantryBVBreakdown {
+  const { totalTroopers: troopers } =
+    assertValidInfantryCalculatorBVInputs(input);
   const source = input.sourceOffense;
   const stages = infantryWeaponStages(input);
   const { primaryBV, secondaryBV, armorKitBV, perTrooper } = stages;
@@ -457,7 +460,6 @@ export function calculateInfantryBV(
       ? ANTI_MECH_MULTIPLIER
       : 1.0;
 
-  const troopers = Math.max(0, input.totalTroopers);
   let platoonCore =
     perTrooper * troopers * motiveMultiplier * antiMechMultiplier;
   let sourceCoreWeaponBV: number | undefined;

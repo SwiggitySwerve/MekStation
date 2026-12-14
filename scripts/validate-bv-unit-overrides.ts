@@ -1,10 +1,3 @@
-export const KNOWN_RISC_OVERRIDE_KIT_UNITS = new Set([
-  'battleaxe-bkx-risc',
-  'emperor-emp-6x',
-  'mad-cat-mk-iv-pr-risc',
-  'malice-mal-y-sh-risc',
-]);
-
 export const KNOWN_HD_GYRO_UNITS = new Set([
   'albatross-alb-5u',
   'albatross-alb-5w',

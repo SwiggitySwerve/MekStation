@@ -110,3 +110,80 @@ it('retains the prototype prefix/suffix alias on Excalibur rear mounts', () => {
     true,
   );
 });
+
+// A generic MTF list has two entries of the same family. Match the resolved
+// mount before determining the stronger side (MtfFile.java:1014-1021,1052,
+// MekBVCalculator.java:385-398, BVCalculator.java:690-699 at 48fcb2f64).
+it.each([
+  ['CLERMediumLaser (R)', 'ISERMediumLaser', 108, 'rear'],
+  ['CLERMediumLaser (T)', 'ISERMediumLaser', 108, 'isTurret'],
+  ['ISERMediumLaser (R)', 'CLERMediumLaser', 62, 'rear'],
+  ['ISERMediumLaser (T)', 'CLERMediumLaser', 62, 'isTurret'],
+] as const)('applies %s to its own tech base', (marked, other, bv, flag) => {
+  const weapons = mounted({
+    ...unit,
+    techBase: 'MIXED',
+    equipment: ['er-medium-laser', 'er-medium-laser', 'large-laser'].map(
+      (id) => ({ id, location: 'LEFT_TORSO' }),
+    ),
+    criticalSlots: {
+      LEFT_TORSO: [other, marked, 'ISLargeLaser', 'ISLargeLaser'],
+    },
+  });
+  expect(weapons.map((w) => w.bv).sort((a, b) => a - b)).toEqual([
+    62, 108, 123,
+  ]);
+  expect(weapons.filter((w) => w[flag]).map((w) => w.bv)).toEqual([bv]);
+});
+
+it('keeps a saved Clan turret marker off its IS sibling in the same location', () => {
+  const weapons = mounted({
+    ...unit,
+    techBase: 'MIXED',
+    equipment: ['er-medium-laser', 'clan-er-medium-laser'].map((id) => ({
+      id,
+      location: 'Right Torso',
+    })),
+    criticalSlots: {
+      'Right Torso': ['ER Medium Laser', 'ER Medium Laser (Clan) (T)'],
+    },
+  });
+  expect(weapons.filter((w) => w.isTurret).map((w) => w.name)).toEqual([
+    'clan-er-medium-laser',
+  ]);
+});
+
+// The native cell and the summary id share one catalog record, despite
+// the CL prefix (48fcb2f64, PrototypeRL15.java:55-57,65-67,74).
+it('does not split a shared prototype turret by its native prefix', () => {
+  const weapons = mounted({
+    ...unit,
+    techBase: 'MIXED',
+    equipment: [
+      { id: 'clrocketlauncher15prototype-registry', location: 'RIGHT_TORSO' },
+    ],
+    criticalSlots: {
+      RIGHT_TORSO: Array<string>(2).fill('CLRocketLauncher15Prototype (T)'),
+    },
+  });
+  expect(weapons.map((w) => w.isTurret)).toEqual([true]);
+});
+
+// ISSRT6.java:55-68, CLSRT6.java:62-75 (48fcb2f64). Both have BV 59,
+// so a total cannot verify the turret's identity or the two-slot group.
+it('reserves the two IS SRT cells for one turret beside a Clan launcher', () => {
+  const weapons = mounted({
+    ...unit,
+    techBase: 'MIXED',
+    equipment: ['srt6', 'srt-6-registry'].map((id) => ({
+      id,
+      location: 'RIGHT_TORSO',
+    })),
+    criticalSlots: {
+      RIGHT_TORSO: ['CLSRT6', 'SRT 6 (T)', 'SRT 6 (T)'],
+    },
+  });
+  expect(weapons.filter((w) => w.isTurret).map((w) => w.name)).toEqual([
+    'srt-6-registry',
+  ]);
+});

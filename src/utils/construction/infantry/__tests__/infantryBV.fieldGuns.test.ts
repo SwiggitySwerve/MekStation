@@ -7,6 +7,8 @@ import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandl
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogLoader';
+import { resolveInfantryOffenseSource } from '@/utils/construction/infantry/platoonComposition';
 const parser = new BlkParserService(),
   handler = new InfantryUnitHandler();
 function load(text: string) {
@@ -25,6 +27,20 @@ function calculate(text: string) {
 }
 const source = (mounts: string) =>
   `<UnitType>Infantry</UnitType><Name>Field Gun Platoon</Name><year>3067</year><type>IS Level 2</type><motion_type>Leg</motion_type><squad_size>7</squad_size><squadn>4</squadn><Primary>InfantryAssaultRifle</Primary><Field Guns Equipment>${mounts}</Field Guns Equipment>`;
+it('ignores blank field gun lines and keeps actual unknown names visible', () => {
+  getLoggedUnresolvable().clear();
+  expect(load(source('\n')).bvOffense?.fieldGunEquipment).toEqual([]);
+  expect(calculate(source('\n')).final).toBe(90);
+  expect(
+    resolveInfantryOffenseSource(
+      { 'field guns equipment': ' \r\n  Sniper \r\n\r\nIS Ammo Sniper' },
+      false,
+    ).fieldGunEquipment,
+  ).toEqual(['Sniper', 'IS Ammo Sniper']);
+  expect([...getLoggedUnresolvable()]).toEqual([]);
+  calculate(source('ISUnknownFieldGun9999'));
+  expect(getLoggedUnresolvable().has('ISUnknownFieldGun9999')).toBe(true);
+});
 it('uses actual weapons and ammo before speed without subtracting gun crew', () => {
   const b = calculate(source('Autocannon/5\nIS Ammo AC/5'));
   expect(load(source('Autocannon/5\nIS Ammo AC/5')).fieldGuns).toMatchObject([

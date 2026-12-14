@@ -79,3 +79,39 @@ it('retains independent protection for two separate mounts of the same type', ()
   }).breakdown;
   expect(b?.explosivePenalty).toBe(11);
 });
+
+// MegaMek 48fcb2f64, MekBVCalculator.java:196-198,238-250. An MTF import
+// keeps native slot names, while the editor saves the display name.
+it.each([
+  ['gaussrifleprototype', 'ISGaussRiflePrototype'],
+  ['gaussrifleprototype', 'Prototype Gauss Rifle'],
+  ['isgaussrifleprototype-registry', 'Prototype Gauss Rifle'],
+])('joins the split %s across CASE using %s', (id, slot) => {
+  const result = calculateUnitBV({
+    ...unit,
+    equipment: [{ id, location: 'RIGHT_TORSO' }],
+    criticalSlots: {
+      CENTER_TORSO: [slot],
+      RIGHT_TORSO: ['ISCASE', ...Array<string>(7).fill(slot)],
+    },
+  });
+  expect(result.breakdown?.explosivePenalty).toBe(8);
+});
+
+it('does not join a prototype to a separate ordinary mount', () => {
+  const result = calculateUnitBV({
+    ...unit,
+    equipment: [
+      { id: 'gaussrifleprototype', location: 'RIGHT_TORSO' },
+      { id: 'gauss-rifle', location: 'CENTER_TORSO' },
+    ],
+    criticalSlots: {
+      CENTER_TORSO: Array<string>(7).fill('Gauss Rifle'),
+      RIGHT_TORSO: [
+        'ISCASE',
+        ...Array<string>(8).fill('Prototype Gauss Rifle'),
+      ],
+    },
+  });
+  expect(result.breakdown?.explosivePenalty).toBe(7);
+});
