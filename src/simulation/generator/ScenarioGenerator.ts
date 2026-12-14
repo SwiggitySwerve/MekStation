@@ -26,22 +26,19 @@ import {
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  BiomeType,
-  ScenarioObjectiveType,
-} from '@/types/scenario/ScenarioInterfaces';
+import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import {
   deriveObjectivePlacementConfig,
   placeObjectives,
 } from '@/utils/gameplay/objectives';
-import {
-  type BiomeType as TerrainBiomeType,
-  generateTerrainMap,
-} from '@/utils/gameplay/terrainGenerator';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { WeightedTable } from '../core/WeightedTable';
+import {
+  createGridFromMapPreset,
+  generatePresetTerrainTiles,
+} from '../presetTerrain';
 import { DEFAULT_GENERATION_OPTIONS } from './types';
 
 /**
@@ -76,16 +73,6 @@ export function createDefaultTerrainWeights(): WeightedTable<string> {
   table.add(5, 'rough');
   return table;
 }
-
-const TERRAIN_BIOME_BY_SCENARIO_BIOME: Readonly<
-  Partial<Record<BiomeType, TerrainBiomeType>>
-> = {
-  [BiomeType.Desert]: 'desert',
-  [BiomeType.Volcanic]: 'desert',
-  [BiomeType.Arctic]: 'arctic',
-  [BiomeType.Urban]: 'urban',
-  [BiomeType.Jungle]: 'jungle',
-};
 
 interface UnitRowPlacementContext {
   readonly units: readonly IGameUnit[];
@@ -217,19 +204,17 @@ export class ScenarioGenerator {
     random: SeededRandom,
     config: ISimulationConfig,
   ): IHexGrid {
-    const hexes = new Map<string, IHex>();
-    const presetTerrain = config.mapPreset
-      ? this.generatePresetTerrain(radius, config.mapPreset, config.seed)
-      : null;
+    if (config.mapPreset) {
+      return createGridFromMapPreset(radius, config.mapPreset, config.seed);
+    }
 
+    const hexes = new Map<string, IHex>();
     for (let q = -radius; q <= radius; q++) {
       for (let r = -radius; r <= radius; r++) {
         if (Math.abs(q + r) <= radius) {
           const key = `${q},${r}`;
           const terrain =
-            presetTerrain?.get(key) ??
-            this.terrainWeights.select(() => random.next()) ??
-            'clear';
+            this.terrainWeights.select(() => random.next()) ?? 'clear';
           hexes.set(key, {
             coord: { q, r },
             occupantId: null,
@@ -261,33 +246,13 @@ export class ScenarioGenerator {
     preset: IMapPreset,
     seed: number,
   ): Map<string, string> {
-    const dimension = radius * 2 + 1;
-    const { grid } = generateTerrainMap(preset, {
-      width: dimension,
-      height: dimension,
-      biome: this.toTerrainBiome(preset.biome),
-      seed,
-    });
-
+    const tiles = generatePresetTerrainTiles(radius, preset, seed);
     const terrainByKey = new Map<string, string>();
-    for (const hex of grid) {
-      // Rectangular grid index -> axial coordinate.
-      const q = hex.coordinate.q - radius;
-      const r = hex.coordinate.r - radius;
+    for (const hex of tiles) {
       const type = hex.features[0]?.type ?? TerrainType.Clear;
-      terrainByKey.set(`${q},${r}`, type);
+      terrainByKey.set(`${hex.coordinate.q},${hex.coordinate.r}`, type);
     }
     return terrainByKey;
-  }
-
-  /**
-   * Map a scenario `BiomeType` to the terrain generator's biome vocabulary.
-   * The terrain generator recognises five base biomes; scenario biomes with
-   * no direct base-pass analogue fall back to the closest match. The preset
-   * feature overlay carries the scenario-specific character regardless.
-   */
-  private toTerrainBiome(biome: BiomeType): TerrainBiomeType {
-    return TERRAIN_BIOME_BY_SCENARIO_BIOME[biome] ?? 'temperate';
   }
 
   private generateForce(

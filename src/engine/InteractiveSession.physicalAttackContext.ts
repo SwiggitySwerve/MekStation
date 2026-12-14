@@ -1,8 +1,68 @@
+import type { IUnitGameState, IHexGrid } from '@/types/gameplay';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
+import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+
+import { weaponLocationByIdFromWeapons } from '@/simulation/runner/UnitHydrationState';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
+import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+
+export function buildEnginePhysicalContext({
+  unit,
+  attackerTonnage = 65,
+  pilotingSkill = 5,
+  weapons,
+  grid,
+  target,
+}: {
+  readonly unit: IUnitGameState;
+  readonly attackerTonnage?: number;
+  readonly pilotingSkill?: number;
+  readonly weapons?: readonly IWeaponLocationSource[];
+  readonly grid?: IHexGrid;
+  readonly target?: IUnitGameState;
+}): IPhysicalAttackContext {
+  return withRuntimePhysicalWeaponLocationById(
+    {
+      attackerTonnage,
+      pilotingSkill,
+      hasTSM: unit.hasTSM ?? false,
+      hexesMoved: unit.hexesMovedThisTurn,
+      isUnderwater:
+        grid !== undefined &&
+        (waterDepthAtPosition(grid, unit.position) > 0 ||
+          (target !== undefined &&
+            waterDepthAtPosition(grid, target.position) > 0)),
+      pilotAbilities: unit.abilities,
+      unitQuirks: unit.unitQuirks,
+      ...(target && {
+        elevationDifference: elevationDifferenceBetween(grid, unit, target),
+      }),
+      targetMovementComplete: true,
+    },
+    weapons,
+  );
+}
+
+export function withRuntimePhysicalWeaponLocationById(
+  baseContext: IPhysicalAttackContext,
+  weapons?: readonly IWeaponLocationSource[],
+): IPhysicalAttackContext {
+  if (baseContext.weaponLocationById !== undefined || !weapons?.length) {
+    return baseContext;
+  }
+  const weaponLocationById = weaponLocationByIdFromWeapons(weapons);
+  if (weaponLocationById === undefined) {
+    return baseContext;
+  }
+  return {
+    ...baseContext,
+    weaponLocationById,
+  };
+}
 
 export function buildJumpJetAttackSessionContext(input: {
   readonly attackType: PhysicalAttackType;

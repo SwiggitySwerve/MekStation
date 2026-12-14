@@ -21,6 +21,7 @@ import {
 } from '@/types/gameplay';
 
 import {
+  calculateCombatStats,
   calculateGameOutcome,
   isGameEnded,
   determineWinner,
@@ -128,7 +129,11 @@ function createMockInput(
  * Build a synthetic DamageApplied event. The calculator sums per-side
  * damage from these payloads for the reported damage totals.
  */
-function makeDamageEvent(targetUnitId: string, damage: number): IGameEvent {
+function makeDamageEvent(
+  targetUnitId: string,
+  damage: number,
+  sourceUnitId?: string,
+): IGameEvent {
   return {
     id: `dmg-${targetUnitId}-${damage}`,
     gameId: 'test-game',
@@ -140,6 +145,7 @@ function makeDamageEvent(targetUnitId: string, damage: number): IGameEvent {
     actorId: 'attacker',
     payload: {
       unitId: targetUnitId,
+      sourceUnitId,
       location: 'center_torso',
       damage,
       armorRemaining: 0,
@@ -308,6 +314,29 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.reason).toBe('elimination');
       expect(outcome.playerUnitsSurviving).toBe(0);
       expect(outcome.playerUnitsDestroyed).toBe(0);
+    });
+
+    it('uses the recorded shooter even for intercepted friendly damage and gives no credit to an unknown id', () => {
+      const state = createMockState(
+        [
+          { id: 'p1', destroyed: false },
+          { id: 'ship', destroyed: false },
+        ],
+        [{ id: 'o1', destroyed: false }],
+      );
+      const events = [
+        makeDamageEvent('ship', 5, 'p1'),
+        makeDamageEvent('ship', 9, 'missing'),
+        makeDamageEvent('o1', 3),
+        makeDamageEvent('p1', 1),
+      ];
+      const totals = { playerDamageDealt: 8, opponentDamageDealt: 1 };
+      expect(
+        calculateGameOutcome(
+          createMockInput(state, createMockConfig(), events),
+        ),
+      ).toMatchObject(totals);
+      expect(calculateCombatStats(events, state.units)).toMatchObject(totals);
     });
 
     it('draws at the turn limit when the player leads on damage and survivors', () => {

@@ -1,6 +1,11 @@
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 
+import {
+  resolveWeaponForCriticalSlot,
+  weaponCriticalSlotAliases,
+  type IWeaponCriticalSlotBindingOptions,
+} from './criticalSlotWeaponIdentity';
 import { artemisFcsKindFromNormalizedId } from './UnitHydrationArtemis';
 import {
   normalizeCriticalSlotText,
@@ -51,9 +56,13 @@ export function weaponForCriticalSlot(
   slotText: string,
   sourceLocation: string,
   aiWeapons: readonly IWeapon[],
+  options?: IWeaponCriticalSlotBindingOptions,
 ): IWeapon | undefined {
-  return aiWeapons.find((weapon) =>
-    criticalSlotMatchesWeapon(slotText, weapon, sourceLocation),
+  return resolveWeaponForCriticalSlot(
+    slotText,
+    sourceLocation,
+    aiWeapons,
+    options,
   );
 }
 
@@ -74,7 +83,7 @@ export function equipmentEntryForCriticalSlotWeapon(
   equipmentEntries: readonly IUnitEquipmentEntry[],
 ): IUnitEquipmentEntry | undefined {
   const source = normalizeEquipmentLocation(sourceLocation);
-  const aliases = new Set(weaponAliases(weapon));
+  const aliases = new Set(weaponCriticalSlotAliases(weapon));
   const normalizedSlot = normalizeCriticalSlotText(
     stripCriticalSlotRearMarker(slotText),
   );
@@ -219,52 +228,6 @@ export function linkedWeaponForArtemisFcs(
         linkedIds.has(normalizeEquipmentSignalKey(weapon.id)))
     );
   });
-}
-
-function addAutocannonAlias(aliases: Set<string>, normalized: string): void {
-  const match = normalized.match(/^ac(\d+)$/);
-  if (match) {
-    aliases.add(`autocannon${match[1]}`);
-  }
-}
-
-function weaponAliases(weapon: IWeapon): readonly string[] {
-  const aliases = new Set<string>();
-  const baseId = normalizeCriticalSlotText(runtimeWeaponCatalogId(weapon.id));
-  const name = normalizeCriticalSlotText(weapon.name);
-
-  for (const alias of [baseId, name]) {
-    aliases.add(alias);
-    aliases.add(normalizedWithoutTechPrefix(alias));
-    addAutocannonAlias(aliases, alias);
-  }
-
-  return Array.from(aliases);
-}
-
-function criticalSlotMatchesWeapon(
-  slotText: string,
-  weapon: IWeapon,
-  sourceLocation: string,
-): boolean {
-  const weaponLocation =
-    typeof weapon.location === 'string'
-      ? normalizeEquipmentLocation(weapon.location)
-      : '';
-  if (
-    weaponLocation.length > 0 &&
-    normalizeEquipmentLocation(sourceLocation) !== weaponLocation
-  ) {
-    return false;
-  }
-
-  const normalized = normalizeCriticalSlotText(
-    stripCriticalSlotRearMarker(slotText),
-  );
-  const normalizedWithoutPrefix = normalizedWithoutTechPrefix(normalized);
-  return weaponAliases(weapon).some(
-    (alias) => alias === normalized || alias === normalizedWithoutPrefix,
-  );
 }
 
 function isBlueShieldEquipmentEntry(entry: IUnitEquipmentEntry): boolean {

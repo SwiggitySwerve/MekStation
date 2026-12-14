@@ -9,7 +9,7 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement';
 
-import { MovementType } from '@/types/gameplay';
+import { Facing as FacingEnum, MovementType } from '@/types/gameplay';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { getMaxMP } from '@/utils/gameplay/movement';
@@ -19,12 +19,40 @@ import type { IMove } from '../../ai/types';
 import { getValidMoveCandidates } from '../../ai/MoveAI.movement';
 import { SeededRandom } from '../../core/SeededRandom';
 import { moveCandidatesAtBase } from './moveCandidatesAtBase.test-helpers';
+import {
+  evaluateCorrectedMoveCandidatesOracle,
+  isUnchangedCandidateDomain,
+} from './moveCandidatesCorrectedOracle.test-helpers';
 
 /**
- * The bounded candidate search (one flood at maxMP, then the same unbounded
- * A* per surviving destination) must return exactly the ordered move list of
- * the unbounded search frozen at bc5090609, on seeded boards of every terrain
- * family, for every movement type, motive mode and cost context.
+ * Dual-control equivalence suite for `getValidMoveCandidates`:
+ *
+ * 1. **Unchanged domain (frozen `bc5090609` byte-equality):**
+ *    Stationary, Jump, and standing bipeds (`movementMode: undefined | 'walk'`
+ *    without capability-level terrain/water/height/turn overrides) MUST remain
+ *    byte-identical to untouched frozen `moveCandidatesAtBase`.
+ * 2. **Corrected non-Mech & context domain (independent MegaMek oracle):**
+ *    Every comparison across all 7 board kinds, 6 movement types, 14 motive
+ *    modes, and 10 cost contexts MUST deep-equal the independent
+ *    MegaMek-grounded oracle (`evaluateCorrectedMoveCandidatesOracle`), which
+ *    computes motive mode resolution, capability context merge, R1/R2 step
+ *    guards, and bucket-by-MP turn-aware `(coord, facing)` Dijkstra without
+ *    importing production search/mode/pricing orchestrators.
+ *
+ * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
+ * (`goalPins.megamek` in `config/reference-policy/derivation.json`):
+ * - L2 (Per-motive legality/costs): `Hex.java:677-683`,
+ *   `Terrain.java:404-465`, `Tank.java:780,831-934`,
+ *   `MoveStep.java:650-655,1745,3410`
+ * - L3 (Capability cost context): `MoveStep.java:3414-3465`
+ * - L4 (Turn-aware `(coord, facing)` shortest path): `MovePathFinder.java:55`,
+ *   `ShortestPathFinder.java:100-106`, `MovePathMPCostComparator.java:46-49`,
+ *   `TurnStep.java:76-79`
+ * - R1 (Walk-mode Run/Sprint/Evade Nightwalker & water running):
+ *   `MoveStep.java:3332,4089-4103`, `TWRulesMovement.java:70-83`,
+ *   `SpaCatalog.java:118`
+ * - R2 (Explicit `isFirstStep: false` preserved on step 1):
+ *   `MoveStep.java:938-943,4089-4103`
  *
  * Default run: one board per kind, four origins (centre, corner, edge
  * midpoint, one seeded hex) and every movement type, with motive modes and
@@ -383,6 +411,27 @@ function countOpenDestinationsWithoutMove(
   return count;
 }
 
+function smallGrid(
+  radius: number,
+  overrides: Readonly<Record<string, { terrain?: string; elevation?: number }>>,
+): IHexGrid {
+  const hexes = new Map<string, IHex>();
+  for (let q = -radius; q <= radius; q++) {
+    for (let r = -radius; r <= radius; r++) {
+      if (Math.abs(q + r) > radius) continue;
+      const key = `${q},${r}`;
+      const patch = overrides[key];
+      hexes.set(key, {
+        coord: { q, r },
+        terrain: patch?.terrain ?? 'clear',
+        elevation: patch?.elevation ?? 0,
+        occupantId: q === 0 && r === 0 ? 'mover' : null,
+      });
+    }
+  }
+  return { config: { radius }, hexes };
+}
+
 describe('bounded move candidate search equals the unbounded search at bc5090609', () => {
   afterAll(() => {
     process.stdout.write(
@@ -399,7 +448,7 @@ describe('bounded move candidate search equals the unbounded search at bc5090609
         ] as const,
     ),
   )(
-    '%s boards: ordered candidate lists are deep-equal',
+    '%s boards: ordered candidate lists match frozen baseline on unchanged domains and independent MegaMek oracle on corrected domains',
     (kind, comparisons) => {
       let movesCompared = 0;
       let openDestinationsWithoutMove = 0;
@@ -412,13 +461,14 @@ describe('bounded move candidate search equals the unbounded search at bc5090609
         if (c.movementType !== MovementType.Jump && hasOccupantInReach(c)) {
           tally(kind, 'groundWithOccupantInReach');
         }
-        const expected = moveCandidatesAtBase(
+        const base = moveCandidatesAtBase(
           c.grid,
           c.position,
           c.movementType,
           c.capability,
           c.context,
         );
+        const oracle = evaluateCorrectedMoveCandidatesOracle(c, base);
         const actual = getValidMoveCandidates(
           c.grid,
           c.position,
@@ -426,12 +476,34 @@ describe('bounded move candidate search equals the unbounded search at bc5090609
           c.capability,
           c.context,
         );
-        expect(actual).toStrictEqual(expected);
-        movesCompared += expected.length;
+
+        if (oracle.isUnchangedDomain) {
+          // Strict byte-equality against untouched frozen bc5090609.
+          expect(actual).toStrictEqual(base);
+          expect(oracle.moves).toStrictEqual(base);
+          tally(kind, 'unchangedMatchedBase');
+          if (
+            c.capability.movementMode === 'walk' &&
+            c.movementType !== MovementType.Stationary &&
+            c.movementType !== MovementType.Jump
+          ) {
+            tally(kind, 'walkUnchanged');
+          }
+        } else {
+          tally(kind, 'correctedDomain');
+        }
+
+        // Full ordered candidate list matches independent MegaMek oracle on
+        // every comparison (unchanged and corrected alike).
+        expect(actual).toStrictEqual(oracle.moves);
+        if (oracle.motiveOrContextChanged) tally(kind, 'correctedMotive');
+        if (oracle.turnAwareImproved) tally(kind, 'correctedTurnAware');
+
+        movesCompared += oracle.moves.length;
         if (c.movementType !== MovementType.Jump) {
           openDestinationsWithoutMove += countOpenDestinationsWithoutMove(
             c,
-            expected,
+            oracle.moves,
           );
         }
       }
@@ -454,8 +526,296 @@ describe('bounded move candidate search equals the unbounded search at bc5090609
         'origin:edge',
         'origin:inner',
         'groundWithOccupantInReach',
+        'unchangedMatchedBase',
+        'correctedDomain',
+        'correctedMotive',
+        'correctedTurnAware',
       ].filter((cls) => !row[cls]);
       expect({ kind, missing }).toEqual({ kind, missing: [] });
     },
   );
+});
+
+describe('independent discriminating controls for R1, R2, L2-L4 move candidate rules', () => {
+  it('R1 (MoveStep.java:3332, SpaCatalog.java:118): movementMode="walk" blocks Run/Sprint/Evade under Nightwalker low-light and matches frozen baseline', () => {
+    const grid = smallGrid(2, {});
+    const position: IUnitPosition = {
+      unitId: 'mover',
+      coord: { q: 0, r: 0 },
+      facing: FacingEnum.North,
+      prone: false,
+    };
+    const capability: IMovementCapability = {
+      walkMP: 4,
+      runMP: 6,
+      jumpMP: 0,
+      movementMode: 'walk',
+    };
+    const nightContext: IMovementCostContext = {
+      environmentalConditions: createEnvironmentalConditions({
+        light: 'night',
+      }),
+      pilotAbilities: ['tm_nightwalker'],
+    };
+
+    for (const movementType of [
+      MovementType.Run,
+      MovementType.Sprint,
+      MovementType.Evade,
+    ]) {
+      const comparison: IComparison = {
+        grid,
+        position,
+        movementType,
+        capability,
+        context: nightContext,
+      };
+      expect(isUnchangedCandidateDomain(comparison)).toBe(true);
+      const base = moveCandidatesAtBase(
+        grid,
+        position,
+        movementType,
+        capability,
+        nightContext,
+      );
+      const oracle = evaluateCorrectedMoveCandidatesOracle(comparison, base);
+      const actual = getValidMoveCandidates(
+        grid,
+        position,
+        movementType,
+        capability,
+        nightContext,
+      );
+
+      // Only the 6 in-place facings at origin are legal; all displacing moves
+      // are prohibited by Nightwalker low-light rules.
+      expect(base).toHaveLength(6);
+      expect(oracle.moves).toStrictEqual(base);
+      expect(actual).toStrictEqual(base);
+      expect(
+        actual.every((m) => m.destination.q === 0 && m.destination.r === 0),
+      ).toBe(true);
+    }
+  });
+
+  it('R1 (MoveStep.java:4089-4103, TWRulesMovement.java:70-83): Sprint and Evade block step-2+ water entry for walk, swim, and flotationHull vehicles', () => {
+    const water1 = terrain(['water', 1]);
+    // Origin (0,0) -> (0,-1) clear step 1 -> (0,-2) depth-1 water step 2.
+    const dryThenWaterGrid = smallGrid(2, {
+      '0,-2': { terrain: water1, elevation: -1 },
+    });
+    // All-water lane so biped_swim/quad_swim can enter (0,-1) on step 1,
+    // while step 2 into (0,-2) MUST be blocked on Sprint/Evade.
+    const allWaterGrid = smallGrid(2, {
+      '0,0': { terrain: water1, elevation: -1 },
+      '0,-1': { terrain: water1, elevation: -1 },
+      '0,-2': { terrain: water1, elevation: -1 },
+    });
+    const position: IUnitPosition = {
+      unitId: 'mover',
+      coord: { q: 0, r: 0 },
+      facing: FacingEnum.North,
+      prone: false,
+    };
+
+    const cases: readonly {
+      readonly label: string;
+      readonly grid: IHexGrid;
+      readonly capability: IMovementCapability;
+      readonly context?: IMovementCostContext;
+    }[] = [
+      {
+        label: 'compendium walk mech',
+        grid: dryThenWaterGrid,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 0, movementMode: 'walk' },
+      },
+      {
+        label: 'tracked with flotationHull',
+        grid: dryThenWaterGrid,
+        capability: {
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+          movementMode: 'tracked',
+          movementHeatProfile: 'none',
+          waterCapability: { flotationHull: true },
+        },
+      },
+      {
+        label: 'biped_swim mech',
+        grid: allWaterGrid,
+        capability: {
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+          movementMode: 'biped_swim',
+        },
+      },
+      {
+        label: 'quad_swim mech',
+        grid: allWaterGrid,
+        capability: {
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+          movementMode: 'quad_swim',
+        },
+      },
+    ];
+
+    for (const entry of cases) {
+      for (const movementType of [MovementType.Sprint, MovementType.Evade]) {
+        const comparison: IComparison = {
+          grid: entry.grid,
+          position,
+          movementType,
+          capability: entry.capability,
+          context: entry.context,
+        };
+        const oracle = evaluateCorrectedMoveCandidatesOracle(comparison);
+        const actual = getValidMoveCandidates(
+          entry.grid,
+          position,
+          movementType,
+          entry.capability,
+          entry.context,
+        );
+        expect(
+          oracle.moves.some(
+            (m) => m.destination.q === 0 && m.destination.r === -2,
+          ),
+        ).toBe(false);
+        expect(actual).toStrictEqual(oracle.moves);
+      }
+    }
+  });
+
+  it('L3 (MoveStep.java:3414-3465): capability-level waterCapability, movementTerrainProfile, and unitHeight merge without clobbering explicit caller fields', () => {
+    const water1 = terrain(['water', 1]);
+    const waterLowBridge = terrain(['water', 1], ['bridge', 2]);
+    const position: IUnitPosition = {
+      unitId: 'mover',
+      coord: { q: 0, r: 0 },
+      facing: FacingEnum.North,
+      prone: false,
+    };
+
+    const scenarios: readonly IComparison[] = [
+      {
+        // Fully amphibious tracked vehicle enters water when caller omits waterCapability.
+        grid: smallGrid(2, { '0,-1': { terrain: water1, elevation: -1 } }),
+        position,
+        movementType: MovementType.Walk,
+        capability: {
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+          movementMode: 'tracked',
+          movementHeatProfile: 'none',
+          waterCapability: { fullyAmphibious: true },
+        },
+        context: { pilotAbilities: undefined },
+      },
+      {
+        // Naval vessel blocked by low bridge clearance when capability.unitHeight=2.
+        grid: smallGrid(2, {
+          '0,0': { terrain: water1, elevation: 0 },
+          '0,-1': { terrain: waterLowBridge, elevation: 0 },
+        }),
+        position,
+        movementType: MovementType.Walk,
+        capability: {
+          walkMP: 3,
+          runMP: 5,
+          jumpMP: 0,
+          movementMode: 'naval',
+          movementHeatProfile: 'none',
+          unitHeight: 2,
+        },
+        context: undefined,
+      },
+      {
+        // Explicit caller waterCapability overrides capability default when defined.
+        grid: smallGrid(2, { '0,-1': { terrain: water1, elevation: -1 } }),
+        position,
+        movementType: MovementType.Walk,
+        capability: {
+          walkMP: 4,
+          runMP: 6,
+          jumpMP: 0,
+          movementMode: 'tracked',
+          movementHeatProfile: 'none',
+          waterCapability: { fullyAmphibious: true },
+        },
+        context: { waterCapability: { fullyAmphibious: false } },
+      },
+    ];
+
+    for (const c of scenarios) {
+      expect(isUnchangedCandidateDomain(c)).toBe(false);
+      const oracle = evaluateCorrectedMoveCandidatesOracle(c);
+      const actual = getValidMoveCandidates(
+        c.grid,
+        c.position,
+        c.movementType,
+        c.capability,
+        c.context,
+      );
+      expect(actual).toStrictEqual(oracle.moves);
+    }
+  });
+
+  it('R2 (MoveStep.java:938-943,4089-4103): explicit isFirstStep=false blocks step-1 running water entry for walk and swim motives', () => {
+    const water1 = terrain(['water', 1]);
+    const grid = smallGrid(2, {
+      '0,0': { terrain: water1, elevation: -1 },
+      '0,-1': { terrain: water1, elevation: -1 },
+    });
+    const position: IUnitPosition = {
+      unitId: 'mover',
+      coord: { q: 0, r: 0 },
+      facing: FacingEnum.North,
+      prone: false,
+    };
+    const laterStepContext: IMovementCostContext = {
+      declaredMovementType: MovementType.Run,
+      isFirstStep: false,
+    };
+
+    for (const movementMode of ['walk', 'biped_swim', 'quad_swim'] as const) {
+      const capability: IMovementCapability = {
+        walkMP: 4,
+        runMP: 6,
+        jumpMP: 0,
+        movementMode,
+      };
+      for (const movementType of [
+        MovementType.Run,
+        MovementType.Sprint,
+        MovementType.Evade,
+      ]) {
+        const comparison: IComparison = {
+          grid,
+          position,
+          movementType,
+          capability,
+          context: laterStepContext,
+        };
+        const oracle = evaluateCorrectedMoveCandidatesOracle(comparison);
+        const actual = getValidMoveCandidates(
+          grid,
+          position,
+          movementType,
+          capability,
+          laterStepContext,
+        );
+        expect(
+          oracle.moves.some(
+            (m) => m.destination.q === 0 && m.destination.r === -1,
+          ),
+        ).toBe(false);
+        expect(actual).toStrictEqual(oracle.moves);
+      }
+    }
+  });
 });

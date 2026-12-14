@@ -5,6 +5,10 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import {
+  getUnitLifecycle,
+  getUnitOperability,
+} from '@/utils/gameplay/unitOperability';
 
 import { createGameEvent } from './utils';
 
@@ -14,9 +18,19 @@ function invalidTargetDetails(
   targetId: string,
 ): string | null {
   if (!target) return `Target '${targetId}' does not exist`;
-  if (target.destroyed) return `Target '${targetId}' is destroyed`;
-  if (target.hasRetreated) return `Target '${targetId}' has retreated`;
-  if (target.hasEjected) return `Target '${targetId}' has ejected`;
+  if (!getUnitOperability(target).onField) {
+    const { standing } = getUnitLifecycle(target);
+    if (
+      standing.kind === 'destroyed' ||
+      (standing.kind === 'exited' && standing.destroyed)
+    ) {
+      return `Target '${targetId}' is destroyed`;
+    }
+    if (standing.kind === 'exited') {
+      return `Target '${targetId}' has ${standing.reason}`;
+    }
+    return `Target '${targetId}' is not a live unit`;
+  }
   if (target.side === attacker.side) {
     return `Target '${targetId}' is on the same side as attacker`;
   }

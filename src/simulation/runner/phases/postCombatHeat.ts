@@ -5,6 +5,7 @@ import type {
   IHexGrid,
 } from '@/types/gameplay';
 
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { getHeatStartupShutdownAction } from '@/utils/gameplay/shutdownStartup';
 
 import type { IWeapon } from '../../ai/types';
@@ -54,6 +55,9 @@ export function runHeatPhase(options: {
   } = options;
   let currentState = { ...resetPhaseDamage(state) };
   const emission = createHeatEmissionContext(options);
+  const turnEvents = (options.events ?? state.turnEvents).filter(
+    (event) => event.turn === state.turn && event.gameId === state.gameId,
+  );
 
   for (const unitId of Object.keys(currentState.units)) {
     const unit = currentState.units[unitId];
@@ -65,6 +69,7 @@ export function runHeatPhase(options: {
       manifest: manifestsByUnit?.get(unitId),
       unit,
       unitId,
+      declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
       weaponsByUnit,
       grid,
       environmentalConditions,

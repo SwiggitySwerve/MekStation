@@ -28,6 +28,10 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getSurvivingTroopers as baSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
+import {
+  attackerArcContextFromUnitState,
+  resolveAttackerTorsoFacing,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 const VEHICLE_MOTION_TYPE_BY_GROUND_MOTION: Readonly<
   Record<GroundMotionType, VehicleMotionType>
@@ -44,10 +48,123 @@ const VEHICLE_MOTION_TYPE_BY_GROUND_MOTION: Readonly<
   [GroundMotionType.MAGLEV]: VehicleMotionType.Tracked,
 };
 
+const VEHICLE_MOTION_TYPE_BY_KEY: Readonly<Record<string, VehicleMotionType>> =
+  Object.fromEntries(
+    Object.entries(VEHICLE_MOTION_TYPE_BY_GROUND_MOTION).map(([key, value]) => [
+      key.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      value,
+    ]),
+  );
+
+const FALLBACK_TOKEN_TYPE_BY_UNIT_TYPE_KEY: Readonly<
+  Record<string, Exclude<TokenUnitType, TokenUnitType.Mech>>
+> = {
+  vehicle: TokenUnitType.Vehicle,
+  combatvehicle: TokenUnitType.Vehicle,
+  vtol: TokenUnitType.Vehicle,
+  supportvtol: TokenUnitType.Vehicle,
+  supportvehicle: TokenUnitType.Vehicle,
+  tank: TokenUnitType.Vehicle,
+  supporttank: TokenUnitType.Vehicle,
+  largesupporttank: TokenUnitType.Vehicle,
+  superheavytank: TokenUnitType.Vehicle,
+  largesupportvehicle: TokenUnitType.Vehicle,
+  aerospace: TokenUnitType.Aerospace,
+  aerospacefighter: TokenUnitType.Aerospace,
+  conventionalfighter: TokenUnitType.Aerospace,
+  convfighter: TokenUnitType.Aerospace,
+  fixedwingsupport: TokenUnitType.Aerospace,
+  smallcraft: TokenUnitType.Aerospace,
+  dropship: TokenUnitType.Aerospace,
+  jumpship: TokenUnitType.Aerospace,
+  warship: TokenUnitType.Aerospace,
+  spacestation: TokenUnitType.Aerospace,
+  infantry: TokenUnitType.Infantry,
+  conventionalinfantry: TokenUnitType.Infantry,
+  battlearmor: TokenUnitType.BattleArmor,
+  protomech: TokenUnitType.ProtoMech,
+  protomek: TokenUnitType.ProtoMech,
+};
+
+function normalizeLookupKey(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const normalized = value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 function vehicleMotionTypeFromGroundMotion(
   motionType: GroundMotionType,
 ): VehicleMotionType {
   return VEHICLE_MOTION_TYPE_BY_GROUND_MOTION[motionType];
+}
+
+function fallbackVehicleMotionType(
+  unitTypeKey: string,
+  motionType: string | undefined,
+): VehicleMotionType | undefined {
+  const motionKey = normalizeLookupKey(motionType);
+  if (motionKey && motionKey in VEHICLE_MOTION_TYPE_BY_KEY) {
+    return VEHICLE_MOTION_TYPE_BY_KEY[motionKey];
+  }
+  if (unitTypeKey === 'vtol' || unitTypeKey === 'supportvtol') {
+    return VehicleMotionType.VTOL;
+  }
+  return undefined;
+}
+
+function fallbackTokenWithoutCombatState(
+  base: IUnitTokenBase,
+  state: IUnitGameState,
+  fallbackUnitType: string | undefined,
+): IUnitToken {
+  const unitTypeKey = normalizeLookupKey(state.unitType ?? fallbackUnitType);
+  const tokenType = unitTypeKey
+    ? FALLBACK_TOKEN_TYPE_BY_UNIT_TYPE_KEY[unitTypeKey]
+    : undefined;
+
+  switch (tokenType) {
+    case TokenUnitType.Vehicle: {
+      const vehicleMotionType = fallbackVehicleMotionType(
+        unitTypeKey!,
+        state.motionType,
+      );
+      return {
+        ...base,
+        unitType: TokenUnitType.Vehicle,
+        ...(vehicleMotionType !== undefined ? { vehicleMotionType } : {}),
+      };
+    }
+    case TokenUnitType.Aerospace:
+      // Altitude 0 matches isAirborneGameUnit(unit) === false when combatState is absent.
+      return {
+        ...base,
+        unitType: TokenUnitType.Aerospace,
+        altitude: 0,
+      };
+    case TokenUnitType.Infantry:
+      return {
+        ...base,
+        unitType: TokenUnitType.Infantry,
+        infantryCount: state.destroyed ? 0 : 1,
+        platoonCount: 1,
+      };
+    case TokenUnitType.BattleArmor:
+      return {
+        ...base,
+        unitType: TokenUnitType.BattleArmor,
+        trooperCount: state.destroyed ? 0 : 1,
+      };
+    case TokenUnitType.ProtoMech:
+      return {
+        ...base,
+        unitType: TokenUnitType.ProtoMech,
+        protoCount: state.destroyed ? 0 : 1,
+        isGlider: false,
+        hasMainGun: false,
+      };
+    default:
+      return { ...base, unitType: TokenUnitType.Mech };
+  }
 }
 
 function vehicleAltitudeFromState(
@@ -109,7 +226,11 @@ export interface IUnitStateToTokenFlags {
 export function unitStateToToken(
   unitId: string,
   state: IUnitGameState,
-  unitInfo: { readonly name: string; readonly side: GameSide },
+  unitInfo: {
+    readonly name: string;
+    readonly side: GameSide;
+    readonly unitType?: string;
+  },
   flags: IUnitStateToTokenFlags = {},
   fog: IFogProjection = {},
   isHidden = false,
@@ -124,6 +245,20 @@ export function unitStateToToken(
     .toUpperCase()
     .slice(0, 4);
 
+  // Project effective torso/secondary facing for standing BattleMechs without
+  // mutating chassis `facing` (so token renderers keep body orientation intact
+  // and combat projections resolve torso/arm vs leg arcs from one owner).
+  // Hidden contacts and observed-facing fog snapshots never leak live twist.
+  const normalizedBaseFacing = ((Math.trunc(state.facing) % 6) + 6) % 6;
+  const effectiveTorsoFacing =
+    !isHidden && fog.facing === undefined
+      ? resolveAttackerTorsoFacing(
+          attackerArcContextFromUnitState(unitId, state, {
+            unitType: unitInfo.unitType,
+          }),
+        )
+      : normalizedBaseFacing;
+
   // The shared base used by every variant. Typed as `IUnitTokenBase` so it
   // doesn't carry a `unitType` discriminator yet — each branch tags it below.
   const base: IUnitTokenBase = {
@@ -132,6 +267,9 @@ export function unitStateToToken(
     side: unitInfo.side,
     position: state.position,
     facing: state.facing,
+    ...(effectiveTorsoFacing !== normalizedBaseFacing
+      ? { secondaryFacing: effectiveTorsoFacing }
+      : {}),
     isSelected: flags.isSelected ?? false,
     isValidTarget: flags.isValidTarget ?? false,
     isActiveTarget: flags.isActiveTarget ?? false,
@@ -156,10 +294,7 @@ export function unitStateToToken(
 
   const cs = state.combatState;
   if (cs === undefined) {
-    // Mech / vehicle path — no per-type envelope. Tag as Mech (the safe
-    // default; vehicle-state migration is tracked as a follow-up in PR9
-    // per the Council #1 ruling).
-    return { ...base, unitType: TokenUnitType.Mech };
+    return fallbackTokenWithoutCombatState(base, state, unitInfo.unitType);
   }
 
   switch (cs.kind) {

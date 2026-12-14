@@ -333,11 +333,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'src/__tests__/integration/nonMechRunner.integration.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the SimulationRunner.nativeUnits production follow-up (runner state and log wrapped as a session; state diverges from fold(events))',
-  },
   'src/lib/multiplayer/server/__tests__/coopMissionCreate.test.ts': {
     category: 'production-path',
     reason:
@@ -399,19 +394,13 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
     },
-  'src/simulation/runner/__tests__/weaponAttackToHitModifiers.behavior.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the SimulationRunner.nativeUnits production follow-up (runner state and log wrapped as a session; state diverges from fold(events))',
-    },
 };
 
 /** Today's count per category; each may only go down. */
 export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
   Record<UnownedAppendCategory, number>
 > = {
-  'production-path': 13,
+  'production-path': 11,
   'fixture-fold-equal': 12,
   'fixture-fold-diverges': 48,
 };

@@ -226,16 +226,9 @@ it('rejects invalid runner two-handed Zweihander declarations before damage or m
     twoHandedZweihander: true,
   });
 
-  const declared = events.find(
-    (event) => event.type === GameEventType.PhysicalAttackDeclared,
-  )?.payload as IPhysicalAttackDeclaredPayload;
-  expect(declared).toMatchObject({
-    attackerId: 'player-1',
-    targetId: 'opponent-1',
-    attackType: 'punch',
-    twoHandedZweihander: true,
-    toHitNumber: Infinity,
-  });
+  expect(
+    events.some((event) => event.type === GameEventType.PhysicalAttackDeclared),
+  ).toBe(false);
   expect(resolvedPayload(events)).toMatchObject({
     attackerId: 'player-1',
     targetId: 'opponent-1',

@@ -24,6 +24,7 @@ import {
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { launchMissionFromPage } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import campaignHandler from '@/pages/api/campaigns/[id]';
+import assignedDesignHandler from '@/pages/api/campaigns/[id]/assigned-design';
 import createEncounterHandler from '@/pages/api/encounters';
 import encounterHandler from '@/pages/api/encounters/[id]';
 import launchEncounterHandler from '@/pages/api/encounters/[id]/launch';
@@ -226,6 +227,22 @@ describe('K15 durable mission launch checkpoint', () => {
             return campaignRequest('PUT', JSON.parse(String(init.body)));
           }
           return campaignRequest('GET');
+        }
+        // A stored roster's repair limits come from its assigned copies.
+        const assigned = `/api/campaigns/${encodeURIComponent(id)}/assigned-design?`;
+        if (url.startsWith(assigned)) {
+          const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+            method: 'GET',
+            query: {
+              ...Object.fromEntries(
+                new URLSearchParams(url.slice(assigned.length)),
+              ),
+              id,
+            },
+            headers: init?.headers as Record<string, string>,
+          });
+          await assignedDesignHandler(req, res);
+          return json(res.statusCode, res._getJSONData());
         }
         return catalogFetch(input, init);
       });

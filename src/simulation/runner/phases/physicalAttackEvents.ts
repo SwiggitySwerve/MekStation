@@ -43,6 +43,10 @@ export function emitPhysicalAttackDeclaredEvent(options: {
     turn,
     twoHandedZweihander,
   } = options;
+  // resolvePhysicalAttack uses Infinity for a refused attempt. Only the
+  // resolution can encode this sentinel (JSON null) and the refusal reason.
+  // A declaration would also put the attacker into Planning during playback.
+  if (toHitNumber === Infinity) return;
   events.push(
     createGameEvent(
       gameId,

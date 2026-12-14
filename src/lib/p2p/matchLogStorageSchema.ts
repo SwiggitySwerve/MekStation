@@ -1,3 +1,4 @@
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 export const MATCH_LOG_DB_NAME = 'mekstation-match-log';
@@ -27,6 +28,7 @@ export interface IMatchEventRecord {
 }
 
 export interface IMatchMetadataRecord {
+  readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
   readonly matchId: string;
   readonly hostPeerId: string | null;
   readonly guestPeerId: string | null;
@@ -35,6 +37,7 @@ export interface IMatchMetadataRecord {
 }
 
 export interface IMatchMetadataUpsert {
+  readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
   readonly matchId: string;
   readonly hostPeerId?: string | null;
   readonly guestPeerId?: string | null;

@@ -50,6 +50,8 @@ export type IAttackPreResolution =
 
 export interface IPrepareAttackContextInput {
   readonly attackerId: string;
+  readonly attackingUnitIds?: ReadonlySet<string>;
+  readonly losContext?: import('@/utils/gameplay/lineOfSight.occupied').IOccupiedLineOfSightContext;
   readonly weaponIds: readonly string[];
   readonly targetId: string;
   readonly gameState: IGameState;
@@ -127,6 +129,8 @@ export function prepareAttackContext(
 ): IAttackPreResolution {
   const {
     attackerId,
+    attackingUnitIds,
+    losContext,
     weaponIds,
     targetId,
     gameState,
@@ -144,6 +148,8 @@ export function prepareAttackContext(
   for (const weaponId of weaponIds) {
     const result = computeIndirectFireContext({
       attackerId,
+      attackingUnitIds,
+      losContext,
       weaponId,
       targetHex,
       gameState,

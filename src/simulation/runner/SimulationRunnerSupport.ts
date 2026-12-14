@@ -1,21 +1,27 @@
 import {
   Facing,
   GameSide,
-  IHex,
   IHexCoordinate,
   IHexGrid,
+  IHexTerrain,
   IMovementCapability,
   IUnitGameState,
   LockState,
   MovementType,
-  RangeBracket,
 } from '@/types/gameplay';
-import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
-import { getTorsoTwistFromSecondaryFacing } from '@/utils/gameplay/firingArc';
+import {
+  createMinimalGrid,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 
 import type { IAIUnitState, IWeapon } from '../ai/types';
+import type { ISimulationConfig } from '../core/types';
 
-import { selectedAmmoWeaponType } from './phases/weaponAttackFiringModes';
+import { projectAIUnit } from '../ai/AIUnitProjection';
+import { createGridFromMapPreset } from '../presetTerrain';
+
+export { applyDestroyedArtemisFcsToWeapons } from '../ai/AIUnitProjection';
+export { createMinimalGrid };
 import {
   MEDIUM_LASER_DAMAGE,
   MEDIUM_LASER_HEAT,
@@ -28,42 +34,29 @@ import {
   BASE_HEAT_SINKS,
 } from './SimulationRunnerConstants';
 
-export function getRangeBracket(
-  distance: number,
-  shortRange: number,
-  mediumRange: number,
-  longRange: number,
-  extremeRange?: number,
-): RangeBracket {
-  if (distance <= shortRange) return RangeBracket.Short;
-  if (distance <= mediumRange) return RangeBracket.Medium;
-  if (distance <= longRange) return RangeBracket.Long;
-  if (extremeRange !== undefined && distance <= extremeRange) {
-    return RangeBracket.Extreme;
+export { rangeBracketForLimits as getRangeBracket } from '@/utils/gameplay/range';
+
+export function createRunnerBoard(
+  config: Pick<ISimulationConfig, 'mapRadius' | 'mapPreset' | 'seed'>,
+): {
+  readonly grid: IHexGrid;
+  readonly seededHexTerrain: readonly IHexTerrain[] | undefined;
+} {
+  if (!config.mapPreset) {
+    return {
+      grid: createMinimalGrid(config.mapRadius),
+      seededHexTerrain: undefined,
+    };
   }
-  return RangeBracket.OutOfRange;
-}
-
-export function createMinimalGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) <= radius) {
-        const key = `${q},${r}`;
-        hexes.set(key, {
-          coord: { q, r },
-          occupantId: null,
-          terrain: 'clear',
-          elevation: 0,
-        });
-      }
-    }
-  }
-
+  const grid = createGridFromMapPreset(
+    config.mapRadius,
+    config.mapPreset,
+    config.seed,
+  );
+  const hexTerrain = seedHexTerrainFromGrid(grid);
   return {
-    config: { radius },
-    hexes,
+    grid,
+    seededHexTerrain: hexTerrain.length > 0 ? hexTerrain : undefined,
   };
 }
 
@@ -137,98 +130,6 @@ export function createMinimalUnitState(
   };
 }
 
-export function applyDestroyedWeaponCriticalsToWeapons(
-  unit: IUnitGameState,
-  weapons: readonly IWeapon[],
-): readonly IWeapon[] {
-  const destroyedWeapons = new Set(
-    unit.componentDamage?.weaponsDestroyed ?? [],
-  );
-  if (destroyedWeapons.size === 0) {
-    return weapons;
-  }
-
-  return weapons.map((weapon) =>
-    destroyedWeapons.has(weapon.id) || destroyedWeapons.has(weapon.name)
-      ? { ...weapon, destroyed: true }
-      : weapon,
-  );
-}
-
-function normalizeMountedLocation(value: string | undefined): string {
-  return value?.toLowerCase().replace(/[^a-z0-9]+/g, '') ?? '';
-}
-
-function stripDestroyedArtemisGuidance(
-  weapon: IWeapon,
-  destroyedKinds: ReadonlySet<string>,
-): IWeapon {
-  let next = weapon;
-
-  if (destroyedKinds.has('artemis_iv') && next.hasArtemisIV !== undefined) {
-    const { hasArtemisIV: _removed, ...rest } = next;
-    next = rest;
-  }
-  if (
-    destroyedKinds.has('prototype_artemis_iv') &&
-    next.hasPrototypeArtemisIV !== undefined
-  ) {
-    const { hasPrototypeArtemisIV: _removed, ...rest } = next;
-    next = rest;
-  }
-  if (destroyedKinds.has('artemis_v') && next.hasArtemisV !== undefined) {
-    const { hasArtemisV: _removed, ...rest } = next;
-    next = rest;
-  }
-
-  return next;
-}
-
-export function applyDestroyedArtemisFcsToWeapons(
-  unit: IUnitGameState,
-  weapons: readonly IWeapon[],
-): readonly IWeapon[] {
-  const destroyedFcs = unit.destroyedArtemisFcs ?? [];
-  if (destroyedFcs.length === 0) {
-    return weapons;
-  }
-
-  return weapons.map((weapon) => {
-    const linkedDestroyedKinds = new Set(
-      destroyedFcs
-        .filter(
-          (entry) =>
-            entry.linkedWeaponId !== undefined &&
-            (entry.linkedWeaponId === weapon.id ||
-              entry.linkedWeaponId === weapon.name),
-        )
-        .map((entry) => entry.kind),
-    );
-    if (linkedDestroyedKinds.size > 0) {
-      return stripDestroyedArtemisGuidance(weapon, linkedDestroyedKinds);
-    }
-
-    const weaponLocation = normalizeMountedLocation(weapon.location);
-    if (!weaponLocation) {
-      return weapon;
-    }
-
-    const destroyedKinds = new Set(
-      destroyedFcs
-        .filter(
-          (entry) =>
-            entry.linkedWeaponId === undefined &&
-            normalizeMountedLocation(entry.location) === weaponLocation,
-        )
-        .map((entry) => entry.kind),
-    );
-
-    return destroyedKinds.size > 0
-      ? stripDestroyedArtemisGuidance(weapon, destroyedKinds)
-      : weapon;
-  });
-}
-
 /**
  * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons`
  * is provided (Phase 1 of `add-combat-fidelity-suite` — catalog hydration),
@@ -249,37 +150,9 @@ export function toAIUnitState(
     hydratedWeapons && hydratedWeapons.length > 0
       ? hydratedWeapons
       : [createMinimalWeapon(`${unit.id}-weapon-1`)];
-  const torsoTwist =
-    unit.torsoTwist ??
-    getTorsoTwistFromSecondaryFacing(unit.facing, unit.secondaryFacing);
-
   return {
-    unitId: unit.id,
-    position: unit.position,
-    facing: unit.facing,
-    ...(torsoTwist !== undefined ? { torsoTwist } : {}),
-    heat: unit.heat,
-    weapons: applyDestroyedArtemisFcsToWeapons(
-      unit,
-      applyDestroyedWeaponCriticalsToWeapons(unit, weapons),
-    ),
-    ammo:
-      unit.ammoState && Object.keys(unit.ammoState).length > 0
-        ? ammoFromWeapons(weapons, unit.ammoState, selectedAmmoWeaponType)
-        : {},
-    destroyed:
-      unit.destroyed || unit.hasRetreated === true || unit.hasEjected === true,
-    // Phase 1 of `add-encounter-swarm-harness`: read real pilot skills from
-    // IUnitGameState so randomized pilot generation is meaningful. Defaults
-    // remain as fallback for synthetic-unit construction paths that do not
-    // populate skills (e.g. fixture builders in older tests).
-    gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
+    ...projectAIUnit(unit, weapons, unit.gunnery ?? DEFAULT_GUNNERY, {}),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
-    movementType: unit.movementThisTurn,
-    hexesMoved: unit.hexesMovedThisTurn,
-    prone: unit.prone ?? false,
-    unitType: unit.unitType,
-    abilities: unit.abilities,
   };
 }
 

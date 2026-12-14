@@ -20,10 +20,8 @@ import {
 } from './CompendiumAdapter.fields';
 import {
   isMekUnitType,
-  isQuadMekStandUpUnitType,
   isTripodMekUnitType,
-  isTripodUnitData,
-  normalizedUnitTypeKeys,
+  mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
 
 const NO_MOVEMENT_HEAT_UNIT_TYPES = new Set([
@@ -231,12 +229,12 @@ export function standUpCapabilityFromUnitData(
     standUpLegProfileFromSource(source) ??
     standUpLegProfileFromSource(movement) ??
     standUpLegProfileFromSource(unitData);
-  const unitTypeKeys = normalizedUnitTypeKeys(unitData);
+  const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
   const standUpLegProfile =
     explicitStandUpLegProfile ??
-    (unitTypeKeys.some(isQuadMekStandUpUnitType)
+    (chassisIdentity === 'quad'
       ? 'quad'
-      : isTripodUnitData(unitData)
+      : chassisIdentity === 'tripod'
         ? 'tripod'
         : undefined);
 

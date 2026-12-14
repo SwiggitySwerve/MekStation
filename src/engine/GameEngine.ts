@@ -3,7 +3,6 @@
  * Orchestrates battles with auto-resolve and interactive modes.
  */
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import {
@@ -22,37 +21,42 @@ import {
   type IGameUnit,
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  type IHexGrid,
-  type IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
-import { type D6Roller, type DiceRoller } from '@/utils/gameplay/diceTypes';
+import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
   startGame,
   advancePhase,
   rollInitiative,
-  resolveAllAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
   endGame,
 } from '@/utils/gameplay/gameSession';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
 
-import { createMinimalGrid, toMovementCapability } from './GameEngine.helpers';
+import {
+  createMinimalGrid,
+  seedHexTerrainFromGrid,
+} from './GameEngine.helpers';
 import {
   runMovementPhase,
   runAttackPhase,
   runPhysicalAttackPhase,
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
-import { gameUnitsWithAdaptedCombatSeeds } from './InteractiveSession.setup';
+import {
+  buildInteractiveSessionGameConfig,
+  buildInteractiveSessionUnitMaps,
+  gameUnitsWithAdaptedCombatSeeds,
+} from './InteractiveSession.setup';
+import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 
 export { InteractiveSession };
 
@@ -102,15 +106,19 @@ export class GameEngine {
   private readonly random: SeededRandom;
   private readonly grid: IHexGrid;
   private readonly optionalRules: readonly string[];
+  private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
   constructor(config: IGameEngineConfig = {}) {
     this.mapRadius = config.mapRadius ?? config.grid?.config.radius ?? 7;
     this.turnLimit = config.turnLimit ?? 30;
-    this.victoryConditions = config.victoryConditions ?? ['elimination'];
+    this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
     this.seed = config.seed ?? Date.now();
     this.random = new SeededRandom(this.seed);
     this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
-    this.optionalRules = config.optionalRules ?? [];
+    this.optionalRules = [...(config.optionalRules ?? [])];
+    if (config.environmentalConditions !== undefined) {
+      this.environmentalConditions = { ...config.environmentalConditions };
+    }
   }
 
   /**
@@ -125,36 +133,23 @@ export class GameEngine {
   ): IGameSession {
     const autoResolveTurnLimit =
       this.turnLimit > 0 ? this.turnLimit : MAX_TURNS;
-    const weaponsByUnit = new Map<string, readonly IWeapon[]>();
-    const movementByUnit = new Map<string, IMovementCapability>();
-    const gunneryByUnit = new Map<string, number>();
-    // Per `wire-bot-ai-helpers-and-capstone`: piloting needed by
-    // `runPhysicalAttackPhase` for to-hit calculation.
-    const pilotingByUnit = new Map<string, number>();
-
-    for (const u of [...playerUnits, ...opponentUnits]) {
-      weaponsByUnit.set(u.id, u.weapons);
-      movementByUnit.set(u.id, toMovementCapability(u));
-    }
-    for (const gu of gameUnits) {
-      gunneryByUnit.set(gu.id, gu.gunnery);
-      pilotingByUnit.set(gu.id, gu.piloting);
-    }
-
-    const gameConfig: IGameConfig = {
-      mapRadius: this.mapRadius,
-      turnLimit: autoResolveTurnLimit,
-      victoryConditions: [...this.victoryConditions],
-      optionalRules: [...this.optionalRules],
-      encounterId: linkage.encounterId ?? null,
-      campaignId: linkage.campaignId ?? null,
-      contractId: linkage.contractId ?? null,
-      scenarioId: linkage.scenarioId ?? null,
-      // Per `add-sp-combat-determinism` design D3: persist the engine's
-      // resolved seed so a session recovered from this config can
-      // re-seed its dice + AI random deterministically (D4).
-      seed: this.seed,
-    };
+    const grid = copySessionGrid(this.grid);
+    const {
+      weaponsByUnit,
+      movementByUnit,
+      gunneryByUnit,
+      pilotingByUnit,
+      tonnageByUnit,
+    } = buildInteractiveSessionUnitMaps(playerUnits, opponentUnits, gameUnits);
+    const gameConfig = buildInteractiveSessionGameConfig(
+      this.mapRadius,
+      autoResolveTurnLimit,
+      linkage,
+      this.optionalRules,
+      this.victoryConditions,
+      this.seed,
+      this.environmentalConditions,
+    );
 
     // Same combat-seed splice as the interactive constructor — without it,
     // auto-resolved battles ran every BattleMech at 0 armor / 0 structure
@@ -162,7 +157,11 @@ export class GameEngine {
     let session = createGameSession(
       gameConfig,
       gameUnitsWithAdaptedCombatSeeds(gameUnits, playerUnits, opponentUnits),
-      { encounterMeta: linkage.encounterMeta, quickMeta: linkage.quickMeta },
+      {
+        encounterMeta: linkage.encounterMeta,
+        quickMeta: linkage.quickMeta,
+        hexTerrain: seedHexTerrainFromGrid(grid),
+      },
     );
     session = startGame(session, GameSide.Player);
 
@@ -175,30 +174,21 @@ export class GameEngine {
     // fall back to `Math.random()` and the same seed produces different
     // aggregate outcomes across runs.
     const d6Roller: D6Roller = () => this.random.nextInt(6) + 1;
-    const diceRoller: DiceRoller = () => {
-      const die1 = d6Roller();
-      const die2 = d6Roller();
-      const total = die1 + die2;
-      return {
-        dice: [die1, die2] as const,
-        total,
-        isSnakeEyes: total === 2,
-        isBoxcars: total === 12,
-      };
-    };
+    const diceRoller = diceRollerFromD6(d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
-      session = rollSessionStuckRecovery(session, this.grid, d6Roller);
+      session = rollSessionStuckRecovery(session, grid, d6Roller);
 
       session = runMovementPhase(
         session,
-        this.grid,
+        grid,
         botPlayer,
         weaponsByUnit,
         movementByUnit,
         gunneryByUnit,
+        d6Roller,
       );
       session = advancePhase(session);
 
@@ -207,10 +197,15 @@ export class GameEngine {
         botPlayer,
         weaponsByUnit,
         gunneryByUnit,
-        this.grid,
+        grid,
         this.optionalRules,
       );
-      session = resolveAllAttacks(session, diceRoller);
+      session = resolveWeaponPhaseAttacks(
+        session,
+        diceRoller,
+        weaponsByUnit,
+        grid,
+      );
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
@@ -220,12 +215,12 @@ export class GameEngine {
         weaponsByUnit,
         gunneryByUnit,
         pilotingByUnit,
+        tonnageByUnit,
         d6Roller,
-        grid: this.grid,
+        grid,
       });
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
-      const grid = this.grid;
       session = resolveHeatPhase(session, diceRoller, {
         getWaterDepth: (unitId, position) => {
           const unit = session.currentState.units[unitId];
@@ -283,7 +278,7 @@ export class GameEngine {
       this.mapRadius,
       this.turnLimit,
       this.random,
-      this.grid,
+      copySessionGrid(this.grid),
       playerUnits,
       opponentUnits,
       gameUnits,
@@ -292,6 +287,7 @@ export class GameEngine {
       this.optionalRules,
       this.victoryConditions,
       this.seed,
+      this.environmentalConditions,
     );
   }
 

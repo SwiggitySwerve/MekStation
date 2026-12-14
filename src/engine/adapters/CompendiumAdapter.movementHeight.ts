@@ -16,8 +16,9 @@ import {
   isConventionalInfantryUnitType,
   isDropshipUnitType,
   isLamUnitType,
+  isLargeTankUnitType,
   isMekUnitType,
-  isQuadVeeUnitType,
+  isQuadVeeUnitData,
   isSmallCraftUnitType,
   isSuperHeavyRepresentedUnit,
   isSuperHeavyVtolRepresentedUnit,
@@ -135,7 +136,7 @@ export function movementUnitHeightProfileFromUnitData(
   if (unitTypeKeys.some(isLamUnitType)) {
     return { kind: 'lam', standingHeight: standingMekHeight(unitData) };
   }
-  if (unitTypeKeys.some(isQuadVeeUnitType)) {
+  if (isQuadVeeUnitData(unitData)) {
     return { kind: 'quadvee', standingHeight: standingMekHeight(unitData) };
   }
 
@@ -162,7 +163,7 @@ function convertibleUnitHeightFromUnitData(
     const mode = lamConversionModeFromUnitData(unitData);
     return mode === 'mek' ? standingMekHeight(unitData) : 0;
   }
-  if (unitTypeKeys.some(isQuadVeeUnitType)) {
+  if (isQuadVeeUnitData(unitData)) {
     const mode = quadVeeConversionModeFromUnitData(unitData);
     return mode === 'vehicle' ? 0 : standingMekHeight(unitData);
   }
@@ -335,10 +336,7 @@ function isSuperHeavyTankUnit(
   unitData: Record<string, unknown>,
   unitTypeKeys: readonly string[],
 ): boolean {
-  if (
-    unitTypeKeys.includes('superheavytank') ||
-    unitTypeKeys.includes('largesupporttank')
-  ) {
+  if (unitTypeKeys.some(isLargeTankUnitType)) {
     return true;
   }
 

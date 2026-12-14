@@ -4,6 +4,7 @@ import {
   IGameState,
   PSRTrigger,
 } from '@/types/gameplay';
+import { buildUnitFellPayload } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
 import {
   resolveDfaMissFallDamage,
   resolveDfaMissFallPilotDamageAvoidance,
@@ -84,7 +85,7 @@ export function applyDfaMissFallEffects(
       GameEventType.UnitFell,
       currentState.turn,
       GamePhase.PhysicalAttack,
-      {
+      buildUnitFellPayload({
         unitId: options.unitId,
         fallDamage: dfaMissFall.fallDamage,
         newFacing: dfaMissFall.newFacing,
@@ -92,7 +93,7 @@ export function applyDfaMissFallEffects(
         location: 'dfa_miss',
         reason: 'Missed DFA',
         reasonCode: PSRTrigger.DFAMiss,
-      },
+      }),
       options.unitId,
     ),
   );

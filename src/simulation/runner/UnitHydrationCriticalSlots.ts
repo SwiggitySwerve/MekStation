@@ -16,11 +16,18 @@ import type { IWeapon } from '../ai/types';
 import type { AmmoLookup, IUnitEquipmentEntry } from './UnitHydrationTypes';
 
 import {
+  bindCriticalSlotWeaponsForLocation,
+  type ICriticalSlotWeaponBinding,
+} from './criticalSlotWeaponIdentity';
+import {
   ammoBinIdForCriticalSlot,
   ammoStatsForCriticalSlot,
   defaultCatalogAmmoLookup,
 } from './UnitHydrationAmmo';
-import { classifyCriticalSlotComponent } from './UnitHydrationCriticalSlotClassification';
+import {
+  classifyCriticalSlotComponent,
+  isNonWeaponCriticalSlot,
+} from './UnitHydrationCriticalSlotClassification';
 import {
   criticalSlotsFromFullUnit,
   equipmentEntriesFromFullUnit,
@@ -47,12 +54,14 @@ function criticalSlotEntryFromText(
   aiWeapons: readonly IWeapon[],
   ammoLookup: AmmoLookup,
   equipmentEntries: readonly IUnitEquipmentEntry[] = [],
+  weaponBinding?: ICriticalSlotWeaponBinding | null,
 ): ICriticalSlotEntry {
   const classification = classifyCriticalSlotComponent(
     slotText,
     sourceLocation,
     aiWeapons,
     equipmentEntries,
+    weaponBinding !== undefined ? { weaponBinding } : undefined,
   );
   const ammo =
     classification.componentType === 'ammo'
@@ -137,6 +146,22 @@ function structuralBaseFromFullUnit(
 }
 
 /**
+ * Pinned MegaMek (`Mek.java:7167-7169`, `Mek.java:3490-3492`): BattleMechs over
+ * 100 tons are SuperHeavy and halve weapon critical slots rounding up.
+ */
+function isSuperHeavyMechFullUnit(fullUnit: IFullUnit): boolean | undefined {
+  const raw = fullUnit as { tonnage?: unknown; unitType?: unknown };
+  const unitType = typeof raw.unitType === 'string' ? raw.unitType : '';
+  if (/proto/i.test(unitType) || (unitType && !/mech/i.test(unitType))) {
+    return false;
+  }
+  if (typeof raw.tonnage !== 'number' || !Number.isFinite(raw.tonnage)) {
+    return undefined;
+  }
+  return raw.tonnage > 100;
+}
+
+/**
  * Canonical layouts list every fixed slot and stay authoritative. Saved custom
  * units persist only player-placed equipment, so a layout naming no engine
  * slot is laid over the engine-aware base, not the XL-shaped legacy default
@@ -153,6 +178,7 @@ export function hydrateCriticalSlotManifestFromFullUnit(
   const equipmentEntries = equipmentEntriesFromFullUnit(fullUnit);
   const structuralBase = structuralBaseFromFullUnit(fullUnit);
   const baseManifest = structuralBase ?? buildCriticalSlotManifest();
+  const isSuperHeavy = isSuperHeavyMechFullUnit(fullUnit);
   const customSlots: Record<string, readonly ICriticalSlotEntry[]> = {};
   const sourceEntriesByLocation: Record<string, readonly ICriticalSlotEntry[]> =
     {};
@@ -161,6 +187,16 @@ export function hydrateCriticalSlotManifestFromFullUnit(
     const runnerLocation =
       runnerCriticalLocationFromCatalogLocation(sourceLocation);
     if (runnerLocation === undefined) continue;
+
+    const weaponBindings = bindCriticalSlotWeaponsForLocation(
+      sourceSlots,
+      sourceLocation,
+      aiWeapons,
+      {
+        ...(isSuperHeavy !== undefined ? { isSuperHeavy } : {}),
+        isExcludedSlot: isNonWeaponCriticalSlot,
+      },
+    );
 
     const sourceEntries = sourceSlots
       .map((slotText, slotIndex) =>
@@ -172,6 +208,7 @@ export function hydrateCriticalSlotManifestFromFullUnit(
               aiWeapons,
               ammoLookup,
               equipmentEntries,
+              weaponBindings.get(slotIndex) ?? null,
             )
           : null,
       )

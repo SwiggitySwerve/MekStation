@@ -85,11 +85,11 @@ export function runAttackPhase(options: {
 
   const getOrSeedManifest = createWeaponAttackManifestResolver(manifestsByUnit);
   const d6Roller = createD6Roller(random);
-  const allAIUnits = Object.values(currentState.units).map((unit) =>
-    toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
-  );
 
   for (const unitId of Object.keys(currentState.units)) {
+    const allAIUnits = Object.values(currentState.units).map((unit) =>
+      toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
+    );
     currentState = runWeaponAttackForUnit({
       currentState,
       unitId,

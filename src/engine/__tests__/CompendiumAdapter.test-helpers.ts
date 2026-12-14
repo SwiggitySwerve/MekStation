@@ -11,6 +11,7 @@ import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter
 import { resolveWeaponHit } from '@/utils/gameplay/gameSessionAttackResolution.hit';
 import { deriveState } from '@/utils/gameplay/gameState';
 
+import { movementOnlyUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -874,14 +875,24 @@ describe('CompendiumAdapter', () => {
     ] as const)(
       'should derive represented %s aerospace entity height',
       (unitType, overrides, height) => {
-        const result = adaptUnitFromData({
-          ...(unitType === 'Small Craft' || unitType === 'SmallCraft'
-            ? aerospaceFixture(3)
-            : createAtlasData()),
+        const data = {
+          ...(unitType === 'DropShip'
+            ? createAtlasData()
+            : aerospaceFixture(3)),
           unitType,
           motionType: 'Tracked',
           ...(overrides ?? {}),
-        } as unknown as IFullUnit);
+        } as unknown as IFullUnit;
+        // DropShip height is known independently of full combat support.
+        if (unitType === 'DropShip') {
+          expect(() => adaptUnitFromData(data)).toThrow(
+            /unsupported combat unit family/i,
+          );
+        }
+        const result =
+          unitType === 'DropShip'
+            ? movementOnlyUnit(data)
+            : adaptUnitFromData(data);
 
         expect(result.unitHeight).toBe(height);
         expect(toMovementCapability(result).unitHeight).toBe(height);

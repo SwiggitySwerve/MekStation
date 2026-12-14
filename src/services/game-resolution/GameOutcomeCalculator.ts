@@ -106,8 +106,8 @@ function isSideEliminated(state: IGameState, side: GameSide): boolean {
 }
 
 /**
- * Sum total damage dealt by each side from `DamageApplied` events. Damage
- * is attributed to the opposite side of the unit that received it.
+ * A recorded source can be on the same side as intercepted cover.
+ * Older events name only the victim and retain the opposite-side fallback.
  */
 function sumDamageBySide(
   events: readonly IGameEvent[],
@@ -120,9 +120,15 @@ function sumDamageBySide(
     const payload = event.payload as IDamageAppliedPayload;
     const target = units[payload.unitId];
     if (!target) continue;
-    if (target.side === GameSide.Opponent) {
+    const sourceSide =
+      payload.sourceUnitId === undefined
+        ? target.side === GameSide.Opponent
+          ? GameSide.Player
+          : GameSide.Opponent
+        : units[payload.sourceUnitId]?.side;
+    if (sourceSide === GameSide.Player) {
       playerDamageDealt += payload.damage;
-    } else if (target.side === GameSide.Player) {
+    } else if (sourceSide === GameSide.Opponent) {
       opponentDamageDealt += payload.damage;
     }
   }
@@ -354,26 +360,15 @@ export function calculateCombatStats(
   events: readonly IGameEvent[],
   units: Record<string, IUnitGameState>,
 ): ICombatStats {
-  let playerDamageDealt = 0;
-  let opponentDamageDealt = 0;
+  const { playerDamageDealt, opponentDamageDealt } = sumDamageBySide(
+    events,
+    units,
+  );
   const killsByUnit: Record<string, string[]> = {};
   let criticalHits = 0;
 
   for (const event of events) {
     switch (event.type) {
-      case GameEventType.DamageApplied: {
-        const payload = event.payload as { unitId: string; damage: number };
-        const targetUnit = units[payload.unitId];
-        if (targetUnit) {
-          if (targetUnit.side === GameSide.Opponent) {
-            playerDamageDealt += payload.damage;
-          } else {
-            opponentDamageDealt += payload.damage;
-          }
-        }
-        break;
-      }
-
       case GameEventType.UnitDestroyed: {
         const _payload = event.payload as IUnitDestroyedPayload;
         void _payload; // Intentionally unused until kill tracking is implemented.

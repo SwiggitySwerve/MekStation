@@ -24,8 +24,9 @@
  *   Requirement: Multi-Unit Threat Aggregation
  */
 
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
+import type { IAITargetEstimateOptions } from './AITargetToHitEstimate';
 import type { IAIUnitState } from './types';
 
 import { scoreTarget } from './AttackAI';
@@ -68,7 +69,7 @@ function canEngage(friendly: IAIUnitState, enemy: IAIUnitState): boolean {
   }
   if (maxRange <= 0) return false;
 
-  return hexDistance(friendly.position, enemy.position) <= maxRange;
+  return weaponAttackDistance(friendly, enemy) <= maxRange;
 }
 
 /**
@@ -92,6 +93,7 @@ function canEngage(friendly: IAIUnitState, enemy: IAIUnitState): boolean {
 export function buildThreatMap(
   friendly: readonly IAIUnitState[],
   enemies: readonly IAIUnitState[],
+  options?: IAITargetEstimateOptions,
 ): readonly IThreatEntry[] {
   const livingFriendly = friendly.filter((u) => !u.destroyed);
   const livingEnemies = enemies.filter((u) => !u.destroyed);
@@ -106,7 +108,7 @@ export function buildThreatMap(
       // ENEMY's weapon damage, scaled by how killable the enemy is from this
       // ally's vantage. Summing across the lance gives the enemy's aggregate
       // threat against the whole friendly lance.
-      aggregateThreat += scoreTarget(ally, enemy);
+      aggregateThreat += scoreTarget(ally, enemy, undefined, options);
       if (canEngage(ally, enemy)) {
         engageableBy.push(ally.unitId);
       }

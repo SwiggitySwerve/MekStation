@@ -114,7 +114,11 @@ describe('C6a runner PSRs and fall posture', () => {
 
   it('clears hull-down when a runner PSR causes a fall', () => {
     const original = state(
-      unit({ hullDown: true, pendingPSRs: [createDamagePSR('target')] }),
+      unit({
+        facing: Facing.South,
+        hullDown: true,
+        pendingPSRs: [createDamagePSR('target')],
+      }),
     );
     const events: IGameEvent[] = [];
     const next = runPSRPhase({
@@ -126,8 +130,20 @@ describe('C6a runner PSRs and fall posture', () => {
     expect(
       events.filter((event) => event.type === GameEventType.UnitFell),
     ).toHaveLength(1);
+    expect(
+      events.find((event) => event.type === GameEventType.UnitFell)?.payload,
+    ).toMatchObject({
+      unitId: 'target',
+      newFacing: Facing.South,
+      fallDamage: 0,
+      pilotDamage: 1,
+      reasonCode: PSRTrigger.PhaseDamage20Plus,
+    });
     expect(next.units.target).toMatchObject({
       prone: true,
+      facing: Facing.South,
+      armor: original.units.target.armor,
+      structure: original.units.target.structure,
       hullDown: false,
       pendingPSRs: [],
     });

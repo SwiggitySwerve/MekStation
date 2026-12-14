@@ -1,106 +1,129 @@
-import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
-import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
+import type {
+  ILOSResult,
+  ILOSCalculationOptions,
+} from '@/utils/gameplay/lineOfSight';
 
 import {
-  computeIndirectFireContext,
-  lineOfSightOptionsFromGameState,
-} from '@/engine/InteractiveSession.indirectFire';
-import {
-  GameEventType,
-  GamePhase,
   type IGameEvent,
-  type IGameState,
   type IHexGrid,
+  type WeaponFireMode,
 } from '@/types/gameplay';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import {
+  canWeaponFireIndirectly,
+  indirectTrajectoryBlockedReason,
+} from '@/utils/gameplay/attackLegality';
+import {
+  prepareWeaponSight,
+  type IWeaponSightInput,
+} from '@/utils/gameplay/weaponSight';
 
-import { createGameEvent } from './utils';
+import { appendWeaponAttackInvalidEvent } from './weaponAttackContext';
 
-export function validateLineOfSightForAttack(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  grid: IHexGrid | undefined;
-  unitId: string;
-  targetId: string;
-  weaponId: string;
-  attackerPosition: IHexCoordinate;
-  targetPosition: IHexCoordinate;
-  optionalRules?: readonly string[];
-}): {
-  permitted: boolean;
-  indirectFireResolution: IIndirectFireResolution | null;
-  losResult?: ILOSResult;
-} {
-  const {
-    attackerPosition,
-    currentState,
-    events,
-    gameId,
-    grid,
-    targetId,
-    targetPosition,
-    unitId,
-    weaponId,
-    optionalRules,
-  } = options;
+interface IRunnerShotSightInput extends Omit<IWeaponSightInput, 'grid'> {
+  readonly grid: IHexGrid | undefined;
+  readonly weaponId: string;
+  readonly location?: string;
+  readonly fireMode?: WeaponFireMode;
+}
 
+interface IRunnerShotSight {
+  readonly permitted: boolean;
+  readonly invalidTrajectory?: string;
+  readonly indirectFireResolution: IIndirectFireResolution | null;
+  readonly losResult?: ILOSResult;
+  readonly directLosResult?: ILOSResult;
+  readonly directLosOptions?: ILOSCalculationOptions;
+}
+
+/** A primary-target candidate must not emit an invalid event during planning. */
+export function evaluateRunnerShotSight(
+  options: IRunnerShotSightInput,
+): IRunnerShotSight {
+  const { grid, weaponId } = options;
   if (!grid) {
     return { permitted: true, indirectFireResolution: null };
   }
 
-  const losOptions = lineOfSightOptionsFromGameState(
-    currentState,
-    optionalRules,
-  );
-  const losResult = calculateLOS(
-    attackerPosition,
-    targetPosition,
-    grid,
-    undefined,
-    undefined,
-    losOptions,
-  );
-  if (losResult.hasLOS) {
-    return { permitted: true, indirectFireResolution: null, losResult };
+  const { directLosResult, directLosOptions, indirectForWeapon } =
+    prepareWeaponSight({
+      ...options,
+      grid,
+    });
+  if (directLosResult.hasLOS) {
+    const invalidTrajectory = indirectTrajectoryBlockedReason(
+      options.currentState.units[options.unitId],
+      options.currentState.units[options.targetId],
+      { weaponId, mode: options.fireMode, location: options.location },
+      true,
+    );
+    return {
+      permitted: !invalidTrajectory,
+      invalidTrajectory,
+      indirectFireResolution: null,
+      losResult: directLosResult,
+      directLosOptions,
+      directLosResult,
+    };
   }
 
-  const indirectFireResolution = computeIndirectFireContext(
-    unitId,
-    weaponId,
-    targetPosition,
-    currentState,
-    grid,
-    undefined,
-    targetId,
-    optionalRules,
-  );
+  // Check a forced trajectory before electing a spotter. Unspecified modes
+  // still receive the normal capability and eligibility diagnostics.
+  // MegaMek 48fcb2f64, ComputeToHit.java:412-477, ComputeToHitIsImpossible.java:532-535.
+  if (
+    options.fireMode !== undefined &&
+    !canWeaponFireIndirectly(weaponId, options.fireMode)
+  ) {
+    return {
+      permitted: false,
+      indirectFireResolution: null,
+      losResult: directLosResult,
+      directLosResult,
+    };
+  }
+
+  const indirectEvaluation = indirectForWeapon(weaponId);
+  const indirectFireResolution = indirectEvaluation.resolution;
+
   if (indirectFireResolution.permitted && indirectFireResolution.isIndirect) {
-    return { permitted: true, indirectFireResolution, losResult };
+    return {
+      permitted: true,
+      indirectFireResolution,
+      losResult: indirectEvaluation.spotterLosResult ?? directLosResult,
+      directLosResult,
+    };
   }
 
-  events.push(
-    createGameEvent(
-      gameId,
-      events.length,
-      GameEventType.AttackInvalid,
-      currentState.turn,
-      GamePhase.WeaponAttack,
-      {
-        attackerId: unitId,
-        targetId,
-        weaponId,
-        reason: 'NoLineOfSight' as const,
-        details:
-          indirectFireResolution.reason ??
-          `Line of sight blocked at ${losResult.blockedBy?.q ?? '?'}:${
-            losResult.blockedBy?.r ?? '?'
-          }`,
-      },
-      unitId,
-    ),
-  );
+  return {
+    permitted: false,
+    indirectFireResolution,
+    losResult: directLosResult,
+    directLosResult,
+  };
+}
 
-  return { permitted: false, indirectFireResolution, losResult };
+export function validateLineOfSightForAttack(
+  options: IRunnerShotSightInput & {
+    readonly events: IGameEvent[];
+    readonly gameId: string;
+  },
+): IRunnerShotSight {
+  const sight = evaluateRunnerShotSight(options);
+  if (!sight.permitted) {
+    const blockedBy = sight.directLosResult?.blockedBy;
+    appendWeaponAttackInvalidEvent({
+      events: options.events,
+      gameId: options.gameId,
+      turn: options.currentState.turn,
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      reason: sight.invalidTrajectory ? 'InvalidTarget' : 'NoLineOfSight',
+      details:
+        sight.invalidTrajectory ??
+        sight.indirectFireResolution?.reason ??
+        `Line of sight blocked at ${blockedBy?.q ?? '?'}:${blockedBy?.r ?? '?'}`,
+    });
+  }
+  return sight;
 }

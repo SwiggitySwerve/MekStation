@@ -17,14 +17,17 @@ import type {
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
+import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 
 import {
-  roll2d6 as roll2d6FromD6,
+  diceRollerFromD6,
   type D6Roller,
   type DiceRoller,
 } from '@/utils/gameplay/diceTypes';
 import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+
+import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
 /**
  * Resolver-shaped `D6Roller`. Returns `undefined` when no roller was
@@ -64,7 +67,7 @@ export function diceRollerForResolvers(
   d6Roller: D6Roller | undefined,
 ): DiceRoller | undefined {
   if (!d6Roller) return undefined;
-  return () => roll2d6FromD6(d6Roller);
+  return diceRollerFromD6(d6Roller);
 }
 
 export class SessionHasNoDiceRollerError extends Error {
@@ -89,25 +92,23 @@ export const missingDiceRoller: DiceRoller = () => {
  */
 export function physicalContextByUnit(
   session: IGameSession,
-  tonnageByUnit: Map<string, number>,
+  tonnageByUnit: ReadonlyMap<string, number> | undefined,
   pilotingByUnit: Map<string, number>,
   grid?: IHexGrid,
+  weaponsByUnit?: ReadonlyMap<string, readonly IWeaponLocationSource[]>,
 ): Map<string, IPhysicalAttackContext> {
   const map = new Map<string, IPhysicalAttackContext>();
   for (const [unitId, unit] of Object.entries(session.currentState.units)) {
-    map.set(unitId, {
-      attackerTonnage: tonnageByUnit.get(unitId) ?? 65,
-      pilotingSkill: pilotingByUnit.get(unitId) ?? 5,
-      hasTSM: unit.hasTSM ?? false,
-      isUnderwater:
-        grid !== undefined
-          ? waterDepthAtPosition(grid, unit.position) > 0
-          : false,
-      hexesMoved: unit.hexesMovedThisTurn,
-      targetMovementComplete: true,
-      pilotAbilities: unit.abilities,
-      unitQuirks: unit.unitQuirks,
-    });
+    map.set(
+      unitId,
+      buildEnginePhysicalContext({
+        unit,
+        attackerTonnage: tonnageByUnit?.get(unitId),
+        weapons: weaponsByUnit?.get(unitId),
+        pilotingSkill: pilotingByUnit.get(unitId),
+        grid,
+      }),
+    );
   }
   return map;
 }

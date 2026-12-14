@@ -6,7 +6,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
-import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   CombatLocation,
   type CombatLocationValues,
@@ -296,14 +296,19 @@ export function synthesizeGameUnits(
         const c3Equipment = hydrateC3EquipmentFromFullUnit(hydrated.fullUnit);
         const targetingComputerEquipment =
           hydrateTargetingComputerEquipmentFromFullUnit(hydrated.fullUnit);
-        const isTripod = isTripodUnitData(
+        const chassisIdentity = mekChassisIdentityFromUnitData(
           hydrated.fullUnit as Record<string, unknown>,
         );
+        const isQuad = chassisIdentity === 'quad';
+        const isTripod = chassisIdentity === 'tripod';
         result.push({
           ...hydrated.sourceUnit,
           id,
           name: hydrated.sourceUnit?.name ?? name,
           side,
+          ...(isQuad && hydrated.sourceUnit?.isQuad === undefined
+            ? { isQuad: true }
+            : {}),
           ...(isTripod ? { isTripod: true } : {}),
           unitRef: hydrated.sourceUnit?.unitRef ?? fullUnit.unitRef ?? id,
           pilotRef: hydrated.sourceUnit?.pilotRef ?? runnerPilotRef(id),
@@ -365,6 +370,7 @@ export function applyMovementEvent(
     mpUsed: number;
     hexesMoved?: number;
     steps?: readonly IMovementStep[];
+    hullDownExitAttempt?: boolean;
   },
 ): IGameState {
   const unit = state.units[unitId];
@@ -373,6 +379,13 @@ export function applyMovementEvent(
     payload.steps?.some((step) => step.kind === 'goProne') ?? false;
   const isEvadeMovement = payload.movementType === MovementType.Evade;
   const isSprintMovement = payload.movementType === MovementType.Sprint;
+  // MegaMek 48fcb2f64 `MoveStep.java:888-891,2441-2446,3177-3182`:
+  // going prone or committing non-stationary ground movement exits hull-down.
+  const exitsHullDown =
+    wentProne ||
+    payload.hullDownExitAttempt === true ||
+    (unit.hullDown === true &&
+      payload.movementType !== MovementType.Stationary);
 
   const updatedUnit: IUnitGameState = {
     ...applyJumpUnstick(unit, payload.movementType),
@@ -388,7 +401,10 @@ export function applyMovementEvent(
     evasionBonus: isEvadeMovement ? 1 : undefined,
     sprintedThisTurn: isSprintMovement,
     prone: wentProne ? true : unit.prone,
-    ...(wentProne ? { hullDown: false } : {}),
+    ...(exitsHullDown ? { hullDown: false } : {}),
+    ...(exitsHullDown && unit.hullDownEnteredBackwards
+      ? { hullDownEnteredBackwards: false }
+      : {}),
     ...(wentProne ? { infernoBurning: false } : {}),
   };
 
