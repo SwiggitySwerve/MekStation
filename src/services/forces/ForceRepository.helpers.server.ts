@@ -1,3 +1,4 @@
+/** @spec openspec/specs/force-management/spec.md */
 import {
   type ICampaignUnitConstruction,
   readCampaignUnitConstruction,
@@ -9,9 +10,18 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
 import { getNodeCanonicalUnitService } from '../units/NodeCanonicalUnitService';
-import { setForceRepositoryCanonicalStatsResolver } from './ForceRepository';
+import {
+  type ForceRepository,
+  getForceRepository,
+  setForceRepositoryCanonicalStatsResolver,
+} from './ForceRepository';
+import {
+  ForceUnitBVCache,
+  serializeValidatedPlainJson,
+} from './ForceRepository.bvCache.server';
 import {
   type CalculatedUnitStats,
   type CanonicalUnitStatsResolver,
@@ -21,6 +31,9 @@ import {
   resolveSavedDesignFamily,
   validateCalculatedStats,
 } from './ForceRepository.helpers';
+
+const unitBVCache = new ForceUnitBVCache();
+let installedRepository: ForceRepository | null = null;
 
 function assertServerRuntime(): void {
   const isJestRuntime =
@@ -96,13 +109,30 @@ function resolveAssignedUnitStats(
   }
 
   const tonnage = resolveAssignedTonnage(requestedFamily, parsedDesign);
-  if (assigned.unitSource === 'custom') {
-    return calculateSavedDesignStats(unitId, parsedDesign, tonnage as number);
+  const scope = JSON.stringify([
+    'assigned',
+    assigned.unitSource,
+    assigned.sourceVersion ?? null,
+    requestedFamily,
+    reference.id,
+  ]);
+  const equipmentRevision = getEquipmentDependencyRevision();
+  const cachedBV = unitBVCache.getAssignedBV(scope, assigned.data);
+  if (cachedBV !== undefined) {
+    return validateCalculatedStats(unitId, {
+      bv: cachedBV,
+      tonnage: tonnage as number,
+    });
   }
-  return validateCalculatedStats(unitId, {
-    bv: calculateUnitBV(parsedDesign),
-    tonnage: tonnage as number,
-  });
+  const stats =
+    assigned.unitSource === 'custom'
+      ? calculateSavedDesignStats(unitId, parsedDesign, tonnage as number)
+      : validateCalculatedStats(unitId, {
+          bv: calculateUnitBV(parsedDesign),
+          tonnage: tonnage as number,
+        });
+  unitBVCache.setAssignedBV(scope, assigned.data, stats.bv, equipmentRevision);
+  return stats;
 }
 
 export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
@@ -117,7 +147,13 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   const catalog = getNodeCanonicalUnitService();
   const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
   const index = catalog.getIndexSync({ family: requestedFamily });
-  const entry = index.find((unit) => unit.id === reference.id);
+  const entry =
+    typeof catalog.getIndexEntrySync === 'function'
+      ? catalog.getIndexEntrySync(unitId, {
+          family: requestedFamily,
+          rawIndex: index,
+        })
+      : index.find((unit) => unit.id === reference.id);
 
   if (!entry) {
     return missingUnitStats(unitId);
@@ -126,13 +162,52 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   const unit = catalog.getByIdSync(unitId);
   if (!unit) return missingUnitStats(unitId);
 
-  return validateCalculatedStats(unitId, {
+  const serializedUnit = serializeValidatedPlainJson(unit);
+  if (serializedUnit === null) {
+    return validateCalculatedStats(unitId, {
+      bv: calculateUnitBV(unit),
+      tonnage: entry.tonnage,
+    });
+  }
+
+  const scope = JSON.stringify(['catalog', requestedFamily, reference.id]);
+  const equipmentRevision = getEquipmentDependencyRevision();
+  const cachedBV = unitBVCache.getCatalogBV(
+    catalog,
+    requestedFamily,
+    index,
+    scope,
+    serializedUnit,
+  );
+  if (cachedBV !== undefined) {
+    return validateCalculatedStats(unitId, {
+      bv: cachedBV,
+      tonnage: entry.tonnage,
+    });
+  }
+
+  const stats = validateCalculatedStats(unitId, {
     bv: calculateUnitBV(unit),
     tonnage: entry.tonnage,
   });
+  unitBVCache.setCatalogBV(
+    catalog,
+    requestedFamily,
+    index,
+    scope,
+    serializedUnit,
+    stats.bv,
+    equipmentRevision,
+  );
+  return stats;
 };
 
 export function installNodeCanonicalUnitStatsResolver(): void {
   assertServerRuntime();
+  const repository = getForceRepository();
+  if (installedRepository !== repository) {
+    unitBVCache.clear();
+    installedRepository = repository;
+  }
   setForceRepositoryCanonicalStatsResolver(resolveNodeCanonicalUnitStats);
 }

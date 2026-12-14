@@ -46,14 +46,25 @@ export function buildForceSummaries(): readonly IForceSummary[] {
   return summaries;
 }
 
-export function findAssignmentForce(assignmentId: string): IForce | null {
-  const repository = getForceRepository();
-  const allForces = repository.getAllForces();
-  for (const force of allForces) {
-    const assignment = force.assignments.find((a) => a.id === assignmentId);
-    if (assignment) {
-      return force;
-    }
-  }
-  return null;
+export interface IDuplicatePilotLookupRepository {
+  findDuplicatePilotSlot(assignmentId: string, pilotId: string): number | null;
+}
+
+export function findDuplicatePilotSlot(
+  assignmentId: string,
+  pilotId: string,
+  repository: IDuplicatePilotLookupRepository = getForceRepository(),
+): number | null {
+  return repository.findDuplicatePilotSlot(assignmentId, pilotId);
+}
+
+export interface IAssignmentForceLookupRepository {
+  getForceByAssignmentId(assignmentId: string): IForce | null;
+}
+
+export function findAssignmentForce(
+  assignmentId: string,
+  repository: IAssignmentForceLookupRepository = getForceRepository(),
+): IForce | null {
+  return repository.getForceByAssignmentId(assignmentId);
 }

@@ -1,0 +1,152 @@
+/**
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
+ */
+import {
+  readSoloSource,
+  soloDatabase,
+} from '@/lib/campaign/authority/soloAuthority';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
+import { GameSide } from '@/types/gameplay';
+import { logger } from '@/utils/logger';
+
+import { campaignOutcome } from '../campaignBattle';
+import {
+  commitSoloAction,
+  launchSoloEncounter,
+  loadSoloBattle,
+  previewSoloEncounter,
+  simulateSoloBattle,
+} from '../soloEncounter';
+import { applySoloBattle } from '../soloSettlement';
+import { restart, setupSolo, withSoloDatabase } from './soloFixture';
+
+withSoloDatabase();
+
+it.each(['snapshot', 'journal'] as const)(
+  'settles a %s victory once after a failed receipt and lost acknowledgement',
+  async (mode) => {
+    const { access, selection, pilotId, unitId, opponentId } = setupSolo(mode);
+    const launch = {
+      ...previewSoloEncounter(access, selection).request,
+      launchId: 'settle',
+    };
+    const opened = await launchSoloEncounter(access, launch);
+    const { id } = opened.session;
+    const source = () => readSoloSource(soloDatabase(), access);
+    const pilot = () => getPilotRepository().getById(pilotId)!;
+    expect(() => applySoloBattle(access, id)).toThrow(/complete/);
+    const final = simulateSoloBattle(access, id, opened.session.events.length);
+    const outcome = campaignOutcome(final);
+    expect(outcome.combat.report.winner).toBe(GameSide.Player);
+    const before = source();
+    const beforePilot = pilot();
+    const opponent = getPilotRepository().getById(opponentId);
+    const db = soloDatabase();
+    db.exec(`CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON solo_battle_receipts
+    BEGIN SELECT RAISE(ABORT,'interrupted receipt'); END`);
+    expect(() => applySoloBattle(access, id)).toThrow(/interrupted receipt/);
+    expect(source()).toEqual(before);
+    expect(pilot()).toEqual(beforePilot);
+    restart();
+    const warning = jest.spyOn(logger, 'warn');
+    const receipt = applySoloBattle(access, id);
+    const pilotWarnings = warning.mock.calls.filter(([message]) =>
+      String(message).includes('Unknown pilot id'),
+    );
+    warning.mockRestore();
+    expect(pilotWarnings).toEqual([]);
+    expect(receipt).toMatchObject({
+      matchId: id,
+      campaignId: access.campaignId,
+      result: 'victory',
+    });
+    const applied = source();
+    const { body } = applied.record;
+    expect(applied.record.version).toBe(before.record.version + 1);
+    expect(applied.selection).toEqual(before.selection);
+    expect(body.processedBattleIds).toEqual([id]);
+    expect(body.recentlyAppliedOutcomes).toHaveLength(1);
+    expect(body.unitCombatStates[unitId]).toMatchObject({
+      unitId,
+      currentArmorPerLocation: outcome.roster[0].armorRemaining,
+      currentStructurePerLocation: outcome.roster[0].internalsRemaining,
+      heatEnd: outcome.roster[0].heatEnd,
+      ammoRemaining: outcome.roster[0].ammoRemaining,
+      lastCombatOutcomeId: id,
+    });
+    expect(
+      body.unitMaxStates![unitId].maxArmorPerLocation.head,
+    ).toBeGreaterThan(5);
+    expect(body.unitPrestige).toHaveLength(1);
+    expect(body.finances.transactions).toHaveLength(
+      before.record.body.finances.transactions.length + 1,
+    );
+    expect(body.salvageAllocations![id].processed).toBe(true);
+    expect(body.salvageReports![id].matchId).toBe(id);
+    expect(body.repairQueue?.some((ticket) => ticket.unitId === unitId)).toBe(
+      true,
+    );
+    expect(body.rosterProjection!.missions[0]).toMatchObject({
+      gameSessionId: id,
+      result: 'victory',
+      deployedUnitIds: [unitId],
+    });
+    const entry = body.rosterProjection!.pilots[0];
+    expect(entry).toMatchObject({
+      pilotId,
+      campaignMissions: 1,
+      wounds: outcome.roster[0].pilotState.wounds,
+    });
+    expect(entry.xp).toBeGreaterThan(0);
+    const credited = pilot();
+    expect(
+      credited.battleRecords?.filter((record) => record.matchId === id),
+    ).toHaveLength(1);
+    expect(getPilotRepository().getById(opponentId)).toEqual(opponent);
+    if (applied.head.kind === 'head' && before.head.kind === 'head') {
+      expect(applied.head.revision).toBe(before.head.revision + 1);
+      expect(applied.journalState?.rosterUnits[unitId].status).toBe('damaged');
+      expect(applied.journalState?.balance).toBe(body.finances.balance);
+    }
+    restart();
+    expect(() =>
+      applySoloBattle({ ...access, credential: '0'.repeat(64) }, id),
+    ).toThrow(/owner/);
+    expect(applySoloBattle(access, id)).toEqual(receipt);
+    expect(source()).toEqual(applied);
+    expect(pilot()).toEqual(credited);
+    expect(loadSoloBattle(access, id)).toEqual(final);
+  },
+);
+
+it('does not charge pre-existing wounds again on a concession without injury', async () => {
+  const { access, selection, pilotId } = setupSolo('snapshot');
+  soloDatabase()
+    .prepare(
+      "UPDATE campaigns SET payload=json_set(payload,'$.body.options.autoAwardConfig',json(?)) WHERE id=?",
+    )
+    .run(JSON.stringify(createDefaultAutoAwardConfig()), access.campaignId);
+  const { session } = await launchSoloEncounter(access, {
+    ...previewSoloEncounter(access, selection).request,
+    launchId: 'concede',
+  });
+  commitSoloAction(access, session.id, session.events.length, {
+    kind: 'Concede',
+    side: GameSide.Player,
+  });
+  expect(applySoloBattle(access, session.id).result).toBe('defeat');
+  const { record } = readSoloSource(soloDatabase(), access);
+  expect(record.body.rosterProjection!.pilots[0]).toMatchObject({
+    wounds: 2,
+    recoveryTime: 0,
+    campaignMissions: 1,
+  });
+  expect(record.body.rosterProjection!.missions[0].result).toBe('defeat');
+  restart();
+  applySoloBattle(access, session.id);
+  expect(getPilotRepository().getById(pilotId)?.awards).toContainEqual(
+    expect.objectContaining({ awardId: 'campaign-initiate', timesEarned: 1 }),
+  );
+});

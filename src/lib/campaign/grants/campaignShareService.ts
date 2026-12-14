@@ -20,7 +20,7 @@
  * identity on the client. A server that could sign grants would be able
  * to mint access without the owner present.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -30,6 +30,7 @@ import {
   campaignHasAnyActiveSeat,
   isActiveCampaignGm,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 
 import type { ICampaignGrant } from './ICampaignGrantStore';
 
@@ -42,6 +43,7 @@ export type CampaignShareRefusalReason =
   | 'campaign-unreadable'
   | 'not-source'
   | 'not-campaign-gm'
+  | 'solo-workspace'
   | 'invalid-request';
 
 export type CampaignShareResult<T> =
@@ -68,9 +70,17 @@ export interface IIssueShareGrantInput {
  * fact as "a replica cannot write", not a second parallel rule that
  * could drift from it.
  */
-function requireSourceCampaign(campaignId: string): CampaignShareResult<true> {
+function requireSourceCampaign(
+  db: Database.Database,
+  campaignId: string,
+): CampaignShareResult<true> {
   if (campaignId.trim().length === 0) {
     return { kind: 'refused', reason: 'invalid-request' };
+  }
+  // An enrolled app workspace has one owner and no share surface; a
+  // headless solo campaign (no workspace) keeps its Phase 3 behaviour.
+  if (findSoloWorkspace(db, campaignId)) {
+    return { kind: 'refused', reason: 'solo-workspace' };
   }
   const read = readCampaign(campaignId);
   if (read.kind === 'not_found') {
@@ -143,7 +153,7 @@ export function issueShareGrant(
   db: Database.Database,
   input: IIssueShareGrantInput,
 ): CampaignShareResult<ICampaignGrant> {
-  const owned = requireSourceCampaign(input.campaignId);
+  const owned = requireSourceCampaign(db, input.campaignId);
   if (owned.kind !== 'ok') return owned;
   const authorized = requireCampaignGm(input.campaignId, input.callerId);
   if (authorized.kind !== 'ok') return authorized;
@@ -179,7 +189,7 @@ export function listShareGrants(
   campaignId: string,
   callerId: string,
 ): CampaignShareResult<readonly ICampaignGrant[]> {
-  const owned = requireSourceCampaign(campaignId);
+  const owned = requireSourceCampaign(db, campaignId);
   if (owned.kind !== 'ok') return owned;
   const authorized = requireCampaignGm(campaignId, callerId);
   if (authorized.kind !== 'ok') return authorized;
@@ -198,7 +208,7 @@ export function revokeShareGrant(
   revokedAt: string,
   callerId: string,
 ): CampaignShareResult<ICampaignGrant> {
-  const owned = requireSourceCampaign(campaignId);
+  const owned = requireSourceCampaign(db, campaignId);
   if (owned.kind !== 'ok') return owned;
   const authorized = requireCampaignGm(campaignId, callerId);
   if (authorized.kind !== 'ok') return authorized;

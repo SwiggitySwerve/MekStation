@@ -45,9 +45,10 @@ export class GameStateRevisionError extends Error {
 
 /**
  * This module, with createGameSession and hydrateGameSessionFromEvents in
- * gameSessionCore.ts, owns event-log mutation. Every session they return
- * carries a `currentState` stamped (gameState/foldRevision.ts) as the fold of
- * that session's very `events` array.
+ * gameSessionCore.ts, owns event-log mutation. Each playable session carries
+ * a `currentState` stamped (gameState/foldRevision.ts) as the fold of that
+ * session's very `events` array. A filtered display keeps the fold of the
+ * verified opening while serving a seedless copy, so it is never owned.
  *
  * Owned: the stamp matches. A session respread with other fields
  * (`{ ...session, updatedAt }`) stays owned; one whose `events` or
@@ -104,7 +105,8 @@ function reportUnownedAppend(session: IGameSession): void {
  * produce is reported, then refolded from its full event log. A state
  * marked as set outside the fold (markNotFolded) is refused, in every build:
  * refolding its events would silently drop whatever set it.
- * @spec openspec/changes/fix-p2p-guest-reconnect-baseline/specs/multiplayer-sync/spec.md
+ * @spec openspec/specs/multiplayer-sync/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 export function appendEvent(
   session: IGameSession,

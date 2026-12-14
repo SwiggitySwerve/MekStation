@@ -1,3 +1,4 @@
+/** @spec openspec/specs/unit-services/spec.md */
 import type { EquipmentCatalogEntry, RawCatalogFile } from './types';
 /**
  * Equipment BV Resolver - Catalog Loading
@@ -17,40 +18,44 @@ import {
   WEAPON_CATALOG_FILES,
 } from './catalogData';
 import {
+  createTrackedNameMappings,
+  type ITrackedNameMappingsHandle,
+  lowerMappingEntries,
+  TrackedEquipmentCatalog,
+  TrackedLowerMappings,
+} from './catalogTracking';
+import {
   BV_MOUNT_QUALIFIERS,
   BV_MOUNT_MARKERS,
   BV_AMMO_QUANTITY,
 } from './normalizationPatterns';
 
-let catalogCache: Map<string, EquipmentCatalogEntry> | null = null;
-/** Derived indexes depend on the records as well as their IDs. */
-class EquipmentCatalog extends Map<string, EquipmentCatalogEntry> {
-  private version = 0;
-  get revision(): number {
-    return this.version;
-  }
-  override set(key: string, entry: EquipmentCatalogEntry): this {
-    this.version++;
-    return super.set(key, entry);
-  }
-  override delete(key: string): boolean {
-    if (!super.delete(key)) return false;
-    this.version++;
-    return true;
-  }
-  override clear(): void {
-    if (this.size) this.version++;
-    super.clear();
-  }
+let equipmentDependencyRevision = 0;
+
+function bumpEquipmentDependencyRevision(): void {
+  equipmentDependencyRevision += 1;
 }
+
+/**
+ * Single passive revision owner for all mutable equipment/ammunition catalogs
+ * and alias maps. Reading this revision never triggers lazy catalog loading.
+ */
+export function getEquipmentDependencyRevision(): number {
+  return equipmentDependencyRevision;
+}
+
+let catalogCache: TrackedEquipmentCatalog | null = null;
 
 /** Memoize a derived index only for catalogs whose mutations we can observe. */
 export function createCatalogIndex<T>(
   build: (entries: ReadonlyMap<string, EquipmentCatalogEntry>) => T,
 ) {
-  const cache = new WeakMap<EquipmentCatalog, { revision: number; index: T }>();
+  const cache = new WeakMap<
+    TrackedEquipmentCatalog,
+    { revision: number; index: T }
+  >();
   return (catalog: Map<string, EquipmentCatalogEntry>): T => {
-    if (!(catalog instanceof EquipmentCatalog)) return build(catalog);
+    if (!(catalog instanceof TrackedEquipmentCatalog)) return build(catalog);
     const cached = cache.get(catalog);
     if (cached?.revision === catalog.revision) return cached.index;
     const index = build(catalog);
@@ -59,10 +64,16 @@ export function createCatalogIndex<T>(
   };
 }
 
-let ammunitionCache: Map<string, EquipmentCatalogEntry> | null = null;
-let nameMappingsCache: Record<string, string> | null = null;
-let lowerMappingsCache: Map<string, string> | null = null;
+let ammunitionCache: TrackedEquipmentCatalog | null = null;
+let nameMappingsHandle: ITrackedNameMappingsHandle | null = null;
+let lowerMappingsCache: TrackedLowerMappings | null = null;
 const loggedUnresolvable = new Set<string>();
+
+function handleNameMappingsMutated(): void {
+  lowerMappingsCache?.deactivate();
+  lowerMappingsCache = null;
+  bumpEquipmentDependencyRevision();
+}
 
 function catalogRanges(raw: unknown): Pick<EquipmentCatalogEntry, 'ranges'> {
   if (typeof raw !== 'object' || raw === null) return {};
@@ -71,7 +82,7 @@ function catalogRanges(raw: unknown): Pick<EquipmentCatalogEntry, 'ranges'> {
     typeof short === 'number' &&
     typeof medium === 'number' &&
     typeof long === 'number'
-    ? { ranges: { minimum, short, medium, long } }
+    ? { ranges: Object.freeze({ minimum, short, medium, long }) }
     : {};
 }
 
@@ -98,8 +109,10 @@ function toCatalogEntry(
     criticalSlots:
       typeof item.criticalSlots === 'number' ? item.criticalSlots : undefined,
     special: Array.isArray(item.special)
-      ? item.special.filter(
-          (value): value is string => typeof value === 'string',
+      ? Object.freeze(
+          item.special.filter(
+            (value): value is string => typeof value === 'string',
+          ),
         )
       : undefined,
     variableEquipmentId:
@@ -119,8 +132,10 @@ function toCatalogEntry(
       : {}),
     ...(Array.isArray(item.allowedUnitTypes)
       ? {
-          allowedUnitTypes: item.allowedUnitTypes.filter(
-            (value): value is string => typeof value === 'string',
+          allowedUnitTypes: Object.freeze(
+            item.allowedUnitTypes.filter(
+              (value): value is string => typeof value === 'string',
+            ),
           ),
         }
       : {}),
@@ -128,7 +143,7 @@ function toCatalogEntry(
 }
 
 function appendCatalogFile(
-  catalog: Map<string, EquipmentCatalogEntry>,
+  catalog: TrackedEquipmentCatalog,
   file: RawCatalogFile,
   overwriteExisting: boolean,
 ): void {
@@ -144,12 +159,12 @@ function appendCatalogFile(
     if (!overwriteExisting && catalog.has(normalized.id)) {
       continue;
     }
-    catalog.set(normalized.id, normalized);
+    catalog.setLoaded(normalized.id, normalized);
   }
 }
 
 export function loadNameMappings(): Record<string, string> {
-  if (nameMappingsCache) return nameMappingsCache;
+  if (nameMappingsHandle) return nameMappingsHandle.mappings;
 
   // NAME_MAPPINGS_DATA is already validated as NameMappingsSource via
   // parseNameMappings at module load (see equipmentBVCatalogData.ts).
@@ -163,14 +178,17 @@ export function loadNameMappings(): Record<string, string> {
     }
   }
 
-  nameMappingsCache = mappings;
-  return mappings;
+  nameMappingsHandle = createTrackedNameMappings(
+    mappings,
+    handleNameMappingsMutated,
+  );
+  return nameMappingsHandle.mappings;
 }
 
 export function loadEquipmentCatalog(): Map<string, EquipmentCatalogEntry> {
   if (catalogCache) return catalogCache;
 
-  const catalog = new EquipmentCatalog();
+  const catalog = new TrackedEquipmentCatalog(bumpEquipmentDependencyRevision);
 
   for (const file of WEAPON_CATALOG_FILES) {
     appendCatalogFile(catalog, file, true);
@@ -184,16 +202,22 @@ export function loadEquipmentCatalog(): Map<string, EquipmentCatalogEntry> {
     appendCatalogFile(catalog, file, false);
   }
 
+  catalog.activate();
   catalogCache = catalog;
   return catalog;
 }
 
 export function resetCatalogCache(): void {
+  catalogCache?.deactivate();
+  ammunitionCache?.deactivate();
+  nameMappingsHandle?.deactivate();
+  lowerMappingsCache?.deactivate();
   catalogCache = null;
   ammunitionCache = null;
-  nameMappingsCache = null;
+  nameMappingsHandle = null;
   lowerMappingsCache = null;
   loggedUnresolvable.clear();
+  bumpEquipmentDependencyRevision();
 }
 
 export function initializeCatalog(
@@ -201,25 +225,51 @@ export function initializeCatalog(
   nameMappings?: Record<string, string>,
   ammunitionEntries: EquipmentCatalogEntry[] = [],
 ): void {
-  catalogCache = new EquipmentCatalog();
+  catalogCache?.deactivate();
+  ammunitionCache?.deactivate();
+  nameMappingsHandle?.deactivate();
+  lowerMappingsCache?.deactivate();
+
+  const nextCatalog = new TrackedEquipmentCatalog(
+    bumpEquipmentDependencyRevision,
+  );
   // Explicit generic entries keep precedence over ammunition with the same ID.
   for (const entry of entries) {
-    catalogCache.set(entry.id, entry);
+    nextCatalog.set(entry.id, entry);
   }
-  ammunitionCache = new EquipmentCatalog();
-  for (const entry of ammunitionEntries) ammunitionCache.set(entry.id, entry);
+  nextCatalog.activate();
+  catalogCache = nextCatalog;
+
+  const nextAmmunition = new TrackedEquipmentCatalog(
+    bumpEquipmentDependencyRevision,
+  );
+  for (const entry of ammunitionEntries) {
+    nextAmmunition.set(entry.id, entry);
+  }
+  nextAmmunition.activate();
+  ammunitionCache = nextAmmunition;
+
   // An omitted mapping set restores built-in aliases, never a previous caller's.
-  nameMappingsCache = nameMappings ?? null;
+  // Copy caller-provided mappings so caller objects are never mutated.
+  nameMappingsHandle =
+    nameMappings !== undefined
+      ? createTrackedNameMappings(
+          { ...nameMappings },
+          handleNameMappingsMutated,
+        )
+      : null;
   lowerMappingsCache = null;
+  bumpEquipmentDependencyRevision();
 }
 
 export function loadAmmunitionCatalog(): Map<string, EquipmentCatalogEntry> {
   if (ammunitionCache) return ammunitionCache;
 
-  const catalog = new EquipmentCatalog();
+  const catalog = new TrackedEquipmentCatalog(bumpEquipmentDependencyRevision);
   for (const file of AMMUNITION_CATALOG_FILES) {
     appendCatalogFile(catalog, file, false);
   }
+  catalog.activate();
   ammunitionCache = catalog;
   return catalog;
 }
@@ -282,16 +332,44 @@ export function getCatalogCache(): Map<string, EquipmentCatalogEntry> | null {
   return catalogCache;
 }
 
+export function getAmmunitionCatalogCache(): Map<
+  string,
+  EquipmentCatalogEntry
+> | null {
+  return ammunitionCache;
+}
+
 export function getNameMappingsCache(): Record<string, string> | null {
-  return nameMappingsCache;
+  return nameMappingsHandle?.mappings ?? null;
 }
 
 export function getLowerMappingsCache(): Map<string, string> | null {
   return lowerMappingsCache;
 }
 
+/** Build the tracked index once. Loading the source's own aliases is a read. */
+export function getOrBuildLowerMappings(
+  nameMappings: Record<string, string>,
+): Map<string, string> {
+  if (lowerMappingsCache) return lowerMappingsCache;
+  const index = new TrackedLowerMappings(
+    lowerMappingEntries(nameMappings),
+    bumpEquipmentDependencyRevision,
+  );
+  index.activate();
+  lowerMappingsCache = index;
+  if (nameMappings !== nameMappingsHandle?.mappings)
+    bumpEquipmentDependencyRevision();
+  return index;
+}
+
 export function setLowerMappingsCache(cache: Map<string, string> | null): void {
-  lowerMappingsCache = cache;
+  if (cache === lowerMappingsCache) return;
+  lowerMappingsCache?.deactivate();
+  lowerMappingsCache =
+    cache && new TrackedLowerMappings(cache, bumpEquipmentDependencyRevision);
+  lowerMappingsCache?.activate();
+  bumpEquipmentDependencyRevision();
 }
 
 export interface ICapitalEquipmentBVFacts {

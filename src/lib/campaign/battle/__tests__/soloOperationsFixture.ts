@@ -1,0 +1,118 @@
+/** @spec openspec/specs/campaign-combat-loop/spec.md */
+import { randomBytes } from 'node:crypto';
+
+import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
+import type {
+  ISoloCampaignAccess,
+  SoloHead,
+} from '@/types/campaign/SoloCampaign';
+
+import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
+import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
+import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
+import { registerSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import { CampaignType } from '@/types/campaign/CampaignType';
+import {
+  soloEnrollmentSchema,
+  type SoloEnrollment,
+} from '@/types/campaign/SoloEnrollment';
+import { TerrainPreset } from '@/types/encounter';
+import { hashState } from '@/utils/events/hashUtils';
+
+import type { ICampaignBattle } from '../campaignBattle';
+
+import { inSoloDatabase, nondefault } from './soloFixture';
+
+export function soloHeadPosition(head: SoloHead): number {
+  return head.kind === 'head' ? head.revision : head.version;
+}
+
+export async function expectSameSoloPlay(
+  scenario: (mode: SoloMode) => Promise<ICampaignBattle>,
+): Promise<void> {
+  const snapshot = await inSoloDatabase(() => scenario('snapshot'));
+  const journal = await inSoloDatabase(() => scenario('journal'));
+  expect(journal.session.config.seed).toBe(snapshot.session.config.seed);
+  expect(journal.commands).toEqual(snapshot.commands);
+  expect(journal.diceState).toBe(snapshot.diceState);
+  expect(journal.session.events.map((event) => event.type)).toEqual(
+    snapshot.session.events.map((event) => event.type),
+  );
+}
+
+export function freshAccess(campaignId = 'red-thunder') {
+  return { campaignId, credential: randomBytes(32).toString('hex') };
+}
+export function twoUnitCompany(): SoloEnrollment {
+  return {
+    name: 'Red Thunder',
+    description: 'Command lance',
+    campaignType: CampaignType.MERCENARY,
+    selectedPreset: CampaignPreset.STANDARD,
+    selectedUnits: [
+      {
+        id: 'alpha',
+        unitRef: 'atlas-as7-d',
+        tonnage: 100,
+        name: 'Atlas AS7-D',
+      },
+      {
+        id: 'bravo',
+        unitRef: 'hunchback-hbk-4g',
+        tonnage: 50,
+        name: 'Hunchback HBK-4G',
+      },
+    ],
+    selectedPilots: [
+      { id: 'p1', name: 'One' },
+      { id: 'p2', name: 'Two' },
+      { id: 'reserve', name: 'Three' },
+    ],
+    pilotAssignments: { alpha: 'p2', bravo: 'p1' },
+    selection: nondefault,
+  };
+}
+export const operationSettings = {
+  terrain: TerrainPreset.Clear,
+  radius: 4,
+  turnLimit: 3,
+  opponentRef: 'locust-lct-1v',
+  rosterUnitIds: ['alpha'],
+};
+
+/** Pin the two inputs to the contract market and scenario seed. Let the real
+ * wizard enrollment, deployment and engine generate everything else. */
+export function enrollSeededPair(
+  access: ISoloCampaignAccess,
+  mode: SoloMode,
+  { currentDate, rngSeed }: { currentDate: string; rngSeed: number },
+) {
+  const company = twoUnitCompany();
+  const [alpha, bravo] = company.selectedUnits;
+  const enrollment = soloEnrollmentSchema.parse({
+    ...company,
+    selectedUnits: [
+      {
+        ...alpha,
+        unitRef: 'locust-lct-1v',
+        name: 'Locust LCT-1V',
+        tonnage: 20,
+      },
+      { ...bravo, unitRef: 'atlas-as7-d', name: 'Atlas AS7-D', tonnage: 100 },
+    ],
+  });
+  soloDatabase()
+    .transaction(() => {
+      const envelope = buildSoloEnrollment(access.campaignId, enrollment);
+      const body = { ...envelope.body, currentDate, rngSeed };
+      createSoloCampaign(
+        { ...envelope, body },
+        mode,
+        enrollment.selection,
+        access.credential,
+      );
+      registerSoloWorkspace(access, hashState(enrollment));
+    })
+    .immediate();
+}

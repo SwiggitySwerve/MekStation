@@ -1,6 +1,5 @@
 import { usePilotStore } from '@/stores/usePilotStore';
 import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
-import { IPilotAward } from '@/types/award/AwardInterfaces';
 import {
   AutoAwardTrigger,
   IAwardGrantEvent,
@@ -8,6 +7,7 @@ import {
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import { processAutoAwards } from '../awards/autoAwardEngine';
+import { stackAwardGrants } from '../awards/planAutoAwards';
 import {
   IDayProcessor,
   IDayProcessorResult,
@@ -36,16 +36,15 @@ import {
  * NPC behavior: vault-only persistence means roster-only NPCs (no vault
  * IPilot) silently skip — `processAutoAwards` already filters them out
  * (pilot===null path returns no qualifying awards), so `grantEvents` only
- * carries personIds that resolve to a vault entry. The `if (!pilot)
- * continue` guard below is defence-in-depth.
+ * carries personIds that resolve to a vault entry. `stackAwardGrants`
+ * drops ids not in the vault as defence-in-depth.
  *
  * Roster awards cache (per spec follow-up): NOT in scope. The vault is
  * canonical; ICampaignRosterEntry has no `awards` field today and adding
  * one would duplicate state.
  *
- * One entry per awardId: a repeat grant of a stackable award increments
- * `timesEarned` on the existing entry and keeps its first `earnedAt` and
- * context. The award UI keys awards by awardId.
+ * Stacking (one entry per awardId, repeat grants increment `timesEarned`)
+ * is owned by the store-free `stackAwardGrants` (planAutoAwards.ts).
  */
 function writeAwardGrants(
   campaign: ICampaign,
@@ -53,54 +52,25 @@ function writeAwardGrants(
 ): readonly string[] {
   if (grantEvents.length === 0) return [];
 
-  // Group new awards by personId so a pilot earning multiple awards in
-  // one tick gets a single concatenated update (rather than N PUTs).
-  const grantsByPilotId = new Map<string, IPilotAward[]>();
-  for (const event of grantEvents) {
-    const award: IPilotAward = {
-      awardId: event.awardId,
-      earnedAt: event.timestamp,
-      context: { campaignId: campaign.id },
-      timesEarned: 1,
-    };
-    const existing = grantsByPilotId.get(event.personId);
-    if (existing) {
-      existing.push(award);
-    } else {
-      grantsByPilotId.set(event.personId, [award]);
-    }
-  }
-
   // Synchronous in-memory write — observable immediately by selectors and
-  // by the test suite. Pilots not present in the vault (NPC roster-only
-  // entries) are skipped silently; the engine should have filtered these
-  // out already.
+  // by the test suite.
   const now = new Date().toISOString();
   const granted: string[] = [];
-  usePilotStore.setState((state) => ({
-    pilots: state.pilots.map((p) => {
-      const newAwards = grantsByPilotId.get(p.id);
-      if (!newAwards) return p;
-      granted.push(p.id);
-      const awards = [...(p.awards ?? [])];
-      for (const grant of newAwards) {
-        const index = awards.findIndex((a) => a.awardId === grant.awardId);
-        if (index === -1) {
-          awards.push(grant);
-        } else {
-          awards[index] = {
-            ...awards[index],
-            timesEarned: awards[index].timesEarned + 1,
-          };
-        }
-      }
-      return { ...p, awards, updatedAt: now };
-    }),
-  }));
+  usePilotStore.setState((state) => {
+    const updated = stackAwardGrants(state.pilots, campaign.id, grantEvents);
+    return {
+      pilots: state.pilots.map((p) => {
+        const awards = updated.get(p.id);
+        if (!awards) return p;
+        granted.push(p.id);
+        return { ...p, awards, updatedAt: now };
+      }),
+    };
+  });
   // A list load answered before the save is sent must not drop the grant.
   markUnsavedPilotAwards(granted);
 
-  return [...grantsByPilotId.keys()];
+  return [...new Set(grantEvents.map((event) => event.personId))];
 }
 
 /**

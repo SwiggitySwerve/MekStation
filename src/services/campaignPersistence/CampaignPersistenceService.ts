@@ -17,9 +17,9 @@
  * `kind: 'refused'` vocabulary as the replica store. Unknown roles fail
  * closed. `campaignRecordRow.plan` is the write chokepoint every PUT uses.
  *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D5, D8)
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
+ * @spec openspec/specs/campaign-persistence/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D8)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type Database from 'better-sqlite3';
@@ -45,6 +45,7 @@ import {
   withoutClientFence,
 } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { developmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
@@ -54,6 +55,7 @@ import {
 } from './captureAssignedConstructions';
 import { activeSoloBattles } from './SoloBattleStore';
 import { hasSoloBinding } from './SoloCampaignStore';
+import { findSoloWorkspace, soloWorkspaceIds } from './SoloWorkspaceStore';
 
 export type CampaignSaveResult =
   | { readonly kind: 'ok'; readonly record: SerializedCampaign }
@@ -79,7 +81,10 @@ export type CampaignReadResult =
 
 export type CampaignDeleteResult =
   | { readonly kind: 'ok' }
-  | { readonly kind: 'blocked'; readonly reason: 'active-solo-battle' }
+  | {
+      readonly kind: 'blocked';
+      readonly reason: 'active-solo-battle' | 'solo-owner-required';
+    }
   | {
       readonly kind: 'refused';
       readonly reason: typeof REPLICA_NOT_SOURCE_REFUSAL_REASON;
@@ -166,6 +171,7 @@ export const campaignRecordRow = {
     envelope: SerializedCampaign,
     baseVersion: number,
     hostInstanceId: string,
+    verifiedOwnerId?: string,
   ): CampaignSaveResult {
     const row = db
       .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
@@ -173,6 +179,9 @@ export const campaignRecordRow = {
       | { version: number; payload: string }
       | undefined;
     const currentVersion = row ? row.version : 0;
+    const workspace = row && findSoloWorkspace(db, envelope.campaignId);
+    if (workspace && workspace.ownerId !== verifiedOwnerId)
+      return conflictFromStoredRow(row, envelope, hostInstanceId);
 
     const prepared = prepareCampaignWrite({
       db,
@@ -342,6 +351,8 @@ export function storeRedeemedReplica(
 export function deleteCampaign(id: string): CampaignDeleteResult {
   const db = getSQLiteService().getDatabase();
   const remove = db.transaction((): CampaignDeleteResult => {
+    if (findSoloWorkspace(db, id))
+      return { kind: 'blocked', reason: 'solo-owner-required' };
     if (activeSoloBattles(db, id).length)
       return { kind: 'blocked', reason: 'active-solo-battle' };
     deleteCampaignUnitConstructions(db, id);
@@ -387,8 +398,12 @@ export function listCampaignSummaries(): ICampaignListResult {
     .all() as Array<{ id: string; payload: string }>;
 
   const summaries: ICampaignSummary[] = [];
+  const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
+  const showWorkspaces = developmentBattleEnabled();
   const omitted: ICampaignListOmission[] = [];
   for (const row of rows) {
+    // Keep development saves intact when this build cannot open them.
+    if (!showWorkspaces && workspaces.has(row.id)) continue;
     let parsed: unknown;
     try {
       parsed = JSON.parse(row.payload);
@@ -409,7 +424,20 @@ export function listCampaignSummaries(): ICampaignListResult {
       omitted.push({ id: row.id, reason: 'invalid_authority' });
       continue;
     }
-    summaries.push(toCampaignSummary(hydrated.record));
+    const summary = toCampaignSummary(hydrated.record);
+    const { body } = hydrated.record;
+    summaries.push(
+      workspaces.has(row.id)
+        ? {
+            ...summary,
+            solo: {
+              personnel: body.rosterProjection?.pilots.length ?? 0,
+              forces: body.forces.length,
+              missions: body.rosterProjection?.missionCount ?? 0,
+            },
+          }
+        : summary,
+    );
   }
   return { summaries, omitted };
 }

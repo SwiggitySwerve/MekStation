@@ -51,7 +51,7 @@ export interface IMaxStateRosterUnit {
 type AssignedCopy = NonNullable<IUnitMaxState['assignedCopy']>;
 
 /** The identity an assigned copy is recorded under, or null when there is none. */
-function assignedIdentity(
+export function assignedIdentity(
   unit: IMaxStateRosterUnit,
 ): Omit<AssignedCopy, 'digest'> | null {
   const source = parseRosterUnitSource(unit.unitSource);

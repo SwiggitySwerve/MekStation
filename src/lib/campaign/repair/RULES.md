@@ -13,6 +13,14 @@ Rules follow MekHQ e7adc2c6f3b17ec8ad243d30843e22207fe935e4:
 
 Therefore GM completion bypasses elapsed work time but blocks an atomic ticket when required parts are missing. It must have the target unit state. It reuses `applyCompletedRepair`, including the existing caps, missing-max fallbacks and per-kind behavior. Existing matched/reserved-part consumption rules remain owned by partsInventory; K8 owns changes there.
 
+## Solo settlement
+
+@spec openspec/specs/repair-maintenance/spec.md
+
+[Settlement](../processors/repairQueueBuilderProcessor.ts) considers the newly applied match. Before the existing ticket builder computes the deficit, [reconciliation](repairQueueBuilder.reconcile.ts) offsets the points already reserved by active tickets for that unit, location and kind or ammunition bin. A component replacement covers one matching destroyed component. The offset uses a temporary view capped at the recorded maxima. It changes neither saved condition nor existing tickets.
+
+A second settlement with no additional damage creates no duplicate work. Cancelled and completed tickets reserve nothing. A physically Ready unit can still have an ammunition ticket. The [readiness rules](../readiness/selectUnitReadiness.RULES.md) distinguish queued warnings from blocking work.
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

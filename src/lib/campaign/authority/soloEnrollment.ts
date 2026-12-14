@@ -1,0 +1,261 @@
+/**
+ * Server-side solo campaign enrollment.
+ *
+ * Turns the creation wizard's validated intent into the initial envelope for
+ * `createSoloCampaign`, inside the caller's open write transaction. Pilots are
+ * registered in the vault with default statistics, every roster design must
+ * resolve from the server's own catalog or saved library revision, and the
+ * construction maxima come from that same revision. Anything unresolved,
+ * unsupported or inconsistent throws, so the caller's transaction rolls back
+ * the pilots it registered.
+ *
+ * @spec openspec/specs/campaign-authority/spec.md
+ * @spec openspec/specs/campaign-presets/spec.md
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type {
+  SerializedCampaign,
+  SerializedCampaignRosterEntry,
+} from '@/types/campaign/SerializedCampaign';
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+
+import {
+  type AssignedConstruction,
+  adaptAssignedConstruction,
+} from '@/engine/adapters/adaptAssignedDesign';
+import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
+import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
+import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { applyPreset } from '@/lib/campaign/presetService';
+import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
+import {
+  checkWizardAssignments,
+  getAssignedUnitIdForPilot,
+  initialRosterPilotEntry,
+  wizardPilotName,
+  wizardPilotOptions,
+} from '@/lib/campaign/wizard/wizardEnrollment';
+import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
+import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { createCampaign } from '@/types/campaign/Campaign';
+import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
+import {
+  type SoloEnrollment,
+  type SoloEnrollmentUnit,
+  soloEnrollmentSchema,
+} from '@/types/campaign/SoloEnrollment';
+import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
+
+import { getOrCreateHostInstanceId } from './campaignHostInstance';
+import { soloDatabase } from './soloAuthority';
+
+export class SoloEnrollmentError extends Error {}
+
+type PilotAssignments = Readonly<Record<string, string>>;
+
+/** One-to-one assignments over known ids, covering every roster unit. */
+function resolveAssignments(input: SoloEnrollment): PilotAssignments {
+  const { assignments, issues } = checkWizardAssignments(input);
+  if (issues.length > 0) throw new SoloEnrollmentError(issues[0]);
+  return assignments;
+}
+
+interface IEnrolledDesign {
+  readonly unit: IRosterUnitProjection & { readonly tonnage: number };
+  readonly maxState: IUnitMaxState;
+}
+
+/** Resolve the design exactly as the save will pin it, or throw. */
+function enrollDesign(
+  unit: SoloEnrollmentUnit,
+  pilotId: string,
+): IEnrolledDesign {
+  const unitSource = unit.unitSource ?? 'canonical';
+  const refusal = customEnrollmentRefusal({ ...unit, unitSource });
+  if (refusal) throw new SoloEnrollmentError(refusal);
+  if (
+    unitSource === 'canonical' &&
+    unit.sourceVersion !== undefined &&
+    unit.sourceVersion !== CANONICAL_LIBRARY_SOURCE_VERSION
+  )
+    throw new SoloEnrollmentError(
+      `"${unit.name}" names a library revision for a catalog design.`,
+    );
+  const sourceVersion = unit.sourceVersion ?? CANONICAL_LIBRARY_SOURCE_VERSION;
+  const { unitRef } = unit;
+  const unavailable = () =>
+    new SoloEnrollmentError(
+      `Design ${unitRef} for "${unit.name}" is unavailable or unsupported.`,
+    );
+  const data = resolveAssignedConstruction(soloDatabase(), {
+    unitRef,
+    unitSource,
+    sourceVersion,
+  });
+  if (data === null) throw unavailable();
+  const design = JSON.parse(data) as {
+    readonly id?: unknown;
+    readonly tonnage?: unknown;
+    readonly family?: unknown;
+    readonly unitType?: unknown;
+  };
+  let maxState: IUnitMaxState;
+  try {
+    // Throws when the design does not match its reference.
+    const adapted = adaptAssignedConstruction(unitRef, {
+      unitSource,
+      design,
+    } as AssignedConstruction);
+    // Saved custom combat construction is limited to biped BattleMechs.
+    const snapshot = adapted.customUnitDefinition;
+    if (
+      unitSource === 'custom' &&
+      (!snapshot || customCombatSnapshotFamily(snapshot) !== 'battlemechs')
+    )
+      throw unavailable();
+    maxState = unitMaxStateFromAdapted(
+      unit.id,
+      adapted,
+      unitSource === 'custom'
+        ? { designRevision: { unitRef, version: sourceVersion } }
+        : {},
+    );
+  } catch (error) {
+    if (error instanceof SoloEnrollmentError) throw error;
+    throw unavailable();
+  }
+  if (design.tonnage !== unit.tonnage)
+    throw new SoloEnrollmentError(
+      `"${unit.name}" does not match the tonnage of ${unitRef}.`,
+    );
+  return {
+    maxState,
+    unit: {
+      unitId: unit.id,
+      unitName: unit.name,
+      pilotId,
+      unitRef,
+      unitSource,
+      sourceVersion,
+      chassisVariant: unit.name,
+      readiness: 'Ready',
+      tonnage: design.tonnage,
+    },
+  };
+}
+
+/** Register each wizard pilot in the vault, in wizard order and naming. */
+function registerPilots(input: SoloEnrollment): Map<string, string> {
+  const repository = getPilotRepository();
+  const vaultIds = new Map<string, string>();
+  input.selectedPilots.forEach((pilot, index) => {
+    const result = repository.create(
+      wizardPilotOptions(wizardPilotName(index)),
+    );
+    if (!result.success || !result.id)
+      throw new SoloEnrollmentError(
+        `Failed to register ${pilot.name} in the pilot vault: ${
+          result.error ?? 'no id returned'
+        }`,
+      );
+    vaultIds.set(pilot.id, result.id);
+  });
+  return vaultIds;
+}
+
+function rosterPilot(
+  pilotId: string,
+  index: number,
+  hireDate: string,
+  assignments: PilotAssignments,
+): SerializedCampaignRosterEntry {
+  const assignedUnitId = getAssignedUnitIdForPilot({ ...assignments }, pilotId);
+  return {
+    ...initialRosterPilotEntry(pilotId, wizardPilotName(index), hireDate),
+    ...(assignedUnitId === undefined ? {} : { assignedUnitId }),
+  };
+}
+
+/**
+ * Build the server-owned initial envelope for a new solo campaign.
+ *
+ * Runs only inside the caller's open transaction on the solo database, which
+ * must then pass the result to `createSoloCampaign` with `input.selection`.
+ * The envelope carries no house rules and no missions.
+ */
+export function buildSoloEnrollment(
+  campaignId: string,
+  input: SoloEnrollment,
+): SerializedCampaign {
+  const db = soloDatabase();
+  if (!db.inTransaction)
+    throw new SoloEnrollmentError(
+      'Solo enrollment needs the campaign creation transaction.',
+    );
+  const id = soloRequestIdSchema.parse(campaignId);
+  const enrollment = soloEnrollmentSchema.parse(input);
+  const localAssignments = resolveAssignments(enrollment);
+  // Resolve every design before any vault write.
+  const designs = enrollment.selectedUnits.map((unit) =>
+    enrollDesign(unit, localAssignments[unit.id]),
+  );
+  const vaultIds = registerPilots(enrollment);
+  const assignments: Record<string, string> = {};
+  for (const [unitId, localId] of Object.entries(localAssignments))
+    assignments[unitId] = vaultIds.get(localId)!;
+
+  const created = createCampaign(
+    enrollment.name.trim(),
+    // The wizard passes the campaign type as the faction id.
+    enrollment.campaignType,
+    applyPreset(enrollment.selectedPreset, enrollment.campaignType),
+    enrollment.campaignType,
+  );
+  const description = enrollment.description.trim();
+  const unitIds = designs.map(({ unit }) => unit.unitId);
+  const force = createCampaignRootForce({
+    id: created.rootForceId,
+    name: created.name,
+    unitIds,
+    createdAt: created.createdAt,
+    updatedAt: created.updatedAt,
+  });
+  const campaign = initializePersonnelMarket({
+    ...created,
+    id,
+    ...(description ? { description } : {}),
+    forces: new Map([[force.id, force]]),
+    unitMaxStates: Object.fromEntries(
+      designs.map(({ maxState }) => [maxState.unitId, maxState]),
+    ),
+  });
+  const hireDate = new Date().toISOString();
+  const hostInstanceId = getOrCreateHostInstanceId(db);
+  const envelope = buildSerializedCampaign(
+    campaign,
+    hostInstanceId,
+    0,
+    {
+      campaignId: id,
+      units: designs.map(({ unit }) => ({
+        ...unit,
+        pilotId: assignments[unit.unitId],
+      })),
+      pilots: [...vaultIds.values()].map((pilotId, index) =>
+        rosterPilot(pilotId, index, hireDate, assignments),
+      ),
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
+    { instanceId: hostInstanceId },
+  );
+  if (envelope.body.houseRules !== undefined || envelope.body.missions.length)
+    throw new SoloEnrollmentError(
+      'Enrollment must start without rules or missions.',
+    );
+  return envelope;
+}

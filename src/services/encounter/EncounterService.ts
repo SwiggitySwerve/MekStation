@@ -5,7 +5,7 @@ import type { IGameEvent } from '@/types/gameplay';
  * Business logic layer for encounter management.
  * Provides high-level operations for encounter setup and launch.
  *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
+ * @spec openspec/specs/encounter-system/spec.md
  */
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
@@ -26,7 +26,6 @@ import {
 } from '@/types/encounter';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
-import { logger } from '@/utils/logger';
 
 import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
 
@@ -36,6 +35,11 @@ import {
 } from '../core/createSingleton';
 import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
+import {
+  hydrateEncounter,
+  resetOrphanWarnDedup,
+  type IEncounterWithForces,
+} from './encounterHydration';
 import {
   encounterSessionEvidenceError,
   normalizeLaunchId,
@@ -102,6 +106,8 @@ async function resolveEncounterCustomCombatReader(
 /** Public service contract; private hydration/persistence details stay hidden. */
 export type IEncounterService = Pick<EncounterService, keyof EncounterService>;
 
+export type { IEncounterWithForces } from './encounterHydration';
+
 // =============================================================================
 // Service Implementation
 // =============================================================================
@@ -134,29 +140,30 @@ export class EncounterService {
   };
 
   getEncounter = (id: string): IEncounter | null => {
-    const encounter = this.repository.getEncounterById(id);
-    if (!encounter) return null;
+    return this.getEncounterWithForces(id)?.encounter ?? null;
+  };
 
-    // Hydrate force references with current data
-    return this.hydrateEncounter(encounter);
+  getEncounterWithForces = (id: string): IEncounterWithForces | null => {
+    const encounter = this.repository.getEncounterById(id);
+    return encounter ? hydrateEncounter(encounter) : null;
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
     return this.repository
       .getAllEncounters()
-      .map((e) => this.hydrateEncounter(e));
+      .map((e) => hydrateEncounter(e).encounter);
   };
 
   getReadyEncounters = (): readonly IEncounter[] => {
     return this.repository
       .getEncountersByStatus(EncounterStatus.Ready)
-      .map((e) => this.hydrateEncounter(e));
+      .map((e) => hydrateEncounter(e).encounter);
   };
 
   getDraftEncounters = (): readonly IEncounter[] => {
     return this.repository
       .getEncountersByStatus(EncounterStatus.Draft)
-      .map((e) => this.hydrateEncounter(e));
+      .map((e) => hydrateEncounter(e).encounter);
   };
 
   updateEncounter = (
@@ -471,110 +478,6 @@ export class EncounterService {
 
     return result;
   };
-
-  // ===========================================================================
-  // Helper Methods
-  // ===========================================================================
-
-  /**
-   * Hydrate encounter with current force data.
-   *
-   * Hydration-Boundary Orphaned Reference Replacement (PR 2 of
-   * repair-broken-encounter-drafts):
-   *
-   *   - Stored `playerForceId` resolves via `forceRepo.getForceById` →
-   *     return a fully hydrated IForceReference (BV + unitCount + name).
-   *   - Stored `playerForceId` resolves to `null` (force was deleted but
-   *     the cascade did not run, e.g. legacy data, raw SQL inserts) →
-   *     return `null` for the slot AND emit `logger.warn` once per
-   *     `${encounterId}:${forceId}:${side}` key per process lifetime.
-   *   - No stored id (slot was always undefined) → leave undefined.
-   *
-   * The dedup Set is reset by `resetEncounterService()` so test isolation is
-   * preserved (each test boundary clears the seen-keys cache).
-   */
-  private hydrateEncounter(encounter: IEncounter): IEncounter {
-    const forceRepo = getForceRepository();
-
-    let playerForce: IEncounter['playerForce'] = encounter.playerForce;
-    let opponentForce: IEncounter['opponentForce'] = encounter.opponentForce;
-
-    // Hydrate player force
-    if (playerForce?.forceId) {
-      const force = forceRepo.getForceById(playerForce.forceId);
-      if (force) {
-        playerForce = {
-          forceId: force.id,
-          forceName: force.name,
-          totalBV: force.stats.totalBV,
-          unitCount: force.stats.assignedUnits,
-        };
-      } else {
-        // Resolver returned null — force was deleted but a stored ref remains.
-        warnOrphanedForceRef(encounter.id, playerForce.forceId, 'player');
-        playerForce = null;
-      }
-    }
-
-    // Hydrate opponent force
-    if (opponentForce?.forceId) {
-      const force = forceRepo.getForceById(opponentForce.forceId);
-      if (force) {
-        opponentForce = {
-          forceId: force.id,
-          forceName: force.name,
-          totalBV: force.stats.totalBV,
-          unitCount: force.stats.assignedUnits,
-        };
-      } else {
-        warnOrphanedForceRef(encounter.id, opponentForce.forceId, 'opponent');
-        opponentForce = null;
-      }
-    }
-
-    return {
-      ...encounter,
-      playerForce,
-      opponentForce,
-    };
-  }
-}
-
-// =============================================================================
-// Orphaned-Force-Reference warn dedup
-// =============================================================================
-
-/**
- * Module-level dedup Set: each `${encounterId}:${forceId}:${side}` key is
- * stored on the first orphan-warn call so subsequent reads of the same
- * orphaned encounter stay quiet. The Set is reset by `resetEncounterService`
- * so each test boundary starts with a clean slate (cf. spec scenario "Reset
- * clears dedup Set").
- *
- * Module-scoped (rather than instance-scoped) because the singleton factory
- * may construct a new EncounterService instance after a reset and we still
- * want the warn cache to clear deterministically — the factory reset
- * triggers `resetOrphanWarnDedup()` from `resetEncounterService`.
- */
-const orphanWarnSeen = new Set<string>();
-
-function warnOrphanedForceRef(
-  encounterId: string,
-  forceId: string,
-  side: 'player' | 'opponent',
-): void {
-  const key = `${encounterId}:${forceId}:${side}`;
-  if (orphanWarnSeen.has(key)) return;
-  orphanWarnSeen.add(key);
-  logger.warn('[encounter] orphaned force reference', {
-    encounterId,
-    forceId,
-    side,
-  });
-}
-
-function resetOrphanWarnDedup(): void {
-  orphanWarnSeen.clear();
 }
 
 // =============================================================================

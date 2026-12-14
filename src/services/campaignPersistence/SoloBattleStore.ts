@@ -18,6 +18,7 @@ import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';
 
 import { encounterSessionEvidenceError } from '../encounter/EncounterLifecycle';
 import { hasSoloBinding, hasSoloRegistry } from './SoloCampaignStore';
+import { installSoloReceipts } from './SoloSettlementStore';
 
 export interface ISoloBattleRecord {
   readonly campaignId: string;
@@ -100,6 +101,23 @@ export function readSoloScenario(
     .get(encounterId) as IEncounterCampaignMeta | undefined;
 }
 
+/** Cancel detaches an abandoned, unlaunched encounter from its scenario.
+ * Only the exact source binding goes; a mismatch leaves the row and throws. */
+export function unbindSoloScenario(
+  db: Database.Database,
+  encounterId: string,
+  meta: IEncounterCampaignMeta,
+): void {
+  if (!db.inTransaction)
+    throw new Error('Scenario release requires the cancel transaction');
+  const removed = db
+    .prepare(
+      'DELETE FROM solo_encounter_sources WHERE encounter_id=? AND campaign_id=? AND mission_id=? AND scenario_id=?',
+    )
+    .run(encounterId, meta.campaignId, meta.contractId, meta.scenarioId);
+  if (removed.changes !== 1) throw new Error('Scenario binding changed');
+}
+
 export function readSoloBattle(
   db: Database.Database,
   campaignId: string,
@@ -133,6 +151,7 @@ export function insertSoloBattle(
     match_id TEXT NOT NULL UNIQUE,save TEXT NOT NULL,
     PRIMARY KEY(campaign_id,launch_id)
   )`);
+  installSoloReceipts(db);
   db.prepare(
     'INSERT INTO solo_battles (campaign_id,owner_id,launch_id,fingerprint,encounter_id,match_id,save) VALUES (?,?,?,?,?,?,?)',
   ).run(

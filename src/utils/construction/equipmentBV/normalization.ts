@@ -15,8 +15,7 @@ import {
   loadEquipmentCatalog,
   isAmmunitionEquipmentId,
   loadNameMappings,
-  getLowerMappingsCache,
-  setLowerMappingsCache,
+  getOrBuildLowerMappings,
 } from './catalogLoader';
 import {
   ABBREVIATION_MAP,
@@ -347,16 +346,4 @@ export function normalizeEquipmentId(
   return generated ?? (isLegacyEquipmentId(fallback) ? fallback : rawLower);
 }
 
-export function getOrBuildLowerMappings(
-  nameMappings: Record<string, string>,
-): Map<string, string> {
-  let cache = getLowerMappingsCache();
-  if (cache) return cache;
-
-  cache = new Map();
-  for (const [key, value] of Object.entries(nameMappings)) {
-    cache.set(key.toLowerCase(), value);
-  }
-  setLowerMappingsCache(cache);
-  return cache;
-}
+export { getOrBuildLowerMappings };

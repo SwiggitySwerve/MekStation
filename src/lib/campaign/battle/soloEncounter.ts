@@ -8,10 +8,7 @@ import type Database from 'better-sqlite3';
 
 import { randomUUID } from 'node:crypto';
 
-import type {
-  ISoloCampaignAccess,
-  SoloHead,
-} from '@/types/campaign/SoloCampaign';
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import {
   createGridFromTerrainPreset,
@@ -19,42 +16,35 @@ import {
 } from '@/engine/GameEngine.helpers';
 import {
   readSoloAuthority,
-  readSoloSource,
   resolveSoloSource,
-  sameSoloHead,
+  soloSelectionResult,
   soloDatabase,
-  type ISoloSource,
+  type ISoloAuthority,
 } from '@/lib/campaign/authority/soloAuthority';
-import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
-import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
-import { readStrictCampaignLaunchPrecedence } from '@/lib/multiplayer/server/campaignProgressionReaders.durable';
+import { assertWorkspaceOwner } from '@/lib/campaign/authority/soloWorkspace';
 import {
   readSoloBattle,
   insertSoloBattle,
   advanceSoloBattle,
   type ISoloBattleRecord,
 } from '@/services/campaignPersistence/SoloBattleStore';
+import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
+import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
+import { buildEncounterMeta } from '@/services/encounter/encounterToGameSession';
 import {
-  buildEncounterMeta,
-  buildGameConfigFromEncounter,
-} from '@/services/encounter/encounterToGameSession';
-import { isContract } from '@/types/campaign/Mission';
-import {
-  soloBattleSettingsSchema,
   soloEncounterSelectionSchema,
   soloLaunchSchema,
   type SoloEncounterSelection,
   type SoloLaunch,
 } from '@/types/campaign/SoloEncounter';
-import { EncounterStatus, validateEncounter } from '@/types/encounter';
+import { EncounterStatus } from '@/types/encounter';
 import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
 import {
   reviewHouseRules,
-  validateBattleFlags,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 
@@ -71,137 +61,31 @@ import {
   type ICampaignBattle,
 } from './campaignBattle';
 import { readCampaignBattleRecord } from './campaignBattleRecord';
-import { readSoloDeployment } from './soloDeployment';
-import { readSoloMission, assertSoloDeploymentAvailable } from './soloScenario';
+import {
+  planSoloEncounter,
+  type ISoloEncounterPreview,
+} from './soloEncounterPlan';
+import { createSoloVerifiedHistoryCache } from './soloHistoryCache';
+import { assertReviewedLaunch } from './soloReviewedLaunch';
 
-export class StaleBattleReviewError extends Error {
-  constructor(
-    readonly rules: IHouseRuleReview,
-    readonly head: SoloHead,
-  ) {
-    super('Battle rules changed. Review the new settings.');
-  }
-}
+export {
+  previewSoloEncounter,
+  previewSoloDeployment,
+  StaleBattleReviewError,
+  type ISoloEncounterPreview,
+} from './soloEncounterPlan';
 
-function planEncounter(
-  db: Database.Database,
-  source: ISoloSource,
-  selection: SoloEncounterSelection,
-  submitted?: SoloLaunch,
-) {
-  const { record, head } = source;
-  const { campaignId, body } = record;
-  const { missionId, scenarioId, encounterId, forceId } = selection;
-  const rules = reviewHouseRules(source.selection);
-  if (submitted) {
-    if (rules.digest !== submitted.rulesDigest)
-      throw new StaleBattleReviewError(rules, head);
-    if (!sameSoloHead(head, submitted.expected))
-      throw new Error('Campaign changed. Refresh readiness.');
-  }
-  const gate = readStrictCampaignLaunchPrecedence(db, campaignId);
-  if (gate.kind !== 'clear')
-    throw new Error(
-      'Campaign progression is blocked: ' +
-        (gate.kind === 'blocked' ? gate.reason : gate.kind),
-    );
-  const mission = readSoloMission(db, record, selection);
-  const encounter = getEncounterService().getEncounter(encounterId);
-  if (
-    !encounter ||
-    encounter.status !== EncounterStatus.Ready ||
-    encounter.gameSessionId
-  )
-    throw new Error('Encounter is unavailable or already linked');
-  soloBattleSettingsSchema.parse({
-    rngSeed: body.rngSeed,
-    mapConfig: encounter.mapConfig,
-    victoryConditions: encounter.victoryConditions,
-  });
-  const validation = validateEncounter(encounter);
-  if (!validation.valid) throw new Error(validation.errors.join(', '));
-  validateBattleFlags(encounter.optionalRules);
-  const seed = deriveBattleSeed(resolveCampaignSeed(body), scenarioId);
-  const scenarioDigest = hashState({
-    campaignId,
-    mission,
-    scenarioId,
-    seed,
-    encounter,
-  });
-  if (submitted && submitted.scenarioDigest !== scenarioDigest)
-    throw new Error('Scenario changed. Review the encounter.');
-  const { rosterDigest, prepare, rosterIds, pilotIds } = readSoloDeployment(
-    source,
-    encounter,
-    forceId,
-  );
-  if (submitted && submitted.rosterDigest !== rosterDigest)
-    throw new Error('Roster changed. Review the deployment.');
-  assertSoloDeploymentAvailable(
-    db,
-    campaignId,
-    scenarioId,
-    rosterIds,
-    pilotIds,
-  );
-  const preview = {
-    rules,
-    optionalRules: encounter.optionalRules,
-    request: {
-      campaignId,
-      selection,
-      expected: head,
-      rulesDigest: rules.digest,
-      scenarioDigest,
-      rosterDigest,
-    },
-  };
-  const config = {
-    ...buildGameConfigFromEncounter(encounter, {
-      campaignId,
-      scenarioId,
-      contractId: isContract(mission) ? missionId : null,
-    }),
-    seed,
-    houseRules: rules.recorded,
-  };
-  return { preview, prepare, config, encounter };
-}
-
-export interface ISoloEncounterPreview {
-  readonly rules: IHouseRuleReview;
-  readonly optionalRules: readonly string[];
-  readonly request: Omit<SoloLaunch, 'launchId'>;
-}
-
-export function previewSoloEncounter(
-  access: ISoloCampaignAccess,
-  input: unknown,
-): ISoloEncounterPreview {
-  const db = soloDatabase();
-  return db
-    .transaction(
-      () =>
-        planEncounter(
-          db,
-          readSoloSource(db, access),
-          soloEncounterSelectionSchema.parse(input),
-        ).preview,
-    )
-    .deferred();
-}
-
-// Remember one accepted digest per open database. Never cache access,
-// session objects, or a checksum supplied by a caller. Both paths verify
-// the stored bytes and reconstruct the dice cursor from the event log.
-const verifiedHistory = new WeakMap<Database.Database, string>();
+// Remember a bounded per-database LRU of verified (matchId, digest) pairs,
+// with at most one accepted digest per match. Never cache access, credentials,
+// linkage, session objects, or a checksum supplied by a caller. Both paths
+// verify the stored bytes and reconstruct the dice cursor from the event log.
+const verifiedHistory = createSoloVerifiedHistoryCache<Database.Database>();
 
 function recover(db: Database.Database, record: ISoloBattleRecord) {
-  const battle =
-    verifiedHistory.get(db) === record.save.digest
-      ? readCampaignBattleRecord(record.save)
-      : recoverCampaignBattle(record.save);
+  const known = verifiedHistory.has(db, record.matchId, record.save.digest);
+  const battle = known
+    ? readCampaignBattleRecord(record.save)
+    : recoverCampaignBattle(record.save);
   const { session } = battle;
   const encounter = getEncounterRepository().getEncounterById(
     record.encounterId,
@@ -222,8 +106,49 @@ function recover(db: Database.Database, record: ISoloBattleRecord) {
     !linked
   )
     throw new Error('Stored solo encounter and match disagree');
-  verifiedHistory.set(db, record.save.digest);
+  if (!known) verifiedHistory.remember(db, record.matchId, record.save.digest);
   return battle;
+}
+
+interface ISoloEncounterSnapshot {
+  readonly source: ISoloAuthority;
+  readonly rules: IHouseRuleReview | null;
+  readonly history?: ICampaignBattle;
+  readonly preview?: ISoloEncounterPreview;
+}
+
+/**
+ * Read a desk from one SQLite snapshot. Authenticate here, never
+ * accept an authority record or digest from the caller. A broken deployment
+ * can still be withdrawn. An invalid battle history must fail the whole read.
+ */
+export function readSoloEncounterSnapshot(
+  access: ISoloCampaignAccess,
+  key?: { launchId: string; selection: SoloEncounterSelection },
+): ISoloEncounterSnapshot {
+  const db = soloDatabase();
+  if (!db.inTransaction)
+    throw new Error('A campaign read transaction is required');
+  const source = readSoloAuthority(db, access);
+  const selection = soloSelectionResult(source);
+  // A snapshot's future settings can be newer than this client. Never
+  // substitute defaults or soften verification of the journal projection.
+  if (!selection.success && source.journalState) throw selection.error;
+  const rules = selection.success ? reviewHouseRules(selection.data) : null;
+  if (!key) return { source, rules };
+  const saved = readSoloBattle(db, access.campaignId, source.ownerId, key);
+  if (saved) return { source, rules, history: recover(db, saved) };
+  if (!selection.success) return { source, rules };
+  try {
+    const { preview } = planSoloEncounter(
+      db,
+      { ...source, selection: selection.data },
+      soloEncounterSelectionSchema.parse(key.selection),
+    );
+    return { source, rules, preview };
+  } catch {
+    return { source, rules };
+  }
 }
 
 function admitLaunch(
@@ -231,39 +156,64 @@ function admitLaunch(
   access: ISoloCampaignAccess,
   request: SoloLaunch,
   fingerprint: string,
+  requireWorkspace: boolean,
 ) {
   const source = readSoloAuthority(db, access);
   const { campaignId, launchId, selection } = request;
   if (campaignId !== access.campaignId)
     throw new Error('Launch belongs to a different campaign');
+  const workspace = findSoloWorkspace(db, campaignId);
+  if (requireWorkspace || workspace)
+    assertWorkspaceOwner(workspace, source.ownerId);
   const original = readSoloBattle(db, campaignId, source.ownerId, { launchId });
   if (original) {
     if (original.fingerprint !== fingerprint)
       throw new Error('Launch ID reused with different inputs');
     return { kind: 'retry', battle: recover(db, original) } as const;
   }
+  // A receipt survives review closure. A new launch must match the open
+  // review on both sides of the unlocked preparation, even for direct calls.
+  if (workspace)
+    assertReviewedLaunch(readSoloOperation(db, campaignId), request);
   return {
     kind: 'new',
+    reviewed: !!workspace,
     ownerId: source.ownerId,
-    ...planEncounter(db, resolveSoloSource(source), selection, request),
+    ...planSoloEncounter(db, resolveSoloSource(source), selection, request),
   } as const;
 }
 
-export async function launchSoloEncounter(
+export function launchSoloEncounter(
   access: ISoloCampaignAccess,
   input: unknown,
+): Promise<ICampaignBattle> {
+  return launch(access, input, false);
+}
+
+export function launchSoloOperation(
+  access: ISoloCampaignAccess,
+  input: unknown,
+): Promise<ICampaignBattle> {
+  return launch(access, input, true);
+}
+
+async function launch(
+  access: ISoloCampaignAccess,
+  input: unknown,
+  requireWorkspace: boolean,
 ): Promise<ICampaignBattle> {
   const db = soloDatabase();
   const request = soloLaunchSchema.parse(input);
   const fingerprint = hashState(request);
-  const admit = () => admitLaunch(db, access, request, fingerprint);
-  const first = db.transaction(admit).deferred();
+  const admit = (required: boolean) =>
+    admitLaunch(db, access, request, fingerprint, required);
+  const first = db.transaction(admit).deferred(requireWorkspace);
   if (first.kind === 'retry') return first.battle;
   const deployment = await first.prepare();
-  return db
+  const opened = db
     .transaction(() => {
-      const final = admit();
-      if (final.kind === 'retry') return final.battle;
+      const final = admit(first.reviewed);
+      if (final.kind === 'retry') return final;
       if (final.ownerId !== first.ownerId)
         throw new Error('Solo owner changed during launch');
       const { config, encounter } = final;
@@ -280,6 +230,7 @@ export async function launchSoloEncounter(
         hexTerrain: seedHexTerrainFromGrid(grid),
       });
       const { session } = battle;
+      const save = saveCampaignBattle(battle);
       insertSoloBattle(db, {
         campaignId: request.campaignId,
         ownerId: final.ownerId,
@@ -287,7 +238,7 @@ export async function launchSoloEncounter(
         fingerprint,
         encounterId: encounter.id,
         matchId: session.id,
-        save: saveCampaignBattle(battle),
+        save,
       });
       const link = getEncounterService().linkGameSession(
         encounter.id,
@@ -296,9 +247,14 @@ export async function launchSoloEncounter(
       );
       if (!link.success)
         throw new Error('Encounter link failed: ' + link.error);
-      return battle;
+      return { kind: 'created', battle, digest: save.digest } as const;
     })
     .immediate();
+  // This transaction created the opening with the engine itself. Only
+  // remember it after both the battle and its encounter link have committed.
+  if (opened.kind === 'created')
+    verifiedHistory.remember(db, opened.battle.session.id, opened.digest);
+  return opened.battle;
 }
 
 function loadRecord(
@@ -306,11 +262,31 @@ function loadRecord(
   access: ISoloCampaignAccess,
   matchId: string,
 ) {
-  const { ownerId } = readSoloAuthority(db, access);
-  const record = readSoloBattle(db, access.campaignId, ownerId, { matchId });
+  const source = readSoloAuthority(db, access);
+  const record = readSoloBattle(db, access.campaignId, source.ownerId, {
+    matchId,
+  });
   if (!record) throw new Error('Solo battle unavailable');
-  return record;
+  return { source, record };
 }
+
+/** The digest and battle must come from the same authenticated SQLite row. */
+export function readSoloBattleSnapshot(
+  access: ISoloCampaignAccess,
+  matchId: string,
+): {
+  readonly source: ISoloAuthority;
+  readonly battle: ICampaignBattle;
+  readonly digest: string;
+} {
+  const db = soloDatabase();
+  if (!db.inTransaction)
+    throw new Error('A campaign read transaction is required');
+  const { source, record } = loadRecord(db, access, matchId);
+  return { source, battle: recover(db, record), digest: record.save.digest };
+}
+
+export { readSoloBattleSnapshot as readSoloBattleForSettlement };
 
 export function loadSoloBattle(
   access: ISoloCampaignAccess,
@@ -318,7 +294,7 @@ export function loadSoloBattle(
 ): ICampaignBattle {
   const db = soloDatabase();
   return db
-    .transaction(() => recover(db, loadRecord(db, access, matchId)))
+    .transaction(() => recover(db, loadRecord(db, access, matchId).record))
     .deferred();
 }
 
@@ -333,7 +309,7 @@ function play(
   const db = soloDatabase();
   const { record, battle } = db
     .transaction(() => {
-      const record = loadRecord(db, access, matchId);
+      const { record } = loadRecord(db, access, matchId);
       if (record.save.events.length !== expectedEvents)
         throw new Error('Stale battle action');
       return { record, battle: recover(db, record) };
@@ -358,7 +334,7 @@ function play(
         throw new Error('Encounter completion failed: ' + result.error);
     }
   }).immediate();
-  verifiedHistory.set(db, save.digest);
+  verifiedHistory.remember(db, record.matchId, save.digest);
   return next;
 }
 

@@ -2,10 +2,11 @@
  * Pilot Interfaces
  * Core type definitions for the pilot system.
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
+ * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { IPilotAward } from '../award/AwardInterfaces';
+import type { BattleResult } from '../gameplay/BattleResult';
 import type { ISPADesignation } from './SPADesignation';
 
 import { IEntity } from '../core/IEntity';
@@ -91,7 +92,7 @@ export interface IMissionRecord {
   /** Date of the mission */
   readonly date: string;
   /** Outcome of the mission */
-  readonly outcome: 'victory' | 'defeat' | 'draw';
+  readonly outcome: BattleResult;
   /** XP earned in this mission */
   readonly xpEarned: number;
   /** Kills in this mission */
@@ -114,7 +115,7 @@ export interface IPilotBattleRecord {
   readonly damageReceived: number;
   /** The pilot was not killed. */
   readonly survived: boolean;
-  readonly result: 'victory' | 'defeat' | 'draw';
+  readonly result: BattleResult;
 }
 
 /**

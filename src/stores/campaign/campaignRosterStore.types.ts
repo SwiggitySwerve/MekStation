@@ -14,6 +14,7 @@
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 /** Readiness status for dashboard display */
 export type UnitReadiness = 'Ready' | 'Damaged' | 'Destroyed';
@@ -23,7 +24,7 @@ export interface ICampaignMissionRecord {
   readonly id: string;
   readonly missionNumber: number;
   readonly name: string;
-  readonly result: 'victory' | 'defeat' | 'draw' | 'pending';
+  readonly result: BattleResult | 'pending';
   readonly encounterId?: string;
   readonly gameSessionId?: string;
   readonly campaignId: string;
@@ -155,7 +156,7 @@ export interface CampaignRosterActions {
   /** Record mission outcome and apply damage */
   completeMission: (
     missionId: string,
-    result: 'victory' | 'defeat' | 'draw',
+    result: BattleResult,
     damageStates: IUnitDamageState[],
     gameSessionId?: string,
     turnsPlayed?: number,

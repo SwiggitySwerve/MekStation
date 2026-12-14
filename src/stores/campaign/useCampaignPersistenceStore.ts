@@ -5,9 +5,9 @@
  * tracking, debounced auto-save, manual save, load/restore, and a
  * save-state machine. Campaign content stays in `useCampaignStore`.
  *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D5, D6)
- * @spec openspec/changes/route-campaign-save-writers/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D6)
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import { create, type StateCreator } from 'zustand';
@@ -17,7 +17,6 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type {
   ICampaignSourceReplayFence,
   SerializedCampaign,
-  SerializedCampaignRosterEntry,
   SerializedCampaignRosterMissionRecord,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
@@ -49,9 +48,12 @@ import {
   lifecycleRefusalMessageFor,
   lifecycleRulesRequestHeaders,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
+import {
+  serializeRosterEntry,
+  deserializeRosterEntry,
+} from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
-import { Money } from '@/types/campaign/Money';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -456,52 +458,6 @@ function preserveGuestCoopSession(
 
 function isCoopCampaign(campaign: ICampaign | null): boolean {
   return Boolean(campaign?.coopSession);
-}
-
-function dateToIso(value: Date | string | undefined): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-function deserializeOptionalDate(value: string | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function serializeRosterEntry(
-  entry: ReturnType<typeof useCampaignRosterStore.getState>['pilots'][number],
-): SerializedCampaignRosterEntry {
-  const { hireDate, lastPromotionDate, salary, ...rest } = entry;
-  const serialized: SerializedCampaignRosterEntry = {
-    ...rest,
-    hireDate: dateToIso(hireDate) ?? new Date(0).toISOString(),
-  };
-  const promotionDate = dateToIso(lastPromotionDate);
-  return {
-    ...serialized,
-    ...(salary ? { salary: salary.amount } : {}),
-    ...(promotionDate ? { lastPromotionDate: promotionDate } : {}),
-  };
-}
-
-function deserializeRosterEntry(
-  entry: SerializedCampaignRosterEntry,
-): ReturnType<typeof useCampaignRosterStore.getState>['pilots'][number] {
-  const { hireDate, lastPromotionDate, salary, ...rest } = entry;
-  return {
-    ...rest,
-    hireDate: deserializeOptionalDate(hireDate) ?? new Date(0),
-    ...(salary !== undefined ? { salary: new Money(salary) } : {}),
-    ...(lastPromotionDate
-      ? { lastPromotionDate: deserializeOptionalDate(lastPromotionDate) }
-      : {}),
-  };
 }
 
 function cloneRosterMission(
