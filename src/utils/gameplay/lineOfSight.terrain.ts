@@ -1,4 +1,5 @@
 import type {
+  IHex,
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
@@ -22,6 +23,13 @@ import type {
 import { coordToKey } from './hexMath';
 import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
+import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
+
+export {
+  groundedDropShipFootprint,
+  isDropShipUnit,
+  isGroundedUnit,
+} from './unitFootprint';
 
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
 
@@ -68,7 +76,15 @@ export function getTerrainHeight(
   return props.losBlockHeight;
 }
 
-function damageableBuildingClass(
+export function isFuelTankFeature(
+  feature: Pick<ITerrainFeature, 'fuelTankId' | 'fuelTankElevation'>,
+): boolean {
+  return (
+    feature.fuelTankElevation !== undefined || feature.fuelTankId !== undefined
+  );
+}
+
+export function damageableBuildingClass(
   feature: ITerrainFeature,
   height: number,
 ): LOSDamageableBuildingClass | undefined {
@@ -132,11 +148,7 @@ export function damageableCoverProviderForFeature(options: {
 
   return {
     coord,
-    kind:
-      feature.fuelTankElevation !== undefined ||
-      feature.fuelTankId !== undefined
-        ? 'fuel-tank'
-        : 'building',
+    kind: isFuelTankFeature(feature) ? 'fuel-tank' : 'building',
     side,
     terrain: TerrainType.Building,
     height,
@@ -163,18 +175,6 @@ export function occupantStateForHex(
   return (occupants as Readonly<Record<string, ILOSUnitOccupantState>>)[
     occupantId
   ];
-}
-
-export function isDropShipUnit(unit: ILOSUnitOccupantState): boolean {
-  return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '') === 'dropship';
-}
-
-export function isGroundedUnit(unit: ILOSUnitOccupantState): boolean {
-  if (unit.destroyed) return false;
-  if (unit.grounded !== undefined) return unit.grounded;
-  if (unit.airborne !== undefined) return !unit.airborne;
-  if (unit.altitude !== undefined) return unit.altitude <= 0;
-  return true;
 }
 
 export function damageableCoverProviderForGroundedDropShip(options: {
@@ -206,6 +206,73 @@ export function damageableCoverProviderForGroundedDropShip(options: {
     unitId: occupant.id ?? occupantId,
     unitType: occupant.unitType,
   };
+}
+
+interface IDropShipHex {
+  readonly hex: IHexCoordinate;
+  readonly hexData: Pick<IHex, 'occupantId'>;
+  readonly entities: ILOSCalculationOptions;
+}
+
+export interface ICoveringDropShip {
+  readonly unitId: string;
+  readonly occupant: ILOSUnitOccupantState;
+}
+
+function occupantIdsForHex(context: IDropShipHex): readonly string[] {
+  const byHex = context.entities.occupantIdsByHex;
+  if (byHex !== undefined) {
+    return byHex.get(coordToKey(context.hex)) ?? [];
+  }
+  const occupantId = context.hexData.occupantId;
+  return occupantId ? [occupantId] : [];
+}
+
+/**
+ * Tallest building or fuel tank top above the hex level, ignoring the
+ * building both endpoints stand in (`LosEffects.java:1526-1534`).
+ */
+export function maximumBuildingHeight(
+  features: readonly ITerrainFeature[],
+  sameBuildingContext?: ISameBuildingContext,
+): number {
+  let height = 0;
+  for (const feature of features) {
+    if (feature.type !== TerrainType.Building) continue;
+    if (sameBuildingHexCount(feature, sameBuildingContext) > 0) {
+      continue;
+    }
+    height = Math.max(
+      height,
+      getTerrainHeight(feature, TERRAIN_PROPERTIES[TerrainType.Building]),
+    );
+  }
+  return height;
+}
+
+/**
+ * A grounded DropShip that is neither endpoint counts as a height-10
+ * structure unless a building or fuel tank of height 10 or more already
+ * fills the hex (`LosEffects.java:1536-1548`).
+ */
+export function coveringDropShip(
+  context: IDropShipHex,
+  buildingHeight: number,
+): ICoveringDropShip | undefined {
+  if (buildingHeight >= GROUNDED_DROPSHIP_COVER_HEIGHT) return undefined;
+  const { attackerId, occupants, targetId } = context.entities;
+  for (const unitId of occupantIdsForHex(context)) {
+    if (unitId === attackerId || unitId === targetId) continue;
+    const occupant = occupantStateForHex(unitId, occupants);
+    if (
+      occupant !== undefined &&
+      isDropShipUnit(occupant) &&
+      isGroundedUnit(occupant)
+    ) {
+      return { unitId, occupant };
+    }
+  }
+  return undefined;
 }
 
 export function interveningLosDensity(feature: ITerrainFeature): number {

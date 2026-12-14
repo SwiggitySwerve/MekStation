@@ -30,6 +30,7 @@ import {
   type Rng,
 } from './fixtures';
 import { referenceDeriveCombatRangeHexes } from './rangeHex.reference';
+import { referenceWithTrajectoryRules } from './trajectoryExpectations';
 
 const coreProjection = deriveCombatRangeHexes as jest.MockedFunction<
   typeof deriveCombatRangeHexes
@@ -140,7 +141,7 @@ function referenceTargetIds({
 }
 
 describe('shared whole-map combat projection (perf P5)', () => {
-  it('matches the frozen reference hex for hex over seeded boards and selections', () => {
+  it('matches the frozen reference and per-mount trajectory expectations over seeded boards and selections', () => {
     const mismatches: IMismatch[] = [];
     let hexComparisons = 0;
     let projections = 0;
@@ -202,7 +203,7 @@ describe('shared whole-map combat projection (perf P5)', () => {
               combatState: state,
             };
 
-            const expected = referenceDeriveCombatRangeHexes(input);
+            const expected = referenceWithTrajectoryRules(input);
             recordCoverage(expected);
             hexComparisons += compareProjections(
               label,

@@ -102,6 +102,8 @@ function makeCombatState(
 describe('deriveCombatRangeHexes', () => {
   it('blocks hull-down vehicle front weapons unless firing indirectly', () => {
     const grid = createHexGrid({ radius: 3 });
+    // Compute.java:7863-7878. Force a real indirect line for the front LRM.
+    grid.hexes.set('1,0', { ...grid.hexes.get('1,0')!, elevation: 5 });
     const attacker = makeToken({
       unitId: 'attacker',
       isSelected: true,
@@ -140,12 +142,15 @@ describe('deriveCombatRangeHexes', () => {
           position: { q: 0, r: 0 },
           hullDown: true,
         },
+        spotter: { side: GameSide.Player, position: { q: 2, r: -1 } },
         target: { side: GameSide.Opponent, position: { q: 2, r: 0 } },
       }),
     }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 
     expect(targetHex).toMatchObject({
       attackable: true,
+      indirectFireSpotterId: 'spotter',
+      indirectFireToHitPenalty: 1,
       weaponIdsInRange: ['front-ac', 'front-lrm'],
       weaponIdsInArc: ['front-ac', 'front-lrm'],
       weaponIdsAvailable: ['front-lrm'],

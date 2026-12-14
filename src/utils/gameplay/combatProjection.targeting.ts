@@ -22,15 +22,8 @@ import {
   getWeaponRangeBracket,
   strictestApplicableMinimumRange,
 } from './range';
+import { SAME_HEX_ATTACK_DETAILS } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
-
-const RANGE_BRACKET_RANK: Readonly<Record<RangeBracket, number>> = {
-  [RangeBracket.Short]: 0,
-  [RangeBracket.Medium]: 1,
-  [RangeBracket.Long]: 2,
-  [RangeBracket.Extreme]: 3,
-  [RangeBracket.OutOfRange]: 4,
-};
 
 export function isOperationalWeaponStatus(weapon: IWeaponStatus): boolean {
   if (weapon.destroyed || weapon.jammed) return false;
@@ -81,27 +74,13 @@ export function deriveWeaponReadinessInvalidState(
   };
 }
 
-export function bestRangeBracket(
-  brackets: readonly RangeBracket[],
-): RangeBracket {
-  return brackets.reduce<RangeBracket>((best, current) => {
-    return RANGE_BRACKET_RANK[current] < RANGE_BRACKET_RANK[best]
-      ? current
-      : best;
-  }, RangeBracket.OutOfRange);
-}
+export { bestRangeBracket } from './range';
 
 export function weaponBracketAtDistance(
   weapon: IWeaponStatus,
   distance: number,
 ): RangeBracket {
-  return getWeaponRangeBracket(distance, {
-    short: weapon.ranges.short,
-    medium: weapon.ranges.medium,
-    long: weapon.ranges.long,
-    extreme: weapon.ranges.extreme,
-    minimum: weapon.ranges.minimum,
-  });
+  return getWeaponRangeBracket(distance, weapon.ranges);
 }
 
 export function weaponCanCoverTargetArc(
@@ -117,13 +96,7 @@ export function minimumRangePenaltyForWeapon(
   minimumRangeApplies = true,
 ): number {
   if (!minimumRangeApplies) return 0;
-  return getMinimumRangePenalty(distance, {
-    short: weapon.ranges.short,
-    medium: weapon.ranges.medium,
-    long: weapon.ranges.long,
-    extreme: weapon.ranges.extreme,
-    minimum: weapon.ranges.minimum,
-  });
+  return getMinimumRangePenalty(distance, weapon.ranges);
 }
 
 export function formatMinimumRangeReason(
@@ -238,6 +211,8 @@ export function deriveAttackInvalidState({
   hasTarget,
   distance,
   inRange,
+  rangeBlockedReason,
+  zeroRangeDetails,
   inArc,
   hasAvailableWeapon,
   firingArc,
@@ -255,6 +230,8 @@ export function deriveAttackInvalidState({
   readonly hasTarget: boolean;
   readonly distance: number;
   readonly inRange: boolean;
+  readonly rangeBlockedReason?: string;
+  readonly zeroRangeDetails?: string;
   readonly inArc: boolean;
   readonly hasAvailableWeapon: boolean;
   readonly firingArc: CombatFiringArc;
@@ -299,16 +276,18 @@ export function deriveAttackInvalidState({
       details: visibilityBlockedReason,
     };
   }
-  if (distance === 0) {
+  if (distance === 0 && !inArc) {
     return {
       reason: 'SameHex',
-      details: 'Attacker and target occupy the same hex',
+      details: zeroRangeDetails ?? SAME_HEX_ATTACK_DETAILS,
     };
   }
   if (!inRange) {
     return {
       reason: 'OutOfRange',
-      details: `Target at ${distance} hexes is outside the selected weapons' range`,
+      details:
+        rangeBlockedReason ??
+        `Target at ${distance} hexes is outside the selected weapons' range`,
     };
   }
   if (!inArc || !hasAvailableWeapon) {

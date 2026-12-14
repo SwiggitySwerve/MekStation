@@ -6,7 +6,7 @@ import {
 
 import { resolveECMStatus } from './electronicWarfare';
 import { calculateInitiativeQuirkModifier } from './quirkModifiers';
-import { hasSPA } from './spaModifiers/canonicalize';
+import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
 
 function isActiveInitiativeUnit(
   unit: IGameState['units'][string],
@@ -19,12 +19,6 @@ function isActiveInitiativeUnit(
     !unit.hasEjected &&
     unit.pilotConscious
   );
-}
-
-function initiativeAbilityIds(
-  unit: IGameState['units'][string],
-): readonly string[] {
-  return [...(unit.abilities ?? []), ...(unit.pilotSpas ?? [])];
 }
 
 function normalizeInitiativeGate(value: string | undefined): string {
@@ -145,7 +139,7 @@ export function calculateTripleCoreProcessorInitiativeBonus(
   if (!isBattleMechTcpInitiativeUnit(unit)) return 0;
   if (unit.neuralInterfaceActive === false) return 0;
 
-  const abilities = initiativeAbilityIds(unit);
+  const abilities = unitAbilityIds(unit);
   if (!hasSPA(abilities, 'triple_core_processor')) return 0;
   if (!hasSPA(abilities, 'vdni') && !hasSPA(abilities, 'bvdni')) return 0;
 
@@ -198,6 +192,6 @@ export function hasSideTacticalGeniusInitiativeReroll(
   return Object.values(state.units).some(
     (unit) =>
       isActiveInitiativeUnit(unit, side) &&
-      hasSPA(initiativeAbilityIds(unit), 'tactical_genius'),
+      hasSPA(unitAbilityIds(unit), 'tactical_genius'),
   );
 }

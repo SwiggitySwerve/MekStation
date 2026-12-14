@@ -1,13 +1,16 @@
 import { HEAT_TO_HIT_TABLE } from '@/constants/heat';
 import { MovementType, RangeBracket } from '@/types/gameplay';
 
-export const RANGE_MODIFIERS: Readonly<Record<RangeBracket, number>> = {
-  [RangeBracket.Short]: 0,
-  [RangeBracket.Medium]: 2,
-  [RangeBracket.Long]: 4,
-  [RangeBracket.Extreme]: 6,
-  [RangeBracket.OutOfRange]: Infinity,
-};
+import { getRangeModifier } from '../range';
+
+/** Public lookup for callers that need the whole bracket table. */
+export const RANGE_MODIFIERS: Readonly<Record<RangeBracket, number>> =
+  Object.fromEntries(
+    Object.values(RangeBracket).map((bracket) => [
+      bracket,
+      getRangeModifier(bracket),
+    ]),
+  ) as Record<RangeBracket, number>;
 
 export const ATTACKER_MOVEMENT_MODIFIERS: Readonly<
   Record<MovementType, number>

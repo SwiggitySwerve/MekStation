@@ -42,6 +42,7 @@ import {
   isWeaponTypeDesignation,
 } from '@/types/pilot/SPADesignation';
 
+import { infantryKind } from '../infantry/identity';
 import { calculateBloodStalkerModifier } from './abilityModifiers';
 import { calculateMultiTaskerModifier } from './abilityModifiers';
 import { calculateJumpingJackModifier } from './abilityModifiers';
@@ -127,11 +128,13 @@ export function calculateAttackerSPAModifiers(
   }
 
   // Jumping Jack
-  const jumpMod = calculateJumpingJackModifier(
-    attackerAbilities,
-    attacker.movementType,
-  );
-  if (jumpMod) modifiers.push(jumpMod);
+  if (!infantryKind(attacker)) {
+    const jumpMod = calculateJumpingJackModifier(
+      attackerAbilities,
+      attacker.movementType,
+    );
+    if (jumpMod) modifiers.push(jumpMod);
+  }
 
   const dodgeMod = calculateDodgeManeuverModifier(
     targetAbilities,

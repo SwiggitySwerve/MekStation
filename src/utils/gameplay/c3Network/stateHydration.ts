@@ -1,20 +1,22 @@
 import type { IGameState } from '@/types/gameplay';
 
-import type { IC3NetworkState } from './types';
+import type { CriticalSlotManifest } from '../criticalHitResolution/types';
+import type { IC3NetworkUnit, IC3NetworkState } from './types';
 
 import {
   createEmptyEWState,
   resolveC3ECMDisruption,
 } from '../electronicWarfare';
+import { hasUsableC3EquipmentForRole } from './equipment';
 import {
   updateC3UnitECMStatus,
   updateC3UnitOperationalStatus,
   updateC3UnitPosition,
 } from './state';
 
-function canUnitParticipateInC3(
+function isC3UnitActive(
   unit: IGameState['units'][string] | undefined,
-): boolean {
+): unit is IGameState['units'][string] {
   return (
     unit !== undefined &&
     !unit.destroyed &&
@@ -26,7 +28,19 @@ function canUnitParticipateInC3(
   );
 }
 
-function pruneInactiveC3Networks(state: IC3NetworkState): IC3NetworkState {
+export function canUnitParticipateInC3(
+  unit: IGameState['units'][string] | undefined,
+  role: IC3NetworkUnit['role'],
+  manifest: CriticalSlotManifest | undefined,
+): boolean {
+  return (
+    isC3UnitActive(unit) && hasUsableC3EquipmentForRole(unit, role, manifest)
+  );
+}
+
+export function pruneInactiveC3Networks(
+  state: IC3NetworkState,
+): IC3NetworkState {
   return {
     networks: state.networks.filter((network) => {
       const activeMemberCount = network.members.filter(
@@ -47,6 +61,7 @@ function pruneInactiveC3Networks(state: IC3NetworkState): IC3NetworkState {
 
 export function hydrateC3NetworkStateFromGameState(
   state: IGameState,
+  manifestsByUnit?: ReadonlyMap<string, CriticalSlotManifest>,
 ): IC3NetworkState | undefined {
   const c3State = state.c3Network;
   if (!c3State) return undefined;
@@ -59,7 +74,13 @@ export function hydrateC3NetworkStateFromGameState(
         entityId: member.entityId,
         teamId: member.teamId,
         position: unit?.position ?? member.position,
-        operational: canUnitParticipateInC3(unit),
+        // The simulation can hold a newer private manifest. Otherwise read
+        // the slots folded from GameCreated and CriticalHitResolved.
+        operational: canUnitParticipateInC3(
+          unit,
+          member.role,
+          manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
+        ),
         iNarcPods: unit?.iNarcPods,
       };
     }),

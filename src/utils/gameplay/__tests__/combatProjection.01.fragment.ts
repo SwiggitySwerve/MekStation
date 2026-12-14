@@ -194,7 +194,8 @@ describe('deriveCombatRangeHexes', () => {
     expect(targetHex).toMatchObject({
       attackable: true,
       targetPartialCover: true,
-      targetCoverModifier: 1,
+      targetCoverModifier: 0,
+      targetCoverReason: 'Target behind building partial cover at (1, 0)',
       targetHullDown: true,
       targetHullDownModifier: 2,
       targetHullDownReason: 'Target in hull-down position: +2',

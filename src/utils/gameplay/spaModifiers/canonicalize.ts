@@ -13,4 +13,13 @@
  * legacy-alias table.
  */
 
+import type { IUnitGameState } from '@/types/gameplay';
+
 export { hasSPA } from '@/lib/spa';
+
+/** For rules that accept both sources, preserve the legacy ID order. */
+export function unitAbilityIds(
+  unit: Pick<IUnitGameState, 'abilities' | 'pilotSpas'>,
+): readonly string[] {
+  return [...(unit.abilities ?? []), ...(unit.pilotSpas ?? [])];
+}

@@ -11,9 +11,15 @@
  * @spec openspec/changes/full-combat-parity/specs/indirect-fire-system/spec.md
  */
 
-import { MovementType, type IndirectFireBasis } from '@/types/gameplay';
+import {
+  MovementType,
+  type IndirectFireBasis,
+  type IUnitGameState,
+  type WeaponFireMode,
+} from '@/types/gameplay';
 import { IHexCoordinate, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
+import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
 import { hexDistance } from './hexMath';
 import {
   resolveSemiGuidedLRM,
@@ -25,6 +31,7 @@ import {
   type ILOSResult,
 } from './lineOfSight';
 import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
+import { groundedDropShipOccupant } from './unitFootprint';
 
 export {
   ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
@@ -59,9 +66,14 @@ export interface ISpotterCandidate {
   /** Whether the unit is operational (not destroyed/shutdown) */
   readonly isOperational: boolean;
   /**
-   * MegaMek `Aero.canSpot()` rejects airborne aerospace spotters unless
-   * represented recon/imager equipment is working. Grounded aerospace units
-   * and non-aero units leave this false/undefined.
+   * MegaMek `Entity.canSpot()` (`Entity.java:11289`) and `LosEffects.calculateLOS`
+   * (`LosEffects.java:687`) reject off-board units from spotting or tracing LOS.
+   */
+  readonly isOffMap?: boolean;
+  /**
+   * MegaMek `Aero.canSpot()` (`Aero.java:2698-2709`) rejects airborne aerospace
+   * spotters unless represented recon/imager equipment is working. Grounded
+   * aerospace units and non-aero units leave this false/undefined.
    */
   readonly isAirborneAerospace?: boolean;
   /**
@@ -115,8 +127,14 @@ export interface IIndirectFireRequest {
   readonly weaponId: string;
   /** Whether the attacker has direct LOS to target */
   readonly attackerHasLOS: boolean;
+  /** Whether the attacker is currently off-map (`Entity.isOffBoard()`). */
+  readonly attackerOffMap?: boolean;
+  /** Whether the target is currently off-map (`Targetable.isOffBoard()`). */
+  readonly targetOffMap?: boolean;
   /** Whether the attacker is represented as airborne for indirect-fire gates. */
   readonly attackerAirborne?: boolean;
+  /** Whether the target is represented as airborne aerospace (OpenSpec aerospace-deployment). */
+  readonly targetAirborne?: boolean;
   /**
    * Canonical SPA IDs owned by the firing pilot. Optional for backward
    * compatibility. Oblique Attacker reduces the indirect-fire penalty by 1.
@@ -224,6 +242,9 @@ export function isEligibleSpotter(
   // Must be operational
   if (!candidate.isOperational) return false;
 
+  // Off-board units cannot spot (MegaMek Entity.java:11289,12389-12391).
+  if (candidate.isOffMap === true) return false;
+
   // Must be on the same team
   if (candidate.teamId !== attackerTeamId) return false;
 
@@ -286,13 +307,22 @@ export function spotterHasLOS(
   grid: IHexGrid,
   losOptions?: ILOSCalculationOptions,
 ): ILOSResult {
+  if (spotter.isOffMap === true) {
+    return {
+      hasLOS: false,
+      interveningHexes: [],
+      interveningTerrainEffects: [],
+      minimumWaterDepth: 0,
+      damageableCoverProviders: [],
+    };
+  }
   return calculateLOS(
     spotter.position,
     targetPosition,
     grid,
     undefined,
     undefined,
-    losOptions,
+    { ...losOptions, attackerId: spotter.entityId },
   );
 }
 
@@ -405,14 +435,45 @@ export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponF
  * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
  * excluded (lock-on requires LOS).
  */
-export function isIndirectFireCapable(weaponId: string): boolean {
+function indirectWeaponKind(
+  weaponId: string,
+): 'launcher' | 'mortar' | undefined {
   const id = weaponId.toLowerCase();
-  if (id.includes('streak')) return false;
+  if (id.includes('streak')) return undefined;
   // LRM / LRM-IMP / NLRM / MML-LRM (MML in LRM mode) — all share 'lrm' substring.
-  if (id.includes('lrm')) return true;
+  if (id.includes('lrm')) return 'launcher';
   // Mek Mortar — 'mortar' or 'mek-mortar'.
-  if (id.includes('mortar')) return true;
-  return false;
+  if (id.includes('mortar')) return 'mortar';
+  return undefined;
+}
+
+export function isIndirectFireCapable(weaponId: string): boolean {
+  return indirectWeaponKind(weaponId) !== undefined;
+}
+
+/**
+ * A requested launcher trajectory cannot silently turn into a direct shot.
+ * Automatic selection still uses the direct line. Mortars and a grounded
+ * spheroid's nose mount are exceptions to this specific restriction.
+ * MegaMek 48fcb2f64a1b, Compute.java:1562-1568,7863-7878,
+ * GameOptions.java:89,244 and common/messages.properties:567.
+ */
+export function indirectWithDirectLosBlockedReason(
+  weaponId: string,
+  mode: WeaponFireMode | undefined,
+  attacker: IUnitGameState | undefined,
+  location: string | undefined,
+): string | undefined {
+  if (mode !== 'Indirect' || indirectWeaponKind(weaponId) !== 'launcher')
+    return undefined;
+  if (
+    attacker &&
+    location?.toLowerCase() === 'nose' &&
+    groundedDropShipOccupant(attacker) &&
+    resolveDropshipIsSpheroid(attacker.motionType)
+  )
+    return undefined;
+  return 'Indirect fire impossible with direct LOS.';
 }
 
 /**
@@ -434,6 +495,16 @@ export function isIndirectFireCapable(weaponId: string): boolean {
  *
  * When both NARC and iNarc are true, NARC takes precedence (basis='narc').
  */
+function rejectedIndirectResult(reason: string): IIndirectFireResult {
+  return {
+    permitted: false,
+    reason,
+    isIndirect: false,
+    spotterWalked: false,
+    toHitPenalty: 0,
+  };
+}
+
 export function resolveIndirectFire(
   request: IIndirectFireRequest,
 ): IIndirectFireResult {
@@ -441,6 +512,16 @@ export function resolveIndirectFire(
     request.attackerPilotSpas ?? [],
   );
   const obliqueAttackerApplied = obliqueAttackerModifier < 0;
+
+  // Off-board attackers and targets have no LOS and cannot engage
+  // (MegaMek 48fcb2f64 LosEffects.java:686-695).
+  if (request.attackerOffMap === true) {
+    return rejectedIndirectResult('Off-map units cannot fire');
+  }
+
+  if (request.targetOffMap === true) {
+    return rejectedIndirectResult('Off-map targets cannot be engaged');
+  }
 
   // If attacker has direct LOS, no indirect fire needed
   if (request.attackerHasLOS) {
@@ -455,23 +536,19 @@ export function resolveIndirectFire(
   // Attacker has no LOS — indirect fire is needed
   // Check if weapon can fire indirectly
   if (request.attackerAirborne === true) {
-    return {
-      permitted: false,
-      reason: 'Airborne units cannot use indirect fire',
-      isIndirect: false,
-      spotterWalked: false,
-      toHitPenalty: 0,
-    };
+    return rejectedIndirectResult('Airborne units cannot use indirect fire');
+  }
+
+  if (request.targetAirborne === true) {
+    return rejectedIndirectResult(
+      'Indirect-fire weapons cannot engage airborne targets',
+    );
   }
 
   if (!isIndirectFireCapable(request.weaponId)) {
-    return {
-      permitted: false,
-      reason: `Weapon '${request.weaponId}' is not capable of indirect fire`,
-      isIndirect: false,
-      spotterWalked: false,
-      toHitPenalty: 0,
-    };
+    return rejectedIndirectResult(
+      `Weapon '${request.weaponId}' is not capable of indirect fire`,
+    );
   }
 
   // Prefer a represented LOS spotter when one exists; NARC/iNarc then covers
@@ -564,14 +641,9 @@ export function resolveIndirectFire(
     };
   }
 
-  return {
-    permitted: false,
-    reason:
-      'No friendly unit with line of sight to target is available as spotter',
-    isIndirect: false,
-    spotterWalked: false,
-    toHitPenalty: 0,
-  };
+  return rejectedIndirectResult(
+    'No friendly unit with line of sight to target is available as spotter',
+  );
 }
 
 // =============================================================================
@@ -601,7 +673,10 @@ export function resolveIndirectFireWithSemiGuided(
   if (
     tagActive &&
     !request.attackerHasLOS &&
+    request.attackerOffMap !== true &&
+    request.targetOffMap !== true &&
     request.attackerAirborne !== true &&
+    request.targetAirborne !== true &&
     isIndirectFireCapable(request.weaponId) &&
     !baseResult.permitted
   ) {
