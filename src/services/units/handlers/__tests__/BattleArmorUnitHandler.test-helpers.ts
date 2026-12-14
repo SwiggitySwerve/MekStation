@@ -43,6 +43,7 @@ export function createMockBlkDocument(
     type: 'Clan Level 2',
     tonnage: 4, // Total squad weight (4 troopers * 1 ton each)
     chassis: 'biped',
+    motionType: 'Jump',
     trooperCount: 5,
     weightClass: 3, // Heavy
     cruiseMP: 1,
@@ -145,6 +146,7 @@ export function createAssaultBADocument(): IBlkDocument {
     model: 'Standard',
     type: 'IS Level 3',
     tonnage: 8, // 2000kg per trooper * 4 = 8000kg total
+    motionType: 'Leg',
     weightClass: 4, // Assault
     trooperCount: 4,
     cruiseMP: 1,

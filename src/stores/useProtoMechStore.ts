@@ -19,6 +19,9 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   allocateProtoArmor,
   setProtoArmorEquipment,
+  setProtoJumpJetEquipment,
+  setProtoMagneticClampEquipment,
+  setProtoMyomerBoosterEquipment,
   computeProtoEngineRating,
   computeRunMP,
   computeProtoStructure,
@@ -154,16 +157,14 @@ export function createProtoMechStore(
                   state.walkMP,
                   state.chassisType,
                 ),
-                isModified: true,
-                lastModifiedAt: Date.now(),
+                ...modificationPatch(),
               };
             }),
 
           setPointSize: (pointSize) =>
             set({
               pointSize: Math.max(1, Math.min(5, pointSize)),
-              isModified: true,
-              lastModifiedAt: Date.now(),
+              ...modificationPatch(),
             }),
 
           setChassisType: (chassisType) =>
@@ -183,6 +184,10 @@ export function createProtoMechStore(
                 chassisType === ProtoChassis.GLIDER
                   ? state.glidingWings
                   : false;
+              const equipment =
+                jump !== state.jumpMP
+                  ? setProtoJumpJetEquipment(jump, state.equipment, state.id)
+                  : state.equipment;
               return {
                 chassisType,
                 tonnage,
@@ -201,8 +206,8 @@ export function createProtoMechStore(
                 ),
                 jumpMP: jump,
                 glidingWings,
-                isModified: true,
-                lastModifiedAt: Date.now(),
+                equipment,
+                ...modificationPatch(),
               };
             }),
 
@@ -223,8 +228,7 @@ export function createProtoMechStore(
                 walkMP,
                 cruiseMP: walkMP,
                 flankMP: computeRunMP(walkMP, state.hasMyomerBooster),
-                isModified: true,
-                lastModifiedAt: Date.now(),
+                ...modificationPatch(),
               };
             }),
 
@@ -240,8 +244,7 @@ export function createProtoMechStore(
                   walkMP,
                   state.chassisType,
                 ),
-                isModified: true,
-                lastModifiedAt: Date.now(),
+                ...modificationPatch(),
               };
             }),
 
@@ -256,6 +259,10 @@ export function createProtoMechStore(
                 chassis: state.chassisType,
                 equipment: state.equipment,
               });
+              const equipment =
+                jumpMP !== state.jumpMP
+                  ? setProtoJumpJetEquipment(jumpMP, state.equipment, state.id)
+                  : state.equipment;
               return {
                 walkMP,
                 jumpMP,
@@ -266,27 +273,31 @@ export function createProtoMechStore(
                   walkMP,
                   state.chassisType,
                 ),
-                isModified: true,
-                lastModifiedAt: Date.now(),
+                equipment,
+                ...modificationPatch(),
               };
             }),
 
           setJumpMP: (jumpMP) =>
-            set((state) => ({
-              jumpMP: Math.max(
-                0,
-                Math.min(
-                  jumpMP,
-                  protoJumpLimit(
-                    state.walkMP,
-                    state.chassisType,
-                    state.equipment,
-                  ),
+            set((state) => {
+              const limit = protoJumpLimit(
+                state.walkMP,
+                state.chassisType,
+                state.equipment,
+              );
+              const nextJumpMP = Number.isFinite(jumpMP)
+                ? Math.max(0, Math.min(Math.trunc(jumpMP), limit))
+                : state.jumpMP;
+              return {
+                jumpMP: nextJumpMP,
+                equipment: setProtoJumpJetEquipment(
+                  nextJumpMP,
+                  state.equipment,
+                  state.id,
                 ),
-              ),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            })),
+                ...modificationPatch(),
+              };
+            }),
 
           // =================================================================
           // Structure & Armor Actions
@@ -309,8 +320,7 @@ export function createProtoMechStore(
                 ...state.armorByLocation,
                 [location]: Math.max(0, points),
               },
-              isModified: true,
-              lastModifiedAt: Date.now(),
+              ...modificationPatch(),
             })),
 
           setLocationStructure: (location, points) =>
@@ -319,23 +329,19 @@ export function createProtoMechStore(
                 ...state.structureByLocation,
                 [location]: Math.max(0, points),
               },
-              isModified: true,
-              lastModifiedAt: Date.now(),
+              ...modificationPatch(),
             })),
 
           autoAllocateArmor: () =>
-            set((state) => {
-              return {
-                armorByLocation: allocateProtoArmor(
-                  state.tonnage,
-                  state.hasMainGun,
-                  state.chassisType,
-                  state.structureByLocation,
-                ),
-                isModified: true,
-                lastModifiedAt: Date.now(),
-              };
-            }),
+            set((state) => ({
+              armorByLocation: allocateProtoArmor(
+                state.tonnage,
+                state.hasMainGun,
+                state.chassisType,
+                state.structureByLocation,
+              ),
+              ...modificationPatch(),
+            })),
 
           clearAllArmor: () =>
             set({
@@ -357,16 +363,14 @@ export function createProtoMechStore(
               ),
               // Clear the weapon ID when disabling the main gun mount
               mainGunWeaponId: hasMainGun ? undefined : undefined,
-              isModified: true,
-              lastModifiedAt: Date.now(),
+              ...modificationPatch(),
             })),
 
           setMainGunWeaponId: (weaponId) =>
             set({
               // null means "clear"; store as undefined for JSON cleanliness
               mainGunWeaponId: weaponId ?? undefined,
-              isModified: true,
-              lastModifiedAt: Date.now(),
+              ...modificationPatch(),
             }),
 
           // =================================================================
@@ -374,35 +378,33 @@ export function createProtoMechStore(
           // =================================================================
 
           setMyomerBooster: (hasMyomerBooster) =>
-            set((state) => {
-              return {
+            set((state) => ({
+              hasMyomerBooster,
+              flankMP: computeRunMP(state.walkMP, hasMyomerBooster),
+              equipment: setProtoMyomerBoosterEquipment(
                 hasMyomerBooster,
-                flankMP: computeRunMP(state.walkMP, hasMyomerBooster),
-                isModified: true,
-                lastModifiedAt: Date.now(),
-              };
-            }),
+                state.equipment,
+                `${state.id}-myomer-booster`,
+              ),
+              ...modificationPatch(),
+            })),
 
           setMagneticClamps: (hasMagneticClamps) =>
-            set({
+            set((state) => ({
               hasMagneticClamps,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+              equipment: setProtoMagneticClampEquipment(
+                hasMagneticClamps,
+                state.equipment,
+                `${state.id}-magnetic-clamp`,
+              ),
+              ...modificationPatch(),
+            })),
 
           setExtendedTorsoTwist: (hasExtendedTorsoTwist) =>
-            set({
-              hasExtendedTorsoTwist,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            set({ hasExtendedTorsoTwist, ...modificationPatch() }),
 
           setGlidingWings: (glidingWings) =>
-            set({
-              glidingWings,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            set({ glidingWings, ...modificationPatch() }),
 
           // =================================================================
           // Equipment Actions

@@ -6,6 +6,10 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.5
  */
 
+import {
+  parseBlkLineList,
+  parseJavaInt,
+} from '@/services/conversion/BlkParserService.helpers';
 import { WeightClass } from '@/types/enums';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
@@ -24,10 +28,20 @@ import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
   calculateInfantryBVFromUnit,
-  calculatePersonnelArmorKitMassTons,
+  computeInfantryCarryingWeightFromUnit,
 } from '@/utils/construction/infantry';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
-import { infantrySourceFieldGuns } from '@/utils/construction/infantry/infantrySourceMounts';
+import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
+import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
+import {
+  getInfantryMountMovementTuple,
+  parseInfantryMount,
+} from '@/utils/construction/infantry/infantryMounts';
+import {
+  infantrySourceFieldGuns,
+  isAntiMekGearName,
+} from '@/utils/construction/infantry/infantrySourceMounts';
+import { mapSourceSpecialization } from '@/utils/construction/infantry/libraryMappingHelpers';
 import { resolveInfantryOffenseSource } from '@/utils/construction/infantry/platoonComposition';
 import { validateInfantrySource } from '@/utils/construction/infantry/validation';
 
@@ -51,18 +65,10 @@ import {
 // ============================================================================
 
 /**
- * Motion type string to enum mapping
+ * Legacy mock-document motion aliases outside MegaMek's declared motion table.
  */
-const MOTION_TYPE_MAP: Record<string, SquadMotionType> = {
-  foot: SquadMotionType.FOOT,
-  leg: SquadMotionType.FOOT,
-  jump: SquadMotionType.JUMP,
-  motorized: SquadMotionType.MOTORIZED,
+const LEGACY_MOTION_ALIASES: Readonly<Record<string, SquadMotionType>> = {
   mechanized: SquadMotionType.MECHANIZED,
-  wheeled: SquadMotionType.WHEELED,
-  tracked: SquadMotionType.TRACKED,
-  hover: SquadMotionType.HOVER,
-  vtol: SquadMotionType.VTOL,
   beast: SquadMotionType.BEAST,
 };
 
@@ -116,14 +122,37 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
     const numberOfSquads = document.squadn || 4;
     const platoonStrength = squadSize * numberOfSquads;
 
-    // Motion type
-    const motionTypeStr = document.motionType?.toLowerCase() || 'foot';
-    const motionType = MOTION_TYPE_MAP[motionTypeStr] || SquadMotionType.FOOT;
+    // Motion type (BLKInfantryFile.java:96-111, EntityMovementMode.java:256-305, InfantryMount.java:213-261 at 48fcb2f64)
+    const rawMotion = document.motionType?.trim() ?? '';
+    const isBeastSpec = rawMotion.startsWith('Beast:');
+    const parsedMount = isBeastSpec ? parseInfantryMount(rawMotion) : undefined;
+    if (isBeastSpec && !parsedMount) {
+      errors.push(
+        `Invalid infantry beast mount "${rawMotion}" (BLKInfantryFile.java:98-99, InfantryMount.java:213-261)`,
+      );
+    }
+    const declaredMotion = isBeastSpec
+      ? undefined
+      : lookupDeclaredInfantryMotion(rawMotion);
+    const motionType = isBeastSpec
+      ? SquadMotionType.BEAST
+      : (declaredMotion?.motionType ??
+        LEGACY_MOTION_ALIASES[rawMotion.toLowerCase()] ??
+        SquadMotionType.FOOT);
+    const beastMount = isBeastSpec && parsedMount ? rawMotion : undefined;
 
-    // Movement
-    const groundMP = document.cruiseMP || 1;
-    const jumpMP = document.jumpingMP || 0;
-    const movement: ISquadMovement = { groundMP, jumpMP, umuMP: 0 };
+    // Movement (ConvInfantry.java:1980-2016,2093-2103,2890-2893 at 48fcb2f64)
+    const mountTuple = parsedMount
+      ? getInfantryMountMovementTuple(parsedMount)
+      : undefined;
+    const defaultTuple = mountTuple ?? declaredMotion?.defaultMP;
+    const groundMP =
+      document.cruiseMP !== undefined
+        ? document.cruiseMP || 1
+        : (defaultTuple?.[0] ?? 1);
+    const jumpMP = document.jumpingMP ?? defaultTuple?.[1] ?? 0;
+    const umuMP = defaultTuple?.[2] ?? 0;
+    const movement: ISquadMovement = { groundMP, jumpMP, umuMP };
 
     // Weapons
     const primaryWeapon = document.primary || 'Rifle';
@@ -143,6 +172,7 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
     const specialization = this.parseSpecialization(rawTags);
     let protection: Partial<IInfantry> = {};
     try {
+      parseInfantryProstheticEnhancements(rawTags);
       protection = resolveInfantryProtection(rawTags);
       if (rawTags.Primary)
         protection = {
@@ -159,8 +189,20 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
     // Field guns
     const fieldGuns = this.parseFieldGuns(document);
 
-    // Special features
-    const hasAntiMechTraining = getRawTagBoolean(rawTags, 'antimech');
+    // Special features (BLKInfantryFile.java:250-260, ConvInfantry.java:283-285 at 48fcb2f64)
+    const rawAntiMek = getRawTagString(rawTags, 'antimek')?.trim();
+    const parsedAntiMek =
+      rawAntiMek !== undefined ? parseJavaInt(rawAntiMek) : undefined;
+    if (rawAntiMek !== undefined && parsedAntiMek === undefined) {
+      errors.push(
+        `Invalid infantry antimek tag "${rawAntiMek}" (BLKInfantryFile.java:250-252)`,
+      );
+    }
+    const trooperLines = parseBlkLineList(rawTags['Troopers Equipment']) ?? [];
+    const hasAntiMechTraining =
+      getRawTagBoolean(rawTags, 'antimech') ||
+      (parsedAntiMek !== undefined && parsedAntiMek !== 8) ||
+      trooperLines.some(isAntiMekGearName);
     const isAugmented = getRawTagBoolean(rawTags, 'augmented');
     const augmentationType = getRawTagString(rawTags, 'augmentationtype');
 
@@ -173,12 +215,16 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
       constructionSource: {
         motion_type: document.motionType ?? 'foot',
         'Field Guns Equipment': rawTags['Field Guns Equipment'] ?? [],
+        ...(rawTags['Troopers Equipment'] !== undefined
+          ? { 'Troopers Equipment': rawTags['Troopers Equipment'] }
+          : {}),
       },
       ...protection,
       squadSize,
       numberOfSquads,
       platoonStrength,
       motionType,
+      ...(beastMount ? { beastMount } : {}),
       movement,
       armorPerTrooper,
       primaryWeapon,
@@ -203,8 +249,13 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
   private parseSpecialization(
     rawTags: Record<string, string | string[]>,
   ): InfantrySpecialization {
-    const spec = getRawTagString(rawTags, 'specialization')?.toLowerCase();
+    const spec = getRawTagString(rawTags, 'specialization')
+      ?.trim()
+      .toLowerCase();
     if (!spec) return InfantrySpecialization.NONE;
+    if (/^\d+$/.test(spec)) {
+      return mapSourceSpecialization(Number(spec));
+    }
 
     if (spec.includes('anti-mech') || spec.includes('antimech')) {
       return InfantrySpecialization.ANTI_MECH;
@@ -326,18 +377,17 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
   }
 
   /**
-   * Calculate Infantry weight
-   * Infantry weight is per-platoon, very low
+   * Calculate Infantry carrying/transport weight via pinned MegaMek
+   * `TestInfantry.getWeight` (`ConvInfantry.java:2153`, `TestInfantry.java:550-553`).
+   * Throws `Construction weight unavailable` when required inputs are incomplete
+   * or unresolved, matching `nativeConstructionWeight`.
    */
   protected calculateTypeSpecificWeight(unit: IInfantry): number {
-    // Average soldier: 80kg with gear
-    const soldierWeight = 0.08; // tons
-    const armorKitWeight = calculatePersonnelArmorKitMassTons(
-      unit.armorKit,
-      unit.platoonStrength,
-    );
-
-    return unit.platoonStrength * soldierWeight + armorKitWeight;
+    const result = computeInfantryCarryingWeightFromUnit(unit);
+    if (!result.available) {
+      throw new Error(`Construction weight unavailable: ${result.reason}`);
+    }
+    return result.carryingTons;
   }
 
   /**

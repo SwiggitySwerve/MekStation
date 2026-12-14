@@ -8,10 +8,7 @@
  * - `BattleArmor.java:79-91,653-658,1200-1201`, `EntityWeightClass.java:77,438-440`
  */
 
-import {
-  BAWeightClass,
-  BA_WEIGHT_CLASS_LIMITS,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BA_WEIGHT_CLASS_LIMITS } from '@/types/unit/BattleArmorInterfaces';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import { resolveBattleArmorSourceArmorWeightPerPoint } from './sourceArmor';
@@ -29,6 +26,7 @@ import {
   type BattleArmorBlkSource,
   type BattleArmorMotionMode,
 } from './sourceHeader';
+import { battleArmorCodeToBAWeightClass } from './weightClass';
 
 export {
   computeBattleArmorStructureWeightTons,
@@ -76,14 +74,6 @@ export interface BattleArmorSourceMassFacts {
   /** Present when the parsed BLK cannot produce BA facts at all. */
   readonly unavailable?: string;
 }
-
-const WEIGHT_CLASS_ENUM: readonly BAWeightClass[] = [
-  BAWeightClass.PA_L,
-  BAWeightClass.LIGHT,
-  BAWeightClass.MEDIUM,
-  BAWeightClass.HEAVY,
-  BAWeightClass.ASSAULT,
-];
 
 function mountAppliesToTrooper(
   entityLocation: number,
@@ -144,7 +134,8 @@ export function deriveBattleArmorSourceMass(
 
   if (h.squadSize !== undefined && h.weightClass !== undefined) {
     const limitKg =
-      BA_WEIGHT_CLASS_LIMITS[WEIGHT_CLASS_ENUM[h.weightClass]].maxMassKg;
+      BA_WEIGHT_CLASS_LIMITS[battleArmorCodeToBAWeightClass(h.weightClass)]
+        .maxMassKg;
     quantities.weightDesign = (limitKg / 1000) * h.squadSize;
   } else {
     quantityGaps.weightDesign = h.squadSizeGap ?? h.weightClassGap!;

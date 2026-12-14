@@ -20,5 +20,6 @@ export type {
   BattleArmorBlkSource,
 } from './sourceMassAdapter';
 export * from './squad';
+export * from './suitMass';
 export * from './validation';
 export * from './weaponGates';

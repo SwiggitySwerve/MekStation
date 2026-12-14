@@ -14,17 +14,7 @@ import {
   IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
 
-/**
- * Weight-class ordering used for "class >= X" comparisons.
- * PA(L) < Light < Medium < Heavy < Assault.
- */
-const WEIGHT_CLASS_RANK: Readonly<Record<BAWeightClass, number>> = {
-  [BAWeightClass.PA_L]: 0,
-  [BAWeightClass.LIGHT]: 1,
-  [BAWeightClass.MEDIUM]: 2,
-  [BAWeightClass.HEAVY]: 3,
-  [BAWeightClass.ASSAULT]: 4,
-};
+import { battleArmorWeightClassToCode } from './weightClass';
 
 /**
  * Minimum weight class permitted to mount heavy BA weapons (SRM-2, MG,
@@ -66,10 +56,9 @@ export function validateHeavyWeaponClass(
     return { isValid: true, errors };
   }
 
-  if (
-    WEIGHT_CLASS_RANK[weightClass] <
-    WEIGHT_CLASS_RANK[MIN_CLASS_FOR_HEAVY_WEAPON]
-  ) {
+  const rank = battleArmorWeightClassToCode(weightClass);
+  const minRank = battleArmorWeightClassToCode(MIN_CLASS_FOR_HEAVY_WEAPON);
+  if (rank !== undefined && minRank !== undefined && rank < minRank) {
     errors.push(
       `${BA_VALIDATION_RULES.VAL_BA_CLASS}: ${weapon.name} is a heavy BA weapon — requires ${MIN_CLASS_FOR_HEAVY_WEAPON} class or heavier (current: ${weightClass})`,
     );

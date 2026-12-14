@@ -51,10 +51,26 @@ import {
 // Individual rule validators
 // ============================================================================
 
+function isWholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value);
+}
+
+function getMalformedPlatoonSizeError(
+  totalTroopers: number,
+): string | undefined {
+  if (!isWholeNumber(totalTroopers)) {
+    return `[VAL-INF-PLATOON] platoon size must be a whole number, got ${String(totalTroopers)}`;
+  }
+  return undefined;
+}
+
 /**
  * VAL-INF-PLATOON: platoon size must be between 5 and 30 troopers.
  */
 export function validatePlatoonSize(totalTroopers: number): string[] {
+  const malformed = getMalformedPlatoonSizeError(totalTroopers);
+  if (malformed) return [malformed];
+
   const errors: string[] = [];
   if (totalTroopers < PLATOON_MIN_TROOPERS) {
     errors.push(
@@ -80,7 +96,11 @@ export function validatePlatoonDefaultWarning(
   motive: InfantryMotive,
   totalTrooperCount: number,
 ): string[] {
-  if (totalTrooperCount < 1 || totalTrooperCount > PLATOON_MAX_TROOPERS) {
+  if (
+    !isWholeNumber(totalTrooperCount) ||
+    totalTrooperCount < 1 ||
+    totalTrooperCount > PLATOON_MAX_TROOPERS
+  ) {
     return [];
   }
 
@@ -102,6 +122,9 @@ export function validateMotiveCompatibility(
   motive: InfantryMotive,
   totalTroopers: number,
 ): string[] {
+  const malformed = getMalformedPlatoonSizeError(totalTroopers);
+  if (malformed) return [malformed];
+
   const errors: string[] = [];
   if (
     motive === InfantryMotive.MECHANIZED_VTOL &&
@@ -174,19 +197,34 @@ export function validateFieldGuns(
       errors.push(
         `[VAL-INF-FIELD-GUN] field gun ${weaponId} is not in the approved list`,
       );
+      if (!isWholeNumber(gun.crewCount) || gun.crewCount < 1) {
+        errors.push(
+          `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be a positive whole number, got ${String(gun.crewCount)}`,
+        );
+      }
       continue;
     }
 
     const derivedCrew = deriveFieldGunCrewCount(weaponId);
-    if (derivedCrew !== undefined && gun.crewCount !== derivedCrew) {
+    if (
+      !isWholeNumber(gun.crewCount) ||
+      gun.crewCount < 1 ||
+      (derivedCrew !== undefined && gun.crewCount !== derivedCrew)
+    ) {
       errors.push(
         `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be ${derivedCrew}, got ${gun.crewCount}`,
       );
     }
   }
 
+  const malformedPlatoonSize = getMalformedPlatoonSizeError(totalTroopers);
+  if (malformedPlatoonSize) {
+    errors.push(malformedPlatoonSize);
+    return errors;
+  }
+
   const crew = totalFieldGunCrew(fieldGuns);
-  if (crew >= totalTroopers) {
+  if (isWholeNumber(crew) && crew >= totalTroopers) {
     errors.push(
       `[VAL-INF-FIELD-GUN] field gun crew (${crew}) must be less than platoon size (${totalTroopers})`,
     );
@@ -255,14 +293,16 @@ export interface InfantryValidationResult {
 export function validateInfantryConstruction(
   input: InfantryValidationInput,
 ): InfantryValidationResult {
-  const errors: string[] = [
-    ...validatePlatoonSize(input.totalTroopers),
-    ...validateMotiveCompatibility(input.motive, input.totalTroopers),
-    ...validateArmorKit(input.motive, input.armorKit),
-    ...validatePrimaryWeapon(input.motive, input.isPrimaryHeavy),
-    ...validateFieldGuns(input.motive, input.totalTroopers, input.fieldGuns),
-    ...validateAntiMechTraining(input.motive, input.hasAntiMechTraining),
-  ];
+  const errors = Array.from(
+    new Set([
+      ...validatePlatoonSize(input.totalTroopers),
+      ...validateMotiveCompatibility(input.motive, input.totalTroopers),
+      ...validateArmorKit(input.motive, input.armorKit),
+      ...validatePrimaryWeapon(input.motive, input.isPrimaryHeavy),
+      ...validateFieldGuns(input.motive, input.totalTroopers, input.fieldGuns),
+      ...validateAntiMechTraining(input.motive, input.hasAntiMechTraining),
+    ]),
+  );
   const warnings = validatePlatoonDefaultWarning(
     input.motive,
     input.totalTroopers,
@@ -328,23 +368,57 @@ export function validateInfantrySource(unit: IInfantry): string[] {
     augment.includes(a),
   ).length;
   const errors: string[] = [];
-  if (unit.squadSize < 1 || unit.squadSize > squad)
+  if (!isWholeNumber(unit.squadSize) || unit.squadSize < 1)
+    errors.push(
+      `Invalid squad size: must be a positive whole number, got ${String(unit.squadSize)}`,
+    );
+  else if (unit.squadSize > squad)
     errors.push(`Maximum squad size is ${squad}`);
-  if (unit.numberOfSquads > count)
+  if (!isWholeNumber(unit.numberOfSquads) || unit.numberOfSquads < 1)
+    errors.push(
+      `Invalid squad count: must be a positive whole number, got ${String(unit.numberOfSquads)}`,
+    );
+  else if (unit.numberOfSquads > count)
     errors.push(`Maximum squad count is ${count}`);
-  if (unit.platoonStrength > strength)
+  if (!isWholeNumber(unit.platoonStrength) || unit.platoonStrength < 1)
+    errors.push(
+      `Invalid platoon size: must be a positive whole number, got ${String(unit.platoonStrength)}`,
+    );
+  else if (unit.platoonStrength > strength)
     errors.push(`Maximum platoon size is ${strength}`);
-  if (unit.secondaryWeaponCount > weapons)
+  if (
+    !isWholeNumber(unit.secondaryWeaponCount) ||
+    unit.secondaryWeaponCount < 0
+  )
+    errors.push(
+      `Invalid secondary weapon count: must be a non-negative whole number, got ${String(unit.secondaryWeaponCount)}`,
+    );
+  else if (unit.secondaryWeaponCount > weapons)
     errors.push(`Number of secondary weapons exceeds maximum of ${weapons}`);
-  if ((unit.armorKitCount ?? 0) > 1)
-    errors.push('Infantry may not have more than one armor kit!');
+  if (unit.armorKitCount !== undefined) {
+    if (!isWholeNumber(unit.armorKitCount) || unit.armorKitCount < 0)
+      errors.push(
+        `Invalid armor kit count: must be a non-negative whole number, got ${String(unit.armorKitCount)}`,
+      );
+    else if (unit.armorKitCount > 1)
+      errors.push('Infantry may not have more than one armor kit!');
+  }
   const guns = values('Field Guns Equipment').filter(
     (name) => name && !/ammo/i.test(name),
   );
   // Editor documents declare no source list; their parsed guns carry the crew.
-  let crew = values('Field Guns Equipment').length
-    ? 0
-    : unit.fieldGuns.reduce((total, gun) => total + gun.crew, 0);
+  let crew = 0;
+  if (!values('Field Guns Equipment').length) {
+    for (const gun of unit.fieldGuns) {
+      if (!isWholeNumber(gun.crew) || gun.crew < 1) {
+        errors.push(
+          `Invalid field gun crew for ${gun.equipmentId || gun.name}: must be a positive whole number, got ${String(gun.crew)}`,
+        );
+      } else {
+        crew += gun.crew;
+      }
+    }
+  }
   for (const name of guns) {
     // Legacy catalog cannon IDs contain full-artillery stats. Keep source cannon
     // masses distinct (LongTomCannon:71, SniperCannon:76, ThumperCannon:76).
@@ -364,7 +438,11 @@ export function validateInfantrySource(unit: IInfantry): string[] {
       errors.push(`Unresolved field gun construction weight: ${name}`);
     else crew += Math.max(2, Math.ceil(weight));
   }
-  if (crew > unit.platoonStrength)
+  if (
+    isWholeNumber(unit.platoonStrength) &&
+    unit.platoonStrength >= 1 &&
+    crew > unit.platoonStrength
+  )
     errors.push('Insufficient troopers to operate the field guns!');
   return errors;
 }

@@ -18,6 +18,7 @@
 import type { ProtoMechLocation } from '@/types/construction/UnitLocation';
 
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
 import { getEquipmentEntry } from '../equipmentBV';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
@@ -154,9 +155,6 @@ export function isProtoMechExcludedWeapon(equipmentId: string): boolean {
 // Placement check
 // =============================================================================
 
-/** Weights are catalog decimals; Java sums doubles, so ties need a tolerance. */
-const WEIGHT_EPSILON = 1e-9;
-
 const kg = (tons: number) => Math.round(tons * 1000);
 
 /**
@@ -195,7 +193,7 @@ export function getProtoPlacementErrors(
     const weights = mounts.map((m) => getProtoMountWeight(m.equipmentId));
     const known = weights.filter((w): w is number => w !== undefined);
     const total = known.reduce((sum, w) => sum + w, 0);
-    if (total > limit + WEIGHT_EPSILON) {
+    if (limit !== Infinity && isOverWeightCap(total, limit, 'kilogram')) {
       errors.push(`Exceeds ${kg(limit)} kg limit in ${location}.`);
     }
   }

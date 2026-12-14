@@ -1,31 +1,23 @@
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
+import {
+  ALL_PROSTHETIC_SLOTS,
+  PROSTHETIC_DAMAGE_SLOTS,
+} from '@/types/unit/InfantryInterfaces';
+
 import { calculateTMM } from '../battleValueMovement';
-// MiscType.create*InfArmor, MegaMek 48fcb2f64: exact kit aliases and stealth flags.
-const KIT_FLAGS = new Map<string, readonly string[]>();
-for (const row of [
-  'DEST Infiltration Suit|DESTSuit=dest',
-  'Sneak Suit (Camo)|ISSneakSuitCamo=sneakcamo',
-  'Sneak Suit (IR)|ISSneakSuitIR=sneakir',
-  'Sneak Suit (ECM)|ISSneakSuitECM=sneakecm',
-  'Sneak Suit (Camo/IR)|ISSneakSuitCamoIR=sneakcamo sneakir',
-  'Sneak Suit (Camo/ECM)|ISSneakSuitCamoECM=sneakcamo sneakecm',
-  'Sneak Suit (IR/ECM)|ISSneakSuitIRECM=sneakir sneakecm',
-  'Sneak Suit (Camo/IR/ECM)|ISSneakSuitCamoIRECM=sneakcamo sneakir sneakecm',
-]) {
-  const [aliases, flags] = row.split('=');
-  for (const alias of aliases.split('|'))
-    KIT_FLAGS.set(alias.toLowerCase(), flags.split(' '));
-}
+import { resolveInfantryArmorFlags } from './nativeArmorKits';
+
+// Combat replay represents only the four flags used in defensive BV.
+// InfantryBVCalculator.java:83-113 (48fcb2f64).
 export function infantryBVArmorFlags(
   tags: Readonly<Record<string, string | string[]>>,
   kit?: string,
 ): readonly string[] {
-  return kit
-    ? (KIT_FLAGS.get(kit.toLowerCase()) ?? [])
-    : ['dest', 'sneakcamo', 'sneakir', 'sneakecm'].filter(
-        (flag) => flag in tags,
-      );
+  const kitFlags = resolveInfantryArmorFlags(kit);
+  return ['dest', 'sneakcamo', 'sneakir', 'sneakecm'].filter((flag) =>
+    kit ? kitFlags.includes(flag) : flag in tags,
+  );
 }
 // InfantryBVCalculator.java:83-113; BVCalculator.java:650-688 at the pin.
 export function infantryDefensiveFactor(
@@ -78,26 +70,69 @@ const PROSTHETIC_DAMAGE: Readonly<Record<string, number>> = {
   GRAPPLER: 0,
   CLIMBING_CLAWS: 0.02,
 };
+type ProstheticSlot = (typeof ALL_PROSTHETIC_SLOTS)[number];
+
+function firstProstheticTagText(raw: string | string[] | undefined): string {
+  if (raw === undefined) return '';
+  const head = Array.isArray(raw) ? raw[0] : raw.split(/\r?\n/)[0];
+  return (head ?? '').trim();
+}
+
+/**
+ * Parse infantry prosthetic enhancement tags into canonical enum names and counts.
+ * Pinned MegaMek 48fcb2f64: BLKInfantryFile.java:277-339,
+ * ProstheticEnhancementType.java:44-63,211-232, ConvInfantry.java:2247-2249,2284-2286.
+ */
+export function parseInfantryProstheticEnhancements(
+  tags: Readonly<Record<string, string | string[]>>,
+  slots: readonly ProstheticSlot[] = ALL_PROSTHETIC_SLOTS,
+): {
+  readonly prostheticEnhancements: Record<string, string>;
+  readonly prostheticEnhancementCounts: Record<string, number>;
+} {
+  const prostheticEnhancements: Record<string, string> = {};
+  const prostheticEnhancementCounts: Record<string, number> = {};
+  for (const slot of slots) {
+    const key =
+      slot === 'prostheticEnhancement1' && !('prostheticEnhancement1' in tags)
+        ? 'prostheticEnhancement'
+        : slot;
+    const rawName = firstProstheticTagText(tags[key]);
+    if (!rawName) continue;
+    const name = rawName.toUpperCase().replace(/[ /]/g, '_');
+    if (!(name in PROSTHETIC_DAMAGE))
+      throw new Error(`Unknown prosthetic enhancement: ${name}`);
+    let count: number;
+    if (slot.startsWith('extraneous')) {
+      count = 2;
+    } else {
+      const rawCount = firstProstheticTagText(tags[`${key}Count`]);
+      const parsed = rawCount ? Number(rawCount) : 1;
+      if (!Number.isInteger(parsed))
+        throw new Error(
+          `Invalid prosthetic enhancement count for ${key}: ${rawCount}`,
+        );
+      count = Math.max(0, Math.min(2, parsed));
+    }
+    if (count === 0) continue;
+    prostheticEnhancements[slot] = name;
+    prostheticEnhancementCounts[slot] = count;
+  }
+  return { prostheticEnhancements, prostheticEnhancementCounts };
+}
+
 export function infantryProstheticDamage(
   tags: Readonly<Record<string, string | string[]>>,
   augmentations: readonly string[],
 ): number {
   if (!augmentations.some((a) => a === 'pl_enhanced' || a === 'pl_ienhanced'))
     return 0;
-  return [1, 2].reduce((sum, slot) => {
-    const key =
-      slot === 1 && !('prostheticEnhancement1' in tags)
-        ? 'prostheticEnhancement'
-        : `prostheticEnhancement${slot}`;
-    const name = String(tags[key] ?? '')
-      .toUpperCase()
-      .replace(/[ /]/g, '_');
-    if (!name) return sum;
-    const damage = PROSTHETIC_DAMAGE[name];
-    if (damage === undefined)
-      throw new Error(`Unknown prosthetic enhancement: ${name}`);
-    return (
-      sum + damage * Math.max(0, Math.min(2, Number(tags[key + 'Count'] ?? 1)))
-    );
+  const { prostheticEnhancements, prostheticEnhancementCounts } =
+    parseInfantryProstheticEnhancements(tags, PROSTHETIC_DAMAGE_SLOTS);
+  return PROSTHETIC_DAMAGE_SLOTS.reduce((sum, slot) => {
+    const name = prostheticEnhancements[slot];
+    return name
+      ? sum + PROSTHETIC_DAMAGE[name] * prostheticEnhancementCounts[slot]
+      : sum;
   }, 0);
 }

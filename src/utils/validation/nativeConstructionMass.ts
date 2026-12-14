@@ -1,13 +1,23 @@
 import type { IBlkSourceMass } from '@/utils/construction/blkSourceMass';
 
-import { incompleteSourceMassReason } from '@/utils/construction/blkSourceMass';
+import {
+  constructionCharge,
+  incompleteSourceMassReason,
+} from '@/utils/construction/blkSourceMass';
+import { formatTonnage } from '@/utils/physical/tonnage';
+import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
-import { isUnitOverweight } from './unitWeight';
+import {
+  assessUnitWeight,
+  assessWeightCap,
+  usesKilogramStandard,
+} from './unitWeight';
 
-// Preserve fractional kilograms in diagnostics, including the trailing .0
-// used by TestEntity.java:1083-1086 at MegaMek 48fcb2f64.
-function tons(weight: number): string {
-  return Number.isInteger(weight) ? weight.toFixed(1) : String(weight);
+// Preserve actual measured kilograms in Battle Armor per-trooper diagnostics
+// (MegaMek 48fcb2f64 TestBattleArmor.java:1053-1059,1304) without 0.01 t coarsening.
+function formatMeasuredKgTons(weight: number): string {
+  const kgTons = roundWeightToNearestKg(weight);
+  return Number.isInteger(kgTons) ? kgTons.toFixed(1) : String(kgTons);
 }
 
 export function constructionWeightErrors(
@@ -15,7 +25,7 @@ export function constructionWeightErrors(
   sourceType: string,
 ): string[] {
   const design = mass.weightDesign;
-  const weight = mass.weightRounded;
+  const weight = constructionCharge(mass);
   if (design === undefined || weight === undefined) {
     return [
       `Construction weight unavailable: ${incompleteSourceMassReason(mass)}`,
@@ -26,10 +36,21 @@ export function constructionWeightErrors(
   // construction verdict doesn't compare that quantity to a tonnage tag.
   if (mass.family === 'infantry') return [];
   const errors: string[] = [];
-  if (isUnitOverweight(weight, design, { unitType: sourceType })) {
+  const context = { unitType: sourceType };
+  const squadAssessment = assessUnitWeight(weight, design, context);
+  if (
+    !Number.isFinite(squadAssessment.allocated) ||
+    !Number.isFinite(squadAssessment.design)
+  ) {
     const prefix = mass.family === 'battleArmor' ? 'Squad ' : '';
+    errors.push(`${prefix}Construction weight unavailable: invalid mass`);
+  } else if (squadAssessment.overweight) {
+    const prefix = mass.family === 'battleArmor' ? 'Squad ' : '';
+    const format = usesKilogramStandard(design, context)
+      ? formatMeasuredKgTons
+      : (tons: number) => formatTonnage(tons, 1);
     errors.push(
-      `${prefix}Weight: ${tons(weight)} is greater than ${tons(design)}`,
+      `${prefix}Weight: ${format(squadAssessment.allocated)} is greater than ${format(squadAssessment.design)}`,
     );
   }
 
@@ -40,9 +61,18 @@ export function constructionWeightErrors(
   if (mass.family === 'battleArmor' && troopers?.length) {
     const perSuit = design / troopers.length;
     for (const { trooperIndex, total } of troopers) {
-      if (trooperIndex > 0 && isUnitOverweight(total, perSuit)) {
+      if (trooperIndex <= 0) continue;
+      const assessment = assessWeightCap(total, perSuit, 'kilogram');
+      if (
+        !Number.isFinite(assessment.allocated) ||
+        !Number.isFinite(assessment.design)
+      ) {
         errors.push(
-          `Trooper ${trooperIndex} Weight: ${tons(total)} is greater than ${tons(perSuit)}`,
+          `Trooper ${trooperIndex} Weight unavailable: invalid Battle Armor trooper mass`,
+        );
+      } else if (assessment.overweight) {
+        errors.push(
+          `Trooper ${trooperIndex} Weight: ${formatMeasuredKgTons(total)} is greater than ${formatMeasuredKgTons(perSuit)}`,
         );
       }
     }

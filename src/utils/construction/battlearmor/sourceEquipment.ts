@@ -133,6 +133,103 @@ export function parseBattleArmorEquipmentLine(
   };
 }
 
+export interface BattleArmorContractMountSpec {
+  readonly id: string;
+  readonly name?: string;
+  readonly isDWPMounted?: boolean;
+  readonly isSquadSupportWeapon?: boolean;
+  readonly shots?: number;
+  readonly size?: number;
+}
+
+export interface BattleArmorContractMountQualifiers {
+  readonly isDWPMounted?: true;
+  readonly isSquadSupportWeapon?: true;
+  readonly shots?: number;
+  readonly size?: number;
+}
+
+/**
+ * Single owner encoding structured BA contract mount qualifiers onto the
+ * editor mount's `equipmentId` (`BLKBattleArmorFile.java:213-254`,
+ * `BLKFile.java:1499-1535`, pin `48fcb2f64a1b3f2d575707ce5653dad64927b587`).
+ * Avoids duplicating qualifiers already present on raw-BLK imported names and
+ * rejects negative/non-finite shot counts or sizes.
+ */
+export function encodeBattleArmorMountEquipmentId(
+  item: BattleArmorContractMountSpec,
+): string {
+  if (
+    item.shots !== undefined &&
+    (!Number.isInteger(item.shots) || item.shots < 0)
+  ) {
+    throw new TypeError(`Invalid Battle Armor mount shots: ${item.shots}`);
+  }
+  if (
+    item.size !== undefined &&
+    (!Number.isFinite(item.size) || item.size < 0)
+  ) {
+    throw new TypeError(`Invalid Battle Armor mount size: ${item.size}`);
+  }
+  const rawName = item.name ?? item.id;
+  const existing = parseBattleArmorEquipmentLine(rawName, 0);
+  return [
+    rawName,
+    ...(item.isDWPMounted && !existing.dwpMounted ? ['DWP'] : []),
+    ...(item.isSquadSupportWeapon && !existing.sswMounted ? ['SSWM'] : []),
+    ...(item.shots !== undefined && existing.shots === undefined
+      ? [`Shots${item.shots}#`]
+      : []),
+    ...(item.size !== undefined && !existing.hasExplicitSize
+      ? [`SIZE:${item.size}`]
+      : []),
+  ].join(':');
+}
+
+/**
+ * Single owner extracting structured BA contract qualifiers (`isDWPMounted`,
+ * `isSquadSupportWeapon`, `shots`, `size`) from an editor mount's `equipmentId`
+ * and `name` (`BLKBattleArmorFile.java:213-254`, `BLKFile.java:1499-1535`).
+ * Rejects malformed or negative `:Shots<n>#` / `:SIZE:<n>` qualifiers.
+ */
+export function extractBattleArmorMountContractQualifiers(mount: {
+  readonly equipmentId: string;
+  readonly name: string;
+}): BattleArmorContractMountQualifiers {
+  const parsedId = parseBattleArmorEquipmentLine(mount.equipmentId, 0);
+  if (parsedId.parseError) {
+    throw new TypeError(parsedId.parseError);
+  }
+  const parsedName = parseBattleArmorEquipmentLine(mount.name, 0);
+  if (parsedName.parseError) {
+    throw new TypeError(parsedName.parseError);
+  }
+  const dwpMounted = parsedId.dwpMounted || parsedName.dwpMounted;
+  const sswMounted = parsedId.sswMounted || parsedName.sswMounted;
+  const shots = parsedId.shots ?? parsedName.shots;
+  const hasExplicitSize =
+    parsedId.hasExplicitSize || parsedName.hasExplicitSize;
+  const size = parsedId.hasExplicitSize ? parsedId.size : parsedName.size;
+
+  if (shots !== undefined && (!Number.isInteger(shots) || shots < 0)) {
+    throw new TypeError(
+      `${mount.equipmentId}: negative or non-integer :Shots qualifier (${shots})`,
+    );
+  }
+  if (hasExplicitSize && (!Number.isFinite(size) || size < 0)) {
+    throw new TypeError(
+      `${mount.equipmentId}: negative or non-finite :SIZE: qualifier (${size})`,
+    );
+  }
+
+  return {
+    ...(dwpMounted ? { isDWPMounted: true as const } : {}),
+    ...(sswMounted ? { isSquadSupportWeapon: true as const } : {}),
+    ...(shots !== undefined ? { shots } : {}),
+    ...(hasExplicitSize ? { size } : {}),
+  };
+}
+
 /**
  * Reproduce `MekFileParser.postLoadInit` (`MekFileParser.java:670-699`) and
  * `Entity.loadAllWeapons` (`Entity.java:5400-5459`) ammo->weapon `linkedBy`

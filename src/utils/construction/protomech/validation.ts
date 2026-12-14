@@ -18,7 +18,9 @@
 
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
 
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import {
   getProtoPlacementErrors,
@@ -29,7 +31,11 @@ import {
   getProtoMovementErrors,
   summarizeProtoJumpEquipment,
 } from './movementRules';
-import { getProtoMinimumWeight } from './weight';
+import { protoIntroductionErrors } from './sourceIntroduction';
+import {
+  computeProtoWeightBreakdown,
+  type ProtoWeightBreakdown,
+} from './weight';
 import { PROTO_MAX_TONNAGE, PROTO_MIN_TONNAGE } from './weightClass';
 
 // =============================================================================
@@ -107,24 +113,55 @@ export function validateProtoTonnage(
   };
 }
 
+const PROTO_WEIGHT_UNAVAILABLE_PREFIX = 'Construction weight unavailable:';
+
+function getProtoUnavailableWeightError(
+  breakdown: Pick<ProtoWeightBreakdown, 'total' | 'missingEquipment'>,
+): string | undefined {
+  if (
+    breakdown.total !== null &&
+    Number.isFinite(breakdown.total) &&
+    breakdown.missingEquipment.length === 0
+  ) {
+    return undefined;
+  }
+  const reasons = [
+    ...new Set(breakdown.missingEquipment.filter((item) => item.length > 0)),
+  ];
+  return `${PROTO_WEIGHT_UNAVAILABLE_PREFIX} ${
+    reasons.length > 0 ? reasons.join('; ') : 'unresolved ProtoMech mass'
+  }`;
+}
+
 /**
- * MegaMek 48fcb2f64, TestProtoMek.java:253, TestEntity.java:1063-1064,1083,
- * UnitVerifierOptions.xml:81-86. Compare one unit in tons, report in kg.
+ * MegaMek 48fcb2f64, RoundWeight.java:84-88, TestEntity.java:1063-1064,1083,2069-2074,
+ * TestProtoMek.java:170-173,253, UnitVerifierOptions.xml:81-86.
+ * Compare one kilogram-standard ProtoMech via assessUnitWeight, report in kg.
  */
 export function getProtoOverweightError(
   minimumWeight: number | undefined,
   weightPerUnit: number,
 ): string | undefined {
-  if (minimumWeight !== undefined && minimumWeight > weightPerUnit) {
-    return `Weight: ${(minimumWeight * 1000).toFixed(1)} kg is greater than ${(weightPerUnit * 1000).toFixed(1)} kg`;
-  }
-  return undefined;
+  if (minimumWeight === undefined) return undefined;
+  const { allocated, design, overweight } = assessUnitWeight(
+    minimumWeight,
+    weightPerUnit,
+    { unitType: UnitType.PROTOMECH },
+  );
+  if (!Number.isFinite(allocated) || !Number.isFinite(design))
+    return `${PROTO_WEIGHT_UNAVAILABLE_PREFIX} invalid ProtoMech mass`;
+  return overweight
+    ? `Weight: ${(minimumWeight * 1000).toFixed(1)} kg is greater than ${(weightPerUnit * 1000).toFixed(1)} kg`
+    : undefined;
 }
 
 /** Native source rules from TestProtoMek.java:246-294,445-464. Movement comes from
  * `movementRules.ts`, the one owner shared with the editor rules below.
  */
-export function getProtoSourceConstructionErrors(unit: IProtoMech): string[] {
+export function getProtoSourceConstructionErrors(
+  unit: IProtoMech,
+  validationYear?: number,
+): string[] {
   const errors = validateProtoTonnage({
     tonnage: unit.weightPerUnit,
   }).findings.map((f) => f.message);
@@ -137,11 +174,20 @@ export function getProtoSourceConstructionErrors(unit: IProtoMech): string[] {
     ),
   );
   // The minimum is the rounded total when complete, otherwise the known subtotal.
+  const breakdown = computeProtoWeightBreakdown(unit);
   const overweight = getProtoOverweightError(
-    getProtoMinimumWeight(unit),
+    breakdown.minimum,
     unit.weightPerUnit,
   );
   if (overweight) errors.push(overweight);
+  const unavailable = getProtoUnavailableWeightError(breakdown);
+  if (
+    unavailable &&
+    (breakdown.missingEquipment.length > 0 ||
+      !overweight?.startsWith(PROTO_WEIGHT_UNAVAILABLE_PREFIX))
+  ) {
+    errors.push(unavailable);
+  }
   errors.push(
     ...getProtoMovementErrors({
       walk: unit.cruiseMP,
@@ -151,6 +197,7 @@ export function getProtoSourceConstructionErrors(unit: IProtoMech): string[] {
       ...summarizeProtoJumpEquipment(unit.equipment),
     }),
   );
+  errors.push(...protoIntroductionErrors(unit, validationYear));
   return errors;
 }
 

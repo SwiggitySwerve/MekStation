@@ -8,93 +8,72 @@ import {
   mapTechBase,
   mapUnitTechBaseIdentity,
 } from '@/services/units/unitLoaderService/componentMappers';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
-import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
 
-import { buildFieldGun } from './fieldGuns';
+import { type InfantryStateLike } from './infantryBVAdapter';
 import {
-  resolveInfantryProtection,
-  type InfantryStateLike,
-} from './infantryBVAdapter';
+  hasExplicitInfantryCatalogFacts,
+  mapFieldGunAssignmentsFromInstallations,
+  resolveEffectiveInfantryFacts,
+  syncMountedInstallationsArmorKit,
+} from './infantryEffectiveFacts';
 import {
-  fieldGunCatalogEntryFor,
+  hasTroopersAntiMekGear,
   infantryEditedEquipment,
 } from './infantrySourceMounts';
+import { assertInfantryDeclarationKeys } from './infantrySourceTags';
 import {
-  resolveInfantryOffenseSource,
-  squadMotionTypeForMotive,
-} from './platoonComposition';
+  explicitCatalogFactsFromDefinition,
+  upgradeLegacyInfantryState,
+} from './legacyInfantryUpgrade';
+import {
+  infantryMotiveForMotionType,
+  mapSourceArmorKit,
+  mapSourceMotion,
+  mapSourceSpecialization,
+  sourceBeastMount,
+} from './libraryMappingHelpers';
 
-/** Reconstruct declarations for the existing source owner; never recalculate protection here. */
-function sourceTags(
-  source: IUnitContract,
-  fieldGuns: InfantryState['fieldGuns'],
-): Record<string, string | string[]> {
-  const equipment = infantryEditedEquipment(source, fieldGuns);
-  const tags: Record<string, string | string[]> = {
-    motion_type: source.motiveType ?? 'Leg',
-    armordivisor: String(source.customArmorDamageDivisor ?? 1),
-    specialization: String(source.specializations ?? 0),
-    augmentation: source.augmentations ?? [],
-    ...source.prostheticEnhancements,
-    ...Object.fromEntries(
-      Object.entries(source.prostheticEnhancementCounts ?? {}).map(
-        ([key, value]) => [`${key}Count`, String(value)],
-      ),
-    ),
-    'Troopers Equipment': equipment
-      .filter((e) => e.location === 'TROOPERS')
-      .map((e) => e.name ?? e.id),
-    'Field Guns Equipment': equipment
-      .filter((e) => e.location === 'FIELD_GUNS')
-      .map((e) => e.name ?? e.id),
-  };
-  for (const flag of source.armorFlags ?? []) tags[flag] = '';
-  if (source.armorKit) tags.armorKit = source.armorKit;
-  if (source.customArmorName) tags.armor_name = source.customArmorName;
-  return tags;
-}
+export { infantryMotiveForMotionType };
 
-function sourceOffense(
-  source: IUnitContract,
-  state: Pick<
-    InfantryState,
-    | 'primaryWeapon'
-    | 'secondaryWeapon'
-    | 'numberOfSquads'
-    | 'secondaryWeaponCount'
-    | 'fieldGuns'
-  >,
-) {
-  const tags = sourceTags(source, state.fieldGuns);
-  tags.Primary = state.primaryWeapon;
-  tags.squadn = String(state.numberOfSquads);
-  if (state.secondaryWeapon) tags.Secondary = state.secondaryWeapon;
-  tags.secondn = String(state.secondaryWeaponCount);
-  const protection = resolveInfantryProtection(tags);
-  return {
-    protection,
-    movement: resolveInfantryOffenseSource(tags, protection.isArmorEncumbering),
-  };
-}
-
-/** Native source modifiers with editable composition and weapon inputs. */
+/**
+ * Native source modifiers with authoritative live editor overrides.
+ * Works identically from explicit editor facts with or without `librarySource`.
+ */
 export function infantryLibraryBVInput(
   state: InfantryState,
 ): InfantryStateLike | undefined {
-  const source = state.librarySource;
-  if (!source) return undefined;
-  const { protection, movement } = sourceOffense(source, state);
+  if (!hasExplicitInfantryCatalogFacts(state)) return undefined;
+
+  const effective = resolveEffectiveInfantryFacts(state);
+  const derivedMovement = effective.movement;
+
+  const liveUmu = state.umuMP ?? 0;
+  const runMP = state.manualMPOverride
+    ? state.groundMP
+    : (derivedMovement.runMP ?? state.groundMP);
+  const jumpMP = state.manualMPOverride
+    ? state.jumpMP
+    : (derivedMovement.jumpMP ?? state.jumpMP);
+  const umuMP = state.manualMPOverride
+    ? liveUmu
+    : (derivedMovement.umuMP ?? liveUmu);
+
+  const movement = {
+    ...derivedMovement,
+    runMP,
+    jumpMP,
+    umuMP,
+    mp: Math.max(runMP, jumpMP, umuMP),
+  };
+
   return {
     ...state,
-    hasArmorKit: protection.hasArmorKit,
-    hasPheromoneEffuser: protection.hasPheromoneEffuser,
-    bvArmorFlags: source.effectiveArmorFlags ?? protection.bvArmorFlags,
+    hasArmorKit: effective.protection.hasArmorKit,
+    hasPheromoneEffuser: effective.protection.hasPheromoneEffuser,
+    bvArmorFlags: effective.protection.bvArmorFlags,
     bvOffense: movement,
-    // The converter already applied kit, augmentation and beast divisor effects.
-    damageDivisor: state.damageDivisor,
+    damageDivisor: effective.damageDivisor,
   };
 }
 
@@ -102,11 +81,58 @@ export function infantryLibraryBVInput(
 export function mapInfantryDefinition(
   definition: IUnitContract,
 ): Partial<InfantryState> {
-  if (definition.smallUnitEditor !== undefined)
-    return {
-      ...infantryEditorSchema.parse(definition.smallUnitEditor),
-      ...mapUnitTechBaseIdentity('infantry', definition),
-    };
+  if (definition.smallUnitEditor !== undefined) {
+    const parsed = infantryEditorSchema.parse(definition.smallUnitEditor);
+    assertInfantryDeclarationKeys(parsed);
+    const techIdentity = mapUnitTechBaseIdentity('infantry', definition);
+    // An explicit installation list (including []) owns all editor facts.
+    // Reapplying stock defaults here would resurrect deletions after JSON
+    // drops cleared optional fields. Verify links before exposing the state.
+    if (parsed.mountedInstallations !== undefined) {
+      infantryEditedEquipment(parsed, parsed.fieldGuns);
+      return { ...parsed, ...techIdentity };
+    }
+
+    if (parsed.librarySource) {
+      const { state: upgraded, ignoreStateDivisor } =
+        upgradeLegacyInfantryState(parsed, definition);
+      const effective = resolveEffectiveInfantryFacts(
+        upgraded,
+        ignoreStateDivisor ? { ignoreStateDivisor: true } : undefined,
+      );
+      const armorOverride = effective.damageDivisorOverridden
+        ? {
+            armorKit: mapSourceArmorKit({
+              armorKit: undefined,
+              customArmorDamageDivisor: effective.customArmorDamageDivisor,
+              customArmorName: effective.customArmorName,
+              armorFlags: [...effective.armorFlags],
+              equipment: effective.equipment,
+            }),
+            armorKitName: undefined,
+            customArmorDamageDivisor: effective.customArmorDamageDivisor,
+            customArmorName: effective.customArmorName,
+            armorFlags: [...effective.armorFlags],
+            mountedInstallations:
+              syncMountedInstallationsArmorKit(
+                upgraded.mountedInstallations,
+                undefined,
+              ) ?? upgraded.mountedInstallations,
+          }
+        : {};
+      return {
+        ...upgraded,
+        ...armorOverride,
+        damageDivisor: effective.damageDivisor,
+        ...techIdentity,
+      };
+    }
+
+    // Fresh editor designs use editor weapon IDs and may project field guns.
+    // Those rows don't imply the presence of native declarations.
+    return { ...parsed, ...techIdentity };
+  }
+
   const source = z
     .object({
       unitType: z.literal('Infantry'),
@@ -131,30 +157,29 @@ export function mapInfantryDefinition(
       damageDivisor: z.number().positive(),
     })
     .parse(definition);
-  const motionType =
-    source.motionType === 'SUBMARINE'
-      ? SquadMotionType.UMU
-      : Object.entries(SquadMotionType).find(
-          ([key]) => key === source.motionType,
-        )?.[1];
-  if (!motionType)
+  const motion = mapSourceMotion(source.motionType);
+  if (!motion)
     throw new Error('The infantry editor cannot open this movement type yet.');
-  const infantryMotive =
-    Object.values(InfantryMotive).find(
-      (motive) => squadMotionTypeForMotive(motive) === motionType,
-    ) ?? InfantryMotive.FOOT;
+  const { motionType, infantryMotive } = motion;
   const primary =
     typeof source.primaryWeapon === 'string'
       ? { name: source.primaryWeapon, id: source.primaryWeapon }
       : source.primaryWeapon;
-  const armorKit =
-    Object.values(InfantryArmorKit).find(
-      (kit) => kit === definition.armorKit,
-    ) ?? InfantryArmorKit.NONE;
+  const beastMount = sourceBeastMount(
+    definition.beastMount,
+    definition.motiveType,
+  );
+  const explicitFacts = explicitCatalogFactsFromDefinition(definition);
+  const fieldGuns = mapFieldGunAssignmentsFromInstallations(
+    explicitFacts.mountedInstallations,
+  );
+
   const config = {
     chassis: source.chassis,
     model: source.model ?? '',
     techBase: mapTechBase(source.techBase),
+    techBaseMode: undefined,
+    chassisTechBase: undefined,
     rulesLevel: mapRulesLevel(source.rulesLevel),
     year: source.year,
     mulId: String(definition.mulId ?? -1),
@@ -166,29 +191,34 @@ export function mapInfantryDefinition(
     },
     motionType,
     infantryMotive,
-    armorKit,
+    beastMount,
+    armorKit: mapSourceArmorKit(definition),
     damageDivisor: source.damageDivisor,
+    specialization: mapSourceSpecialization(definition.specializations),
+    hasAntiMechTraining: hasTroopersAntiMekGear(
+      explicitFacts.mountedInstallations,
+    ),
     primaryWeapon: primary.name,
     primaryWeaponId: primary.id,
     secondaryWeapon: source.secondaryWeapon?.name,
     secondaryWeaponId: source.secondaryWeapon?.id,
     secondaryWeaponCount: source.secondaryWeapon?.count ?? 0,
     isAugmented: !!definition.augmentations?.length,
-    augmentationType: definition.augmentations?.join(', '),
+    augmentationType: definition.augmentations?.length
+      ? definition.augmentations.join(', ')
+      : undefined,
     librarySource: definition,
-    fieldGuns: [...(definition.equipment ?? [])]
-      .filter((e) => e.location === 'FIELD_GUNS')
-      .flatMap((e) => {
-        const gun = fieldGunCatalogEntryFor(e);
-        return gun ? [buildFieldGun(gun, 0)] : [];
-      }),
+    fieldGuns,
+    ...explicitFacts,
   } satisfies Partial<InfantryState>;
-  const { movement } = sourceOffense(definition, config);
+
+  const effective = resolveEffectiveInfantryFacts(config);
+
   return {
     ...config,
-    groundMP: movement.runMP,
-    jumpMP: movement.jumpMP,
-    umuMP: movement.umuMP,
+    groundMP: effective.movement.runMP,
+    jumpMP: effective.movement.jumpMP,
+    umuMP: effective.movement.umuMP,
     ...mapUnitTechBaseIdentity('infantry', definition),
   };
 }

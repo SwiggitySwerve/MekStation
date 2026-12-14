@@ -18,10 +18,20 @@ import {
   IBAEquipmentMount,
   IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
+import {
+  assessWeightCap,
+  type IUnitWeightAssessment,
+} from '@/utils/validation/unitWeight';
 
 import { armorMassKg } from './armor';
 import { manipulatorMassKg } from './manipulators';
 import { extraMPMassKg } from './movement';
+import {
+  toBAWeightClass,
+  type BattleArmorWeightClassLabel,
+} from './weightClass';
+
+const KG_PER_TON = 1000;
 
 export interface TrooperMassBreakdown {
   /** Armor mass (kg) */
@@ -163,20 +173,70 @@ export function computeTrooperMass(
 }
 
 /**
- * Validate that the per-trooper mass falls within the weight class range.
+ * Resolve the per-trooper class cap in kilograms (`EntityWeightClass.java:77,438-440`
+ * at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`), or `NaN` when unknown.
+ */
+export function getBattleArmorMaxTrooperMassKg(
+  weightClass: BattleArmorWeightClassLabel,
+): number {
+  const normalizedClass = toBAWeightClass(weightClass);
+  return normalizedClass === undefined
+    ? Number.NaN
+    : BA_WEIGHT_CLASS_LIMITS[normalizedClass].maxMassKg;
+}
+
+/**
+ * Assess per-trooper mass against the weight-class cap using MekStation's
+ * shared whole-kg cap owner (`assessWeightCap(..., 'kilogram')`, strict excess,
+ * no squad overweight allowance; fails closed on non-finite values).
  *
- * Emits VAL-BA-CLASS when mass exceeds the class maximum.
+ * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
+ * (`config/reference-policy/derivation.json` `goalPins.megamek`):
+ * - `RoundWeight.java:84-88`, `TestEntity.java:997-1000,2069-2074` (kg standard)
+ * - `EntityWeightClass.java:77,438-440` (`BAWeightLimits`)
+ * - `BattleArmor.java:1200-1201` (`getTrooperWeight`)
+ * - `TestBattleArmor.java:1050-1062` (per-trooper strict cap, no squad tolerance)
+ */
+export function assessTrooperMass(
+  totalMassKg: number,
+  weightClass: BattleArmorWeightClassLabel,
+): IUnitWeightAssessment {
+  const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
+  return assessWeightCap(
+    totalMassKg / KG_PER_TON,
+    maxMassKg / KG_PER_TON,
+    'kilogram',
+  );
+}
+
+/**
+ * Validate that the per-trooper mass falls within the weight class cap.
+ *
+ * Emits VAL-BA-CLASS when mass exceeds the class maximum (strict excess at
+ * whole kilograms via `assessWeightCap(..., 'kilogram')`) or when the
+ * measurement is non-finite. Preserves actual measured kilograms in diagnostics
+ * and breakdown.
  */
 export function validateTrooperMass(
   totalMassKg: number,
-  weightClass: BAWeightClass,
+  weightClass: BattleArmorWeightClassLabel,
 ): MassValidationResult {
   const errors: string[] = [];
-  const limits = BA_WEIGHT_CLASS_LIMITS[weightClass];
+  const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
+  const assessment = assessTrooperMass(totalMassKg, weightClass);
 
-  if (totalMassKg > limits.maxMassKg) {
+  if (
+    !Number.isFinite(totalMassKg) ||
+    !Number.isFinite(assessment.allocated) ||
+    !Number.isFinite(assessment.design) ||
+    totalMassKg <= 0
+  ) {
     errors.push(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: ${weightClass} class trooper mass ${totalMassKg} kg exceeds maximum ${limits.maxMassKg} kg`,
+      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: ${weightClass} class trooper mass must be a positive finite number (got ${totalMassKg} kg)`,
+    );
+  } else if (assessment.overweight) {
+    errors.push(
+      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: ${weightClass} class trooper mass ${totalMassKg} kg exceeds maximum ${maxMassKg} kg`,
     );
   }
 

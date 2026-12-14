@@ -101,3 +101,14 @@ export type {
   InfantryBlkWeightSource,
   InfantrySourceConstructionResult,
 } from './sourceWeight';
+
+export {
+  computeInfantryCarryingWeightFromState,
+  computeInfantryCarryingWeightFromContract,
+  computeInfantryCarryingWeightFromUnit,
+} from './carryingWeight';
+export type {
+  InfantryCarryingWeightStateInput,
+  InfantryCarryingWeightContractInput,
+  InfantryCarryingWeightUnitInput,
+} from './carryingWeight';
