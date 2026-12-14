@@ -5,6 +5,7 @@ import type {
 } from './dropShipBV';
 
 import { calculateAerospaceDefensiveBV } from './aerospaceBVCalculator';
+import { assertLargeAerospaceDefenseInputs } from './aerospaceBVInputGuards';
 import { resolveAerospaceArmorTypeKey } from './aerospaceBVUnitAdapter';
 
 /** Capital families share the existing minimal large-aerospace defense facts. */
@@ -20,12 +21,7 @@ export type ICapitalShipDefensiveBVBreakdown = IDropShipDefensiveBVBreakdown;
 export function calculateCapitalShipDefensiveBV(
   unit: ICapitalShipBVUnit,
 ): ICapitalShipDefensiveBVBreakdown {
-  if (
-    !Number.isFinite(unit.structuralIntegrity) ||
-    !Number.isFinite(unit.totalArmorPoints)
-  ) {
-    throw new Error('Capital ship BV requires finite SI and total armor');
-  }
+  assertLargeAerospaceDefenseInputs('Capital ship', unit);
   return {
     ...calculateAerospaceDefensiveBV({
       subType: unit.unitType,

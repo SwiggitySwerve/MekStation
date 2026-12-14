@@ -127,8 +127,10 @@ function deriveTotalArmorForBv(
   let totalArmor = calcTotalArmor(unit.armor.allocation);
   if (cockpitType !== 'torso-mounted') return totalArmor;
 
-  const ctAlloc =
-    unit.armor?.allocation?.CENTER_TORSO ?? unit.armor?.allocation?.CT;
+  // MegaMek 48fcb2f64 MekBVCalculator.java:71-77 credits both torso faces.
+  const ctAlloc = Object.entries(unit.armor.allocation).find(
+    ([location]) => toMechLoc(location) === 'CT',
+  )?.[1];
   if (typeof ctAlloc === 'number') return totalArmor + ctAlloc;
   if (!ctAlloc) return totalArmor;
   totalArmor += (ctAlloc.front ?? 0) + (ctAlloc.rear ?? 0);

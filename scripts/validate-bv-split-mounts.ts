@@ -1,11 +1,8 @@
 import type { ExplosiveEquipmentEntry } from '../src/utils/construction/battleValueExplosivePenalties';
 import type { UnitData } from './validate-bv-types';
 
-import {
-  normalizeCritName,
-  normalizeEquipId,
-  toMechLoc,
-} from './validate-bv-normalizers';
+import { criticalWeaponIdentity } from './validate-bv-crit-weapon-mounts';
+import { toMechLoc } from './validate-bv-normalizers';
 
 /** Project unambiguous split mounts; CASE policy stays in the penalty owner. */
 export function linkSplitExplosiveMounts(
@@ -16,7 +13,7 @@ export function linkSplitExplosiveMounts(
     const locations = [...new Set(parts.map((part) => part.location))];
     if (locations.length < 2) continue;
     const mounts = unit.equipment.filter(
-      (eq) => normalizeCritName(normalizeEquipId(eq.id)) === identity,
+      (eq) => criticalWeaponIdentity(eq.id).key === identity,
     );
     // Multiple mounts or a quantity token cannot identify critical membership.
     if (mounts.length !== 1 || Number.parseInt(mounts[0].id, 10) > 1) continue;

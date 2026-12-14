@@ -34,7 +34,10 @@ import { UnitCategory } from '../../src/types/unit/UnitTypeHandler';
 import * as dispatcher from '../../src/utils/construction/battleValueCalculations';
 import { aggregateDelta } from '../unit-bv-parity';
 import { buildQuantityReport } from '../unit-construction-quantities';
-import { buildWeightReport } from '../unit-construction-weights';
+import {
+  buildWeightReport,
+  captureConstructionWeights,
+} from '../unit-construction-weights';
 import {
   buildDeltaReport,
   calculateRow,
@@ -299,19 +302,44 @@ describe.each([
   });
 });
 
-it('compares integer totals exactly, with inclusive signed 1% boundaries', () => {
+it('compares integer totals exactly, with strict signed 1% boundaries', () => {
   for (const [total, status] of [
     [100, 'exact'],
-    [99, 'within1Pct'],
-    [101, 'within1Pct'],
+    [99, 'farther'],
+    [101, 'farther'],
     [98, 'farther'],
     [102, 'farther'],
   ] as const) {
     expect(compareFigures(figure(), figure(total)).status).toBe(status);
   }
-  expect(compareFigures(figure(1000000), figure(1000001)).status).toBe(
-    'within1Pct',
-  );
+  for (const total of [1000 - 9, 1000 + 9]) {
+    expect(compareFigures(figure(1000), figure(total)).status).toBe(
+      'within1Pct',
+    );
+  }
+  expect(
+    report([{ ...computed(), figure: figure(101) }]).byFamily.vehicles,
+  ).toMatchObject({ within1Pct: 0, farther: 1 });
+});
+
+it('never treats matching numbers from the wrong source as runtime or handler agreement', () => {
+  const row = { ...computed(), runtimeTotal: 100, handlerTotal: 100 };
+  expect(report([row]).byFamily.vehicles).toMatchObject({
+    runtimeExact: 1,
+    handlerExact: 1,
+  });
+  expect(
+    report([{ ...row, sha256: 'b'.repeat(64) }]).byFamily.vehicles,
+  ).toMatchObject({ runtimeExact: 0, handlerExact: 0 });
+});
+
+it('refuses unsafe BV integers and non-finite stage deltas', () => {
+  for (const bad of [Infinity, -Infinity, NaN]) {
+    expect(aggregateDelta(60, bad).withinTolerance).toBe(false);
+    expect(aggregateDelta(bad, 60).withinTolerance).toBe(false);
+  }
+  const unsafe = figure(Number.MAX_SAFE_INTEGER + 1);
+  expect(compareFigures(unsafe, unsafe).status).toBe('invalid');
 });
 
 it.each([0, NaN, Infinity, -Infinity, -1])(
@@ -699,10 +727,21 @@ describe('opt-in BLK validity uses actual pinned bytes and the public handler', 
     },
   );
   test('preserves a valid stationary support design rather than inferring invalidity from zero MP', () => {
+    // MegaMek 48fcb2f64, BLKFile.java:501-525 requires armor_type when
+    // barrating is absent. A stationary vehicle still needs that material.
+    const stationary = source('SupportTank');
+    const withArmor = stationary + '<barrating>\n5\n</barrating>\n';
     expect(
-      calculateSources([write(source('SupportTank'))], root, true)[0]
-        .constructionValidity,
-    ).toHaveProperty('isValid', true);
+      calculateSources([write(withArmor)], root, true)[0].constructionValidity,
+    ).toMatchObject({ isValid: true, errors: [] });
+    expect(
+      calculateSources([write(stationary)], root, true)[0].constructionValidity,
+    ).toMatchObject({
+      isValid: false,
+      errors: expect.arrayContaining([
+        expect.stringMatching(/missing required .*<armor_type>/i),
+      ]),
+    });
   });
   test('selects a vehicle by public category even outside the vehicles folder', () => {
     expect(
@@ -923,6 +962,61 @@ describe('opt-in construction weights ride along without moving anything else', 
     resetUnitTypeRegistry();
     fs.rmSync(root, { recursive: true, force: true });
   });
+  test.each([
+    'Puma Assault Tank PAT-001.blk',
+    'Donar Assault Helicopter (Close Support).blk',
+  ])(
+    'retains raw additive mass through the handler before calculating verifier rounding for %s',
+    async (name) => {
+      await prepareConstructionValidity(weights);
+      const original = vehicles.rows.find((row) => row.path.endsWith(name))!;
+      expect(original.content).not.toMatch(/<transporters>/i);
+      const measured = (suffix: string) => {
+        const result = captureConstructionWeights(
+          { path: original.path },
+          Buffer.from(original.content + suffix),
+        );
+        if ('failure' in result || result.total === undefined)
+          throw new Error(JSON.stringify(result));
+        return result.total;
+      };
+      const originalTotal = measured('');
+      expect(
+        measured(
+          '\n<transporters>\ncargobay:0.004:1:1::-1:0\n</transporters>\n',
+        ),
+      ).toBeCloseTo(originalTotal + 0.004, 10);
+    },
+  );
+  test('--numeric-audit initializes the real catalog and records the actual support charge only on request', async () => {
+    await prepareConstructionValidity(['node', 'delta.ts', '--numeric-audit']);
+    expect(getEquipmentLookupService().getDataSource()).toBe('json');
+    expect(getEquipmentRegistry().isReady()).toBe(true);
+    const source = fixedWing.rows.find((r) =>
+      r.path.endsWith('King Karnov Transport KC-6.blk'),
+    )!;
+    const file = path.join(root, source.path);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, source.content);
+    const raw = {
+      path: source.path,
+      sha256: source.sha256,
+      unit: null,
+      reason: 'construction only',
+    };
+    const plain = calculateSources([raw], root, false, true, true)[0];
+    const audited = calculateSources([raw], root, false, true, true, true)[0];
+    expect(plain.constructionWeights).not.toHaveProperty('chargedTotal');
+    expect(audited.constructionWeights).toMatchObject({
+      chargedTotal: 200,
+      roundedTotal: 200,
+      total: 200,
+    });
+    expect(audited.constructionQuantities).toEqual(
+      plain.constructionQuantities,
+    );
+    expect(audited.figure).toEqual(plain.figure);
+  });
   test('--construction-weights loads the JSON catalog, and stops on the fallback', async () => {
     await prepareConstructionValidity(weights);
     expect(getEquipmentLookupService().getDataSource()).toBe('json');
@@ -975,16 +1069,17 @@ describe('opt-in construction weights ride along without moving anything else', 
       ],
       ['vehicles'],
     );
-    expect(report.rows[0].terms.map((t) => t.status)).toEqual([
-      'exact',
-      'exact',
-      'grouped:mountedEquipment',
-      'grouped:mountedEquipment',
+    // TestEntity.java:716-725,753-770 (48fcb2f64): an equal sum could
+    // hide a weapon/ammunition swap. Require each native member by name.
+    expect(
+      report.rows[0].terms.map(({ key, ours, status }) => [key, ours, status]),
+    ).toEqual([
+      ['getWeightEngine', 25, 'exact'],
+      ['getWeightStructure', 9.5, 'exact'],
+      ['getWeightWeapon', 32, 'exact'],
+      ['getWeightAmmo', 4, 'exact'],
     ]);
-    expect(report.rows[0].groups[0]).toMatchObject({
-      java: 36,
-      status: 'exact',
-    });
+    expect(report.rows[0].groups).toEqual([]);
   });
   test('keeps hash rejection before any weight work', () => {
     const raw = write();
@@ -1140,12 +1235,15 @@ describe('opt-in verifier quantities ride along without moving anything else', (
       ),
     ).toEqual({
       weightExact: 'exact',
-      weightRounded: 'missing-local',
+      weightRounded: 'exact',
       weightDesign: 'exact',
       armorPoints: 'exact',
-      criticalSlots: 'missing-local',
+      criticalSlots: 'exact',
     });
-    expect(report.rows[0].status).toBe('incomplete');
+    expect(report.rows[0].status).toBe('matched');
+    expect(report.rows[0].quantities.map((q) => [q.key, q.ours])).toEqual(
+      Object.entries(java).map(([key, quantity]) => [key, quantity.value]),
+    );
     const cell = report.settings.cells[0];
     const status = (key: string) =>
       cell.results.find((result) => result.key === key)?.status;

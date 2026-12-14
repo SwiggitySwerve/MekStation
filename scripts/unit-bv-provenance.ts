@@ -16,7 +16,7 @@ const hash = (bytes: Buffer) =>
   createHash('sha256').update(bytes).digest('hex');
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 
-const parseJsonLines = (bytes: Buffer): unknown[] =>
+export const parseJsonLines = (bytes: Buffer): unknown[] =>
   bytes
     .toString('utf8')
     .split(/\r?\n/)
@@ -57,6 +57,22 @@ export function readTrustedReferences(
   mode?: IReferenceTrustMode,
   includeIdentity = false,
 ): unknown[] | ITrustedReferences {
+  const { rows, identity } = readCheckedReferenceInput(
+    reference,
+    policyFile,
+    out,
+    mode,
+  );
+  return includeIdentity ? { rows, identity } : rows;
+}
+
+/** Report the digest of the bytes actually decoded and trust-checked in this run. */
+export function readCheckedReferenceInput(
+  reference: string,
+  policyFile: string | undefined,
+  out: string,
+  mode?: IReferenceTrustMode,
+): ITrustedReferences & { referenceSha256: string } {
   const trustMode = ReferenceTrustMode.parse(mode);
   const failures: IReferenceMismatch[] = [];
   const read = (file: string | undefined, field: string): Buffer => {
@@ -125,12 +141,12 @@ export function readTrustedReferences(
   // Report-only changes trust enforcement, not ordinary reference input validity.
   if (failures.some((issue) => issue.field === 'reference'))
     throw new Error('Reference input could not be read or decoded');
-  if (!includeIdentity) return references;
   const identity = z.object({ runtime: ReferenceIdentity }).safeParse(actual);
   // report.ok binds this receipt to the exact reference bytes and independent
   // policy. Report-only violations must never authorize an exclusion.
   return {
     rows: references,
+    referenceSha256: report.referenceSha256,
     identity: report.ok && identity.success ? identity.data.runtime : undefined,
   };
 }

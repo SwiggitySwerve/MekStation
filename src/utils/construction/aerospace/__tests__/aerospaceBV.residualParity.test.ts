@@ -151,17 +151,39 @@ describe('pinned aerospace source residuals (MegaMek 48fcb2f64)', () => {
   });
 
   it.each([
-    { equipment: [] },
-    { equipment: [{ id: 'is-ammo-lrm-10', location: 'Fuselage' }] },
-  ])('floors the unmodified defensive pool at one', ({ equipment }) => {
-    expect(
-      calculateAerospaceDefensiveBV({
+    {
+      structuralIntegrity: 0.25,
+      equipment: [],
+      expectedPenalty: 0,
+    },
+    {
+      structuralIntegrity: 1,
+      equipment: [{ id: 'is-ammo-lrm-10', location: 'Fuselage' }],
+      expectedPenalty: 15,
+    },
+  ])(
+    'floors a valid positive unmodified defensive pool at one while keeping exact explosivePenalties',
+    ({ structuralIntegrity, equipment, expectedPenalty }) => {
+      const result = calculateAerospaceDefensiveBV({
         ...base,
-        structuralIntegrity: 0,
+        structuralIntegrity,
         totalArmorPoints: 0,
         equipment,
-      }).defensive,
-    ).toBe(1.2);
+      });
+      expect(result.explosivePenalties).toBe(expectedPenalty);
+      expect(result.defensive).toBe(1.2);
+    },
+  );
+
+  it('does not silently legitimize corrupt SI = 0, armor = 0 craft with a fabricated floor', () => {
+    const empty = calculateAerospaceDefensiveBV({
+      ...base,
+      structuralIntegrity: 0,
+      totalArmorPoints: 0,
+      equipment: [],
+    });
+    expect(empty.explosivePenalties).toBe(0);
+    expect(empty.defensive).toBe(0);
   });
 
   it('counts Gauss mounts separately, excludes safe Gauss ammunition and respects explicit totals', () => {

@@ -1,3 +1,4 @@
+import type { CompoundTechLevel } from '../src/utils/construction/unitTechnology';
 import type { IReferenceIdentity } from './unit-bv-provenance';
 
 import { WeightOverflowValidation } from '../src/services/validation/rules/universal/WeightOverflowValidation';
@@ -29,8 +30,12 @@ import acceptance from './unit-construction-settings-acceptance.json';
 
 /** Per-row evidence a quantity capture leaves for the cell-level settings checks. */
 export interface IProbes {
+  /** Native entity technology, independent of equipment legality and mass. */
+  ammoTechLevel?: CompoundTechLevel;
+  ammoTechLevelGap?: string;
   /** Largest tested overweight (t) the local rule accepts, or no rule fired at all. */
   overweightTolerance?: number | 'no-check';
+  overweightToleranceGap?: string;
 }
 export interface ISettingContext {
   family: string;

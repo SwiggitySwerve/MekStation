@@ -14,12 +14,11 @@ import {
   initializeUnitTypeHandlers,
 } from '../src/services/units/handlers/initializeHandlers';
 import { ProtoMechUnitHandler } from '../src/services/units/handlers/ProtoMechUnitHandler';
-import { createSupportRegistryMass } from '../src/services/units/handlers/supportRegistryMass';
+import { measureSupportVehicle } from '../src/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '../src/services/units/handlers/SupportVehicleUnitHandler';
 import {
   computeNativeTankWeight,
   computeNativeVTOLWeight,
-  rejectIncompleteCombatVehicleWeight,
 } from '../src/services/units/handlers/vehicleHandlerWeight';
 import { VehicleUnitHandler } from '../src/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '../src/services/units/handlers/VTOLUnitHandler';
@@ -28,38 +27,80 @@ import {
   type IRawSerializedUnit,
 } from '../src/services/units/unitLoaderService';
 import { getUnitTypeRegistry } from '../src/services/units/UnitTypeRegistry';
+import { UnitType } from '../src/types/unit/BattleMechInterfaces';
 import {
   isProtoMech,
   type IProtoMech,
 } from '../src/types/unit/PersonnelInterfaces';
 import {
   isSupportVehicle,
+  isVehicle,
   isVTOL,
   type ISupportVehicle,
+  type IVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
 import { measureBlkSourceMass } from '../src/utils/construction/blkSourceMass';
 import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
-import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
-import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
-import { getEquipmentPayloadWeight } from '../src/utils/equipment/equipmentWeightAccounting';
+import { calculateVerifierStructureWeight } from '../src/utils/construction/structureCalculations';
+import {
+  roundTonnage,
+  type MassPrecision,
+} from '../src/utils/physical/tonnage';
+import { isValidWeight } from '../src/utils/physical/weightUtils';
+import {
+  assessUnitWeight,
+  usesKilogramStandard,
+} from '../src/utils/validation/unitWeight';
 import {
   buildDeltaReport,
   FAMILIES,
   JavaReference,
+  PARITY_REL_LIMIT,
   sourceKey,
+  withinOnePercentOfReference,
   type IComputedRow,
 } from './unit-bv-parity';
 import { renderMechCalculations } from './unit-construction-validity';
+
+interface IWeightMemberSet {
+  readonly members: readonly string[];
+  readonly ours: number;
+}
+
+export type HandlerWeightStatus =
+  | 'exact'
+  | 'different'
+  | 'failed-local'
+  | 'nonfinite-local';
+
+/** Public handler live mass remeasurement compared against source mass. */
+export interface IHandlerWeightComparison {
+  readonly ours: number | null;
+  readonly expected: number | null;
+  readonly sourceExact: number | null;
+  readonly delta: number | null;
+  readonly sourceDelta: number | null;
+  readonly precision: MassPrecision;
+  readonly status: HandlerWeightStatus;
+  readonly error?: string;
+}
 
 /** Tons. A term the local code cannot produce is simply absent. */
 export interface ILocalWeights {
   terms: Record<string, number>;
   /** A lump the local code cannot split; compared against the sum of its members. */
-  groups?: Record<string, { members: readonly string[]; ours: number }>;
+  groups?: Record<string, IWeightMemberSet>;
+  /** Independent production totals for terms already present in the additive map. */
+  subtotals?: Record<string, IWeightMemberSet>;
   total?: number;
   /** Final rounded mass, where the family owner reports it separately. */
   roundedTotal?: number;
+  /** Optional audit observations. Never substituted for the production measurements. */
+  chargedTotal?: number;
+  verifierStructure?: number;
+  /** Public handler live mass remeasurement compared against source mass where valid. */
+  handlerWeight?: IHandlerWeightComparison;
   /** The same personnel calculation supplies these fields for the quantity report. */
   personnel?: {
     weightDesign?: number;
@@ -111,7 +152,7 @@ const ExtraRow = z
 export const WEIGHT_ABS_TOLERANCE = 1e-9;
 export const WEIGHT_REL_TOLERANCE = 1e-12;
 /** The spec limit: a differing term must be strictly less than 1% of Java's. */
-export const WEIGHT_REL_LIMIT = 0.01;
+export const WEIGHT_REL_LIMIT = PARITY_REL_LIMIT;
 const ALLOCATED_ARMOR = 'getWeightAllocatedArmor';
 const ARMOR = 'getWeightArmor';
 
@@ -197,6 +238,7 @@ interface IWeightReport {
     terms: IWeightEntry[];
     groups: IGroupEntry[];
     total: IWeightEntry | null;
+    handlerWeight: IHandlerWeightComparison | null;
     localOnly: string[];
     local: LocalWeightFact | null;
     reason: string | null;
@@ -223,11 +265,29 @@ const COUNT_FIELD: Record<string, keyof ICounts> = {
   'failed-local': 'failedLocal',
 };
 
+type NumericComparison = Omit<IWeightEntry, 'key' | 'status'> & {
+  status: CompareStatus;
+};
+
 export function compareWeight(
   java: number | undefined,
   ours: number | undefined,
   localGap: CompareStatus = 'missing-local',
-): Omit<IWeightEntry, 'key' | 'status'> & { status: CompareStatus } {
+): NumericComparison {
+  return compareVerifierNumber(java, ours, 'raw', localGap);
+}
+
+/**
+ * Compare raw pinned-Java verifier numbers prior to any local capacity decision.
+ * MegaMek 48fcb2f64a1b: RoundWeight.java:84-88, TestEntity.java:993-1003,2069-2078.
+ * Never quantize native verifier totals or quantities to 0.01 t hundredths.
+ */
+export function compareVerifierNumber(
+  java: number | undefined,
+  ours: number | undefined,
+  _unit: 'raw' = 'raw',
+  localGap: CompareStatus = 'missing-local',
+): NumericComparison {
   const none = (status: CompareStatus) => ({
     java: java ?? null,
     ours: null,
@@ -235,25 +295,203 @@ export function compareWeight(
     relPct: null,
     status,
   });
-  if (java === undefined) return none('missing-reference');
-  if (ours === undefined) return { ...none(localGap), java };
-  if (!Number.isFinite(ours)) return { ...none('nonfinite-local'), java };
+  if (java === undefined || !Number.isFinite(java))
+    return none('missing-reference');
+  if (ours === undefined) return none(localGap);
+  if (!Number.isFinite(ours)) return none('nonfinite-local');
+
   const delta = ours - java;
+  if (!Number.isFinite(delta)) return none('nonfinite-local');
   const relPct = java === 0 ? null : (delta * 100) / Math.abs(java);
-  const status =
+  const exact =
     Math.abs(delta) <=
-    Math.max(WEIGHT_ABS_TOLERANCE, WEIGHT_REL_TOLERANCE * Math.abs(java))
-      ? 'exact'
-      : java !== 0 && Math.abs(delta) * 100 < Math.abs(java)
-        ? 'within1Pct'
-        : 'different';
+    Math.max(WEIGHT_ABS_TOLERANCE, WEIGHT_REL_TOLERANCE * Math.abs(java));
+  const status = exact
+    ? 'exact'
+    : withinOnePercentOfReference(delta, java)
+      ? 'within1Pct'
+      : 'different';
   return { java, ours, delta, relPct, status };
+}
+
+/**
+ * Compare public combat-vehicle handler `calculateWeight(unit)` against raw
+ * source mass at the handler's allocation precision (`ton-hundredths` for
+ * Tank/VTOL via `assessUnitWeight`, MegaMek `48fcb2f64a1b` `RoundWeight.java:92-96`,
+ * `TestEntity.java:993-1033,2069-2078`). Never applies the 1% verifier band.
+ */
+export function compareHandlerWeight(
+  sourceExact: number | undefined,
+  handlerMass: number | undefined,
+  context: {
+    readonly tonnage: number;
+    readonly unitType: UnitType.VEHICLE | UnitType.VTOL;
+  },
+  handlerError?: string,
+): IHandlerWeightComparison {
+  const precision: MassPrecision = usesKilogramStandard(context.tonnage, {
+    unitType: context.unitType,
+  })
+    ? 'kilogram'
+    : 'ton-hundredths';
+  const validSourceExact =
+    sourceExact !== undefined && Number.isFinite(sourceExact)
+      ? sourceExact
+      : null;
+  const allocated =
+    validSourceExact === null
+      ? Number.NaN
+      : assessUnitWeight(validSourceExact, context.tonnage, {
+          unitType: context.unitType,
+        }).allocated;
+  const expected = Number.isFinite(allocated) ? allocated : null;
+
+  if (handlerError !== undefined) {
+    return {
+      ours: null,
+      expected,
+      sourceExact: validSourceExact,
+      delta: null,
+      sourceDelta: null,
+      precision,
+      status: 'failed-local',
+      error: handlerError,
+    };
+  }
+  if (handlerMass === undefined || !Number.isFinite(handlerMass)) {
+    return {
+      ours: null,
+      expected,
+      sourceExact: validSourceExact,
+      delta: null,
+      sourceDelta: null,
+      precision,
+      status: 'nonfinite-local',
+      error: `handler.calculateWeight returned nonfinite mass: ${String(handlerMass)}`,
+    };
+  }
+  if (validSourceExact === null || expected === null) {
+    return {
+      ours: handlerMass,
+      expected,
+      sourceExact: validSourceExact,
+      delta: null,
+      sourceDelta: null,
+      precision,
+      status: 'different',
+      error: `Native source weight breakdown unavailable while handler.calculateWeight returned ${handlerMass} t`,
+    };
+  }
+
+  const delta = handlerMass - expected;
+  const sourceDelta = handlerMass - validSourceExact;
+  if (!Number.isFinite(delta) || !Number.isFinite(sourceDelta)) {
+    return {
+      ours: null,
+      expected,
+      sourceExact: validSourceExact,
+      delta: null,
+      sourceDelta: null,
+      precision,
+      status: 'nonfinite-local',
+    };
+  }
+  const exact =
+    Math.abs(delta) <=
+    Math.max(WEIGHT_ABS_TOLERANCE, WEIGHT_REL_TOLERANCE * Math.abs(expected));
+  return {
+    ours: handlerMass,
+    expected,
+    sourceExact: validSourceExact,
+    delta,
+    sourceDelta,
+    precision,
+    status: exact ? 'exact' : 'different',
+  };
+}
+
+function verifyHandlerWeight(
+  measured: IHandlerWeightComparison,
+): IHandlerWeightComparison {
+  if (measured.status === 'failed-local') return measured;
+  if (measured.ours === null || !Number.isFinite(measured.ours)) {
+    return {
+      ...measured,
+      ours: null,
+      delta: null,
+      sourceDelta: null,
+      status: 'nonfinite-local',
+    };
+  }
+  if (measured.sourceExact === null || !Number.isFinite(measured.sourceExact)) {
+    return {
+      ...measured,
+      delta: null,
+      sourceDelta: null,
+      status: 'different',
+    };
+  }
+  const expected = isValidWeight(measured.sourceExact)
+    ? roundTonnage(measured.sourceExact, measured.precision)
+    : Number.NaN;
+  if (!Number.isFinite(expected)) {
+    return {
+      ...measured,
+      expected: null,
+      delta: null,
+      sourceDelta: null,
+      status: 'different',
+    };
+  }
+  const delta = measured.ours - expected;
+  const sourceDelta = measured.ours - measured.sourceExact;
+  if (!Number.isFinite(delta) || !Number.isFinite(sourceDelta)) {
+    return {
+      ...measured,
+      expected,
+      delta: null,
+      sourceDelta: null,
+      status: 'nonfinite-local',
+    };
+  }
+  const exact =
+    Math.abs(delta) <=
+    Math.max(WEIGHT_ABS_TOLERANCE, WEIGHT_REL_TOLERANCE * Math.abs(expected));
+  return {
+    ...measured,
+    expected,
+    delta,
+    sourceDelta,
+    status: exact ? 'exact' : 'different',
+  };
 }
 
 // BattleArmor keys carry the trooper index; coverage is by component.
 const component = (key: string) => key.replace(/^trooper\.\d+\./, 'trooper.*.');
 const has = (object: object, key: string) =>
   Object.prototype.hasOwnProperty.call(object, key);
+
+const resolveWeightRowStatus = (
+  failed: boolean,
+  fact: LocalWeightFact | undefined,
+  verdicts: readonly string[],
+  handlerWeight: IHandlerWeightComparison | null,
+): string =>
+  failed
+    ? 'failed-local'
+    : !fact || (!('failure' in fact) && fact.unavailable !== undefined)
+      ? 'missing-local'
+      : handlerWeight?.status === 'failed-local'
+        ? 'failed-local'
+        : verdicts.includes('different')
+          ? 'different'
+          : verdicts.every(
+                (verdict) =>
+                  ['exact', 'within1Pct'].includes(verdict) ||
+                  verdict.startsWith('grouped:'),
+              )
+            ? 'matched'
+            : 'incomplete';
 
 export function buildWeightReport(
   computed: readonly IComputedRow[],
@@ -321,6 +559,7 @@ export function buildWeightReport(
       terms: [] as IWeightEntry[],
       groups: [] as IGroupEntry[],
       total: null as IWeightEntry | null,
+      handlerWeight: null as IHandlerWeightComparison | null,
       localOnly: [] as string[],
       local: fact ?? null,
       reason: ours.get(row.path)?.reason ?? null,
@@ -349,7 +588,7 @@ export function buildWeightReport(
         groups.push({
           name,
           members,
-          ...compareWeight(
+          ...compareVerifierNumber(
             members.reduce((sum, member) => sum + javaTerms[member], 0),
             group.ours,
           ),
@@ -369,7 +608,7 @@ export function buildWeightReport(
           };
         const alias = key === ALLOCATED_ARMOR && !!terms && !has(terms, key);
         const value = terms?.[alias ? ARMOR : key];
-        return { key, ...compareWeight(java, value, gap) };
+        return { key, ...compareVerifierNumber(java, value, 'raw', gap) };
       },
     );
     const total: IWeightEntry = {
@@ -389,23 +628,31 @@ export function buildWeightReport(
           !(aliasUsed && key === ARMOR),
       )
       .sort();
-    const verdicts = [...entries, ...groups, total].map(
-      (entry) => entry.status,
+    const handlerWeight =
+      fact && !failed && fact.handlerWeight
+        ? verifyHandlerWeight(fact.handlerWeight)
+        : null;
+    const verdicts = [
+      ...entries.map((entry) => entry.status),
+      ...groups.map((entry) => entry.status),
+      total.status,
+      ...(handlerWeight ? [handlerWeight.status] : []),
+    ];
+    const status = resolveWeightRowStatus(
+      Boolean(failed),
+      fact,
+      verdicts,
+      handlerWeight,
     );
-    const status = failed
-      ? 'failed-local'
-      : !fact || fact.unavailable !== undefined
-        ? 'missing-local'
-        : verdicts.includes('different')
-          ? 'different'
-          : verdicts.every(
-                (verdict) =>
-                  ['exact', 'within1Pct'].includes(verdict) ||
-                  verdict.startsWith('grouped:'),
-              )
-            ? 'matched'
-            : 'incomplete';
-    return { ...base, terms: entries, groups, total, localOnly, status };
+    return {
+      ...base,
+      terms: entries,
+      groups,
+      total,
+      handlerWeight,
+      localOnly,
+      status,
+    };
   });
 
   const byComponent: Record<string, Record<string, IComponent>> = {};
@@ -485,7 +732,7 @@ export function buildWeightReport(
       absolute: WEIGHT_ABS_TOLERANCE,
       relative: WEIGHT_REL_TOLERANCE,
       relativeLimit: WEIGHT_REL_LIMIT,
-      rule: 'exact within absolute/relative tolerance; otherwise strictly less than 1% of the Java term',
+      rule: 'compare raw verifier terms, groups and totals using the absolute/relative tolerance, requiring exact agreement or strictly less than 1% of the reference',
     },
     omittedComparisons: ['verifierQuantities', 'settings'],
     extraInput: { rows: rawExtra.length, accepted: extra.size },
@@ -503,35 +750,44 @@ export function buildWeightReport(
 // comparator reports it as missing-local.
 // ---------------------------------------------------------------------------
 
-/** Java owners of the equipment lump, per family (TestEntity.calculateWeightExact). */
-const MECH_LUMP = [
-  'getWeightMiscEquip',
-  'getWeightWeapon',
-  'getWeightAmmo',
-  'getWeightPowerAmp',
-  'getWeightCarryingSpace',
-  'getArmoredComponentWeight',
-] as const;
-// The Tank breakdown has its own power amplifier and carrying-space figures.
-const TANK_LUMP = [
-  'getWeightMiscEquip',
-  'getWeightWeapon',
-  'getWeightAmmo',
-  'getArmoredComponentWeight',
-] as const;
+// MegaMek 48fcb2f64, TestEntity.java:1011-1033. Each family supplies
+// measured quantities under its own public names. Preserve a missing input
+// as a gap and a non-finite observation as an invalid reading.
+const MOUNT_FIELDS = {
+  getWeightMiscEquip: 'miscEquipment',
+  getWeightWeapon: 'weapons',
+  getWeightAmmo: 'ammo',
+  getWeightPowerAmp: 'powerAmplifiers',
+  getWeightCarryingSpace: 'carryingSpace',
+  getArmoredComponentWeight: 'armoredComponents',
+} as const;
 
-function standardTotals(
-  total: number,
-): Pick<ILocalWeights, 'total' | 'roundedTotal'> {
-  return { total, roundedTotal: roundStandardConstructionMass(total) };
+function mountedTerms(
+  weights: Partial<
+    Record<(typeof MOUNT_FIELDS)[keyof typeof MOUNT_FIELDS], number | null>
+  >,
+): Record<string, number> {
+  const terms: Record<string, number> = {};
+  for (const [key, field] of Object.entries(MOUNT_FIELDS)) {
+    const value = weights[field];
+    if (typeof value === 'number') terms[key] = value;
+  }
+  return terms;
 }
+
+const MOUNT_MEMBERS = Object.keys(MOUNT_FIELDS);
+// The Tank breakdown has its own power amplifier and carrying-space figures.
+const TANK_MOUNT_MEMBERS = MOUNT_MEMBERS.filter(
+  (key) => key !== 'getWeightPowerAmp' && key !== 'getWeightCarryingSpace',
+);
 
 /**
  * Editor projection of a converted BattleMech, in tons. Jump jets are
- * MiscType in Java, so they belong to the equipment lump, not getWeightMisc
- * (which is nonzero only for LAM and QuadVee conversion).
+ * MiscType in Java and contribute to getWeightMiscEquip. Only LAM and
+ * QuadVee conversion contributes to getWeightMisc. Keep the editor subtotal
+ * independent of the individual verifier terms.
  */
-function captureMechWeights(unit: unknown): ILocalWeights {
+function captureMechWeights(unit: unknown, audit: boolean): ILocalWeights {
   let stage = 'mtf-converted-unit';
   try {
     if (unit == null || typeof unit !== 'object')
@@ -543,7 +799,7 @@ function captureMechWeights(unit: unknown): ILocalWeights {
     );
     stage = 'mtf-projection';
     const calc = renderMechCalculations(state);
-    const payload = getEquipmentPayloadWeight(state.equipment);
+    const mass = calc.installedMass;
     return {
       terms: {
         getWeightEngine: calc.engineWeight,
@@ -552,14 +808,26 @@ function captureMechWeights(unit: unknown): ILocalWeights {
         getWeightHeatSinks: calc.heatSinkWeight,
         getWeightArmor: calc.armorWeight,
         getWeightMisc: calc.conversionWeight,
+        ...mass?.terms,
       },
-      groups: {
-        mountedEquipment: {
-          members: MECH_LUMP,
-          ours: calc.jumpJetWeight + calc.retainedEquipmentWeight + payload,
-        },
-      },
-      ...standardTotals(calc.totalStructuralWeight + payload),
+      ...(mass
+        ? {
+            subtotals: {
+              mountedEquipment: { members: MOUNT_MEMBERS, ours: mass.mounted },
+            },
+            total: mass.exact,
+            roundedTotal: mass.verifierRounded,
+          }
+        : { unresolved: ['BattleMech installed mass is unavailable'] }),
+      ...(audit
+        ? {
+            verifierStructure: calculateVerifierStructureWeight(
+              state.tonnage,
+              state.internalStructureType,
+              state,
+            ),
+          }
+        : {}),
     };
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}`);
@@ -568,8 +836,8 @@ function captureMechWeights(unit: unknown): ILocalWeights {
 
 function mapCombatVehicleWeightTerms(
   weights: VehicleWeightBreakdown,
-): Pick<ILocalWeights, 'terms' | 'groups'> {
-  const terms: Record<string, number> = {};
+): Pick<ILocalWeights, 'terms' | 'subtotals'> {
+  const terms = mountedTerms(weights);
   const put = (key: string, value: number | null | undefined) => {
     if (typeof value === 'number') terms[key] = value;
   };
@@ -578,8 +846,6 @@ function mapCombatVehicleWeightTerms(
   put('getWeightControls', weights.controls);
   put('getWeightHeatSinks', weights.heatSinks);
   put('getWeightArmor', weights.armor);
-  put('getWeightPowerAmp', weights.powerAmplifiers);
-  put('getWeightCarryingSpace', weights.carryingSpace);
   // TestTank.getWeightMisc is turret + dual turret + lifting equipment.
   put(
     'getWeightMisc',
@@ -587,30 +853,31 @@ function mapCombatVehicleWeightTerms(
   );
   return {
     terms,
-    groups: {
+    subtotals: {
       mountedEquipment: {
-        members: TANK_LUMP,
+        members: TANK_MOUNT_MEMBERS,
         ours: weights.equipment ?? NaN,
       },
     },
   };
 }
 
-function mapTankWeights(
-  weights: NonNullable<ReturnType<typeof computeNativeTankWeight>>,
-  tonnage: number,
-): ILocalWeights {
+// Compare the production sum and verifier result independently of local capacity.
+function combatVehicleWeights(weights: VehicleWeightBreakdown): ILocalWeights {
   return {
     ...mapCombatVehicleWeightTerms(weights),
-    ...standardTotals(tonnage - (weights.remaining ?? NaN)),
+    ...(weights.exact === null ? {} : { total: weights.exact }),
+    ...(weights.verifierRounded == null
+      ? {}
+      : { roundedTotal: weights.verifierRounded }),
   };
 }
 
-function captureSupportWeights(unit: ISupportVehicle): ILocalWeights {
-  const weights = computeSupportVehicleWeight(
-    unit,
-    createSupportRegistryMass(unit.techBase),
-  );
+function captureSupportWeights(
+  unit: ISupportVehicle,
+  audit: boolean,
+): ILocalWeights {
+  const weights = measureSupportVehicle(unit);
   // ConstructionReference.java:99-106; TestSupportVehicle.java:773-774.
   // Read public typed fields only, so changes inside the owner flow through.
   return {
@@ -621,69 +888,84 @@ function captureSupportWeights(unit: ISupportVehicle): ILocalWeights {
       getWeightHeatSinks: weights.heatSinks,
       getWeightArmor: weights.armor,
       getWeightMisc: weights.misc,
-      getWeightMiscEquip: weights.miscEquipment,
-      getWeightWeapon: weights.weapons,
-      getWeightAmmo: weights.ammo,
-      getWeightPowerAmp: weights.powerAmplifiers,
-      getWeightCarryingSpace: weights.carryingSpace,
+      ...mountedTerms(weights),
       getFuelTonnage: weights.fuel,
-      getArmoredComponentWeight: weights.armoredComponents,
     },
     total: weights.exact,
     roundedTotal: weights.total,
+    ...(audit ? { chargedTotal: weights.charged } : {}),
     unresolved: weights.unresolved,
   };
 }
 
-function captureVTOLWeights(
+function captureCombatVehicleWeights(
   document: IBlkDocument,
-  unit: IVTOL,
+  unit: IVehicle | IVTOL,
+  calculateHandlerWeight: () => number,
 ): ILocalWeights {
-  const weights = computeNativeVTOLWeight(document, unit);
-  if (!weights) {
-    try {
-      rejectIncompleteCombatVehicleWeight();
-    } catch (error) {
-      return {
-        terms: {},
-        unavailable: error instanceof Error ? error.message : String(error),
-      };
-    }
+  const weights = isVTOL(unit)
+    ? computeNativeVTOLWeight(document, unit)
+    : computeNativeTankWeight(document, unit);
+  let handlerMass: number | undefined;
+  let handlerError: string | undefined;
+  try {
+    handlerMass = calculateHandlerWeight();
+  } catch (error) {
+    handlerError = error instanceof Error ? error.message : String(error);
   }
+  const context = { tonnage: document.tonnage, unitType: unit.unitType };
+  if (!weights || weights.exact === null) {
+    if (handlerError !== undefined) {
+      return { terms: {}, unavailable: handlerError };
+    }
+    const handlerWeight = compareHandlerWeight(undefined, handlerMass, context);
+    return {
+      terms: {},
+      unavailable:
+        handlerWeight.error ??
+        'Native source weight breakdown unavailable while handler.calculateWeight returned a value',
+      handlerWeight,
+    };
+  }
+  const handlerWeight = compareHandlerWeight(
+    weights.exact,
+    handlerMass,
+    context,
+    handlerError,
+  );
   return {
-    ...mapCombatVehicleWeightTerms(weights),
-    // Only a complete typed breakdown establishes that this published field
-    // is computed mass; incomplete parses retain a nominal default here.
-    ...standardTotals(unit.totalWeight),
+    ...combatVehicleWeights(weights),
+    handlerWeight,
   };
 }
 
 // TestProtoMek.java:135-177, TestEntity.java:1011-1033 (MegaMek 48fcb2f64).
-// The owner exposes one mount list. Compare it to the remaining additive
-// terms together, without inventing per-category weights or missing zeros.
+// Keep the price of every mount as a check on the separate class totals.
 function captureProtoWeights(unit: IProtoMech): ILocalWeights {
-  const { core, heatSinks, mounts, exact, total, missingEquipment } =
+  const { core, heatSinks, mounts, mounted, exact, total, missingEquipment } =
     computeProtoWeightBreakdown(unit);
   const terms: Record<string, number> = {
     getWeightStructure: core.structure,
     getWeightControls: core.controls,
+    getWeightMisc: mounted.misc,
+    ...mountedTerms(mounted),
   };
   if (core.engine !== null) terms.getWeightEngine = core.engine;
   if (core.armor !== null) terms.getWeightArmor = core.armor;
   if (heatSinks !== null) terms.getWeightHeatSinks = heatSinks;
   const result: ILocalWeights = { terms, unresolved: missingEquipment };
   if (exact === null || total === null) return result;
-  let mounted = 0;
+  let mountTotal = 0;
   for (const mount of mounts) {
     if (mount.weight === null) return result;
-    mounted += mount.weight;
+    mountTotal += mount.weight;
   }
   return {
     ...result,
-    groups: {
+    subtotals: {
       mountedEquipment: {
-        members: ['getWeightMisc', ...MECH_LUMP],
-        ours: mounted,
+        members: ['getWeightMisc', ...MOUNT_MEMBERS],
+        ours: mountTotal,
       },
     },
     total: exact,
@@ -691,7 +973,7 @@ function captureProtoWeights(unit: IProtoMech): ILocalWeights {
   };
 }
 
-function captureBlkWeights(bytes: Buffer): ILocalWeights {
+function captureBlkWeights(bytes: Buffer, audit: boolean): ILocalWeights {
   let stage = 'blk-source-parser';
   try {
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
@@ -704,6 +986,9 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
         terms: native.terms,
         total: native.weightExact,
         roundedTotal: native.weightRounded,
+        ...(audit && native.weightCharged !== undefined
+          ? { chargedTotal: native.weightCharged }
+          : {}),
         gaps: native.termGaps,
         unresolved: native.unresolved,
         unavailable: native.unavailable,
@@ -741,18 +1026,21 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
     }
     stage = 'blk-weights';
     if (isProtoMech(unit.data.unit)) return captureProtoWeights(unit.data.unit);
-    if (isVTOL(unit.data.unit))
-      return captureVTOLWeights(document, unit.data.unit);
+    if (handler instanceof VTOLUnitHandler && isVTOL(unit.data.unit)) {
+      const vtolUnit = unit.data.unit;
+      return captureCombatVehicleWeights(document, vtolUnit, () =>
+        handler.calculateWeight(vtolUnit),
+      );
+    }
+    if (handler instanceof VehicleUnitHandler && isVehicle(unit.data.unit)) {
+      const vehicleUnit = unit.data.unit;
+      return captureCombatVehicleWeights(document, vehicleUnit, () =>
+        handler.calculateWeight(vehicleUnit),
+      );
+    }
     if (isSupportVehicle(unit.data.unit))
-      return captureSupportWeights(unit.data.unit);
-    const weights = computeNativeTankWeight(document, unit.data.unit);
-    if (!weights)
-      return {
-        terms: {},
-        unavailable:
-          'computeNativeTankWeight returned undefined (incomplete mass, non-standard structure or unsupported armor)',
-      };
-    return mapTankWeights(weights, document.tonnage);
+      return captureSupportWeights(unit.data.unit, audit);
+    throw new Error(`Unsupported combat vehicle unit: ${document.unitType}`);
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}`);
   }
@@ -762,10 +1050,12 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
 export function captureConstructionWeights(
   input: { path: string; unit?: unknown },
   bytes: Buffer,
+  audit = false,
 ): LocalWeightFact {
   try {
-    if (input.path.endsWith('.mtf')) return captureMechWeights(input.unit);
-    if (input.path.endsWith('.blk')) return captureBlkWeights(bytes);
+    if (input.path.endsWith('.mtf'))
+      return captureMechWeights(input.unit, audit);
+    if (input.path.endsWith('.blk')) return captureBlkWeights(bytes, audit);
     throw new Error(`Unsupported source: ${input.path}`);
   } catch (error) {
     return { failure: String(error) };

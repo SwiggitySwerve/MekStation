@@ -114,3 +114,62 @@ describe('force BV source parity', () => {
     },
   );
 });
+
+// Guard each fact before a positive contribution elsewhere can mask it.
+// MegaMek 48fcb2f64 BVCalculator.java:190-194,235-239, MekBVCalculator.java:80-115.
+describe('stored BattleMech BV input boundaries', () => {
+  it.each([
+    ['tonnage', { tonnage: 0 }],
+    ['engine.rating', { engine: { type: 'FUSION', rating: -1 } }],
+    ['movement.walk', { movement: { walk: -1, jump: 0 } }],
+    ['movement.jump', { movement: { walk: 3, jump: -1 } }],
+    ['heatSinks.count', { heatSinks: { type: 'SINGLE', count: -1 } }],
+    ['armor.allocation', { armor: { type: 'STANDARD', allocation: {} } }],
+    [
+      'armor.allocation.HEAD',
+      { armor: { type: 'STANDARD', allocation: { HEAD: -1 } } },
+    ],
+    [
+      'armor.allocation.HEAD',
+      { armor: { type: 'STANDARD', allocation: { HEAD: 3.5 } } },
+    ],
+    [
+      'armor.allocation.CENTER_TORSO',
+      {
+        armor: {
+          type: 'STANDARD',
+          allocation: { CENTER_TORSO: { front: 5, rear: -1 } },
+        },
+      },
+    ],
+    [
+      'armor.allocation.CENTER_TORSO',
+      {
+        armor: {
+          type: 'STANDARD',
+          allocation: { CENTER_TORSO: { front: NaN, rear: 1 } },
+        },
+      },
+    ],
+  ] as const)(
+    'reports a corrupt %s even with other positive BV terms',
+    (field, change) => {
+      expect(() =>
+        calculateUnitBV({ ...fixture('atlas-as7-d'), ...change }),
+      ).toThrow(field);
+    },
+  );
+  it('preserves explicit zero armor and an omitted optional jump value', () => {
+    const raw = fixture('atlas-as7-d');
+    expect(
+      calculateUnitBV({
+        ...raw,
+        movement: { walk: 3 },
+        armor: {
+          ...raw.armor,
+          allocation: { HEAD: 0, CENTER_TORSO: { front: 0, rear: 0 } },
+        },
+      }),
+    ).toBeGreaterThan(0);
+  });
+});

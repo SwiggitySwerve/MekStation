@@ -279,6 +279,7 @@ export function calculateSources(
   includeConstruction = false,
   includeWeights = false,
   includeQuantities = false,
+  numericAudit = false,
 ): IComputedRow[] {
   return raws.map((raw) => {
     const row = Input.parse(raw);
@@ -300,7 +301,7 @@ export function calculateSources(
     // other field of the row; one weight capture feeds both comparators.
     const withWeights = (value: IComputedRow): IComputedRow => {
       if (!includeWeights && !includeQuantities) return value;
-      const weights = captureConstructionWeights(row, bytes);
+      const weights = captureConstructionWeights(row, bytes, numericAudit);
       return {
         ...value,
         ...(includeWeights ? { constructionWeights: weights } : {}),
@@ -362,7 +363,8 @@ export async function prepareConstructionValidity(
   if (
     !argv.includes('--construction-validity') &&
     !argv.includes('--construction-weights') &&
-    !argv.includes('--construction-quantities')
+    !argv.includes('--construction-quantities') &&
+    !argv.includes('--numeric-audit')
   )
     return;
   await getEquipmentRegistry().initialize();

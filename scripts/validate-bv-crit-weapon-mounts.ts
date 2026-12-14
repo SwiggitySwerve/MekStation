@@ -1,6 +1,10 @@
 import type { UnitData } from './validate-bv-types';
 
-import { WEAPON_CATALOG_FILES } from '../src/utils/construction/equipmentBVCatalogData';
+import {
+  isRegistryEquipment,
+  techRouteId,
+  WEAPON_CATALOG_FILES,
+} from '../src/utils/construction/equipmentBVCatalogData';
 import { getEquipmentEntry } from '../src/utils/construction/equipmentBVResolver';
 import { normalizeCritName } from './validate-bv-normalizers';
 
@@ -51,12 +55,37 @@ export function criticalWeaponId(name: string): string {
   return displayIds.get(name.toLowerCase().trim()) ?? name;
 }
 
-function markedWeaponIdentity(name: string): { key: string; slots: number } {
+interface IMarkerContext {
+  readonly techBase: string;
+  /** The mixed-tech list can name both mounts with the same generic id. */
+  readonly clanDetected?: boolean;
+}
+
+/** Split mounts match by family. Facing markers also need the resolved side
+ * on mixed designs (MtfFile.java:1014-1021,1052,1132-1134 at 48fcb2f64). */
+export function criticalWeaponIdentity(
+  name: string,
+  marker?: IMarkerContext,
+): {
+  key: string;
+  slots: number;
+} {
   const clean = name
     .replace(/^\d+-/, '')
     .replace(/\s*\((?:R|T|OMNIPOD)\)/gi, '')
     .trim();
-  const entry = getEquipmentEntry(criticalWeaponId(clean));
+  // MtfFile.java:1052,1210-1212 (48fcb2f64). A mixed chassis reads
+  // the token itself. For example, SRT 6 takes the two-slot IS record,
+  // while CLSRT6 takes the one-slot Clan record (ISSRT6.java:55-67,
+  // CLSRT6.java:62-74). ISImprovedNarc and inarc share a single route.
+  const routed =
+    marker &&
+    techRouteId(
+      clean,
+      marker.techBase === 'CLAN' || marker.clanDetected === true,
+    );
+  const id = routed ?? criticalWeaponId(clean);
+  const entry = getEquipmentEntry(id);
   let identity = normalizeCritName(
     (entry?.id ?? clean).replace(/-registry$/, '').replace(/^clan-/, ''),
   );
@@ -68,8 +97,18 @@ function markedWeaponIdentity(name: string): { key: string; slots: number } {
   ) {
     identity += 'prototype';
   }
+  const family = identity.replace(/^prototype(.+)$/, '$1prototype');
+  // A location hint disambiguates generic list entries only. A native
+  // registry id already specifies the record. CL-prefixed prototypes can
+  // be shared (PrototypeRL10.java:56,73 and PrototypeRL15.java:56,74).
+  const clanMarker =
+    marker?.techBase === 'MIXED' &&
+    (entry?.techBase === 'CLAN' ||
+      (marker.clanDetected &&
+        entry?.techBase !== 'BOTH' &&
+        !isRegistryEquipment(id)));
   return {
-    key: identity.replace(/^prototype(.+)$/, '$1prototype'),
+    key: clanMarker ? `clan:${family}` : family,
     slots:
       entry?.criticalSlots ||
       getWeaponSlotCounts().get(normalizeCritName(clean)) ||
@@ -83,11 +122,13 @@ function markedWeaponIdentity(name: string): { key: string; slots: number } {
 export function consumeCritWeaponMount(
   counts: Map<string, number> | undefined,
   equipmentId: string,
+  marker: IMarkerContext,
 ): boolean {
-  const key = markedWeaponIdentity(equipmentId).key;
-  const count = counts?.get(key) ?? 0;
+  if (!counts?.size) return false;
+  const key = criticalWeaponIdentity(equipmentId, marker).key;
+  const count = counts.get(key) ?? 0;
   if (count <= 0) return false;
-  counts!.set(key, count - 1);
+  counts.set(key, count - 1);
   return true;
 }
 
@@ -142,8 +183,10 @@ function countMarkedWeaponsByLocation(
         runLength = 0;
         continue;
       }
-      const { key: weaponNorm, slots: slotsPerWeapon } =
-        markedWeaponIdentity(slotClean);
+      const { key: weaponNorm, slots: slotsPerWeapon } = criticalWeaponIdentity(
+        slotClean,
+        unit,
+      );
       if (weaponNorm === previousWeaponNorm) {
         runLength++;
       } else {

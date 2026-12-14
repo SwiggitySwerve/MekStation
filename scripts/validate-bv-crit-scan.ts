@@ -1,5 +1,6 @@
 import type { UnitData } from './validate-bv-types';
 
+import { isMTFCriticalSlotSystemName } from '../src/services/conversion/MTFVocabulary';
 import { normalizeMechBVSourceName } from '../src/utils/construction/battleValueAmmo';
 import { getAmsBVWeaponKind } from '../src/utils/construction/battleValueDefensive';
 import { getEquipmentEntry } from '../src/utils/construction/equipmentBVResolver';
@@ -10,7 +11,10 @@ import {
   createEmptyCritScan,
   type CritScan,
 } from './validate-bv-crit-scan-types';
-import { criticalWeaponId } from './validate-bv-crit-weapon-mounts';
+import {
+  criticalWeaponId,
+  criticalWeaponIdentity,
+} from './validate-bv-crit-weapon-mounts';
 import { normalizeCritName, toMechLoc } from './validate-bv-normalizers';
 import { classifyPhysicalWeapon } from './validate-bv-physical-weapons';
 import { linkSplitExplosiveMounts } from './validate-bv-split-mounts';
@@ -90,7 +94,10 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             }
             // System crits (gyro, engine, actuators, sensors, etc.) have BV=0 → flat 5
             else if (
-              /^(gyro|fusion engine|engine|xl engine|light engine|compact engine|xxl engine|hip|shoulder|upper arm|lower arm|hand|upper leg|lower leg|foot|life support|sensors|cockpit|compact gyro|heavy.?duty gyro|xl gyro|superheavy gyro)$/i.test(
+              // MtfFile.java:962-999, Mek.java:6582-6597 (48fcb2f64).
+              // Retain legacy engine and gyro spellings plus LAM systems.
+              isMTFCriticalSlotSystemName(armoredName) ||
+              /^(?:(?:xl|light|compact|xxl) engine|heavy.?duty gyro|landing gear|avionics)$/i.test(
                 armoredName,
               )
             ) {
@@ -428,7 +435,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
               penaltyCategory: 'gauss',
             };
             r.explosive.push(part);
-            const identity = normalizeCritName(clean);
+            const identity = criticalWeaponIdentity(clean).key;
             const parts = gaussCriticals.get(identity) ?? [];
             parts.push(part);
             gaussCriticals.set(identity, parts);

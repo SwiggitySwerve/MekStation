@@ -18,10 +18,7 @@ import {
   getArmorBAR,
   mapArmorType,
 } from '../../../../scripts/validate-bv-unit-derived';
-import {
-  KNOWN_HD_GYRO_UNITS,
-  KNOWN_RISC_OVERRIDE_KIT_UNITS,
-} from '../../../../scripts/validate-bv-unit-overrides';
+import { KNOWN_HD_GYRO_UNITS } from '../../../../scripts/validate-bv-unit-overrides';
 import { resolveWeaponForUnit } from '../../../../scripts/validate-bv-weapon-resolution';
 import {
   EngineType,
@@ -47,7 +44,7 @@ import {
   getAmsBVWeaponKind,
 } from '../battleValueDefensive';
 import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
-import { deriveMechArmorSections } from './armorInputs';
+import { deriveMechArmorSections, patchworkArmorTypes } from './armorInputs';
 import { buildMechBVOffensiveInputs } from './weaponInputs';
 
 // === MAIN BV CALCULATION ===
@@ -86,10 +83,7 @@ export function calculateUnitBV(
   const { effectiveHSCount, heatDiss, bvWalk, runMP, jumpMP, jumpHeatMP } =
     deriveBvHeatAndMovement(unit, cs, armorType);
   const hasStealth = armorType === 'stealth';
-  const patchworkTypes =
-    unit.armor.type.toUpperCase() === 'PATCHWORK'
-      ? unit.armor.typeByLocation
-      : undefined;
+  const patchworkTypes = patchworkArmorTypes(unit.armor);
   // Pinned LandAirMek.getAirMekFlankMP and MekBVCalculator.offensiveSpeedFactorMP.
   // Bimodal LAMs retain ordinary Mek movement; standard LAMs use airborne AirMek MP.
   const airMekFlankMP =
@@ -177,7 +171,7 @@ export function calculateUnitBV(
   if (cs.harjelIILocs.length > 0 || cs.harjelIIILocs.length > 0) {
     for (const [locName, armorVal] of Object.entries(unit.armor.allocation)) {
       const armorMult = patchworkTypes
-        ? getNativeArmorBVMultiplier(patchworkTypes[locName] ?? 0)
+        ? getNativeArmorBVMultiplier(patchworkTypes(locName))
         : getArmorBVMultiplier(hasStealth ? 'standard' : armorType);
       const ml = toMechLoc(locName);
       if (!ml) continue;
@@ -299,7 +293,11 @@ export function calculateUnitBV(
     hasBlueShield: cs.hasBlueShield,
   };
   if (patchworkTypes)
-    defCfg.armorSections = deriveMechArmorSections(unit, setup.totalArmor);
+    defCfg.armorSections = deriveMechArmorSections(
+      unit,
+      setup.totalArmor,
+      patchworkTypes,
+    );
   if (engineBVOverride !== undefined) {
     defCfg.engineMultiplier = engineBVOverride;
     defCfg.engineType = undefined;
@@ -405,16 +403,9 @@ export function calculateUnitBV(
     : cs.detectedDroneOS
       ? 0.95
       : getCockpitModifier(effectiveCockpit);
-  // MegaMek 48fcb2f64 MekBVCalculator.java:456-497. Older catalog documents
-  // lack a kit field. Keep the existing catalog lookup across library renames
-  // only when the document identifies its original canonical definition.
-  const kitSource = unit.sourceDefinition
-    ? unit.sourceDefinition.source === 'canonical'
-      ? unit.sourceDefinition.id
-      : undefined
-    : unitId;
-  const riscKitMod =
-    kitSource && KNOWN_RISC_OVERRIDE_KIT_UNITS.has(kitSource) ? 1.01 : 1.0;
+  // MegaMek 48fcb2f64 MekBVCalculator.java:456-497 applies the installed
+  // kit after the cockpit modifier and before the one base-BV rounding.
+  const riscKitMod = unit.riscHeatSinkOverrideKit === true ? 1.01 : 1;
   const totalBV = Math.round(baseBV * finalCockpitMod * riscKitMod);
 
   const totalDefEquipBV = defEquipBV + harjelArmorBonus + correctedArmoredBV;

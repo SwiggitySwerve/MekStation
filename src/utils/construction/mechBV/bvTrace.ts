@@ -1,23 +1,7 @@
 import type { ValidationResult } from '../../../../scripts/validate-bv-types';
 
+import { mechBVLocationCode } from '../../../../scripts/validate-bv-normalizers';
 import { projectMechAmmoBVPools } from '../battleValueAmmo';
-
-/** MekStation location -> Mek.getLocationAbbr (Mek, QuadMek, TripodMek at 48fcb2f6). */
-const JAVA_LOCATION: Readonly<Record<string, string>> = {
-  HEAD: 'HD',
-  CENTER_TORSO: 'CT',
-  LEFT_TORSO: 'LT',
-  RIGHT_TORSO: 'RT',
-  LEFT_ARM: 'LA',
-  RIGHT_ARM: 'RA',
-  LEFT_LEG: 'LL',
-  RIGHT_LEG: 'RL',
-  CENTER_LEG: 'CL',
-  FRONT_LEFT_LEG: 'FLL',
-  FRONT_RIGHT_LEG: 'FRL',
-  REAR_LEFT_LEG: 'RLL',
-  REAR_RIGHT_LEG: 'RRL',
-};
 
 /** Per-mount weapon values keyed like the Java trace's weapon.<n>.<loc>.<name>;
  * the index is MekStation's processing order, not MegaMek's equipment number.
@@ -31,8 +15,8 @@ function weaponMountTerms(
     const raw = (location ?? '')
       .split(',')[0]
       .toUpperCase()
-      .replace(/_\(R\)$/, '');
-    terms[`weapon.${index}.${JAVA_LOCATION[raw] ?? raw}.${name}`] = bv;
+      .replace(/[_\s]*\(R\)$/, '');
+    terms[`weapon.${index}.${mechBVLocationCode(raw)}.${name}`] = bv;
   });
   return terms;
 }

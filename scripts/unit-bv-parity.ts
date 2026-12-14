@@ -29,6 +29,8 @@ export const JavaReference = z.object({
     aggregates: z.object({
       defensiveValue: z.number(),
       offensiveValue: z.number(),
+      baseBV: z.number().optional(),
+      adjustedBV: z.number().optional(),
     }),
   }),
 });
@@ -85,7 +87,7 @@ interface ITermCoverage {
   nonfiniteLocal: number;
   different: number;
 }
-interface IDeltaRow {
+export interface IDeltaRow {
   firstTermDifference: Omit<ITermComparison, 'issues'> | null;
   termDifferences?: ITermComparison[];
   path: string;
@@ -134,13 +136,28 @@ interface IDeltaReport {
  * Preserve catalog/slot order; do not round or reorder inputs to hide the drift.
  */
 export const AGGREGATE_REL_TOLERANCE = 1e-9;
+const PERCENT_SCALE = 100;
+export const PARITY_REL_LIMIT = 1 / PERCENT_SCALE;
+
+/** Strictly below 1% in either direction. Compare integer differences before
+ * division, so a percentage display never decides a boundary case. */
+export function withinOnePercentOfReference(
+  difference: number,
+  reference: number,
+): boolean {
+  return (
+    Number.isFinite(reference) &&
+    Math.abs(difference) * PERCENT_SCALE < Math.abs(reference)
+  );
+}
+
 /** The Java trace keys each weapon by entity equipment index and internal name
  * ("weapon."+getEquipmentNum+"."+getLocationAbbr+"."+getInternalName). Neither
  * identity exists in MekStation, so both sides compare each location's
  * per-mount values as a count plus a descending list.
  */
 const WEAPON_TERM = /^((?:trooper\.\d+\.)?weapon)\.-?\d+\.([^.]+)\./;
-function foldWeaponTerms(terms?: IFigure['terms']): IFigure['terms'] {
+export function foldWeaponTerms(terms?: IFigure['terms']): IFigure['terms'] {
   if (!terms) return terms;
   const folded: NonNullable<IFigure['terms']> = {};
   const groups: Record<string, number[]> = {};
@@ -158,7 +175,7 @@ function foldWeaponTerms(terms?: IFigure['terms']): IFigure['terms'] {
   }
   return folded;
 }
-function compareTerms(
+export function compareTerms(
   javaTerms?: IFigure['terms'],
   ourTerms?: IFigure['terms'],
 ): ITermComparison[] {
@@ -188,8 +205,9 @@ export function aggregateDelta(java: number, ours: number): IAggregateDelta {
     ours,
     delta,
     withinTolerance:
+      Number.isFinite(delta) &&
       Math.abs(delta) <=
-      AGGREGATE_REL_TOLERANCE * Math.max(1, Math.abs(java), Math.abs(ours)),
+        AGGREGATE_REL_TOLERANCE * Math.max(1, Math.abs(java), Math.abs(ours)),
   };
 }
 const positive = (value: number | undefined): value is number =>
@@ -209,10 +227,10 @@ export function compareFigures(
     aggregate(ours.defensive) &&
     (partial ||
       (positive(javaTotal) &&
-        Number.isInteger(javaTotal) &&
+        Number.isSafeInteger(javaTotal) &&
         aggregate(java.offensive) &&
         positive(ourTotal) &&
-        Number.isInteger(ourTotal) &&
+        Number.isSafeInteger(ourTotal) &&
         aggregate(ours.offensive)));
   const delta = valid && !partial ? ourTotal - javaTotal : null;
   const deltaPct = delta === null ? null : (delta / javaTotal) * 100;
@@ -223,7 +241,7 @@ export function compareFigures(
         ? 'not-complete'
         : delta === 0
           ? 'exact'
-          : Math.abs(delta ?? NaN) * 100 <= javaTotal
+          : withinOnePercentOfReference(delta ?? NaN, javaTotal)
             ? 'within1Pct'
             : 'farther',
     delta,
@@ -361,7 +379,10 @@ export function buildDeltaReport(
       const auxiliaryExact = (key: 'runtimeTotal' | 'handlerTotal') =>
         group.filter(
           (row) =>
-            positive(row[key] ?? undefined) && row[key] === row.java?.total,
+            row.joined &&
+            positive(row[key] ?? undefined) &&
+            Number.isSafeInteger(row[key]) &&
+            row[key] === row.java?.total,
         ).length;
       if (!oracleRows) errors.push(`missing-family: ${family}`);
       if (joined < oracleRows)
