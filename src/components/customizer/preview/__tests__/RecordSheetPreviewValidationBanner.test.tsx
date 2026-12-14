@@ -1,66 +1,115 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { ValidationSeverity } from '@/hooks/useUnitValidation';
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
+import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
+import { UnitValidationSeverity } from '@/types/validation/UnitValidationInterfaces';
+
+import { getStatusNotes } from '../../shared/unitStatStatus';
 import { RecordSheetPreviewValidationBanner } from '../RecordSheetPreviewValidationBanner';
 
-const issues = [
-  {
-    id: 'weight',
-    severity: ValidationSeverity.ERROR,
-    message: 'Unit is overweight',
-    details: 'Current weight is 51 tons.',
-    fix: 'Remove one ton of equipment.',
-  },
-  {
-    id: 'heat',
-    severity: ValidationSeverity.WARNING,
-    message: 'Heat dissipation is low',
-  },
-] as const;
+const ready: UnitValidationState = {
+  status: 'valid',
+  errorCount: 0,
+  warningCount: 0,
+  infoCount: 0,
+  isValid: true,
+  hasCriticalErrors: false,
+  result: null,
+  isLoading: false,
+  isValidating: false,
+};
 
-describe('RecordSheetPreviewValidationBanner', () => {
-  it('keeps validation issues collapsed until the summary is activated', async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <RecordSheetPreviewValidationBanner
-        issues={issues}
-        errorCount={1}
-        warningCount={1}
-      />,
-    );
+function preview(validation: UnitValidationState, hot = false) {
+  const onReview = jest.fn();
+  const { container } = render(
+    <RecordSheetPreviewValidationBanner
+      validation={validation}
+      notes={hot ? getStatusNotes(33, 22) : []}
+      onReview={onReview}
+    />,
+  );
+  return { container, onReview };
+}
 
-    const disclosure = container.querySelector('details');
-    const summary = screen
-      .getByText('Review 2 validation issues')
-      .closest('summary');
+it('keeps the sheet clear when there are no issues', () => {
+  expect(preview(ready).container).toBeEmptyDOMElement();
+});
 
-    expect(disclosure).not.toHaveAttribute('open');
-    expect(summary).toHaveTextContent('1 error');
-    expect(summary).toHaveTextContent('1 warning');
-    expect(screen.getByText('Unit is overweight')).not.toBeVisible();
-
-    await user.click(summary as HTMLElement);
-
-    expect(disclosure).toHaveAttribute('open');
-    expect(screen.getByText('Unit is overweight')).toBeVisible();
-    expect(screen.getByText('Current weight is 51 tons.')).toBeVisible();
-    expect(
-      screen.getByText('Suggested fix: Remove one ton of equipment.'),
-    ).toBeVisible();
+it('uses the status panel readout for a warning without a rule error', async () => {
+  const user = userEvent.setup();
+  const { onReview } = preview(ready, true);
+  const action = screen.getByRole('button', {
+    name: /Review issues.*Runs 11 heat over dissipation.*Legal.*Runs Hot \+11/,
   });
+  expect(action).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(action).toHaveTextContent('Runs 11 heat over dissipation');
+  expect(onReview).not.toHaveBeenCalled();
+  action.focus();
+  await user.keyboard(' ');
+  expect(onReview).toHaveBeenCalledTimes(1);
+});
 
-  it('renders nothing when there are no issues', () => {
-    const { container } = render(
-      <RecordSheetPreviewValidationBanner
-        issues={[]}
-        errorCount={0}
-        warningCount={0}
-      />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
+it('keeps the highest priority title and includes heat in the same counts, without raw diagnostics', () => {
+  const base = {
+    ruleId: 'placement',
+    ruleName: 'Placement',
+    category: ValidationCategory.SLOTS,
+    details: { internal: 'private-diagnostic' },
+  };
+  const result = {
+    results: [
+      {
+        errors: [
+          {
+            ...base,
+            severity: UnitValidationSeverity.ERROR,
+            message: 'Laser needs a location.',
+          },
+          {
+            ...base,
+            severity: UnitValidationSeverity.CRITICAL_ERROR,
+            message:
+              'Unit exceeds maximum tonnage by 7.0 tons (107.0/100 tons)',
+          },
+        ],
+        warnings: [],
+        infos: [],
+      },
+    ],
+  } as unknown as UnitValidationState['result'];
+  preview(
+    {
+      ...ready,
+      result,
+      isValid: false,
+      errorCount: 2,
+      hasCriticalErrors: true,
+    },
+    true,
+  );
+  const action = screen.getByRole('button', {
+    name: /Review issues.*Overweight by 7.0 t.*Not Legal.*2 errors.*1 warning/,
   });
+  expect(action).toHaveTextContent('Overweight by 7.0 t');
+  expect(action).not.toHaveTextContent('private-diagnostic');
+  expect(action).not.toHaveTextContent('Laser needs a location');
+});
+
+it('explains a failed check instead of silently losing it', () => {
+  preview({
+    ...ready,
+    isValid: false,
+    errorCount: 1,
+    status: 'error',
+    hasCriticalErrors: true,
+  });
+  expect(
+    screen.getByRole('button', {
+      name: /Review issues.*Validation unavailable/,
+    }),
+  ).toBeInTheDocument();
 });

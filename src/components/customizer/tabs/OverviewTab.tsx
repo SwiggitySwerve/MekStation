@@ -18,13 +18,15 @@ import { useUnitStore } from '@/stores/useUnitStore';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
 
+import type { OverviewBuildSummaryData } from './overview/useOverviewBuildSummary';
+
+import { WithMechBuild } from '../shared/MechBuildContext';
 import { customizerStyles as cs } from '../styles';
 import { BuildSummaryCard } from './overview/BuildSummaryCard';
 import { ComponentTechnologyCard } from './overview/ComponentTechnologyCard';
 import { CrewCard } from './overview/CrewCard';
 import { OverviewIssueSummary } from './overview/OverviewIssueSummary';
 import { useBuildReadiness } from './overview/useBuildReadiness';
-import { useOverviewBuildSummary } from './overview/useOverviewBuildSummary';
 import { OverviewOmniControls } from './OverviewTab.omni';
 
 // =============================================================================
@@ -56,12 +58,22 @@ interface OverviewTabProps {
  * needs attention (the failing readiness rows and their fix links) above
  * Identity; a passing build keeps Identity first.
  */
-export function OverviewTab({
+export function OverviewTab(props: OverviewTabProps): React.ReactElement {
+  return (
+    <WithMechBuild>
+      {(summary) => <OverviewContent {...props} summary={summary} />}
+    </WithMechBuild>
+  );
+}
+
+function OverviewContent({
+  summary,
   readOnly = false,
   className = '',
   onNavigate,
-}: OverviewTabProps): React.ReactElement {
-  const summary = useOverviewBuildSummary();
+}: OverviewTabProps & {
+  summary: OverviewBuildSummaryData;
+}): React.ReactElement {
   const readiness = useBuildReadiness(summary);
 
   return (

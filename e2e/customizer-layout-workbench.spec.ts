@@ -159,10 +159,12 @@ test('workbench preserves readable metrics and a stable scrolling workspace @cus
     .fill('ER PPC');
   await page.getByRole('button', { name: 'Add ER PPC', exact: true }).click();
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
+  // The previous Equipment route still has its issue notice until navigation
+  // completes. Compare the same grid before and after selecting a mount.
+  const grid = page.getByTestId('critical-slots-grid-desktop');
+  await expect(grid).toBeVisible();
   const beforeSelection = await bounds(page);
-  const gridBefore = await page
-    .getByTestId('critical-slots-grid-desktop')
-    .boundingBox();
+  const gridBefore = await grid.boundingBox();
   await page
     .getByRole('button', {
       name: 'Select ER PPC in unallocated loadout',
@@ -172,9 +174,7 @@ test('workbench preserves readable metrics and a stable scrolling workspace @cus
   await expect(
     page.getByRole('region', { name: 'Equipment placement' }),
   ).toBeVisible();
-  expect(
-    await page.getByTestId('critical-slots-grid-desktop').boundingBox(),
-  ).toEqual(gridBefore);
+  expect(await grid.boundingBox()).toEqual(gridBefore);
   expect(await bounds(page)).toEqual(beforeSelection);
   await page.screenshot({
     path: testInfo.outputPath('selected-equipment-desktop.png'),
@@ -412,6 +412,95 @@ test('validation keeps section badges, guidance and focused destinations @custom
   ).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(mobileDrawer).toBeHidden();
+});
+
+/**
+ * @spec openspec/specs/record-sheet-export/spec.md
+ * @spec openspec/specs/validation-patterns/spec.md
+ */
+test('preview uses the latest build and the same keyboard fixes on desktop and phone @customizer', async ({
+  page,
+}) => {
+  await page.goto('/customizer');
+  await loadUnit(page);
+  await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Search equipment', exact: true })
+    .fill('ER PPC');
+  const add = page.getByRole('button', { name: 'Add ER PPC', exact: true });
+  const toast = page.getByTestId('toast-container');
+  const status = page.locator('[data-build-status="error"]');
+  await add.click();
+  await expect(toast).toContainText('7.0 t');
+  await expect(status).toHaveAccessibleName(/2 errors.*1 warning/);
+  await add.click();
+  await expect(status).toHaveAccessibleName(/3 errors.*1 warning/);
+  await expect(toast).not.toContainText('7.0 t');
+  await expect(toast).toContainText('ER PPC needs a location');
+  const usable = await toast
+    .getByRole('button', { name: 'Go to Critical Slots' })
+    .evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+    });
+  expect(usable).toBe(true);
+
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  const review = page.getByRole('button', {
+    name: /Review issues.*Overweight by 14\.0 t.*Not Legal.*3 errors.*1 warning/,
+  });
+  const dialog = page.getByRole('dialog', {
+    name: /Build Status.*Not Legal.*3 errors.*1 warning/,
+  });
+  const canvas = page.getByTestId('battlemech-record-sheet-canvas');
+  for (const viewport of [
+    { width: 1366, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    // The status button moves between the section bar and the phone stat strip.
+    const host =
+      viewport.width < 768
+        ? page.getByRole('region', { name: 'Unit status' })
+        : page.getByTestId('customizer-section-bar');
+    await expect(
+      host.getByRole('group', { name: 'Unit validation' }),
+    ).toBeVisible();
+    await expect(canvas).toBeVisible();
+    await expect(review).toBeVisible();
+    await expect(page.getByText(/Review \d+ validation issues/)).toHaveCount(0);
+    await review.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Go to Equipment' }),
+    ).toBeFocused();
+    await expect(dialog).toContainText('Remove equipment or armor.');
+    await expect(
+      dialog.getByRole('button', { name: 'Go to Critical Slots' }),
+    ).toHaveCount(2);
+    await expect(dialog).toContainText('Runs 41 heat over dissipation');
+    await expect(dialog).toContainText('add heat sinks');
+    await page.keyboard.press('Escape');
+    await expect(review).toBeFocused();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await review.press('Enter');
+  await dialog
+    .getByRole('button', { name: 'Go to Critical Slots' })
+    .last()
+    .click();
+  const loadout = page.getByRole('dialog', { name: 'Equipment Loadout' });
+  await expect(loadout).toBeVisible();
+  await expect(
+    loadout
+      .getByRole('button', { name: 'Select ER PPC unassigned', exact: true })
+      .last(),
+  ).toBeFocused();
 });
 
 test('notifications leave pinned metrics unobstructed @customizer', async ({

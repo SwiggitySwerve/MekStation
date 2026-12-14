@@ -1,7 +1,7 @@
 /**
  * The status bar, PreviewTab and RecordSheetPreview project the same BV from the one owner of
  * `projectEditableMech`'s input. Real catalog units, real calculator, real components; only canvas
- * drawing, the frame and the validation banner are no-ops.
+ * drawing and the frame are no-ops.
  *
  * Before the owner, PreviewTab dropped `bvContext` and printed Masakari L at 2467 against 3695.
  *
@@ -33,17 +33,9 @@ let sheetConfig: IUnitConfig | undefined;
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
 }));
-jest.mock('@/hooks/useUnitValidation', () => ({
-  ...jest.requireActual('@/hooks/useUnitValidation'),
-  usePreviewValidation: () => ({ issues: [], errorCount: 0, warningCount: 0 }),
-}));
 jest.mock('@/components/customizer/preview/PreviewTabFrame', () => ({
   PreviewTabFrame: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock(
-  '@/components/customizer/preview/RecordSheetPreviewValidationBanner',
-  () => ({ RecordSheetPreviewValidationBanner: () => null }),
-);
 jest.mock('@/components/customizer/preview/RecordSheetCanvasPreview', () => ({
   RecordSheetCanvasPreview: () => null,
   useRecordSheetCanvasRenderer: ({

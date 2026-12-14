@@ -1,0 +1,6 @@
+{
+  "name": "unify-editor-build-feedback",
+  "status": "implemented",
+  "reason": "One current workbench result drives the status, preview and corrections. The December 14 editor audit covers the isolated checks.",
+  "lastReviewed": "2026-12-14"
+}

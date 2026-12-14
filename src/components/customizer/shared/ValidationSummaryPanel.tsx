@@ -31,6 +31,7 @@ interface ValidationSummaryPanelProps {
   notes: readonly ValidationNote[];
   /** Issues currently listed (all of them, or the first `maxItems`). */
   shown: readonly ValidationIssue[];
+  validationUnavailable: boolean;
   totalIssues: number;
   showAll: boolean;
   details?: React.ReactNode;
@@ -80,6 +81,7 @@ export function ValidationSummaryPanel({
   unitName,
   notes,
   shown,
+  validationUnavailable,
   totalIssues,
   showAll,
   details,
@@ -147,6 +149,15 @@ export function ValidationSummaryPanel({
         />
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           <ValidationSummaryLine id={`${id}-summary`} summary={summary} />
+          {validationUnavailable && (
+            <p
+              role="alert"
+              className="text-text-theme-primary px-4 py-3 text-sm"
+            >
+              Validation unavailable. Reopen the design to check it before
+              saving or exporting.
+            </p>
+          )}
           {RULE_GROUPS.map(({ severity, title }) => {
             const group = shown.filter((item) => item.severity === severity);
             const readouts = severity === READOUT_GROUP ? notes : [];

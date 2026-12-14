@@ -1,5 +1,5 @@
 /**
- * Overview build summary data
+ * BattleMech workbench and standalone Overview data
  *
  * Gathers the numbers the Overview tab presents from their existing owners:
  * the banner stats (`useUnitEditorRoutingStats`), the component weights
@@ -11,6 +11,7 @@
 
 import { useMemo } from 'react';
 
+import type { MobileLoadoutStats } from '@/components/customizer/mobile';
 import type { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
 import type { UnitCalculations } from '@/hooks/useUnitCalculations';
 
@@ -37,6 +38,14 @@ export interface OverviewBuildSummaryData {
 }
 
 export function useOverviewBuildSummary(): OverviewBuildSummaryData {
+  return useEditorBuildSummary();
+}
+
+interface IEditorBuildSummary extends OverviewBuildSummaryData {
+  readonly mobileLoadoutStats: MobileLoadoutStats;
+}
+
+export function useEditorBuildSummary(): IEditorBuildSummary {
   const unitName = useUnitStore((s) => s.name);
   const chassis = useUnitStore((s) => s.chassis);
   const model = useUnitStore((s) => s.model);
@@ -62,9 +71,10 @@ export function useOverviewBuildSummary(): OverviewBuildSummaryData {
   const jumpMP = useUnitStore((s) => s.jumpMP);
   const jumpJetType = useUnitStore((s) => s.jumpJetType);
 
-  const validation = useUnitValidation();
+  // The budgets, readiness rows and issue links must describe the same edit.
+  const validation = useUnitValidation({ debounceMs: 0 });
 
-  const { unitStats, calculations, equipmentWeight } =
+  const { unitStats, calculations, equipmentWeight, mobileLoadoutStats } =
     useUnitEditorRoutingStats({
       bvContext,
       unitName,
@@ -108,6 +118,7 @@ export function useOverviewBuildSummary(): OverviewBuildSummaryData {
 
   return {
     stats: unitStats,
+    mobileLoadoutStats,
     calculations,
     equipmentWeight,
     equipmentCount: equipment.length,

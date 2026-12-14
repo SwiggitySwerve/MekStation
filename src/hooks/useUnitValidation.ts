@@ -159,8 +159,16 @@ export function useUnitValidation(
     ],
   );
 
-  // Debounce the validation snapshot
-  const debouncedSnapshot = useDebounce(validationSnapshot, debounceMs);
+  // A zero delay is synchronous. Keep the timer input stable in that mode so
+  // rapid edits do not also enqueue a second render for the same snapshot.
+  const immediate = debounceMs === 0;
+  const delayed = useDebounce(
+    immediate ? null : validationSnapshot,
+    debounceMs,
+  );
+  const debouncedSnapshot = immediate
+    ? validationSnapshot
+    : (delayed ?? validationSnapshot);
 
   // Pending is derived in the same render as the inputs, so a consumer never
   // shows a stale "settled" value for one commit after an input changes.

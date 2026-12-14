@@ -6,7 +6,7 @@
  *
  * Real catalog units, loader, store, calculator and components. Stubs, as in
  * `src/__tests__/components/customizer/EditorBVProjectionOwner.test.tsx`, cover only what the BV does
- * not read: canvas drawing, the preview frame, the validation banner and the registry readiness flag.
+ * not read, including canvas drawing, the preview frame and the registry readiness flag.
  *
  * Java (pinned MegaMek 48fcb2f64, MekBVCalculator.java:80-123; Mek.java:1062-1087 owns donor-tonnage
  * internals): Sneede 1248, Sneede II 2165, Temax Cat Ninjabolt 1490, Schwerer Gustav 1643;
@@ -38,17 +38,9 @@ let sheetConfig: IUnitConfig | undefined;
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
 }));
-jest.mock('@/hooks/useUnitValidation', () => ({
-  ...jest.requireActual('@/hooks/useUnitValidation'),
-  usePreviewValidation: () => ({ issues: [], errorCount: 0, warningCount: 0 }),
-}));
 jest.mock('@/components/customizer/preview/PreviewTabFrame', () => ({
   PreviewTabFrame: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock(
-  '@/components/customizer/preview/RecordSheetPreviewValidationBanner',
-  () => ({ RecordSheetPreviewValidationBanner: () => null }),
-);
 jest.mock('@/components/customizer/preview/RecordSheetCanvasPreview', () => ({
   RecordSheetCanvasPreview: () => null,
   useRecordSheetCanvasRenderer: ({

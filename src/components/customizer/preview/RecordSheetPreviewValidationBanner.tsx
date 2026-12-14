@@ -1,114 +1,71 @@
+/**
+ * The sheet calls out the first item in Build Status. Its button opens that
+ * same panel so fixes and individual equipment targets stay in one place.
+ *
+ * @spec openspec/specs/record-sheet-export/spec.md
+ * @spec openspec/specs/unit-info-banner/spec.md
+ */
 import React from 'react';
 
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
+
 import { AppIcon } from '@/components/ui/AppIcon';
-import { ValidationSeverity } from '@/hooks/useUnitValidation';
 
-interface PreviewValidationIssue {
-  readonly id: string;
-  readonly severity: ValidationSeverity;
-  readonly message: string;
-  readonly details?: string;
-  readonly fix?: string;
-}
+import { BuildStateIcon } from '../shared/BuildStatusLabel';
+import {
+  getBuildStatusSummary,
+  type ValidationNote,
+} from '../shared/buildStatusSummary';
+import {
+  describeIssue,
+  flattenErrors,
+  noteHeading,
+} from '../shared/ValidationSummaryRows';
 
-interface RecordSheetPreviewValidationBannerProps {
-  readonly issues: readonly PreviewValidationIssue[];
-  readonly errorCount: number;
-  readonly warningCount: number;
-}
-
-const SEVERITY_STYLES: Record<ValidationSeverity, string> = {
-  [ValidationSeverity.ERROR]: 'border-red-500/40 bg-red-950/30 text-red-200',
-  [ValidationSeverity.WARNING]: 'border-warning/50 bg-warning/10 text-warning',
-  [ValidationSeverity.INFO]: 'border-sky-400/40 bg-sky-950/20 text-sky-200',
-};
-
-function formatCount(count: number, label: string): string {
-  return `${count} ${label}${count === 1 ? '' : 's'}`;
+interface IPreviewReviewProps {
+  validation: UnitValidationState;
+  notes: readonly ValidationNote[];
+  onReview: () => void;
 }
 
 export function RecordSheetPreviewValidationBanner({
-  issues,
-  errorCount,
-  warningCount,
-}: RecordSheetPreviewValidationBannerProps): React.ReactElement | null {
-  if (issues.length === 0) {
+  validation,
+  notes,
+  onReview,
+}: IPreviewReviewProps): React.ReactElement | null {
+  const summary = getBuildStatusSummary(validation, notes);
+  if (
+    summary.state === 'ready' ||
+    validation.isLoading ||
+    validation.isValidating
+  )
     return null;
-  }
 
-  const summaryTone =
-    errorCount > 0
-      ? 'text-red-200'
-      : warningCount > 0
-        ? 'text-warning'
-        : 'text-sky-200';
+  const [first] = flattenErrors(validation.result);
+  const leadWithNote =
+    summary.state === 'warning' && first?.severity !== 'warning' && notes[0];
+  const title = leadWithNote
+    ? noteHeading(leadWithNote)
+    : first
+      ? describeIssue(first.error).heading
+      : 'Validation unavailable';
 
   return (
-    <details className="group bg-surface-raised/80 border-border-theme-subtle border-b">
-      <summary className="hover:bg-surface-raised focus-visible:ring-accent flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className={summaryTone}>
-          {errorCount > 0 ? (
-            <AppIcon name="close" size="inline" aria-hidden="true" />
-          ) : warningCount > 0 ? (
-            <AppIcon name="warning" size="inline" aria-hidden="true" />
-          ) : (
-            <AppIcon name="info" size="inline" aria-hidden="true" />
-          )}
-        </span>
-        <span className="text-text-theme-primary text-sm font-semibold">
-          Review {formatCount(issues.length, 'validation issue')}
-        </span>
-        <span className="ml-auto flex items-center gap-2 text-xs tabular-nums">
-          {errorCount > 0 && (
-            <span className="text-red-200">
-              {formatCount(errorCount, 'error')}
-            </span>
-          )}
-          {warningCount > 0 && (
-            <span className="text-warning">
-              {formatCount(warningCount, 'warning')}
-            </span>
-          )}
-          <span
-            aria-hidden="true"
-            className="text-text-theme-secondary transition-transform group-open:rotate-180"
-          >
-            <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-          </span>
-        </span>
-      </summary>
-
-      <div className="border-border-theme-subtle border-t px-4 py-2">
-        <ul className="divide-border-theme-subtle max-h-64 divide-y overflow-y-auto">
-          {issues.map((issue) => (
-            <li
-              key={issue.id}
-              className="flex items-start gap-3 py-2 first:pt-0"
-            >
-              <span
-                className={`mt-0.5 rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${SEVERITY_STYLES[issue.severity]}`}
-              >
-                {issue.severity}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-text-theme-primary text-sm font-medium">
-                  {issue.message}
-                </p>
-                {issue.details && (
-                  <p className="text-text-theme-secondary mt-0.5 text-xs">
-                    {issue.details}
-                  </p>
-                )}
-                {issue.fix && (
-                  <p className="mt-1 text-xs text-emerald-300">
-                    Suggested fix: {issue.fix}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </details>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`Review issues. ${title}. ${summary.panelHeading}`}
+      onClick={onReview}
+      className="bg-surface-raised/80 border-border-theme-subtle text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full shrink-0 items-center gap-2 border-b !px-3 !py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+    >
+      <BuildStateIcon state={summary.state} />
+      <span className="min-w-0 flex-1 truncate font-medium" title={title}>
+        {title}
+      </span>
+      <span className="shrink-0 underline underline-offset-2">
+        Review issues
+      </span>
+      <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
+    </button>
   );
 }

@@ -1,5 +1,5 @@
 import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
-import type { useToast } from '@/components/shared/Toast';
+import type { ToastConfig } from '@/components/shared/Toast';
 import type { ILoadUnitResult } from '@/services/units/unitLoaderService/types';
 import type { UnitState } from '@/stores/unitState';
 import type {
@@ -33,7 +33,8 @@ import { generateUUID } from '@/utils/uuid';
 
 import { getLibrarySaveStore } from './MultiUnitTabsUnitState';
 
-type ShowToast = ReturnType<typeof useToast>['showToast'];
+// A load error may be shown inline instead of creating a dismissible toast.
+type ShowToast = (config: Omit<ToastConfig, 'id'>) => void;
 
 interface ManagedTab {
   readonly id: string;

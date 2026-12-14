@@ -22,7 +22,10 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
 import { ArmorStatusLegend } from '@/components/armor/shared/ArmorStatusLegend';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
-import { useUnitValidation } from '@/hooks/useUnitValidation';
+import {
+  useUnitValidation,
+  type UnitValidationState,
+} from '@/hooks/useUnitValidation';
 import { selectArmorMassType } from '@/stores/unit/useUnitArmorStore';
 import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
@@ -39,6 +42,7 @@ import {
 } from '@/utils/construction/armorCalculations';
 
 import { LocationArmorEditor } from '../armor/LocationArmorEditor';
+import { MechBuildContext } from '../shared/MechBuildContext';
 import { customizerStyles as cs } from '../styles';
 import { ArmorDiagramPanel } from './ArmorDiagramPanel';
 import { ArmorSummaryStrip } from './ArmorSummaryStrip';
@@ -76,10 +80,27 @@ interface ArmorTabProps {
  *
  * Uses useUnitStore() to access the current unit's state.
  */
-export function ArmorTab({
+export function ArmorTab(props: ArmorTabProps): React.ReactElement {
+  const build = React.useContext(MechBuildContext);
+  return build ? (
+    <ArmorContent {...props} validationResult={build.validation.result} />
+  ) : (
+    <StandaloneArmor {...props} />
+  );
+}
+
+function StandaloneArmor(props: ArmorTabProps) {
+  const validation = useUnitValidation();
+  return <ArmorContent {...props} validationResult={validation.result} />;
+}
+
+function ArmorContent({
+  validationResult,
   readOnly = false,
   className = '',
-}: ArmorTabProps): React.ReactElement {
+}: ArmorTabProps & {
+  validationResult: UnitValidationState['result'];
+}): React.ReactElement {
   const allocationStatusId = useId();
   // Get app settings - subscribe to computed values for reactivity
   const armorDiagramMode = useCustomizerSettingsStore((s) =>
@@ -109,7 +130,6 @@ export function ArmorTab({
   const { filteredOptions } = useTechBaseSync(componentTechBases);
 
   // The diagram marks the locations the issue banner warns about.
-  const validationResult = useUnitValidation().result;
   const locationIssues = useMemo(
     () => getArmorLocationIssues(validationResult),
     [validationResult],

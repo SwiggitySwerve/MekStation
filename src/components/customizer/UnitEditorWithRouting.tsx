@@ -29,7 +29,6 @@ import {
 import { CustomizerTabId, VALID_TAB_IDS } from '@/hooks/useCustomizerRouter';
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { STORAGE_KEYS, usePersistedState } from '@/hooks/usePersistedState';
-import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { useValidationNavigation } from '@/hooks/useValidationNavigation';
 import { useValidationToast } from '@/hooks/useValidationToast';
 import { useUnitStore } from '@/stores/useUnitStore';
@@ -38,8 +37,10 @@ import { getTabForCategory } from '@/utils/validation/validationNavigation';
 import { CustomizerToolbarContext } from './CustomizerToolbarContext';
 import workbenchStyles from './CustomizerWorkbench.module.css';
 import { CustomizerWorkspaceControls } from './CustomizerWorkspaceControls';
+import { RecordSheetPreviewValidationBanner } from './preview/RecordSheetPreviewValidationBanner';
+import { MechBuildContext } from './shared/MechBuildContext';
+import { useEditorBuildSummary } from './tabs/overview/useOverviewBuildSummary';
 import { useUnitEditorLoadout } from './UnitEditorWithRoutingLoadout';
-import { useUnitEditorRoutingStats } from './UnitEditorWithRoutingStats';
 import { UnitEditorWithRoutingTabContent } from './UnitEditorWithRoutingTabContent';
 
 interface UnitEditorWithRoutingProps {
@@ -62,31 +63,12 @@ export function UnitEditorWithRouting({
   );
 
   const unitId = useUnitStore((s) => s.id);
-  const unitName = useUnitStore((s) => s.name);
-  const chassis = useUnitStore((s) => s.chassis);
-  const model = useUnitStore((s) => s.model);
-  const tonnage = useUnitStore((s) => s.tonnage);
-  const lamType = useUnitStore((s) => s.lamType);
   const configuration = useUnitStore((s) => s.configuration);
   const armActuators = useUnitStore((s) => s.armActuators);
-  const techBase = useUnitStore((s) => s.techBase);
-  const techBaseMode = useUnitStore((s) => s.techBaseMode);
-  const componentTechBases = useUnitStore((s) => s.componentTechBases);
   const engineType = useUnitStore((s) => s.engineType);
-  const engineRating = useUnitStore((s) => s.engineRating);
   const gyroType = useUnitStore((s) => s.gyroType);
-  const internalStructureType = useUnitStore((s) => s.internalStructureType);
-  const frankenStructure = useUnitStore((s) => s.frankenStructure);
   const cockpitType = useUnitStore((s) => s.cockpitType);
-  const heatSinkType = useUnitStore((s) => s.heatSinkType);
-  const heatSinkCount = useUnitStore((s) => s.heatSinkCount);
-  const armorType = useUnitStore((s) => s.armorType);
-  const armorTonnage = useUnitStore((s) => s.armorTonnage);
-  const armorAllocation = useUnitStore((s) => s.armorAllocation);
   const equipment = useUnitStore((s) => s.equipment);
-  const bvContext = useUnitStore((s) => s.bvContext);
-  const jumpMP = useUnitStore((s) => s.jumpMP);
-  const jumpJetType = useUnitStore((s) => s.jumpJetType);
   const isOmni = useUnitStore((s) => s.isOmni);
   const removeEquipment = useUnitStore((s) => s.removeEquipment);
   const clearAllEquipment = useUnitStore((s) => s.clearAllEquipment);
@@ -96,7 +78,8 @@ export function UnitEditorWithRouting({
   );
 
   const { isMobile } = useDeviceType();
-  const validation = useUnitValidation();
+  const build = useEditorBuildSummary();
+  const { stats: unitStats, mobileLoadoutStats, validation } = build;
   const validationNav = useValidationNavigation(validation);
   useValidationToast(validation, { onNavigate: onTabChange });
 
@@ -122,34 +105,6 @@ export function UnitEditorWithRouting({
     clearAllEquipment,
     clearEquipmentLocation,
     updateEquipmentLocation,
-  });
-
-  const { unitStats, mobileLoadoutStats } = useUnitEditorRoutingStats({
-    bvContext,
-    unitName,
-    chassis,
-    model,
-    tonnage,
-    configuration,
-    lamType,
-    techBase,
-    techBaseMode,
-    componentTechBases,
-    engineType,
-    engineRating,
-    gyroType,
-    internalStructureType,
-    frankenStructure,
-    cockpitType,
-    heatSinkType,
-    heatSinkCount,
-    armorType,
-    armorTonnage,
-    armorAllocation,
-    equipment,
-    jumpMP,
-    jumpJetType,
-    validation,
   });
 
   const handleToggleTray = useCallback(() => {
@@ -284,7 +239,7 @@ export function UnitEditorWithRouting({
   );
   const validationProps = {
     validation,
-    unitName,
+    unitName: unitStats.name,
     notes: statusNotes,
     onIssueNavigate: handleValidationIssue,
     onNavigate: handleTabChange,
@@ -363,6 +318,13 @@ export function UnitEditorWithRouting({
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <EditorLoadDiagnostics />
+            {activeTabId === 'preview' && (
+              <RecordSheetPreviewValidationBanner
+                validation={validation}
+                notes={statusNotes}
+                onReview={showAllIssues}
+              />
+            )}
             {tabIssueNotice && (
               <TabIssueNotice
                 notice={tabIssueNotice}
@@ -380,13 +342,15 @@ export function UnitEditorWithRouting({
               className={`${workbenchStyles.workspaceScroll} min-h-0 min-w-0 flex-1 overflow-auto`}
               data-testid="customizer-workspace"
             >
-              <UnitEditorWithRoutingTabContent
-                activeTabId={activeTabId}
-                selectedEquipmentId={selectedEquipmentId}
-                onSelectEquipment={handleSelectEquipment}
-                onNavigate={handleTabChange}
-                workbench
-              />
+              <MechBuildContext.Provider value={build}>
+                <UnitEditorWithRoutingTabContent
+                  activeTabId={activeTabId}
+                  selectedEquipmentId={selectedEquipmentId}
+                  onSelectEquipment={handleSelectEquipment}
+                  onNavigate={handleTabChange}
+                  workbench
+                />
+              </MechBuildContext.Provider>
             </div>
           </div>
           <ErrorBoundary componentName="ResponsiveLoadoutTray">

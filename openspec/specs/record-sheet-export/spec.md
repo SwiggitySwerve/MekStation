@@ -202,6 +202,25 @@ The system SHALL render a live preview of the record sheet in the browser from t
 - **AND** an older successful or failed render SHALL NOT overwrite the current unit
 - **AND** print and export SHALL continue to use the Infantry data extractor without requiring a BattleMech store
 
+### Requirement: Review the current design from Preview
+
+The BattleMech editor SHALL use one current validation result for its workbench and active tab. The sheet SHALL offer the same issue review as the header without printing editor diagnostics on the page.
+
+#### Scenario: Review the latest edit
+
+- **GIVEN** an edit changes the design's weight and leaves two identical items unplaced
+- **WHEN** the player opens Preview
+- **THEN** the review control names the first Build Status issue and its accessible name includes the same counts as the header, including the heat warning
+- **AND** the player can open the existing panel to see the reason, the suggested correction and a separate action for each unplaced item
+- **AND** the first fix receives focus and Escape returns focus to the control that opened the panel
+- **AND** a build with no issues leaves the sheet clear
+
+#### Scenario: Validation cannot run
+
+- **WHEN** the check fails without producing rule results
+- **THEN** the review explains that validation is unavailable and how to retry
+- **AND** the sheet remains visible
+
 ### Requirement: Zoom Controls
 
 The system SHALL provide zoom controls in the preview toolbar, beside the paper size and the Print and Download PDF actions, with Current zoom output, Zoom in, Zoom out, and one zoom control arranged as Zoom out / Zoom options / Zoom in; Zoom options opens a Fit page / Fit width / 100% menu.
