@@ -3,6 +3,7 @@ import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipm
 import { TechBase, parseTechBase } from '@/types/enums/TechBase';
 import { isInfantrySupportWeapon } from '@/utils/equipment/ammunitionCompatibility';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
+import { parseMountSourceSize } from '@/utils/equipmentSize';
 
 import { isVariableCatalogWeight } from '../catalogWeight';
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
@@ -87,9 +88,11 @@ export function resolveVehicleAccessoryMass(
   return evaluateVehicleMassFormula({ id: 'supercharger' }, context) ?? null;
 }
 
-/** The `:SIZE:n` qualifier of a native mount token (1 when absent). */
+const CARGO_IDS: ReadonlySet<string> = new Set(['cargo', 'cargo-registry']);
+
+/** The `:SIZE:n` or pinned legacy size of a native mount token (NaN if malformed/negative, 1 when absent). */
 export function getMountSourceSize(sourceId: string): number {
-  return Number(sourceId.split(/:size:/i)[1] ?? 1);
+  return parseMountSourceSize(sourceId);
 }
 
 /** Unit/size-based mass owner. Undefined retains the caller's explicit legacy
@@ -101,13 +104,14 @@ export function resolveVehicleVariableMass(
   sourceId: string,
   context: VehicleVariableMassContext,
 ): number | undefined {
+  const size = getMountSourceSize(sourceId);
+  if (!Number.isFinite(size)) return Number.NaN;
   const accessoryMass = resolveVehicleAccessoryMass(item, context);
   if (accessoryMass !== undefined) return accessoryMass ?? undefined;
   const { tonnage, weaponWeight } = context;
   const kilograms = context.isSupportVehicle && isSmallSupportVehicle(tonnage);
   const round = (weight: number) =>
     roundSupportComponentWeight(weight, tonnage, kilograms);
-  const size = getMountSourceSize(sourceId);
   if (item.id === 'droneoperatingsystem') return tonnage / 10 + 0.5;
   if (item.id === 'boobytrap') return round(tonnage / 10);
   if (item.id === 'dronecarriercontrolsystem') return 2 + size * 0.5;
@@ -120,7 +124,11 @@ export function resolveVehicleVariableMass(
     return round(
       tonnage * (parseTechBase(item.techBase) === TechBase.CLAN ? 0.1 : 0.15),
     );
-  if (['cargo', 'liquid-storage', 'communications-equipment'].includes(item.id))
+  if (
+    CARGO_IDS.has(item.id) ||
+    item.id === 'liquid-storage' ||
+    item.id === 'communications-equipment'
+  )
     return round(size);
   // MiscType.java:841-843 (48fcb2f64): 0.1 t per 20 m, to the nearest kg on any
   // vehicle.
@@ -184,7 +192,7 @@ export function applyVehicleDumperWeights<Location>(
   mounts: IVehicleDumperMount<Location>[],
   context: { tonnage: number; isSupportVehicle: boolean },
 ): void {
-  const cargos = mounts.filter((m) => m.id === 'cargo');
+  const cargos = mounts.filter((m) => CARGO_IDS.has(m.id));
   const linked = new Set<IVehicleDumperMount<Location>>();
   for (const dumper of mounts.filter((m) => isVehicleDumperId(m.id))) {
     const cargo = cargos.find(
@@ -219,10 +227,17 @@ function evaluateVehicleMassFormula(
   if (engineWeight !== undefined) values.engineWeight = engineWeight;
   if (!formula || !formula.requiredContext.every((key) => key in values))
     return undefined;
-  return formulaEvaluator.evaluate(
-    kilograms && formula.weight.type === 'MULTIPLY_ROUND'
-      ? { ...formula.weight, roundTo: 0.001 }
-      : formula.weight,
-    values,
-  );
+  // MiscType.java:518-539; RoundWeight.java:56-68,92-96,119-121 (48fcb2f64).
+  // Vehicle MULTIPLY_ROUND mass formulas use RoundWeight.STANDARD (kg on small
+  // support vehicles, half-ton otherwise), truncating sub-gram noise first.
+  const weightFormula =
+    formula.weight.type === 'MULTIPLY_ROUND' &&
+    (kilograms || formula.weight.roundTo === 0.5)
+      ? {
+          ...formula.weight,
+          roundTo: kilograms ? 0.001 : 0.5,
+          nativeTonRounding: true,
+        }
+      : formula.weight;
+  return formulaEvaluator.evaluate(weightFormula, values);
 }

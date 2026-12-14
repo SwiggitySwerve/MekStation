@@ -1,47 +1,30 @@
 /**
  * Pure additive TestSupportVehicle construction mass for FixedWingSupport BLKs.
  *
- * Delegates structure, engine, BAR armor, payload, transport, and rounding to
- * the single support-vehicle owners (`vehicle/supportWeight.ts`, `engine.ts`,
- * `supportPayload.ts`, `supportTransport.ts`, `supportRounding.ts`) and adds
- * the FixedWingSupport fuel-point formula (`FixedWingSupport.java:157-200`).
+ * Delegates structure, engine, uniform/patchwork armor, payload, transport,
+ * and rounding to the single support-vehicle owners (`vehicle/supportWeight.ts`,
+ * `engine.ts`, `supportPayload.ts`, `supportTransport.ts`, `supportRounding.ts`)
+ * and adds the FixedWingSupport fuel-point formula (`FixedWingSupport.java:157-200`).
  *
  * Authority: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587.
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
-
 import type { SupportRegistryMass } from '../vehicle/supportPayload';
 
-import {
-  FIXED_WING_SUPPORT_MOTION,
-  getSupportVehicleSizeIndex,
-} from '../vehicle/engine';
-import { roundSupportComponentWeight } from '../vehicle/supportRounding';
-import {
-  computeSupportVehicleWeight,
-  isSupportPropChassisMod,
-} from '../vehicle/supportWeight';
+import { FIXED_WING_SUPPORT_MOTION } from '../vehicle/engine';
+import { computeSupportVehicleWeight } from '../vehicle/supportWeight';
 import { parseFixedWingSupportBlk } from './fixedWingSupportBlk';
+import {
+  computeFixedWingSupportFuelTonnage,
+  equipmentHasPropChassisMod,
+} from './fixedWingSupportFuel';
 
-/** FixedWingSupport.java:160-164 (48fcb2f64a1b): kg per fuel point by size x tech A-F. */
-const KG_PER_FUEL_POINT: readonly (readonly number[])[] = [
-  [50, 30, 23, 15, 13, 10], // small (< 5 t)
-  [63, 38, 25, 20, 18, 15], // medium (<= 100 t)
-  [83, 50, 35, 28, 23, 20], // large (> 100 t)
-];
-
-export interface FixedWingSupportFuelInput {
-  readonly tonnage: number;
-  readonly fuelPoints: number;
-  /** Engine tech rating index A = 0 .. F = 5. */
-  readonly engineTechRating: number;
-  /** Serialized BLK engine_type code (BLKFile.java:80-93). */
-  readonly engineCode: number;
-  readonly hasPropChassisMod: boolean;
-}
+export {
+  computeFixedWingSupportFuelTonnage,
+  type FixedWingSupportFuelInput,
+} from './fixedWingSupportFuel';
 
 /**
  * The 13 native TestSupportVehicle additive weight terms
@@ -70,6 +53,7 @@ export interface FixedWingSupportWeightAvailable {
   readonly exact: number;
   /** TestSupportVehicle.calculateWeight() in tons (ceilSupportWeight). */
   readonly rounded: number;
+  readonly charged: number;
 }
 
 export interface FixedWingSupportWeightUnavailable {
@@ -83,60 +67,6 @@ export interface FixedWingSupportWeightUnavailable {
 export type FixedWingSupportWeightResult =
   | FixedWingSupportWeightAvailable
   | FixedWingSupportWeightUnavailable;
-
-/**
- * FixedWingSupport fuel tonnage (`FixedWingSupport.java:157-200`,
- * `RoundWeight.java:62-68` at MegaMek 48fcb2f64a1b).
- *
- * Returns `undefined` when required inputs are invalid or out of range.
- */
-export function computeFixedWingSupportFuelTonnage(
-  input: FixedWingSupportFuelInput,
-): number | undefined {
-  const {
-    tonnage,
-    fuelPoints,
-    engineTechRating,
-    engineCode,
-    hasPropChassisMod,
-  } = input;
-  if (
-    !Number.isFinite(tonnage) ||
-    tonnage <= 0 ||
-    !Number.isFinite(fuelPoints) ||
-    fuelPoints < 0 ||
-    !Number.isInteger(engineTechRating) ||
-    engineTechRating < 0 ||
-    engineTechRating > 5
-  ) {
-    return undefined;
-  }
-
-  let engineName: string;
-  try {
-    engineName = blkEngineName(engineCode);
-  } catch {
-    return undefined;
-  }
-
-  // FixedWingSupport.java:193-197: prop-driven Fusion, Fission, and Solar engines require no fuel.
-  if (
-    hasPropChassisMod &&
-    (engineName === 'FUSION' ||
-      engineName === 'FISSION' ||
-      engineName === 'SOLAR')
-  ) {
-    return 0;
-  }
-
-  const sizeIndex = getSupportVehicleSizeIndex(
-    tonnage,
-    FIXED_WING_SUPPORT_MOTION,
-  );
-  let kg = KG_PER_FUEL_POINT[sizeIndex][engineTechRating];
-  if (hasPropChassisMod) kg = Math.ceil(kg * 0.75);
-  return roundSupportComponentWeight((fuelPoints * kg) / 1000, tonnage);
-}
 
 /**
  * Pure typed additive TestSupportVehicle mass for a FixedWingSupport BLK document.
@@ -158,9 +88,7 @@ export function computeFixedWingSupportWeight(
     fuelPoints: fws.fuelPoints,
     engineTechRating: fws.engineTechRating,
     engineCode: fws.engineCode,
-    hasPropChassisMod: fws.equipment.some((m) =>
-      isSupportPropChassisMod(m.equipmentId),
-    ),
+    hasPropChassisMod: equipmentHasPropChassisMod(fws.equipment),
   });
   if (fuelTonnage === undefined) {
     return {
@@ -181,9 +109,15 @@ export function computeFixedWingSupportWeight(
         engineTechRating: fws.engineTechRating,
         movement: { cruiseMP: fws.safeThrust },
         armorType: fws.armorType,
+        ...(fws.armorTechLevel !== undefined
+          ? { armorTechLevel: fws.armorTechLevel }
+          : {}),
         totalArmorPoints: fws.totalArmorPoints,
         barRating: fws.barRating,
         armorTechRating: fws.armorTechRating,
+        ...(fws.patchworkArmors !== undefined
+          ? { patchworkArmors: fws.patchworkArmors }
+          : {}),
         fuelTonnage,
         equipment: fws.equipment,
         transporters: fws.transporters,
@@ -205,17 +139,28 @@ export function computeFixedWingSupportWeight(
   }
 
   if (weights.unresolved.length > 0) {
+    const terms: Partial<FixedWingSupportWeightTerms> = {
+      ...(Number.isFinite(weights.engine)
+        ? { getWeightEngine: weights.engine }
+        : {}),
+      ...(Number.isFinite(weights.structure)
+        ? { getWeightStructure: weights.structure }
+        : {}),
+      ...(Number.isFinite(weights.armor)
+        ? { getWeightArmor: weights.armor }
+        : {}),
+      ...(Number.isFinite(weights.fuel)
+        ? { getFuelTonnage: weights.fuel }
+        : {}),
+      ...(Number.isFinite(weights.armoredComponents)
+        ? { getArmoredComponentWeight: weights.armoredComponents }
+        : {}),
+    };
     return {
       available: false,
       reason: `Unresolved FixedWingSupport construction items: ${weights.unresolved.join(', ')}`,
       unresolved: weights.unresolved,
-      terms: {
-        getWeightEngine: weights.engine,
-        getWeightStructure: weights.structure,
-        getWeightArmor: weights.armor,
-        getFuelTonnage: weights.fuel,
-        getArmoredComponentWeight: weights.armoredComponents,
-      },
+      ...(Object.keys(terms).length > 0 ? { terms } : {}),
     };
   }
 
@@ -238,5 +183,6 @@ export function computeFixedWingSupportWeight(
     },
     exact: weights.exact,
     rounded: weights.total,
+    charged: weights.charged,
   };
 }

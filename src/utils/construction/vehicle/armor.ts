@@ -11,10 +11,12 @@
  * - Body is not an armored allocation location
  */
 
+import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-} from '@/types/construction/ArmorType';
+  barRatingFromArmorCode,
+  resolveBarMaterialRating,
+} from '@/types/construction/SupportArmorCodes';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import {
@@ -22,15 +24,22 @@ import {
   BLK_SUPERHEAVY_ARMOR_LOCATIONS,
   BLK_VTOL_ARMOR_LOCATIONS,
 } from '@/types/formats/BlkFormat';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  ceilToHalfTon,
+  ceilComponentTons,
+  isValidWeight,
   roundWeightToGrams,
 } from '@/utils/physical/weightUtils';
 
 import {
+  calculateArmorWeight,
+  calculateArmorPoints,
+} from '../armorCalculations/weight';
+import {
   getMaxVehicleArmorForLocation,
   type IVehicleArmorProfile,
 } from './armorLimits';
+import { isSmallSupportVehicle } from './engine';
 
 /** Only an absent source tag inherits the chassis side (BLKTankFile:291-298). */
 export function resolveVehicleClanArmor(
@@ -40,6 +49,21 @@ export function resolveVehicleClanArmor(
   return armorTechLevel === undefined
     ? clanChassis
     : isClanTechLevel(armorTechLevel);
+}
+
+/**
+ * The material's own rating when selecting armor or loading patchwork.
+ * Uniform BLK imports instead preserve the explicit rating or its absence.
+ * MegaMek 48fcb2f64 ArmorType.java:231,351,687-689, BLKFile.java:484-525.
+ */
+export function getSupportArmorBarRating(
+  armor: ArmorTypeEnum | number,
+): number {
+  const code = typeof armor === 'number' ? armor : encodeBlkArmorType(armor);
+  return (
+    barRatingFromArmorCode(code) ??
+    (code === encodeBlkArmorType(ArmorTypeEnum.COMMERCIAL) ? 5 : 10)
+  );
 }
 
 /** Exclude armor belonging to turrets that are not installed. */
@@ -113,9 +137,9 @@ export function getSupportVehicleBarArmorWeight(
   kilogramStandard: boolean,
 ): number {
   const perPoint = BAR_WEIGHT_PER_POINT[bar]?.[armorTechRating] ?? 0;
-  const step = kilogramStandard ? 1000 : 2;
-  return (
-    Math.ceil((roundWeightToGrams(points * perPoint) / 1_000_000) * step) / step
+  return ceilComponentTons(
+    points * perPoint,
+    kilogramStandard ? 'kilogram' : 'half-ton',
   );
 }
 
@@ -172,30 +196,190 @@ export function computeSupportVehicleBarArmorPointsFromTonnage(
 // Armor Weight Calculation
 // =============================================================================
 
-/**
- * Compute armor weight from total armor points and armor type
- *
- * For standard vehicles: weight = ceil(points / pointsPerTon / 0.5) × 0.5
- */
+/** Uniform armor uses the common points-per-ton owner (Entity.java:13160-13162). */
 export function computeVehicleArmorWeight(
   totalArmorPoints: number,
   armorType: ArmorTypeEnum,
+  supportTonnage?: number,
 ): number {
-  const def = getArmorDefinition(armorType);
-  const pointsPerTon = def?.pointsPerTon ?? 16;
-  return ceilToHalfTon(totalArmorPoints / pointsPerTon);
+  // RoundWeight.java:62-68,92-96 (48fcb2f64). Only support vehicles
+  // below the threshold switch to kilograms, including fixed-wing designs.
+  const kilograms =
+    supportTonnage !== undefined && isSmallSupportVehicle(supportTonnage);
+  return calculateArmorWeight(
+    totalArmorPoints,
+    armorType,
+    kilograms ? 'kilogram' : 'half-ton',
+  );
+}
+
+export { calculateArmorPoints as computeVehicleArmorPoints };
+
+export interface VehicleAllocatedArmorWeightInput {
+  readonly unitType?: UnitType;
+  readonly tonnage: number;
+  readonly armorType?: ArmorTypeEnum;
+  readonly usesBarArmor?: boolean;
+  readonly barRating?: number | null;
+  readonly barMaterialRating?: number;
+  readonly armorTechRating?: number;
+  readonly structuralTechRating?: number;
+  readonly armorAllocation?: Readonly<Record<string, number>>;
+  readonly turret?: unknown;
+  readonly secondaryTurret?: unknown;
+}
+
+const VEHICLE_ARMOR_LOCATIONS: ReadonlySet<string> = new Set([
+  ...BLK_DUAL_TURRET_ARMOR_LOCATIONS,
+  ...BLK_SUPERHEAVY_ARMOR_LOCATIONS,
+  ...BLK_VTOL_ARMOR_LOCATIONS,
+]);
+
+/**
+ * Single owner for the native armor tonnage required by a vehicle's installed
+ * allocated armor points (`Entity.getArmorWeight`, `Entity.java:13145-13164`
+ * at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`).
+ *
+ * Returns `undefined` (fail-closed abstain) for Patchwork armor, invalid or
+ * disallowed support BAR configurations, contradictory BAR material on non-BAR
+ * armor, non-positive tonnage, or missing/invalid armor allocation values.
+ */
+export function computeAllocatedVehicleArmorWeight(
+  input: VehicleAllocatedArmorWeightInput,
+): number | undefined {
+  if (
+    !Number.isFinite(input.tonnage) ||
+    input.tonnage <= 0 ||
+    input.armorType === undefined ||
+    input.armorType === ArmorTypeEnum.PATCHWORK ||
+    input.armorAllocation === undefined
+  ) {
+    return undefined;
+  }
+
+  const hasTurret = input.turret != null;
+  const hasSecondaryTurret = input.secondaryTurret != null;
+  const installed = getInstalledArmorAllocation(
+    input.armorAllocation,
+    hasTurret,
+    hasSecondaryTurret,
+  );
+  for (const location of VEHICLE_ARMOR_LOCATIONS) {
+    const value = installed[location];
+    if (
+      value !== undefined &&
+      (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+    ) {
+      return undefined;
+    }
+  }
+
+  const totalArmorPoints = getTotalVehicleArmor(
+    input.armorAllocation,
+    hasTurret,
+    hasSecondaryTurret,
+  );
+  const isSupport = input.unitType === UnitType.SUPPORT_VEHICLE;
+
+  if (isSupport && input.usesBarArmor) {
+    const materialBar = resolveBarMaterialRating({
+      barMaterialRating: input.barMaterialRating,
+      barRating: input.barRating,
+    });
+    if (materialBar === undefined) return undefined;
+    const techRating = resolveSupportVehicleArmorTechRating(
+      input.armorTechRating,
+      input.structuralTechRating,
+    );
+    if (
+      getSupportVehicleBarArmorWeight(1, materialBar, techRating, true) < 0.001
+    ) {
+      return undefined;
+    }
+    return getSupportVehicleBarArmorWeight(
+      totalArmorPoints,
+      materialBar,
+      techRating,
+      isSmallSupportVehicle(input.tonnage),
+    );
+  }
+
+  if (isSupport && input.barMaterialRating !== undefined) {
+    return undefined;
+  }
+
+  return computeVehicleArmorWeight(
+    totalArmorPoints,
+    input.armorType,
+    isSupport ? input.tonnage : undefined,
+  );
 }
 
 /**
- * Compute total available armor points from tonnage and armor type
+ * Effective armor tonnage charged in live vehicle weight composition.
+ *
+ * Preserves explicit paid armor tonnage (`Entity.getLabArmorTonnage`,
+ * `TestEntity.java:584-586`) when it exceeds allocated points while never
+ * charging less than the native tonnage required by installed allocated points
+ * (`Entity.getArmorWeight`, `Entity.java:13145-13164`; `TestSupportVehicle.java:1562-1565`).
+ * Non-finite/negative `armorTonnage` and Patchwork/invalid-BAR abstentions
+ * preserve `state.armorTonnage` unchanged (fail-closed).
  */
-export function computeVehicleArmorPoints(
-  armorTonnage: number,
-  armorType: ArmorTypeEnum,
+export function resolveEffectiveVehicleArmorWeight(
+  state: VehicleAllocatedArmorWeightInput & { readonly armorTonnage: number },
 ): number {
-  const def = getArmorDefinition(armorType);
-  const pointsPerTon = def?.pointsPerTon ?? 16;
-  return Math.floor(armorTonnage * pointsPerTon);
+  if (!isValidWeight(state.armorTonnage)) {
+    return state.armorTonnage;
+  }
+  const allocated = computeAllocatedVehicleArmorWeight(state);
+  return allocated === undefined
+    ? state.armorTonnage
+    : Math.max(state.armorTonnage, allocated);
+}
+
+/**
+ * Synchronize `armorTonnage` after an armor-point edit (`setLocationArmor`,
+ * turret removal, or VTOL layout reset) while preserving deliberate explicit
+ * paid-tonnage intent:
+ * - Matched state (`paid === prevAllocated`, including stock units): tracks
+ *   allocated points both up and down so live mass, editor save, and detached
+ *   portable save (`BLKTankFile.java:243` / `BLKSupportTankFile.java:172`) stay
+ *   identical.
+ * - Explicit paid surplus (`paid > prevAllocated`): preserves the user's paid
+ *   budget while points fit, raising only if points exceed the paid tonnage.
+ * - Explicit paid deficit (`paid < prevAllocated`): preserves the user's lower
+ *   target while trimming down, raising only if points increase past the prior
+ *   allocation (live weight still charges `max(paid, allocated)`).
+ * - Unresolved / Patchwork / disallowed BAR / invalid `armorTonnage`: abstains.
+ */
+export function syncVehicleArmorTonnageAfterPointEdit(
+  prevState: VehicleAllocatedArmorWeightInput & {
+    readonly armorTonnage?: number;
+  },
+  nextState: VehicleAllocatedArmorWeightInput,
+): number | undefined {
+  const paid = prevState.armorTonnage;
+  if (paid === undefined || !isValidWeight(paid)) {
+    return paid;
+  }
+  const nextAllocated = computeAllocatedVehicleArmorWeight(nextState);
+  if (nextAllocated === undefined) {
+    return paid;
+  }
+  const prevAllocated = computeAllocatedVehicleArmorWeight(prevState);
+  if (prevAllocated === undefined) {
+    return Math.max(paid, nextAllocated);
+  }
+  const paidGrams = roundWeightToGrams(paid);
+  const prevGrams = roundWeightToGrams(prevAllocated);
+  const nextGrams = roundWeightToGrams(nextAllocated);
+  if (paidGrams === prevGrams) {
+    return nextAllocated;
+  }
+  if (paidGrams > prevGrams) {
+    return nextGrams > paidGrams ? nextAllocated : paid;
+  }
+  return nextGrams > prevGrams ? nextAllocated : paid;
 }
 
 // =============================================================================

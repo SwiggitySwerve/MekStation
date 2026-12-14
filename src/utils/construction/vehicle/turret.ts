@@ -16,7 +16,9 @@ import {
   type ITurretConfiguration,
 } from '@/types/unit/VehicleInterfaces';
 import { HEAT_SINK_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
-import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
+import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
+import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
+import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
 import { isVehicleArmorEquipment } from './itemSlots';
 import { roundSupportComponentWeight } from './supportRounding';
@@ -42,35 +44,37 @@ export function getInstalledVehicleTurretType(
 /**
  * Compute turret structure weight from the weight of equipment mounted in it.
  *
+ * Uses `RoundWeight.STANDARD` gram truncation (`RoundWeight.java:56-68,119-121`,
+ * `MiscType.java:563-591` at MegaMek `48fcb2f64`) via `ceilComponentTons` so
+ * sub-gram IEEE-754 sum noise never adds a phantom +0.5 t while preserving
+ * genuine positive overshoots.
+ *
  * @param turretType - Type of turret
  * @param equipmentWeightInTurret - Resolved qualifying equipment tons, excluding ammo
- * @returns Turret structure weight in tons (rounded up to nearest half-ton)
+ * @returns Turret structure weight in tons, or NaN when equipment weight is invalid
  */
 export function computeTurretWeight(
   turretType: TurretType,
   equipmentWeightInTurret: number,
   kilograms = false,
 ): number {
-  if (equipmentWeightInTurret <= 0) return 0;
-  const round = kilograms
-    ? (weight: number) => roundSupportComponentWeight(weight, 0, true)
-    : ceilToHalfTon;
+  if (turretType === TurretType.NONE) return 0;
+  if (!isValidWeight(equipmentWeightInTurret)) return Number.NaN;
+  if (equipmentWeightInTurret === 0) return 0;
+  const increment = kilograms ? 'kilogram' : 'half-ton';
 
   switch (turretType) {
-    case TurretType.NONE:
-      return 0;
-
     case TurretType.SINGLE:
     case TurretType.DUAL:
     case TurretType.CHIN:
       // Each turret: 10% of its own equipment, rounded independently.
       // This function handles one turret at a time; the caller sums both.
-      return round(equipmentWeightInTurret * 0.1);
+      return ceilComponentTons(equipmentWeightInTurret * 0.1, increment);
 
     case TurretType.SPONSON_LEFT:
     case TurretType.SPONSON_RIGHT:
       // Each sponson: 5% of its own equipment weight
-      return round(equipmentWeightInTurret * 0.05);
+      return ceilComponentTons(equipmentWeightInTurret * 0.05, increment);
 
     default:
       return 0;
@@ -101,10 +105,10 @@ export function computeVehicleSponsonMechanismWeight(context: {
     if (baseChassisWeight >= 0) return baseChassisWeight / count;
   }
   if (equipmentWeight === null || !isValidWeight(equipmentWeight)) return null;
-  return (
+  const rounded =
     computeTurretWeight(TurretType.SINGLE, equipmentWeight, context.kilograms) /
-    count
-  );
+    count;
+  return Number.isFinite(rounded) ? rounded : null;
 }
 
 /** MiscType.java:592-603 at 48fcb2f64. A fixed chassis weight (even zero, and
@@ -126,11 +130,12 @@ export function computeVehiclePintleMechanismWeight(context: {
     if (baseChassisWeight >= 0) return baseChassisWeight / count;
   }
   if (weaponWeight === null || !isValidWeight(weaponWeight)) return null;
-  return roundSupportComponentWeight(
+  const rounded = roundSupportComponentWeight(
     weaponWeight / 20,
     0,
     context.kilograms ?? false,
   );
+  return Number.isFinite(rounded) ? rounded : null;
 }
 
 /** One mount as the sponson and pintle mechanisms see it. */
@@ -284,7 +289,11 @@ export function computeVehicleTurretMechanismWeight(
       : equipmentWeight === null
         ? null
         : computeTurretWeight(type, equipmentWeight);
-  const weight = assigned ? ceilToHalfTon(baseChassisWeight) : required;
+  const weight = assigned
+    ? baseChassisWeight === 0
+      ? 0
+      : ceilComponentTons(baseChassisWeight, 'half-ton')
+    : required;
   if (weight !== null && !Number.isFinite(weight)) {
     return {
       weight: null,
@@ -294,11 +303,13 @@ export function computeVehicleTurretMechanismWeight(
   }
   return {
     weight,
+    // Tank.java:3135-3169 & TestTank.java:182-234,842-879 (48fcb2f64a1b) define
+    // the Omni allowance limit; MekStation local policy compares in hundredths.
     allowanceOverloaded:
       required === null
         ? null
         : assigned
-          ? required > baseChassisWeight
+          ? isOverWeightCap(required, baseChassisWeight)
           : false,
     issues: [],
   };
@@ -330,13 +341,17 @@ export function getVehicleTurretMechanismFigures(
     context.baseChassisWeight >= 0
       ? context.baseChassisWeight
       : null;
+  const rawRemaining =
+    allowance !== null && required !== null && assigned.issues.length === 0
+      ? tonnageDifference(allowance, required)
+      : null;
   return {
     ...assigned,
     allowance,
     required,
     remaining:
-      allowance !== null && required !== null && assigned.issues.length === 0
-        ? allowance - required
+      rawRemaining !== null && Number.isFinite(rawRemaining)
+        ? rawRemaining
         : null,
   };
 }
@@ -455,21 +470,22 @@ export function validateTurretWeight(
     ];
   }
   if (turretType === TurretType.NONE) return errors;
-  // Allow a small floating-point tolerance
+  // MekStation local policy override: compare mechanism tonnage in integer
+  // hundredths rather than an ad-hoc 0.001 t epsilon (src/utils/physical/tonnage.ts).
   if (
     expected !== null &&
     currentTurretWeight !== null &&
-    Math.abs(currentTurretWeight - expected) > 0.001
+    tonnageDifference(currentTurretWeight, expected) !== 0
   ) {
     errors.push({
       ruleId: 'VAL-VEHICLE-TURRET',
-      message: `Turret mechanism weight should be ${expected}t — found ${currentTurretWeight}t`,
+      message: `Turret mechanism weight should be ${formatTonnage(expected)}t — found ${formatTonnage(currentTurretWeight)}t`,
     });
   }
   if (result.allowanceOverloaded)
     errors.push({
       ruleId: 'VAL-VEHICLE-TURRET',
-      message: `Turret mechanism requirement exceeds the assigned Omni base-chassis allowance ${context.baseChassisWeight}t`,
+      message: `Turret mechanism requirement exceeds the assigned Omni base-chassis allowance ${formatTonnage(context.baseChassisWeight ?? Number.NaN)}t`,
     });
   return errors;
 }

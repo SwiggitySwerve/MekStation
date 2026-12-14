@@ -16,7 +16,8 @@ import {
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+import { formatTonnage, toTonnageHundredths } from '@/utils/physical/tonnage';
+import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
 
 import { NON_FUSION_ENGINE_TYPES } from './engine';
 
@@ -35,14 +36,20 @@ const VEHICLE_FLAMER_IDS = new Set([
 /**
  * Compute power amplifier weight required for a given total energy-weapon weight.
  *
+ * MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+ * - `Entity.java:16145-16182` (`getPowerAmplifierWeight`: `RoundWeight.nextHalfTon(total / 10.0)`)
+ * - `RoundWeight.java:56,119-121,164-166` (gram truncation before half-ton ceiling)
+ * - `TestTank.java:739-765`; `TestSupportVehicle.java:871-903`
+ *
  * @param totalEnergyWeaponWeight - Sum of weights of all energy weapons on the vehicle (tons)
- * @returns Power amplifier weight in tons
+ * @returns Power amplifier weight in tons, or NaN when input weight is invalid
  */
 export function computePowerAmplifierWeight(
   totalEnergyWeaponWeight: number,
 ): number {
-  if (totalEnergyWeaponWeight <= 0) return 0;
-  return ceilToHalfTon(totalEnergyWeaponWeight * 0.1);
+  if (!isValidWeight(totalEnergyWeaponWeight)) return Number.NaN;
+  if (totalEnergyWeaponWeight === 0) return 0;
+  return ceilComponentTons(totalEnergyWeaponWeight / 10, 'half-ton');
 }
 
 /**
@@ -118,14 +125,35 @@ export function validatePowerAmplifiers(
 
   const errors: Array<{ ruleId: string; message: string }> = [];
 
-  if (required && totalEnergyWeaponWeight > 0) {
-    if (declaredPowerAmpWeight < computedWeight - 0.001) {
+  if (required) {
+    if (
+      !isValidWeight(totalEnergyWeaponWeight) ||
+      !isValidWeight(declaredPowerAmpWeight)
+    ) {
       errors.push({
         ruleId: 'VAL-VEHICLE-POWER-AMP',
         message:
-          `Power amplifiers required for ${engineType} engine with ${totalEnergyWeaponWeight}t of energy weapons — ` +
-          `need ${computedWeight}t, found ${declaredPowerAmpWeight}t`,
+          `Power amplifiers required for ${engineType} engine with ${formatTonnage(totalEnergyWeaponWeight)}t of energy weapons — ` +
+          `need ${formatTonnage(computedWeight)}t, found ${formatTonnage(declaredPowerAmpWeight)}t`,
       });
+    } else if (totalEnergyWeaponWeight > 0) {
+      // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestTank.java:744-760
+      // defines amplifier tonnage; MekStation local policy overrides comparison
+      // and presentation precision to integer hundredths (0.01 t).
+      const declared = toTonnageHundredths(declaredPowerAmpWeight);
+      const expected = toTonnageHundredths(computedWeight);
+      if (
+        declared === undefined ||
+        expected === undefined ||
+        declared < expected
+      ) {
+        errors.push({
+          ruleId: 'VAL-VEHICLE-POWER-AMP',
+          message:
+            `Power amplifiers required for ${engineType} engine with ${formatTonnage(totalEnergyWeaponWeight)}t of energy weapons — ` +
+            `need ${formatTonnage(computedWeight)}t, found ${formatTonnage(declaredPowerAmpWeight)}t`,
+        });
+      }
     }
   }
 

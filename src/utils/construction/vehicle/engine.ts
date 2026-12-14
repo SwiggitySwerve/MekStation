@@ -31,6 +31,7 @@ import {
 
 import { getBaseEngineWeight } from '../engineCalculations';
 import supportEngine from './supportEngine.json';
+import { isSmallSupportVehicle } from './supportSize';
 import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
@@ -249,16 +250,7 @@ export function hasSupportVehicleSizeTable(motionType: string): boolean {
   return Object.hasOwn(SUPPORT_MEDIUM_MAX_TONS, motionType);
 }
 
-/**
- * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
- * the support handler and the crew rule read it too). MegaMek 48fcb2f64
- * EntityWeightClass.java: small is under 5 t (LESS_THAN_5, :76) and the medium
- * ceiling is per movement mode (:79-99), selected in getWeightClass(double,
- * Entity) for SupportTank / SupportVTOL (:333-391).
- */
-export function isSmallSupportVehicle(tonnage: number): boolean {
-  return tonnage < supportSizeClass.smallBelowTons;
-}
+export { isSmallSupportVehicle } from './supportSize';
 
 /**
  * Heaviest medium fixed-wing support vehicle; heavier ones are Large Support

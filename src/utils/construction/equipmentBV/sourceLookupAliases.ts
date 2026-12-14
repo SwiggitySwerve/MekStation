@@ -1,5 +1,15 @@
+import { resolvePinnedLegacySizedEquipment } from '@/utils/equipmentSize';
+
 /** Native lookup names and converter spellings with exact BV catalog identities. */
 export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
+  // MegaMek 48fcb2f64. PrototypeRL20.java:55-67 has its own BV.
+  'prototype-rocket-launcher-20': 'rocketlauncher20prototype-registry',
+  // LongTomCannon.java:60-73, CLChemicalLaserMedium.java:56-74,
+  // ISRISCHyperLaser.java:70-83, InfantrySupportWireGuidedMissileWeapon.java:57-64.
+  'long-tom-cannon': 'long-tom',
+  'medium-chemical-laser': 'clan-medium-chemical-laser',
+  'risc-hyper-laser': 'isrischyperlaser-registry',
+  'wire-guided-missile-launcher': 'wire-guided-missile-launcher-registry',
   // FU-101: the MTF crit token of ISFluidGun (48fcb2f6: 6 BV, 2 t, 2 slots).
   'is fluid gun': 'fluid-gun',
   // Pinned EquipmentType lookup names; preserve the registered variant.
@@ -113,13 +123,19 @@ const NATIVE_IDENTITY_CORRECTIONS: Readonly<Record<string, string>> = {
   // for the 5 t Clan one. IS Mech Mortar-4 has the same gap, but only
   // owner-excluded `ge` sources use it.
   'is mech mortar-8': 'mech-mortar-8',
+  // MiscType.java:8774-8776: registered lookup name of Communications Equipment.
+  commsgear: 'communications-equipment',
   'is streak srm 2 ammo': 'streak-srm-ammo',
 };
 
 /** Native identity precedes fuzzy aliases and unit-tech preferences. */
 export function nativeIdentityId(name: string): string | undefined {
   const key = name.toLowerCase().trim();
-  return Object.prototype.hasOwnProperty.call(NATIVE_IDENTITY_CORRECTIONS, key)
-    ? NATIVE_IDENTITY_CORRECTIONS[key]
-    : undefined;
+  if (Object.prototype.hasOwnProperty.call(NATIVE_IDENTITY_CORRECTIONS, key)) {
+    return NATIVE_IDENTITY_CORRECTIONS[key];
+  }
+  const sized = resolvePinnedLegacySizedEquipment(key);
+  // MiscType.java:8603-8629 registers each cargo size by name. Keep its
+  // existing registry identity while the size owner measures the mount.
+  return sized?.canonicalId === 'cargo' ? undefined : sized?.canonicalId;
 }

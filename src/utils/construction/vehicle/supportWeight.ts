@@ -1,17 +1,27 @@
-import { ceilSupportWeight } from './supportRounding';
-export { ceilSupportWeight } from './supportRounding';
-import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
+import { barRatingFromArmorCode } from '@/types/construction/SupportArmorCodes';
+
 import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-} from '@/types/construction/ArmorType';
+  ceilSupportWeight,
+  ceilSupportComponent,
+  roundSupportComponentWeight,
+} from './supportRounding';
+export { ceilSupportWeight } from './supportRounding';
+import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
+import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
+import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   ISupportVehicle,
   IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
+import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { getSupportVehicleBarArmorWeight } from './armor';
+import { constructionAllocation } from '../roundedMass';
+import {
+  computeVehicleArmorWeight,
+  getSupportVehicleBarArmorWeight,
+  resolveVehicleClanArmor,
+} from './armor';
 import {
   FIXED_WING_SUPPORT_MOTION,
   computeSupportVehicleEngineWeight,
@@ -19,6 +29,10 @@ import {
   isSmallSupportVehicle,
   type SupportVehicleMotionKind,
 } from './engine';
+import {
+  computeSupportPatchworkArmorWeight,
+  supportPatchworkPointsPerTon,
+} from './supportPatchworkArmor';
 import {
   computeSupportPayloadWeights,
   type SupportPayloadUnitInput,
@@ -105,7 +119,7 @@ export function computeSupportStructureWeight(
   weight *= TECH[state.structuralTechRating ?? 3] ?? 1;
   for (const mount of state.equipment)
     weight *= chassisMultiplier(mount.equipmentId) ?? 1;
-  return ceilSupportWeight(weight, state.tonnage);
+  return ceilSupportComponent(weight, state.tonnage);
 }
 
 /** Structural input shared by ground SupportVehicle and FixedWingSupport. */
@@ -116,9 +130,13 @@ export type SupportVehicleWeightInput = SupportPayloadUnitInput &
     | 'engineRating'
     | 'engineTechRating'
     | 'armorType'
+    | 'armorTechLevel'
+    | 'armorSourceError'
     | 'totalArmorPoints'
     | 'barRating'
     | 'armorTechRating'
+    | 'patchworkArmors'
+    | 'patchworkArmorError'
     | 'fuelTonnage'
     | 'transporters'
     | 'techBase'
@@ -126,6 +144,105 @@ export type SupportVehicleWeightInput = SupportPayloadUnitInput &
     readonly motionType: SupportVehicleMotionKind;
     readonly movement: { readonly cruiseMP: number };
   };
+
+/** Armor-weight input shared by ground SupportVehicle, FixedWingSupport, and support armor rules. */
+export type SupportArmorWeightInput = Pick<
+  ISupportVehicle,
+  | 'armorType'
+  | 'armorTechLevel'
+  | 'armorSourceError'
+  | 'totalArmorPoints'
+  | 'patchworkArmors'
+  | 'patchworkArmorError'
+  | 'techBase'
+  | 'tonnage'
+> & {
+  readonly armorTechRating?: number;
+};
+
+export function computeSupportArmorWeight(unit: SupportArmorWeightInput): {
+  readonly armor: number;
+  readonly unresolved: readonly string[];
+} {
+  if (unit.armorSourceError) {
+    return { armor: Number.NaN, unresolved: [unit.armorSourceError] };
+  }
+  if (unit.armorType === JAVA_PATCHWORK_ARMOR_CODE) {
+    if (unit.patchworkArmorError) {
+      return { armor: Number.NaN, unresolved: [unit.patchworkArmorError] };
+    }
+    const patchwork = computeSupportPatchworkArmorWeight(
+      unit.patchworkArmors ?? [],
+      unit.totalArmorPoints,
+      unit.tonnage,
+    );
+    return patchwork.ok
+      ? { armor: patchwork.allocatedWeight, unresolved: [] }
+      : { armor: Number.NaN, unresolved: [patchwork.reason] };
+  }
+  if (!isValidWeight(unit.totalArmorPoints)) {
+    return {
+      armor: Number.NaN,
+      unresolved: [
+        `Invalid support vehicle totalArmorPoints: ${String(unit.totalArmorPoints)}`,
+      ],
+    };
+  }
+  // Entity.java:13153-13156 (48fcb2f64) uses the installed material for mass.
+  const materialBar = barRatingFromArmorCode(unit.armorType);
+  if (materialBar !== undefined) {
+    return {
+      armor: getSupportVehicleBarArmorWeight(
+        unit.totalArmorPoints,
+        materialBar,
+        unit.armorTechRating ?? 5,
+        isSmallSupportVehicle(unit.tonnage),
+      ),
+      unresolved: [],
+    };
+  }
+  // Entity.java:13160-13162, ArmorType.java:96-102,301-331,669-688,
+  // RoundWeight.java:56-68,92-96,119-121 (48fcb2f64): non-BAR uniform armor
+  // resolves via ArmorType.forEntity and rounds with RoundWeight.standard.
+  const clanArmor = resolveVehicleClanArmor(
+    unit.armorTechLevel,
+    unit.techBase === TechBase.CLAN,
+  );
+  const nativeArmorType = decodeNativeArmorType(unit.armorType, clanArmor);
+  if (nativeArmorType !== undefined) {
+    return {
+      armor: computeVehicleArmorWeight(
+        unit.totalArmorPoints,
+        nativeArmorType,
+        unit.tonnage,
+      ),
+      unresolved: [],
+    };
+  }
+  const pointsPerTon = supportPatchworkPointsPerTon(unit.armorType, clanArmor);
+  if (
+    pointsPerTon !== undefined &&
+    Number.isFinite(pointsPerTon) &&
+    pointsPerTon > 0
+  ) {
+    return {
+      armor:
+        unit.totalArmorPoints === 0
+          ? 0
+          : roundSupportComponentWeight(
+              unit.totalArmorPoints / pointsPerTon,
+              unit.tonnage,
+            ),
+      unresolved: [],
+    };
+  }
+  return {
+    armor: Number.NaN,
+    unresolved: [
+      `Unsupported support vehicle armor_type: ${String(unit.armorType)}`,
+    ],
+  };
+}
 
 /** Support construction total; unresolved catalog/transport inputs remain explicit.
  * TestEntity.java:1011-1033 + TestSupportVehicle.java:768-775 order the sum;
@@ -141,7 +258,10 @@ export function computeSupportVehicleWeight(
   fuel: number;
   armoredComponents: number;
   exact: number;
+  /** Native verifier result, retained for reference comparisons. */
   total: number;
+  /** Local final charge. Small support vehicles retain their native kg rule. */
+  charged: number;
 } & ReturnType<typeof computeSupportPayloadWeights> &
   ReturnType<typeof computeSupportTransportWeights> {
   const structure = computeSupportStructureWeight(unit);
@@ -150,21 +270,10 @@ export function computeSupportVehicleWeight(
     decodeBlkVehicleEngine(unit.engineType, false),
     { ...unit, cruiseMP: unit.movement.cruiseMP },
   );
-  const standard = getArmorDefinition(ArmorTypeEnum.STANDARD);
-  if (!standard) throw new Error('Missing standard armor definition');
-  const armor =
-    unit.armorType >= 43 && unit.armorType <= 51
-      ? getSupportVehicleBarArmorWeight(
-          unit.totalArmorPoints,
-          unit.barRating,
-          unit.armorTechRating,
-          isSmallSupportVehicle(unit.tonnage),
-        )
-      : ceilSupportWeight(
-          unit.totalArmorPoints / standard.pointsPerTon,
-          unit.tonnage,
-        );
-  const fuel = unit.fuelTonnage ?? 0;
+  const { armor, unresolved: armorUnresolved } =
+    computeSupportArmorWeight(unit);
+  const rawFuel = unit.fuelTonnage ?? 0;
+  const fuel = isValidWeight(rawFuel) ? rawFuel : Number.NaN;
   const payload = computeSupportPayloadWeights(
     {
       ...unit,
@@ -199,16 +308,25 @@ export function computeSupportVehicleWeight(
     carryingSpace +
     armoredComponents +
     fuel;
+  const total = ceilSupportWeight(exact, unit.tonnage);
   return {
     ...payload,
     ...transport,
-    unresolved: [...payload.unresolved, ...transport.unresolved],
+    unresolved: [
+      ...armorUnresolved,
+      ...(Number.isNaN(fuel) ? ['invalid fuel tonnage'] : []),
+      ...payload.unresolved,
+      ...transport.unresolved,
+    ],
     structure,
     engine,
     armor,
     fuel,
     armoredComponents,
     exact,
-    total: ceilSupportWeight(exact, unit.tonnage),
+    total,
+    charged: isSmallSupportVehicle(unit.tonnage)
+      ? total
+      : constructionAllocation(exact),
   };
 }
