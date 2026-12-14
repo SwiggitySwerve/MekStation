@@ -8,20 +8,31 @@ import type { StructuralComponents } from './constructionRules/types';
 import { getMechWeightBreakdown } from './constructionRules/tonnage';
 import { calculateEngineWeight } from './engineCalculations';
 import { JumpJetType } from './movementCalculations';
-import { getRetainedEquipmentWeight } from './retainedEquipmentWeight';
+import {
+  getRetainedEquipmentWeightBreakdown,
+  type RetainedEquipmentWeightBreakdown,
+} from './retainedEquipmentWeight';
 
 export type EditorWeightSelections = Omit<IComponentSelections, 'armorType'> &
   Partial<Pick<UnitState, 'lamType' | 'bvContext' | 'equipment' | 'techBase'>>;
 
-/** Resolve the live editor selections before describing installed equipment
- * to construction. The original movement summary remains available for play. */
-export function resolveEditorInstallation(
+const ZERO_RETAINED_TERMS: RetainedEquipmentWeightBreakdown = {
+  miscEquipment: 0,
+  ammo: 0,
+  powerAmplifiers: 0,
+  armoredComponents: 0,
+};
+
+/** Resolve the live editor selections and expose the priced retained sub-terms
+ * from the real BattleMech owner without re-pricing. */
+export function resolveEditorInstallationBreakdown(
   tonnage: number,
   selections: EditorWeightSelections,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): {
   engineWeight: number;
   retainedEquipmentWeight: number;
+  retainedTerms: RetainedEquipmentWeightBreakdown;
   components: StructuralComponents;
 } {
   const engineWeight = calculateEngineWeight(
@@ -31,9 +42,9 @@ export function resolveEditorInstallation(
   const jumpMP = selections.jumpMP ?? 0;
   const jumpJetType = selections.jumpJetType ?? JumpJetType.STANDARD;
   const context = selections.bvContext;
-  const { jets, retainedEquipmentWeight } =
+  const { jets, retainedEquipmentWeight, terms } =
     selections.techBase && selections.equipment
-      ? getRetainedEquipmentWeight(
+      ? getRetainedEquipmentWeightBreakdown(
           {
             tonnage,
             engineWeight,
@@ -51,11 +62,13 @@ export function resolveEditorInstallation(
         )
       : {
           retainedEquipmentWeight: 0,
+          terms: ZERO_RETAINED_TERMS,
           jets: { count: jumpMP, type: jumpJetType },
         };
   return {
     engineWeight,
     retainedEquipmentWeight,
+    retainedTerms: terms,
     components: {
       tonnage,
       configuration,
@@ -78,18 +91,55 @@ export function resolveEditorInstallation(
   };
 }
 
+/** Resolve the live editor selections before describing installed equipment
+ * to construction. The original movement summary remains available for play. */
+export function resolveEditorInstallation(
+  tonnage: number,
+  selections: EditorWeightSelections,
+  configuration: MechConfiguration = MechConfiguration.BIPED,
+): {
+  engineWeight: number;
+  retainedEquipmentWeight: number;
+  components: StructuralComponents;
+} {
+  const { engineWeight, retainedEquipmentWeight, components } =
+    resolveEditorInstallationBreakdown(tonnage, selections, configuration);
+  return { engineWeight, retainedEquipmentWeight, components };
+}
+
+export function getEditorMechWeightBreakdown(
+  tonnage: number,
+  selections: EditorWeightSelections,
+  armorTonnage: number,
+  configuration: MechConfiguration = MechConfiguration.BIPED,
+): ReturnType<typeof getMechWeightBreakdown> & {
+  readonly retainedTerms: RetainedEquipmentWeightBreakdown;
+} {
+  const { engineWeight, retainedEquipmentWeight, retainedTerms, components } =
+    resolveEditorInstallationBreakdown(tonnage, selections, configuration);
+  return {
+    ...getMechWeightBreakdown(
+      components,
+      armorTonnage,
+      retainedEquipmentWeight,
+      engineWeight,
+    ),
+    retainedTerms,
+  };
+}
+
 export function getEditorMechWeight(
   tonnage: number,
   selections: EditorWeightSelections,
   armorTonnage: number,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): ReturnType<typeof getMechWeightBreakdown> {
-  const { engineWeight, retainedEquipmentWeight, components } =
-    resolveEditorInstallation(tonnage, selections, configuration);
-  return getMechWeightBreakdown(
-    components,
-    armorTonnage,
-    retainedEquipmentWeight,
-    engineWeight,
-  );
+  const { weights, heatSinkSummary, jumpJetSlots } =
+    getEditorMechWeightBreakdown(
+      tonnage,
+      selections,
+      armorTonnage,
+      configuration,
+    );
+  return { weights, heatSinkSummary, jumpJetSlots };
 }

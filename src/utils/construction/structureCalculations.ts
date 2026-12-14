@@ -11,7 +11,11 @@ import {
   MechConfiguration,
   MechLocation,
 } from '@/types/construction/MechConfigurationSystem';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+import {
+  ceilToHalfTon,
+  ceilVerifierHalfTon,
+  isValidWeight,
+} from '@/utils/physical/weightUtils';
 
 /** Optional source facts carried by configuration-aware structure callers. */
 export interface IStructureWeightContext {
@@ -113,10 +117,37 @@ export function calculateStructureWeight(
   structureType: InternalStructureType,
   context?: IStructureWeightContext,
 ): number {
+  return structureMass(tonnage, structureType, context, ceilToHalfTon);
+}
+
+/** Diagnostic counterpart for direct comparison with the pinned verifier.
+ * The production and reference paths use the same donor and multiplier rules. */
+export function calculateVerifierStructureWeight(
+  tonnage: number,
+  structureType: InternalStructureType,
+  context?: IStructureWeightContext,
+): number {
+  return structureMass(tonnage, structureType, context, ceilVerifierHalfTon);
+}
+
+function structureMass(
+  tonnage: number,
+  structureType: InternalStructureType,
+  context: IStructureWeightContext | undefined,
+  ceiling: (weight: number) => number,
+): number {
+  if (!isValidWeight(tonnage)) {
+    return Number.NaN;
+  }
   const structure = context?.frankenStructure;
   const configuration = context?.configuration ?? MechConfiguration.BIPED;
   if (structure?.typeByLocation === undefined) {
-    return nativeFullStructureWeight(tonnage, structureType, configuration);
+    return nativeFullStructureWeight(
+      tonnage,
+      structureType,
+      configuration,
+      ceiling,
+    );
   }
 
   const types = structure.typeByLocation;
@@ -136,19 +167,35 @@ export function calculateStructureWeight(
     const donorType =
       declared === undefined ? defaultType : mapDonorStructureType(declared);
     // MtfFile.java:669-691 ignores scalar Hybrid entries, including their tonnages.
+    const declaredTonnage = structure.locationTonnage?.[key];
+    if (
+      declared !== undefined &&
+      declaredTonnage !== undefined &&
+      !isValidWeight(declaredTonnage)
+    ) {
+      return Number.NaN;
+    }
     const donorTonnage =
       declared === undefined
         ? defaultTonnage
-        : Math.max(10, structure.locationTonnage?.[key] ?? defaultTonnage);
+        : Math.max(10, declaredTonnage ?? defaultTonnage);
     const fullDonorWeight = nativeFullStructureWeight(
       donorTonnage,
       donorType,
       configuration,
+      ceiling,
     );
+    if (!Number.isFinite(fullDonorWeight)) {
+      return Number.NaN;
+    }
     weight += fullDonorWeight * fraction;
   }
-  // TestMek.java:118-139: round each full donor first, and the ordered sum last.
-  return ceilToHalfTon(weight);
+  if (!Number.isFinite(weight * 2)) {
+    return Number.NaN;
+  }
+  // MegaMek 48fcb2f64 TestMek.java:118-138 + TestEntity.java:339-341: round each
+  // full donor first, then apply the same ceiling to the complete sum.
+  return ceiling(weight);
 }
 
 /** Mek.locationIsLeg by key: LL/RL (Mek), plus CL on a tripod (TripodMek.java:101-103). On a quad the
@@ -197,12 +244,22 @@ export function syncFrankenStructureToChassis(
   return { ...structure, locationTonnage: synced };
 }
 
-/** Structure.java:65-108; expression order is significant before half-ton ceiling. */
+/**
+ * MegaMek 48fcb2f64 Structure.java:65-108 + TestEntity.java:339-349:
+ * expression order is significant before raw Ceil.HALF_TON (no RoundWeight.truncate).
+ */
 function nativeFullStructureWeight(
   tonnage: number,
   type: InternalStructureType,
   configuration: MechConfiguration,
+  ceiling: (weight: number) => number,
 ): number {
+  if (!isValidWeight(tonnage)) {
+    return Number.NaN;
+  }
+  if (tonnage === 0) {
+    return 0;
+  }
   const superheavy = tonnage > 100;
   const multiplier = configuration === MechConfiguration.TRIPOD ? 1.1 : 1;
   let weight: number;
@@ -226,5 +283,6 @@ function nativeFullStructureWeight(
     default:
       weight = tonnage / (superheavy ? 5 : 10);
   }
-  return ceilToHalfTon(weight * multiplier);
+  const scaled = weight * multiplier;
+  return Number.isFinite(scaled * 2) ? ceiling(scaled) : Number.NaN;
 }

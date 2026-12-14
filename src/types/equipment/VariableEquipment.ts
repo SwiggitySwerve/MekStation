@@ -60,6 +60,9 @@ export interface IFormula {
   /** Opt in to native STANDARD ton rounding; valid for half-ton MULTIPLY_ROUND. */
   readonly nativeTonRounding?: boolean;
 
+  /** Opt in to native whole-ton NEXT_TON ceiling (`RoundWeight.nextTon`); valid for CEIL_DIVIDE. */
+  readonly nativeTonCeiling?: boolean;
+
   /** Sub-formulas for MIN/MAX combinators */
   readonly formulas?: readonly IFormula[];
 
@@ -290,6 +293,9 @@ export function validateFormula(formula: IFormula): string[] {
     (formula.type !== 'MULTIPLY_ROUND' || formula.roundTo !== 0.5)
   ) {
     errors.push('nativeTonRounding requires half-ton MULTIPLY_ROUND');
+  }
+  if (formula.nativeTonCeiling && formula.type !== 'CEIL_DIVIDE') {
+    errors.push('nativeTonCeiling requires CEIL_DIVIDE');
   }
   return errors;
 }

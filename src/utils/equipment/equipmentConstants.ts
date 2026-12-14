@@ -57,6 +57,9 @@ export const AMS_WEAPON_IDS = [
   'clan-ams',
   'laser-ams',
   'clan-laser-ams',
+  // MegaMek 48fcb2f64, ISAPDS.java:73-74 and ISBAAPDS.java:64.
+  'risc-apds',
+  'isbaapds-registry',
 ];
 
 /** Jump jet equipment IDs - hardcoded since these are essential for construction */

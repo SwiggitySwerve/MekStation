@@ -4,6 +4,10 @@
  * Full construction validation orchestration.
  */
 
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { formatTonnage } from '@/utils/physical/tonnage';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
+
 import type {
   ConstructionResult,
   ConstructionStepResult,
@@ -77,32 +81,46 @@ export function validateConstruction(
   );
 
   const movement = calculateMovementEquipment(config);
-  if (movement.weight > 0 || !movement.isValid) steps.push(movement);
+  if (
+    !Number.isFinite(movement.weight) ||
+    movement.weight !== 0 ||
+    !movement.isValid
+  ) {
+    steps.push(movement);
+  }
 
   // Aggregate results
-  let totalWeight = 0;
+  let rawTotalWeight = 0;
   let totalCriticalSlots = 0;
 
   for (const step of steps) {
-    totalWeight += step.weight;
+    rawTotalWeight += step.weight;
     totalCriticalSlots += step.criticalSlots;
     errors.push(...step.errors);
     warnings.push(...step.warnings);
   }
 
-  // Check total weight
-  if (totalWeight > config.tonnage) {
-    errors.push(
-      `Total weight (${totalWeight}t) exceeds tonnage (${config.tonnage}t)`,
-    );
-  }
+  const weight = assessUnitWeight(rawTotalWeight, config.tonnage, {
+    unitType: UnitType.BATTLEMECH,
+  });
 
-  const remainingTonnage = config.tonnage - totalWeight;
+  // Check total weight
+  if (weight.overweight) {
+    if (Number.isFinite(weight.allocated) && Number.isFinite(weight.design)) {
+      errors.push(
+        `Total weight (${formatTonnage(rawTotalWeight)}t) exceeds tonnage (${formatTonnage(config.tonnage)}t)`,
+      );
+    } else {
+      errors.push(
+        `Total weight is unavailable (${formatTonnage(rawTotalWeight)}t vs ${formatTonnage(config.tonnage)}t)`,
+      );
+    }
+  }
 
   return {
     steps,
-    totalWeight,
-    remainingTonnage,
+    totalWeight: weight.allocated,
+    remainingTonnage: weight.remaining,
     totalCriticalSlots,
     isValid: errors.length === 0,
     errors,

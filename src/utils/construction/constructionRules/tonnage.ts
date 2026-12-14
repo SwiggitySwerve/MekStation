@@ -11,6 +11,7 @@ import {
 } from '@/types/construction/ArmorType';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getMechConversionWeight } from '@/types/construction/lamConfig';
+import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
 import type {
   ConstructionStepResult,
@@ -69,22 +70,28 @@ export function validateTonnage(tonnage: number): ConstructionStepResult {
   const warnings: string[] = [];
   const { min, max, step } = BATTLEMECH_TONNAGE;
 
-  if (tonnage < min || tonnage > max) {
-    errors.push(`Tonnage must be between ${min} and ${max} (got ${tonnage})`);
-  }
-  if (tonnage % step !== 0) {
-    errors.push(`Tonnage must be a multiple of ${step} (got ${tonnage})`);
-  }
-  // Warn for tonnages in the "gap" between standard and superheavy (101-104)
-  if (tonnage > 100 && tonnage < 105) {
+  if (!Number.isFinite(tonnage)) {
     errors.push(
-      `Tonnage 101-104 is invalid. Superheavy mechs start at 105 tons (got ${tonnage})`,
+      `Tonnage must be a finite number (got ${formatTonnage(tonnage)})`,
     );
-  }
-  if (isSuperHeavy(tonnage)) {
-    warnings.push(
-      'Superheavy mech: requires SUPERHEAVY cockpit and gyro, double-slot critical system active',
-    );
+  } else {
+    if (tonnage < min || tonnage > max) {
+      errors.push(`Tonnage must be between ${min} and ${max} (got ${tonnage})`);
+    }
+    if (tonnage % step !== 0) {
+      errors.push(`Tonnage must be a multiple of ${step} (got ${tonnage})`);
+    }
+    // Warn for tonnages in the "gap" between standard and superheavy (101-104)
+    if (tonnage > 100 && tonnage < 105) {
+      errors.push(
+        `Tonnage 101-104 is invalid. Superheavy mechs start at 105 tons (got ${tonnage})`,
+      );
+    }
+    if (isSuperHeavy(tonnage)) {
+      warnings.push(
+        'Superheavy mech: requires SUPERHEAVY cockpit and gyro, double-slot critical system active',
+      );
+    }
   }
 
   return {
@@ -262,5 +269,6 @@ export function calculateStructuralWeight(config: MechBuildConfig): number {
  */
 export function calculateRemainingTonnage(config: MechBuildConfig): number {
   const structuralWeight = calculateStructuralWeight(config);
-  return Math.max(0, config.tonnage - structuralWeight);
+  const remaining = tonnageDifference(config.tonnage, structuralWeight);
+  return Number.isFinite(remaining) ? Math.max(0, remaining) : Number.NaN;
 }

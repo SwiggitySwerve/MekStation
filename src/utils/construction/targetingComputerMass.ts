@@ -2,6 +2,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import { isDirectFireBVWeapon } from './battleValueWeapons';
 import { getMountedBVLinkType } from './equipmentBV/weaponLinks';
@@ -35,4 +36,18 @@ export function targetingComputerBasis(
     }
   }
   return tons;
+}
+
+/**
+ * Single pure owner for Targeting Computer whole-ton ceiling.
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
+ * - MiscType.java:614-616,12539-12544 (`RoundWeight.nextTon(relevant / (clan ? 5 : 4))`)
+ * - RoundWeight.java:59-60,119-121,186-188 (gram-truncated whole-ton ceiling)
+ */
+export function targetingComputerTonnage(
+  directFireWeaponTonnage: number,
+  isClan: boolean,
+): number {
+  if (directFireWeaponTonnage <= 0) return 0;
+  return ceilComponentTons(directFireWeaponTonnage / (isClan ? 5 : 4), 'ton');
 }

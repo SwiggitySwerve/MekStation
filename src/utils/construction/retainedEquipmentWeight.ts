@@ -12,7 +12,10 @@ import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { getPartialWingJumpWeightClassBonus } from './mechMovement';
 import { calculateJumpJetWeight, JumpJetType } from './movementCalculations';
-import { getRetainedSystemWeight } from './retainedSystemWeight';
+import {
+  getRetainedSystemWeightBreakdown,
+  type RetainedSystemWeightBreakdown,
+} from './retainedSystemWeight';
 import { representedCriticalSlots } from './slotOperations/parts';
 import { roundSupportComponentWeight } from './vehicle/supportRounding';
 
@@ -109,19 +112,29 @@ function retainedMovementWeight(
   return weight;
 }
 
-export function getRetainedEquipmentWeight(
+export type RetainedEquipmentWeightBreakdown = RetainedSystemWeightBreakdown;
+
+export function getRetainedEquipmentWeightBreakdown(
   input: RetainedEquipmentWeightInput,
   jumpMP: number,
   jumpJetType: JumpJetType,
 ): {
   readonly retainedEquipmentWeight: number;
+  readonly terms: RetainedEquipmentWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
-  if (!input.sourceOnlySlots.length)
+  if (!input.sourceOnlySlots.length) {
+    const terms = getRetainedSystemWeightBreakdown(input);
     return {
-      retainedEquipmentWeight: getRetainedSystemWeight(input),
+      retainedEquipmentWeight:
+        terms.miscEquipment +
+        terms.ammo +
+        terms.powerAmplifiers +
+        terms.armoredComponents,
+      terms,
       jets: { count: jumpMP, type: jumpJetType },
     };
+  }
   const occupied = representedCriticalSlots(input.equipment);
   const retained = {
     ...input,
@@ -130,12 +143,39 @@ export function getRetainedEquipmentWeight(
     ),
   };
   const systems = movementSystems(retained.sourceOnlySlots);
+  const movementMisc = retainedMovementWeight(retained, systems);
+  const systemTerms = getRetainedSystemWeightBreakdown(retained);
+  const terms: RetainedEquipmentWeightBreakdown = {
+    miscEquipment: movementMisc + systemTerms.miscEquipment,
+    ammo: systemTerms.ammo,
+    powerAmplifiers: systemTerms.powerAmplifiers,
+    armoredComponents: systemTerms.armoredComponents,
+  };
   return {
     retainedEquipmentWeight:
-      retainedMovementWeight(retained, systems) +
-      getRetainedSystemWeight(retained),
+      terms.miscEquipment +
+      terms.ammo +
+      terms.powerAmplifiers +
+      terms.armoredComponents,
+    terms,
     jets: installedJumpJets(retained, systems, jumpMP, jumpJetType),
   };
+}
+
+export function getRetainedEquipmentWeight(
+  input: RetainedEquipmentWeightInput,
+  jumpMP: number,
+  jumpJetType: JumpJetType,
+): {
+  readonly retainedEquipmentWeight: number;
+  readonly jets: { readonly count: number; readonly type: JumpJetType };
+} {
+  const { retainedEquipmentWeight, jets } = getRetainedEquipmentWeightBreakdown(
+    input,
+    jumpMP,
+    jumpJetType,
+  );
+  return { retainedEquipmentWeight, jets };
 }
 
 /** Only intact, unchanged source layouts can refine a movement summary.

@@ -11,7 +11,7 @@ import {
   IFormula,
   type FormulaType,
 } from '@/types/equipment/VariableEquipment';
-import { roundSupportComponentWeight } from '@/utils/construction/vehicle/supportRounding';
+import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import { ValidationError } from '../common/errors';
 
@@ -136,7 +136,13 @@ export class FormulaEvaluator implements IFormulaEvaluator {
         'divisor is required',
       ]);
     }
-    return Math.ceil(fieldValue / formula.divisor);
+    const quotient = fieldValue / formula.divisor;
+    if (formula.nativeTonCeiling) {
+      // MiscType.java:614-616; RoundWeight.java:59-60,119-121,186-188 (48fcb2f64).
+      // Targeting Computer whole-ton ceiling truncates sub-gram noise first.
+      return ceilComponentTons(quotient, 'ton');
+    }
+    return Math.ceil(quotient);
   }
 
   private evaluateFloorDivide(
@@ -196,15 +202,18 @@ export class FormulaEvaluator implements IFormulaEvaluator {
 
     const rawValue = fieldValue * formula.multiplier;
     if (formula.nativeTonRounding) {
-      if (formula.roundTo !== 0.5) {
+      if (formula.roundTo !== 0.5 && formula.roundTo !== 0.001) {
         throw new ValidationError(
-          'Native ton rounding requires half-ton precision',
-          ['roundTo must be 0.5'],
+          'Native ton rounding requires half-ton or kilogram precision',
+          ['roundTo must be 0.5 or 0.001'],
         );
       }
-      // MiscType.java:485-503; RoundWeight.java:56-68,92-95 (48fcb2f64).
-      // Mech STANDARD rounding includes gram-noise truncation before ceiling.
-      return roundSupportComponentWeight(rawValue, context.tonnage ?? 0, false);
+      // MiscType.java:485-503,518-539; RoundWeight.java:56-68,92-96,119-121 (48fcb2f64).
+      // STANDARD rounding truncates sub-gram noise before ceiling to half-ton or kg.
+      return ceilComponentTons(
+        rawValue,
+        formula.roundTo === 0.001 ? 'kilogram' : 'half-ton',
+      );
     }
     // Round up to nearest roundTo value
     return Math.ceil(rawValue / formula.roundTo) * formula.roundTo;

@@ -31,6 +31,39 @@ beforeEach(() => {
   resetEquipmentLookupService();
 });
 
+// MegaMek 48fcb2f64, LongTomCannon.java:60–73 and LongTom.java:57–74.
+it('keeps the two Long Tom identities distinct before and after catalog loading', async () => {
+  const lookup = getEquipmentLookupService();
+  const checkIdentities = () => {
+    for (const expected of [
+      {
+        id: 'long-tom',
+        name: 'Long Tom Cannon',
+        weight: 20,
+        criticalSlots: 15,
+        battleValue: 329,
+      },
+      {
+        id: 'islongtom-registry',
+        name: 'Long Tom',
+        weight: 30,
+        criticalSlots: 30,
+        battleValue: 368,
+      },
+    ]) {
+      expect(lookup.getById(expected.id)).toMatchObject(expected);
+      expect(
+        lookup.getAllWeapons().filter((weapon) => weapon.id === expected.id),
+      ).toEqual([expect.objectContaining(expected)]);
+    }
+  };
+  expect(lookup.getDataSource()).toBe('fallback');
+  checkIdentities();
+  await lookup.initialize();
+  expect(lookup.getDataSource()).toBe('json');
+  checkIdentities();
+});
+
 it('uses the independently loaded official catalog for lookup and final PPC print data', async () => {
   const lookup = getEquipmentLookupService();
   // Draft recovery can prime the fallback before the app-level loader finishes.

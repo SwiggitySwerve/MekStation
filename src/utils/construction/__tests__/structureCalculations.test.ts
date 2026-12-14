@@ -13,7 +13,10 @@ import {
   calculateInternalStructure,
   calculateStructuralWeight as constructionWeight,
 } from '@/utils/construction/constructionRules';
-import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
+import {
+  calculateStructureWeight,
+  calculateVerifierStructureWeight,
+} from '@/utils/construction/structureCalculations';
 import {
   calculateStructuralWeight as validationWeight,
   getStructureWeight,
@@ -176,8 +179,17 @@ describe('configuration-aware native structure mass', () => {
   ] as const)(
     'matches Java full donor %s / %st / %s = %st',
     (type, tonnage, configuration, expected) => {
+      expect(
+        calculateVerifierStructureWeight(tonnage, type, { configuration }),
+      ).toBe(expected);
+      const precisionEdge =
+        tonnage === 125 &&
+        configuration === MechConfiguration.TRIPOD &&
+        (type === InternalStructureType.STANDARD ||
+          type === InternalStructureType.REINFORCED ||
+          type === InternalStructureType.INDUSTRIAL);
       expect(calculateStructureWeight(tonnage, type, { configuration })).toBe(
-        expected,
+        precisionEdge ? expected - 0.5 : expected,
       );
     },
   );
@@ -290,6 +302,9 @@ describe('configuration-aware native structure mass', () => {
   ] as const)(
     'matches the S1/S2 Java observation for %s',
     (_name, tonnage, type, configuration, expected) => {
+      expect(
+        calculateVerifierStructureWeight(tonnage, type, { configuration }),
+      ).toBe(expected);
       expect(calculateStructureWeight(tonnage, type, { configuration })).toBe(
         expected,
       );
@@ -506,10 +521,21 @@ describe('native section weighting and compatibility boundary', () => {
     },
   );
   it('rounds each donor first, then accumulates in native order, then rounds the sum', () => {
-    expect(weighted(uniformDonors(35))).toBe(4);
-    expect(weighted(uniformDonors(105))).toBe(21.5);
-    expect(weighted(uniformDonors(105), MechConfiguration.TRIPOD)).toBe(24);
-    expect(weighted(uniformDonors(35), MechConfiguration.BIPED, 150)).toBe(4);
+    for (const [donor, configuration, native, local] of [
+      [35, MechConfiguration.BIPED, 4, 3.5],
+      [105, MechConfiguration.BIPED, 21.5, 21],
+      [105, MechConfiguration.TRIPOD, 24, 23.5],
+    ] as const) {
+      const frankenStructure = uniformDonors(donor);
+      expect(
+        calculateVerifierStructureWeight(50, InternalStructureType.STANDARD, {
+          configuration,
+          frankenStructure,
+        }),
+      ).toBe(native);
+      expect(weighted(frankenStructure, configuration)).toBe(local);
+    }
+    expect(weighted(uniformDonors(35), MechConfiguration.BIPED, 150)).toBe(3.5);
   });
   it('keeps tonnage-only saves global and defaults contextless calls to Biped', () => {
     expect(calculateStructureWeight(35, InternalStructureType.STANDARD)).toBe(
@@ -535,7 +561,7 @@ describe('native section weighting and compatibility boundary', () => {
         MechConfiguration.BIPED,
         35,
       ),
-    ).toBe(4);
+    ).toBe(3.5);
     expect(
       weighted({
         type: 'STANDARD',
@@ -543,7 +569,7 @@ describe('native section weighting and compatibility boundary', () => {
         locationTonnage: uniformDonors(35).locationTonnage,
       }),
     ).toBe(5);
-    expect(weighted(uniformDonors(35))).toBe(4);
+    expect(weighted(uniformDonors(35))).toBe(3.5);
     expect(weighted({ type: 'ENDO_STEEL', typeByLocation: {} })).toBe(2.5);
   });
   it('uses host defaults for omitted types despite retained Hybrid donor tonnages', () => {
@@ -577,7 +603,7 @@ describe('native section weighting and compatibility boundary', () => {
         },
       };
       expect(weighted(structure, configuration)).toBe(5.5);
-      expect(weighted(uniformDonors(35), configuration)).toBe(4);
+      expect(weighted(uniformDonors(35), configuration)).toBe(3.5);
       expect(
         weighted(
           {
@@ -641,13 +667,11 @@ describe('single structure-mass owner for contextless callers', () => {
   );
 });
 
-it('uses Java division at an Endo-Composite half-ton boundary', () => {
-  expect(
-    calculateStructureWeight(
-      60.00000000000001,
-      InternalStructureType.ENDO_COMPOSITE,
-    ),
-  ).toBe(5);
+it('keeps the raw Java division and local charge separate at an Endo-Composite half-ton boundary', () => {
+  const type = InternalStructureType.ENDO_COMPOSITE;
+  expect(calculateVerifierStructureWeight(60.00000000000001, type)).toBe(5);
+  expect(calculateStructureWeight(60.00000000000001, type)).toBe(4.5);
+  expect(calculateStructureWeight(60.001, type)).toBe(5);
 });
 it('keeps weight factors out of structure metadata definitions', () => {
   for (const definition of INTERNAL_STRUCTURE_DEFINITIONS)

@@ -70,6 +70,8 @@ export interface IValidatableUnit {
   readonly techBase: TechBase;
   readonly rulesLevel: RulesLevel;
   readonly introductionYear: number;
+  /** Positive original build year for rebuilt/retrofitted designs (MegaMek 48fcb2f64 Entity.java:351,17917-17926; MtfFile.java:335-341). */
+  readonly originalBuildYear?: number;
   readonly era: Era;
   readonly extinctionYear?: number;
   readonly weight: number;
@@ -77,6 +79,8 @@ export interface IValidatableUnit {
   readonly battleValue: number;
 
   // Mech-specific optional fields
+  /** Whether the unit uses Omni technology (TestEntity.java:1477-1486; Entity.java:1774-1818). */
+  readonly isOmni?: boolean;
   readonly engineType?: string;
   readonly gyroType?: string;
   readonly cockpitType?: string;
@@ -107,6 +111,12 @@ export interface IValidatableUnit {
     'equipmentId' | 'weight'
   >[];
   readonly equipmentCatalog?: readonly IEquipmentItem[];
+  /**
+   * Source equipment names that failed loader identity resolution, prior to
+   * verifier profile ignore filtering (MegaMek 48fcb2f64 Entity.java:710,5186-5188;
+   * MtfFile.java:1193,1239).
+   */
+  readonly failedEquipment?: readonly string[];
 }
 
 /**
@@ -163,6 +173,8 @@ export interface IUnitValidationContext {
   readonly techBase: TechBase;
   /** Campaign year for era validation (optional) */
   readonly campaignYear?: number;
+  /** Explicit component validation year (`TestEntity.gameYear`, MegaMek 48fcb2f64 TestEntity.java:90,301-314,1613) */
+  readonly validationYear?: number;
   /** Maximum allowed rules level (optional) */
   readonly rulesLevelFilter?: RulesLevel;
   /** Validation options */
@@ -177,6 +189,8 @@ export interface IUnitValidationContext {
 export interface IUnitValidationOptions extends IValidationOptions {
   /** Campaign year for era availability checks */
   readonly campaignYear?: number;
+  /** Explicit component validation year (`TestEntity.gameYear`), separate from campaign availability */
+  readonly validationYear?: number;
   /** Maximum rules level allowed */
   readonly rulesLevelFilter?: RulesLevel;
   /** Skip specific rule IDs */
@@ -387,6 +401,7 @@ export interface IUnitValidationOrchestrator {
   validateRule(
     unit: IValidatableUnit,
     ruleId: string,
+    options?: IUnitValidationOptions,
   ): IUnitValidationRuleResult | null;
 
   /** Get the registry */

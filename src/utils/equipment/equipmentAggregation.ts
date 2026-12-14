@@ -1,4 +1,3 @@
-import { RulesLevel } from '@/types/enums/RulesLevel';
 /**
  * Equipment Aggregation Utilities
  *
@@ -8,6 +7,8 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
  * Moved from src/types/equipment/index.ts to resolve types→utils
  * reverse dependency (these functions import from categoryRegistry).
  */
+import { convertWeapon } from '@/services/equipment/EquipmentConverters';
+import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { ALL_AMMUNITION, IAmmunition } from '@/types/equipment/AmmunitionTypes';
 import {
@@ -33,6 +34,8 @@ import { IWeapon } from '@/types/equipment/weapons';
 import { ALL_STANDARD_WEAPONS } from '@/utils/equipment/weapons/utilities';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
+import ballisticOther from '../../../public/data/equipment/official/weapons/ballistic-other.json';
+import registryWeapons from '../../../public/data/equipment/official/weapons/java-registry.json';
 import { weaponCategoryToEquipmentCategory } from './categoryRegistry';
 import { AMS_WEAPON_IDS } from './equipmentConstants';
 
@@ -45,8 +48,19 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
   MiscEquipmentCategory.HEAT_SINK,
 ];
 
+// The legacy artillery table uses the cannon's catalog ID for the field piece.
+// Keep both official identities available before asynchronous loading finishes.
+// MegaMek 48fcb2f64, LongTomCannon.java:60–73 and LongTom.java:57–74.
+const longTomDefinitions = [
+  ...ballisticOther.items.filter((item) => item.id === 'long-tom'),
+  ...registryWeapons.items.filter((item) => item.id === 'islongtom-registry'),
+];
+
 export function getAllWeapons(): readonly IWeapon[] {
-  return [...ALL_STANDARD_WEAPONS, ...ARTILLERY_WEAPONS, ...CAPITAL_WEAPONS];
+  const artillery = ARTILLERY_WEAPONS.flatMap((item) =>
+    item.id === 'long-tom' ? longTomDefinitions.map(convertWeapon) : [item],
+  );
+  return [...ALL_STANDARD_WEAPONS, ...artillery, ...CAPITAL_WEAPONS];
 }
 
 export function getAllAmmunition(): readonly IAmmunition[] {

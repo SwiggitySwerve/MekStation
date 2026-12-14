@@ -16,7 +16,7 @@ import {
  * charge them again as payload equipment.
  */
 export function isComponentWeightManagedEquipment(
-  item: IMountedEquipmentInstance,
+  item: Pick<IMountedEquipmentInstance, 'equipmentId' | 'isRemovable'>,
 ): boolean {
   if (item.isRemovable) return false;
 
